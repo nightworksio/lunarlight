@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "jws/key-id-null",
+  "input": {
+    "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6bnVsbH0.eyJpc3MiOiJqb2UifQ.MviKEqLj7rAel7Jc5W58-FcBdue0vkd8H0EGV2URJZk",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -17,13 +17,6 @@
     }
   },
   "expect": {
-    "ok": {
-      "algorithm": "HS256",
-      "key": {
-        "id": "one",
-        "kind": "shared"
-      },
-      "payload": "eyJpc3MiOiJqb2UifQ=="
-    }
+    "error": "malformed"
   }
 }

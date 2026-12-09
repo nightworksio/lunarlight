@@ -107,13 +107,16 @@
 //! - `jws/…`: `input` is `{ "token", "accepted", "jwks" }`: a token in the
 //!   compact form, the JWS names of the algorithms accepted, and the set its
 //!   key is looked for in, and `most`, the most bytes it is read from, where
-//!   that is not 16 KiB. `expect` is `{ "ok": { "algorithm", "key",
-//!   "payload" } }`: the algorithm by its JWS name, the key it is checked
-//!   with as `jwk-set/` writes one, and the payload's bytes. The errors are
-//!   `malformed`, `algorithm`, `unknown_key`, `unfit_key` and
-//!   `unusable_key`, in the order they are asked. Every token a case accepts
-//!   is its key's signature, which this runner checks through the
-//!   implementation of the ports too.
+//!   that is not 16 KiB. Where `verify` is `true`, the signature is checked
+//!   too, through an implementation of the ports; those cases are signed
+//!   with HMAC, which a runner can check without one. `expect` is `{ "ok":
+//!   { "algorithm", "key", "payload" } }`: the algorithm by its JWS name,
+//!   the key it is checked with as `jwk-set/` writes one, and the payload's
+//!   bytes. The errors are `malformed`, `algorithm`, `unknown_key`,
+//!   `unfit_key`, `unusable_key` and, where the signature is checked,
+//!   `malformed` for one longer than 1024 bytes and `wrong_signature`, in
+//!   the order they are asked. Every token a case that is not checked
+//!   accepts is its key's signature, which this runner checks too.
 //!
 //! No key here is a credential. Each is printed in an RFC to test against:
 //! the keys of RFC 7515's appendices A.1 to A.3, of RFC 8037's appendix A,
@@ -524,11 +527,15 @@ mod runner {
         let algorithm = token.algorithm(&accepted).map_err(JwsError::kind)?;
         let found = token.key(&keys, algorithm).map_err(JwsError::kind)?;
         let verifier = RustCrypto::verifying();
-        let checked = token.verify(&verifier, algorithm, found);
-        assert_eq!(
-            lunarlight_testkit::poll_once(checked),
-            std::task::Poll::Ready(Ok(()))
-        );
+        let checked = lunarlight_testkit::poll_once(token.verify(&verifier, algorithm, found));
+        if input.get("verify") == Some(&Value::Bool(true)) {
+            match checked {
+                std::task::Poll::Ready(answer) => answer.map_err(JwsError::kind)?,
+                std::task::Poll::Pending => panic!("the implementation answers at once"),
+            }
+        } else {
+            assert_eq!(checked, std::task::Poll::Ready(Ok(())));
+        }
         Ok(json!({
             "algorithm": algorithm.jws(),
             "key": key(found),

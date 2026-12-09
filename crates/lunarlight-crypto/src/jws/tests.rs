@@ -130,6 +130,9 @@ fn a_token_out_of_its_form_is_malformed() {
         "e31.e30.Z29vZA",
         "W10.e30.Z29vZA",
         "bm9wZQ.e30.Z29vZA",
+        &token(r#"{"alg":"HS256","kid":1}"#, "{}", b"good"),
+        &token(r#"{"alg":"HS256","kid":null}"#, "{}", b"good"),
+        &token(r#"{"alg":"HS256","kid":["one"]}"#, "{}", b"good"),
     ] {
         assert_eq!(
             Compact::read(written).unwrap_err(),
@@ -175,18 +178,11 @@ fn the_key_is_the_one_named_or_the_only_one_and_fits_the_algorithm() {
     let named = token(r#"{"alg":"HS256","kid":"one"}"#, "{}", b"");
     let unnamed = token(r#"{"alg":"HS256"}"#, "{}", b"");
     let elsewhere = token(r#"{"alg":"HS256","kid":"gone"}"#, "{}", b"");
-    let number = token(r#"{"alg":"HS256","kid":1}"#, "{}", b"");
     let read = |written| Compact::read(written).unwrap();
     let hs = Algorithm::HmacSha256;
     let one = shared(Some("one"), "");
     assert_eq!(read(&named).key(&one, hs).unwrap().id(), Some("one"));
     assert_eq!(read(&unnamed).key(&one, hs).unwrap().id(), Some("one"));
-    assert_eq!(
-        read(&number).key_id(),
-        None,
-        "an id that is not text names none"
-    );
-    assert_eq!(read(&number).key(&one, hs).unwrap().id(), Some("one"));
     assert_eq!(
         read(&elsewhere).key(&one, hs).unwrap_err(),
         JwsError::UnknownKey

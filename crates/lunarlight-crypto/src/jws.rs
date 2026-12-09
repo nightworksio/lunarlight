@@ -9,7 +9,8 @@
 //! once:
 //!
 //! - The token is read within a bound, in exactly three parts, each in the
-//!   one spelling of base64url JWS writes, and the header is a JSON object.
+//!   one spelling of base64url JWS writes, and the header is a JSON object
+//!   whose `kid`, where it has one, is text, as section 4.1.4 has it.
 //!   A signature longer than the longest any algorithm here makes is no
 //!   signature, whatever key is named; it is told once the key is, so that
 //!   a key that cannot be used is said first.
@@ -57,9 +58,9 @@ pub const MOST_SIGNATURE_BYTES: usize = MOST_RSA_BITS.div_ceil(8);
 #[non_exhaustive]
 pub enum JwsError {
     /// The token is not in its form: longer than is read, not three parts,
-    /// a part that is not base64url, or a header that is not a JSON object;
-    /// or, once its key is found, a signature longer than any algorithm
-    /// makes.
+    /// a part that is not base64url, a header that is not a JSON object or
+    /// whose `kid` is not text; or, once its key is found, a signature
+    /// longer than any algorithm makes.
     Malformed,
     /// The header names an algorithm that is not accepted, or none, or marks
     /// a member as critical.
@@ -193,7 +194,7 @@ impl<'a> Compact<'a> {
     ///
     /// [`JwsError::Malformed`] where it is longer, is not three parts each
     /// in base64url without padding, or has a header that is not a JSON
-    /// object.
+    /// object or whose `kid` is there and not text.
     pub fn read_within(token: &'a str, most: usize) -> Result<Self, JwsError> {
         if token.len() > most {
             return Err(JwsError::Malformed);
@@ -212,6 +213,11 @@ impl<'a> Compact<'a> {
         let Ok(Value::Object(header)) = serde_json::from_slice(&decoded(head)?) else {
             return Err(JwsError::Malformed);
         };
+        // A key is named by text alone (RFC 7515, section 4.1.4): a `kid`
+        // of another type names no key, and is not read as naming none.
+        if header.get("kid").is_some_and(|id| !id.is_string()) {
+            return Err(JwsError::Malformed);
+        }
         let payload = decoded(body)?;
         let signature = decoded(written)?;
         // Three parts and two dots: what is signed ends at the second.
@@ -239,7 +245,7 @@ impl<'a> Compact<'a> {
         self.header.get(name).and_then(Value::as_str)
     }
 
-    /// The key the header names, its `kid`, where it names one as text.
+    /// The key the header names, its `kid`, where it names one.
     #[must_use]
     pub fn key_id(&self) -> Option<&str> {
         self.member("kid")
