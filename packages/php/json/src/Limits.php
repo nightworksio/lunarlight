@@ -20,7 +20,7 @@ final readonly class Limits
     public const int DEPTH = 128;
 
     /** @throws InvalidArgumentException where either is negative */
-    public function __construct(public int $bytes = self::BYTES, public int $depth = self::DEPTH)
+    public function __construct(private int $bytes = self::BYTES, private int $depth = self::DEPTH)
     {
         if ($bytes < 0 || $depth < 0) {
             throw new InvalidArgumentException('limits are not negative');
