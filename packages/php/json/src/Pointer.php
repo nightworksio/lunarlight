@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Json;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -81,7 +82,7 @@ final readonly class Pointer
     /** The pointer as RFC 6901 writes it, each token escaped. */
     public function written(): string
     {
-        return implode('', array_map(
+        return implode('', Lists::map(
             static fn(#[SensitiveParameter] string $token): string => '/' . strtr($token, ['~' => '~0', '/' => '~1']),
             $this->parts,
         ));

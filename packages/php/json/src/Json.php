@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Json;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -133,7 +134,7 @@ final class Json
         foreach ($this->repeats as [$earlier]) {
             $this->slots[$earlier]['shadowed'] = true;
         }
-        usort($this->repeats, static fn(
+        $this->repeats = Lists::sorted($this->repeats, static fn(
             #[SensitiveParameter]
             array $one,
             #[SensitiveParameter]
@@ -153,7 +154,7 @@ final class Json
                 $slot['shadowed'],
             );
         }
-        $duplicates = array_map(static fn(
+        $duplicates = Lists::map(static fn(
             #[SensitiveParameter]
             array $repeat,
         ): array => [$repeat[2], $repeat[3]], $this->repeats);

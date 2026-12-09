@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Json;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -39,7 +40,7 @@ final readonly class Node
     /** The pointer that names it, from the root of its document, as its path names it. */
     public function pointer(): Pointer
     {
-        return array_reduce(
+        return Lists::reduce(
             $this->path,
             static fn(
                 Pointer $pointer,
