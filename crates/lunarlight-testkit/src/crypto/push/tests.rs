@@ -53,7 +53,10 @@ fn a_scalar_that_is_zero_or_not_below_the_order_is_refused() {
     let other = finished(crypto.agreement_public(&agreement_key(2))).unwrap();
     for scalar in [[0; 32], ORDER, [0xff; 32]] {
         let key = key(scalar);
-        assert_eq!(finished(crypto.agreement_public(&key)).unwrap_err(), refused);
+        assert_eq!(
+            finished(crypto.agreement_public(&key)).unwrap_err(),
+            refused
+        );
         assert_eq!(finished(crypto.agree(&key, &other)).unwrap_err(), refused);
         assert_eq!(
             finished(crypto.open_push(&key, &auth(7), &[0; 120])).unwrap_err(),

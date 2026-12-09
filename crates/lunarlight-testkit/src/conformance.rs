@@ -49,6 +49,8 @@ use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::task::Poll;
 
+#[cfg(feature = "crypto")]
+mod crypto;
 #[cfg(feature = "files")]
 mod files;
 #[cfg(feature = "store")]
@@ -60,6 +62,11 @@ mod sql;
 
 #[doc(inline)]
 pub use crate::suite;
+#[cfg(feature = "crypto")]
+pub use crypto::{
+    box_sealer_conformance, key_agreement_conformance, push_sealer_conformance, sealer_conformance,
+    signing_conformance,
+};
 #[cfg(feature = "files")]
 pub use files::files_conformance;
 #[cfg(feature = "store")]
@@ -206,8 +213,22 @@ impl std::error::Error for Failures {}
 
 /// Declares a suite: a function that makes the [`Suite`] of the cases it names,
 /// for any implementation of a trait. The [module](self) has an example.
+///
+/// A suite of a port whose cases need another port beside it names both,
+/// `<C: Signer + Verifier>`, each by a name in scope: a signature is checked
+/// by what checks signatures.
 #[macro_export]
 macro_rules! suite {
+    ($(#[$about:meta])* $visible:vis fn $name:ident<$port:ident: $first:ident $(+ $more:ident)+>: $($case:ident),+ $(,)?) => {
+        $(#[$about])*
+        #[must_use]
+        $visible fn $name<$port: $first $(+ $more)+>() -> $crate::conformance::Suite<$port> {
+            $crate::conformance::Suite::new(
+                stringify!($name),
+                vec![$((stringify!($case), |port| Box::pin($case(port)))),+],
+            )
+        }
+    };
     ($(#[$about:meta])* $visible:vis fn $name:ident<$port:ident: $bound:path>: $($case:ident),+ $(,)?) => {
         $(#[$about])*
         #[must_use]

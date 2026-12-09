@@ -65,6 +65,10 @@ const UNCOMPRESSED: u8 = 0x04;
 ///   cannot write is [`CryptoError::Uncodable`], before the salt is
 ///   counted.
 ///
+/// Every suite of the crypto ports in [`conformance`](crate::conformance)
+/// holds of it, as each holds of an implementation that does the
+/// cryptography, so what the prose above says is also run.
+///
 /// The public half it answers for a private key is a stand-in made from the
 /// key's bytes, not the half the key has outside a test: only this fake pairs
 /// the two, so a signature it makes is checked against the key its
