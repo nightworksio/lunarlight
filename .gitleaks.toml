@@ -9,11 +9,12 @@
 useDefault = true
 
 # The data every tool leaves out alike (test_data.py): each component's
-# vectors, hostile on purpose, and every fixtures directory, which holds
-# what a test is handed as it was published.
+# vectors, hostile on purpose, every fixtures directory, which holds what a
+# test is handed as it was published, and the projects in examples/ci that
+# kit.yml holds the kit to, whose twins break its rules on purpose.
 [[allowlists]]
-description = "the vectors of each component, and every fixtures directory"
-paths = ['''^vectors/[^/]+/''', '''(^|/)fixtures/''']
+description = "the vectors of each component, every fixtures directory, and the kit's projects"
+paths = ['''^vectors/[^/]+/''', '''(^|/)fixtures/''', '''^examples/ci/''']
 
 # The redactor's own tests: a password made up for them, after a flag and
 # inside a tag, which the test asserts is found.

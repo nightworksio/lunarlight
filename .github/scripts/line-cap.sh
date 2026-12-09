@@ -2,8 +2,9 @@
 # Every tracked file within the line cap. Exit 0 when all are, 1 naming each
 # that is not. A lockfile is written by its tool, an image has no lines, a
 # vector holds whatever bytes its case needs, a table under a `data/` is
-# written by the script beside it, and a fixture is what a test is handed as
-# it was published, so none of those is counted.
+# written by the script beside it, a fixture is what a test is handed as
+# it was published, and a project in examples/ci is one kit.yml holds the
+# kit to, so none of those is counted.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -14,7 +15,7 @@ while IFS= read -r -d '' file; do
   case "$file" in
     *.lock | */package-lock.json | package-lock.json | */pnpm-lock.yaml) continue ;;
     # The data every tool leaves out alike (test_data.py).
-    vectors/*/* | */fixtures/*) continue ;;
+    vectors/*/* | */fixtures/* | examples/ci/*) continue ;;
     */data/*.txt) continue ;;
     *.png | *.jpg | *.jpeg | *.gif | *.ico | *.svg | *.webp) continue ;;
     *) ;;

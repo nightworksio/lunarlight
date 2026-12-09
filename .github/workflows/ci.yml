@@ -628,6 +628,7 @@ jobs:
             !LICENSE.md
             !vectors/*/**
             !**/fixtures/**
+            !examples/ci/**
 
   # No tracked file is longer than 1000 lines. Lockfiles, images and vectors
   # are not counted.

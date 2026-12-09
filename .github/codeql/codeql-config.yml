@@ -2,7 +2,8 @@
 # their keys, salts and nonces are fixed so that a test is repeatable, a
 # published vector is kept as it was published, and a test prints the
 # secret it checks, so the queries that find a hard-coded key or a logged
-# secret would report every one of them, and none of it ships. The test kit
+# secret would report every one of them, and none of it ships. Nor do the
+# projects in examples/ci, which kit.yml holds the kit to. The test kit
 # and the packages' tools run only under a test. What is left is shipped,
 # and an open alert in it fails codeql.yml's report job (codeql.py), which
 # leaves these same paths out.
@@ -14,6 +15,7 @@ paths-ignore:
   - "**/*.test.ts"
   - "**/fixtures/**"
   - "vectors/**"
+  - "examples/ci/**"
   - "fuzz/**"
   - "crates/lunarlight-testkit/**"
   - "packages/ts/tools/**"

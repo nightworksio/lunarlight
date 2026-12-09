@@ -14,6 +14,7 @@ extend-exclude = [
     # The data every tool leaves out alike (test_data.py).
     "vectors/*/",
     "**/fixtures/",
+    "examples/ci/",
     # The subtags of the language registry, which read as misspelled words.
     "crates/lunarlight-locale/data/",
     "crates/lunarlight-messageformat/data/",

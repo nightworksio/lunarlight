@@ -178,7 +178,7 @@ links:
 
 # The Markdown, dot-directories included.
 markdown:
-    markdownlint-cli2 '**/*.md' '!target/**' '!**/node_modules/**' '!**/vendor/**' '!LICENSE.md' '!.claude/**' '!.planning/**' '!vectors/*/**' '!**/fixtures/**'
+    markdownlint-cli2 '**/*.md' '!target/**' '!**/node_modules/**' '!**/vendor/**' '!LICENSE.md' '!.claude/**' '!.planning/**' '!vectors/*/**' '!**/fixtures/**' '!examples/ci/**'
 
 # Lockfiles, images and vectors are not counted.
 
