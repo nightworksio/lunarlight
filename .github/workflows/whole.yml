@@ -133,3 +133,31 @@ jobs:
           shard: ${{ matrix.shard }}
           shards: ${{ needs.plan.outputs.total }}
           minutes: 340
+
+  # What the night proved, every mutant its shards caught or found
+  # unviable, kept for the pushes: the next one's ledger drops each of them
+  # from what earlier pushes carried (kit-ledger.sh reads the artifact
+  # `rust-mutants-ledger-proven`, `rust` being ci.yml's job that calls the
+  # kit), so a backlog too big for the pushes is worked off a share a night.
+  proven:
+    needs: [plan, mutants-whole]
+    if: ${{ !cancelled() && needs.plan.outputs.shards != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants-*
+          path: ${{ runner.temp }}/mutants-results
+      - run: python3 .github/scripts/kit-ledger.py proven "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/proven/proven.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-mutants-ledger-proven
+          path: ${{ runner.temp }}/proven/proven.txt
+          if-no-files-found: error
+          retention-days: 30

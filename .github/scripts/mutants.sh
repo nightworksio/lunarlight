@@ -7,11 +7,14 @@
 # whose tests time out. A workspace or a package with nothing to mutate
 # passes, saying so: a crate that is a stub has no mutant.
 #
-# A pull request's run takes the mutants of its diff against its base, and a
-# push's those of the diff from BASE, the last commit where CI's mutants
-# passed (green-base.sh, EVENT). A push whose BASE is not in the history
-# takes every mutant, and so does any other run and a run on a developer's
-# machine. CI deals the mutants over its shards with
+# A pull request's run takes the mutants of its diff against its base. A
+# push's run takes those kit-ledger.py chose, which MUTANTS_SELECTED names:
+# what the push brought and what the pushes before it left unproven, as
+# many as the shards test in their time; its bases job lists what the push
+# brought with `--list`, from BASE, the commit of the last push that kept a
+# ledger (kit-diff.sh, EVENT). A push whose BASE is not in the history takes
+# every mutant, and so does any other run and a run on a developer's
+# machine (kit-mutants.sh). CI deals the mutants over its shards with
 # `--shard`.
 #
 # The suite runs under nextest's `mutants` profile (.config/nextest.toml),
@@ -28,9 +31,5 @@ if [[ "$#" -gt 0 && "$1" != -* ]]; then
   shift
 fi
 
-# The change since BASE, as kit-diff.sh reads EVENT and BASE, or nothing.
-scope="$("${here}/kit-diff.sh" in-diff)"
-read -r -a scope <<<"$scope"
-
 export NEXTEST_PROFILE=mutants
-cargo mutants "${target[@]}" --no-shuffle ${scope[@]+"${scope[@]}"} "$@"
+exec "${here}/kit-mutants.sh" cargo mutants "${target[@]}" --no-shuffle "$@"

@@ -115,6 +115,16 @@ def main() -> int:
             print(f"flags: mutants.sh {' '.join(argv)} ({name}): {said or 'taken'}")
             if said:
                 problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} from {name}: {said}")
+            # And as a push's shard runs it, over the mutants it is handed by
+            # name (kit-mutants.sh), here one that is no mutant at all.
+            if "--list" not in argv:
+                selected = pathlib.Path(temp) / "selected.txt"
+                selected.write_text("src/lib.rs:1:1: replace nothing with nothing\n")
+                said = ask_mutants([str(ROOT / ".github/scripts/mutants.sh"), *argv, "--list"], ROOT,
+                                   {**env, "MUTANTS_SELECTED": str(selected)})
+                print(f"flags: mutants.sh {' '.join(argv)} by name ({name}): {said or 'taken'}")
+                if said:
+                    problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} by name from {name}: {said}")
         argv = fastly_kv(ROOT)
         said = ask_mutants(["cargo", "mutants", *argv, "--list", "--in-diff", str(empty)],
                            ROOT / "standalone/lunarlight-store-fastly-kv", dict(os.environ))

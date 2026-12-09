@@ -19,7 +19,8 @@ class Shards(unittest.TestCase):
     def test_the_matrix_takes_the_count_the_bases_job_works_out(self):
         kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()
         self.assertIn("shard: ${{ fromJSON(needs.bases.outputs.shards) }}", kit)
-        self.assertIn('| python3 "${KIT}/.github/scripts/shards.py"', kit)
+        # It counts the mutants the ledger took, not every one the change brings.
+        self.assertIn('python3 "${KIT}/.github/scripts/shards.py" < "${plan}/selected.txt"', kit)
         # The gate lists its mutants as mutants.sh takes them.
         ci = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("      mutants-list: .github/scripts/mutants.sh --list\n", ci)

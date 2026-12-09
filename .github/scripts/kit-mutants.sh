@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs a cargo-mutants command over the mutants the kit's mutants tier takes.
+#
+#   kit-mutants.sh <command> [<argument>...]
+#
+# Where MUTANTS_SELECTED names a file, the mutants it names and no other
+# (kit-ledger.py plan wrote it), by `--re` patterns that match each name
+# whole, and none at all where it names none; otherwise those of the change
+# kit-diff.sh reads from EVENT and BASE, by `--in-diff`, or every one where
+# there is no change to read.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+[[ "$#" -gt 0 ]] || { echo "usage: kit-mutants.sh <command> [<argument>...]" >&2; exit 2; }
+
+if [[ -n "${MUTANTS_SELECTED:-}" ]]; then
+  if ! grep -q '[^[:space:]]' "$MUTANTS_SELECTED"; then
+    echo "kit-mutants: no mutant is taken" >&2
+    exit 0
+  fi
+  patterns="$(python3 "${here}/kit-ledger.py" regexes "$MUTANTS_SELECTED")"
+  scope=()
+  while IFS= read -r pattern; do
+    scope+=(--re "$pattern")
+  done <<<"$patterns"
+else
+  change="$("${here}/kit-diff.sh" in-diff)"
+  read -r -a scope <<<"$change"
+fi
+exec "$@" ${scope[@]+"${scope[@]}"}

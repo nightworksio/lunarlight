@@ -1,7 +1,7 @@
 # The kit's tiers for a Rust workspace, the ones Lunarlight's own gate runs:
 # smoke (formatting, spelling and the workflows), test (the suite), coverage
-# (a floor of lines), mutants (the mutants of a change, from the last commit
-# where they passed), supply-chain (bans, licences, sources and the
+# (a floor of lines), mutants (the mutants of a change, and what the pushes
+# before it left unproven), supply-chain (bans, licences, sources and the
 # advisories of every lockfile), secrets (gitleaks over the history) and
 # vectors (a runner held to the shared vectors). ci.yml calls it for
 # Lunarlight, and kit.yml over the projects in examples/ci, which stand for
@@ -99,17 +99,17 @@ on:
         type: string
         default: ""
       mutants:
-        description: The command of each mutants shard, which reads SHARD, SHARDS, EVENT and BASE
+        description: The command of each mutants shard, which reads SHARD and SHARDS, and takes the mutants MUTANTS_SELECTED names (kit-mutants.sh)
         type: string
-        default: cargo mutants --workspace --no-shuffle --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin $("${KIT}/.github/scripts/kit-diff.sh" in-diff)
+        default: '"${KIT}/.github/scripts/kit-mutants.sh" cargo mutants --workspace --no-shuffle --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin'
       mutants-tools:
         description: The tools the mutants tier installs
         type: string
         default: cargo-mutants
       mutants-list:
-        description: A command that names the change's mutants, one to a line, without building, from which they are dealt over a shard for about every 60 (shards.py)
+        description: A command that names the mutants of the change EVENT and BASE say, one to a line, without building (kit-mutants.sh), or every mutant where EVENT is everything
         type: string
-        default: cargo mutants --workspace --list $("${KIT}/.github/scripts/kit-diff.sh" in-diff)
+        default: '"${KIT}/.github/scripts/kit-mutants.sh" cargo mutants --workspace --list'
       mutants-minutes:
         description: How long a shard's command may take, well within the job's 90 minutes, so what it found is kept either way
         type: number
@@ -171,8 +171,8 @@ on:
         description: How the coverage tier ended
         value: ${{ jobs.coverage.outputs.outcome }}
       mutants:
-        description: How the mutants tier's last shard ended
-        value: ${{ jobs.mutants-shard.outputs.outcome }}
+        description: How the mutants tier ended, failure while a mutant it took or carried is unproven
+        value: ${{ jobs.mutants.outputs.outcome }}
       supply-chain:
         description: How the supply-chain tier ended
         value: ${{ jobs.supply-chain.outputs.outcome }}
@@ -195,8 +195,17 @@ jobs:
   # The commit mutants and vectors hold a change against (kit-base.sh): a
   # pull request's base, or on a push the merge base with the newest commit
   # where `<caller> / <tier>` passed in the caller's workflow; nothing, and
-  # so everything, on any other run. And how many shards the mutants are
-  # dealt over, from how many the change brings, listed without building.
+  # so everything, on any other run.
+  #
+  # And the mutants a push takes, which converge however big a push is: the
+  # mutants of the change since the last push that kept a ledger, and what
+  # that push left unproven and no run has proven since (kit-ledger.sh),
+  # the change's first, up to what the shards test in their time; the rest
+  # is carried to the next push, and whole.yml's nightly share proves what
+  # it reaches of it. Without a ledger, as on the first push, the change is
+  # the one since the green base. A pull request takes its change whole.
+  # They are listed without building, and dealt over a shard for about
+  # every 60 (shards.py).
   bases:
     if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') || contains(format(' {0} ', inputs.tiers), ' vectors ') }}
     runs-on: ubuntu-latest
@@ -248,14 +257,38 @@ jobs:
           tools: ${{ inputs.mutants-tools }}
           before: ${{ inputs.before }}
           working-directory: ${{ inputs.working-directory }}
+      - id: ledger
+        if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') && github.event_name == 'push' && !inputs.everything }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          NAME: ${{ inputs.caller }}-mutants-ledger
+        run: '"${KIT}/.github/scripts/kit-ledger.sh" "$NAME" "${RUNNER_TEMP}/ledger"'
       - id: shards
         if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         working-directory: ${{ inputs.working-directory }}
         env:
-          EVENT: ${{ steps.bases.outputs.mutants && github.event_name || 'everything' }}
-          BASE: ${{ steps.bases.outputs.mutants }}
+          EVENT: ${{ (steps.ledger.outputs.base || steps.bases.outputs.mutants) && github.event_name || 'everything' }}
+          BASE: ${{ steps.ledger.outputs.base || steps.bases.outputs.mutants }}
           LIST: ${{ inputs.mutants-list }}
-        run: bash -euo pipefail -c "$LIST" | python3 "${KIT}/.github/scripts/shards.py"
+          # Only a push carries what it cannot take to the next one.
+          MUTANTS_CAP: ${{ github.event_name == 'push' && !inputs.everything && 'shards' || 'none' }}
+        run: |
+          set -euo pipefail
+          plan="${RUNNER_TEMP}/mutants-selection"
+          bash -euo pipefail -c "$LIST" > "${RUNNER_TEMP}/own.txt"
+          : > "${RUNNER_TEMP}/every.txt"
+          if [ -d "${RUNNER_TEMP}/ledger/backlog" ]; then
+            EVENT=everything BASE="" bash -euo pipefail -c "$LIST" > "${RUNNER_TEMP}/every.txt"
+          fi
+          python3 "${KIT}/.github/scripts/kit-ledger.py" plan "${RUNNER_TEMP}/ledger" "${RUNNER_TEMP}/own.txt" "${RUNNER_TEMP}/every.txt" "$plan"
+          python3 "${KIT}/.github/scripts/shards.py" < "${plan}/selected.txt"
+      - if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.caller }}-mutants-selection
+          path: ${{ runner.temp }}/mutants-selection
+          retention-days: 7
 
   smoke:
     if: ${{ contains(format(' {0} ', inputs.tiers), ' smoke ') }}
@@ -418,12 +451,15 @@ jobs:
           tools: ${{ inputs.mutants-tools }}
           before: ${{ inputs.before }}
           working-directory: ${{ inputs.working-directory }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.caller }}-mutants-selection
+          path: ${{ runner.temp }}/mutants-selection
       - id: run
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         env:
-          EVENT: ${{ needs.bases.outputs.mutants && github.event_name || 'everything' }}
-          BASE: ${{ needs.bases.outputs.mutants }}
+          MUTANTS_SELECTED: ${{ runner.temp }}/mutants-selection/selected.txt
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
         with:
@@ -435,28 +471,50 @@ jobs:
       - if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutants-${{ matrix.shard }}
+          name: ${{ inputs.caller }}-mutants-shard-${{ matrix.shard }}
           path: ${{ inputs.working-directory }}/mutants.out
           if-no-files-found: ignore
           retention-days: 7
       - *verdict
       - *save
 
-  # The shards' one answer, whose success the bases job reads as every
-  # mutant of the change tested: a shard cancelled before it ended fails it.
+  # The shards' one answer, and the ledger the next push plans from: every
+  # mutant taken that no shard proved, caught or unviable, and every one
+  # carried (kit-ledger.py settle). It fails while one is left, so a missed
+  # mutant, one a cancelled shard never reported, and one the cap carried
+  # all keep the tier red, each named in the summary, until a run proves
+  # it. A push keeps the ledger whatever the answer, even when the run is
+  # cancelled, with what its shards reported.
   mutants:
-    needs: mutants-shard
+    needs: [bases, mutants-shard]
     if: ${{ always() && contains(format(' {0} ', inputs.tiers), ' mutants ') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    outputs:
+      outcome: ${{ steps.verdict.outputs.outcome }}
     steps:
-      - env:
-          RESULT: ${{ needs.mutants-shard.result }}
-        run: |
-          if [ "$RESULT" != "success" ]; then
-            echo "::error::A mutants shard ended ${RESULT}; its mutants artifact names each mutant that survived."
-            exit 1
-          fi
+      - *kit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.caller }}-mutants-selection
+          path: ${{ runner.temp }}/mutants-selection
+      # A shard that kept nothing reported nothing, and its mutants stay.
+      - continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ inputs.caller }}-mutants-shard-*
+          path: ${{ runner.temp }}/mutants-results
+      - id: run
+        continue-on-error: true
+        run: python3 "${KIT}/.github/scripts/kit-ledger.py" settle "${RUNNER_TEMP}/mutants-selection" "${RUNNER_TEMP}/mutants-results" "${RUNNER_TEMP}/ledger/backlog.txt"
+      - if: ${{ always() && github.event_name == 'push' && !inputs.everything }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.caller }}-mutants-ledger
+          path: ${{ runner.temp }}/ledger/backlog.txt
+          if-no-files-found: error
+          retention-days: 30
+      - *verdict
 
   vectors:
     needs: bases

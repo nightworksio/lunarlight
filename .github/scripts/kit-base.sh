@@ -6,8 +6,10 @@
 #
 # A pull request is held against its base (BASE), and a push against the
 # last commit where every job <jobs> names passed (green-base.sh, with the
-# push's own base, BEFORE, to fall back on), so what one push leaves missed
-# is asked again of the next. Any other run, and one where EVERYTHING is
+# push's own base, BEFORE, to fall back on), so what one push leaves red is
+# asked again of the next. The mutants tier starts from the ledger the last
+# push kept where there is one (kit-ledger.sh), and from this where there
+# is none. Any other run, and one where EVERYTHING is
 # `true`, takes everything. EVENT is the event's name. The workflow whose
 # runs are read is the one WORKFLOW_REF names, as `github.workflow_ref`
 # writes it, which in a reusable workflow is its caller's.

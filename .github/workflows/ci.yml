@@ -7,8 +7,8 @@
 # and mutation testing in shards. Formatting, spelling, the workflows, the
 # suite, coverage, the dependency audits, the mutants and the vectors are
 # the kit's tiers (kit-rust.yml, kit-ts.yml), which the rust and ts jobs
-# call as a project that builds on Lunarlight calls them. The PHP packages and the ext-lunarlight
-# workspace are php.yml's. The benchmarks run nightly, every mutant over a
+# call as a project that builds on Lunarlight calls them. The PHP packages
+# and the ext-lunarlight workspace are php.yml's. The benchmarks run nightly, every mutant over a
 # week of nights in whole.yml, and the fuzz targets in fuzz.yml. `just ci`
 # runs the same steps locally, in its own order, all but these: the
 # mutants, which are too heavy to run before every push, and the jobs that
@@ -147,9 +147,12 @@ jobs:
   # architecture tests, every line run, bans, licences and sources and the
   # advisories of every lockfile, the mutants of a change, and the shared
   # vectors through every implementation. Each tier is a job, `rust /
-  # <tier>`, and the kit holds mutants and vectors against the last commit
-  # where theirs passed. A nightly run and one started by hand mutate
-  # nothing here: whole.yml mutates the workspace.
+  # <tier>`. The kit holds vectors against the last commit where theirs
+  # passed, and a push's mutants converge: each takes what it brought and
+  # what the pushes before it left unproven, as many as the shards test,
+  # and carries the rest. A nightly run and one started by hand mutate
+  # nothing here: whole.yml mutates the workspace, and its night's proofs
+  # come off what is carried.
   rust:
     permissions:
       contents: read
@@ -194,9 +197,10 @@ jobs:
         cargo deny --locked check bans licenses sources
         .github/scripts/advisories.sh
       # A pull request mutates what its diff touches, and a push what changed
-      # since the last commit where `rust / mutants` passed, dealt over a
-      # shard for about every 60 of them, up to 16. `just mutants-count` says
-      # before a push how many it brings.
+      # since the last push that kept a ledger, with what that push left
+      # unproven, up to 16 shards of about 60 each, carrying the rest to the
+      # next push (kit-ledger.py). `just mutants-count` says before a push
+      # how many it brings.
       mutants-tools: cargo-nextest cargo-mutants
       mutants-list: .github/scripts/mutants.sh --list
       mutants: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin

@@ -1,0 +1,247 @@
+"""The ledger of a push's mutants: which the kit's mutants tier tests, and
+which it leaves unproven for the next push.
+
+    python3 .github/scripts/kit-ledger.py plan <ledger> <own> <every> <out>
+    python3 .github/scripts/kit-ledger.py settle <selection> <results> <out>
+    python3 .github/scripts/kit-ledger.py proven <results> <out>
+    python3 .github/scripts/kit-ledger.py regexes <list>
+
+A push mutates what it brings, and what the pushes before it left
+unproven, so that a push too big for the shards' time is finished by the
+next ones rather than asked again whole. The last push's backlog, the
+mutants it left unproven named at its commit, is in <ledger>/backlog
+(kit-ledger.sh fetches it), and the mutants a later run elsewhere proved,
+as whole.yml's nightly share does, each at its own commit, in
+<ledger>/proven-*. Each directory holds `commit` and a list of names, one
+to a line, as cargo-mutants writes them: `<file>:<line>:<column>: <what>`.
+
+`plan` moves each name to HEAD through the diff from its commit (`remap`):
+a mutant on a line the diff leaves alone is the same mutant at its new
+line, and one on a line the diff changes, or in a file it removes, is
+dropped, since the change's own mutants, <own>, which the caller listed
+from the diff since the backlog's commit, are made from those lines anew.
+It drops what was proven since and what is no mutant of HEAD (<every>, the
+whole list, read where the backlog is not empty), and writes
+<out>/selected.txt, the change's mutants first and then the backlog's
+oldest, up to what the shards test in their time (shards.py), and
+<out>/carried.txt, the rest, which the next push takes. MUTANTS_CAP
+`none` takes every one, for a run that keeps no ledger, such as a pull
+request's.
+
+`settle` reads the shards' mutants.out directories under <results> and
+writes <out>, the new backlog: every mutant of <selection>/selected.txt no
+shard proved, and <selection>/carried.txt. A mutant is proven when it was
+caught, or when it does not build (unviable); one that was missed, that
+timed out, or that no shard reported, as in a shard that was cancelled,
+stays. It exits 1 naming the backlog where it is not empty, so a carried
+mutant keeps the tier red until a run proves it. `proven` writes what the
+mutants.out directories under <results> proved. `regexes` writes the
+`--re` patterns that take exactly the names of <list>, a hundred to a line,
+so no argument is longer than a system takes (kit-mutants.sh).
+
+It exits 2 when it is given what it cannot read."""
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+import shards
+
+# What the shards test in their time, the most a push takes.
+CAP = shards.PER_SHARD * shards.MOST
+# What `settle` names in the log and the summary, the rest in the backlog
+# artifact.
+SHOWN = 50
+NAME = re.compile(r"^(?P<file>[^:]+):(?P<line>\d+):(?P<column>\d+): (?P<what>.+)$")
+# What cargo-mutants' regular expressions read as other than itself.
+META = set("\\.+*?()|[]{}^$#&-~")
+# The names in one `--re` pattern.
+PER_PATTERN = 100
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+class Unreadable(Exception):
+    """What this script is given is not what it reads."""
+
+
+def names(path: pathlib.Path) -> list[str]:
+    """The names a file lists, one to a line, blank lines passed over; none
+    where there is no file."""
+    if not path.is_file():
+        return []
+    return [line.strip() for line in path.read_text().splitlines() if line.strip()]
+
+
+def unique(listed: list[str]) -> list[str]:
+    seen: set[str] = set()
+    return [name for name in listed if not (name in seen or seen.add(name))]
+
+
+def hunks(diff: str) -> dict[str, list[tuple[int, int, int]]]:
+    """The hunks of a `git diff -U0 --no-renames` of each old file: where
+    each starts in the old file, how many old lines it replaces, and how
+    many new lines it writes. A removed file is one hunk over every line."""
+    found: dict[str, list[tuple[int, int, int]]] = {}
+    old = None
+    for line in diff.splitlines():
+        if line.startswith("--- "):
+            old = None if line == "--- /dev/null" else line.removeprefix("--- a/")
+            if old is not None:
+                found[old] = []
+        elif line == "+++ /dev/null" and old is not None:
+            found[old] = [(1, sys.maxsize, 0)]
+            old = None
+        elif (match := HUNK.match(line)) and old is not None:
+            found[old].append((int(match.group(1)), int(match.group(2) or "1"), int(match.group(4) or "1")))
+    return found
+
+
+def moved(line: int, changes: list[tuple[int, int, int]]) -> int | None:
+    """Where an old line is after `changes`, or None where they change it.
+    A hunk that replaces no line inserts after the line it starts at."""
+    shift = 0
+    for start, count, written in changes:
+        if count and start <= line < start + count:
+            return None
+        if (line >= start + count) if count else (line > start):
+            shift += written - count
+    return line + shift
+
+
+def remap(listed: list[str], diff: str) -> list[str]:
+    """Each name of `listed` where the diff leaves its line, and none of
+    those whose line it changes."""
+    changes = hunks(diff)
+    found = []
+    for name in listed:
+        match = NAME.match(name)
+        if match is None:
+            raise Unreadable(f"`{name}` is not `<file>:<line>:<column>: <what>`")
+        line = moved(int(match.group("line")), changes.get(match.group("file"), []))
+        if line is not None:
+            found.append(f"{match.group('file')}:{line}:{match.group('column')}: {match.group('what')}")
+    return found
+
+
+def diff(commit: str) -> str:
+    run = subprocess.run(["git", "diff", "-U0", "--no-renames", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
+                          "--no-ext-diff", commit, "HEAD"],
+                         capture_output=True, text=True, check=False)
+    if run.returncode != 0:
+        raise Unreadable(f"git cannot diff {commit} with HEAD: {run.stderr.strip()}")
+    return run.stdout
+
+
+def at_head(directory: pathlib.Path, listed: str) -> list[str]:
+    """The names a ledger directory lists, moved to HEAD from its commit."""
+    commit = (directory / "commit").read_text().strip() if (directory / "commit").is_file() else ""
+    if not commit:
+        raise Unreadable(f"{directory} names no commit")
+    return remap(names(directory / listed), diff(commit))
+
+
+def plan(ledger: pathlib.Path, own: list[str], every: list[str], out: pathlib.Path, cap: int = CAP) -> str:
+    backlog = at_head(ledger / "backlog", "backlog.txt") if (ledger / "backlog").is_dir() else []
+    proven: set[str] = set()
+    for directory in sorted(ledger.glob("proven-*")):
+        proven.update(at_head(directory, "proven.txt"))
+    there = set(every)
+    carried = [name for name in backlog if name not in proven and name in there]
+    wanted = unique([*own, *carried])
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "selected.txt").write_text("".join(f"{name}\n" for name in wanted[:cap]))
+    (out / "carried.txt").write_text("".join(f"{name}\n" for name in wanted[cap:]))
+    before = len(names(ledger / "backlog" / "backlog.txt"))
+    return (f"kit-ledger: {len(own)} mutants of the change, and {len(carried)} of the {before} left "
+            f"unproven before, the rest proven since, made anew by the change or made no more; "
+            f"{min(len(wanted), cap)} taken, {max(0, len(wanted) - cap)} carried to the next push")
+
+
+def outcomes(results: pathlib.Path) -> dict[str, set[str]]:
+    """Each outcome's names, over every mutants.out directory below `results`."""
+    found: dict[str, set[str]] = {kind: set() for kind in ["caught", "unviable", "missed", "timeout"]}
+    for kind, listed in found.items():
+        for path in sorted(results.rglob(f"{kind}.txt")):
+            listed.update(names(path))
+    return found
+
+
+def summary(text: str) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as file:
+            file.write(text)
+
+
+def escaped(text: str) -> str:
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path) -> int:
+    selected, carried = names(selection / "selected.txt"), names(selection / "carried.txt")
+    found = outcomes(results)
+    proven = found["caught"] | found["unviable"]
+    left = unique([name for name in selected if name not in proven] + carried)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(f"{name}\n" for name in left))
+
+    def why(name: str) -> str:
+        for kind, said in [("missed", "missed"), ("timeout", "timed out")]:
+            if name in found[kind]:
+                return said
+        return "carried" if name in carried else "not reported"
+
+    counts = {said: sum(1 for name in left if why(name) == said)
+              for said in ["missed", "timed out", "not reported", "carried"]}
+    tested = sum(1 for name in selected if name in proven)
+    line = (f"{tested} of {len(selected)} mutants taken were proven; {len(left)} are left unproven: "
+            + ", ".join(f"{count} {said}" for said, count in counts.items()))
+    print(f"kit-ledger: {line}")
+    rows = "".join(f"| `{name}` | {why(name)} |\n" for name in left[:SHOWN])
+    more = f"\nAnd {len(left) - SHOWN} more, in the ledger artifact.\n" if len(left) > SHOWN else ""
+    summary(f"### Mutants\n\n{line}.\n\n" + (f"| Mutant | Why |\n| --- | --- |\n{rows}{more}" if left else ""))
+    for name in left[:SHOWN]:
+        print(f"::error::{escaped(f'mutant {why(name)}: {name}')}")
+    if len(left) > SHOWN:
+        print(f"::error::{len(left) - SHOWN} more mutants are left unproven, named in the ledger artifact")
+    return 1 if left else 0
+
+
+def regexes(listed: list[str]) -> list[str]:
+    """Patterns that match each name of `listed` whole, and nothing else."""
+    def literal(name: str) -> str:
+        return "".join(f"\\{character}" if character in META else character for character in name)
+
+    return [f"^(?:{'|'.join(literal(name) for name in listed[at:at + PER_PATTERN])})$"
+            for at in range(0, len(listed), PER_PATTERN)]
+
+
+def main(argv: list[str]) -> int:
+    try:
+        match argv:
+            case ["plan", ledger, own, every, out]:
+                cap = sys.maxsize if os.environ.get("MUTANTS_CAP") == "none" else CAP
+                print(plan(pathlib.Path(ledger), names(pathlib.Path(own)), names(pathlib.Path(every)),
+                           pathlib.Path(out), cap))
+                return 0
+            case ["settle", selection, results, out]:
+                return settle(pathlib.Path(selection), pathlib.Path(results), pathlib.Path(out))
+            case ["proven", results, out]:
+                found = outcomes(pathlib.Path(results))
+                pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
+                pathlib.Path(out).write_text("".join(f"{name}\n" for name in sorted(found["caught"] | found["unviable"])))
+                return 0
+            case ["regexes", listed]:
+                print("".join(f"{pattern}\n" for pattern in regexes(names(pathlib.Path(listed)))), end="")
+                return 0
+            case _:
+                print(__doc__.split("\n\n")[1], file=sys.stderr)
+                return 2
+    except (Unreadable, OSError) as error:
+        print(f"kit-ledger: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
