@@ -84,12 +84,14 @@ impl Marker {
     /// Whose `text` is.
     #[must_use]
     pub fn check<'t>(&self, text: &'t str) -> Standing<'t> {
-        let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+        let (first, rest, ended) = match text.split_once('\n') {
+            Some((first, rest)) => (first, rest, true),
+            None => (text, "", false),
+        };
         let first = first.strip_suffix('\r').unwrap_or(first);
         let Some(written) = first.strip_prefix(&self.prefix) else {
             return Standing::Unmarked;
         };
-        let ended = text.len() > first.len();
         if ended && written == digest(rest) {
             Standing::Ours(rest)
         } else {
