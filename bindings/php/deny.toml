@@ -19,7 +19,6 @@ multiple-versions = "deny"
 wildcards = "deny"
 allow-wildcard-paths = true
 skip = [
-  { crate = "base64@0.23.1", reason = "ureq, which ext-php-rs's build fetches PHP's development pack with on Windows, requires 0.23 and lunarlight-webhook requires 0.22" },
   { crate = "syn@2.0.119", reason = "jiff-static, beneath jiff, and openssl-macros and thiserror-impl 1, beneath ext-php-rs's build, require 2 and the rest of the graph requires 3" },
   { crate = "thiserror@1.0.69", reason = "cargo_metadata 0.15, beneath skeptic in ext-php-rs's build, requires 1 and ext-php-rs requires 2" },
   { crate = "thiserror-impl@1.0.69", reason = "the derive of thiserror 1, which the line above names" },
