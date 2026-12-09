@@ -928,16 +928,16 @@
         },
         {
             "name": "illuminate/config",
-            "version": "v13.45.0",
+            "version": "v13.46.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/illuminate/config.git",
-                "reference": "19fda141b20106831e641234805195fcced46fd4"
+                "reference": "eef03154039b20344eb24c72922bf388d727782e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/illuminate/config/zipball/19fda141b20106831e641234805195fcced46fd4",
-                "reference": "19fda141b20106831e641234805195fcced46fd4",
+                "url": "https://api.github.com/repos/illuminate/config/zipball/eef03154039b20344eb24c72922bf388d727782e",
+                "reference": "eef03154039b20344eb24c72922bf388d727782e",
                 "shasum": ""
             },
             "require": {
@@ -972,20 +972,20 @@
                 "issues": "https://github.com/laravel/framework/issues",
                 "source": "https://github.com/laravel/framework"
             },
-            "time": "2026-10-06T02:42:44+00:00"
+            "time": "2026-12-07T15:52:55+00:00"
         },
         {
             "name": "illuminate/container",
-            "version": "v13.45.0",
+            "version": "v13.46.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/illuminate/container.git",
-                "reference": "c5caad11f2fff4447be98d832b07b4ee4102c29c"
+                "reference": "f4c0e9d8df9d87a6eb6205e1102e919ffa7d30ae"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/illuminate/container/zipball/c5caad11f2fff4447be98d832b07b4ee4102c29c",
-                "reference": "c5caad11f2fff4447be98d832b07b4ee4102c29c",
+                "url": "https://api.github.com/repos/illuminate/container/zipball/f4c0e9d8df9d87a6eb6205e1102e919ffa7d30ae",
+                "reference": "f4c0e9d8df9d87a6eb6205e1102e919ffa7d30ae",
                 "shasum": ""
             },
             "require": {
@@ -1034,7 +1034,7 @@
                 "issues": "https://github.com/laravel/framework/issues",
                 "source": "https://github.com/laravel/framework"
             },
-            "time": "2026-10-20T10:26:12+00:00"
+            "time": "2026-12-08T15:22:30+00:00"
         },
         {
             "name": "illuminate/contracts",
@@ -1086,16 +1086,16 @@
         },
         {
             "name": "illuminate/log",
-            "version": "v13.45.0",
+            "version": "v13.46.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/illuminate/log.git",
-                "reference": "bba7b69e325e23b841c27dd17189c0f01f3add7d"
+                "reference": "a3057498cc61a67946d1f034523867fc8753856a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/illuminate/log/zipball/bba7b69e325e23b841c27dd17189c0f01f3add7d",
-                "reference": "bba7b69e325e23b841c27dd17189c0f01f3add7d",
+                "url": "https://api.github.com/repos/illuminate/log/zipball/a3057498cc61a67946d1f034523867fc8753856a",
+                "reference": "a3057498cc61a67946d1f034523867fc8753856a",
                 "shasum": ""
             },
             "require": {
@@ -1136,7 +1136,7 @@
                 "issues": "https://github.com/laravel/framework/issues",
                 "source": "https://github.com/laravel/framework"
             },
-            "time": "2026-10-21T11:30:00+00:00"
+            "time": "2026-12-08T15:22:30+00:00"
         },
         {
             "name": "illuminate/macroable",
@@ -2502,28 +2502,28 @@
         },
         {
             "name": "phpstan/phpstan-phpunit",
-            "version": "2.1.7",
+            "version": "2.1.10",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpstan/phpstan-phpunit.git",
-                "reference": "23501e313a071323b92c8d101cb318af423d07d6"
+                "reference": "7d08a1a33175e0e57fa5e0aceb09d1b4badb69db"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan-phpunit/zipball/23501e313a071323b92c8d101cb318af423d07d6",
-                "reference": "23501e313a071323b92c8d101cb318af423d07d6",
+                "url": "https://api.github.com/repos/phpstan/phpstan-phpunit/zipball/7d08a1a33175e0e57fa5e0aceb09d1b4badb69db",
+                "reference": "7d08a1a33175e0e57fa5e0aceb09d1b4badb69db",
                 "shasum": ""
             },
             "require": {
                 "phar-io/version": "^3.2",
                 "php": "^7.4 || ^8.0",
-                "phpstan/phpstan": "^2.3.6"
+                "phpstan/phpstan": "^2.4.0"
             },
             "conflict": {
                 "phpunit/phpunit": "<7.0"
             },
             "require-dev": {
-                "nikic/php-parser": "^5",
+                "nikic/php-parser": "^5.9",
                 "php-parallel-lint/php-parallel-lint": "^1.2",
                 "phpstan/phpstan-deprecation-rules": "^2.0",
                 "phpstan/phpstan-strict-rules": "^2.0",
@@ -2554,9 +2554,9 @@
             ],
             "support": {
                 "issues": "https://github.com/phpstan/phpstan-phpunit/issues",
-                "source": "https://github.com/phpstan/phpstan-phpunit/tree/2.1.7"
+                "source": "https://github.com/phpstan/phpstan-phpunit/tree/2.1.10"
             },
-            "time": "2026-12-03T11:58:11+00:00"
+            "time": "2026-12-08T10:07:50+00:00"
         },
         {
             "name": "phpstan/phpstan-strict-rules",
