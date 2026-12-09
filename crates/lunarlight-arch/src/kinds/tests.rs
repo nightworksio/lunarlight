@@ -15,6 +15,7 @@ const README_HEAD: &str = "\
 | `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign` or `endpoint` |
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect` or `read` |
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | one kind: a report |
+| `short` | a row of two cells |
 
 ## Passing
 

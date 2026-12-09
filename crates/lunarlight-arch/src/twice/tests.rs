@@ -163,6 +163,56 @@ fn takes(f: impl Fn() -> u8) {}
         ]
     );
     assert_eq!(functions("f.rs", "fn a( {"), [], "what is not Rust");
+    assert_eq!(
+        functions("f.rs", "fn a() {}\nimpl A")
+            .iter()
+            .map(Function::label)
+            .collect::<Vec<_>>(),
+        ["f.rs:a"],
+        "an `impl` that the text ends before its body"
+    );
+}
+
+/// A group of no delimiters is what a macro's expansion holds, and never
+/// a source file: its tokens are written as they are, between no marks.
+#[test]
+fn a_group_without_delimiters_is_written_as_its_tokens() {
+    let tokens = trees("a + b".parse().unwrap());
+    let invisible = TokenTree::Group(proc_macro2::Group::new(
+        Delimiter::None,
+        tokens.iter().cloned().collect(),
+    ));
+    let (mut plain, mut grouped) = (Vec::new(), Vec::new());
+    write(&tokens, &mut Names::default(), &mut plain);
+    write(&[invisible], &mut Names::default(), &mut grouped);
+    assert_eq!(plain, ["$0", "+", "$1"]);
+    assert_eq!(grouped, ["", "$0", "+", "$1", ""]);
+}
+
+/// A list that cannot be read is all the rule says, and no source is read
+/// for it.
+#[test]
+fn a_list_that_cannot_be_read_is_named_before_a_source_is_read() {
+    let nowhere = Path::new("/nowhere");
+    let workspace = Workspace {
+        root: nowhere.to_path_buf(),
+        packages: vec![Package {
+            directory: nowhere.to_path_buf(),
+            roots: vec![nowhere.join("src/lib.rs")],
+            ..Package::default()
+        }],
+    };
+    assert_eq!(
+        findings(&workspace, "a.rs:f\nb.rs:g\n").map_err(|error| error.to_string()),
+        Ok(vec![
+            "line 1: a group of known copies says why they are there in a `#` line above it"
+                .to_owned()
+        ])
+    );
+    assert!(
+        findings(&workspace, "").is_err(),
+        "a list that reads is checked against the sources"
+    );
 }
 
 #[test]

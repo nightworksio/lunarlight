@@ -271,6 +271,15 @@ fn a_tree_without_its_packages_cannot_be_read() {
 }
 
 #[test]
+fn a_tree_with_its_php_packages_and_without_its_typescript_ones_cannot_be_read() {
+    let root = std::env::temp_dir().join(format!("lunarlight-affected-php-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("packages/php")).expect("a directory");
+    let read = graph(&root, &Workspace::default());
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(read.is_err_and(|error| error.to_string().contains("packages/ts")));
+}
+
+#[test]
 fn a_manifest_that_cannot_be_read_is_said_so() {
     use std::os::unix::fs::PermissionsExt;
 

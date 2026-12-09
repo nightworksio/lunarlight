@@ -50,7 +50,7 @@ use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
-use proc_macro2::{Delimiter, Spacing, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
 
 use crate::source::{group, is_ident, is_punct, line, read, trees};
 use crate::workspace::{Package, ReadError, Workspace, entries};
@@ -361,7 +361,7 @@ impl Names {
 fn bound(pattern: &[TokenTree], names: &mut Names) {
     for (at, tree) in pattern.iter().enumerate() {
         match tree {
-            TokenTree::Ident(ident) if binds(pattern, at) => {
+            TokenTree::Ident(ident) if binds(ident, pattern, at) => {
                 names.place(&ident.to_string());
             }
             TokenTree::Group(inner) => bound(&trees(inner.stream()), names),
@@ -385,7 +385,7 @@ fn write(tokens: &[TokenTree], names: &mut Names, written: &mut Vec<String>) {
                 write(&trees(inner.stream()), names, written);
                 written.push(close.to_owned());
             }
-            TokenTree::Ident(ident) if binds(tokens, at) => {
+            TokenTree::Ident(ident) if binds(ident, tokens, at) => {
                 written.push(names.place(&ident.to_string()));
             }
             _ => written.push(tree.to_string()),
@@ -393,15 +393,12 @@ fn write(tokens: &[TokenTree], names: &mut Names, written: &mut Vec<String>) {
     }
 }
 
-/// Whether the name at `at` is one a function binds or reads as a local:
-/// a name in lower case that is neither a keyword nor a primitive type,
-/// not reached through `.`, `::` or a lifetime's `'`, not followed by
-/// `::`, by `!` or by the parentheses of a call, and not a field named in
-/// a struct's literal.
-fn binds(tokens: &[TokenTree], at: usize) -> bool {
-    let Some(TokenTree::Ident(ident)) = tokens.get(at) else {
-        return false;
-    };
+/// Whether `ident`, the name at `at` of `tokens`, is one a function binds
+/// or reads as a local: a name in lower case that is neither a keyword nor
+/// a primitive type, not reached through `.`, `::` or a lifetime's `'`,
+/// not followed by `::`, by `!` or by the parentheses of a call, and not a
+/// field named in a struct's literal.
+fn binds(ident: &Ident, tokens: &[TokenTree], at: usize) -> bool {
     let word = ident.to_string();
     let word = word.trim_start_matches("r#");
     let lower = word

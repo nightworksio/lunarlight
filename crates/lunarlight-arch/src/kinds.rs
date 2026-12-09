@@ -84,7 +84,7 @@ impl Told {
                 values: after(listed),
             }
         } else if cell.starts_with("one kind") {
-            return Some(Self::One);
+            Self::One
         } else {
             return None;
         };
