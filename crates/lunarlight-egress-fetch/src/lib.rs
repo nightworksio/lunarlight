@@ -1,7 +1,7 @@
 //! Layer 3, edges, runtime adapter: the egress policy carried out with
 //! `fetch`, for Cloudflare Workers.
 //!
-//! [`client`](fn@client) is an [`Http`](lunarlight_http::Http) that checks
+//! `client` is an [`Http`](lunarlight_http::Http) that checks
 //! every request against a [`Policy`](lunarlight_egress::Policy) before it is
 //! sent. It exists on `wasm32-unknown-unknown`, beside the JavaScript host that
 //! has `fetch`: anywhere else this crate is empty.
