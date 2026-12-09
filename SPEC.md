@@ -541,10 +541,11 @@ lunarlight/
   `Signature` header), `oauth_read` (a token endpoint's answer and a
   server's metadata from any status and body), `codeowners_read` (a file
   as each forge reads it, and the owners of any path), `oci_reference`
-  (an image reference, a digest and a platform read and written back), two
+  (an image reference, a digest and a platform read and written back), three
   of `mail` (`mail_reply`, a server's replies however the bytes are cut,
-  and `mail_address`, an address, a mailbox, a message id and an
-  attachment's name and type written so that each reads back as itself),
+  `mail_address`, an address, a mailbox, a message id and an attachment's
+  name and type written so that each reads back as itself, and
+  `mail_vendors`, any answer of each provider with any status),
   two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
   close and time in any order against what a session promises),
   `activitypub_read` (any document another server sends), `forge_read`
