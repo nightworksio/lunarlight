@@ -1,7 +1,7 @@
 //! What the vectors cannot hold: sources that are generated, and the tree.
 
 use super::*;
-use crate::testing::deep;
+use crate::testing::{deep, shape};
 use crate::{Element, Kind, MOST_DEPTH, Position, Quote, Step, Value};
 
 /// How often a construct is repeated to find a reader that calls itself once
@@ -194,20 +194,6 @@ fn given(source: &str) -> Vec<Value> {
         .into_iter()
         .map(|given| given.value)
         .collect()
-}
-
-/// `value` written out: a joined value as `+[…]`, a choice as `?[…]`, and
-/// anything else as its text.
-fn shape(source: &str, value: &Value) -> String {
-    let inner = |values: &[Value]| {
-        let each: Vec<_> = values.iter().map(|value| shape(source, value)).collect();
-        each.join(", ")
-    };
-    match &value.kind {
-        Kind::Joined(values) => format!("+[{}]", inner(values)),
-        Kind::Choice(values) => format!("?[{}]", inner(values)),
-        _ => value.at.text(source).unwrap().to_owned(),
-    }
 }
 
 /// How many joined values and choices are inside one another in `value`.
