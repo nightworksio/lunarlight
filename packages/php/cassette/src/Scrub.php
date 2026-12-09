@@ -6,6 +6,7 @@ namespace Lunarlight\Cassette;
 
 use Closure;
 use LogicException;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Credentials;
 use Lunarlight\Cassette\Internal\Document;
@@ -88,7 +89,7 @@ final class Scrub
      *
      * @param ?list<Shape> $shapes
      */
-    public function redacting(?Keys $keys = null, ?array $shapes = null): self
+    public function redacting(?Keys $keys = null, #[SensitiveParameter] ?array $shapes = null): self
     {
         return $this->with(static function (self $scrub) use ($keys, $shapes): void {
             $scrub->keys = $keys;
@@ -231,16 +232,16 @@ final class Scrub
     private function redacted(Exchange $exchange, Redact $by, Gate $gate): Exchange
     {
         $request = $exchange->request;
-        $headers = array_values(array_filter(
+        $headers = array_values(Lists::filter(
             $request->headers(),
-            static fn(array $header): bool => !self::ofTheWire($header),
+            static fn(#[SensitiveParameter] array $header): bool => !self::ofTheWire($header),
         ));
         $asked = new Asked($request->method, $request->url(), $headers, $this->keep($headers, $request->body(), $gate));
         $answer = $exchange->answer;
         if ($answer instanceof Answered) {
-            $kept = array_values(array_filter(
+            $kept = array_values(Lists::filter(
                 $answer->headers(),
-                fn(array $header): bool => !self::ofTheWire($header)
+                fn(#[SensitiveParameter] array $header): bool => !self::ofTheWire($header)
                     && array_any($this->headers, static fn(string $name): bool => Text::sameName($name, $header[0])),
             ));
             $answer = new Answered($answer->status, $kept, $this->keep($kept, $answer->body(), $gate));
@@ -264,9 +265,9 @@ final class Scrub
         if (\strlen($bytes) > $this->longest) {
             return Body::omitted(Omission::TooLong);
         }
-        $compressed = array_any(
+        $compressed = Lists::any(
             $headers,
-            static fn(array $header): bool => Text::sameName($header[0], 'content-encoding'),
+            static fn(#[SensitiveParameter] array $header): bool => Text::sameName($header[0], 'content-encoding'),
         );
         $hidden = $compressed || (!Utf8::is($bytes) && $gate->finds($bytes));
 
@@ -360,8 +361,8 @@ final class Scrub
      */
     private static function headers(#[SensitiveParameter] array $headers, Message $by): array
     {
-        return array_map(
-            static fn(array $header): array => [$header[0], $by->header($header[0], $header[1])],
+        return Lists::map(
+            static fn(#[SensitiveParameter] array $header): array => [$header[0], $by->header($header[0], $header[1])],
             $headers,
         );
     }

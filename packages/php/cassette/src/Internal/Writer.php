@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette\Internal;
 
 use JsonException;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Answered;
@@ -125,7 +126,10 @@ final class Writer
      */
     private static function lines(#[SensitiveParameter] array $headers): array
     {
-        return array_map(static fn(array $header): string => "{$header[0]}: {$header[1]}", $headers);
+        return Lists::map(
+            static fn(#[SensitiveParameter] array $header): string => "{$header[0]}: {$header[1]}",
+            $headers,
+        );
     }
 
     /**

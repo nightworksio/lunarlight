@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette\Symfony;
 
 use Closure;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Cassette\Http;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Http\HttpError;
@@ -122,8 +123,8 @@ final class Client implements HttpClientInterface
 
         return new MockResponse($received->body() ?? '', [
             'http_code' => $received->status,
-            'response_headers' => array_map(
-                static fn(array $header): string => "{$header[0]}: {$header[1]}",
+            'response_headers' => Lists::map(
+                static fn(#[SensitiveParameter] array $header): string => "{$header[0]}: {$header[1]}",
                 $received->headers(),
             ),
         ]);

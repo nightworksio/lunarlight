@@ -6,6 +6,7 @@ namespace Lunarlight\Cassette;
 
 use Closure;
 use Lunarlight\Bytes\Form;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\Bytes;
@@ -113,7 +114,7 @@ final class Matching
         );
         $sameQuery = $this->query === null
             ? Marked::covers($query, $askedQuery)
-            : array_all(
+            : Lists::all(
                 $this->query,
                 static fn(#[SensitiveParameter] string $key): bool => self::sameEach(
                     self::values($query, $key),
@@ -164,7 +165,7 @@ final class Matching
      */
     private static function sameEach(#[SensitiveParameter] array $recorded, #[SensitiveParameter] array $asked): bool
     {
-        return \count($recorded) === \count($asked) && array_all(
+        return \count($recorded) === \count($asked) && Lists::all(
             $recorded,
             static fn(#[SensitiveParameter] string $one, int $at): bool => Marked::covers($one, $asked[$at]),
         );
@@ -225,7 +226,7 @@ final class Matching
             return \is_string($asked) ? Marked::covers($recorded, $asked) : Marked::alone($recorded);
         }
         if (\is_array($recorded)) {
-            return \is_array($asked) && \count($recorded) === \count($asked) && array_all(
+            return \is_array($asked) && \count($recorded) === \count($asked) && Lists::all(
                 $recorded,
                 static fn(#[SensitiveParameter] mixed $one, int $at): bool => self::says($one, $asked[$at]),
             );
@@ -234,9 +235,14 @@ final class Matching
             $names = get_object_vars($recorded);
             $given = $asked instanceof stdClass ? get_object_vars($asked) : null;
 
-            return $given !== null && \count($names) === \count($given) && array_all(
+            return $given !== null && \count($names) === \count($given) && Lists::all(
                 $names,
-                static fn(#[SensitiveParameter] mixed $held, int|string $name): bool => \array_key_exists($name, $given)
+                static fn(
+                    #[SensitiveParameter]
+                    mixed $held,
+                    #[SensitiveParameter]
+                    int|string $name,
+                ): bool => \array_key_exists($name, $given)
                     && self::says($held, $given[$name]),
             );
         }

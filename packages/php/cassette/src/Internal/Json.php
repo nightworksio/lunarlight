@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette\Internal;
 
 use JsonException;
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 use stdClass;
 
@@ -124,7 +125,7 @@ final class Json
             return str_replace($stand, "\0", $value);
         }
         if (\is_array($value)) {
-            return array_map(static fn(
+            return Lists::map(static fn(
                 #[SensitiveParameter]
                 mixed $item,
             ): mixed => self::restored($item, $stand), $value);
@@ -148,6 +149,6 @@ final class Json
             $value = get_object_vars($value);
         }
 
-        return !\is_array($value) || array_all($value, self::finite(...));
+        return !\is_array($value) || Lists::all($value, self::finite(...));
     }
 }

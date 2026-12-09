@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette;
 
+use Lunarlight\Bytes\Lists;
 use RuntimeException;
 use SensitiveParameter;
 
@@ -22,11 +23,11 @@ final class Strayed extends RuntimeException
         public readonly array $unused,
     ) {
         $lines = [
-            ...array_map(static fn(
+            ...Lists::map(static fn(
                 #[SensitiveParameter]
                 string $request,
             ): string => "asked, and not recorded: {$request}", $unmatched),
-            ...array_map(
+            ...Lists::map(
                 static fn(
                     #[SensitiveParameter]
                     array $unused,

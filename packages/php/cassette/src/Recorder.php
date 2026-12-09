@@ -6,6 +6,7 @@ namespace Lunarlight\Cassette;
 
 use DateTimeImmutable;
 use LogicException;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\Text;
@@ -192,8 +193,11 @@ final class Recorder implements Http
         return new Asked(
             $request->method,
             Address::of($this->marked(Utf8::lossy($request->url()))),
-            array_map(
-                fn(array $header): array => [Utf8::lossy($header[0]), $this->marked(Utf8::lossy($header[1]))],
+            Lists::map(
+                fn(#[SensitiveParameter] array $header): array => [
+                    Utf8::lossy($header[0]),
+                    $this->marked(Utf8::lossy($header[1])),
+                ],
                 $request->headers(),
             ),
             Body::of($request->body()),
@@ -225,8 +229,11 @@ final class Recorder implements Http
 
         return new Answered(
             $received->status,
-            array_map(
-                static fn(array $header): array => [Utf8::lossy($header[0]), Utf8::lossy($header[1])],
+            Lists::map(
+                static fn(#[SensitiveParameter] array $header): array => [
+                    Utf8::lossy($header[0]),
+                    Utf8::lossy($header[1]),
+                ],
                 $received->headers(),
             ),
             $body === null ? Body::omitted(Omission::TooLong) : Body::of($body),

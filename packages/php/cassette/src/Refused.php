@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette;
 
+use Lunarlight\Bytes\Lists;
 use RuntimeException;
 use SensitiveParameter;
 
@@ -33,7 +34,7 @@ final class Refused extends RuntimeException
      */
     public static function leak(#[SensitiveParameter] array $places): self
     {
-        $listed = implode('', array_map(static fn(
+        $listed = implode('', Lists::map(static fn(
             #[SensitiveParameter]
             string $place,
         ): string => "\n- {$place}", $places));
