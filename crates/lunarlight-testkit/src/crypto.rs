@@ -52,7 +52,9 @@ const UNCOMPRESSED: u8 = 0x04;
 /// - Two agreement keys agree the same secret whichever side asks, where
 ///   each is handed the stand-in public half of the other, which
 ///   [`KeyAgreement::agreement_public`](lunarlight_crypto::KeyAgreement::agreement_public)
-///   answers.
+///   answers. A private key whose scalar is zero or not below the curve's
+///   order is [`CryptoError::Refused`], as the port has it; a point is
+///   taken as it is, since nothing here knows the curve.
 /// - A push message and a coded body start with a header as the content
 ///   coding writes one: a salt that counts up from one, the record size and
 ///   the key id, which for a push message is a stand-in public half made

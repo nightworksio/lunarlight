@@ -18,6 +18,14 @@ const LAST: u8 = 2;
 /// record size and the key id's length.
 const HEADER: usize = SALT_LENGTH + 5;
 
+/// The order of P-256, big-endian: a private scalar is below it, and not
+/// zero. The fake does no arithmetic of the curve, but it refuses a scalar
+/// the port refuses, which needs none.
+const ORDER: [u8; 32] = [
+    0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
+];
+
 /// The point that stands in for a public half: `0x04` and 64 bytes mixed
 /// from `seed` under `usage`.
 fn point(usage: &str, seed: &[u8]) -> Result<AgreementPublicKey, CryptoError> {
@@ -30,11 +38,17 @@ fn point(usage: &str, seed: &[u8]) -> Result<AgreementPublicKey, CryptoError> {
     AgreementPublicKey::new(&point).map_err(|_| CryptoError::Refused { name: None })
 }
 
-/// The stand-in for the public half of the agreement key `key`.
+/// The stand-in for the public half of the agreement key `key`, which is
+/// refused where its scalar is zero or not below the curve's order.
 fn agreement_stand_in(key: &AgreementPrivateKey) -> Result<AgreementPublicKey, CryptoError> {
-    point("agreement public", key.secret().expose()).map_err(|_| CryptoError::Refused {
+    let refused = || CryptoError::Refused {
         name: named(key.name()),
-    })
+    };
+    let scalar = key.secret().expose();
+    if *scalar == [0; 32] || *scalar >= ORDER {
+        return Err(refused());
+    }
+    point("agreement public", scalar).map_err(|_| refused())
 }
 
 /// The secret two stand-in public halves agree, the same whichever side

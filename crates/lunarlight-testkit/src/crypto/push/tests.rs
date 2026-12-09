@@ -37,6 +37,35 @@ fn two_keys_agree_one_secret_whichever_side_asks() {
     );
 }
 
+/// A scalar the port refuses needs no curve to be told, so the fake
+/// refuses it too, naming the key, wherever the key is used.
+#[test]
+fn a_scalar_that_is_zero_or_not_below_the_order_is_refused() {
+    let crypto = FakeCrypto::new();
+    let refused = CryptoError::Refused {
+        name: Some("ECDH".to_owned()),
+    };
+    let mut last = ORDER;
+    last[31] -= 1;
+    let key = |scalar: [u8; 32]| {
+        AgreementPrivateKey::new(&Secret::named("ECDH", scalar.to_vec())).unwrap()
+    };
+    let other = finished(crypto.agreement_public(&agreement_key(2))).unwrap();
+    for scalar in [[0; 32], ORDER, [0xff; 32]] {
+        let key = key(scalar);
+        assert_eq!(finished(crypto.agreement_public(&key)).unwrap_err(), refused);
+        assert_eq!(finished(crypto.agree(&key, &other)).unwrap_err(), refused);
+        assert_eq!(
+            finished(crypto.open_push(&key, &auth(7), &[0; 120])).unwrap_err(),
+            refused
+        );
+    }
+    assert!(finished(crypto.agreement_public(&key(last))).is_ok());
+    let mut one = [0; 32];
+    one[31] = 1;
+    assert!(finished(crypto.agreement_public(&key(one))).is_ok());
+}
+
 #[test]
 fn a_push_message_opens_for_its_browser_alone_and_without_its_padding() {
     let crypto = FakeCrypto::new();
