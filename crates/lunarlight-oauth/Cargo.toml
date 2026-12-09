@@ -50,7 +50,7 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519", "rsa"]
 # Every vector answered, and every wrong answer named at once, a clock that
 # stands still, random bytes the tests chose, and the header a request
 # carries.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "vectors"] }
 serde_json.workspace = true
 
 [lints]

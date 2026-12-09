@@ -99,7 +99,7 @@ mod runner {
         WellKnown, callback,
     };
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::{Vector, without_seams};
     use lunarlight_testkit::{FakeClock, FakeRandom};
     use serde_json::{Value, json};
 
@@ -501,24 +501,21 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let cases = lunarlight_testkit::vectors::read(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../vectors/oauth"
-        ))
-        .unwrap()
-        .into_iter()
-        .filter(|(path, _)| cfg!(feature = "vendors") || !path.starts_with("vendors/"))
-        .map(|(path, text)| (path.clone(), (path, text)));
-        answer_every(cases, |(path, text)| {
-            let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
-            assert_eq!(vector["component"], "oauth");
-            assert_eq!(vector["case"], path.as_str());
-            let given = match answer(&path, &vector["input"]) {
-                Ok(value) => json!({ "ok": value }),
-                Err(kind) => json!({ "error": kind }),
-            };
-            (vector["expect"].clone(), given)
-        })
+        lunarlight_testkit::vectors::answer_vectors_with(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/oauth"),
+            "oauth",
+            |case, text| {
+                let answered = cfg!(feature = "vendors") || !case.starts_with("vendors/");
+                answered.then(|| without_seams(&text))
+            },
+            |vector: Vector| {
+                let given = match answer(&vector.case, &vector.input) {
+                    Ok(value) => json!({ "ok": value }),
+                    Err(kind) => json!({ "error": kind }),
+                };
+                (vector.expect, given)
+            },
+        )
         .unwrap();
     }
 }
