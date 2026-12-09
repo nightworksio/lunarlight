@@ -90,10 +90,6 @@ final class Edit
     ): string {
         try {
             Yaml::read($text, $limits);
-            $reserved = self::reserved($text);
-            if ($reserved !== null) {
-                throw new YamlError(Reason::Syntax, $text, $reserved);
-            }
             $found = new Walker($text, $path)->walk();
             $written = match (true) {
                 $found->scalar => self::replaced($text, $found, $value),
@@ -174,26 +170,6 @@ final class Edit
         $dash = strrpos(substr($onLine, 0, $hash), '-');
 
         return $dash === false ? null : $line + $dash + 1;
-    }
-
-    /**
-     * Where a reserved directive, any but `%YAML` and `%TAG`, holds a character beyond ASCII. The
-     * parser counts the rest of such a line in bytes where it counts characters everywhere else, so
-     * no place after it can be told, and a text with one is not edited.
-     */
-    private static function reserved(string $text): ?int
-    {
-        $at = 0;
-        $lines = preg_split('/(?<=\n)/', $text);
-        foreach ($lines === false ? [] : $lines as $line) {
-            $name = preg_match('/^%([^ \t\r\n]*)/', $line, $found) === 1 ? $found[1] : null;
-            if ($name !== null && $name !== 'YAML' && $name !== 'TAG' && preg_match('/[\x80-\xFF]/', $line) === 1) {
-                return $at;
-            }
-            $at += \strlen($line);
-        }
-
-        return null;
     }
 
     /** Whether the target already says what `value` says. */

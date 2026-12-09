@@ -210,19 +210,22 @@ final class Input
     }
 
     /**
-     * Takes what follows up to a space or a line end. The count is of its bytes and not its
-     * characters, as the parser's own count is, and a directive's place after it is counted so.
+     * Takes what follows up to a space or a line end, and counts its characters. The Rust crate's
+     * parser counts these in bytes, in a directive's name and its words, and the crate maps its
+     * places back to characters, so every place here is counted in characters alike.
      *
      * @return array{string, int}
      */
     public function fetchWhileIsYamlNonSpace(): array
     {
         $taken = '';
+        $count = 0;
         while (Characters::isYamlNonSpace($this->peek())) {
             $taken .= $this->peek();
+            ++$count;
             ++$this->at;
         }
 
-        return [$taken, \strlen($taken)];
+        return [$taken, $count];
     }
 }
