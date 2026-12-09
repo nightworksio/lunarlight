@@ -48,17 +48,19 @@ final class PayPal
     public static function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
     {
         $ceilings->admit($bytes);
-        $found = array_values(
-            array_filter(Row::all(Text::decode($bytes), ',', $ceilings), static fn(Row $row): bool => !$row->blank()),
+        $found = array_filter(
+            Row::all(Text::decode($bytes), ',', $ceilings),
+            static fn(Row $row): bool => !$row->blank(),
         );
+        // Taking the header off numbers the rows left from 0, as their count is read below.
         $header = array_shift($found) ?? throw Refused::notThisFormat();
         // PayPal pads some headers with a space, and not the same ones in every export.
         $headers = array_map(Text::trim(...), $header->cells);
-        $spoken = PayPalLanguage::of($headers) ?? throw (
-            \in_array(PayPalLanguage::REFERENCE, $headers, true)
-                ? Refused::unsupportedLanguage()
-                : Refused::notThisFormat()
-        );
+        $spoken = PayPalLanguage::of($headers);
+        if ($spoken === null) {
+            $paypal = \in_array(PayPalLanguage::REFERENCE, $headers, true);
+            throw $paypal ? Refused::unsupportedLanguage() : Refused::notThisFormat();
+        }
         $columns = new PayPalColumns($spoken, $headers);
         $lines = [];
         $held = 0;

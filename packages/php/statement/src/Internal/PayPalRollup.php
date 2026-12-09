@@ -54,7 +54,7 @@ final class PayPalRollup
      *
      * @param list<Money> $legs
      */
-    public static function wallet(#[SensitiveParameter] string $native, #[SensitiveParameter] array $legs): ?string
+    private static function wallet(#[SensitiveParameter] string $native, #[SensitiveParameter] array $legs): ?string
     {
         $restated = array_any($legs, static fn(Money $leg): bool => $leg->currency === $native);
         $others = array_values(
@@ -208,8 +208,8 @@ final class PayPalRollup
         // The payment's own conversion says most, and the rest of the file speaks where it does
         // not. Where neither does, nothing is assumed.
         $held = self::wallet($native, $legs) ?? $wallet;
-        $home = array_values(array_filter($legs, static fn(Money $leg): bool => $leg->currency === $held));
-        $away = array_values(array_filter($legs, static fn(Money $leg): bool => $leg->currency !== $held));
+        $home = array_filter($legs, static fn(Money $leg): bool => $leg->currency === $held);
+        $away = array_filter($legs, static fn(Money $leg): bool => $leg->currency !== $held);
         // Only a single leg says what one payment came to.
         $single = static fn(Money ...$legs): ?Money => \count($legs) === 1 ? $legs[0]->directed(
             $gross->minor < 0,
@@ -241,11 +241,9 @@ final class PayPalRollup
                 $made->note($header, $line->row->cells[$at]);
             }
         }
-        $ids = array_values(
-            array_filter(
-                array_map(static fn(PayPalLine $leg): ?string => $leg->id, $conversions),
-                static fn(?string $id): bool => $id !== null,
-            ),
+        $ids = array_filter(
+            array_map(static fn(PayPalLine $leg): ?string => $leg->id, $conversions),
+            static fn(?string $id): bool => $id !== null,
         );
         $made->note('conversion_ids', implode(' ', $ids));
         $booking = [$made];

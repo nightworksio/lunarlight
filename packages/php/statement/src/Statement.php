@@ -29,7 +29,7 @@ final readonly class Statement
             return $this->own->written();
         }
         /** @var array<string, mixed> */
-        return $this->native?->toArray();
+        return $this->native()->toArray();
     }
 
     /**
@@ -38,11 +38,11 @@ final readonly class Statement
      */
     public function toJson(): string
     {
-        if ($this->native !== null) {
-            return $this->native->toJson();
+        if ($this->own === null) {
+            return $this->native()->toJson();
         }
         return json_encode(
-            $this->own?->written(true),
+            $this->own->written(true),
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS,
         );
     }
@@ -72,6 +72,14 @@ final readonly class Statement
          *     unbalanced: array{difference: array{minor: int, currency: string}},
          * }
          */
-        return $this->native?->check();
+        return $this->native()->check();
+    }
+
+    /** The extension's statement, which it is where the package read none. */
+    private function native(): NativeStatement
+    {
+        \assert($this->native !== null, 'a statement is read by the package or by the extension');
+
+        return $this->native;
     }
 }

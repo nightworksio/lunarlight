@@ -120,12 +120,11 @@ final readonly class Named
     public function read(#[SensitiveParameter] string $bytes, Ceilings $ceilings): array
     {
         $ceilings->admit($bytes);
-        $found = array_values(
-            array_filter(
-                Row::all(Text::decode($bytes), $this->delimiter, $ceilings),
-                static fn(Row $row): bool => !$row->blank(),
-            ),
+        $found = array_filter(
+            Row::all(Text::decode($bytes), $this->delimiter, $ceilings),
+            static fn(Row $row): bool => !$row->blank(),
         );
+        // Taking the header off numbers the rows left from 0, as their count is read below.
         $header = array_shift($found) ?? throw Refused::notThisFormat();
         $columns = new NamedColumns(array_map(NamedColumns::normal(...), $header->cells));
         if (!array_all($this->signature, static fn(string $name): bool => $columns->find($name) !== null)) {

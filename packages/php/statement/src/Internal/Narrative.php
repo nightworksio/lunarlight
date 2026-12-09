@@ -27,8 +27,8 @@ final class Narrative
     private const string BIC = 'BIC ';
 
     /**
-     * @param list<array{string, string}> $keywords each keyword and its value, in the order an
-     *                                              entry's `raw` lists them
+     * @param list<array{string, string}> $keywords each keyword and its value, each keyword once, in
+     *                                              no order that is read: `raw` lists them by name
      * @param bool $coded whether it is written with code words between slashes
      */
     public function __construct(
@@ -183,14 +183,6 @@ final class Narrative
                 break;
             }
         }
-        usort(
-            $found,
-            static fn(array $one, array $other): int => array_search($one[0], self::KEYWORDS, true) <=> array_search(
-                $other[0],
-                self::KEYWORDS,
-                true,
-            ),
-        );
         if ($bic !== null) {
             $found[] = ['BIC', $bic];
         }

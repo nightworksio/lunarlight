@@ -197,14 +197,11 @@ final class Xml
         $text = $this->text;
         $name = self::nameAt($text, $at + 2);
         $end = strpos($text, '>', $at);
+        // Only white space stands between the name and the `>`, and a run of it stops there at the
+        // latest, as no name holds a `>`.
         if (
             $name === null || $end === false
-            || strspn(
-                $text,
-                " \t\n\r",
-                $at + 2 + \strlen($name),
-                $end - $at - 2 - \strlen($name),
-            ) !== $end - $at - 2 - \strlen($name)
+            || strspn($text, " \t\n\r", $at + 2 + \strlen($name)) !== $end - $at - 2 - \strlen($name)
         ) {
             throw new XmlRefusal('malformed', $at);
         }

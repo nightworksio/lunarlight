@@ -19,7 +19,7 @@ final readonly class Positional
      * @param list<int> $widths how many cells a row may have
      * @param string $fallback the currency of a row that names none
      * @param list<int> $description
-     * @param ?string $wrapper what the export wraps a description in, inside its quotes
+     * @param string $wrapper what the export wraps a description in, inside its quotes
      */
     public function __construct(
         #[SensitiveParameter]
@@ -44,7 +44,7 @@ final readonly class Positional
         #[SensitiveParameter]
         public array $description,
         #[SensitiveParameter]
-        public ?string $wrapper,
+        public string $wrapper,
     ) {}
 
     public static function asn(): self
@@ -117,11 +117,10 @@ final readonly class Positional
     {
         $trimmed = Text::trim($written);
         $wrapper = $this->wrapper;
+        // The wrapper ends what is left after the one it starts with, so a wrapper alone is kept.
+        $inside = str_starts_with($trimmed, $wrapper) ? substr($trimmed, \strlen($wrapper)) : null;
 
-        return $wrapper !== null && \strlen($trimmed) >= 2 * \strlen($wrapper) && str_starts_with($trimmed, $wrapper)
-            && str_ends_with($trimmed, $wrapper)
-            ? substr($trimmed, \strlen($wrapper), -\strlen($wrapper))
-            : $trimmed;
+        return $inside !== null && str_ends_with($inside, $wrapper) ? substr($inside, 0, -\strlen($wrapper)) : $trimmed;
     }
 
     private function headed(Row $row): bool
