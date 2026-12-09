@@ -1,15 +1,13 @@
 //! A text that was not read, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNREAD};
+use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind};
 
-/// What it means that a text passes a limit: it is only ever read here.
-const LARGER: &str = file::larger(Held::Read);
-
-/// What it means that an edit is refused: the file is as it was.
-const UNCHANGED: &str = "The file was not changed.";
+/// What it means that a text passes a limit: as it is read, and as an edit
+/// would write it.
+const LARGER: &str = file::larger(Held::ReadAndWritten);
 
 /// What a text that is YAML, and more than this reader takes, is.
 const BEYOND: &str = "The YAML says more than this application reads.";
@@ -281,7 +279,7 @@ mod tests {
         let larger = refused("abc", &options).explain(NO_FILE);
         assert_eq!(
             larger.means(),
-            "The file is larger in one place than this application reads."
+            "The file is larger in one place than this application reads or writes."
         );
         assert_eq!(
             larger.todo(),
