@@ -14,11 +14,15 @@ use Lunarlight\Tools\Package;
 use Lunarlight\Tools\Tables;
 use Lunarlight\Tools\VectorsTestCase;
 use PhpParser\Node;
+use PhpParser\Node\Arg;
 use PhpParser\Node\Attribute;
 use PhpParser\Node\AttributeGroup;
 use PhpParser\Node\ComplexType;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
@@ -45,12 +49,13 @@ use Stringable;
 final class PackagesTest extends TestCase
 {
     /**
-     * Parameters that hold text and no credential, because a programmer wrote it: names,
-     * patterns, headers. Every other one is kept out of stack traces.
+     * Text parameters that hold no credential, because a programmer wrote them: names and
+     * patterns. A name says nothing of what a list holds, so only a parameter that is a text is
+     * passed by its name, and every other one is kept out of stack traces.
      */
     private const array WRITTEN_BY_A_PROGRAMMER = [
         'algorithm', 'algorithms', 'audience', 'audiences', 'byte', 'code', 'codes', 'commands', 'component', 'docs',
-        'endings', 'entries', 'extension', 'file', 'header', 'index', 'issuer', 'issuers', 'keyPrefix', 'kind',
+        'endings', 'entries', 'extension', 'file', 'index', 'issuer', 'issuers', 'keyPrefix', 'kind',
         'marker', 'means', 'message', 'name', 'names', 'optional', 'or', 'party', 'pattern', 'prefix', 'proof',
         'reason', 'refusals', 'required', 'retired', 'rule', 'separator', 'settings', 'shapes', 'spans', 'title',
         'todo', 'type', 'unread', 'what', 'word', 'words',
@@ -324,6 +329,9 @@ final class PackagesTest extends TestCase
         yield 'an object' => ['static fn(Secret $key): int => 1;', false];
         yield 'both kinds of object at once' => ['static fn(Secret&Stringable $key): int => 1;', false];
         yield 'a name a programmer wrote' => ['static fn(string $name): int => 1;', false];
+        yield 'a name a programmer wrote, or nothing' => ['static fn(?string $name): int => 1;', false];
+        yield 'a list under a name a programmer would write' => ['static fn(array $names): int => 1;', true];
+        yield 'a header' => ['static fn(array $header): bool => true;', true];
     }
 
     /**
@@ -343,12 +351,166 @@ final class PackagesTest extends TestCase
     }
 
     /**
-     * Every parameter of every closure and arrow function under the package's `src`, by its file,
-     * line and name.
-     *
-     * @return iterable<string, Param>
+     * A function that calls back keeps its own frame in a trace thrown from the callback, with
+     * every argument it was handed, and an attribute cannot keep a built-in function's argument
+     * out. So what is kept out of traces is not handed to one with a callback: neither a kept
+     * parameter, nor a list whose items the callback keeps out. A `foreach` adds no frame.
      */
-    private static function closureParameters(Package $package): iterable
+    #[DataProvider('packages')]
+    public function testNoCallbackIsHandedWhatIsKeptOut(Package $package): void
+    {
+        $handed = [];
+        foreach (self::sources($package) as $path => $parsed) {
+            foreach (self::callbacksHandedWhatIsKeptOut($parsed) as $line => $function) {
+                $handed[] = "{$path}:{$line} {$function}()";
+            }
+        }
+
+        self::assertSame([], $handed, 'hand it over in a foreach');
+    }
+
+    /** @return iterable<string, array{string, list<int>}> */
+    public static function callbacks(): iterable
+    {
+        $kept = '#[\SensitiveParameter]';
+        yield 'a kept list filtered' => [
+            "function f({$kept} array \$headers) { return array_filter(\$headers, fn(\$h) => 1); }",
+            [1],
+        ];
+        yield 'a kept list sorted by a method' => [
+            "function f({$kept} array \$headers) {\n usort(\$headers, self::order(...));\n}",
+            [2],
+        ];
+        yield 'a callback that keeps its items out' => [
+            "function f() { return array_map(static fn({$kept} array \$h) => 1, g()); }",
+            [1],
+        ];
+        yield 'a kept list walked in a foreach' => [
+            "function f({$kept} array \$headers) { foreach (\$headers as \$h) { g(\$h); } }",
+            [],
+        ];
+        yield 'a kept list handed over without a callback' => [
+            "function f({$kept} array \$headers) { return array_values(\$headers); }",
+            [],
+        ];
+        yield 'a list that is not kept, filtered' => [
+            "function f({$kept} string \$key, array \$names) { return array_filter(\$names, fn(\$n) => 1); }",
+            [],
+        ];
+        yield 'a kept text handed to a callback the function is handed' => [
+            "function f(callable \$each, {$kept} string \$text) {\n"
+                . "return preg_replace_callback('/a/', \$each, \$text);\n}",
+            [2],
+        ];
+        yield 'a kept text handed over beside a callable that is no parameter' => [
+            "function f({$kept} string \$text) { return preg_replace_callback('/a/', \$each, \$text); }",
+            [],
+        ];
+        yield 'a kept list a method is handed with a callback' => [
+            "function f({$kept} array \$headers) { return \$this->each(\$headers, fn(\$h) => 1); }",
+            [],
+        ];
+    }
+
+    /**
+     * The rule names what it should, by line, so that a call it passes is one that shows nothing kept.
+     *
+     * @param list<int> $lines
+     */
+    #[DataProvider('callbacks')]
+    public function testACallbackHandedWhatIsKeptOutIsNamed(string $code, array $lines): void
+    {
+        $parsed = (new ParserFactory())->createForNewestSupportedVersion()->parse("<?php\n{$code}");
+        self::assertIsArray($parsed);
+        self::assertSame(
+            $lines,
+            array_map(static fn(int $line): int => $line - 1, array_keys(self::callbacksHandedWhatIsKeptOut($parsed))),
+        );
+    }
+
+    /**
+     * Each call in `parsed` of a function that is handed a callback and what is kept out: a
+     * parameter its function keeps out, or a callback that keeps its own parameter out. A
+     * callback is a function written in place, one named as `name(...)`, or a parameter of the
+     * function that is a `callable` or a `Closure`. By the call's line, the function's name. A
+     * kept list copied to a variable first is not seen.
+     *
+     * @param array<Node> $parsed
+     * @return array<int, string>
+     */
+    private static function callbacksHandedWhatIsKeptOut(array $parsed): array
+    {
+        $finder = new NodeFinder();
+        $found = [];
+        foreach ($finder->findInstanceOf($parsed, FunctionLike::class) as $function) {
+            $kept = [];
+            $called = [];
+            foreach ($function->getParams() as $parameter) {
+                if (!$parameter->var instanceof Variable) {
+                    continue;
+                }
+                if (self::isKept($parameter)) {
+                    $kept[] = $parameter->var->name;
+                }
+                $type = $parameter->type instanceof NullableType ? $parameter->type->type : $parameter->type;
+                if (($type instanceof Identifier || $type instanceof Name)
+                    && \in_array($type->toString(), ['callable', 'Closure'], true)) {
+                    $called[] = $parameter->var->name;
+                }
+            }
+            foreach ($finder->findInstanceOf($function->getStmts() ?? [], FuncCall::class) as $call) {
+                if (!$call->name instanceof Name || $call->isFirstClassCallable()) {
+                    continue;
+                }
+                $arguments = array_map(static fn(Arg $argument): Expr => $argument->value, $call->getArgs());
+                $callbacks = array_filter(
+                    $arguments,
+                    static fn(Expr $value): bool => self::isCallback($value)
+                        || ($value instanceof Variable && \in_array($value->name, $called, true)),
+                );
+                $handed = array_any(
+                    $arguments,
+                    static fn(Expr $value): bool => $value instanceof Variable && \in_array($value->name, $kept, true),
+                );
+                $keeps = array_any(
+                    $callbacks,
+                    static fn(Expr $callback): bool => $callback instanceof FunctionLike
+                        && array_any($callback->getParams(), self::isKept(...)),
+                );
+                if ($callbacks !== [] && ($handed || $keeps)) {
+                    $found[$call->getStartLine()] = $call->name->toString();
+                }
+            }
+        }
+        ksort($found);
+
+        return $found;
+    }
+
+    /** Whether `value` is a function written in place, or one named as `name(...)`. */
+    private static function isCallback(Expr $value): bool
+    {
+        return self::isClosure($value) || ($value instanceof CallLike && $value->isFirstClassCallable());
+    }
+
+    /** Whether `parameter` carries `#[\SensitiveParameter]`. */
+    private static function isKept(Param $parameter): bool
+    {
+        return array_any(
+            $parameter->attrGroups,
+            static fn(AttributeGroup $group): bool => array_any(
+                $group->attrs,
+                static fn(Attribute $attribute): bool => $attribute->name->toString() === SensitiveParameter::class,
+            ),
+        );
+    }
+
+    /**
+     * Every file under the package's `src`, parsed, by its path from the package's directory.
+     *
+     * @return iterable<string, array<Node>>
+     */
+    private static function sources(Package $package): iterable
     {
         $parser = (new ParserFactory())->createForNewestSupportedVersion();
         $files = new RecursiveIteratorIterator(
@@ -358,7 +520,19 @@ final class PackagesTest extends TestCase
             self::assertInstanceOf(SplFileInfo::class, $file);
             $parsed = $parser->parse(Files::read($file->getPathname()));
             self::assertIsArray($parsed);
-            $path = substr($file->getPathname(), \strlen("{$package->directory}/"));
+            yield substr($file->getPathname(), \strlen("{$package->directory}/")) => $parsed;
+        }
+    }
+
+    /**
+     * Every parameter of every closure and arrow function under the package's `src`, by its file,
+     * line and name.
+     *
+     * @return iterable<string, Param>
+     */
+    private static function closureParameters(Package $package): iterable
+    {
+        foreach (self::sources($package) as $path => $parsed) {
             foreach ((new NodeFinder())->find($parsed, self::isClosure(...)) as $closure) {
                 self::assertInstanceOf(FunctionLike::class, $closure);
                 foreach ($closure->getParams() as $parameter) {
@@ -379,17 +553,13 @@ final class PackagesTest extends TestCase
     private static function isShownInAClosure(Param $parameter): bool
     {
         $name = $parameter->var instanceof Variable ? $parameter->var->name : null;
-        $kept = array_any(
-            $parameter->attrGroups,
-            static fn(AttributeGroup $group): bool => array_any(
-                $group->attrs,
-                static fn(Attribute $attribute): bool => $attribute->name->toString() === SensitiveParameter::class,
-            ),
-        );
+        $kept = self::isKept($parameter);
 
-        return !$kept
-            && !\in_array($name, self::WRITTEN_BY_A_PROGRAMMER, true)
-            && self::writtenHoldsText($parameter->type);
+        $type = $parameter->type instanceof NullableType ? $parameter->type->type : $parameter->type;
+        $named = $type instanceof Identifier && $type->toString() === 'string'
+            && \in_array($name, self::WRITTEN_BY_A_PROGRAMMER, true);
+
+        return !$kept && !$named && self::writtenHoldsText($parameter->type);
     }
 
     /** Whether a type as it is written may hold a text, as {@see self::holdsText()} reads one. */
@@ -480,9 +650,11 @@ final class PackagesTest extends TestCase
 
     private static function isShown(ReflectionParameter $parameter): bool
     {
-        return self::holdsText($parameter->getType())
-            && $parameter->getAttributes(SensitiveParameter::class) === []
-            && !\in_array($parameter->getName(), self::WRITTEN_BY_A_PROGRAMMER, true);
+        $type = $parameter->getType();
+        $named = $type instanceof ReflectionNamedType && $type->getName() === 'string'
+            && \in_array($parameter->getName(), self::WRITTEN_BY_A_PROGRAMMER, true);
+
+        return self::holdsText($type) && $parameter->getAttributes(SensitiveParameter::class) === [] && !$named;
     }
 
     private static function holdsText(?ReflectionType $type): bool
