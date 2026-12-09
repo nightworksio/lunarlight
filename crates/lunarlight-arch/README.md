@@ -8,7 +8,7 @@ empty, and names each place when it is not.
 
 | Module      | What it holds                                                                                                                                                                  |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `graph`     | Every crate placed, no edge to a higher layer or a sibling the row does not list, no runtime reached by a core crate, no outside crate a layer does not list, refused, dev-only and optional-only crates, publishing. |
+| `graph`     | Every crate placed, no edge to a higher layer or a sibling the row does not list, no adapter a core crate names but for its tests or where its row lists it, no runtime reached by a core crate, no outside crate a layer does not list, refused, dev-only and optional-only crates, publishing. |
 | `manifests` | Every dependency declared in `[workspace.dependencies]`, and a crate's own `clippy.toml` only where its row allows one, less exactly the bans it lifts.                        |
 | `source`    | No `#[allow]` or `#[expect]`, no `unwrap(`, `expect(`, `panic!` or `todo!` outside `#[cfg(test)]`, `unsafe` only where the row allows it, no derive that prints a credential. |
 | `shape`     | Every core crate's root denies `clippy::arithmetic_side_effects`; every public error enum and kind is `#[non_exhaustive]` but `SecretError`, whose variants are all there can be, every public error answers `kind()` and every kind `name()`, an error's reasons are answered by `reason()` and its fields are not public; every port is declared in `port!`, and no crate but the port crate boxes a future of its own; no error's code outside the secret crate calls `withheld_text`; a public fixed bound is `MOST_<WHAT>`, never `MAX_…` or `…_LIMIT`. |
@@ -129,6 +129,9 @@ What each field of a row and of the table means is written on it, in
   but the ban on `unwrap`, `expect`, `panic!` and `todo!`.
 - A crate is tooling by its role, whatever layer its row gives it: it names
   no crate of the table, and none names it.
+- A core crate names a crate whose role is `Role::Adapter` only as a
+  dev-dependency: it takes the port, and its caller hands over the adapter.
+  A row's `adapters` lists the ones it may name otherwise.
 - `manifests` holds a crate's own `clippy.toml` against the one at the
   workspace's root, which must exist.
 - `vectors` and `runners` assume Lunarlight's layout of shared vectors;

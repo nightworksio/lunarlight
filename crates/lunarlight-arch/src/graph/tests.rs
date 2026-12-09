@@ -50,6 +50,18 @@ fn sideways(from: &str, to: &str) -> Violation {
     }
 }
 
+fn adapter(from: &str, to: &str, kind: Kind) -> Violation {
+    Violation::Adapter {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        kind,
+        table: TABLE.file,
+    }
+}
+
+/// The adapter of the crypto ports, which the engines take.
+const RUSTCRYPTO: &str = "lunarlight-crypto-rustcrypto";
+
 #[test]
 fn a_workspace_with_no_edges_breaks_nothing() {
     assert_eq!(violations(&TABLE, &placed()), []);
@@ -118,6 +130,90 @@ fn an_adapter_may_name_the_component_it_adapts_and_no_other_sibling() {
     assert_eq!(
         violations(&TABLE, &workspace),
         [sideways("lunarlight-egress", adapter)]
+    );
+}
+
+#[test]
+fn a_core_crate_names_an_adapter_only_for_its_tests() {
+    let workspace = with("lunarlight-webhook", dependency(RUSTCRYPTO, Kind::Dev));
+    assert_eq!(violations(&TABLE, &workspace), []);
+    for kind in [Kind::Normal, Kind::Build] {
+        let workspace = with("lunarlight-webhook", dependency(RUSTCRYPTO, kind));
+        assert_eq!(
+            violations(&TABLE, &workspace),
+            [adapter("lunarlight-webhook", RUSTCRYPTO, kind)]
+        );
+    }
+    // Behind a feature it is still carried by whoever turns the feature on.
+    let optional = Dependency {
+        optional: true,
+        ..dependency("lunarlight-egress-reqwest", Kind::Normal)
+    };
+    assert_eq!(
+        violations(&TABLE, &with("lunarlight-cassette", optional)),
+        [adapter(
+            "lunarlight-cassette",
+            "lunarlight-egress-reqwest",
+            Kind::Normal
+        )]
+    );
+}
+
+#[test]
+fn a_sibling_adapter_is_named_by_the_tests_alone_too() {
+    let workspace = with("lunarlight-crypto", dependency(RUSTCRYPTO, Kind::Dev));
+    assert_eq!(violations(&TABLE, &workspace), []);
+    let workspace = with("lunarlight-crypto", dependency(RUSTCRYPTO, Kind::Normal));
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [adapter("lunarlight-crypto", RUSTCRYPTO, Kind::Normal)]
+    );
+}
+
+#[test]
+fn a_core_crate_may_name_an_adapter_its_row_lists_and_no_other() {
+    let optional = |name: &str| Dependency {
+        optional: true,
+        ..dependency(name, Kind::Normal)
+    };
+    let workspace = with(TESTKIT, optional("lunarlight-store-spin"));
+    assert_eq!(violations(&TABLE, &workspace), []);
+    let workspace = with(TESTKIT, optional("lunarlight-store-sqlite"));
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [adapter(TESTKIT, "lunarlight-store-sqlite", Kind::Normal)]
+    );
+}
+
+#[test]
+fn an_adapter_and_a_host_may_name_an_adapter() {
+    for (from, to) in [
+        (RUSTCRYPTO, "lunarlight-crypto"),
+        ("lunarlight-store-d1", "lunarlight-store-js"),
+        ("lunarlight", "lunarlight-egress-reqwest"),
+        ("lunarlight-wasm", RUSTCRYPTO),
+        ("lunarlight-php", RUSTCRYPTO),
+        ("lunarlight-fuzz", RUSTCRYPTO),
+    ] {
+        let workspace = with(from, dependency(to, Kind::Normal));
+        assert_eq!(violations(&TABLE, &workspace), [], "{from} -> {to}");
+    }
+}
+
+#[test]
+fn an_edge_the_layers_refuse_is_named_once_for_the_layers() {
+    let workspace = with(RUSTCRYPTO, dependency("lunarlight-webhook", Kind::Normal));
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [upward(RUSTCRYPTO, "lunarlight-webhook")]
+    );
+    let workspace = with(
+        "lunarlight-egress",
+        dependency("lunarlight-egress-spin", Kind::Normal),
+    );
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [sideways("lunarlight-egress", "lunarlight-egress-spin")]
     );
 }
 
@@ -356,6 +452,15 @@ fn each_violation_names_its_crates_and_the_fix() {
             "lunarlight-a depends on lunarlight-b, which is in its own layer; move what they share into a lower layer",
         ),
         (
+            Violation::Adapter {
+                from: from(),
+                to: to(),
+                kind: Kind::Normal,
+                table: "crates/lunarlight-arch/src/table.rs",
+            },
+            "lunarlight-a is a core crate and names lunarlight-b, an adapter, as a normal dependency; take the port and let the caller hand over the adapter, or list it in the row of lunarlight-a in crates/lunarlight-arch/src/table.rs",
+        ),
+        (
             Violation::Tooling {
                 from: from(),
                 to: to(),
@@ -469,6 +574,57 @@ fn foreign(edges: &[(&str, Dependency)]) -> Workspace {
             })
             .collect(),
     }
+}
+
+/// A table of another workspace with a port, its adapter, two engines over
+/// the port, one of whose rows lists the adapter, and a host crate.
+const PORTED: Table<Tier> = Table {
+    rows: &[
+        Row::new("port", Tier::Model, Role::Core),
+        Row::new("port-impl", Tier::Model, Role::Adapter { of: "port" }),
+        Row::new("engine", Tier::Work, Role::Core),
+        Row {
+            adapters: &["port-impl"],
+            ..Row::new("engine-listed", Tier::Work, Role::Core)
+        },
+        Row::new("cli", Tier::Binary, Role::Host),
+    ],
+    file: "crates/arch/src/ported.rs",
+    ..FOREIGN
+};
+
+#[test]
+fn another_workspace_lists_the_adapters_of_a_core_crate_in_its_own_rows() {
+    let judged = |from: &str, kind: Kind| {
+        let workspace = Workspace {
+            root: "/elsewhere".into(),
+            packages: PORTED
+                .rows
+                .iter()
+                .map(|row| Package {
+                    name: row.name.to_owned(),
+                    dependencies: (row.name == from)
+                        .then(|| dependency("port-impl", kind))
+                        .into_iter()
+                        .collect(),
+                    ..Package::default()
+                })
+                .collect(),
+        };
+        violations(&PORTED, &workspace)
+    };
+    assert_eq!(
+        judged("engine", Kind::Normal),
+        [Violation::Adapter {
+            from: "engine".to_owned(),
+            to: "port-impl".to_owned(),
+            kind: Kind::Normal,
+            table: "crates/arch/src/ported.rs",
+        }]
+    );
+    assert_eq!(judged("engine", Kind::Dev), []);
+    assert_eq!(judged("engine-listed", Kind::Normal), []);
+    assert_eq!(judged("cli", Kind::Normal), []);
 }
 
 #[test]

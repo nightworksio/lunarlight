@@ -2,7 +2,8 @@
 //!
 //! The rules read their facts about this workspace from [`TABLE`]: which
 //! layer a crate is in, whether it is a core crate or a runtime adapter,
-//! which crates of its own layer it may name, whether it may hold `unsafe`,
+//! which crates of its own layer it may name, which adapters a core crate
+//! may name for more than its tests, whether it may hold `unsafe`,
 //! which of the workspace's bans on ambient I/O it is under, what no core
 //! crate may reach, and what the core crates of a layer may name from
 //! outside. A package that adds or moves a crate changes a row
@@ -318,18 +319,24 @@ pub const COMPONENTS: &[Component] = &[
     core("lunarlight-activitypub", Layer::Edges),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
-    // their own directories to read.
-    ambient(
-        TESTKIT,
-        Layer::Proof,
-        &[
-            "std::env::var_os",
-            "std::fs::read",
-            "std::fs::read_dir",
-            "std::fs::write",
-            "std::fs::create_dir_all",
-        ],
-    ),
+    // their own directories to read. Its fake bucket is the host's store a
+    // test of the Spin backend runs over, so it names that adapter, behind
+    // its `store-spin` feature: a fake of what an adapter is built on is
+    // written against the adapter's own trait.
+    Component {
+        adapters: &["lunarlight-store-spin"],
+        ..ambient(
+            TESTKIT,
+            Layer::Proof,
+            &[
+                "std::env::var_os",
+                "std::fs::read",
+                "std::fs::read_dir",
+                "std::fs::write",
+                "std::fs::create_dir_all",
+            ],
+        )
+    },
     core(CASSETTE, Layer::Proof),
     core("lunarlight-doctor", Layer::Proof),
     // The engines as a PHP extension: glue to PHP through ext-php-rs, built

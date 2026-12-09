@@ -67,6 +67,11 @@ pub struct Row<L> {
     /// The crates of its own layer it may name. The prose that goes with
     /// the table gives each its reason.
     pub siblings: &'static [&'static str],
+    /// The adapters a core crate may name as a normal or a build dependency.
+    /// A core crate takes the port and its caller hands over the adapter, so
+    /// one it names it names only for its tests, unless it is listed here,
+    /// where the prose that goes with the table gives the reason.
+    pub adapters: &'static [&'static str],
     /// Whether it may hold `unsafe`, each block under a `// SAFETY:` line.
     /// A crate that may is not asked to forbid `unsafe` at its roots, nor
     /// to take the workspace's lints, which would forbid it.
@@ -86,10 +91,10 @@ pub struct Row<L> {
 }
 
 impl<L> Row<L> {
-    /// A row with nothing allowed beyond its place: no sibling, no
-    /// `unsafe`, no way to stop the process, every ban of the workspace,
-    /// and a README that is its crate doc. Anything more is written
-    /// over it with `..`, so a row says only how it differs.
+    /// A row with nothing allowed beyond its place: no sibling, no adapter
+    /// but for its tests, no `unsafe`, no way to stop the process, every ban
+    /// of the workspace, and a README that is its crate doc. Anything more
+    /// is written over it with `..`, so a row says only how it differs.
     #[must_use]
     pub const fn new(name: &'static str, layer: L, role: Role) -> Self {
         Self {
@@ -97,6 +102,7 @@ impl<L> Row<L> {
             layer,
             role,
             siblings: &[],
+            adapters: &[],
             unsafe_allowed: false,
             bans: Bans::Workspace,
             stops_allowed: false,
@@ -227,6 +233,8 @@ pub(crate) struct Fact {
     pub role: Role,
     /// The crates of its own layer it may name.
     pub siblings: &'static [&'static str],
+    /// The adapters it may name as a normal or a build dependency.
+    pub adapters: &'static [&'static str],
     /// The outside crates its layer may name, when [`Table::allows`] lists
     /// the layer. Only [`Table::ranked`] fills it.
     pub outside: Outside,
@@ -312,6 +320,7 @@ impl<L> Table<L> {
                     rank,
                     role: row.role,
                     siblings: row.siblings,
+                    adapters: row.adapters,
                     outside,
                     unsafe_allowed: row.unsafe_allowed,
                     bans: row.bans,
@@ -367,6 +376,7 @@ mod tests {
         },
         Row {
             stops_allowed: true,
+            adapters: &["b"],
             ..Row::new("c", 1, Role::Core)
         },
     ];
@@ -403,6 +413,7 @@ mod tests {
         assert_eq!(row.layer, 2);
         assert_eq!(row.role, Role::Adapter { of: "b" });
         assert_eq!(row.siblings.len(), 0);
+        assert_eq!(row.adapters.len(), 0);
         assert!(!row.unsafe_allowed);
         assert_eq!(row.bans, Bans::Workspace);
         assert!(!row.stops_allowed);
@@ -452,6 +463,7 @@ mod tests {
                 rank: 0,
                 role: Role::Host,
                 siblings: &[],
+                adapters: &[],
                 outside: None,
                 unsafe_allowed: true,
                 bans: Bans::Own,
@@ -459,6 +471,7 @@ mod tests {
                 readme_by_hand: true,
             })
         );
+        assert_eq!(facts.row("c").map(|row| row.adapters), Some(&["b"][..]));
         assert_eq!(facts.file, "table.rs");
         assert_eq!(facts.prefix, "pre-");
         assert_eq!(facts.runtimes, TABLE.runtimes);

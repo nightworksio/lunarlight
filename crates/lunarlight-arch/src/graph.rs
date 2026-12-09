@@ -1,10 +1,11 @@
 //! The rules over the dependency graph.
 //!
 //! [`violations`] names every edge the layers of a [`Table`] refuse, every
-//! runtime a core crate reaches, every outside crate a core crate names that
-//! its layer does not list, every refused crate a crate names, every
-//! dev-only crate that is shipped, every optional-only crate that is
-//! required, and every crate cargo would publish where none may be. It
+//! adapter a core crate names for more than its tests, every runtime a core
+//! crate reaches, every outside crate a core crate names that its layer does
+//! not list, every refused crate a crate names, every dev-only crate that is
+//! shipped, every optional-only crate that is required, and every crate
+//! cargo would publish where none may be. It
 //! reads only a table and a [`Workspace`], so each rule is tested against a
 //! graph built by hand as well as against the real one.
 
@@ -42,6 +43,18 @@ pub enum Violation {
         from: String,
         /// The crate of the same layer.
         to: String,
+    },
+    /// A core crate naming an adapter as anything but a dev-dependency,
+    /// where its row does not list the adapter.
+    Adapter {
+        /// The core crate.
+        from: String,
+        /// The adapter.
+        to: String,
+        /// How it names it.
+        kind: Kind,
+        /// The file the table is written in.
+        table: &'static str,
     },
     /// An edge to or from the tooling, which stands outside the layers.
     Tooling {
@@ -124,6 +137,15 @@ impl fmt::Display for Violation {
             Self::Sideways { from, to } => write!(
                 f,
                 "{from} depends on {to}, which is in its own layer; move what they share into a lower layer"
+            ),
+            Self::Adapter {
+                from,
+                to,
+                kind,
+                table,
+            } => write!(
+                f,
+                "{from} is a core crate and names {to}, an adapter, as {kind}; take the port and let the caller hand over the adapter, or list it in the row of {from} in {table}"
             ),
             Self::Tooling { from, to } => write!(
                 f,
@@ -228,7 +250,7 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
         return None;
     }
     if to.rank < from.rank || listed(from, to) {
-        return None;
+        return adapted(table, from, to, dependency);
     }
     let (from_name, to_name) = named();
     Some(if to.rank == from.rank {
@@ -241,6 +263,28 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
             from: from_name,
             to: to_name,
         }
+    })
+}
+
+/// The rule for an edge the layers allow from a core crate to an adapter.
+///
+/// A core crate takes a port, and whoever calls it chooses what carries the
+/// port out and hands it over. One that names an adapter for more than its
+/// tests makes every caller carry that adapter, and the arithmetic or the
+/// runtime it is built on, whatever the caller chose. So it may only where
+/// its row lists the adapter. An adapter naming the crate it adapts, or the
+/// glue it shares with another, is no core crate's edge, and keeps to the
+/// layers alone.
+fn adapted(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Option<Violation> {
+    let named = from.role == Role::Core
+        && matches!(to.role, Role::Adapter { .. })
+        && dependency.kind != Kind::Dev
+        && !from.adapters.contains(&to.name);
+    named.then(|| Violation::Adapter {
+        from: from.name.to_owned(),
+        to: to.name.to_owned(),
+        kind: dependency.kind,
+        table: table.file,
     })
 }
 

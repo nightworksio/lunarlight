@@ -106,8 +106,9 @@ fn every_workspace_is_listed_in_the_table() {
     held("the table and the workspaces on disk differ", &broken);
 }
 
-/// AGENTS.md rules 1 and 2: the layering, the runtimes no core crate
-/// reaches, the fakes that are never shipped, and `problem` always optional.
+/// AGENTS.md rules 1 and 2: the layering, the adapters a core crate names
+/// for its tests alone, the runtimes no core crate reaches, the fakes that
+/// are never shipped, and `problem` always optional.
 #[test]
 fn the_dependency_graph_keeps_its_rules() {
     let broken: Vec<String> = graph::violations(&TABLE, &workspace())
