@@ -1,7 +1,12 @@
 // Keys whose value is removed whatever it looks like.
 
 import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
-import { ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS } from '@nightworksio/lunarlight-secret';
+import {
+    ACCOUNT_WORDS,
+    CREDENTIAL_WORDS,
+    WHOLE_WORDS,
+    plainName,
+} from '@nightworksio/lunarlight-secret';
 
 /** Keys whose value is a credential. */
 export const CREDENTIALS: readonly string[] = [
@@ -180,7 +185,7 @@ export interface Entry {
 
 const entries = (how: How, written: readonly string[] = []): Entry[] =>
     written
-        .map((written) => ({ how, plain: plain(written), written }))
+        .map((written) => ({ how, plain: plainName(written), written }))
         // A blank entry would be held by every key there is.
         .filter((entry) => entry.plain !== '');
 
@@ -208,7 +213,7 @@ export function listed({ sets = [], named, holding, ending }: Keys): Entry[] {
 
 /** Which of `keys` is `key`, the first where it is several, or -1. */
 export function position(keys: readonly Entry[], key: string): number {
-    const compared = plain(key);
+    const compared = plainName(key);
     return keys.findIndex((entry) => holds(entry, key, compared));
 }
 
@@ -217,7 +222,7 @@ export function position(keys: readonly Entry[], key: string): number {
  * goes whatever it says, as the withholder takes it.
  */
 export function isSetting(keys: readonly Entry[], key: string): boolean {
-    const compared = plain(key);
+    const compared = plainName(key);
     return keys.some(
         (entry) =>
             (entry.how === 'setting' || entry.how === 'setting word') &&
@@ -324,11 +329,6 @@ function hasLastWord(key: string, word: string): boolean {
     // The character before the word and its first. Where nothing is before it, the slice starts
     // past where it ends and is empty.
     return /[^A-Za-z]|[a-z][A-Z]/.test(key.slice(start - 1, start + 1));
-}
-
-/** `key` as it is compared: in lower case, without what separates its words. */
-function plain(key: string): string {
-    return lower(key.replace(/[_\- ]/g, ''));
 }
 
 /** `text` without the white space around it, as Unicode and not as JavaScript counts it. */
