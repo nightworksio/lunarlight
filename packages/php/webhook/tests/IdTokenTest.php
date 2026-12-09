@@ -139,6 +139,7 @@ final class IdTokenTest extends TestCase
         self::assertRefusedAs(Reason::WrongAudience, $token, ['party' => "\xFF"]);
         self::assertSame(self::ISSUER, self::check($token, ['issuers' => [self::ISSUER, "\xFF"]])->issuer);
         self::assertSame(self::ISSUER, self::check($token, ['audiences' => ["\xFF", self::AUDIENCE]])->issuer);
+        self::assertSame(self::ISSUER, self::check($token, ['audiences' => [self::AUDIENCE, "\xFF"]])->issuer);
     }
 
     public function testNothingATokenSaysOfWhomIsShown(): void
