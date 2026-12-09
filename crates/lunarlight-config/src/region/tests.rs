@@ -173,7 +173,7 @@ fn marks_that_could_be_read_as_each_other_or_as_nothing_are_refused() {
     );
     assert_eq!(
         format!("{marks:?}"),
-        "Regions { opens: \"# >\", closes: \"# <\", note: \"\" }"
+        "Regions { opens: \"# >\", closes: \"# <\", note: \"\", .. }"
     );
 }
 
@@ -189,4 +189,88 @@ fn an_owner_or_a_body_that_would_break_the_region_is_refused() {
     assert_eq!(refused("x", "ok\n# <<< app: x\n"), Err("body"));
     assert_eq!(refused("x", "# >>> app: y"), Err("body"));
     assert!(refused("x", " # <<< app: x is indented, so no mark").is_ok());
+}
+
+/// Marks short enough to write arrangements of them out.
+fn short() -> Regions {
+    Regions::new("> ", "< ").unwrap()
+}
+
+/// `text` with the owner's regions taken out the long way: the first one
+/// found, and again, until none is found.
+fn cleared_again(text: &str, owner: &str) -> String {
+    let mut written = text.to_owned();
+    while let Some(without) = short().without(&written, owner) {
+        written = without;
+    }
+    written
+}
+
+#[test]
+fn taking_out_every_region_in_one_pass_answers_as_taking_them_out_one_by_one() {
+    let pieces = ["> a", "> b", "< a", "< b", "", "x", "\r"];
+    let mut arrangements = vec![String::new()];
+    for _ in 0..5 {
+        let longer: Vec<String> = arrangements
+            .iter()
+            .flat_map(|text| pieces.iter().map(move |piece| format!("{text}{piece}\n")))
+            .collect();
+        arrangements.extend(longer);
+        arrangements.dedup();
+    }
+    for text in &arrangements {
+        for ended in [text.clone(), text.trim_end_matches('\n').to_owned()] {
+            assert_eq!(
+                short().cleared(&ended, "a"),
+                cleared_again(&ended, "a"),
+                "{ended:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_region_inside_another_of_its_owner_is_taken_out_with_it() {
+    let text = "> a\n> a\none\n< a\n< a\n";
+    assert_eq!(short().owners(text), ["a"]);
+    assert_eq!(short().put(text, "a", "two\n").unwrap(), "> a\ntwo\n< a\n");
+    let other = "> b\n> a\none\n< a\n< b\n";
+    let written = short().put(other, "a", "two\n").unwrap();
+    assert_eq!(written, "> b\n< b\n\n> a\ntwo\n< a\n");
+    assert_eq!(short().owners(&written), ["b", "a"]);
+}
+
+#[test]
+fn any_closing_line_ends_what_was_opened() {
+    let text = "> a\none\n< b\n< a\n";
+    assert_eq!(short().owners(text), Vec::<&str>::new());
+    assert_eq!(short().within(text, "a"), None);
+    assert_eq!(
+        short().put(text, "a", "").unwrap(),
+        format!("{text}\n> a\n< a\n")
+    );
+}
+
+#[test]
+fn a_lone_carriage_return_is_part_of_the_line() {
+    assert_eq!(short().owners("> a\n< a\r"), Vec::<&str>::new());
+    assert_eq!(short().owners("> a\r\n< a\r\n"), ["a"]);
+}
+
+#[test]
+fn a_file_past_the_limits_or_one_a_region_would_make_so_is_refused() {
+    let bounded = short().limits(Limits::new().lines(4));
+    let refused = bounded.put("1\n2\n3\n4\n5\n", "a", "").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("too_many_lines", Some(8)));
+    let grown = bounded.put("1\n", "a", "b\n").unwrap_err();
+    assert_eq!((grown.kind(), grown.line()), ("too_many_lines", Some(5)));
+    assert_eq!(bounded.put("1\n", "a", "").unwrap(), "1\n\n> a\n< a\n");
+    let on_disk = bounded.carried("1\n2\n3\n4\n5\n", "").unwrap_err();
+    assert_eq!(on_disk.kind(), "too_many_lines");
+    let large = short().limits(Limits::new().bytes(3));
+    assert_eq!(
+        large.put("", "a", "").map_err(|error| error.kind()),
+        Err("too_large")
+    );
+    assert_eq!(bounded.carried("> a\n< a\n", "").unwrap(), "> a\n< a\n");
 }

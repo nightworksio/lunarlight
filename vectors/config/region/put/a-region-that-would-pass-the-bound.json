@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "region/put/a-region-that-would-pass-the-bound",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "keep\n",
+    "owner": "a",
+    "body": "one\ntwo\n",
+    "limits": {
+      "lines": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_many_lines",
+      "at": 18,
+      "line": 6
+    }
+  }
+}

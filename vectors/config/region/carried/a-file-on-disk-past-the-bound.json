@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "region/carried/a-file-on-disk-past-the-bound",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "> a\n< a\n> b\n< b\n",
+    "desired": "",
+    "limits": {
+      "lines": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_many_lines",
+      "at": 12,
+      "line": 4
+    }
+  }
+}

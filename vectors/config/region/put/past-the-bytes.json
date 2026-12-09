@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "region/put/past-the-bytes",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "keep\n",
+    "owner": "a",
+    "body": "",
+    "limits": {
+      "bytes": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 4,
+      "line": 1
+    }
+  }
+}

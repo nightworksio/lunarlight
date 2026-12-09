@@ -23,8 +23,8 @@
 
 use std::fmt;
 
-use crate::lined::{breaks, line_end};
-use crate::{Error, Kind};
+use crate::lined::{breaks, line_end, lines};
+use crate::{Error, Kind, Limits};
 
 /// The marks of the caller's regions: the start of the line that opens one
 /// and of the line that closes one, each followed by the owner's name, and
@@ -38,6 +38,7 @@ pub struct Regions {
     opens: String,
     closes: String,
     note: String,
+    limits: Limits,
 }
 
 impl fmt::Debug for Regions {
@@ -46,8 +47,14 @@ impl fmt::Debug for Regions {
             .field("opens", &self.opens)
             .field("closes", &self.closes)
             .field("note", &self.note)
-            .finish()
+            .finish_non_exhaustive()
     }
+}
+
+/// A line that is one of the marks, and the owner it names.
+enum Mark<'t> {
+    Opens(&'t str),
+    Closes(&'t str),
 }
 
 /// One region found intact in a file.
@@ -84,7 +91,16 @@ impl Regions {
             opens: opens.to_owned(),
             closes: closes.to_owned(),
             note: String::new(),
+            limits: Limits::new(),
         })
+    }
+
+    /// With the files [`put`](Self::put) and [`carried`](Self::carried)
+    /// read and write bounded by `limits`, [`Limits::new`] unless set.
+    #[must_use]
+    pub const fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
     }
 
     /// With `note` after the owner's name on the opening line, such as
@@ -162,16 +178,21 @@ impl Regions {
     /// the file by a blank line.
     ///
     /// Every region the file already holds for that owner is taken out
-    /// first, so there is only ever one. At the end rather than anywhere else,
-    /// because the end is the one place in a file that nobody else's line
-    /// depends on being next to.
+    /// first, so there is only ever one: each found intact, and each that
+    /// taking one out leaves intact, as an opening line whose region held
+    /// another of the owner's then stands right before a closing line of
+    /// its owner. At the end rather than anywhere else, because the end is
+    /// the one place in a file that nobody else's line depends on being
+    /// next to.
     ///
     /// # Errors
     ///
     /// [`Kind::LineBreak`] where the owner holds a line end, or is empty
     /// ([`Kind::Key`]), and [`Kind::Body`] where a line of the body starts
     /// as one of the marks, which would end the region early or open
-    /// another inside it.
+    /// another inside it; [`Kind::TooLarge`] and [`Kind::TooManyLines`]
+    /// for a file past the [`limits`](Self::limits), or one the region
+    /// would make so.
     pub fn put(&self, text: &str, owner: &str, body: &str) -> Result<String, Error> {
         if breaks(owner) {
             return Err(Error::asked(Kind::LineBreak));
@@ -185,11 +206,9 @@ impl Regions {
         if marked {
             return Err(Error::asked(Kind::Body));
         }
+        lines(text, self.limits)?;
         let end = line_end(text);
-        let mut written = text.to_owned();
-        while let Some(without) = self.without(&written, owner) {
-            written = without;
-        }
+        let mut written = self.cleared(text, owner);
         // Set apart from what is above it by one blank line, where anything
         // is above it.
         if !written.is_empty() {
@@ -206,7 +225,57 @@ impl Regions {
         }
         written.push_str(&self.closing(owner));
         written.push_str(end);
+        lines(&written, self.limits)?;
         Ok(written)
+    }
+
+    /// `text` with every region of `owner` taken out, in one pass.
+    ///
+    /// Taking out the first region found and looking again until none is
+    /// left gives this answer too, as each region taken out is two marks
+    /// with none between them, which no other region taken out changes. So
+    /// each mark kept is held on a stack: a closing line of the owner takes
+    /// out the region that the opening line on top of the stack starts,
+    /// and is kept itself where any other mark is on top. What stands
+    /// before a region's opening line, which says whether the blank line
+    /// before it goes with it, is what is kept by then.
+    fn cleared(&self, text: &str, owner: &str) -> String {
+        let mut kept = String::with_capacity(text.len());
+        // Each mark kept: where the region an opening line of the owner
+        // starts, or nothing for any other mark.
+        let mut marks: Vec<Option<usize>> = Vec::new();
+        for line in text.split_inclusive('\n') {
+            match self.mark(line) {
+                Some(Mark::Opens(named)) => {
+                    marks.push((named == owner).then(|| set_apart(&kept)));
+                }
+                Some(Mark::Closes(named)) => {
+                    if let (true, Some(&Some(start))) = (named == owner, marks.last()) {
+                        marks.pop();
+                        kept.truncate(start);
+                        continue;
+                    }
+                    marks.push(None);
+                }
+                None => {}
+            }
+            kept.push_str(line);
+        }
+        kept
+    }
+
+    /// The mark `line` is, its line end left out, and the owner it names.
+    fn mark<'t>(&self, line: &'t str) -> Option<Mark<'t>> {
+        let bare = line
+            .strip_suffix('\n')
+            .map_or(line, |bare| bare.strip_suffix('\r').unwrap_or(bare));
+        if let Some(owner) = bare
+            .strip_prefix(&self.opens)
+            .and_then(|rest| rest.strip_suffix(&self.note))
+        {
+            return Some(Mark::Opens(owner));
+        }
+        bare.strip_prefix(&self.closes).map(Mark::Closes)
     }
 
     /// `desired` with every region `on_disk` holds intact carried into it,
@@ -220,8 +289,12 @@ impl Regions {
     ///
     /// # Errors
     ///
-    /// As [`put`](Self::put), which a region read intact never is.
+    /// [`Kind::TooLarge`] and [`Kind::TooManyLines`] for a file on disk past
+    /// the [`limits`](Self::limits), and as [`put`](Self::put) of each
+    /// region, whose body read intact is never refused but whose file may
+    /// grow past them.
     pub fn carried(&self, on_disk: &str, desired: &str) -> Result<String, Error> {
+        lines(on_disk, self.limits)?;
         self.found(on_disk)
             .into_iter()
             .try_fold(desired.to_owned(), |text, found| {
@@ -232,35 +305,38 @@ impl Regions {
     /// Every region in `text` whose two marks are both intact, in the order
     /// they stand.
     ///
-    /// A mark with no partner is not a region. An opening line is paired
-    /// with the first closing line after it that names the same owner, and
-    /// a second opening line before that close means the first one's region
-    /// was edited. Either way the half-region is left out, which leaves it
-    /// to whoever edited it.
+    /// A mark with no partner is not a region. An opening line pairs with
+    /// the mark after it alone: where that is a closing line that names
+    /// the same owner, the two are a region. A closing line ends what any
+    /// opening line before it opened, whatever owner it names, and a second
+    /// opening line takes the first one's place, which means the first
+    /// one's region was edited. Either way the half-region is left out,
+    /// which leaves it to whoever edited it.
     fn found<'t>(&self, text: &'t str) -> Vec<Found<'t>> {
         let mut found = Vec::new();
         let mut open: Option<(&'t str, usize, usize)> = None;
         let mut at = 0_usize;
         for line in text.split_inclusive('\n') {
-            let bare = line.strip_suffix('\n').unwrap_or(line);
-            let bare = bare.strip_suffix('\r').unwrap_or(bare);
             let next = at.saturating_add(line.len());
-            if let Some(owner) = bare
-                .strip_prefix(&self.opens)
-                .and_then(|rest| rest.strip_suffix(&self.note))
-            {
-                open = Some((owner, set_apart(text, at), next));
-            } else if let Some(owner) = bare.strip_prefix(&self.closes)
-                && let Some((opened, start, body)) = open.take()
-                && opened == owner
-            {
-                let body = text.get(body..at).unwrap_or_default();
-                found.push(Found {
-                    owner,
-                    start,
-                    end: next,
-                    body,
-                });
+            match self.mark(line) {
+                Some(Mark::Opens(owner)) => {
+                    let before = text.get(..at).unwrap_or_default();
+                    open = Some((owner, set_apart(before), next));
+                }
+                Some(Mark::Closes(owner)) => {
+                    if let Some((opened, start, body)) = open.take()
+                        && opened == owner
+                    {
+                        let body = text.get(body..at).unwrap_or_default();
+                        found.push(Found {
+                            owner,
+                            start,
+                            end: next,
+                            body,
+                        });
+                    }
+                }
+                None => {}
             }
             at = next;
         }
@@ -268,17 +344,17 @@ impl Regions {
     }
 }
 
-/// Where a region whose opening line starts at `at` starts: on the blank
-/// line before it, where [`Regions::put`] set it apart with one, as that
-/// line is part of what taking it out takes.
-fn set_apart(text: &str, at: usize) -> usize {
-    let before = text.get(..at).unwrap_or_default();
+/// Where a region whose opening line comes straight after `before` starts:
+/// on the blank line before it, where [`Regions::put`] set it apart with
+/// one, as that line is part of what taking it out takes. A blank line
+/// that starts the file is not one put wrote.
+fn set_apart(before: &str) -> usize {
     let blank = before
         .strip_suffix("\r\n")
         .or_else(|| before.strip_suffix('\n'));
     match blank {
         Some(rest) if rest.ends_with('\n') => rest.len(),
-        _ => at,
+        _ => before.len(),
     }
 }
 

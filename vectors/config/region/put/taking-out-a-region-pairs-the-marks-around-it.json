@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "region/put/taking-out-a-region-pairs-the-marks-around-it",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "> b\n> a\none\n< a\n< b\n",
+    "owner": "a",
+    "body": "two\n"
+  },
+  "expect": {
+    "ok": "> b\n< b\n\n> a\ntwo\n< a\n"
+  }
+}

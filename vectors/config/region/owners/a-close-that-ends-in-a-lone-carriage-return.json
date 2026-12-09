@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "region/owners/a-close-that-ends-in-a-lone-carriage-return",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "> a\n< a\r"
+  },
+  "expect": {
+    "ok": {
+      "owners": [],
+      "holds": true
+    }
+  }
+}

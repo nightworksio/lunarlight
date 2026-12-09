@@ -140,10 +140,10 @@ mod runner {
                 .unwrap_or_else(|| panic!("the case has a {name}"))
         }
 
-        fn regions(&self) -> Result<Regions, Error> {
+        fn regions(&self, limits: Limits) -> Result<Regions, Error> {
             let opens = Self::given(self.opens.as_ref(), "opens");
             let closes = Self::given(self.closes.as_ref(), "closes");
-            let regions = Regions::new(&opens, &closes)?;
+            let regions = Regions::new(&opens, &closes)?.limits(limits);
             match &self.note {
                 Some(note) => regions.noting(note),
                 None => Ok(regions),
@@ -312,7 +312,7 @@ mod runner {
                         .map(|text| json!(text))
                 }
             }
-            ["region", how] => input.regions().and_then(|regions| {
+            ["region", how] => input.regions(limits).and_then(|regions| {
                 let text = input.text();
                 let owner = || Input::given(input.owner.as_ref(), "owner");
                 Ok(match *how {

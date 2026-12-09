@@ -1,0 +1,13 @@
+{
+  "component": "config",
+  "case": "region/carried/nested-regions-of-one-owner",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "> a\n> a\none\n< a\n< a\n",
+    "desired": "keep\n"
+  },
+  "expect": {
+    "ok": "keep\n\n> a\none\n< a\n"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "region/put/nested-regions-of-the-owner-at-the-bound",
+  "input": {
+    "opens": "> ",
+    "closes": "< ",
+    "text": "keep\n\n> a\n> a\none\n< a\n< a\n",
+    "owner": "a",
+    "body": "two\n",
+    "limits": {
+      "lines": 7
+    }
+  },
+  "expect": {
+    "ok": "keep\n\n> a\ntwo\n< a\n"
+  }
+}
