@@ -209,13 +209,13 @@ pub struct Ask {
     system: Option<String>,
     messages: Vec<Message>,
     schema: Schema,
-    most_tokens: u32,
+    longest: u32,
     temperature: Option<f64>,
 }
 
 impl Ask {
-    /// An ask of `model`, held to `schema`, answered within `most_tokens`,
-    /// with no message yet.
+    /// An ask of `model`, held to `schema`, answered within `longest`
+    /// tokens, with no message yet.
     ///
     /// ```
     /// use lunarlight_llm::{Ask, Message, Schema};
@@ -234,13 +234,13 @@ impl Ask {
     /// # Ok::<(), lunarlight_llm::Error>(())
     /// ```
     #[must_use]
-    pub fn new(model: impl Into<String>, schema: Schema, most_tokens: u32) -> Self {
+    pub fn new(model: impl Into<String>, schema: Schema, longest: u32) -> Self {
         Self {
             model: model.into(),
             system: None,
             messages: Vec::new(),
             schema,
-            most_tokens,
+            longest,
             temperature: None,
         }
     }
@@ -300,7 +300,7 @@ impl Ask {
     /// The most tokens the model may answer with.
     #[must_use]
     pub const fn most_tokens(&self) -> u32 {
-        self.most_tokens
+        self.longest
     }
 
     /// The temperature, where one is set.
@@ -325,7 +325,7 @@ impl Ask {
         {
             return Err(Error::new(Kind::BadModel));
         }
-        if self.most_tokens == 0
+        if self.longest == 0
             || self
                 .temperature
                 .is_some_and(|degree| !(0.0..=MOST_TEMPERATURE).contains(&degree))
