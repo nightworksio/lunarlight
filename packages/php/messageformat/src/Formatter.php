@@ -149,7 +149,11 @@ final readonly class Formatter
      */
     private static function bridged(Closure $functions): Closure
     {
-        return static function (string $name, #[SensitiveParameter] array $given) use ($functions): mixed {
+        return static function (
+            string $name,
+            #[SensitiveParameter]
+            array $given,
+        ) use ($functions): mixed {
             $asked = [];
             foreach ($given as $field => $value) {
                 $asked[(string) $field] = $value;

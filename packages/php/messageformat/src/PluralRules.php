@@ -123,7 +123,10 @@ final readonly class PluralRules
             $native = $this->native->samples();
 
             return Lists::map(
-                static fn(#[SensitiveParameter] array $samples): Samples => Samples::written(
+                static fn(
+                    #[SensitiveParameter]
+                    array $samples,
+                ): Samples => Samples::written(
                     $samples['integers'],
                     $samples['more_integers'],
                     $samples['decimals'],

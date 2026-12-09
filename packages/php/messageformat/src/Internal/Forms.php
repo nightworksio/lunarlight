@@ -123,7 +123,11 @@ final readonly class Forms
         #[SensitiveParameter]
         array &$fields,
     ): void {
-        $expected = static fn(#[SensitiveParameter] string $expected, int $at): FormsMistake => new FormsMistake(
+        $expected = static fn(
+            #[SensitiveParameter]
+            string $expected,
+            int $at,
+        ): FormsMistake => new FormsMistake(
             'syntax_error',
             $base + $at,
             $base + $at + ($at < \strlen($field) ? Chars::width($field[$at]) : 0),
@@ -241,7 +245,10 @@ final readonly class Forms
             $byCategory[$category][$form] = true;
         }
         $order = array_flip(Plural::CATEGORIES);
-        $forms = Lists::map(static function (#[SensitiveParameter] array $categories) use ($order): array {
+        $forms = Lists::map(static function (
+            #[SensitiveParameter]
+            array $categories,
+        ) use ($order): array {
             $categories = array_keys($categories);
             $categories = Lists::sorted($categories, static fn(
                 #[SensitiveParameter]

@@ -149,7 +149,10 @@ final readonly class Plural
     {
         return $rule !== '' && Lists::any(
             explode('|', $rule),
-            static fn(#[SensitiveParameter] string $all): bool => Lists::all(
+            static fn(
+                #[SensitiveParameter]
+                string $all,
+            ): bool => Lists::all(
                 explode('&', $all),
                 static fn(#[SensitiveParameter] string $one): bool => self::holds($operands, $one),
             ),
