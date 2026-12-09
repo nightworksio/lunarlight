@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use sha2::{Digest as _, Sha256, Sha512};
+use sha2::{Digest as _, Sha512};
 
 use crate::error::{Error, Kind};
 
@@ -46,7 +46,7 @@ impl Algorithm {
     /// The value of `bytes`, in lower-case hexadecimal.
     fn hex(self, bytes: &[u8]) -> String {
         match self {
-            Self::Sha256 => base16ct::lower::encode_string(&Sha256::digest(bytes)),
+            Self::Sha256 => lunarlight_crypto::Digest::of(bytes).hex(),
             Self::Sha512 => base16ct::lower::encode_string(&Sha512::digest(bytes)),
         }
     }

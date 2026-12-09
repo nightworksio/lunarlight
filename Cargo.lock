@@ -2176,6 +2176,7 @@ dependencies = [
  "jiff",
  "lunarlight-cassette",
  "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-problem",
  "lunarlight-secret",

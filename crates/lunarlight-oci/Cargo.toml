@@ -17,11 +17,13 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # HTTP Basic credentials, which a registry and its token service take.
 base64.workspace = true
-# A digest is written in lower-case hexadecimal.
+# A SHA-512 digest is written in lower-case hexadecimal.
 base16ct.workspace = true
 # When a token ends, by the clock the session is given.
 jiff.workspace = true
 lunarlight-clock.workspace = true
+# The SHA-256 a registry addresses content by, in hexadecimal.
+lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
@@ -30,7 +32,7 @@ lunarlight-version.workspace = true
 # A manifest, a tag listing and a token service's answer are JSON.
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
-# The digests a registry addresses content by.
+# SHA-512, the other digest a registry addresses content by.
 sha2.workspace = true
 # Where a challenge, a page and an upload lead, read as the client that
 # follows them reads a URL, and the origin each is matched by.
