@@ -26,7 +26,13 @@ Every **(owner)** item below is decided; take it as written here.
   readers, `kind() -> &'static str`, every public error enum
   `#[non_exhaustive]`), checked by an arch rule.
 - **Q2.2:** `Limits` wherever a caller sets them, `MOST_<WHAT>` for fixed
-  ones, and a cassette reader whose limits a caller sets.
+  ones, and a cassette reader whose limits a caller sets. Every `Limits`
+  has one shape (2026-12-09): private fields, `new()` and `Default`, a
+  setter for each limit named after it, a `most_<limit>()` getter, and
+  `set`, `limit` and `NoSuchLimit` by name only where a binding hands
+  limits over by name. It is done crate by crate with the twins, every
+  caller fixed, starting with cassette, then lines, hls, sse and version,
+  and an arch rule holds it once every crate has moved.
 - **Q2.3:** one withheld-text type from `secret::withheld` in every error that
   quotes another system, `egress`'s `Unresolved` included.
 - **Q2.4:** the PHP and TS withholder lives in the `secret` packages, and
