@@ -96,48 +96,29 @@ final class Block
 
     /**
      * The indentation indicator of the literal block whose `|` is at byte `at`, and where its
-     * indicators end.
+     * indicators end. A header has two at most, which the reader checked.
      *
      * @return array{?int, int}
      */
     private static function header(#[SensitiveParameter] string $text, int $at): array
     {
-        $indent = null;
-        $end = $at + 1;
-        for ($taken = 0; $taken < 2; $taken++) {
-            $character = $text[$end] ?? '';
-            if ($character !== '' && str_contains('123456789', $character)) {
-                $indent = (int) $character;
-            } elseif ($character === '' || !str_contains('+-', $character)) {
-                break;
-            }
-            $end++;
-        }
+        $length = strspn($text, '+-123456789', $at + 1);
+        $digit = strpbrk(substr($text, $at + 1, $length), '123456789');
 
-        return [$indent, $end];
+        return [$digit === false ? null : \ord($digit[0]) - 0x30, $at + 1 + $length];
     }
 
     /**
-     * The lines of `text` from byte `from`, a line end before each, with where each starts.
+     * The lines of `text` after byte `from`, where a line ends, with where each starts.
      *
      * @return Generator<int, string>
      */
     private static function lines(#[SensitiveParameter] string $text, int $from): Generator
     {
-        $at = $from;
-        while (true) {
-            $skip = match (true) {
-                substr($text, $at, 2) === "\r\n" => 2,
-                \in_array($text[$at] ?? '', ["\n", "\r"], true) => 1,
-                default => 0,
-            };
-            if ($skip === 0) {
-                return;
-            }
-            $start = $at + $skip;
-            $line = substr($text, $start, strcspn($text, "\n\r", $start));
-            yield $start => $line;
-            $at = $start + \strlen($line);
+        $split = preg_split("/\r\n|\r|\n/", substr($text, $from), flags: PREG_SPLIT_OFFSET_CAPTURE);
+        // What stands before the first line end is the end of the line `from` is on.
+        foreach (\array_slice($split === false ? [] : $split, 1) as [$line, $offset]) {
+            yield $from + $offset => $line;
         }
     }
 
