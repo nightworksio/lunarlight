@@ -62,4 +62,11 @@ exclude_re = [
     # `start + length`, the end of an item, as `start - length`: before the
     # item began.
     'lunarlight-arch/src/source\.rs:\d+:16: replace \+ with - in item_end$',
+    # The markdown parser's own front matter is turned off as a guard: it
+    # aborts the process on a list after a `---` never closed. Every set of
+    # constructs the parser starts from has it off already, so taking the
+    # guard away changes nothing a test can see until the library turns it
+    # on in one; `the_parser_s_own_front_matter_is_never_turned_on` holds
+    # the answer either way.
+    'lunarlight-markdown/src/options\.rs:\d+:\d+: delete field frontmatter from struct Constructs expression in Options::parser$',
 ]
