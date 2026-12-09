@@ -4,6 +4,7 @@
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { fromJws } from '@nightworksio/lunarlight-crypto';
+import { exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
@@ -154,7 +155,7 @@ function request(input: Fields): unknown {
         method: sent.method,
         url: sent.url,
         headers: sent.headers.map(([name, value]) => [name, value.expose()]),
-        body: sent.body?.expose(),
+        body: exposedBody(sent),
     };
 }
 

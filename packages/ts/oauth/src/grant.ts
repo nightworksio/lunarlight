@@ -1,6 +1,7 @@
 // A token request, as a value: the grant it presents, written for the token endpoint the caller
 // names.
 
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { secure } from './address.ts';
@@ -8,7 +9,6 @@ import { MOST_ANSWER_BYTES } from './answer.ts';
 import type { Client } from './client.ts';
 import { Failure } from './failure.ts';
 import { Form, type Value } from './form.ts';
-import type { HttpRequest } from './http.ts';
 import type { Verifier } from './pkce.ts';
 
 /** The grant a JWT is presented as (RFC 7523, section 2.1). */

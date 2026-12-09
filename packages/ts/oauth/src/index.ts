@@ -39,7 +39,7 @@ export { ENDPOINTS, LISTS, Metadata, WellKnown } from './discovery.ts';
 export { type Details, Failure, type Reason } from './failure.ts';
 export { Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, tokenType } from './grant.ts';
 export { Held, LONGEST, MARGIN } from './held.ts';
-export type { HttpRequest, HttpResponse } from './http.ts';
+export type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 export {
     DRAWN_BYTES,
     MOST_STATE_CHARS,

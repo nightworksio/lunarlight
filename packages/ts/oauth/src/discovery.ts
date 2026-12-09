@@ -1,12 +1,13 @@
 // Where a service says where its endpoints are: OpenID Connect Discovery 1.0 and OAuth 2.0
 // Authorization Server Metadata (RFC 8414).
 
+import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { secure } from './address.ts';
 import { MOST_ANSWER_BYTES, body, object, text } from './answer.ts';
 import { Failure } from './failure.ts';
-import type { HttpRequest, HttpResponse } from './http.ts';
+import type { HttpResponse } from './http.ts';
 
 /** The endpoints the metadata may name, each read as a URL a credential may be sent to. */
 export const ENDPOINTS = [

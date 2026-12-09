@@ -1,3 +1,4 @@
+import { exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -154,7 +155,7 @@ describe('a grant', () => {
             'Accept',
             'Authorization',
         ]);
-        expect(request.body?.expose()).toBe(
+        expect(exposedBody(request)).toBe(
             'grant_type=refresh_token&refresh_token=r1&scope=a+b&resource=https%3A%2F%2Fone.example' +
                 '&resource=https%3A%2F%2Ftwo.example&audience=api' +
                 '&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token&x=y&z=hidden',
@@ -164,7 +165,7 @@ describe('a grant', () => {
     });
 
     test('of each type', () => {
-        const body = (grant: Grant) => grant.request(endpoint, Client.unnamed()).body?.expose();
+        const body = (grant: Grant) => exposedBody(grant.request(endpoint, Client.unnamed()));
         expect(body(Grant.clientCredentials())).toBe('grant_type=client_credentials');
         expect(body(Grant.jwtBearer(Secret.of('j')))).toBe(
             `grant_type=${encodeURIComponent(JWT_BEARER)}&assertion=j`,
