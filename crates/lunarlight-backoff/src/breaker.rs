@@ -1,0 +1,438 @@
+//! A circuit breaker: a plain value a store can hold, which stops asking a
+//! service that keeps failing.
+
+use std::fmt;
+use std::time::Duration;
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::draw::millis;
+use crate::target::Target;
+use crate::trip::Trip;
+
+/// The latest instant a breaker holds, in milliseconds since 1970: 2^53 − 1,
+/// some 285,000 years, the most a TypeScript number holds exactly, so that
+/// every language keeps the same breaker. A later one is held to it.
+pub const MOST_INSTANT_MS: u64 = (1 << 53) - 1;
+
+/// Whether to ask a service that has been failing, and what its answers
+/// say of it: a circuit breaker.
+///
+/// A client that keeps asking a service that is down waits out a failure
+/// each time, and adds its load to a service that is trying to come back.
+/// A breaker stops it: after [`Trip::failures`] failures in a row it
+/// *opens*, and refuses every request for a pause, without asking. Once
+/// the pause is over it is *half-open*: it lets one request through as a
+/// trial, and refuses the rest until that is answered. A trial that is
+/// answered *closes* it, and every request goes again; one that fails
+/// opens it for twice the pause, up to the longest.
+///
+/// # A value, and no clock
+///
+/// It holds numbers and nothing else, so it is kept wherever the caller
+/// keeps state: in memory for one process, or in a store that every
+/// process reads, where the processes share no memory. It serialises to
+/// the same JSON in every language,
+/// `{ "failures", "trips", "open_until_ms", "trial_until_ms", "target" }`,
+/// so a breaker one language wrote another reads. It reads no clock: each
+/// call is handed the time, so a test drives it without waiting, and
+/// processes that keep one breaker judge it by their own clocks.
+///
+/// A breaker shared through a store is changed by reading it, calling
+/// [`admit`](Self::admit) or [`settle`](Self::settle), and writing it back
+/// only where the store still holds what was read: two processes that both
+/// read a half-open breaker then let one trial through between them, not
+/// two.
+///
+/// # What counts
+///
+/// - Every answer that is not a failure or a rate limit closes it, a late
+///   one included: a service that answers is up, whatever it answered.
+/// - A failure about the [`Target`] the last counted failure was about is
+///   not counted again: one site that makes a service fail says something
+///   about that site, and a single broken site does not pause a service.
+///   A trial that fails that way proves nothing, and the next request is
+///   the trial.
+/// - A refusal for a rate limit opens it at once, for as long as the
+///   service asked, held to the longest pause, or for the next pause
+///   where it named no wait: it said to stop.
+/// - A failure that comes in while it is open, from a request let through
+///   before it opened, is passed over, since the breaker already acts on
+///   what it says; a late refusal for a rate limit still extends the
+///   pause.
+/// - A request that was never sent says nothing of the service, and gives
+///   back the trial it held.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use jiff::{SignedDuration, Timestamp};
+/// use lunarlight_backoff::{Backoff, Breaker, Outcome, Trip};
+///
+/// let trip = Trip {
+///     failures: 2,
+///     pause: Backoff { first: Duration::from_secs(30), longest: Duration::from_mins(30), jitter: false },
+///     ..Trip::STANDARD
+/// };
+/// let mut breaker = Breaker::CLOSED;
+/// let now = Timestamp::from_second(1_800_000_000).unwrap();
+/// for site in ["a.example", "b.example"] {
+///     let admitted = breaker.admit(&trip, now);
+///     breaker.settle(&trip, admitted, Outcome::failed_about(site), now, None);
+/// }
+/// assert!(!breaker.admit(&trip, now).admitted());
+///
+/// let later = now + SignedDuration::from_secs(30);
+/// let trial = breaker.admit(&trip, later);
+/// assert!(trial.admitted());
+/// assert!(!breaker.admit(&trip, later).admitted());
+/// breaker.settle(&trip, trial, Outcome::Answered, later, None);
+/// assert_eq!(breaker, Breaker::CLOSED);
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "Kept", into = "Kept")]
+pub struct Breaker {
+    /// How many failures were counted in a row.
+    failures: u32,
+    /// How many times it opened in a row, with no success in between.
+    trips: u32,
+    /// Where it opened, when the pause ends, in milliseconds since 1970.
+    open_until: Option<u64>,
+    /// Where a trial is out, when it stops holding the breaker.
+    trial_until: Option<u64>,
+    /// What the last counted failure was about, where it was about anything.
+    target: Option<Target>,
+}
+
+impl Breaker {
+    /// A breaker that has seen nothing: closed.
+    pub const CLOSED: Self = Self {
+        failures: 0,
+        trips: 0,
+        open_until: None,
+        trial_until: None,
+        target: None,
+    };
+
+    /// Whether a request may go `now`, as `trip` says, and where it is the
+    /// trial of a half-open breaker, the breaker held for it.
+    ///
+    /// The answer is handed back to [`settle`](Self::settle) with the
+    /// request's outcome, which is how a late answer is told from the
+    /// trial's.
+    pub fn admit(&mut self, trip: &Trip, now: Timestamp) -> Admission {
+        let now = instant(now);
+        let Some(open_until) = self.open_until else {
+            return Admission::of(AdmissionKind::Closed, now);
+        };
+        if now < open_until {
+            return Admission::of(AdmissionKind::Open, open_until);
+        }
+        if let Some(trial_until) = self.trial_until
+            && now < trial_until
+        {
+            return Admission::of(AdmissionKind::Trying, trial_until);
+        }
+        let lease = millis(trip.trial).max(1);
+        let until = now.saturating_add(lease).min(MOST_INSTANT_MS);
+        self.trial_until = Some(until);
+        Admission::of(AdmissionKind::Trial, until)
+    }
+
+    /// What the request `admission` let through came to, `now`, as `trip`
+    /// says. `draw` moves the pause where the breaker opens and the trip's
+    /// pause is jittered, as [`Backoff::wait`](crate::Backoff::wait) takes
+    /// it. An admission that refused the request changes nothing: that
+    /// request was never sent.
+    pub fn settle(
+        &mut self,
+        trip: &Trip,
+        admission: Admission,
+        outcome: Outcome,
+        now: Timestamp,
+        draw: Option<u16>,
+    ) {
+        if !admission.admitted() {
+            return;
+        }
+        let now = instant(now);
+        let trial = self.is_trial(admission);
+        match outcome {
+            Outcome::Answered => *self = Self::CLOSED,
+            Outcome::Untold => self.give_back(trial),
+            Outcome::Throttled(named) => {
+                let pause = named.map_or_else(
+                    || trip.pause.wait(self.trips, draw),
+                    |named| named.min(trip.longest()),
+                );
+                self.open(now, pause, trial);
+            }
+            Outcome::Failed(target) => {
+                // A breaker that is open acts on what a late failure says
+                // already.
+                if self.open_until.is_some() && !trial {
+                    return;
+                }
+                if target.is_some() && target == self.target {
+                    self.give_back(trial);
+                    return;
+                }
+                self.failures = self.failures.saturating_add(1);
+                self.target = target;
+                if trial || self.failures >= trip.failures.max(1) {
+                    self.open(now, trip.pause.wait(self.trips, draw), trial);
+                }
+            }
+        }
+    }
+
+    /// How many failures were counted in a row.
+    #[must_use]
+    pub const fn failures(&self) -> u32 {
+        self.failures
+    }
+
+    /// How many times it opened in a row, with no success in between: the
+    /// next pause is the pause's wait after this many.
+    #[must_use]
+    pub const fn trips(&self) -> u32 {
+        self.trips
+    }
+
+    /// When its pause ends, where it opened: nothing where it is closed.
+    /// Past it, it is half-open.
+    #[must_use]
+    pub fn open_until(&self) -> Option<Timestamp> {
+        self.open_until.map(timestamp)
+    }
+
+    /// When the trial that holds it stops holding it, where one was let
+    /// through.
+    #[must_use]
+    pub fn trial_until(&self) -> Option<Timestamp> {
+        self.trial_until.map(timestamp)
+    }
+
+    /// What the last counted failure was about, where it was about anything.
+    #[must_use]
+    pub const fn target(&self) -> Option<Target> {
+        self.target
+    }
+
+    /// Whether `admission` let through the trial that holds the breaker:
+    /// one with a pause behind it, whose hold has not been taken over.
+    /// Every trial holds it until a later instant than the one before, so
+    /// the instant tells them apart.
+    fn is_trial(&self, admission: Admission) -> bool {
+        self.open_until.is_some()
+            && admission.kind == AdmissionKind::Trial
+            && self.trial_until == Some(admission.until)
+    }
+
+    /// Lets the next request go as the trial, where `trial` held it.
+    const fn give_back(&mut self, trial: bool) {
+        if trial {
+            self.trial_until = None;
+        }
+    }
+
+    /// Opens it for `pause` from `now`, or for the pause it is in where
+    /// that ends later: a pause is never cut short.
+    ///
+    /// The trial that came to this, where `trial` says it did, holds it no
+    /// longer. Another trial that is out keeps holding it, so that no
+    /// second goes while its answer may still come; a closed breaker holds
+    /// none.
+    fn open(&mut self, now: u64, pause: Duration, trial: bool) {
+        let until = now.saturating_add(millis(pause)).min(MOST_INSTANT_MS);
+        if trial || self.open_until.is_none() {
+            self.trial_until = None;
+        }
+        self.open_until = Some(self.open_until.map_or(until, |was| was.max(until)));
+        self.trips = self.trips.saturating_add(1);
+    }
+}
+
+/// `now` in whole milliseconds since 1970, held to the instants a breaker
+/// holds: one before 1970 is 1970.
+fn instant(now: Timestamp) -> u64 {
+    u64::try_from(now.as_millisecond())
+        .unwrap_or(0)
+        .min(MOST_INSTANT_MS)
+}
+
+/// The instant `ms` milliseconds after 1970, or the latest a timestamp
+/// holds where it is later.
+fn timestamp(ms: u64) -> Timestamp {
+    i64::try_from(ms)
+        .ok()
+        .and_then(|ms| Timestamp::from_millisecond(ms).ok())
+        .unwrap_or(Timestamp::MAX)
+}
+
+/// Whether a breaker lets a request go, and until when it does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Admission {
+    kind: AdmissionKind,
+    /// When the trial's hold or the pause ends; the time it was asked
+    /// where the breaker is closed.
+    until: u64,
+}
+
+impl Admission {
+    const fn of(kind: AdmissionKind, until: u64) -> Self {
+        Self { kind, until }
+    }
+
+    /// Which way it went.
+    #[must_use]
+    pub const fn kind(self) -> AdmissionKind {
+        self.kind
+    }
+
+    /// Whether the request may go.
+    #[must_use]
+    pub const fn admitted(self) -> bool {
+        matches!(self.kind, AdmissionKind::Closed | AdmissionKind::Trial)
+    }
+
+    /// When a trial stops holding the breaker, where it let one through,
+    /// and where it refused, when to ask again: when the pause or the
+    /// trial's hold ends. Nothing where the breaker is closed.
+    #[must_use]
+    pub fn until(self) -> Option<Timestamp> {
+        match self.kind {
+            AdmissionKind::Closed => None,
+            _ => Some(timestamp(self.until)),
+        }
+    }
+}
+
+/// Which way an [`Admission`] went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AdmissionKind {
+    /// Let through: the breaker is closed.
+    Closed,
+    /// Let through as the one trial of a half-open breaker.
+    Trial,
+    /// Refused: the breaker is open, and its pause not over.
+    Open,
+    /// Refused: the breaker is half-open, and another request is its trial.
+    Trying,
+}
+
+impl AdmissionKind {
+    /// Every kind, letting through first.
+    pub const ALL: [Self; 4] = [Self::Closed, Self::Trial, Self::Open, Self::Trying];
+
+    /// The kind's name, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Closed => "closed",
+            Self::Trial => "trial",
+            Self::Open => "open",
+            Self::Trying => "trying",
+        }
+    }
+}
+
+/// What a request a breaker let through came to, as the breaker counts it.
+///
+/// Which answers are which is the caller's to say, who knows the service:
+/// `lunarlight-pace` reads an HTTP answer this way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Outcome {
+    /// The service answered, whatever it answered, short of a failure or a
+    /// rate limit.
+    Answered,
+    /// The service failed, about the target where there was one.
+    Failed(Option<Target>),
+    /// The service refused it for its rate limit, naming how long to wait
+    /// where it did.
+    Throttled(Option<Duration>),
+    /// The request was never sent, or was given up before it was answered:
+    /// it says nothing of the service.
+    Untold,
+}
+
+impl Outcome {
+    /// A failure about the target `name` stands for.
+    #[must_use]
+    pub fn failed_about(name: &str) -> Self {
+        Self::Failed(Some(Target::of(name)))
+    }
+
+    /// The outcome's name, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Answered => "answered",
+            Self::Failed(_) => "failed",
+            Self::Throttled(_) => "throttled",
+            Self::Untold => "untold",
+        }
+    }
+}
+
+/// A breaker as it is kept: every instant a number of milliseconds since
+/// 1970, and what is not there `null`.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Kept {
+    failures: u32,
+    trips: u32,
+    open_until_ms: Option<u64>,
+    trial_until_ms: Option<u64>,
+    target: Option<u32>,
+}
+
+impl From<Breaker> for Kept {
+    fn from(breaker: Breaker) -> Self {
+        Self {
+            failures: breaker.failures,
+            trips: breaker.trips,
+            open_until_ms: breaker.open_until,
+            trial_until_ms: breaker.trial_until,
+            target: breaker.target.map(Target::get),
+        }
+    }
+}
+
+impl TryFrom<Kept> for Breaker {
+    type Error = Later;
+
+    fn try_from(kept: Kept) -> Result<Self, Later> {
+        let held = |ms: Option<u64>| match ms {
+            Some(ms) if ms > MOST_INSTANT_MS => Err(Later(ms)),
+            ms => Ok(ms),
+        };
+        Ok(Self {
+            failures: kept.failures,
+            trips: kept.trips,
+            open_until: held(kept.open_until_ms)?,
+            trial_until: held(kept.trial_until_ms)?,
+            target: kept.target.map(Target::hashed),
+        })
+    }
+}
+
+/// An instant later than a breaker holds, read from a kept one.
+#[derive(Debug)]
+struct Later(u64);
+
+impl fmt::Display for Later {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} milliseconds since 1970 is later than a breaker holds, {MOST_INSTANT_MS}",
+            self.0
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests;

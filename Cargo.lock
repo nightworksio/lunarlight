@@ -1666,6 +1666,7 @@ dependencies = [
 name = "lunarlight-backoff"
 version = "0.0.0"
 dependencies = [
+ "jiff",
  "lunarlight-testkit",
  "serde",
  "serde_json",

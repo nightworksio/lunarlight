@@ -1,0 +1,22 @@
+{
+  "ADMISSION_KINDS": [
+    "closed",
+    "trial",
+    "open",
+    "trying"
+  ],
+  "MOST_INSTANT_MS": 9007199254740991,
+  "OUTCOMES": [
+    "answered",
+    "failed",
+    "throttled",
+    "untold"
+  ],
+  "STANDARD_TRIP": {
+    "failures": 5,
+    "first_ms": 30000,
+    "jitter": true,
+    "longest_ms": 1800000,
+    "trial_ms": 60000
+  }
+}

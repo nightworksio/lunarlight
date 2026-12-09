@@ -687,6 +687,10 @@ dependencies = [
 [[package]]
 name = "lunarlight-backoff"
 version = "0.0.0"
+dependencies = [
+ "jiff",
+ "serde",
+]
 
 [[package]]
 name = "lunarlight-ci"

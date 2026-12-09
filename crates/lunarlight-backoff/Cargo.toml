@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-backoff"
-description = "How long to wait before trying again: a doubling wait, and the share of it a random draw moves it by"
+description = "How long to wait before trying again: a doubling wait, the share of it a random draw moves it by, and a circuit breaker a store can hold"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,9 +9,15 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The time a breaker is handed, read by whoever calls it.
+jiff.workspace = true
+# A breaker is kept as JSON, the same in every language.
+serde = { workspace = true, features = ["derive"] }
+
 [dev-dependencies]
-# The vectors answered.
-lunarlight-testkit = { workspace = true, features = ["vectors"] }
+# The vectors answered, and the tables the twins read written.
+lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
