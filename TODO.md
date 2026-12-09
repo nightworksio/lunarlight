@@ -727,6 +727,18 @@ the architecture table lands with the crate.
       on a 429; `pace` (L3) wraps any `Http` in one. The hard part: which
       answers count as failures, and a breaker shared across isolates
       lives in the caller's store.
+      Confirmed (2026-12-09): a 5xx other than `501`, `408`, a timeout and
+      no connection are failures; every other answer closes the breaker,
+      a late success included; a `429`, a `403` that `http` reads as a
+      rate limit and a body a `Hint` reads as one open it at once, for the
+      wait named held to the pause's longest. A trial holds the half-open
+      breaker for a lease that runs out where it never settles; a late
+      failure while open is passed over, and a late `429` extends the
+      pause; a failing trial on the last counted target hands the trial
+      on. The target is kept as its 32-bit FNV-1a hash. `Trip::STANDARD`
+      opens after 5 failures, pauses 30 s doubling to 30 min, jittered,
+      with a trial lease of a minute. In `pace` a store that cannot be
+      read or written refuses every request, as a refusal of its own.
 - [ ] **P9.12 `units`: byte sizes.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, S) A new L0 component with PHP and TS twins:
       sizes read and written in decimal (`GB`) and binary (`GiB`) units,
