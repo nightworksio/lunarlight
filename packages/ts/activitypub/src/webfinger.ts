@@ -7,7 +7,12 @@
 // the actor's document is fetched next, and its id must be the URL it is fetched from.
 
 import { lossy, lower, utf8 } from '@nightworksio/lunarlight-bytes';
-import { HostName, type HttpRequest } from '@nightworksio/lunarlight-http';
+import {
+    HostName,
+    type HttpRequest,
+    percentDecode,
+    percentForm,
+} from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { refused } from './error.ts';
@@ -132,27 +137,9 @@ export class Resource {
     }
 }
 
-/** `text` as a form writes it in a query: each byte but a letter, a digit and `*-._` escaped, and a space as `+`. */
-function formed(text: string): string {
-    return Array.from(utf8(text), (byte) => {
-        const character = String.fromCodePoint(byte);
-        if (/[A-Za-z0-9*\-._]/.test(character)) {
-            return character;
-        }
-        return byte === 0x20 ? '+' : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
-    }).join('');
-}
-
 /** `text` as a form's query is read: a `+` is a space, an escape its byte, and bytes that are no UTF-8 as U+FFFD. */
 function unformed(text: string): string {
-    // Each byte is held as the character of its value, so an escape is read where it stands.
-    const bytes = Array.from(utf8(text.replaceAll('+', ' ')), (byte) => String.fromCodePoint(byte));
-    const unescaped = bytes
-        .join('')
-        .replace(/%([0-9a-fA-F]{2})/g, (_, escaped: string) =>
-            String.fromCodePoint(Number.parseInt(escaped, 16)),
-        );
-    return lossy(Uint8Array.from(unescaped, (one) => Number(one.codePointAt(0))));
+    return lossy(percentDecode(text.replaceAll('+', ' ')));
 }
 
 /**
@@ -166,8 +153,8 @@ export function request(
     limits: Limits = new Limits(),
 ): HttpRequest {
     const query = [
-        `resource=${formed(resource.uri())}`,
-        ...rels.map((rel) => `rel=${formed(rel)}`),
+        `resource=${percentForm(resource.uri())}`,
+        ...rels.map((rel) => `rel=${percentForm(rel)}`),
     ].join('&');
     return {
         method: 'GET',
