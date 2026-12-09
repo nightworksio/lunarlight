@@ -51,6 +51,19 @@ pub enum Component {
 }
 
 impl Component {
+    /// Every derived component, each named by a word after `@`. A field
+    /// and a member carry a name of their own, so `named` reads them
+    /// apart, and the set takes no `named!` of its own.
+    const DERIVED: [Self; 7] = [
+        Self::Method,
+        Self::TargetUri,
+        Self::Authority,
+        Self::Scheme,
+        Self::Path,
+        Self::Query,
+        Self::Status,
+    ];
+
     /// The field `name`, such as `content-digest`.
     #[must_use]
     pub fn field(name: &str) -> Self {
@@ -146,17 +159,9 @@ impl Component {
     /// that is a lower-case token.
     fn named(name: &str) -> Option<Self> {
         if name.starts_with('@') {
-            return [
-                Self::Method,
-                Self::TargetUri,
-                Self::Authority,
-                Self::Scheme,
-                Self::Path,
-                Self::Query,
-                Self::Status,
-            ]
-            .into_iter()
-            .find(|component| component.name() == name);
+            return Self::DERIVED
+                .into_iter()
+                .find(|component| component.name() == name);
         }
         let field = !name.is_empty()
             && name.bytes().all(|byte| {
