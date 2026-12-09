@@ -22,6 +22,14 @@ class Shards(unittest.TestCase):
         self.assertEqual(php.shards(["a", "b"], 3), [{"shard": 0, "packages": "a"}, {"shard": 1, "packages": "b"}])
 
 
+class Chosen(unittest.TestCase):
+    def test_only_the_packages_named_are_dealt_or_all_without_a_list(self):
+        self.assertEqual(php.chosen(["glob", "redact", "yaml"], None), ["glob", "redact", "yaml"])
+        self.assertEqual(php.chosen(["glob", "redact", "yaml"], "yaml glob"), ["glob", "yaml"])
+        self.assertEqual(php.chosen(["glob", "redact"], ""), [])
+        self.assertEqual(php.shards([]), [])
+
+
 class Variants(unittest.TestCase):
     def tree(self) -> pathlib.Path:
         root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))

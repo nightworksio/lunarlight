@@ -6,6 +6,12 @@
 # An implementation that does not exist yet is not a failure. One that
 # exists and cannot run is: a missing tool, a missing runner and a runner
 # that reads nothing all fail here rather than pass unseen.
+#
+# Where VECTORS_ONLY is set, the implementations of the components it names,
+# space separated, are the ones run, and the wasm build where it names any:
+# CI sets it to what a push reaches (`lunarlight-arch affected`). Every
+# component's runners are still looked for, so a missing one fails all the
+# same.
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
@@ -26,6 +32,11 @@ run() {
   if ! "$@"; then
     refuse "${label} failed"
   fi
+}
+
+# Whether a component's implementations are run.
+chosen() {
+  [[ -z "${VECTORS_ONLY+set}" || " ${VECTORS_ONLY} " == *" $1 "* ]]
 }
 
 # How many vectors a component has.
@@ -59,6 +70,7 @@ for runner in crates/lunarlight-*/tests/vectors.rs; do
   # nextest fails a run that selects no test, so an empty runner fails too.
   # The crate's build.rs names its vector directory to cargo, so a vector
   # added since the last build is built into the runner before it runs.
+  chosen "$component" || continue
   run "rust ${component}" cargo nextest run --locked -p "$crate" --all-features --test vectors
 done
 
@@ -71,6 +83,7 @@ for manifest in packages/php/*/composer.json; do
     refuse "vectors/${component} holds vectors, and ${manifest} defines no \`vectors\` script"
     continue
   fi
+  chosen "$component" || continue
   run "php ${component}" composer --working-dir="$package" run-script vectors
 done
 
@@ -83,6 +96,7 @@ for manifest in packages/ts/*/package.json; do
     refuse "vectors/${component} holds vectors, and ${manifest} defines no \`vectors\` script"
     continue
   fi
+  chosen "$component" || continue
   run "ts ${component}" pnpm --dir "$package" run vectors
 done
 
@@ -90,7 +104,7 @@ done
 # against a PHP with php-config and against libclang, so `just php-ext` and a
 # CI job of its own run its vectors.
 binding=bindings/wasm
-if [[ -d "$binding" ]]; then
+if [[ -d "$binding" && ( -z "${VECTORS_ONLY+set}" || -n "${VECTORS_ONLY// /}" ) ]]; then
   if [[ -x "${binding}/vectors.sh" ]]; then
     run "${binding}" "${binding}/vectors.sh"
   else
@@ -102,7 +116,9 @@ if [[ "$failed" -gt 0 ]]; then
   echo "vectors: ${failed} failure(s) across ${ran} implementation(s) run" >&2
   exit 1
 fi
-if [[ "$ran" -eq 0 ]]; then
+if [[ "$ran" -eq 0 && -n "${VECTORS_ONLY+set}" ]]; then
+  echo "vectors: VECTORS_ONLY names no component with an implementation, so nothing was run"
+elif [[ "$ran" -eq 0 ]]; then
   echo "vectors: no implementation exists yet, so nothing was run"
 else
   echo "vectors: ${ran} implementation(s) passed"

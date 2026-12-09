@@ -24,9 +24,11 @@ class Steps(unittest.TestCase):
         self.assertTrue(parts)
         steps = job("ts")
         self.assertNotIn("run check", steps)
+        blocks = steps.split("\n      - ")
         for part in parts:
             with self.subTest(part=part):
-                self.assertRegex(steps, rf"- if: (\*installed|&installed .*)\n\s+run: pnpm --dir packages/ts run {part}\n")
+                self.assertTrue(any(re.match(r"if: (\*installed|&installed .*)\n", block)
+                                    and f"pnpm --dir packages/ts run {part}" in block for block in blocks))
         self.assertIn("&installed ${{ !cancelled() && steps.install.outcome == 'success' }}", steps)
 
 

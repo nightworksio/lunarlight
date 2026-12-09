@@ -6,9 +6,14 @@ so that no job builds the extension and none holds every package. A package
 in GUARDED runs its four guard modes as jobs of their own, since each runs
 its vectors once more and its vectors take the longest.
 
+Where PHP_ONLY is set, the packages it names, space separated, are dealt
+out and guarded and no other: php.yml sets it to what a push reaches
+(`lunarlight-arch affected`), and leaves it out where everything is.
+
 It writes to $GITHUB_OUTPUT, or prints where there is none: `variants`, the
 components and parts the extension is built without, space separated;
-`shards`, each shard's packages; and `guarded`, GUARDED."""
+`shards`, each shard's packages; and `guarded`, the packages of GUARDED it
+deals out."""
 import json
 import os
 import pathlib
@@ -46,8 +51,15 @@ def shards(names: list[str], count: int = SHARDS) -> list[dict[str, object]]:
             if names[index::count]]
 
 
+def chosen(names: list[str], only: str | None) -> list[str]:
+    """The packages of `names` that `only` names, or all of them without it."""
+    return names if only is None else [name for name in names if name in only.split()]
+
+
 def main() -> int:
-    plan = {"variants": " ".join(variants(ROOT)), "shards": shards(whole.packages(ROOT)), "guarded": GUARDED}
+    names = chosen(whole.packages(ROOT), os.environ.get("PHP_ONLY"))
+    plan = {"variants": " ".join(variants(ROOT)), "shards": shards(names),
+            "guarded": [name for name in GUARDED if name in names]}
     lines = [f"{key}={value if isinstance(value, str) else json.dumps(value, separators=(',', ':'))}"
              for key, value in plan.items()]
     output = os.environ.get("GITHUB_OUTPUT")

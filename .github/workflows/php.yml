@@ -8,7 +8,9 @@
 # build job builds them once for each PHP (php-build.sh), and the packages'
 # jobs load them, dealt over a matrix (php.py): no job builds the extension,
 # and none holds every package. redact's four guard modes each run its
-# vectors once more, so each is a job of its own.
+# vectors once more, so each is a job of its own. A pull request and a push
+# check the packages they reach (`lunarlight-arch affected`, affected.sh),
+# every one where they change what every check reads.
 #
 # A pull request mutates the lines its diff adds or changes, against its
 # base, and a push the lines since the last commit where the PHP jobs passed
@@ -38,8 +40,9 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # The variants to build, the packages of each job, the packages whose guard
-  # modes are jobs of their own, and the commit the mutants start from.
+  # The commit the mutants start from, what changed since it reaches, the
+  # variants to build, the packages of each job, and the packages whose
+  # guard modes are jobs of their own.
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -57,8 +60,6 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - id: plan
-        run: python3 .github/scripts/php.py
       - id: base
         env:
           EVENT: ${{ github.event_name }}
@@ -71,10 +72,24 @@ jobs:
           base="$BASE"
           if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "php .*" "$BEFORE")"; fi
           echo "base=${base}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - id: reach
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: .github/scripts/affected.sh php "$BASE"
+      - id: plan
+        env:
+          EVERYTHING: ${{ steps.reach.outputs.php-everything }}
+          ONLY: ${{ steps.reach.outputs.php-php }}
+        run: |
+          if [ "$EVERYTHING" = true ]; then python3 .github/scripts/php.py; else PHP_ONLY="$ONLY" python3 .github/scripts/php.py; fi
 
   build:
     name: build ${{ matrix.php }}
     needs: plan
+    if: ${{ needs.plan.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -109,6 +124,7 @@ jobs:
   packages:
     name: php ${{ matrix.php }} shard ${{ matrix.shard.shard }}
     needs: [plan, build]
+    if: ${{ needs.plan.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -153,6 +169,7 @@ jobs:
   guard:
     name: php ${{ matrix.php }} guard ${{ matrix.package }} ${{ matrix.mode }}
     needs: [plan, build]
+    if: ${{ needs.plan.outputs.guarded != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

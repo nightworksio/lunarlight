@@ -58,6 +58,7 @@ jobs:
       fastly-kv: ${{ steps.bases.outputs.fastly-kv }}
       ts-mutants: ${{ steps.bases.outputs.ts-mutants }}
       commits: ${{ steps.bases.outputs.commits }}
+      ts: ${{ steps.bases.outputs.ts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +73,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for tier in "mutants=mutants" "vectors=vectors" "fastly-kv=fastly-kv-mutants" "ts-mutants=ts-mutants" "commits=commits"; do
+          for tier in "mutants=mutants" "vectors=vectors" "fastly-kv=fastly-kv-mutants" "ts-mutants=ts-mutants" "commits=commits" "ts=ts"; do
             base="$BASE"
             if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
@@ -103,6 +104,35 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+
+  # What changed since the vectors' and the TypeScript job's bases reaches
+  # (`lunarlight-arch affected`, affected.sh), which those jobs check alone;
+  # everything on a nightly run, and where a change reaches every check.
+  reach:
+    needs: bases
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      vectors-everything: ${{ steps.reach.outputs.vectors-everything }}
+      vectors: ${{ steps.reach.outputs.vectors-vectors }}
+      ts-everything: ${{ steps.reach.outputs.ts-everything }}
+      ts: ${{ steps.reach.outputs.ts-ts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - id: reach
+        env:
+          VECTORS: ${{ needs.bases.outputs.vectors }}
+          TS: ${{ needs.bases.outputs.ts }}
+        run: |
+          .github/scripts/affected.sh vectors "$VECTORS"
+          .github/scripts/affected.sh ts "$TS"
 
   # Every commit since the base builds, not only the last (commits.sh): a
   # push of a batch is checked commit by commit, and a commit that changed
@@ -311,6 +341,7 @@ jobs:
   # said, so one failure does not hide the rest; `types` builds what `sizes`
   # measures.
   ts:
+    needs: reach
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -331,8 +362,16 @@ jobs:
         run: pnpm --dir packages/ts run lint
       - if: *installed
         run: pnpm --dir packages/ts run format
+      # The tests of the packages the push reaches, their source held to the
+      # floor, or every package's and the tools'.
       - if: *installed
-        run: pnpm --dir packages/ts run test
+        env:
+          EVERYTHING: ${{ needs.reach.outputs.ts-everything }}
+          ONLY: ${{ needs.reach.outputs.ts }}
+        run: |
+          if [ "$EVERYTHING" = true ]; then exec pnpm --dir packages/ts run test; fi
+          if [ -z "$ONLY" ]; then echo "The push reaches no TypeScript package."; exit 0; fi
+          LUNARLIGHT_PACKAGES="$ONLY" pnpm --dir packages/ts run test
       - if: *installed
         run: pnpm --dir packages/ts run sizes
       - if: *installed
@@ -576,7 +615,7 @@ jobs:
   # engine changed without its vectors fails too, against the base the bases
   # job gives. `just vectors-touched` runs the same against origin/main.
   vectors:
-    needs: bases
+    needs: [bases, reach]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -598,7 +637,13 @@ jobs:
       # budgets are measured with.
       - run: .github/scripts/wasm-bindgen.sh --install
       - run: .github/scripts/install-tool.sh wasm-opt
-      - run: vectors/run.sh
+      # The implementations of the components the push reaches (run.sh).
+      - env:
+          EVERYTHING: ${{ needs.reach.outputs.vectors-everything }}
+          ONLY: ${{ needs.reach.outputs.vectors }}
+        run: |
+          if [ "$EVERYTHING" = true ]; then exec vectors/run.sh; fi
+          VECTORS_ONLY="$ONLY" vectors/run.sh
       - name: An engine change brings its vectors
         if: github.event_name == 'pull_request'
         env:
