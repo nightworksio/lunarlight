@@ -57,11 +57,11 @@ final class MessageTest extends TestCase
     public function testAMessageTooLongIsUnreadable(): void
     {
         try {
-            Message::parse(str_repeat('a', Message::LONGEST + 1));
+            Message::parse(str_repeat('a', Message::MOST_BYTES + 1));
             self::fail('the message was read');
         } catch (Unreadable $unreadable) {
             self::assertSame(
-                [['end' => Message::LONGEST + 1, 'kind' => 'too_long', 'start' => 0]],
+                [['end' => Message::MOST_BYTES + 1, 'kind' => 'too_long', 'start' => 0]],
                 $unreadable->errors,
             );
         }

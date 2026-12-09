@@ -17,7 +17,7 @@ use SensitiveParameter;
 final class Mf1
 {
     /** How many messages within each other are read. */
-    public const int DEEPEST = 32;
+    public const int MOST_DEPTH = 32;
 
     private function __construct(private readonly Reader $reader) {}
 
@@ -334,7 +334,7 @@ final class Mf1
             $word = $this->word('a case, or }');
             $key = $word === 'other' ? null : Nfc::normal($word);
         }
-        if ($depth === self::DEEPEST) {
+        if ($depth === self::MOST_DEPTH) {
             throw new Mistake('too_deep', $start, $reader->at);
         }
         $reader->need('{', 'a message in { and }');

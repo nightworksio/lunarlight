@@ -18,7 +18,7 @@ use SensitiveParameter;
 final readonly class Tree
 {
     /** The longest message that is read, in bytes. */
-    public const int LONGEST = 65_536;
+    public const int MOST_BYTES = 65_536;
 
     /**
      * @param list<Declaration> $declarations
@@ -40,7 +40,7 @@ final readonly class Tree
      */
     public static function parse(#[SensitiveParameter] string $text, bool $mf2): self|array
     {
-        if (\strlen($text) > self::LONGEST) {
+        if (\strlen($text) > self::MOST_BYTES) {
             return [new Mistake('too_long', 0, \strlen($text))];
         }
         [$declarations, $pattern, $errors] = $mf2 ? Mf2::parse($text) : [[], ...Mf1::parse($text)];

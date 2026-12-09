@@ -26,10 +26,10 @@ use ValueError;
 final readonly class Message
 {
     /** The longest message that is read, in bytes. */
-    public const int LONGEST = 65_536;
+    public const int MOST_BYTES = 65_536;
 
     /** How many messages within each other are read. */
-    public const int DEEPEST = 32;
+    public const int MOST_DEPTH = 32;
 
     private function __construct(
         #[SensitiveParameter]

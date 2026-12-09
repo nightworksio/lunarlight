@@ -96,10 +96,10 @@ final class EngineTest extends TestCase
             . str_repeat('}}', $depth);
         self::assertSame(
             'x',
-            (string) new Formatter('en')->format(Message::parse($nested(Message::DEEPEST), 'mf1'), ['a' => 'b']),
+            (string) new Formatter('en')->format(Message::parse($nested(Message::MOST_DEPTH), 'mf1'), ['a' => 'b']),
         );
         try {
-            Message::parse($nested(Message::DEEPEST + 1), 'mf1');
+            Message::parse($nested(Message::MOST_DEPTH + 1), 'mf1');
             self::fail('the message was read');
         } catch (Unreadable $unreadable) {
             self::assertSame('too_deep', $unreadable->errors[0]['kind']);
@@ -108,7 +108,7 @@ final class EngineTest extends TestCase
 
     public function testAValueIsUsedUntilTheValuesAreTooLong(): void
     {
-        $long = str_repeat('a', Formatter::MOST);
+        $long = str_repeat('a', Formatter::MOST_BYTES);
         $formatted = new Formatter('en', false)->format(Message::parse('{$a}{$a}{$a}'), ['a' => $long]);
         self::assertSame($long . $long . '{$a}', (string) $formatted);
         self::assertSame([['end' => 12, 'kind' => 'too_long', 'start' => 8]], $formatted->errors());

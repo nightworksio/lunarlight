@@ -23,7 +23,7 @@ final class Writing
      * How many bytes of values are written before the rest are left out. A short message can use a
      * long value very often.
      */
-    public const int MOST = 1_048_576;
+    public const int MOST_BYTES = 1_048_576;
 
     /**
      * How many times one message calls the application's functions: a call past it is not made,
@@ -274,7 +274,7 @@ final class Writing
 
     private function variable(string $name, int $start, int $end): Found
     {
-        if ($this->used > self::MOST) {
+        if ($this->used > self::MOST_BYTES) {
             return new Found(errors: [new Mistake('too_long', $start, $end)]);
         }
         if (isset($this->declared[$name])) {

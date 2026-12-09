@@ -30,7 +30,7 @@ use ValueError;
 final readonly class PluralForms implements Stringable
 {
     /** The longest value that is read, in bytes. */
-    public const int LONGEST = 1024;
+    public const int MOST_BYTES = 1024;
 
     /** The most nodes an expression may have: each `n`, number and operator is one, and a parenthesis none. */
     public const int MOST_NODES = 256;
@@ -40,7 +40,7 @@ final readonly class PluralForms implements Stringable
      * A `(` is open until its `)`, a `!` until its operand is read, and a `?` until its last
      * branch is.
      */
-    public const int DEEPEST = 32;
+    public const int MOST_DEPTH = 32;
 
     /** The most forms there may be: one for each category of CLDR. */
     public const int MOST_FORMS = 6;

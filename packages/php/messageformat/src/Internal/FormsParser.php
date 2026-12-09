@@ -91,7 +91,7 @@ final class FormsParser
      */
     private function enter(int $at): void
     {
-        if (++$this->open > Forms::DEEPEST) {
+        if (++$this->open > Forms::MOST_DEPTH) {
             throw $this->error('too_deep', $at, $at + 1);
         }
     }
