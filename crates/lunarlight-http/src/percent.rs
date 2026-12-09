@@ -20,6 +20,9 @@ const DIGITS: &[u8; 16] = b"0123456789ABCDEF";
 /// What starts an escape.
 const PERCENT: u8 = b'%';
 
+/// The ASCII letters and digits, which every set keeps.
+const ALPHANUMERICS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
 /// The ASCII bytes an encoding keeps as they are; every other byte, and
 /// every byte past ASCII, is escaped.
 ///
@@ -33,13 +36,13 @@ pub struct Kept(u128);
 
 impl Kept {
     /// The unreserved characters alone: ASCII letters, digits and `-._~`.
-    pub const UNRESERVED: Self = Self(0).with(b"-._~").with_alphanumerics();
+    pub const UNRESERVED: Self = Self(0).with(b"-._~").with(ALPHANUMERICS);
 
     /// What a form keeps, as the WHATWG URL standard writes
     /// `application/x-www-form-urlencoded`: ASCII letters, digits and
     /// `*-._`, and not `~`. A form writes a space as `+`, which is the
     /// caller's to do: the encoder escapes it.
-    pub const FORM: Self = Self(0).with(b"*-._").with_alphanumerics();
+    pub const FORM: Self = Self(0).with(b"*-._").with(ALPHANUMERICS);
 
     /// The set with `bytes` kept as well. A byte past ASCII cannot be kept,
     /// as it is no character of a URL, and is passed over; so is `%`, which
@@ -55,13 +58,6 @@ impl Kept {
             rest = more;
         }
         Self(mask)
-    }
-
-    /// The set with every ASCII letter and digit kept as well.
-    const fn with_alphanumerics(self) -> Self {
-        self.with(b"0123456789")
-            .with(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-            .with(b"abcdefghijklmnopqrstuvwxyz")
     }
 
     /// Whether `byte` is written as it is.
