@@ -356,7 +356,7 @@ fn each_document_of_a_stream_has_its_own_values_and_anchors() {
 
 #[test]
 fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
-    let options = Options::new().limits(Limits::new(5, 4));
+    let options = Options::new().limits(Limits::default().bytes(5).depth(4));
     assert_eq!(
         shown(read("a: 12", &options).expect("at the limit").root()),
         r#"{"a": 12}"#
@@ -376,7 +376,7 @@ fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
 
 #[test]
 fn the_depth_is_the_collections_within_each_other() {
-    let options = |depth| Options::new().limits(Limits::new(1024, depth));
+    let options = |depth| Options::new().limits(Limits::default().bytes(1024).depth(depth));
     assert_eq!(
         shown(read("12", &options(0)).expect("no depth").root()),
         "12"
@@ -403,7 +403,7 @@ fn the_depth_is_the_collections_within_each_other() {
 
 #[test]
 fn an_alias_is_as_deep_as_the_value_it_names() {
-    let options = |depth| Options::new().limits(Limits::new(1024, depth));
+    let options = |depth| Options::new().limits(Limits::default().bytes(1024).depth(depth));
     // The anchored value is one level, and is named two levels down.
     let text = "a: &a [1]\nb: [*a]\n";
     assert!(read(text, &options(3)).is_ok());
@@ -504,7 +504,7 @@ fn an_alias_bomb_is_counted_as_it_is_read_and_refused_at_the_alias_that_passes_t
     // A caller that allows any number is not overflowed either.
     let boundless = Options::new()
         .values(usize::MAX)
-        .limits(Limits::new(usize::MAX, usize::MAX));
+        .limits(Limits::default().bytes(usize::MAX).depth(usize::MAX));
     let wide = chain(10, 80);
     assert_eq!(
         read(&wide, &boundless).map(|document| document.len()).ok(),
@@ -514,7 +514,7 @@ fn an_alias_bomb_is_counted_as_it_is_read_and_refused_at_the_alias_that_passes_t
 
 #[test]
 fn the_text_the_values_say_is_bounded_with_each_alias_counted_again() {
-    let options = |bytes| Options::new().limits(Limits::new(bytes, 8));
+    let options = |bytes| Options::new().limits(Limits::default().bytes(bytes).depth(8));
     // Keys `a` and `b` and the text `0123456789`, twice: 1 + 10 + 1 + 10.
     let text = "a: &a 0123456789\nb: *a\n";
     assert_eq!(text.len(), 23);
@@ -549,12 +549,28 @@ fn the_bounds_are_those_of_the_whole_stream() {
         ("too_many", 15, 3)
     );
     let text = "abcdef\n---\nghijkl\n";
-    assert!(read_all(text, &Options::new().limits(Limits::new(18, 1))).is_ok());
+    assert!(
+        read_all(
+            text,
+            &Options::new().limits(Limits::default().bytes(18).depth(1))
+        )
+        .is_ok()
+    );
     // Ten bytes in the first document, and forty in the second.
     let text = "&a abcdefghij\n--- [&b klmnopqrst, *b, *b, *b]\n";
     assert_eq!(text.len(), 46);
-    assert!(read_all(text, &Options::new().limits(Limits::new(50, 1))).is_ok());
-    let error = read_all(text, &Options::new().limits(Limits::new(49, 1))).expect_err("long");
+    assert!(
+        read_all(
+            text,
+            &Options::new().limits(Limits::default().bytes(50).depth(1))
+        )
+        .is_ok()
+    );
+    let error = read_all(
+        text,
+        &Options::new().limits(Limits::default().bytes(49).depth(1)),
+    )
+    .expect_err("long");
     assert_eq!(
         (error.kind(), error.at(), error.line()),
         ("too_long", 42, 2)
@@ -563,7 +579,9 @@ fn the_bounds_are_those_of_the_whole_stream() {
 
 #[test]
 fn where_a_value_is_refused_for_more_than_one_reason_the_order_is_fixed() {
-    let tight = Options::new().values(0).limits(Limits::new(64, 0));
+    let tight = Options::new()
+        .values(0)
+        .limits(Limits::default().bytes(64).depth(0));
     // A tag before everything else.
     assert_eq!(
         refused_within("!!int 99999999999999999999", &tight).0,
@@ -580,7 +598,11 @@ fn where_a_value_is_refused_for_more_than_one_reason_the_order_is_fixed() {
         "merge_key"
     );
     assert_eq!(
-        refused_within("{[a]: 1}", &Options::new().limits(Limits::new(64, 1))).0,
+        refused_within(
+            "{[a]: 1}",
+            &Options::new().limits(Limits::default().bytes(64).depth(1))
+        )
+        .0,
         "key"
     );
     // The values, then the text, then the depth.
@@ -588,13 +610,17 @@ fn where_a_value_is_refused_for_more_than_one_reason_the_order_is_fixed() {
     // Six bytes of text, named seven times over in fewer bytes.
     let text = "- &a abcdef\n- *a\n- *a\n- *a\n- *a\n- *a\n- *a\n- *a\n";
     assert_eq!(text.len(), 47);
-    let within = |values| Options::new().limits(Limits::new(47, 1)).values(values);
+    let within = |values| {
+        Options::new()
+            .limits(Limits::default().bytes(47).depth(1))
+            .values(values)
+    };
     assert_eq!(refused_within(text, &within(8)), ("too_many", 44, 8));
     assert_eq!(refused_within(text, &within(9)), ("too_long", 44, 8));
     // Twelve bytes, named again where the alias is three deep.
     let text = "- &a [abcdefghijkl]\n- *a\n- [*a]\n";
     assert_eq!(text.len(), 32);
-    let within = |bytes| Options::new().limits(Limits::new(bytes, 2));
+    let within = |bytes| Options::new().limits(Limits::default().bytes(bytes).depth(2));
     assert_eq!(refused_within(text, &within(31)).0, "too_large");
     assert_eq!(refused_within(text, &within(32)), ("too_long", 28, 3));
     assert_eq!(refused_within(text, &within(35)), ("too_long", 28, 3));

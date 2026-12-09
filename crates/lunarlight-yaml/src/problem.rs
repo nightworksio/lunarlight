@@ -209,7 +209,7 @@ mod tests {
         explained(&[
             (
                 "abc",
-                defaults.limits(Limits::new(2, 1)),
+                defaults.limits(Limits::default().bytes(2).depth(1)),
                 "too_large",
                 what,
                 LARGER,
@@ -217,7 +217,7 @@ mod tests {
             ),
             (
                 "[[]]",
-                defaults.limits(Limits::new(9, 1)),
+                defaults.limits(Limits::default().bytes(9).depth(1)),
                 "too_deep",
                 what,
                 LARGER,
@@ -233,7 +233,7 @@ mod tests {
             ),
             (
                 "[&a abcdefg, *a, *a]",
-                defaults.limits(Limits::new(20, 1)),
+                defaults.limits(Limits::default().bytes(20).depth(1)),
                 "too_long",
                 what,
                 LARGER,
@@ -283,7 +283,7 @@ mod tests {
             unread.todo(),
             "Check the file at that line, or ask for a copy that is whole."
         );
-        let options = Options::new().limits(Limits::new(2, 1));
+        let options = Options::new().limits(Limits::default().bytes(2).depth(1));
         let larger = refused("abc", &options).explain(NO_FILE);
         assert_eq!(
             larger.means(),

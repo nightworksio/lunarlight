@@ -377,14 +377,14 @@ fn a_key_is_never_added_to_a_flow_mapping_or_an_item_to_a_sequence() {
 
 #[test]
 fn an_edit_that_would_pass_the_bounds_is_refused() {
-    let options = Options::new().limits(Limits::new(8, 4));
+    let options = Options::new().limits(Limits::default().bytes(8).depth(4));
     let refused = set("a: 1\n", &["a"], Scalar::Text("longer"), &options).unwrap_err();
     assert_eq!(refused.kind(), "too_large");
     let refused = set(
         "a: 1\n",
         &["a"],
         Scalar::Null,
-        &Options::new().limits(Limits::new(2, 4)),
+        &Options::new().limits(Limits::default().bytes(2).depth(4)),
     );
     assert_eq!(refused.map_err(|error| error.kind()), Err("too_large"));
 }

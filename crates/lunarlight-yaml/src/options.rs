@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn each_setter_changes_its_own_bound_and_no_other() {
-        let options = Options::new().limits(Limits::new(10, 2));
+        let options = Options::new().limits(Limits::default().bytes(10).depth(2));
         assert_eq!(
             (options.limits.most_bytes(), options.limits.most_depth()),
             (10, 2),
@@ -114,6 +114,6 @@ mod tests {
         assert_eq!(options.values, Options::VALUES);
         let options = options.values(7);
         assert_eq!(options.values, 7);
-        assert_eq!(options.limits, Limits::new(10, 2));
+        assert_eq!(options.limits, Limits::default().bytes(10).depth(2));
     }
 }

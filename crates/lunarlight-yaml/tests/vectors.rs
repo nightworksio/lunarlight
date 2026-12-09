@@ -88,7 +88,7 @@ mod runner {
             self.limits
                 .map_or_else(Options::new, |bounds| {
                     Options::new()
-                        .limits(Limits::new(bounds.bytes, bounds.depth))
+                        .limits(Limits::default().bytes(bounds.bytes).depth(bounds.depth))
                         .values(bounds.values)
                 })
                 .tags(self.tags)
