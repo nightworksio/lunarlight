@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use Lunarlight\Http\Request;
 use Lunarlight\OAuth\Internal\Address;
 use Lunarlight\OAuth\Internal\Form;
 use Lunarlight\Secret\Secret;

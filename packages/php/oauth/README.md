@@ -31,8 +31,9 @@ Nothing here sends a request, reads a clock of its own or names a service's
 address: the caller hands over the endpoint, the clock and what sends.
 
 - `Grant` is the grant a token is asked for with, and `Exchange` a token
-  exchange (RFC 8693). `request` writes it as a `Request`, its headers a
-  `SecretText` and its body a `Secret`.
+  exchange (RFC 8693). `request` writes it as a `Request` of
+  `nightworksio/lunarlight-http`, its headers a `SecretText` and its body a
+  `Secret`.
 - `Client` is the client it is asked for by, and how it proves it: its secret
   in Basic or in the body, or a JWT in its place.
 - `Assertion` is a JWT a client or a service account signs through a `Signer`,

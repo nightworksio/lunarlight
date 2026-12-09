@@ -166,15 +166,15 @@ final class RequestTest extends TestCase
             'grant_type=refresh_token&refresh_token=r1&scope=a+b&resource=https%3A%2F%2Fone.example'
             . '&resource=https%3A%2F%2Ftwo.example&audience=api'
             . '&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token&x=y&z=hidden',
-            $request->body?->expose(),
+            $request->exposedBody(),
         );
         self::assertStringNotContainsString('hidden', print_r($request, true));
-        self::assertStringNotContainsString('r1', var_export($request->body, true));
+        self::assertStringNotContainsString('r1', var_export($request, true));
     }
 
     public function testAGrantOfEachType(): void
     {
-        $body = static fn(Grant $grant): ?string => $grant->request(self::ENDPOINT, Client::unnamed())->body?->expose();
+        $body = static fn(Grant $grant): ?string => $grant->request(self::ENDPOINT, Client::unnamed())->exposedBody();
         self::assertSame('grant_type=client_credentials', $body(Grant::clientCredentials()));
         self::assertSame(
             'grant_type=' . urlencode(Grant::JWT_BEARER) . '&assertion=j',
@@ -225,7 +225,7 @@ final class RequestTest extends TestCase
         $exchange->actor(Secret::of('a'), TokenType::JWT);
         self::assertSame(
             'grant_type=client_credentials',
-            $grant->request(self::ENDPOINT, Client::unnamed())->body?->expose(),
+            $grant->request(self::ENDPOINT, Client::unnamed())->exposedBody(),
         );
         self::assertStringNotContainsString('actor', $exchange->form()->written());
     }

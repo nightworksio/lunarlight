@@ -141,7 +141,7 @@ final class VectorsTest extends VectorsTestCase
                 static fn(array $header): array => [$header[0], $header[1]->expose()],
                 $request->headers,
             ),
-            'body' => $request->body?->expose(),
+            'body' => $request->exposedBody(),
         ];
     }
 

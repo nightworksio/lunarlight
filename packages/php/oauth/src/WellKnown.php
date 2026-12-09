@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\OAuth;
 
+use Lunarlight\Http\Request;
 use Lunarlight\OAuth\Internal\Address;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
@@ -91,8 +92,7 @@ enum WellKnown: string
             'GET',
             $url,
             [['Accept', SecretText::of('application/json')]],
-            null,
-            Token::MOST_ANSWER_BYTES,
+            mostBytes: Token::MOST_ANSWER_BYTES,
         );
     }
 }
