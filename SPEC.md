@@ -247,7 +247,8 @@ Lunarlight runs, made of components (`check`). They may name any
 component, and nothing names them.
 Nothing else uses the `lunarlight` crate.
 `lunarlight-arch` is tooling outside them: it uses no component but
-`testkit`, in its tests, and none uses it.
+`testkit` and `cassette`, what tests are written with, in its tests, and
+none uses it.
 
 Each layer's components are described in a file of their own:
 
