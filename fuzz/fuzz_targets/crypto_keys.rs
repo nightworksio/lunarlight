@@ -1,6 +1,7 @@
 //! Every key reader of `lunarlight_crypto` answers any bytes with a key or a
 //! `KeyError`, and never stops the process: a key is often handed in by
-//! someone else, and a JWK set is fetched from a stranger.
+//! someone else, and a JWK set is fetched from a stranger. So does the
+//! reader of a signed token, which anyone can present.
 //!
 //! The first byte chooses the reader. A key that is read is written back in
 //! each form it has and read again, which must give the same key: what is
@@ -9,7 +10,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_crypto::{Jwk, JwkSet, Limits, PrivateKey, PublicKey};
+use lunarlight_crypto::jws::{Compact, JwsError};
+use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits, PrivateKey, PublicKey};
 use lunarlight_secret::Secret;
 
 /// Limits a short input reaches.
@@ -23,7 +25,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let text = String::from_utf8_lossy(bytes);
-    match choice % 9 {
+    match choice % 10 {
         0 => public(PublicKey::from_spki(bytes)),
         1 => public(PublicKey::from_pkcs1(bytes)),
         2 => public(PublicKey::from_pem(&text)),
@@ -32,7 +34,8 @@ fuzz_target!(|data: &[u8]| {
         5 => private(PrivateKey::from_pem(&Secret::new(text.into_owned()))),
         6 => jwk(Jwk::read(bytes)),
         7 => set(JwkSet::read(bytes)),
-        _ => set(JwkSet::read_within(bytes, TIGHT)),
+        8 => set(JwkSet::read_within(bytes, TIGHT)),
+        _ => token(&text),
     }
 });
 
@@ -95,4 +98,19 @@ fn set(read: Result<JwkSet, lunarlight_crypto::KeyError>) {
         }
     }
     std::hint::black_box(set.skipped());
+}
+
+/// A token read: what it signs is where it starts, and no key is found in a
+/// set that holds none.
+fn token(text: &str) {
+    let token = match Compact::read(text) {
+        Ok(token) => token,
+        Err(error) => return drop(error.to_string()),
+    };
+    assert!(text.starts_with(token.signing_input()));
+    if let Ok(algorithm) = token.algorithm(&Algorithm::ALL) {
+        let found = token.key(&JwkSet::default(), algorithm).map(Jwk::id);
+        assert_eq!(found, Err(JwsError::UnknownKey));
+    }
+    drop(format!("{token:?} {}", token.payload().len()));
 }

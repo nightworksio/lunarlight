@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "jws/payload-in-base64",
+  "input": {
+    "token": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJqbz4/In0.drNzgXhtBsgXhRXUJuUzfelbO_zNvlOmBQORTQiNiG8",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

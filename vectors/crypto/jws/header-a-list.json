@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "jws/header-a-list",
+  "input": {
+    "token": "WyJIUzI1NiJd.eyJpc3MiOiJqb2UifQ.rCBhmDJxEVRAmZy0z79f6RzcOyNj0dfVTjGKAZSiIwU",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

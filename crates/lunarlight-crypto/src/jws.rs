@@ -1,0 +1,365 @@
+//! JSON Web Signatures in their compact form (RFC 7515, section 7.1): what
+//! is signed, a token read within bounds, and its signature checked through
+//! the [`Verifier`] port.
+//!
+//! A token is three parts in base64url, joined by dots: a header, the
+//! payload and the signature, where the signature is made over the first two
+//! as they are written. Every reader of one makes the same choices, and each
+//! is a way to be fooled when it is made differently, so they are made here
+//! once:
+//!
+//! - The token is read within a bound, in exactly three parts, each in the
+//!   one spelling of base64url JWS writes, and the header is a JSON object.
+//!   A signature longer than the longest any algorithm here makes is no
+//!   signature, whatever key is named.
+//! - The algorithm is the header's `alg`, and is taken only where the caller
+//!   accepts it: a list a token chooses from is a token that chooses how it
+//!   is checked. A header that marks any member as critical, with `crit`,
+//!   asks for an extension that is not understood here, and is refused
+//!   (section 4.1.11).
+//! - The key is the one the header's `kid` names in a [`JwkSet`], or with no
+//!   `kid` the only key the set holds, and it has to fit the algorithm by
+//!   its kind, its `alg` and its `use` ([`Jwk::fits`]). A `kid` that names a
+//!   member the set passed over is a key that cannot be used, and not one
+//!   that is unknown: fetching the set again does not make it readable.
+//!
+//! What the payload says is the caller's to read: a JWT's claims are JSON,
+//! and what a claim means is the caller's rule.
+
+use std::fmt;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_secret::{REDACTED, Secret};
+use serde_json::{Map, Value};
+
+use crate::algorithm::Algorithm;
+use crate::error::CryptoError;
+use crate::jwk::{Jwk, JwkSet};
+use crate::port::{Signer, Verifier};
+use crate::private::SigningKey;
+use crate::public::MOST_RSA_BITS;
+
+/// The most bytes a token is read from, unless the caller says otherwise:
+/// room for a header, the claims of any token an issuer hands out, and the
+/// longest signature.
+pub const MOST_COMPACT_BYTES: usize = 16 * 1024;
+
+/// The most bytes of a signature: one by the longest RSA key a signature is
+/// checked with, which is longer than any other algorithm's.
+pub const MOST_SIGNATURE_BYTES: usize = MOST_RSA_BITS.div_ceil(8);
+
+/// Why a token is refused before or while its signature is checked.
+///
+/// It names what is wrong and never a part of the token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum JwsError {
+    /// The token is not in its form: longer than is read, not three parts,
+    /// a part that is not base64url, a header that is not a JSON object, or
+    /// a signature longer than any algorithm makes.
+    Malformed,
+    /// The header names an algorithm that is not accepted, or none, or marks
+    /// a member as critical.
+    Algorithm,
+    /// The header names a key the set does not hold, or names none where the
+    /// set holds more than one.
+    UnknownKey,
+    /// The key that was found is not one for the algorithm: of another kind,
+    /// or its `alg` or its `use` says it is for something else.
+    UnfitKey,
+    /// The key that was named cannot be used: the set passed it over, or the
+    /// verifier refuses it or the algorithm.
+    UnusableKey,
+    /// The signature is not the key's signature of what the token signs.
+    WrongSignature,
+}
+
+impl JwsError {
+    /// The refusal's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Malformed => "malformed",
+            Self::Algorithm => "algorithm",
+            Self::UnknownKey => "unknown_key",
+            Self::UnfitKey => "unfit_key",
+            Self::UnusableKey => "unusable_key",
+            Self::WrongSignature => "wrong_signature",
+        }
+    }
+}
+
+impl fmt::Display for JwsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Malformed => "the token is not a JWS in its compact form",
+            Self::Algorithm => {
+                "the token is signed with an algorithm that is not accepted, or asks for an extension that is not understood"
+            }
+            Self::UnknownKey => "the token names a key that is not among the keys given",
+            Self::UnfitKey => "the key the token names is not one for the algorithm it is signed with",
+            Self::UnusableKey => {
+                "the key the token names cannot be read or is refused; check the keys that were given"
+            }
+            Self::WrongSignature => "the token's signature is not its key's",
+        })
+    }
+}
+
+impl std::error::Error for JwsError {}
+
+/// What a token signs: its header and its payload, each in base64url,
+/// joined by a dot.
+///
+/// The header is the caller's to write, with the `alg` the token is signed
+/// under; the bytes are signed as they are given, so a writer that wants the
+/// same token from every language writes the same bytes.
+#[must_use]
+pub fn signing_input(header: &[u8], payload: &[u8]) -> String {
+    format!(
+        "{}.{}",
+        URL_SAFE_NO_PAD.encode(header),
+        URL_SAFE_NO_PAD.encode(payload)
+    )
+}
+
+/// The token of `signing_input` and `signature`: the input, a dot, and the
+/// signature in base64url.
+#[must_use]
+pub fn compact(signing_input: &str, signature: &[u8]) -> String {
+    format!("{signing_input}.{}", URL_SAFE_NO_PAD.encode(signature))
+}
+
+/// The token of `header` and `payload`, signed by `signer` with `key` under
+/// `algorithm`. It is a bearer's credential, so it is answered as a secret.
+///
+/// # Errors
+///
+/// As [`Signer::sign`] refuses the key or the algorithm.
+pub fn sign<'a, S: Signer + ?Sized>(
+    signer: &'a S,
+    algorithm: Algorithm,
+    key: SigningKey<'a>,
+    header: &'a [u8],
+    payload: &'a [u8],
+) -> impl Future<Output = Result<Secret<String>, CryptoError>> + Send + 'a {
+    signed(signer, algorithm, key, header, payload)
+}
+
+/// What [`sign`] answers, as a future of a type nobody names, which `sign`
+/// promises is `Send`.
+async fn signed<S: Signer + ?Sized>(
+    signer: &S,
+    algorithm: Algorithm,
+    key: SigningKey<'_>,
+    header: &[u8],
+    payload: &[u8],
+) -> Result<Secret<String>, CryptoError> {
+    let input = signing_input(header, payload);
+    let signature = signer.sign(algorithm, key, input.as_bytes()).await?;
+    Ok(Secret::new(compact(&input, &signature)))
+}
+
+/// A token in the compact form, read and found in its form: its header, its
+/// payload and its signature, and what the signature is made over.
+///
+/// A token is a bearer's credential and its payload is often personal, so
+/// its `Debug` shows the algorithm and the key it names, and nothing else.
+#[derive(Clone)]
+pub struct Compact<'a> {
+    signed: &'a str,
+    header: Map<String, Value>,
+    payload: Vec<u8>,
+    signature: Vec<u8>,
+}
+
+impl<'a> Compact<'a> {
+    /// The token `token`, within [`MOST_COMPACT_BYTES`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Compact::read_within`].
+    pub fn read(token: &'a str) -> Result<Self, JwsError> {
+        Self::read_within(token, MOST_COMPACT_BYTES)
+    }
+
+    /// The token `token`, of at most `most` bytes.
+    ///
+    /// # Errors
+    ///
+    /// [`JwsError::Malformed`] where it is longer, is not three parts each
+    /// in base64url without padding, has a header that is not a JSON object,
+    /// or a signature longer than [`MOST_SIGNATURE_BYTES`].
+    pub fn read_within(token: &'a str, most: usize) -> Result<Self, JwsError> {
+        if token.len() > most {
+            return Err(JwsError::Malformed);
+        }
+        let mut parts = token.split('.');
+        let (Some(head), Some(body), Some(written), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            return Err(JwsError::Malformed);
+        };
+        let decoded = |part: &str| {
+            URL_SAFE_NO_PAD
+                .decode(part)
+                .map_err(|_| JwsError::Malformed)
+        };
+        let Ok(Value::Object(header)) = serde_json::from_slice(&decoded(head)?) else {
+            return Err(JwsError::Malformed);
+        };
+        let payload = decoded(body)?;
+        let signature = decoded(written)?;
+        if signature.len() > MOST_SIGNATURE_BYTES {
+            return Err(JwsError::Malformed);
+        }
+        // Three parts and two dots: what is signed ends at the second.
+        let signed = token
+            .get(..head.len().saturating_add(body.len()).saturating_add(1))
+            .ok_or(JwsError::Malformed)?;
+        Ok(Self {
+            signed,
+            header,
+            payload,
+            signature,
+        })
+    }
+
+    /// What the signature is made over: the header and the payload as they
+    /// were presented, and the dot between them.
+    #[must_use]
+    pub const fn signing_input(&self) -> &'a str {
+        self.signed
+    }
+
+    /// The header's member `name`, where it is text.
+    #[must_use]
+    pub fn member(&self, name: &str) -> Option<&str> {
+        self.header.get(name).and_then(Value::as_str)
+    }
+
+    /// The key the header names, its `kid`, where it names one as text.
+    #[must_use]
+    pub fn key_id(&self) -> Option<&str> {
+        self.member("kid")
+    }
+
+    /// The payload's bytes.
+    #[must_use]
+    pub fn payload(&self) -> &[u8] {
+        &self.payload
+    }
+
+    /// The signature's bytes.
+    #[must_use]
+    pub fn signature(&self) -> &[u8] {
+        &self.signature
+    }
+
+    /// The algorithm the header names, where it is one of `accepted` and the
+    /// header marks no member as critical.
+    ///
+    /// It is asked before a key is looked for, so that no token chooses how
+    /// it is checked. A name is read as [`Algorithm::from_jws`] reads it.
+    ///
+    /// # Errors
+    ///
+    /// [`JwsError::Algorithm`] where the header names no algorithm, one that
+    /// is not accepted, or has a `crit`.
+    pub fn algorithm(&self, accepted: &[Algorithm]) -> Result<Algorithm, JwsError> {
+        if self.header.contains_key("crit") {
+            return Err(JwsError::Algorithm);
+        }
+        self.member("alg")
+            .and_then(Algorithm::from_jws)
+            .filter(|algorithm| accepted.contains(algorithm))
+            .ok_or(JwsError::Algorithm)
+    }
+
+    /// The key of `keys` the token is checked with under `algorithm`: the
+    /// one its `kid` names, or with no `kid` the only key the set holds.
+    ///
+    /// # Errors
+    ///
+    /// [`JwsError::UnknownKey`] where the set holds no key by that id, or
+    /// with no id holds other than one key; [`JwsError::UnusableKey`] where
+    /// the id names a member the set passed over; and
+    /// [`JwsError::UnfitKey`] where the key does not fit `algorithm`.
+    pub fn key<'k>(&self, keys: &'k JwkSet, algorithm: Algorithm) -> Result<&'k Jwk, JwsError> {
+        let key = match self.key_id() {
+            Some(id) => keys.find(id).ok_or(if keys.skips(id) {
+                JwsError::UnusableKey
+            } else {
+                JwsError::UnknownKey
+            })?,
+            None => keys.only().ok_or(JwsError::UnknownKey)?,
+        };
+        if key.fits(algorithm) {
+            Ok(key)
+        } else {
+            Err(JwsError::UnfitKey)
+        }
+    }
+
+    /// Whether the token's signature is `key`'s under `algorithm`, as
+    /// `verifier` checks it.
+    ///
+    /// # Errors
+    ///
+    /// [`JwsError::UnfitKey`] where the key does not fit the algorithm,
+    /// [`JwsError::UnusableKey`] where the verifier refuses the key or the
+    /// algorithm, and [`JwsError::WrongSignature`] where the signature does
+    /// not hold.
+    pub fn verify<'s>(
+        &'s self,
+        verifier: &'s impl Verifier,
+        algorithm: Algorithm,
+        key: &'s Jwk,
+    ) -> impl Future<Output = Result<(), JwsError>> + Send + 's {
+        self.verified(verifier, algorithm, key)
+    }
+
+    /// What [`Compact::verify`] answers, as a future of a type nobody names,
+    /// which `verify` promises is `Send`.
+    async fn verified(
+        &self,
+        verifier: &impl Verifier,
+        algorithm: Algorithm,
+        key: &Jwk,
+    ) -> Result<(), JwsError> {
+        if !key.fits(algorithm) {
+            return Err(JwsError::UnfitKey);
+        }
+        let holds = verifier
+            .verify(
+                algorithm,
+                key.verifying(),
+                self.signed.as_bytes(),
+                &self.signature,
+            )
+            .await
+            .map_err(|_| JwsError::UnusableKey)?;
+        if holds {
+            Ok(())
+        } else {
+            Err(JwsError::WrongSignature)
+        }
+    }
+}
+
+/// Shows the algorithm and the key the header names, and nothing the token
+/// says or signs.
+impl fmt::Debug for Compact<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Compact")
+            .field("alg", &self.member("alg"))
+            .field("kid", &self.key_id())
+            .field("payload", &format_args!("{REDACTED}"))
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests;

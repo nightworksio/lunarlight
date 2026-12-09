@@ -1,0 +1,32 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/a-member-without-a-type",
+  "input": {
+    "set": {
+      "keys": [
+        {
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kid": "none"
+        },
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        {
+          "id": null,
+          "kind": "ed25519"
+        }
+      ],
+      "skipped": [
+        "none"
+      ]
+    }
+  }
+}

@@ -96,6 +96,24 @@
 //!   anything is drawn, or `unsealable` where no bytes are drawn.
 //! - `coded-open/…`: `input` is `{ "under", "sealed" }`, and `expect` is
 //!   `{ "ok": "<the body>" }` or the error `unsealed`.
+//! - `jwk-set/…`: `input` is `{ "set" }`, the set as JSON, or `{ "text" }`,
+//!   the set as it is written, and `limits`, `{ "bytes", "keys" }`, where
+//!   the set is read within others than 256 KiB and 64 keys. A set is
+//!   written as compact JSON to be measured. `expect` is `{ "ok": { "keys",
+//!   "skipped" } }`: each key that was read as `{ "id", "kind" }`, its `kid`
+//!   or null, in the order of the set, and the `kid` of each member that was
+//!   passed over, or null where it wrote none as text. The errors are `json`
+//!   and `too_large`.
+//! - `jws/…`: `input` is `{ "token", "accepted", "jwks" }`: a token in the
+//!   compact form, the JWS names of the algorithms accepted, and the set its
+//!   key is looked for in, and `most`, the most bytes it is read from, where
+//!   that is not 16 KiB. `expect` is `{ "ok": { "algorithm", "key",
+//!   "payload" } }`: the algorithm by its JWS name, the key it is checked
+//!   with as `jwk-set/` writes one, and the payload's bytes. The errors are
+//!   `malformed`, `algorithm`, `unknown_key`, `unfit_key` and
+//!   `unusable_key`, in the order they are asked. Every token a case accepts
+//!   is its key's signature, which this runner checks through the
+//!   implementation of the ports too.
 //!
 //! No key here is a credential. Each is printed in an RFC to test against:
 //! the keys of RFC 7515's appendices A.1 to A.3, of RFC 8037's appendix A,
@@ -114,7 +132,10 @@
 //! OpenSSL's ECDH, HKDF and AES-128-GCM, which also make the RFCs' bodies
 //! byte for byte. The Ed25519 keys and signatures a strict check
 //! refuses were computed with the reference arithmetic of RFC 8032, each
-//! so that a check that is not strict accepts it.
+//! so that a check that is not strict accepts it. The tokens of `jws/` are
+//! those of RFC 7515's appendices A.1 to A.3 and RFC 8037's A.4, and others
+//! signed by OpenSSL with the same keys; the sets of `jwk-set/` named after
+//! an RFC are RFC 7517's appendix A.
 
 #[cfg(test)]
 mod directory {
@@ -133,10 +154,11 @@ mod runner {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
+    use lunarlight_crypto::jws::{Compact, JwsError, MOST_COMPACT_BYTES};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
-        BoxPublicKey, Coding, Curve, Jwk, PrivateKey, PublicKey, Sealing, SharedKey, SigningKey,
-        Subscription,
+        BoxPublicKey, Coding, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, Sealing,
+        SharedKey, SigningKey, Subscription,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -435,6 +457,85 @@ mod runner {
         })
     }
 
+    /// A key that was read, as `jwk-set/` and `jws/` write it.
+    fn key(jwk: &Jwk) -> Value {
+        json!({ "id": jwk.id(), "kind": jwk.kind().name() })
+    }
+
+    /// The set a vector holds, read within its limits.
+    fn set(input: &Value) -> Result<JwkSet, &'static str> {
+        let written = match (input.get("set"), input.get("text")) {
+            (Some(set), None) => set.to_string(),
+            (None, Some(written)) => text(written).to_owned(),
+            _ => panic!("a set is written as JSON or as text"),
+        };
+        let limits = input
+            .get("limits")
+            .map_or(Limits::DEFAULT, |limits| Limits {
+                bytes: usize::try_from(limits["bytes"].as_u64().unwrap()).unwrap(),
+                keys: usize::try_from(limits["keys"].as_u64().unwrap()).unwrap(),
+            });
+        JwkSet::read_within(written.as_bytes(), limits).map_err(|error| error.kind())
+    }
+
+    fn jwk_set(input: &Value) -> Result<Value, &'static str> {
+        let set = set(input)?;
+        // What was passed over is known by its id, and nothing else is.
+        let skipped = serde_json::from_value::<Vec<Value>>(input["set"]["keys"].clone())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|member| member.get("kid").and_then(Value::as_str))
+            .filter(|id| set.find(id).is_none())
+            .all(|id| set.skips(id));
+        assert!(skipped);
+        let mut passed = Vec::new();
+        if let Some(keys) = input["set"]["keys"].as_array() {
+            for member in keys {
+                let id = member.get("kid").and_then(Value::as_str);
+                let read = Jwk::read(member.to_string().as_bytes()).is_ok();
+                if !read {
+                    passed.push(id.map_or(Value::Null, |id| json!(id)));
+                }
+            }
+        }
+        assert_eq!(
+            passed.len(),
+            set.skipped(),
+            "each member is read or passed over"
+        );
+        Ok(json!({
+            "keys": set.iter().map(key).collect::<Vec<_>>(),
+            "skipped": passed,
+        }))
+    }
+
+    fn jws(input: &Value) -> Result<Value, &'static str> {
+        let accepted: Vec<Algorithm> = input["accepted"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(algorithm)
+            .collect();
+        let keys = JwkSet::read(input["jwks"].to_string().as_bytes()).unwrap();
+        let most = input.get("most").map_or(MOST_COMPACT_BYTES, |most| {
+            usize::try_from(most.as_u64().unwrap()).unwrap()
+        });
+        let token = Compact::read_within(text(&input["token"]), most).map_err(JwsError::kind)?;
+        let algorithm = token.algorithm(&accepted).map_err(JwsError::kind)?;
+        let found = token.key(&keys, algorithm).map_err(JwsError::kind)?;
+        let verifier = RustCrypto::verifying();
+        let checked = token.verify(&verifier, algorithm, found);
+        assert_eq!(
+            lunarlight_testkit::poll_once(checked),
+            std::task::Poll::Ready(Ok(()))
+        );
+        Ok(json!({
+            "algorithm": algorithm.jws(),
+            "key": key(found),
+            "payload": STANDARD.encode(token.payload()),
+        }))
+    }
+
     /// What this crate answers to the vector `case`, as the vector writes
     /// an answer.
     fn answer(case: &str, input: &Value, expected: &Value) -> Value {
@@ -479,6 +580,10 @@ mod runner {
             coded_seal(input)
         } else if case.starts_with("coded-open/") {
             coded_open(input)
+        } else if case.starts_with("jwk-set/") {
+            jwk_set(input)
+        } else if case.starts_with("jws/") {
+            jws(input)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };

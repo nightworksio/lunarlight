@@ -1,0 +1,297 @@
+use std::future::ready;
+
+use super::*;
+use crate::testing::{RFC7515_A1, RFC7515_A2, RFC8037, jwk, member, ready as answered};
+use crate::{PrivateKey, PublicKey, VerifyingKey};
+
+/// A verifier that holds a signature of `good` and refuses Ed25519, so a
+/// test sees what was handed to it and each of its answers.
+struct Fake;
+
+impl Verifier for Fake {
+    fn verify(
+        &self,
+        algorithm: Algorithm,
+        key: VerifyingKey<'_>,
+        message: &[u8],
+        signature: &[u8],
+    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
+        let answer = if algorithm == Algorithm::Ed25519 {
+            Err(CryptoError::Unsupported { algorithm })
+        } else {
+            assert!(matches!(key, VerifyingKey::Shared(_)));
+            Ok(signature == b"good" && message.ends_with(b".e30"))
+        };
+        ready(answer)
+    }
+}
+
+/// A signer that signs every message as `signed`.
+struct Constant;
+
+impl Signer for Constant {
+    fn sign(
+        &self,
+        algorithm: Algorithm,
+        key: SigningKey<'_>,
+        message: &[u8],
+    ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
+        ready(
+            key.fitting(algorithm)
+                .map(|_| [b"signed:".as_slice(), message].concat()),
+        )
+    }
+
+    fn public(
+        &self,
+        key: &PrivateKey,
+    ) -> impl Future<Output = Result<PublicKey, CryptoError>> + Send {
+        ready(Err(CryptoError::Refused {
+            name: key.name().map(str::to_owned),
+        }))
+    }
+}
+
+fn b64(bytes: &[u8]) -> String {
+    URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// A token of `header` and `payload` as JSON, and `signature`.
+fn token(header: &str, payload: &str, signature: &[u8]) -> String {
+    compact(
+        &signing_input(header.as_bytes(), payload.as_bytes()),
+        signature,
+    )
+}
+
+/// The set of the shared key of RFC 7515 A.1, named `id` where given.
+fn shared(id: Option<&str>, more: &str) -> JwkSet {
+    let k = member(&jwk(RFC7515_A1), "k");
+    let kid = id.map(|id| format!(r#","kid":"{id}""#)).unwrap_or_default();
+    let text = format!(r#"{{"keys":[{{"kty":"oct","k":"{k}"{kid}}}{more}]}}"#);
+    JwkSet::read(text.as_bytes()).unwrap()
+}
+
+#[test]
+fn the_signing_input_and_the_token_are_written_in_base64url() {
+    let input = signing_input(b"{\"alg\":\"HS256\"}", &[0xfb, 0xff]);
+    assert_eq!(input, "eyJhbGciOiJIUzI1NiJ9.-_8");
+    assert_eq!(compact(&input, &[0xfa]), "eyJhbGciOiJIUzI1NiJ9.-_8.-g");
+}
+
+#[test]
+fn a_token_is_signed_through_the_signer_and_held_as_a_secret() {
+    let set = shared(None, "");
+    let key = set.only().unwrap().signing().unwrap();
+    let signed = answered(sign(&Constant, Algorithm::HmacSha256, key, b"{}", b"{}")).unwrap();
+    assert_eq!(
+        signed.expose(),
+        &format!("e30.e30.{}", b64(b"signed:e30.e30"))
+    );
+    assert!(!format!("{signed:?}").contains("e30"));
+    let refused = answered(sign(&Constant, Algorithm::Ed25519, key, b"{}", b"{}"));
+    assert_eq!(refused.unwrap_err().kind(), "wrong_key");
+}
+
+#[test]
+fn a_published_token_is_read_into_its_parts() {
+    for fixture in [RFC7515_A1, RFC7515_A2, RFC8037] {
+        let input = member(fixture, "input");
+        let written = format!("{input}.{}", member(fixture, "signature"));
+        let read = Compact::read(&written).unwrap();
+        assert_eq!(read.signing_input(), input);
+        let (head, body) = input.split_once('.').unwrap();
+        assert_eq!(read.payload(), URL_SAFE_NO_PAD.decode(body).unwrap());
+        assert_eq!(
+            read.signature(),
+            URL_SAFE_NO_PAD
+                .decode(member(fixture, "signature"))
+                .unwrap()
+        );
+        let named = Algorithm::from_jws(&member(fixture, "algorithm")).unwrap();
+        assert_eq!(read.algorithm(&Algorithm::ALL), Ok(named), "{head}");
+        assert_eq!(read.key_id(), None);
+    }
+}
+
+#[test]
+fn a_token_out_of_its_form_is_malformed() {
+    let good = token(r#"{"alg":"HS256"}"#, "{}", b"good");
+    assert!(Compact::read(&good).is_ok());
+    let long = token(r#"{"alg":"HS256"}"#, "{}", &[0; MOST_SIGNATURE_BYTES + 1]);
+    let longest = token(r#"{"alg":"HS256"}"#, "{}", &[0; MOST_SIGNATURE_BYTES]);
+    assert!(
+        Compact::read(&longest).is_ok(),
+        "the longest signature there is"
+    );
+    for written in [
+        "",
+        "e30",
+        "e30.e30",
+        "e30.e30.e30.e30",
+        "e30=.e30.Z29vZA",
+        "e30.e30=.Z29vZA",
+        "e30.e30.Z29vZA=",
+        "e30.e3+.Z29vZA",
+        "e31.e30.Z29vZA",
+        "W10.e30.Z29vZA",
+        "bm9wZQ.e30.Z29vZA",
+        &long,
+    ] {
+        assert_eq!(
+            Compact::read(written).unwrap_err(),
+            JwsError::Malformed,
+            "{written}"
+        );
+    }
+    assert!(Compact::read_within(&good, good.len()).is_ok());
+    assert_eq!(
+        Compact::read_within(&good, good.len() - 1).unwrap_err(),
+        JwsError::Malformed
+    );
+    let too_long = token(r#"{"alg":"HS256"}"#, &"7".repeat(MOST_COMPACT_BYTES), b"");
+    assert_eq!(Compact::read(&too_long).unwrap_err(), JwsError::Malformed);
+}
+
+#[test]
+fn the_algorithm_is_one_the_caller_accepts_and_nothing_is_critical() {
+    let accepted = [Algorithm::RsaPkcs1Sha256, Algorithm::Ed25519];
+    for (header, expected) in [
+        (r#"{"alg":"RS256"}"#, Ok(Algorithm::RsaPkcs1Sha256)),
+        (r#"{"alg":"EdDSA"}"#, Ok(Algorithm::Ed25519)),
+        (r#"{"alg":"Ed25519"}"#, Ok(Algorithm::Ed25519)),
+        (r#"{"alg":"HS256"}"#, Err(JwsError::Algorithm)),
+        (r#"{"alg":"none"}"#, Err(JwsError::Algorithm)),
+        (r#"{"alg":"rs256"}"#, Err(JwsError::Algorithm)),
+        (r#"{"alg":7}"#, Err(JwsError::Algorithm)),
+        ("{}", Err(JwsError::Algorithm)),
+        (r#"{"alg":"RS256","crit":[]}"#, Err(JwsError::Algorithm)),
+        (
+            r#"{"alg":"RS256","crit":["exp"],"exp":1}"#,
+            Err(JwsError::Algorithm),
+        ),
+    ] {
+        let written = token(header, "{}", b"");
+        let read = Compact::read(&written).unwrap();
+        assert_eq!(read.algorithm(&accepted), expected, "{header}");
+    }
+}
+
+#[test]
+fn the_key_is_the_one_named_or_the_only_one_and_fits_the_algorithm() {
+    let named = token(r#"{"alg":"HS256","kid":"one"}"#, "{}", b"");
+    let unnamed = token(r#"{"alg":"HS256"}"#, "{}", b"");
+    let elsewhere = token(r#"{"alg":"HS256","kid":"gone"}"#, "{}", b"");
+    let number = token(r#"{"alg":"HS256","kid":1}"#, "{}", b"");
+    let read = |written| Compact::read(written).unwrap();
+    let hs = Algorithm::HmacSha256;
+    let one = shared(Some("one"), "");
+    assert_eq!(read(&named).key(&one, hs).unwrap().id(), Some("one"));
+    assert_eq!(read(&unnamed).key(&one, hs).unwrap().id(), Some("one"));
+    assert_eq!(
+        read(&number).key_id(),
+        None,
+        "an id that is not text names none"
+    );
+    assert_eq!(read(&number).key(&one, hs).unwrap().id(), Some("one"));
+    assert_eq!(
+        read(&elsewhere).key(&one, hs).unwrap_err(),
+        JwsError::UnknownKey
+    );
+    assert_eq!(
+        read(&named)
+            .key(&one, Algorithm::RsaPkcs1Sha256)
+            .unwrap_err(),
+        JwsError::UnfitKey
+    );
+    let x = member(&jwk(RFC8037), "x");
+    let skipping = shared(
+        Some("one"),
+        &format!(r#",{{"kty":"OKP","crv":"X25519","x":"{x}","kid":"gone"}}"#),
+    );
+    assert_eq!(
+        read(&elsewhere).key(&skipping, hs).unwrap_err(),
+        JwsError::UnusableKey
+    );
+    assert_eq!(
+        read(&unnamed).key(&skipping, hs).unwrap().id(),
+        Some("one"),
+        "a member passed over does not count",
+    );
+    let two = shared(
+        Some("one"),
+        &format!(r#",{{"kty":"OKP","crv":"Ed25519","x":"{x}","kid":"two"}}"#),
+    );
+    assert_eq!(
+        read(&unnamed).key(&two, hs).unwrap_err(),
+        JwsError::UnknownKey
+    );
+    let k = member(&jwk(RFC7515_A1), "k");
+    for member in [r#""use":"enc""#, r#""alg":"HS384""#] {
+        let text = format!(r#"{{"keys":[{{"kty":"oct","k":"{k}",{member}}}]}}"#);
+        let set = JwkSet::read(text.as_bytes()).unwrap();
+        assert_eq!(
+            read(&unnamed).key(&set, hs).unwrap_err(),
+            JwsError::UnfitKey,
+            "{member}"
+        );
+    }
+}
+
+#[test]
+fn a_signature_is_checked_through_the_verifier() {
+    let set = shared(None, "");
+    let key = set.only().unwrap();
+    let good = token(r#"{"alg":"HS256"}"#, "{}", b"good");
+    let bad = token(r#"{"alg":"HS256"}"#, "{}", b"bad");
+    let read = |written| Compact::read(written).unwrap();
+    let hs = Algorithm::HmacSha256;
+    assert_eq!(answered(read(&good).verify(&Fake, hs, key)), Ok(()));
+    assert_eq!(
+        answered(read(&bad).verify(&Fake, hs, key)),
+        Err(JwsError::WrongSignature)
+    );
+    assert_eq!(
+        answered(read(&good).verify(&Fake, Algorithm::Ed25519, key)),
+        Err(JwsError::UnfitKey),
+        "a key that does not fit is not handed to the verifier",
+    );
+    let x = member(&jwk(RFC8037), "x");
+    let text = format!(r#"{{"keys":[{{"kty":"OKP","crv":"Ed25519","x":"{x}"}}]}}"#);
+    let ed = JwkSet::read(text.as_bytes()).unwrap();
+    assert_eq!(
+        answered(read(&good).verify(&Fake, Algorithm::Ed25519, ed.only().unwrap())),
+        Err(JwsError::UnusableKey),
+        "a verifier that refuses is a key that cannot be used",
+    );
+}
+
+#[test]
+fn a_token_shows_its_algorithm_and_key_and_nothing_it_says() {
+    let written = token(
+        r#"{"alg":"HS256","kid":"one"}"#,
+        r#"{"sub":"someone"}"#,
+        b"good",
+    );
+    let shown = format!("{:?}", Compact::read(&written).unwrap());
+    assert!(shown.contains("HS256") && shown.contains("one"), "{shown}");
+    assert!(
+        !shown.contains("someone") && !shown.contains("eyJ"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn each_refusal_has_its_name_and_a_sentence() {
+    for (error, kind) in [
+        (JwsError::Malformed, "malformed"),
+        (JwsError::Algorithm, "algorithm"),
+        (JwsError::UnknownKey, "unknown_key"),
+        (JwsError::UnfitKey, "unfit_key"),
+        (JwsError::UnusableKey, "unusable_key"),
+        (JwsError::WrongSignature, "wrong_signature"),
+    ] {
+        assert_eq!(error.kind(), kind);
+        assert!(error.to_string().starts_with("the "), "{error}");
+    }
+}

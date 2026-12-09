@@ -1,0 +1,27 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/members-beside-the-keys",
+  "input": {
+    "set": {
+      "keys": [
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      ],
+      "issuer": "https://issuer.example"
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        {
+          "id": null,
+          "kind": "ed25519"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

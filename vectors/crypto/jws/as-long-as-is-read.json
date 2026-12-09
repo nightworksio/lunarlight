@@ -1,0 +1,29 @@
+{
+  "component": "crypto",
+  "case": "jws/as-long-as-is-read",
+  "input": {
+    "token": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJqb2UifQ.drNzgXhtBsgXhRXUJuUzfelbO_zNvlOmBQORTQiNiG8",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+        }
+      ]
+    },
+    "most": 83
+  },
+  "expect": {
+    "ok": {
+      "algorithm": "HS256",
+      "key": {
+        "id": null,
+        "kind": "shared"
+      },
+      "payload": "eyJpc3MiOiJqb2UifQ=="
+    }
+  }
+}

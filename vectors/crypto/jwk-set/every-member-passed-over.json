@@ -1,0 +1,24 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/every-member-passed-over",
+  "input": {
+    "set": {
+      "keys": [
+        {
+          "kty": "OKP",
+          "crv": "X25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kid": "agree"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [],
+      "skipped": [
+        "agree"
+      ]
+    }
+  }
+}

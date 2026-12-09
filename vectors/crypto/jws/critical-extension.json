@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "jws/critical-extension",
+  "input": {
+    "token": "eyJhbGciOiJIUzI1NiIsImNyaXQiOlsiZXhwIl0sImV4cCI6MX0.eyJpc3MiOiJqb2UifQ.Jgff26lpQlbFNWq8qXqhOmJFJk2-N70UmM8U9ELl2y8",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "algorithm"
+  }
+}

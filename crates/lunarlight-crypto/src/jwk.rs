@@ -213,13 +213,19 @@ impl Jwk {
 
 /// The keys of a JWK set, as an issuer publishes them.
 ///
-/// A key of a type, a curve or a form that is not read here is passed over,
-/// as RFC 7517 (section 5) asks, so one new key in a set does not stop the
-/// others from being found; [`JwkSet::skipped`] counts them.
+/// A member of a type, a curve or a form that is not read here, or one
+/// without a member its type needs or with a value out of range, is passed
+/// over, as RFC 7517 (section 5) asks, so one new key in a set does not stop
+/// the others from being found. [`JwkSet::skipped`] counts them, and
+/// [`JwkSet::skips`] says whether one of them named itself by an id: a token
+/// that names such a key names one that cannot be used, and not one to fetch
+/// the set again for. The set is still bounded by [`Limits`]: what is passed
+/// over counts towards them.
 #[derive(Debug, Clone, Default)]
 pub struct JwkSet {
     keys: Vec<Jwk>,
-    skipped: usize,
+    /// The `kid` of each member that was passed over, where it wrote one.
+    skipped: Vec<Option<String>>,
 }
 
 impl JwkSet {
@@ -255,11 +261,14 @@ impl JwkSet {
         let mut set = Self::default();
         for key in keys {
             match key {
-                Value::Object(object) => match Jwk::object(object, None) {
-                    Ok(key) => set.keys.push(key),
-                    Err(_) => set.skipped = set.skipped.saturating_add(1),
-                },
-                _ => set.skipped = set.skipped.saturating_add(1),
+                Value::Object(object) => {
+                    let id = object.get("kid").and_then(Value::as_str).map(str::to_owned);
+                    match Jwk::object(object, None) {
+                        Ok(key) => set.keys.push(key),
+                        Err(_) => set.skipped.push(id),
+                    }
+                }
+                _ => set.skipped.push(None),
             }
         }
         Ok(set)
@@ -276,6 +285,15 @@ impl JwkSet {
         self.keys.iter()
     }
 
+    /// The one key that was read, where the set holds exactly one.
+    #[must_use]
+    pub fn only(&self) -> Option<&Jwk> {
+        match self.keys.as_slice() {
+            [only] => Some(only),
+            _ => None,
+        }
+    }
+
     /// How many keys were read.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -290,8 +308,14 @@ impl JwkSet {
 
     /// How many keys of the set were passed over.
     #[must_use]
-    pub const fn skipped(&self) -> usize {
-        self.skipped
+    pub fn skipped(&self) -> usize {
+        self.skipped.len()
+    }
+
+    /// Whether a member the set passed over has the `kid` `id`.
+    #[must_use]
+    pub fn skips(&self, id: &str) -> bool {
+        self.skipped.iter().flatten().any(|skipped| skipped == id)
     }
 }
 

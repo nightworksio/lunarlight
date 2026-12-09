@@ -1,0 +1,32 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/more-keys-than-are-read",
+  "input": {
+    "set": {
+      "keys": [
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        },
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        },
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      ]
+    },
+    "limits": {
+      "bytes": 262144,
+      "keys": 2
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

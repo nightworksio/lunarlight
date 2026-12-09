@@ -1,0 +1,37 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/a-member-on-a-curve-not-read",
+  "input": {
+    "set": {
+      "keys": [
+        {
+          "kty": "EC",
+          "crv": "P-521",
+          "x": "AAAA",
+          "y": "AAAA",
+          "kid": "p521"
+        },
+        {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+          "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+          "kid": "p256"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        {
+          "id": "p256",
+          "kind": "ec_p256"
+        }
+      ],
+      "skipped": [
+        "p521"
+      ]
+    }
+  }
+}

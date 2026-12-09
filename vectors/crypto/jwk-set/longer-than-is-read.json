@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/longer-than-is-read",
+  "input": {
+    "text": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}",
+    "limits": {
+      "bytes": 89,
+      "keys": 64
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

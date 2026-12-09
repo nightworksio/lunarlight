@@ -1,0 +1,21 @@
+{
+  "component": "crypto",
+  "case": "jws/alg-in-another-case",
+  "input": {
+    "token": "eyJhbGciOiJoczI1NiJ9.eyJpc3MiOiJqb2UifQ.qB-DvTojP_FmacI7eypdyMYjfBEZqUsE5TW62DRfSKA",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "algorithm"
+  }
+}

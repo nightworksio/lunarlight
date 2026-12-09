@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "jws/unknown-key",
+  "input": {
+    "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6Im90aGVyIn0.eyJpc3MiOiJqb2UifQ.Ctto3SZfzZWJeCQkA8oNtA7uUyVI4g8QOrtrteTff6s",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow",
+          "kid": "one"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unknown_key"
+  }
+}

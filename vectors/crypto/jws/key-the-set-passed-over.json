@@ -1,0 +1,28 @@
+{
+  "component": "crypto",
+  "case": "jws/key-the-set-passed-over",
+  "input": {
+    "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImFncmVlIn0.eyJpc3MiOiJqb2UifQ.bPLYGCWl_duZC4Bo56c_o-hicdpubGC-uPP-PZk5AOk",
+    "accepted": [
+      "HS256"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "oct",
+          "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow",
+          "kid": "one"
+        },
+        {
+          "kty": "OKP",
+          "crv": "X25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kid": "agree"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unusable_key"
+  }
+}

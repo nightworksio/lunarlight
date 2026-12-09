@@ -1,0 +1,29 @@
+{
+  "component": "crypto",
+  "case": "jws/rfc8037",
+  "input": {
+    "token": "eyJhbGciOiJFZERTQSJ9.RXhhbXBsZSBvZiBFZDI1NTE5IHNpZ25pbmc.hgyY0il_MGCjP0JzlnLWG1PPOt7-09PGcvMg3AIbQR6dWbhijcNR4ki4iylGjg5BhVsPt9g7sVvpAr_MuM0KAg",
+    "accepted": [
+      "EdDSA"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "algorithm": "EdDSA",
+      "key": {
+        "id": null,
+        "kind": "ed25519"
+      },
+      "payload": "RXhhbXBsZSBvZiBFZDI1NTE5IHNpZ25pbmc="
+    }
+  }
+}

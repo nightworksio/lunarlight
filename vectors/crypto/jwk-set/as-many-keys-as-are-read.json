@@ -1,0 +1,48 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/as-many-keys-as-are-read",
+  "input": {
+    "set": {
+      "keys": [
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        },
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        },
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      ]
+    },
+    "limits": {
+      "bytes": 262144,
+      "keys": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        {
+          "id": null,
+          "kind": "ed25519"
+        },
+        {
+          "id": null,
+          "kind": "ed25519"
+        },
+        {
+          "id": null,
+          "kind": "ed25519"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

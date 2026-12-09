@@ -325,8 +325,21 @@ fn a_set_passes_over_the_keys_it_cannot_read_and_counts_them() {
     assert_eq!((set.len(), set.skipped()), (2, 2));
     assert_eq!(set.find("a").unwrap().usage(), None, "the first of that id");
     assert!(set.find("agree").is_none());
+    assert!(set.skips("agree"), "a key passed over is known by its id");
+    assert!(!set.skips("a") && !set.skips("other"));
+    assert!(set.only().is_none(), "two keys were read");
     let empty = JwkSet::read(br#"{"keys":[]}"#).unwrap();
-    assert!(empty.is_empty());
+    assert!(empty.is_empty() && empty.only().is_none());
+    let one = format!(
+        r#"{{"keys":[{{"kty":"OKP","crv":"Ed448","x":"{x}"}},{{"kty":"OKP","crv":"Ed25519","x":"{x}","kid":"a"}}]}}"#
+    );
+    let set = JwkSet::read(one.as_bytes()).unwrap();
+    assert_eq!(
+        set.only().and_then(Jwk::id),
+        Some("a"),
+        "of those that were read"
+    );
+    assert!(!set.skips(""), "a member without an id is known by none");
 }
 
 #[test]

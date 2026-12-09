@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/as-long-as-is-read",
+  "input": {
+    "text": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}",
+    "limits": {
+      "bytes": 90,
+      "keys": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        {
+          "id": null,
+          "kind": "ed25519"
+        }
+      ],
+      "skipped": []
+    }
+  }
+}

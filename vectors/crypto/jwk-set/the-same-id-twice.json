@@ -1,0 +1,35 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/the-same-id-twice",
+  "input": {
+    "set": {
+      "keys": [
+        {
+          "kty": "OKP",
+          "crv": "X25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kid": "a"
+        },
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kid": "a"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [
+        {
+          "id": "a",
+          "kind": "ed25519"
+        }
+      ],
+      "skipped": [
+        "a"
+      ]
+    }
+  }
+}

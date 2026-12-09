@@ -1,0 +1,30 @@
+{
+  "component": "crypto",
+  "case": "jws/alg-named-by-its-curve",
+  "input": {
+    "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiZWQifQ.eyJpc3MiOiJqb2UifQ.-Be9rApVD1M6nvPyMY09rim-gC_NMGPzY6BDw7eJbe7yvGHDVIJJk6_M18Bcc-6b1P0k9OAtww4JaVpmZ_2OBg",
+    "accepted": [
+      "EdDSA"
+    ],
+    "jwks": {
+      "keys": [
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+          "kid": "ed"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "algorithm": "EdDSA",
+      "key": {
+        "id": "ed",
+        "kind": "ed25519"
+      },
+      "payload": "eyJpc3MiOiJqb2UifQ=="
+    }
+  }
+}

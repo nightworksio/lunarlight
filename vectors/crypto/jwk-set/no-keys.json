@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/no-keys",
+  "input": {
+    "set": {
+      "keys": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "keys": [],
+      "skipped": []
+    }
+  }
+}

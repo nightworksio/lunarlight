@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/keys-an-object",
+  "input": {
+    "set": {
+      "keys": {}
+    }
+  },
+  "expect": {
+    "error": "json"
+  }
+}

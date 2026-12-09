@@ -1,8 +1,9 @@
-//! A key that cannot be read, and a signature or a sealed value that cannot
-//! be made, explained.
+//! A key that cannot be read, a signature or a sealed value that cannot be
+//! made, and a token that is refused, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::jws::JwsError;
 use crate::{CryptoError, KeyError, Reason};
 
 /// What it means that a key cannot be read.
@@ -70,6 +71,39 @@ impl Explain for CryptoError {
     }
 }
 
+impl Explain for JwsError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Malformed => (
+                "The token is not a signed token in its compact form.",
+                "Send the token as it was issued, whole: three parts in base64url joined by dots.",
+            ),
+            Self::Algorithm => (
+                "The token is signed in a way that is not accepted.",
+                "Have the issuer sign with an algorithm that is accepted here, and without critical extensions.",
+            ),
+            Self::UnknownKey => (
+                "The token names a key that is not among the keys given.",
+                "Fetch the issuer's keys again, and not more often than once in a while: anyone can name a key that does not exist.",
+            ),
+            Self::UnfitKey => (
+                "The key the token names is not one for its algorithm.",
+                "Check that the issuer's keys say what each is for, and that the token is signed with the algorithm of its key.",
+            ),
+            Self::UnusableKey => (
+                "The key the token names cannot be used.",
+                "Check the keys that were given: the key is of a kind, a size or a form that is not read or not taken here.",
+            ),
+            Self::WrongSignature => (
+                "The token's signature is not its key's.",
+                "Get a new token from the issuer; one that was changed, or signed by someone else, is never accepted.",
+            ),
+        };
+        Problem::new(code, what, "Nothing the token says was believed.", todo)
+            .with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,6 +130,24 @@ mod tests {
             assert_eq!(problem.what(), "The key cannot be read.");
             assert_eq!(problem.means(), UNREAD);
             assert!(problem.todo().contains(todo), "{reason:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn each_refusal_of_a_token_says_what_happened_and_what_to_do() {
+        let cases = [
+            (JwsError::Malformed, "three parts"),
+            (JwsError::Algorithm, "critical extensions"),
+            (JwsError::UnknownKey, "Fetch the issuer's keys again"),
+            (JwsError::UnfitKey, "what each is for"),
+            (JwsError::UnusableKey, "Check the keys"),
+            (JwsError::WrongSignature, "new token"),
+        ];
+        for (error, todo) in cases {
+            let problem = error.explain(NO_KEY);
+            assert_eq!(problem.means(), "Nothing the token says was believed.");
+            assert!(problem.todo().contains(todo), "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
     }
