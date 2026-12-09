@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/alias-as-a-key",
+  "input": {
+    "text": "---\na: &x b\n*x : c\n---\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

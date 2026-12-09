@@ -1,6 +1,6 @@
 {
   "component": "markdown",
-  "case": "front/read/yaml/empty-value",
+  "case": "front/read/yaml/value-written-as-nothing-is-no-field",
   "input": {
     "text": "---\na:\nb: c\n---\n"
   },
@@ -8,21 +8,7 @@
     "ok": {
       "fields": [
         {
-          "at": [
-            6,
-            6
-          ],
-          "path": [
-            "a"
-          ],
-          "style": "plain",
-          "value": ""
-        },
-        {
-          "at": [
-            10,
-            11
-          ],
+          "at": 10,
           "path": [
             "b"
           ],

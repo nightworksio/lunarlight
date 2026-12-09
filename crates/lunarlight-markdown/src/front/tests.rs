@@ -4,17 +4,21 @@ fn front(text: &str) -> FrontMatter {
     FrontMatter::find(text).expect("it has front matter")
 }
 
+/// Options of no other limits than `bytes` and `depth`.
+fn within(bytes: usize, depth: usize) -> Options {
+    Options::new().limits(Limits::new(bytes, depth))
+}
+
 /// Each field as its path joined with dots, its value and its style.
 fn read(text: &str) -> Vec<(String, String, Style)> {
     let fields = front(text)
-        .fields(text, Limits::default())
+        .fields(text, &Options::new())
         .expect("it is read");
     fields
         .iter()
         .map(|field| {
-            assert_eq!(
-                text.get(field.at()).map(str::is_empty),
-                Some(false),
+            assert!(
+                text.get(field.at()..).is_some_and(|rest| !rest.is_empty()),
                 "{field:?} is written somewhere"
             );
             (
@@ -27,7 +31,7 @@ fn read(text: &str) -> Vec<(String, String, Style)> {
 }
 
 fn set(text: &str, path: &[&str], value: &str) -> Result<String, Error> {
-    front(text).set(text, path, value, Limits::default())
+    front(text).set(text, path, value, &Options::new())
 }
 
 fn kind(result: Result<impl std::fmt::Debug, Error>) -> Kind {
@@ -81,7 +85,7 @@ fn without_both_fences_there_is_no_front_matter() {
 #[test]
 fn every_text_value_of_yaml_is_a_field_by_its_keys() {
     let text = "---\ntitle: Hello\nhero:\n  name: 'Kelp'\n  other: \"x\"\n  tagline: >-\n    Folded\n    \
-        text\nlist: [a, {title: b}]\ndescription: |\n  Literal\nn: 1\n---\n\n# Heading\n";
+        text\nlist: [a, {title: b}]\ndescription: |\n  Literal\nn: 1\nyes: no\n---\n\n# Heading\n";
     assert_eq!(
         read(text),
         [
@@ -98,14 +102,15 @@ fn every_text_value_of_yaml_is_a_field_by_its_keys() {
                 "Literal\n".to_owned(),
                 Style::Literal
             ),
-            ("n".to_owned(), "1".to_owned(), Style::Plain),
+            // The core schema reads `no` as text, and `1` as no text.
+            ("yes".to_owned(), "no".to_owned(), Style::Plain),
         ]
     );
 }
 
 #[test]
-fn what_is_not_under_keys_of_text_is_no_field() {
-    let text = "---\nname: &x Kelp\ndescription: *x\n*x : y\n? [a]\n: b\n? {c: d}\n: e\nlist:\n  - f\n  - g: h\nlast: i\n---\n";
+fn what_is_no_text_under_keys_alone_is_no_field() {
+    let text = "---\nname: &x Kelp\ndescription: *x\nlist:\n  - f\n  - g: h\nn: 1\nb: true\nf: 1.5\nempty:\nnull: ~\nlast: i\n---\n";
     assert_eq!(
         read(text),
         [
@@ -118,15 +123,59 @@ fn what_is_not_under_keys_of_text_is_no_field() {
 
 #[test]
 fn an_anchor_a_tag_or_a_comment_before_a_value_is_not_part_of_it() {
-    let text = "---\na: &x !!str Kelp\nb: !t # note\n  'q'\nc: &y |\n  block\n---\n";
+    let text = "---\na: &x !!str Kelp\nb: !t # note\n  'q'\nc: &y |\n  block\nd: !t\n---\n";
     let fields = front(text)
-        .fields(text, Limits::default())
+        .fields(text, &Options::new().yaml_tags())
         .expect("it is read");
     let written: Vec<&str> = fields
         .iter()
-        .map(|field| text.get(field.at()).expect("it is in the text"))
+        .map(|field| text.get(field.at()..).expect("it is in the text"))
         .collect();
-    assert_eq!(written, ["Kelp", "'q'", "|\n  block"]);
+    assert_eq!(
+        written,
+        [
+            "Kelp\nb: !t # note\n  'q'\nc: &y |\n  block\nd: !t\n---\n",
+            "'q'\nc: &y |\n  block\nd: !t\n---\n",
+            "|\n  block\nd: !t\n---\n",
+            "\n---\n",
+        ]
+    );
+}
+
+#[test]
+fn what_lunarlight_yaml_refuses_is_refused_where_it_is_in_the_document() {
+    for (text, kind, at, line) in [
+        (
+            "---\na: !t b\n---\n",
+            Kind::Yaml(lunarlight_yaml::Kind::Tag),
+            7,
+            2,
+        ),
+        (
+            "---\na: b\n<<: {c: d}\n---\n",
+            Kind::Yaml(lunarlight_yaml::Kind::MergeKey),
+            9,
+            3,
+        ),
+        (
+            "---\na: b\na: c\n---\n",
+            Kind::Yaml(lunarlight_yaml::Kind::DuplicateKey),
+            9,
+            3,
+        ),
+        (
+            "---\n? [a]\n: b\n---\n",
+            Kind::Yaml(lunarlight_yaml::Kind::Key),
+            6,
+            2,
+        ),
+    ] {
+        let error = front(text)
+            .fields(text, &Options::new())
+            .expect_err("it is refused");
+        assert_eq!(error.reason(), kind, "{text:?}");
+        assert_eq!((error.at(), error.line()), (at, line), "{text:?}");
+    }
 }
 
 #[test]
@@ -172,7 +221,7 @@ fn front_matter_not_in_its_language_is_refused_where_it_goes_wrong() {
         ("---\né: [\n---\n", 9, 2),
     ] {
         let error = front(text)
-            .fields(text, Limits::default())
+            .fields(text, &Options::new())
             .expect_err("it is refused");
         assert_eq!(error.reason(), Kind::FrontMatter, "{text:?}");
         assert_eq!((error.at(), error.line()), (at, line), "{text:?}");
@@ -183,9 +232,9 @@ fn front_matter_not_in_its_language_is_refused_where_it_goes_wrong() {
 fn front_matter_larger_or_deeper_than_the_limits_is_refused() {
     let text = "---\na: b\n---\n";
     let found = front(text);
-    assert!(found.fields(text, Limits::new(4, 1)).is_ok());
+    assert!(found.fields(text, &within(4, 1)).is_ok());
     let error = found
-        .fields(text, Limits::new(3, 1))
+        .fields(text, &within(3, 1))
         .expect_err("it is refused");
     assert_eq!(error.reason(), Kind::TooLarge { limit: 3 });
     assert_eq!(error.at(), 7);
@@ -203,12 +252,12 @@ fn front_matter_larger_or_deeper_than_the_limits_is_refused() {
         let found = front(text);
         if depth > 0 {
             assert!(
-                found.fields(text, Limits::new(1024, depth + 1)).is_ok(),
+                found.fields(text, &within(1024, depth + 1)).is_ok(),
                 "{text:?}"
             );
         }
         let error = found
-            .fields(text, Limits::new(1024, depth))
+            .fields(text, &within(1024, depth))
             .map(|_| ())
             .expect_err(text);
         assert_eq!(error.reason(), Kind::TooDeep { limit: depth }, "{text:?}");
@@ -231,8 +280,8 @@ fn a_field_is_written_as_the_value_was() {
     }
     assert_eq!(
         written,
-        "---\ntitle: \"Hallo: daar\"\nhero:\n  name: 'Sea''s'\n  tagline: \"a\\\"b\\\\c\\td\\u0001\"\n\
-         description: |\n  Regel een\n  twee\n---\nx\n"
+        "---\ntitle: 'Hallo: daar'\nhero:\n  name: 'Sea''s'\n  tagline: \"a\\\"b\\\\c\\td\\x01\"\n\
+         description: \"Regel een\\ntwee\\n\"\n---\nx\n"
     );
     assert_eq!(
         set(yaml, &["title"], "Hallo").expect("it is written"),
@@ -262,14 +311,18 @@ fn a_plain_value_is_quoted_where_yaml_would_read_it_otherwise() {
     let text = "---\ntitle: Hello\n---\n";
     for (value, written) in [
         ("Hallo daar", "Hallo daar"),
-        ("yes", "\"yes\""),
-        ("1st", "\"1st\""),
-        ("- a", "\"- a\""),
-        ("a #b", "\"a #b\""),
-        ("end:", "\"end:\""),
-        (" a", "\" a\""),
-        ("", "\"\""),
-        ("a\u{7}", "\"a\\u0007\""),
+        // The core schema reads these as text, as written.
+        ("yes", "yes"),
+        ("1st", "1st"),
+        ("12", "'12'"),
+        ("true", "'true'"),
+        ("~", "'~'"),
+        ("- a", "'- a'"),
+        ("a #b", "'a #b'"),
+        ("end:", "'end:'"),
+        (" a", "' a'"),
+        ("", "''"),
+        ("a\u{7}", "\"a\\a\""),
         ("a\nb", "\"a\\nb\""),
     ] {
         assert_eq!(
@@ -282,28 +335,22 @@ fn a_plain_value_is_quoted_where_yaml_would_read_it_otherwise() {
 
 #[test]
 fn front_matter_is_written_in_its_own_style() {
-    // A block keeps its line ends.
-    let yaml = "---\nname: &x Kelp\ndescription: *x\ntitle: |\r\n  a\r\n  b\r\n---\r\n";
-    assert_eq!(
-        set(yaml, &["title"], "c\nd\n").expect("it is written"),
-        yaml.replace("  a\r\n  b\r\n", "  c\r\n  d\r\n")
-    );
+    // A block is written over by a text on one line: a line end between
+    // double quotes, as `lunarlight-yaml` writes it.
     let yaml = "---\r\ntitle: |\r\n  a\r\nx: y\r\n---\r\n";
     assert_eq!(
         set(yaml, &["title"], "b\n").expect("it is written"),
-        yaml.replace("  a", "  b")
+        "---\r\ntitle: \"b\\n\"\r\nx: y\r\n---\r\n"
     );
-    // A value a block cannot hold as it is is written between quotes.
     assert_eq!(
         set(yaml, &["title"], "b").expect("it is written"),
-        "---\r\ntitle: \"b\"\r\nx: y\r\n---\r\n"
+        "---\r\ntitle: b\r\nx: y\r\n---\r\n"
     );
-    // An anchor stays, and its aliases follow the value.
+    // A value an alias names would change with it, and is not set.
     let yaml = "---\nname: &x Kelp\ndescription: *x\n---\n";
-    assert_eq!(
-        set(yaml, &["name"], "Sea").expect("it is written"),
-        "---\nname: &x Sea\ndescription: *x\n---\n"
-    );
+    let error = set(yaml, &["name"], "Sea").expect_err("it is refused");
+    assert_eq!(error.reason(), Kind::Yaml(lunarlight_yaml::Kind::Shared));
+    assert_eq!(error.at(), 10);
     let toml = "+++\ntitle = 'Hello'\ndescription = \"\"\"\nA\nB\"\"\"\nraw = '''a'''\n+++\n";
     assert_eq!(
         set(toml, &["title"], "Hallo").expect("it is written"),
@@ -340,8 +387,12 @@ fn front_matter_is_written_in_its_own_style() {
 
 #[test]
 fn a_value_that_is_the_same_leaves_every_byte() {
-    let text = "---\ntitle:   \"Hello\"   # kept\n---\n";
-    assert_eq!(set(text, &["title"], "Hello").expect("it is written"), text);
+    for text in [
+        "---\ntitle:   \"Hello\"   # kept\n---\n",
+        "+++\ntitle =   'Hello'   # kept\n+++\n",
+    ] {
+        assert_eq!(set(text, &["title"], "Hello").expect("it is written"), text);
+    }
 }
 
 #[test]
@@ -350,7 +401,7 @@ fn a_value_that_would_change_another_field_or_the_fences_is_written_otherwise() 
     let text = "---\na: {b: c, d: e}\n---\n";
     assert_eq!(
         set(text, &["a", "b"], "x, y").expect("it is written"),
-        "---\na: {b: \"x, y\", d: e}\n---\n"
+        "---\na: {b: 'x, y', d: e}\n---\n"
     );
     // A line of its own that is a fence would close the front matter.
     let text = "+++\na = \"\"\"\nb\"\"\"\n+++\n";
@@ -362,35 +413,64 @@ fn a_value_that_would_change_another_field_or_the_fences_is_written_otherwise() 
 }
 
 #[test]
-fn a_path_that_names_no_field_or_two_is_refused() {
+fn a_path_that_names_no_field_is_refused() {
     let text = "---\na: b\nc:\n  d: e\nlist: [f]\n---\n";
-    for path in [&["x"][..], &["c"], &["a", "b"], &["d"], &["list"], &[]] {
+    for (path, at) in [
+        (&["x"][..], 4),
+        (&["c"], 14),
+        (&["a", "b"], 7),
+        (&["d"], 4),
+        (&["list"], 25),
+        (&[], 4),
+    ] {
         let error = set(text, path, "y").expect_err("it is refused");
         assert_eq!(error.reason(), Kind::NoField, "{path:?}");
-        assert_eq!(error.at(), 0);
+        assert_eq!(error.at(), at, "{path:?}");
     }
-    let text = "---\na: b\na: c\n---\n";
-    let error = set(text, &["a"], "d").expect_err("it is refused");
-    assert_eq!(error.reason(), Kind::DuplicateField);
-    assert_eq!(error.at(), 12);
+    assert_eq!(
+        kind(set("---\n# a note\n---\n", &["a"], "b")),
+        Kind::NoField
+    );
+    let error = set("+++\na = 1\n+++\n", &["a"], "b").expect_err("it is refused");
+    assert_eq!((error.reason(), error.at()), (Kind::NoField, 0));
+    let error = set("---\na: b\na: c\n---\n", &["a"], "d").expect_err("it is refused");
+    assert_eq!(
+        (error.reason(), error.at()),
+        (Kind::Yaml(lunarlight_yaml::Kind::DuplicateKey), 9)
+    );
     assert_eq!(
         kind(set("---\na: [\n---\n", &["a"], "b")),
         Kind::FrontMatter
+    );
+    assert_eq!(
+        kind(front("---\na: b\n---\n").set("---\na: b\n---\n", &["a"], "c", &within(3, 2))),
+        Kind::TooLarge { limit: 3 }
     );
 }
 
 #[test]
 fn a_value_no_style_writes_as_itself_is_refused() {
-    let text = "---\na: b\n---\n";
     // Every value can be written between double quotes, but not in a front
     // matter that may grow no larger.
-    let tight = Limits::new(4, 2);
-    assert!(front(text).set(text, &["a"], "c", tight).is_ok());
-    let error = front(text)
-        .set(text, &["a"], "cd", tight)
+    let tight = within(4, 2);
+    for (text, at) in [("---\na: b\n---\n", 7), ("---\na: 1\n---\n", 4)] {
+        assert!(front(text).set(text, &["a"], "c", &tight).is_ok());
+        let error = front(text)
+            .set(text, &["a"], "cd", &tight)
+            .expect_err("it is refused");
+        assert_eq!(
+            (error.reason(), error.at()),
+            (Kind::Unwritable, at),
+            "{text:?}"
+        );
+    }
+    let toml = "+++\na='b'\n+++\n";
+    let tight = within(5, 2);
+    assert!(front(toml).set(toml, &["a"], "c", &tight).is_ok());
+    let error = front(toml)
+        .set(toml, &["a"], "cd", &tight)
         .expect_err("it is refused");
-    assert_eq!(error.reason(), Kind::Unwritable);
-    assert_eq!(error.at(), 7);
+    assert_eq!((error.reason(), error.at()), (Kind::Unwritable, 6));
 }
 
 #[test]
@@ -400,12 +480,8 @@ fn a_value_is_written_where_there_was_none() {
         ("---\na:\n---\n", "---\na: x y\n---\n"),
         // The space after it was there, and stays.
         ("---\na: \n---\n", "---\na: x y \n---\n"),
-        (
-            "---\na: !!str\nb: c\n---\n",
-            "---\na: !!str x y\nb: c\n---\n",
-        ),
         ("---\n{a: }\n---\n", "---\n{a: x y }\n---\n"),
-        ("---\na: |\n---\n", "---\na: \"x y\"\n---\n"),
+        ("---\na: |\n---\n", "---\na: x y\n---\n"),
     ] {
         assert_eq!(
             set(text, &["a"], "x y").expect("it is written"),
@@ -413,6 +489,17 @@ fn a_value_is_written_where_there_was_none() {
             "{text:?}"
         );
     }
+    // A tag is taken only where it is asked for, and a value set over a
+    // tagged one takes the place of its tag.
+    let text = "---\na: !!str\nb: c\n---\n";
+    assert_eq!(
+        kind(set(text, &["a"], "x y")),
+        Kind::Yaml(lunarlight_yaml::Kind::Tag)
+    );
+    assert_eq!(
+        front(text).set(text, &["a"], "x y", &Options::new().yaml_tags()),
+        Ok("---\na: x y\nb: c\n---\n".to_owned())
+    );
 }
 
 #[test]
@@ -427,7 +514,7 @@ fn a_path_is_the_keys_that_lead_to_a_field_in_order() {
     let field = Field {
         path: vec!["a".to_owned(), "b".to_owned()],
         value: String::new(),
-        at: 0..0,
+        span: 0..0,
         layout: Layout::Inline(Style::Plain),
     };
     assert!(field.is(&["a", "b"]));
@@ -441,20 +528,20 @@ fn a_field_prints_where_it_is_and_never_what_it_says() {
     let text = "---\napi:\n  token: hunter2\nnote: |\n  hunter3\n---\n";
     let toml = "+++\n[api]\nsecret = 'hunter4'\n+++\n";
     let mut fields = front(text)
-        .fields(text, Limits::default())
+        .fields(text, &Options::new())
         .expect("it is read");
     fields.extend(
         front(toml)
-            .fields(toml, Limits::default())
+            .fields(toml, &Options::new())
             .expect("it is read"),
     );
     let printed: Vec<String> = fields.iter().map(|field| format!("{field:?}")).collect();
     assert_eq!(
         printed,
         [
-            "Field { keys: 2, style: Plain, at: 18..25, .. }",
-            "Field { keys: 1, style: Literal, at: 32..43, .. }",
-            "Field { keys: 2, style: LiteralString, at: 19..28, .. }",
+            "Field { keys: 2, style: Plain, at: 18, .. }",
+            "Field { keys: 1, style: Literal, at: 32, .. }",
+            "Field { keys: 2, style: LiteralString, at: 19, .. }",
         ]
     );
     for field in &fields {

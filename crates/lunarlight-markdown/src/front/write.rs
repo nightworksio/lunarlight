@@ -1,37 +1,17 @@
-//! How a new value is written in place of an old one.
+//! How a new TOML string is written in place of an old one. YAML front
+//! matter is written by `lunarlight-yaml`.
 
 use std::fmt::Write;
 
 use super::{Layout, Style};
 
-/// The texts `value` may be written as where a value laid out as `layout`
-/// is, the one most like it first. Between double quotes, escaped as YAML
-/// and TOML both read it, comes last: it holds any text.
+/// The texts `value` may be written as where a TOML string laid out as
+/// `layout` is, the one most like it first. Between double quotes comes
+/// last: it holds any text.
 pub(super) fn candidates(value: &str, layout: &Layout) -> Vec<String> {
     let line = !value.contains(['\n', '\r']);
     let mut texts = Vec::new();
     match layout {
-        Layout::Inline(Style::Plain) if plain(value) => texts.push(value.to_owned()),
-        Layout::Inline(Style::Single) if line => {
-            texts.push(format!("'{}'", value.replace('\'', "''")));
-        }
-        Layout::Block {
-            head,
-            indent,
-            end,
-            newline,
-        } => {
-            let lines: Vec<String> = value
-                .trim_end_matches('\n')
-                .split('\n')
-                .map(|line| format!("{indent}{line}"))
-                .collect();
-            texts.push(format!("{head}{newline}{}{end}", lines.join(newline)));
-            // The block ended in a line end, which a value between quotes
-            // does not hold.
-            texts.push(format!("{}{end}", double(value, false)));
-            return texts;
-        }
         Layout::Inline(Style::LiteralString)
             if line && !value.contains('\'') && !control(value) =>
         {
@@ -61,8 +41,8 @@ pub(super) fn candidates(value: &str, layout: &Layout) -> Vec<String> {
     texts
 }
 
-/// `value` between `"`, escaped as YAML and TOML both read it. A line end
-/// is written as it is where `lines` says so.
+/// `value` between `"`, escaped as TOML reads it. A line end is written as
+/// it is where `lines` says so.
 fn double(value: &str, lines: bool) -> String {
     let mut written = String::from("\"");
     for char in value.chars() {
@@ -83,42 +63,10 @@ fn double(value: &str, lines: bool) -> String {
     written
 }
 
-/// Whether `value` holds a control character other than a tab, which
-/// neither language writes as it is.
+/// Whether `value` holds a control character other than a tab, which a
+/// TOML literal string cannot hold: it has no escapes.
 fn control(value: &str) -> bool {
     value.contains(|char: char| char.is_control() && char != '\t')
-}
-
-/// Whether YAML reads `value` written without quotes as the same text.
-///
-/// What is refused here would read as another type, a comment, a key or an
-/// indicator. What passes is still read back before it is kept, so this
-/// need only be careful, not complete.
-fn plain(value: &str) -> bool {
-    let first = value.chars().next();
-    !value.is_empty()
-        && value.trim() == value
-        && !control(value)
-        && !value.contains(": ")
-        && !value.contains(" #")
-        && !value.ends_with(':')
-        && !first
-            .is_some_and(|first| "-?:,[]{}#&*!|>'\"%@`".contains(first) || first.is_ascii_digit())
-        && !matches!(
-            value.to_lowercase().as_str(),
-            "null"
-                | "~"
-                | "true"
-                | "false"
-                | "yes"
-                | "no"
-                | "on"
-                | "off"
-                | "y"
-                | "n"
-                | ".inf"
-                | ".nan"
-        )
 }
 
 #[cfg(test)]

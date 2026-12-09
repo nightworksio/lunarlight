@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/merge-key",
+  "input": {
+    "text": "---\nbase: &b {a: x}\nhero:\n  <<: *b\n---\n"
+  },
+  "expect": {
+    "error": "merge_key"
+  }
+}

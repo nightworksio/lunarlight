@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/key-that-is-no-scalar",
+  "input": {
+    "text": "---\n? [d]\n: e\n---\n"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

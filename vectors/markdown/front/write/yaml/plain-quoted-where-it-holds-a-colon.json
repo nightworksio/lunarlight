@@ -9,6 +9,6 @@
     "value": "Hallo: daar"
   },
   "expect": {
-    "ok": "---\ntitle: \"Hallo: daar\"\n---\n"
+    "ok": "---\ntitle: 'Hallo: daar'\n---\n"
   }
 }

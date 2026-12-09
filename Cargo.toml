@@ -190,8 +190,8 @@ markdown = "=1.0.0"
 # Already in the tree beneath `oxc` and `convert_case`.
 unicode-segmentation = "1.13"
 # YAML's syntax, as events with where each is written, beneath
-# `lunarlight-yaml` and for the front matter of `lunarlight-markdown`. Pure
-# Rust with no `unsafe`, and it builds for both wasm32 targets.
+# `lunarlight-yaml`. Pure Rust with no `unsafe`, and it builds for both
+# wasm32 targets.
 saphyr-parser = "0.4.1"
 # Front matter in TOML, as a table with where each key and value is written,
 # for `lunarlight-markdown`. The reader alone: no serde and no writer.

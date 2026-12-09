@@ -30,9 +30,9 @@ fn each_kind_has_a_name_and_a_message() {
             "the front matter has no field of that path",
         ),
         (
-            Kind::DuplicateField,
-            "duplicate_field",
-            "the front matter has two fields of that path",
+            Kind::Yaml(lunarlight_yaml::Kind::DuplicateKey),
+            "duplicate_key",
+            "a mapping has a key twice",
         ),
         (
             Kind::Unwritable,

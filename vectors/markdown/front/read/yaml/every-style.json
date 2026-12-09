@@ -8,10 +8,7 @@
     "ok": {
       "fields": [
         {
-          "at": [
-            11,
-            16
-          ],
+          "at": 11,
           "path": [
             "plain"
           ],
@@ -19,10 +16,7 @@
           "value": "Hello"
         },
         {
-          "at": [
-            25,
-            32
-          ],
+          "at": 25,
           "path": [
             "single"
           ],
@@ -30,10 +24,7 @@
           "value": "it's"
         },
         {
-          "at": [
-            41,
-            47
-          ],
+          "at": 41,
           "path": [
             "double"
           ],
@@ -41,10 +32,7 @@
           "value": "a\tb"
         },
         {
-          "at": [
-            57,
-            71
-          ],
+          "at": 57,
           "path": [
             "literal"
           ],
@@ -52,26 +40,12 @@
           "value": "one\ntwo\n"
         },
         {
-          "at": [
-            79,
-            94
-          ],
+          "at": 79,
           "path": [
             "folded"
           ],
           "style": "folded",
           "value": "one two"
-        },
-        {
-          "at": [
-            102,
-            104
-          ],
-          "path": [
-            "number"
-          ],
-          "style": "plain",
-          "value": "12"
         }
       ],
       "inner": [

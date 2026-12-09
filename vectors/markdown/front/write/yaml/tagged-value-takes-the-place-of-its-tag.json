@@ -1,0 +1,15 @@
+{
+  "component": "markdown",
+  "case": "front/write/yaml/tagged-value-takes-the-place-of-its-tag",
+  "input": {
+    "text": "---\nkey: !env API_KEY\nname: x\n---\n",
+    "path": [
+      "key"
+    ],
+    "value": "Kelp",
+    "yaml_tags": true
+  },
+  "expect": {
+    "ok": "---\nkey: Kelp\nname: x\n---\n"
+  }
+}

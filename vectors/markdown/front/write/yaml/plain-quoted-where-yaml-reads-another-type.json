@@ -6,9 +6,9 @@
     "path": [
       "title"
     ],
-    "value": "yes"
+    "value": "12"
   },
   "expect": {
-    "ok": "---\ntitle: \"yes\"\n---\n"
+    "ok": "---\ntitle: '12'\n---\n"
   }
 }

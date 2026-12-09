@@ -44,11 +44,18 @@ pub enum Kind {
     /// The front matter is not written in its language: YAML between `---`
     /// lines, TOML between `+++` lines.
     FrontMatter,
-    /// No field of the front matter has the path a caller asked for.
+    /// YAML front matter holds what `lunarlight-yaml` refuses to read or to
+    /// change, for the reason it names: a tag where tags are not taken, a
+    /// merge key, a key written twice or one that is no scalar, a value
+    /// reached through an anchor or an alias where one is set, and the
+    /// others of [`lunarlight_yaml::Kind`]. Readers of YAML disagree on what
+    /// such a text says, so a field read from it could be another reader's
+    /// other field. Its name is the one `lunarlight-yaml` gives it.
+    Yaml(lunarlight_yaml::Kind),
+    /// No field of the front matter has the path a caller asked for. In
+    /// YAML, the path names no scalar: a key or an index that is not there,
+    /// a step into a scalar, or a list or a mapping.
     NoField,
-    /// Two fields of the front matter have the path a caller asked for, so
-    /// which one to change cannot be told.
-    DuplicateField,
     /// The value cannot be written in the front matter so that it reads
     /// back as itself, with every other field as it was.
     Unwritable,
@@ -76,7 +83,8 @@ pub enum Kind {
 
 impl Kind {
     /// The kind's name, in `snake_case`: what a caller logs and matches on,
-    /// whatever the message is worded as, and what a vector expects.
+    /// whatever the message is worded as, and what a vector expects. A
+    /// refusal of YAML front matter is named as `lunarlight-yaml` names it.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -85,8 +93,8 @@ impl Kind {
             Self::OpenBlock => "open_block",
             Self::LooseUnderline => "loose_underline",
             Self::FrontMatter => "front_matter",
+            Self::Yaml(kind) => kind.name(),
             Self::NoField => "no_field",
-            Self::DuplicateField => "duplicate_field",
             Self::Unwritable => "unwritable",
             Self::TooLarge { .. } => "too_large",
             Self::TooDeep { .. } => "too_deep",
@@ -109,8 +117,8 @@ impl fmt::Display for Kind {
                 "a line that underlines nothing comes before text with an underline of its own",
             ),
             Self::FrontMatter => f.write_str("the front matter is not written in its language"),
+            Self::Yaml(kind) => kind.fmt(f),
             Self::NoField => f.write_str("the front matter has no field of that path"),
-            Self::DuplicateField => f.write_str("the front matter has two fields of that path"),
             Self::Unwritable => {
                 f.write_str("the value cannot be written so that it reads back as itself")
             }

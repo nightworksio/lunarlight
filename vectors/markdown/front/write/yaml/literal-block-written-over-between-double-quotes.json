@@ -1,6 +1,6 @@
 {
   "component": "markdown",
-  "case": "front/write/yaml/literal-block-keeps-its-indent",
+  "case": "front/write/yaml/literal-block-written-over-between-double-quotes",
   "input": {
     "text": "---\ntitle: |\n    a\n    b\n---\n",
     "path": [
@@ -9,6 +9,6 @@
     "value": "c\nd\n"
   },
   "expect": {
-    "ok": "---\ntitle: |\n    c\n    d\n---\n"
+    "ok": "---\ntitle: \"c\\nd\\n\"\n---\n"
   }
 }

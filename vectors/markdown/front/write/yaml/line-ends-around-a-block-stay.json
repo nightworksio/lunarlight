@@ -1,6 +1,6 @@
 {
   "component": "markdown",
-  "case": "front/write/yaml/literal-block-keeps-its-line-ends",
+  "case": "front/write/yaml/line-ends-around-a-block-stay",
   "input": {
     "text": "---\ntitle: |\r\n  a\r\n  b\r\n---\r\n",
     "path": [
@@ -9,6 +9,6 @@
     "value": "c\nd\n"
   },
   "expect": {
-    "ok": "---\ntitle: |\r\n  c\r\n  d\r\n---\r\n"
+    "ok": "---\ntitle: \"c\\nd\\n\"\r\n---\r\n"
   }
 }

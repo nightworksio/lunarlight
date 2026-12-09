@@ -10,6 +10,6 @@
     "value": "x, y"
   },
   "expect": {
-    "ok": "---\na: {b: \"x, y\", d: e}\n---\n"
+    "ok": "---\na: {b: 'x, y', d: e}\n---\n"
   }
 }

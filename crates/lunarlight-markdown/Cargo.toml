@@ -11,8 +11,9 @@ publish.workspace = true
 
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
-# that taking this crate never brings in the error model.
-problem = ["dep:lunarlight-problem"]
+# that taking this crate never brings in the error model. A refusal of YAML
+# front matter is explained as `lunarlight-yaml` explains it.
+problem = ["dep:lunarlight-problem", "lunarlight-yaml/problem"]
 # HTML read into Markdown or plain text, over `lunarlight-xml`'s HTML
 # reader. Off by default, so that taking this crate for Markdown alone never
 # brings in an XML reader.
@@ -23,11 +24,12 @@ html = ["dep:lunarlight-xml", "lunarlight-xml/html"]
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-xml = { workspace = true, optional = true }
+# YAML front matter, read and set as `lunarlight-yaml` reads and edits a
+# file, so that it refuses what that reader refuses.
+lunarlight-yaml.workspace = true
 # The parser: CommonMark, GFM and MDX, with the bytes of every node. Its tree
 # is what `parse` hands back.
 markdown.workspace = true
-# YAML front matter, read as events with their places.
-saphyr-parser.workspace = true
 # TOML front matter, read as a table with its places.
 toml.workspace = true
 # Where a grapheme ends, so a message is never cut inside one.

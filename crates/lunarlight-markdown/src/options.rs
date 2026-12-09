@@ -26,7 +26,8 @@ use crate::esm;
 pub type Limits = lunarlight_lines::Limits<{ 256 * 1024 }, 128>;
 
 /// What a document is read as: `CommonMark`, with GitHub's additions, MDX,
-/// or both, and whether it starts with front matter.
+/// or both, whether it starts with front matter, and what its front matter
+/// is read within.
 ///
 /// Each syntax is the parser's own. Only these combinations are offered,
 /// and none of the parser's options is reachable, because the guards that
@@ -37,7 +38,18 @@ pub struct Options {
     pub(crate) gfm: bool,
     pub(crate) mdx: bool,
     pub(crate) front_matter: bool,
+    pub(crate) tags: Tags,
     pub(crate) limits: Limits,
+}
+
+/// Whether a tagged scalar of YAML front matter is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Tags {
+    /// It is refused, as every tag is.
+    #[default]
+    Refused,
+    /// It is read as the text it says.
+    Taken,
 }
 
 impl Options {
@@ -75,10 +87,35 @@ impl Options {
         }
     }
 
+    /// With a tagged scalar of YAML front matter read as the text it says,
+    /// as `lunarlight_yaml::Options::tags` reads it, where a tag is refused
+    /// otherwise.
+    ///
+    /// A site's settings may name a value kept elsewhere by a tag its own
+    /// program reads, as `key: !env API_KEY` does. The tag is not followed:
+    /// `!!int 5` is the text `5`. A tag on a list or a mapping is refused
+    /// still, and a value set over a tagged one takes the place of its tag.
+    #[must_use]
+    pub const fn yaml_tags(self) -> Self {
+        Self {
+            tags: Tags::Taken,
+            ..self
+        }
+    }
+
     /// With `limits` in place of the default ones.
     #[must_use]
     pub const fn limits(self, limits: Limits) -> Self {
         Self { limits, ..self }
+    }
+
+    /// What YAML front matter is read within: these limits, the values
+    /// `lunarlight-yaml` allows by default, and tags where they are taken.
+    pub(crate) fn yaml(&self) -> lunarlight_yaml::Options {
+        let limits = lunarlight_yaml::Limits::new(self.limits.bytes(), self.limits.depth());
+        lunarlight_yaml::Options::new()
+            .limits(limits)
+            .tags(matches!(self.tags, Tags::Taken))
     }
 
     /// The parser's options for these.

@@ -884,8 +884,8 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-xml",
+ "lunarlight-yaml",
  "markdown",
- "saphyr-parser",
  "toml",
  "unicode-segmentation",
 ]

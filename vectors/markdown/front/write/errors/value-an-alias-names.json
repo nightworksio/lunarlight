@@ -1,6 +1,6 @@
 {
   "component": "markdown",
-  "case": "front/write/yaml/anchor-stays-and-aliases-follow",
+  "case": "front/write/errors/value-an-alias-names",
   "input": {
     "text": "---\nname: &x Kelp\ndescription: *x\n---\n",
     "path": [
@@ -9,6 +9,6 @@
     "value": "Sea"
   },
   "expect": {
-    "ok": "---\nname: &x Sea\ndescription: *x\n---\n"
+    "error": "shared"
   }
 }

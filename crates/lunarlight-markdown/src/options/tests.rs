@@ -5,6 +5,7 @@ fn the_default_is_commonmark_with_the_default_limits() {
     let options = Options::new();
     assert_eq!(options, Options::default());
     assert!(!options.gfm && !options.mdx && !options.front_matter);
+    assert_eq!(options.tags, Tags::Refused);
     assert_eq!(options.limits, Limits::new(256 * 1024, 128));
     assert_eq!(Limits::default(), Limits::new(262_144, 128));
 }
@@ -29,6 +30,20 @@ fn each_option_turns_on_its_own_and_keeps_the_rest() {
     );
     assert_eq!(options.limits, limits);
     assert_eq!((limits.bytes(), limits.depth()), (1, 2));
+    assert_eq!(options.tags, Tags::Refused);
+    let options = options.yaml_tags();
+    assert_eq!(options.tags, Tags::Taken);
+    assert!(options.gfm && options.mdx && options.front_matter);
+    assert_eq!(options.limits, limits);
+}
+
+#[test]
+fn yaml_front_matter_is_read_within_these_limits_and_takes_tags_where_asked() {
+    let limits = Limits::new(10, 3);
+    let options = Options::new().limits(limits);
+    let yaml = lunarlight_yaml::Options::new().limits(lunarlight_yaml::Limits::new(10, 3));
+    assert_eq!(options.yaml(), yaml);
+    assert_eq!(options.yaml_tags().yaml(), yaml.tags(true));
 }
 
 #[test]

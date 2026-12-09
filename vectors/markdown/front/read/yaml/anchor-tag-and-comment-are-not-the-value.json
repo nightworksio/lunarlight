@@ -2,16 +2,14 @@
   "component": "markdown",
   "case": "front/read/yaml/anchor-tag-and-comment-are-not-the-value",
   "input": {
-    "text": "---\na: &x !!str Kelp\nb: *x\nc: !t # note\n  'q'\n---\n"
+    "text": "---\na: &x !!str Kelp\nb: *x\nc: !t # note\n  'q'\n---\n",
+    "yaml_tags": true
   },
   "expect": {
     "ok": {
       "fields": [
         {
-          "at": [
-            16,
-            20
-          ],
+          "at": 16,
           "path": [
             "a"
           ],
@@ -19,10 +17,7 @@
           "value": "Kelp"
         },
         {
-          "at": [
-            42,
-            45
-          ],
+          "at": 42,
           "path": [
             "c"
           ],

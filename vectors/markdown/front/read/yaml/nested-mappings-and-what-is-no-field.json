@@ -2,16 +2,13 @@
   "component": "markdown",
   "case": "front/read/yaml/nested-mappings-and-what-is-no-field",
   "input": {
-    "text": "---\nhero:\n  name: &x Kelp\n  links: [a, b]\nlist:\n  - c\n? [d]\n: e\n*x : f\nlast: g\n---\n"
+    "text": "---\nhero:\n  name: &x Kelp\n  links: [a, b]\nlist:\n  - c\nalias: *x\nn: 1\nlast: g\n---\n"
   },
   "expect": {
     "ok": {
       "fields": [
         {
-          "at": [
-            21,
-            25
-          ],
+          "at": 21,
           "path": [
             "hero",
             "name"
@@ -20,10 +17,7 @@
           "value": "Kelp"
         },
         {
-          "at": [
-            77,
-            78
-          ],
+          "at": 75,
           "path": [
             "last"
           ],
@@ -33,12 +27,12 @@
       ],
       "inner": [
         4,
-        78
+        76
       ],
       "language": "yaml",
       "whole": [
         0,
-        82
+        80
       ]
     }
   }

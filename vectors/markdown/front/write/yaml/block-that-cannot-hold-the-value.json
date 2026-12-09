@@ -9,6 +9,6 @@
     "value": "b"
   },
   "expect": {
-    "ok": "---\ntitle: \"b\"\nx: y\n---\n"
+    "ok": "---\ntitle: b\nx: y\n---\n"
   }
 }

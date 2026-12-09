@@ -11,12 +11,15 @@
 //!   `front/read` writes it without its fields, or `null`, and every node
 //!   in the order it is written, as `"<type> <start>..<end>"`, indented two
 //!   spaces for each node it is in. A type is mdast's name for it.
-//! - `front/read/…`: `input` is `{ "text", "limits" }`. `expect` is
-//!   `{ "ok": null }` when the text has no front matter, and otherwise
-//!   `{ "ok": { "language", "whole", "inner", "fields" } }`, with each field
-//!   as `{ "path", "value", "at", "style" }`.
-//! - `front/write/…`: `input` is `{ "text", "path", "value", "limits" }`,
-//!   and `expect` is `{ "ok": "<the text with the value written>" }`.
+//! - `front/read/…`: `input` is `{ "text", "limits", "yaml_tags" }`, the
+//!   last `true` where YAML's tags are taken and left out where they are
+//!   not. `expect` is `{ "ok": null }` when the text has no front matter,
+//!   and otherwise `{ "ok": { "language", "whole", "inner", "fields" } }`,
+//!   with each field as `{ "path", "value", "at", "style" }`, `at` the byte
+//!   its value starts at.
+//! - `front/write/…`: `input` is `{ "text", "path", "value", "limits",
+//!   "yaml_tags" }`, and `expect` is `{ "ok": "<the text with the value
+//!   written>" }`.
 //! - `chat/convert/…` and `chat/literal/…`: `input` is
 //!   `{ "text", "profile", "limits" }`, the Markdown, or the text shown as
 //!   it is, and the profile it is written for. `expect` is
@@ -103,6 +106,8 @@ mod runner {
         syntax: Vec<Syntax>,
         #[serde(default)]
         front_matter: bool,
+        #[serde(default)]
+        yaml_tags: bool,
         limits: Option<Bounds>,
         path: Option<Vec<String>>,
         value: Option<String>,
@@ -308,6 +313,16 @@ mod runner {
             })
         }
 
+        /// What a vector of `front/` reads its front matter with.
+        fn reading(&self) -> Options {
+            let options = Options::new().limits(self.limits());
+            if self.yaml_tags {
+                options.yaml_tags()
+            } else {
+                options
+            }
+        }
+
         /// The profile a vector of `chat/` writes for.
         fn profile(&self) -> Profile {
             self.profile
@@ -380,7 +395,7 @@ mod runner {
         let Some(front) = FrontMatter::find(&input.text) else {
             return Ok(Json::Null);
         };
-        let fields = front.fields(&input.text, input.limits())?;
+        let fields = front.fields(&input.text, &input.reading())?;
         let mut answer = place(&front);
         answer["fields"] = fields.iter().map(field).collect();
         Ok(answer)
@@ -400,7 +415,7 @@ mod runner {
             .as_deref()
             .expect("a vector that writes has a value");
         front
-            .set(&input.text, &path, value, input.limits())
+            .set(&input.text, &path, value, &input.reading())
             .map(Json::from)
     }
 
@@ -437,7 +452,7 @@ mod runner {
         json!({
             "path": field.path(),
             "value": field.value(),
-            "at": [field.at().start, field.at().end],
+            "at": field.at(),
             "style": style,
         })
     }

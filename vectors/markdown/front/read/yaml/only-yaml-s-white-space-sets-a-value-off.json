@@ -2,27 +2,21 @@
   "component": "markdown",
   "case": "front/read/yaml/only-yaml-s-white-space-sets-a-value-off",
   "input": {
-    "text": "---\na: \u00a0Kelp\nb: &anchor\u3000name Sea\n---\n"
+    "text": "---\na:  Kelp\nb: &anchor　name Sea\n---\n"
   },
   "expect": {
     "ok": {
       "fields": [
         {
-          "at": [
-            7,
-            13
-          ],
+          "at": 7,
           "path": [
             "a"
           ],
           "style": "plain",
-          "value": "\u00a0Kelp"
+          "value": " Kelp"
         },
         {
-          "at": [
-            32,
-            35
-          ],
+          "at": 32,
           "path": [
             "b"
           ],

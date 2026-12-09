@@ -37,13 +37,16 @@ impl Explain for Error {
                 UNREAD,
                 "Check the front matter at that line, or ask for a copy that is whole.",
             ),
+            // `lunarlight-yaml` says what each of its refusals means, and the
+            // detail says where in the document it is.
+            Kind::Yaml(kind) => return kind.explain(code).with_detail(&self.to_string()),
             Kind::TooLarge { .. } | Kind::TooDeep { .. } => {
                 ("The document cannot be read.", LARGER, SPLIT)
             }
-            Kind::NoField | Kind::DuplicateField => (
+            Kind::NoField => (
                 "The field cannot be changed.",
                 UNCHANGED,
-                "Name a field the front matter has once, by every key that leads to it.",
+                "Name a field the front matter has, by every key that leads to it.",
             ),
             Kind::Unwritable => (
                 "The field cannot be changed.",
@@ -77,7 +80,7 @@ mod tests {
     fn set(text: &str, path: &[&str], value: &str) -> Error {
         let front = FrontMatter::find(text).expect("it has front matter");
         front
-            .set(text, path, value, Limits::default())
+            .set(text, path, value, &Options::new())
             .expect_err("it is refused")
     }
 
@@ -113,7 +116,7 @@ mod tests {
             (
                 FrontMatter::find("---\na: [\n---\n")
                     .expect("it has front matter")
-                    .fields("---\na: [\n---\n", Limits::default())
+                    .fields("---\na: [\n---\n", &Options::new())
                     .expect_err("it is refused"),
                 "The front matter cannot be read.",
                 UNREAD,
@@ -138,15 +141,14 @@ mod tests {
                 "Name a field",
             ),
             (
-                set("---\na: b\na: c\n---\n", &["a"], "d"),
-                "The field cannot be changed.",
-                UNCHANGED,
-                "Name a field",
-            ),
-            (
                 FrontMatter::find("---\na: b\n---\n")
                     .expect("it has front matter")
-                    .set("---\na: b\n---\n", &["a"], "cd", Limits::new(4, 2))
+                    .set(
+                        "---\na: b\n---\n",
+                        &["a"],
+                        "cd",
+                        &Options::new().limits(Limits::new(4, 2)),
+                    )
                     .expect_err("it is refused"),
                 "The field cannot be changed.",
                 UNCHANGED,
@@ -189,6 +191,22 @@ mod tests {
         );
         let unchanged = set("---\na: b\n---\n", &["c"], "d").explain(NO_PAGE);
         assert_eq!(unchanged.means(), "The file was left as it was.");
+    }
+
+    #[test]
+    fn a_refusal_of_yaml_is_explained_as_yaml_explains_it_with_its_line() {
+        let error = set("---\na: b\na: c\n---\n", &["a"], "d");
+        assert_eq!(
+            error.reason(),
+            Kind::Yaml(lunarlight_yaml::Kind::DuplicateKey)
+        );
+        let problem = error.explain(NO_PAGE);
+        let yaml = lunarlight_yaml::Kind::DuplicateKey.explain(NO_PAGE);
+        assert_eq!(
+            (problem.what(), problem.means(), problem.todo()),
+            (yaml.what(), yaml.means(), yaml.todo())
+        );
+        assert_eq!(problem.detail(), Some("line 3: a mapping has a key twice"));
     }
 
     #[test]

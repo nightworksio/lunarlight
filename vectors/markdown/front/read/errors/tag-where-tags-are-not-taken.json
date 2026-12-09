@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/tag-where-tags-are-not-taken",
+  "input": {
+    "text": "---\na: &x !!str Kelp\nb: *x\nc: !t # note\n  'q'\n---\n"
+  },
+  "expect": {
+    "error": "tag"
+  }
+}

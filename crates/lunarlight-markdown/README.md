@@ -14,7 +14,9 @@ writes a new value in the field's own style.
   both, as `Options` say.
 - `FrontMatter::find` finds YAML or TOML front matter,
   `FrontMatter::fields` reads its text values, and
-  `FrontMatter::set` changes one.
+  `FrontMatter::set` changes one. YAML is read and set by
+  `lunarlight-yaml`, and what it refuses, such as a tag, a merge key or
+  a key written twice, is refused as `Kind::Yaml`.
 - `chat` writes Markdown in the markup a chat target reads, as the
   caller's `chat::Profile` describes it, and cuts it into messages
   that each fit the target.
@@ -35,19 +37,20 @@ document. With the `problem` feature, which is off by default, it
 explains itself as a `lunarlight_problem::Problem`.
 
 ```rust
-use lunarlight_markdown::{Limits, Options, parse};
+use lunarlight_markdown::{Options, parse};
 
 let text = "---\ntitle: Hello\n---\n# Hello *world*\n";
-let document = parse(text, &Options::new().gfm().front_matter())?;
+let options = Options::new().gfm().front_matter();
+let document = parse(text, &options)?;
 let heading = document.tree().children().and_then(|blocks| blocks.first());
 let at = heading.and_then(|heading| heading.position()).map(|at| at.start.offset);
 assert_eq!(at, Some(21));
 
 let front = document.front_matter().expect("it has front matter");
-let fields = front.fields(text, Limits::default())?;
+let fields = front.fields(text, &options)?;
 assert_eq!(fields[0].value(), "Hello");
-let changed = front.set(text, &["title"], "Hallo: wereld", Limits::default())?;
-assert_eq!(changed, "---\ntitle: \"Hallo: wereld\"\n---\n# Hello *world*\n");
+let changed = front.set(text, &["title"], "Hallo: wereld", &options)?;
+assert_eq!(changed, "---\ntitle: 'Hallo: wereld'\n---\n# Hello *world*\n");
 ```
 
 ## Lunarlight

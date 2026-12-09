@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "front/read/errors/key-written-twice",
+  "input": {
+    "text": "---\na: b\na: c\n---\n"
+  },
+  "expect": {
+    "error": "duplicate_key"
+  }
+}
