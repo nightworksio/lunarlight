@@ -42,7 +42,7 @@
 //! - [`structured`] field values (RFC 9651), the grammar newer fields are
 //!   written in, read and written: lists, dictionaries and items, with
 //!   their parameters.
-//! - [`reference`]: a reference [`resolve`](reference::resolve)d against a
+//! - [`reference`](mod@reference): a reference [`resolve`](reference::resolve)d against a
 //!   base exactly as RFC 3986 §5.2 resolves it, with nothing normalised,
 //!   and any text [`split`](reference::split) into the five parts of a URI
 //!   reference as its Appendix B splits one.
