@@ -51,9 +51,11 @@ fi
 base="${1:?usage: vectors-touched.sh <base commit>}"
 cd "$(dirname "$0")/../.."
 
-engines="$(cargo run --quiet --locked -p lunarlight-arch -- engines)"
+# The engines as `lunarlight-arch engines` lists them, which an architecture
+# test holds vectors/ENGINES to, so this reads them without a build.
+engines="$(cat vectors/ENGINES)"
 if [[ -z "$engines" ]]; then
-  echo "vectors-touched: lunarlight-arch named no engine, so nothing would be checked" >&2
+  echo "vectors-touched: vectors/ENGINES names no engine, so nothing would be checked" >&2
   exit 1
 fi
 

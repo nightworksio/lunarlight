@@ -28,6 +28,7 @@ failure. Run it before you push. Each step is a recipe of its own:
 
 | Recipe | What it holds |
 |--------|---------------|
+| `just smoke` | the checks that take seconds and no build, before every push: formatting, spelling, Markdown, the line cap, gitleaks over what is not pushed, the workflows and scripts, the sign-offs, prettier, ESLint, php-cs-fixer and the vectors rule |
 | `just fmt` | `cargo fmt --all --check` |
 | `just clippy` | clippy, pedantic, with every warning an error, without and with every feature |
 | `just test` | the suite under nextest with every feature on, the architecture tests among it, and the doctests |

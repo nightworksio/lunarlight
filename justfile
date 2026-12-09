@@ -18,8 +18,34 @@ default:
 # by itself (`alone`), and what runs nightly: the benchmarks (`bench`) and
 # the fuzz targets (`fuzz-each`).
 
+# `ci` starts with `smoke`, the checks that need no build.
+
 # Everything CI's gate holds but those, stopping at the first failure.
-ci: fmt clippy test coverage msrv wasm deny advisories typos links markdown lines secrets signed-off workflows scripts flags vectors vectors-touched
+ci: smoke clippy test coverage msrv wasm deny advisories links secrets flags vectors
+
+# What can be checked in seconds and without a build, before every push:
+# formatting, spelling, the Markdown, the line cap, gitleaks over the
+# commits after BASE, the workflows and the scripts, the scripts' tests, the
+# sign-offs, prettier and ESLint, php-cs-fixer and the width of a PHP line,
+# and the vectors rule against BASE. It needs what `ts` needs and PHP with
+# Composer, which `php` names, and builds nothing: `vectors-touched` reads
+# the engines from vectors/ENGINES.
+
+# The checks that take seconds and no build.
+smoke BASE='origin/main':
+    cargo fmt --all --check
+    typos
+    just markdown
+    .github/scripts/line-cap.sh
+    gitleaks git --no-banner --redact --exit-code 1 --log-opts='{{BASE}}..HEAD' .
+    just workflows
+    just scripts
+    .github/scripts/signed-off.sh
+    pnpm --dir packages/ts install --frozen-lockfile --prefer-offline
+    pnpm --dir packages/ts run lint
+    pnpm --dir packages/ts run format
+    packages/php/tools/run.sh all format
+    .github/scripts/vectors-touched.sh '{{BASE}}'
 
 # Formatting, checked and not rewritten.
 fmt:
@@ -143,7 +169,7 @@ links:
 
 # The Markdown, dot-directories included.
 markdown:
-    markdownlint-cli2 '**/*.md' '!target/**' '!**/node_modules/**' '!LICENSE.md' '!.claude/**' '!.planning/**'
+    markdownlint-cli2 '**/*.md' '!target/**' '!**/node_modules/**' '!**/vendor/**' '!LICENSE.md' '!.claude/**' '!.planning/**'
 
 # Lockfiles, images and vectors are not counted.
 
@@ -303,7 +329,7 @@ ts STEP='check':
     pnpm --dir packages/ts install --frozen-lockfile
     pnpm --dir packages/ts run {{STEP}}
 
-# Part of `ci`, against origin/main: what is not pushed yet is what it
+# Part of `smoke`, against origin/main: what is not pushed yet is what it
 # reads, uncommitted work included. CI runs it on a pull request against
 # its base, and on a push against the commit main was at before it.
 
