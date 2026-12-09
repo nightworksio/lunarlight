@@ -198,9 +198,10 @@ final class Dotenv
     {
         [$start, $content, $end] = $line;
         $body = substr($text, $start, $content - $start);
-        $bare = ltrim($body, " \t");
+        // A blank line has no `=`, and a comment's key starts with `#`, which no key does, so neither
+        // is a setting.
         $equals = strpos($body, '=');
-        if ($bare === '' || $bare[0] === '#' || $equals === false) {
+        if ($equals === false) {
             return null;
         }
         $key = trim(substr($body, 0, $equals), " \t");
