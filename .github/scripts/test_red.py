@@ -68,6 +68,7 @@ def green() -> dict:
         "fuzz": [run(5, "schedule", "success", "2026-12-09T03:47:00Z")],
         "whole": [run(6, "schedule", "success", "2026-12-09T03:41:00Z")],
         "pins": [run(8, "schedule", "success", "2026-12-07T04:00:00Z")],
+        "release": [run(18, "schedule", "success", "2026-12-09T04:53:00Z")],
         "codeql": [run(9, "push", "success", "2026-12-09T11:00:00Z"),
                    run(10, "schedule", "success", "2026-12-08T06:00:00Z")],
     }
