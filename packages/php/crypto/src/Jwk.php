@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto;
 
-use Lunarlight\Crypto\Internal\Json;
+use Lunarlight\Bytes\Json;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
 

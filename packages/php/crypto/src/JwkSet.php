@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use LogicException;
-use Lunarlight\Crypto\Internal\Json;
+use Lunarlight\Bytes\Json;
 use SensitiveParameter;
 use SensitiveParameterValue;
 
