@@ -1,6 +1,6 @@
 //! A file that was not read or not changed, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
+use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED};
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind};
@@ -12,6 +12,8 @@ const LARGER: &str = file::larger(Held::ReadAndWritten);
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
+            // The YAML reader words its own refusals, an edit's among them.
+            Kind::Yaml(kind) => return kind.explain(code).with_detail(&self.to_string()),
             Kind::TooLarge { .. } | Kind::TooManyLines { .. } => (
                 "The file is larger than this application takes.",
                 LARGER,
@@ -52,11 +54,6 @@ impl Explain for Error {
                 UNCHANGED,
                 "Close the quote, or take the setting out, and set the value again.",
             ),
-            Kind::Yaml(_) => (
-                "The YAML cannot be read, or the setting cannot be written in it.",
-                UNREAD,
-                REPAIR,
-            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
@@ -66,6 +63,7 @@ impl Explain for Error {
 mod tests {
     use super::*;
     use crate::{Dotenv, Format, Limits, Regions, path};
+    use lunarlight_problem::file::UNREAD;
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -87,6 +85,7 @@ mod tests {
                 .put("", "x", "# < x")
                 .unwrap_err(),
             path::get(Format::Yaml, "[", &["a"], &Limits::new()).unwrap_err(),
+            path::set(Format::Yaml, "a: {}\n", &["a", "b"], "1", &Limits::new()).unwrap_err(),
             Regions::new("# >", "# <")
                 .unwrap()
                 .put("", "a\nb", "")
@@ -125,10 +124,8 @@ mod tests {
                     "What would go into the region holds a line that starts as one of its marks.",
                     UNCHANGED
                 ),
-                (
-                    "The YAML cannot be read, or the setting cannot be written in it.",
-                    UNREAD
-                ),
+                ("The YAML cannot be read.", UNREAD),
+                ("The setting would be added inside braces.", UNCHANGED),
                 (
                     "A value holds a line end, which the file holds no value across.",
                     UNCHANGED
