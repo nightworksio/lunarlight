@@ -18,7 +18,9 @@ A case's kind is told by its first directory:
   `expect` is `{ "ok": { "value", "usage", "stop", "model" } }`: the JSON
   value the model wrote; the tokens counted, `{ "input", "output" }`, or
   `null` where the provider counted none; the provider's word for why the
-  model stopped, or `null`; and the model the provider says answered, or
+  model stopped, or `null` where it gave none or gave something that is
+  not a word, 1 to 64 ASCII letters, digits, `_`, `-` and `.`; and the
+  model the provider says answered, or
   `null`.
 - `schema/…`: `input` holds `schema` and may hold `name`. `expect` is `{
   "ok": true }` where the schema is taken.
