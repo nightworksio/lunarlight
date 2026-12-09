@@ -21,7 +21,32 @@ final class VectorsTest extends VectorsTestCase
     {
         return match ($this->kind()) {
             'setting' => ['ok' => ['secret' => Withholder::isSecret($input->text('name'))]],
+            'withheld' => ['ok' => array_map(self::withheld(...), $input->texts('lines'))],
             default => throw new RuntimeException("no kind of case {$this->kind()}"),
         };
+    }
+
+    /**
+     * What this package makes of `line`, in the order the vectors write it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function withheld(string $line): array
+    {
+        $standard = Withholder::standard();
+        $worded = Withholder::marking('(set, not shown)') ?? $standard;
+
+        return [
+            'withheld' => $standard->withheld($line),
+            'text' => $standard->withheldText($line),
+            'query' => $standard->withoutQuery($line),
+            'credentials' => $standard->withoutCredentials($line),
+            'none' => $standard->withheldBy($line, static fn(): bool => false),
+            'all' => $standard->withheldBy($line, static fn(): bool => true),
+            'secret' => Withholder::isSecret($line),
+            'login' => Withholder::login($line),
+            'worded' => $worded->withheldText($line),
+            'marker' => Withholder::marking($line) !== null,
+        ];
     }
 }
