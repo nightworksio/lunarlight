@@ -50,6 +50,10 @@ describe('an error', () => {
             undefined,
         ]);
         expect(asked.message).toBe('the marks could be read as each other or as nothing');
+        const open = refusal(() => {
+            Dotenv.read('# a\nA="open\n').set('B', 'a b');
+        });
+        expect([open.kind, open.at, open.line, open.limit]).toEqual(['unclosed', 4, 2, undefined]);
         expect(asked.name).toBe('ConfigError');
     });
 
@@ -74,6 +78,9 @@ describe('an error', () => {
             refusal(() => dotted('a..b')),
             refusal(() => new Regions('# >', '# <').put('', 'x', '# < x')),
             refusal(() => {
+                Dotenv.read('A="open\n').set('B', 'a b');
+            }),
+            refusal(() => {
                 Ini.read('').set(undefined, 'k', 'a\nb');
             }),
         ].map((error) => error.message);
@@ -81,6 +88,7 @@ describe('an error', () => {
             'the format cannot write the key or the section',
             'the format cannot name the path',
             "the region's body holds a line that starts as a mark",
+            'line 1: a quote nothing closes would take the value written',
             'what is written into one line holds a line end',
         ]);
     });

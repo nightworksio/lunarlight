@@ -1,7 +1,9 @@
 // An environment file, read and written as Docker Compose reads it, without disturbing it, as the
 // Rust crate's `Dotenv` does.
 
-import { ConfigError } from './error.ts';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+
+import { ConfigError, placed } from './error.ts';
 import type { Limits } from './limits.ts';
 import { type Line, lineEnd, linesOf, removedFrom } from './lines.ts';
 import { closed, unquoted, written } from './quoted.ts';
@@ -87,8 +89,9 @@ export class Dotenv {
      * straight after it; where it is set more than once, the last. A new key is added at the end,
      * with the file's line end.
      *
-     * @throws {ConfigError} `key` for a key Compose would not read, and the bounds of the limits it
-     * was read within over the file it would make
+     * @throws {ConfigError} `key` for a key Compose would not read, `unclosed` where a setting before
+     * it opens a quote nothing closes, which the value written would close, and the bounds of the
+     * limits it was read within over the file it would make
      */
     set(key: string, value: string): void {
         if (!isKey(key)) {
@@ -104,7 +107,24 @@ export class Dotenv {
         } else {
             changed = text.slice(0, entry.raw) + written(value) + text.slice(entry.rawEnd);
         }
-        this.#become(new Dotenv(changed, this.#limits));
+        const read = new Dotenv(changed, this.#limits);
+        // A quote an earlier setting leaves open, which Compose refuses, would close at a quote the
+        // value is written in: that setting would read otherwise, and so would every one after it.
+        if (read.#others(key) !== this.#others(key)) {
+            const open = this.#entries.find((held) => /^["']/u.test(held.value.text));
+            const at = utf8(text.slice(0, open?.start ?? 0)).length;
+            throw new ConfigError('unclosed', placed(utf8(text), at));
+        }
+        this.#become(read);
+    }
+
+    /** Every setting but those of `key`, in order, as one text to compare. */
+    #others(key: string): string {
+        return JSON.stringify(
+            this.#entries
+                .filter((entry) => entry.key !== key)
+                .map((entry) => [entry.key, entry.value.text, entry.value.refers]),
+        );
     }
 
     /** Takes out the lines that set `key` last, and keeps the lines around them. Says whether there were any. */

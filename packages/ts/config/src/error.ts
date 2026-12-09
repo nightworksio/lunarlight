@@ -5,11 +5,19 @@ import type { YamlError } from '@nightworksio/lunarlight-yaml';
 /**
  * Why a file is not read or not changed, by the name it has in every language: `too_large` and
  * `too_many_lines` for a file past its limits, `line_break`, `key`, `path`, `marks` and `body` for
- * what was asked, and `yaml` for a YAML file the yaml package refuses, whose own kind the error
- * carries.
+ * what was asked, `unclosed` for a `.env` value a quote left open would take, and `yaml` for a YAML
+ * file the yaml package refuses, whose own kind the error carries.
  */
 export type Reason =
-    'too_large' | 'too_many_lines' | 'line_break' | 'key' | 'path' | 'marks' | 'body' | 'yaml';
+    | 'too_large'
+    | 'too_many_lines'
+    | 'line_break'
+    | 'key'
+    | 'path'
+    | 'marks'
+    | 'body'
+    | 'unclosed'
+    | 'yaml';
 
 /** What each reason means, with the limit it went past where it has one. */
 const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
@@ -20,6 +28,7 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     path: () => 'the format cannot name the path',
     marks: () => 'the marks could be read as each other or as nothing',
     body: () => "the region's body holds a line that starts as a mark",
+    unclosed: () => 'a quote nothing closes would take the value written',
     yaml: () => 'the YAML is refused',
 };
 
@@ -72,17 +81,17 @@ export class ConfigError extends Error {
 export interface Place {
     readonly at: number;
     readonly line: number;
-    readonly limit: number;
+    readonly limit?: number;
 }
 
 /**
  * @internal The place of byte `at` of `text`'s UTF-8: its line is one more than the `\n`s before
  * it.
  */
-export function placed(text: Uint8Array, at: number, limit: number): Place {
+export function placed(text: Uint8Array, at: number, limit?: number): Place {
     let line = 1;
     for (const byte of text.subarray(0, at)) {
         line += byte === 0x0a ? 1 : 0;
     }
-    return { at, line, limit };
+    return limit === undefined ? { at, line } : { at, line, limit };
 }
