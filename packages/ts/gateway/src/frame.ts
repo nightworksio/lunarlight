@@ -5,6 +5,7 @@ import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Document,
     JsonError,
+    Limits as JsonLimits,
     type Node,
     parse as parseJson,
 } from '@nightworksio/lunarlight-json';
@@ -21,12 +22,12 @@ export type { Node } from '@nightworksio/lunarlight-json';
  * a megabyte only for the largest; Slack's envelopes are smaller still. 128 is the depth most JSON
  * readers stop at, so whatever reads a dispatch's data next reads it too. A caller that holds a
  * connection to a larger guild raises it.
+ *
+ * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
 export class Limits {
-    /** The most bytes of a frame, in UTF-8. */
-    readonly bytes: number;
-    /** The most arrays and objects inside each other. */
-    readonly depth: number;
+    readonly #bytes: number;
+    readonly #depth: number;
 
     /** At most `bytes` bytes, at most `depth` deep: a `RangeError` where either is no count. */
     constructor(bytes: number = 4 * 1024 * 1024, depth = 128) {
@@ -35,8 +36,34 @@ export class Limits {
                 throw new RangeError(`a limit is a count, not ${bound}`);
             }
         }
-        this.bytes = bytes;
-        this.depth = depth;
+        this.#bytes = bytes;
+        this.#depth = depth;
+    }
+
+    /**
+     * The same limits, reading at most `bytes` bytes of a frame, in UTF-8: a `RangeError` where it
+     * is no count.
+     */
+    bytes(bytes: number): Limits {
+        return new Limits(bytes, this.#depth);
+    }
+
+    /**
+     * The same limits, reading at most `depth` arrays and objects inside each other: a `RangeError`
+     * where it is no count.
+     */
+    depth(depth: number): Limits {
+        return new Limits(this.#bytes, depth);
+    }
+
+    /** The most bytes of a frame read, in UTF-8. */
+    mostBytes(): number {
+        return this.#bytes;
+    }
+
+    /** The most arrays and objects inside each other read. */
+    mostDepth(): number {
+        return this.#depth;
     }
 }
 
@@ -46,7 +73,7 @@ export class Limits {
  */
 export function parse(text: string, bytes: number, depth: number): Document {
     try {
-        return parseJson(text, { bytes, depth });
+        return parseJson(text, new JsonLimits().bytes(bytes).depth(depth));
     } catch (error) {
         // Nothing else is thrown: the depth is bounded before it could reach the stack's.
         const { kind, at } = error as JsonError;
@@ -63,7 +90,7 @@ export function parse(text: string, bytes: number, depth: number): Document {
  * has one means two things, and is refused.
  */
 export function read(text: string, limits: Limits): Node {
-    const document = parse(text, limits.bytes, limits.depth);
+    const document = parse(text, limits.mostBytes(), limits.mostDepth());
     const [repeated] = document.duplicates;
     if (repeated !== undefined) {
         throw new GatewayError('repeated', { offset: repeated[1][0] });

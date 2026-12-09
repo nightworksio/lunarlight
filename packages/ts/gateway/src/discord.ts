@@ -665,7 +665,7 @@ export class Session {
             throw new GatewayError('reserved');
         }
         try {
-            parse(data, MOST_PAYLOAD_BYTES, this.#settings.limits.depth);
+            parse(data, MOST_PAYLOAD_BYTES, this.#settings.limits.mostDepth());
         } catch (error) {
             // What is not read is refused at the byte it is wrong at.
             const { kind, offset = 0 } = error as GatewayError;

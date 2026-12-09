@@ -475,7 +475,7 @@ export class Session {
         let carried = '';
         if (payload !== undefined) {
             try {
-                parse(payload, MOST_ANSWER_BYTES, this.#settings.limits.depth);
+                parse(payload, MOST_ANSWER_BYTES, this.#settings.limits.mostDepth());
             } catch (error) {
                 // What is not read is refused at the byte it is wrong at.
                 const { offset = 0 } = error as GatewayError;
@@ -636,7 +636,7 @@ export class Session {
         }
         let root: Node;
         try {
-            root = read(body, new Limits(MOST_ANSWER_BYTES, 16));
+            root = read(body, new Limits().bytes(MOST_ANSWER_BYTES).depth(16));
         } catch {
             return { again: undefined };
         }

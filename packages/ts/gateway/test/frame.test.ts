@@ -27,14 +27,19 @@ describe('a frame', () => {
         expect(refused(() => readAll('{"op": 1, "op": 2}'))).toEqual(['repeated', 10]);
         expect(refused(() => readAll('{"d": {"a": 1, "a": 1}, "d": 2}'))).toEqual(['repeated', 15]);
         expect(refused(() => readAll('{"é": 1, "é": 2}'))).toEqual(['repeated', 10]);
-        expect(refused(() => readAll('{"op": 10}', new Limits(8, 1)))).toEqual(['too_large', 8]);
-        expect(refused(() => readAll('{"d":{}}', new Limits(8, 1)))).toEqual(['too_deep', 5]);
-        expect(refused(() => readAll('{}', new Limits(8, 0)))).toEqual(['too_deep', 0]);
-        expect(readAll('{"op": 1}', new Limits(9, 1)).span).toEqual([0, 9]);
-        expect(new Limits().bytes).toBe(4 * 1024 * 1024);
-        expect(new Limits().depth).toBe(128);
-        expect(() => new Limits(-1)).toThrow('a limit is a count, not -1');
-        expect(() => new Limits(1, 0.5)).toThrow(RangeError);
+        const small = new Limits().bytes(8);
+        expect(refused(() => readAll('{"op": 10}', small.depth(1)))).toEqual(['too_large', 8]);
+        expect(refused(() => readAll('{"d":{}}', small.depth(1)))).toEqual(['too_deep', 5]);
+        expect(refused(() => readAll('{}', small.depth(0)))).toEqual(['too_deep', 0]);
+        expect(readAll('{"op": 1}', small.bytes(9).depth(1)).span).toEqual([0, 9]);
+        expect([new Limits().mostBytes(), new Limits().mostDepth()]).toEqual([
+            4 * 1024 * 1024,
+            128,
+        ]);
+        expect([small.mostBytes(), small.mostDepth()]).toEqual([8, 128]);
+        expect([small.depth(1).mostBytes(), small.depth(1).mostDepth()]).toEqual([8, 1]);
+        expect(() => new Limits().bytes(-1)).toThrow('a limit is a count, not -1');
+        expect(() => new Limits().depth(0.5)).toThrow('a limit is a count, not 0.5');
     });
 
     test('is JSON as RFC 8259 writes it, refused where it is wrong', () => {

@@ -261,7 +261,10 @@ describe('a Discord session', () => {
         expect(kindOf(() => session.send(at(20), 3, `"${'x'.repeat(5000)}"`))).toBe('oversized');
         expect(kindOf(() => session.send(at(20), 3, `"${'x'.repeat(4090)}"`))).toBe('oversized');
         expect(kindOf(() => session.send(at(20), 3, '[[[]]]'))).toBe('none');
-        const shallow = held(always(0), new discord.Settings().limits(new Limits(1000, 2)));
+        const shallow = held(
+            always(0),
+            new discord.Settings().limits(new Limits().bytes(1000).depth(2)),
+        );
         expect(kindOf(() => shallow.send(at(20), 3, '[[[]]]'))).toBe('bad_payload');
         let sent = 0;
         let refusal: GatewayError | undefined;
@@ -544,7 +547,7 @@ describe('a Slack session', () => {
         expect(kindOf(() => session.acknowledge('e', `"${'x'.repeat(70_000)}"`))).toBe(
             'bad_payload',
         );
-        const shallow = opened(new slack.Settings().limits(new Limits(100, 1)));
+        const shallow = opened(new slack.Settings().limits(new Limits().bytes(100).depth(1)));
         expect(kindOf(() => shallow.acknowledge('e', '[[]]'))).toBe('bad_payload');
         const [sent] = session.acknowledge('e', ' {"text":"hi"} ');
         expect(sent?.act === 'send' && sent.frame.expose()).toBe(

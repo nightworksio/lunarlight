@@ -98,7 +98,7 @@ function common(settings: Fields): { readonly backoff: Backoff; readonly limits:
     let limits = new Limits();
     if (bounds !== undefined) {
         const { bytes, depth } = fields(bounds, ['bytes', 'depth']);
-        limits = new Limits(number(bytes), number(depth));
+        limits = new Limits().bytes(number(bytes)).depth(number(depth));
     }
     return { backoff, limits };
 }
