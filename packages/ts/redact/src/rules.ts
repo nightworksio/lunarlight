@@ -21,7 +21,7 @@ import { RuleError } from './error.ts';
 import { Exact } from './exact.ts';
 import { type Below, fieldsIn, partOf } from './fields.ts';
 import { Filter } from './filter.ts';
-import { type Entry, position } from './keys.ts';
+import { type Entry, isSetting, position } from './keys.ts';
 import { type Report, count } from './report.ts';
 import { type Range, back, run } from './scan.ts';
 import type { Compiled } from './shape.ts';
@@ -183,6 +183,11 @@ export class Rules {
     key(key: string): string | undefined {
         const found = position(this.#keys, key);
         return found < 0 ? undefined : this.#names[this.#firstKey + found];
+    }
+
+    /** Whether `key` is one of the settings' keys, whose value goes whatever it says. */
+    setting(key: string): boolean {
+        return isSetting(this.#keys, key);
     }
 
     /** Changes what is `carried` for `text`, which is of a line too long to be read. */

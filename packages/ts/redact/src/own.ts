@@ -82,12 +82,16 @@ export class Own implements Engine {
         const redacted = new Map<string, unknown>();
         for (const [name, value] of fields) {
             const shown = this.#texted(name, report, reading);
-            const rule = this.#rules.key(name) ?? this.#rules.key(shown);
+            const matched = this.#rules.key(name) === undefined ? shown : name;
+            const rule = this.#rules.key(matched);
             let left: unknown = marker;
+            // A setting's value goes whatever it says, as the withholder takes it; a key of
+            // another set keeps a count or a result.
             const otherwise =
-                typeof value === 'number'
+                !this.#rules.setting(matched) &&
+                (typeof value === 'number'
                     ? isCount(name, value)
-                    : meansOtherwise(name, written(value));
+                    : meansOtherwise(name, written(value)));
             if (rule === undefined || otherwise) {
                 left = this.#read(value, depth, report, another(reading));
             } else if (value !== marker) {

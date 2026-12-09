@@ -67,7 +67,7 @@ test('settings are read by the words in their names', () => {
         ['SID', 'sid'],
         ['app.kind', undefined],
         ['INSIDE', undefined],
-        ['PHPSESSID', undefined],
+        ['PHPSESSID', 'phpsessid'],
     ] as const) {
         expect(entry({ sets: ['settings'] }, key), key).toBe(written);
     }
@@ -95,6 +95,11 @@ test("settings are the withholder's settings", () => {
         'PRIVATE_KEY_PATH',
         'émile_token',
         'ésid',
+        'TO_KEN',
+        'P-ASS',
+        'SE CRET',
+        'S_ID',
+        'MYAPP_PASS',
     ]) {
         expect(entry({ sets: ['settings'] }, key) !== undefined, key).toBe(isSecret(key));
     }

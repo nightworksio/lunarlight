@@ -20,7 +20,7 @@ import { lossy } from '@nightworksio/lunarlight-bytes';
 
 import { anyOf, has, members, noneOf } from './bytes.ts';
 import { Flags } from './flags.ts';
-import { type Entry, isAccount, meansOtherwise } from './keys.ts';
+import { type Entry, isAccount, isSetting, meansOtherwise } from './keys.ts';
 import { Pattern } from './pattern.ts';
 import { LOOK, type Range, back, balanced, quoted, run, window } from './scan.ts';
 import { Tags } from './tags.ts';
@@ -204,7 +204,7 @@ function separated(
     if (unset || (mayBeSentence && isSentence(name, look))) {
         return undefined;
     }
-    return valued(line, from, written, { key, name });
+    return valued(line, from, written, { key, name, setting: isSetting(keys, name) });
 }
 
 /** The value of `key`, called `name`, from `from` on, unless it means something else. */
@@ -212,13 +212,19 @@ function valued(
     line: Uint8Array,
     from: number,
     written: Written,
-    { key, name }: { readonly key: number; readonly name: string },
+    {
+        key,
+        name,
+        setting,
+    }: { readonly key: number; readonly name: string; readonly setting: boolean },
 ): Found | undefined {
     const value =
         (isAuthorization(name) ? authorization(line, from, written) : undefined) ??
         valueAt(line, from, written);
-    // Asked of a short value only, because what stays is read again by what starts within it.
-    return value && !(isShort(value) && meansOtherwise(name, lossy(line.subarray(...value))))
+    // Asked of a short value only, because what stays is read again by what starts within it. A
+    // setting's value goes whatever it says, as the withholder takes it.
+    return value &&
+        !(!setting && isShort(value) && meansOtherwise(name, lossy(line.subarray(...value))))
         ? { key, value }
         : undefined;
 }

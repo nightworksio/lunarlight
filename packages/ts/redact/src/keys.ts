@@ -165,7 +165,11 @@ export interface Keys {
 export type KeySet = 'credentials' | 'private_content' | 'settings';
 
 /** How an entry is compared with a key. */
-type How = 'named' | 'holding' | 'ending' | 'last word' | 'word';
+/**
+ * How an entry is compared with a key. A `setting` is a word of the settings anywhere in a key and
+ * a `setting word` one as a word of its own, and what is under either goes whatever it says.
+ */
+type How = 'named' | 'holding' | 'ending' | 'last word' | 'setting' | 'setting word';
 
 /** An entry: as it is compared, and as it was written, which is what a report calls it. */
 export interface Entry {
@@ -188,8 +192,8 @@ const SETS: Readonly<Record<KeySet, readonly Entry[]>> = {
     ],
     private_content: entries('named', PRIVATE_CONTENT),
     settings: [
-        ...entries('holding', [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].map(lower)),
-        ...entries('word', WHOLE_WORDS.map(lower)),
+        ...entries('setting', [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].map(lower)),
+        ...entries('setting word', WHOLE_WORDS.map(lower)),
     ],
 };
 
@@ -205,22 +209,39 @@ export function listed({ sets = [], named, holding, ending }: Keys): Entry[] {
 /** Which of `keys` is `key`, the first where it is several, or -1. */
 export function position(keys: readonly Entry[], key: string): number {
     const compared = plain(key);
-    return keys.findIndex(({ how, plain }) => {
-        switch (how) {
-            case 'named':
-                return compared === plain;
-            case 'holding':
-                return compared.includes(plain);
-            case 'ending':
-                return compared.endsWith(plain);
-            case 'last word':
-                return compared.endsWith(plain) && (hasLastWord(key, plain) || isAccount(key));
-            case 'word':
-                return lower(key)
-                    .split(/[^a-z0-9]/)
-                    .includes(plain);
-        }
-    });
+    return keys.findIndex((entry) => holds(entry, key, compared));
+}
+
+/**
+ * Whether one of the settings among `keys` holds `key`, whichever entry is first: its value then
+ * goes whatever it says, as the withholder takes it.
+ */
+export function isSetting(keys: readonly Entry[], key: string): boolean {
+    const compared = plain(key);
+    return keys.some(
+        (entry) =>
+            (entry.how === 'setting' || entry.how === 'setting word') &&
+            holds(entry, key, compared),
+    );
+}
+
+/** Whether `entry` holds `key`, which is `compared` as a key is compared. */
+function holds({ how, plain }: Entry, key: string, compared: string): boolean {
+    switch (how) {
+        case 'named':
+            return compared === plain;
+        case 'holding':
+        case 'setting':
+            return compared.includes(plain);
+        case 'ending':
+            return compared.endsWith(plain);
+        case 'last word':
+            return compared.endsWith(plain) && (hasLastWord(key, plain) || isAccount(key));
+        case 'setting word':
+            return lower(key)
+                .split(/[^a-z0-9]/)
+                .includes(plain);
+    }
 }
 
 /**
