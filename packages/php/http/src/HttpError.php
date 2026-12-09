@@ -46,13 +46,7 @@ final class HttpError extends RuntimeException
     ) {
         $withholder = Withholder::standard();
         $held = \is_string($url) ? SecretText::of($url) : $url;
-        $shown = implode('', array_map(
-            static fn(
-                #[SensitiveParameter]
-                string|Secret $segment,
-            ): string => \is_string($segment) ? $segment : Secret::REDACTED,
-            $held->segments(),
-        ));
+        $shown = $held->redacted();
         $this->kind = $unanswered->value;
         $this->url = $withholder->withoutCredentials($shown);
         $this->reason = $withholder->withheldText(self::withoutSecrets($held, $reason));
