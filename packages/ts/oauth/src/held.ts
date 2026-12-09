@@ -15,8 +15,8 @@ export const MARGIN = 300;
  */
 export const LONGEST = 3600;
 
-/** The last millisecond a moment may be: the end of the year 9999. */
-const LAST = 253_402_207_199_999;
+/** The last millisecond Rust's timestamps hold, late in the year 9999: a token is held up to it. */
+const LAST = 253_402_207_200_999;
 
 /**
  * The access token the last request gave, and the instant it is let go at.
