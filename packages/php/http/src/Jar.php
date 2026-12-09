@@ -104,9 +104,10 @@ final class Jar
     public function publicSuffixes(#[SensitiveParameter] array $suffixes): self
     {
         $this->suffixes = new SensitiveParameterValue(Lists::map(
-            static fn(#[SensitiveParameter] string $suffix): string => strtolower(
-                str_starts_with($suffix, '.') ? substr($suffix, 1) : $suffix,
-            ),
+            static fn(
+                #[SensitiveParameter]
+                string $suffix,
+            ): string => strtolower(str_starts_with($suffix, '.') ? substr($suffix, 1) : $suffix),
             $suffixes,
         ));
 
@@ -154,10 +155,10 @@ final class Jar
         $value = $cookie->value()->expose();
         $path = $cookie->pathNamed() ?? self::defaultPath($place['path']);
         $written = $cookie->domainNamed() ?? '';
-        $controlled = static fn(#[SensitiveParameter] string $part): bool => Pcre::at(
-            '/[\x00-\x08\x0A-\x1F\x7F]/',
-            $part,
-        ) !== null;
+        $controlled = static fn(
+            #[SensitiveParameter]
+            string $part,
+        ): bool => Pcre::at('/[\x00-\x08\x0A-\x1F\x7F]/', $part) !== null;
         if (Lists::any([$name, $value, $path, $written], $controlled)) {
             throw new JarError(JarKind::Character);
         }
