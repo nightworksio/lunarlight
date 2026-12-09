@@ -21,7 +21,7 @@ mod runner {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::Headers;
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::vectors::answer_every;
+    use lunarlight_testkit::vectors::{answer_every, described};
     use lunarlight_testkit::{FakeClock, FakeSeen, answered};
     use lunarlight_webhook::{
         Encoding, Hash, Key, Keys, Refused, Scheme, Seen, Sent, Verified, openid, vendors, verify,
@@ -139,16 +139,7 @@ mod runner {
         if let Some(given) = input.get("id_token") {
             return once(input, id_token(given, now)?, now);
         }
-        let decoded: Vec<u8>;
-        let body = if let Some(body) = text("body") {
-            body.as_bytes()
-        } else {
-            use base64::Engine as _;
-            decoded = base64::engine::general_purpose::STANDARD
-                .decode(text("body_base64").unwrap())
-                .unwrap();
-            &decoded
-        };
+        let body = &described::bytes(input, "body").unwrap();
         let keys: Keys = list(&input["keys"])
             .map(|key| {
                 let secret = Key::new(Secret::new(key["secret"].as_str().unwrap()));
@@ -297,17 +288,6 @@ mod runner {
                 .collect()
         }
 
-        fn body(input: &Value) -> Vec<u8> {
-            input["body"].as_str().map_or_else(
-                || {
-                    STANDARD
-                        .decode(input["body_base64"].as_str().unwrap())
-                        .unwrap()
-                },
-                |body| body.as_bytes().to_vec(),
-            )
-        }
-
         /// The keys of a vector's input.
         fn keys(input: &Value) -> Vec<Key> {
             list(&input["keys"])
@@ -327,7 +307,7 @@ mod runner {
             let scheme = scheme(input);
             let carried = headers(input);
             let now: Timestamp = input["now"].as_str().unwrap().parse().unwrap();
-            let body = body(input);
+            let body = described::bytes(input, "body").unwrap();
             let id = carried
                 .iter()
                 .find(|(name, _)| name.eq_ignore_ascii_case("webhook-id"))
