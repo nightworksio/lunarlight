@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Yaml\Internal;
 
+use Lunarlight\Yaml\Style;
 use SensitiveParameter;
 
 /**
@@ -86,7 +87,13 @@ final class Styles
                 default => $trailing,
             };
 
-            return new Token(TokenKind::Scalar, $start, $cursor->mark(), $contents, style: Style::Block);
+            return new Token(
+                TokenKind::Scalar,
+                $start,
+                $cursor->mark(),
+                $contents,
+                style: $literal ? Style::Literal : Style::Folded,
+            );
         }
         if ($cursor->col < $indent && $cursor->col > $blockIndent) {
             throw new ScanError($cursor->mark(), 'wrongly indented line in block scalar');
@@ -130,7 +137,13 @@ final class Styles
             $text .= $trailing;
         }
 
-        return new Token(TokenKind::Scalar, $start, $cursor->mark(), $text, style: Style::Block);
+        return new Token(
+            TokenKind::Scalar,
+            $start,
+            $cursor->mark(),
+            $text,
+            style: $literal ? Style::Literal : Style::Folded,
+        );
     }
 
     /** Skips a block scalar's indentation and its empty lines, each kept in `trailing`. */
@@ -258,7 +271,7 @@ final class Styles
             $start,
             $cursor->mark(),
             $text,
-            style: Style::Quoted,
+            style: $single ? Style::Single : Style::Double,
         );
     }
 

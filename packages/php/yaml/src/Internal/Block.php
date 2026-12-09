@@ -51,7 +51,7 @@ final class Block
         if ($holder === null || !Spell::stands(str_replace("\n", '', $value))) {
             return null;
         }
-        [$indent, $header] = self::header($text, Walker::own($text, $target->start));
+        [$indent, $header] = self::header($text, Reading::own($text, $target->start));
         $line = $header + strcspn($text, "\n\r", $header);
         // A block of no lines says nothing of where its lines start.
         $column = $indent === null ? self::detected($text, $line, $holder) ?? $holder + self::STEP : $holder + $indent;

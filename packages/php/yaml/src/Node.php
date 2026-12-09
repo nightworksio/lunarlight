@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Yaml;
 
 use Lunarlight\Yaml\Internal\Member;
+use Lunarlight\Yaml\Internal\Reading;
 use Lunarlight\Yaml\Internal\Stored;
 use SensitiveParameter;
 use SensitiveParameterValue;
@@ -35,6 +36,9 @@ final readonly class Node
      */
     public ?string $tag;
 
+    /** How a text value is written: plainly, in quotes or as a block. Null for any other value. */
+    public ?Style $style;
+
     private SensitiveParameterValue $stored;
 
     /** @internal */
@@ -43,6 +47,7 @@ final readonly class Node
         $this->kind = $stored->kind;
         $this->at = $stored->at;
         $this->tag = $stored->tag;
+        $this->style = $stored->style;
         $this->stored = new SensitiveParameterValue($stored);
     }
 
@@ -69,6 +74,33 @@ final readonly class Node
 
         /** @var list<Member> $value */
         return new Mapping($value);
+    }
+
+    /**
+     * Where the value's own text starts in `text`, the text the document was read from: at its
+     * quote or its block mark, past its anchor, its tag and the white space and comments that may
+     * stand between them and it. A text value written as nothing after its properties, as
+     * `a: !secret` is with tags taken, is where a new one would be written, after them. Any other
+     * value is at {@see self::$at}.
+     *
+     * The document keeps no text, so a reader that shows where a value is written, past what only
+     * labels it, hands the text back.
+     */
+    public function textAt(#[SensitiveParameter] string $text): int
+    {
+        /** @var Stored $stored */
+        $stored = $this->stored->getValue();
+        if ($stored->style === null) {
+            return $stored->at;
+        }
+        if ($stored->style === Style::Plain && $stored->value === '') {
+            // Only its own properties: what follows a value written as nothing may be the next key's.
+            $count = ($stored->tag === null ? 0 : 1) + ($stored->anchored ? 1 : 0);
+
+            return Reading::properties($text, $stored->at, $count)[1];
+        }
+
+        return Reading::own($text, $stored->at);
     }
 
     /** Whether the value is a null. */

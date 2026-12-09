@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Yaml\Internal;
 
+use Lunarlight\Yaml\Style;
 use SensitiveParameter;
 
 /**
@@ -29,5 +30,9 @@ final class Stored
         /** The tag a scalar is written with, as written, where tags are taken. */
         #[SensitiveParameter]
         public ?string $tag = null,
+        /** How a text is written. */
+        public ?Style $style = null,
+        /** Whether a text has an anchor. */
+        public bool $anchored = false,
     ) {}
 }

@@ -7,6 +7,7 @@ namespace Lunarlight\Yaml\Internal;
 use Lunarlight\Yaml\Document;
 use Lunarlight\Yaml\Options;
 use Lunarlight\Yaml\Reason;
+use Lunarlight\Yaml\Style;
 use Lunarlight\Yaml\YamlError;
 use SensitiveParameter;
 
@@ -221,7 +222,9 @@ final class Reading
             if ($held instanceof Reason) {
                 return $held;
             }
-            $this->document->anchors[$event->anchor] = new Anchored($this->document->node($at, ...$held), $spread);
+            $node = $this->document->node($at, ...$held);
+            self::written($node, $event);
+            $this->document->anchors[$event->anchor] = new Anchored($node, $spread);
         }
         $last->key = $text;
         $last->keyAt = $at;
@@ -245,6 +248,7 @@ final class Reading
         }
         $document = $this->document;
         $node = $document->node($at, ...$held);
+        self::written($node, $event);
         // Its tag is as it is written, which white space and comments alone stand between and the
         // other properties.
         $node->tag = $event->tagged ? self::writtenTag($this->text, $at) : null;
@@ -256,6 +260,15 @@ final class Reading
         return null;
     }
 
+    /** A text `node` is says how `event` writes it, and whether it has an anchor. */
+    private static function written(Stored $node, Event $event): void
+    {
+        if ($node->kind === 'string') {
+            $node->style = $event->style;
+            $node->anchored = $event->anchor !== 0;
+        }
+    }
+
     /**
      * The tag written among the properties that start at byte `at` of `text`: an anchor and a tag,
      * in either order, before the scalar, white space and comments between them. A tag is `!` and
@@ -264,26 +277,63 @@ final class Reading
      */
     public static function writtenTag(#[SensitiveParameter] string $text, int $at): ?string
     {
-        for (;;) {
-            if (substr($text, $at, 2) === '!<') {
-                $close = strpos($text, '>', $at);
-                $end = $close === false ? \strlen($text) : $close + 1;
+        return self::properties($text, $at, PHP_INT_MAX)[0];
+    }
+
+    /**
+     * The properties that start at byte `at` of `text`, an anchor and a tag in either order, white
+     * space and comments between them, up to `most` of them: the tag among them as it is written,
+     * and where the last of them ends, which is `at` where there are none.
+     *
+     * @return array{?string, int}
+     */
+    public static function properties(#[SensitiveParameter] string $text, int $at, int $most): array
+    {
+        $tag = null;
+        $end = $at;
+        $start = $at;
+        for ($count = 0; $count < $most; $count++) {
+            if (substr($text, $start, 2) === '!<') {
+                $close = strpos($text, '>', $start);
+                $past = $close === false ? \strlen($text) : $close + 1;
             } else {
-                $end = $at + strcspn($text, " \t\n\r,[]{}", $at);
+                $past = $start + strcspn($text, " \t\n\r,[]{}", $start);
             }
-            $property = substr($text, $at, $end - $at);
+            $property = substr($text, $start, $past - $start);
             if (str_starts_with($property, '!')) {
-                return $property;
+                $tag = $property;
+            } elseif (!str_starts_with($property, '&')) {
+                return [$tag, $end];
             }
-            if (!str_starts_with($property, '&')) {
-                return null;
-            }
-            $at = $end + strspn($text, " \t\n\r", $end);
-            while (($text[$at] ?? '') === '#') {
-                $at += strcspn($text, "\n\r", $at);
-                $at += strspn($text, " \t\n\r", $at);
-            }
+            $end = $past;
+            $start = self::blanks($text, $past);
         }
+
+        return [$tag, $end];
+    }
+
+    /**
+     * Where the scalar whose properties start at byte `at` starts itself: past them, and the white
+     * space and the comments that may stand between them and it. A scalar with no properties
+     * starts at `at`.
+     */
+    public static function own(#[SensitiveParameter] string $text, int $at): int
+    {
+        $end = self::properties($text, $at, PHP_INT_MAX)[1];
+
+        return $end === $at ? $at : self::blanks($text, $end);
+    }
+
+    /** Byte `at` of `text` moved past white space, line ends and comments. */
+    private static function blanks(#[SensitiveParameter] string $text, int $at): int
+    {
+        $at += strspn($text, " \t\n\r", $at);
+        while (($text[$at] ?? '') === '#') {
+            $at += strcspn($text, "\n\r", $at);
+            $at += strspn($text, " \t\n\r", $at);
+        }
+
+        return $at;
     }
 
     /** A sequence or a mapping starts. */

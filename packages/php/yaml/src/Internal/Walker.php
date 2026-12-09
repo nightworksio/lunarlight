@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Yaml\Internal;
 
 use Lunarlight\Yaml\Reason;
+use Lunarlight\Yaml\Style;
 use Lunarlight\Yaml\YamlError;
 use SensitiveParameter;
 
@@ -123,18 +124,13 @@ final class Walker
         if ($event->anchor !== 0) {
             throw new YamlError(Reason::Shared, $this->text, $start);
         }
-        $own = self::own($this->text, $start);
-        $style = match ($event->style) {
-            Style::Plain => 'plain',
-            Style::Quoted => ($this->text[$own] ?? '') === '"' ? 'double' : 'single',
-            Style::Block => ($this->text[$own] ?? '') === '>' ? 'folded' : 'literal',
-        };
-        if ($event->style === Style::Quoted) {
+        $own = Reading::own($this->text, $start);
+        if ($event->style === Style::Single || $event->style === Style::Double) {
             // The parser's quoted scalar goes on over the comment after its closing quote, which is
             // no part of it.
             $end = self::closing($this->text, $own);
         }
-        if ($event->style === Style::Block) {
+        if ($event->style === Style::Literal || $event->style === Style::Folded) {
             $end = self::trimmed($this->text, $end);
         }
         $last = $this->open[\count($this->open) - 1] ?? null;
@@ -145,23 +141,7 @@ final class Walker
             default => self::dash($this->text, $start),
         };
 
-        return Found::scalar($start, $end, $style, $event->text, $flow, $member, $event->tagged, $holder);
-    }
-
-    /**
-     * Where the scalar whose properties start at byte `start` starts itself: past its tag, and the
-     * white space and the comments that may stand between a tag and its scalar.
-     */
-    public static function own(#[SensitiveParameter] string $text, int $start): int
-    {
-        $at = $start + \strlen(Reading::writtenTag($text, $start) ?? '');
-        while (true) {
-            $at += strspn($text, " \t\r\n", $at);
-            if (($text[$at] ?? '') !== '#') {
-                return $at;
-            }
-            $at += strcspn($text, "\r\n", $at);
-        }
+        return Found::scalar($start, $end, $event->style->value, $event->text, $flow, $member, $event->tagged, $holder);
     }
 
     /** The mapping `frame` has the key `name`, which starts at `start`. */

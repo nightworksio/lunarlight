@@ -23,8 +23,8 @@ use stdClass;
 /**
  * Each vector of `vectors/yaml/`, answered as the Rust crate's `tests/vectors.rs` describes them:
  * the first directory of its case says whether its text is read as one document, `read/`, or as a
- * stream, `stream/` and `suite/`, `where/` says where the text is refused, and `edit/set/` and
- * `edit/put/` write a value at a path. Each float it
+ * stream, `stream/` and `suite/`, `where/` says where the text is refused, `node/` where the value
+ * at a path is written and how, and `edit/set/` and `edit/put/` write a value at a path. Each float it
  * expects is written as this runner writes the double it reads as, so that two spellings of one
  * double are one answer.
  */
@@ -77,6 +77,7 @@ final class VectorsTest extends VectorsTestCase
                     Yaml::readAll($text, $options),
                 ),
                 'where' => self::where($text, $options),
+                'node' => self::node(Yaml::read($text, $options)->root(), $input->texts('path'), $text),
                 'edit' => $this->edited($input, $text, $options),
                 default => throw new RuntimeException("no kind of case {$this->kind}"),
             }];
@@ -105,6 +106,29 @@ final class VectorsTest extends VectorsTestCase
             'set' => Edit::set($text, $path, $value, $options),
             default => throw new RuntimeException("edit/{$this->how} is no kind of edit this runner knows"),
         };
+    }
+
+    /**
+     * Where the value at `path` from `root` is written, and how.
+     *
+     * @param list<string> $path
+     *
+     * @return array<string, mixed>
+     */
+    private static function node(Node $root, array $path, string $text): array
+    {
+        $node = $root;
+        foreach ($path as $step) {
+            $node = $node->get($step) ?? (ctype_digit($step) ? $node->item((int) $step) : null)
+                ?? throw new RuntimeException("{$step} names no value");
+        }
+
+        return [
+            'at' => $node->at,
+            'text_at' => $node->textAt($text),
+            'style' => $node->style?->value,
+            'tag' => $node->tag,
+        ];
     }
 
     /** @return array<string, mixed> */

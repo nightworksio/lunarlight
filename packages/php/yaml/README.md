@@ -28,7 +28,8 @@ try {
 - A `Node` is a value, its `kind` and the byte it starts at. Its `value()`
   is `null`, a bool, an int, a float, a string, a `Sequence` or a
   `Mapping`. An integer is 64 bits, signed, and `1` is an int where `1.0` is
-  a float.
+  a float. Text is written in a `Style`, its `style`, and `textAt($text)`
+  says where its own text starts, past its anchor and its tag.
 - A scalar written without quotes is what the core schema says it is, and
   nothing else: `yes`, `on`, `1_000` and `2001-12-14` are text. One written
   in quotes or as a block is always text, and a key is always text.

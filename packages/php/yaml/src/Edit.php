@@ -200,7 +200,7 @@ final class Edit
         }
         $held = Internal\Scalar::held(
             $target->text,
-            $target->style === 'plain' ? Internal\Style::Plain : Internal\Style::Quoted,
+            Style::from($target->style),
         );
 
         return match (true) {

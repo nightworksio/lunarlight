@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Yaml\Internal;
 
+use Lunarlight\Yaml\Style;
 use SensitiveParameter;
 
 /**
