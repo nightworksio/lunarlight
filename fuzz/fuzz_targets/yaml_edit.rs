@@ -1,0 +1,135 @@
+//! Every edit of `lunarlight_yaml::edit` gives a text that reads again
+//! within the same bounds, holds the value it wrote at the path it was
+//! asked, and leaves every other value of the document as it was: a set
+//! changes one scalar, and a put adds keys besides.
+//!
+//! The path is one the document has, picked by the input, so the edit
+//! reaches as far into a text as the reader does; a put adds keys beside
+//! the scalar it names, where its mapping is a block mapping.
+
+#![no_main]
+
+use libfuzzer_sys::fuzz_target;
+use lunarlight_yaml::edit::{Scalar, put, set};
+use lunarlight_yaml::{Limits, Node, Options, Value, read};
+
+/// Texts that each style writes in its own way, or not at all.
+const TEXTS: [&str; 8] = ["web", "", "true", "a: b", "it's", "x\ny", "- a", "\u{1}é😀"];
+
+/// The most paths walked, so a document whose aliases multiply is not
+/// walked whole.
+const MOST: usize = 2000;
+
+fuzz_target!(|data: &[u8]| {
+    let Some((&[op, which, choice], rest)) = data.split_first_chunk::<3>() else {
+        return;
+    };
+    let Ok(text) = std::str::from_utf8(rest) else {
+        return;
+    };
+    // Small bounds, so the fuzzer reaches them.
+    let options = Options::new().limits(Limits::new(4096, 16)).values(1000);
+    let Ok(document) = read(text, &options) else {
+        return;
+    };
+    let before = leaves(document.root());
+    let Some((path, _)) = before.get(usize::from(which) % before.len().max(1)) else {
+        return;
+    };
+    let said = TEXTS[usize::from(choice) % TEXTS.len()];
+    let value = match choice % 4 {
+        0 => Scalar::Null,
+        1 => Scalar::Bool(choice % 8 == 1),
+        2 => Scalar::Integer(-12),
+        _ => Scalar::Text(said),
+    };
+    let steps: Vec<&str> = path.iter().map(String::as_str).collect();
+    // A key added beside the scalar, in the mapping it is a value of.
+    let mut longer: Vec<&str> = steps
+        .iter()
+        .copied()
+        .take(steps.len().saturating_sub(1))
+        .collect();
+    longer.extend(["new", said]);
+    let adds = op % 2 == 1;
+    let edited = if adds {
+        put(text, &longer, value, &options)
+    } else {
+        set(text, &steps, value, &options)
+    };
+    let Ok(written) = edited else {
+        return;
+    };
+    let again = read(&written, &options).expect("what an edit writes reads again");
+    let target = if adds { &longer } else { &steps };
+    let node = at(again.root(), target).expect("the path names the value written");
+    match value {
+        Scalar::Null => assert!(node.is_null()),
+        Scalar::Bool(flag) => assert_eq!(node.as_bool(), Some(flag)),
+        Scalar::Integer(number) => assert_eq!(node.as_i64(), Some(number)),
+        Scalar::Text(said) => assert_eq!(node.as_str(), Some(said)),
+    }
+    let after = leaves(again.root());
+    for (path, said) in &before {
+        let changed = path.iter().map(String::as_str).eq(target.iter().copied());
+        if !changed {
+            let found = after
+                .iter()
+                .find(|(other, _)| other == path)
+                .map(|(_, said)| said);
+            assert_eq!(found, Some(said), "every other value is as it was");
+        }
+    }
+});
+
+/// Every scalar of the document, up to [`MOST`], with its path and what it
+/// says, written so two of them compare.
+fn leaves(root: Node<'_>) -> Vec<(Vec<String>, String)> {
+    let mut found = Vec::new();
+    let mut pending = vec![(Vec::new(), root)];
+    while let Some((path, node)) = pending.pop() {
+        if found.len() + pending.len() > MOST {
+            break;
+        }
+        match node.value() {
+            Value::Mapping(mapping) => {
+                for (key, value) in mapping.members() {
+                    let mut deeper = path.clone();
+                    deeper.push(key.name().to_owned());
+                    pending.push((deeper, value));
+                }
+            }
+            Value::Sequence(sequence) => {
+                for (index, value) in sequence.items().enumerate() {
+                    let mut deeper = path.clone();
+                    deeper.push(index.to_string());
+                    pending.push((deeper, value));
+                }
+            }
+            other => found.push((path, format!("{other:?}:{:?}", said(node)))),
+        }
+    }
+    found.sort();
+    found
+}
+
+/// What a scalar says, as text a test compares: a float by its bits, so
+/// two NaNs are one answer.
+fn said(node: Node<'_>) -> String {
+    match node.value() {
+        Value::Bool(flag) => flag.to_string(),
+        Value::Integer(number) => number.to_string(),
+        Value::Float(number) => number.to_bits().to_string(),
+        Value::String(text) => text.to_owned(),
+        _ => String::new(),
+    }
+}
+
+/// The value at `path` from `node`, a step a key or an index.
+fn at<'d>(node: Node<'d>, path: &[&str]) -> Option<Node<'d>> {
+    path.iter().try_fold(node, |node, step| match node.value() {
+        Value::Mapping(mapping) => mapping.get(step),
+        Value::Sequence(sequence) => sequence.get(step.parse().ok()?),
+        _ => None,
+    })
+}

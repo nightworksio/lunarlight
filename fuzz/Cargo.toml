@@ -19,6 +19,7 @@ lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
 # The time a signature is held to, which the signature targets tell.
 lunarlight-clock = { path = "../crates/lunarlight-clock" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
+lunarlight-config = { path = "../crates/lunarlight-config" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
@@ -295,6 +296,24 @@ bench = false
 [[bin]]
 name = "schedule_read"
 path = "fuzz_targets/schedule_read.rs"
+test = false
+doc = false
+bench = false
+
+# Every edit of `yaml`, at a path the document has, giving a text that reads
+# again, holds what was written and changes no other value.
+[[bin]]
+name = "yaml_edit"
+path = "fuzz_targets/yaml_edit.rs"
+test = false
+doc = false
+bench = false
+
+# The `.env` and INI readers and editors of `config`, its regions and its
+# marker, each read back as what it wrote.
+[[bin]]
+name = "config_edit"
+path = "fuzz_targets/config_edit.rs"
 test = false
 doc = false
 bench = false

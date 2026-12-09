@@ -753,6 +753,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-config"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-yaml",
+ "sha2",
+]
+
+[[package]]
 name = "lunarlight-crypto"
 version = "0.0.0"
 dependencies = [
@@ -819,6 +828,7 @@ dependencies = [
  "lunarlight-activitypub",
  "lunarlight-clock",
  "lunarlight-codeowners",
+ "lunarlight-config",
  "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-feed",
