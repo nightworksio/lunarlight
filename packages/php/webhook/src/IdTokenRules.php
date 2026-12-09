@@ -249,7 +249,7 @@ final readonly class IdTokenRules
             #[SensitiveParameter]
             mixed $one,
         ): bool => \is_string($one) && \in_array($one, $this->audiences, true);
-        if (!\is_array($named) || $named === [] || !array_all($named, $accepted)) {
+        if (!\is_array($named) || $named === [] || !Lists::all($named, $accepted)) {
             throw new Refused(Reason::WrongAudience);
         }
         // A token for several audiences says which of them asked for it, and a party that is wanted

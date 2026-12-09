@@ -6,6 +6,7 @@ namespace Lunarlight\Webhook\Internal;
 
 use Lunarlight\Bytes\Form;
 use Lunarlight\Bytes\Json;
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
@@ -193,7 +194,7 @@ final readonly class Delivery
     /** @return list<string> */
     private static function entries(#[SensitiveParameter] string $text): array
     {
-        return array_map(trim(...), explode(',', $text));
+        return Lists::map(trim(...), explode(',', $text));
     }
 
     /**
