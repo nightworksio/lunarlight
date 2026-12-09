@@ -291,6 +291,7 @@ answer is asked through its question loop.
 | `ip` | package | package | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into a binding costs more than. |
 | `token` | package | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; each package signs and checks with its own language's `crypto`. |
 | `webpush` | package | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; each package signs and seals with its own language's `crypto-rustcrypto`, as the crate does through its ports. |
+| `ci` | package | no | no | no | A job in any language asks for its run's ID token in one request, and a PHP tool reads a repository's workflows: a few kilobytes read once, which crossing into a binding costs more than. What a job's variables say of its run, its log and summary, and the results service stay Rust's, and their vectors are passed over by the package. |
 | every other component | no | no | no | no | Rust only (ADR-0007). |
 
 A package with no binding to hand its work to is pure PHP or TypeScript,
@@ -354,7 +355,8 @@ Each feature of the module has a size budget, gzipped, and
   index), `-locale`, `-messageformat`, `-secret`, `-clock`, `-shown`,
   `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
   `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`,
-  `-codeowners`, `-codegen`, `-schedule`, `-config`, `-webpush` and `-ip`.
+  `-codeowners`, `-codegen`, `-schedule`, `-config`, `-webpush`, `-ip`
+  and `-ci`.
   `-bytes` holds what the packages share, the check of the extension's
   version among it, and is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, the

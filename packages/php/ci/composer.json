@@ -1,0 +1,32 @@
+{
+  "name": "nightworksio/lunarlight-ci",
+  "description": "The CI run's own OIDC ID token, asked of its CI or read from its variables, and a GitHub Actions workflow file read: its triggers, permissions, jobs and each uses: with whether it is pinned",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version",
+    "nightworksio/lunarlight-crypto": "self.version",
+    "nightworksio/lunarlight-http": "self.version",
+    "nightworksio/lunarlight-problem": "self.version",
+    "nightworksio/lunarlight-secret": "self.version",
+    "nightworksio/lunarlight-yaml": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Ci\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Ci\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh ci check",
+    "vectors": "../tools/run.sh ci vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

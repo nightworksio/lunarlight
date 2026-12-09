@@ -66,6 +66,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `ip` | package | package |
 | `glob` · `codeowners` | package | |
 | `webpush` | package | package |
+| `ci` | package | |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
 row is as it is.
