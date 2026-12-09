@@ -56,7 +56,6 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
 use jiff::Timestamp;
-use lunarlight_crypto::JwkSet;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
@@ -273,8 +272,8 @@ fn scheme(given: &Own) -> Scheme<'_> {
 pub fn verify_token(request: &str) -> Result<Verified, Failure> {
     let pushed: Pushed = read(request)?;
     let headers = Headers::received(pushed.headers);
-    let keys = JwkSet::read(pushed.jwks.to_string().as_bytes())
-        .map_err(|error| refusal(&Refused::from(error)))?;
+    let keys = openid::Jwks::read(pushed.jwks.to_string().as_bytes())
+        .map_err(|refused| refusal(&refused))?;
     let mut expected = openid::Expected::google(&pushed.audience, &pushed.email);
     let issuers: Vec<&str> = pushed
         .issuers
@@ -393,6 +392,7 @@ fn instant(text: &str) -> Result<Timestamp, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{asked, done};
 
     const NOW: &str = "2026-01-01T00:00:00Z";
 
@@ -572,20 +572,6 @@ mod tests {
             "t=1767225600,v1=0f196ff4496e4f8c3fced4a087407b5905f8c44d70ad356ea5b3ec690318f14f"
         ]]);
         verify(&request.to_string(), b"a").unwrap()
-    }
-
-    fn asked(step: Step<Verified>) -> crate::Task<Verified> {
-        match step {
-            Step::Asks(task) => task,
-            Step::Done(done) => panic!("it asked nothing: {done:?}"),
-        }
-    }
-
-    fn done(step: Step<Verified>) -> Result<Verified, Failure> {
-        match step {
-            Step::Done(done) => done,
-            Step::Asks(task) => panic!("it asked {}", task.question()),
-        }
     }
 
     #[test]

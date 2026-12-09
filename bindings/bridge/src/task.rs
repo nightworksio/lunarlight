@@ -223,6 +223,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::testing::{asked, done};
 
     /// A port that asks for a number, and an engine that adds the two it
     /// is given.
@@ -244,20 +245,6 @@ mod tests {
             }
         }
         Ok(sum)
-    }
-
-    fn asked<T>(step: Step<T>) -> Task<T> {
-        match step {
-            Step::Asks(task) => task,
-            Step::Done(_) => panic!("it asked nothing"),
-        }
-    }
-
-    fn done<T>(step: Step<T>) -> Result<T, Failure> {
-        match step {
-            Step::Done(done) => done,
-            Step::Asks(task) => panic!("it asked {}", task.question()),
-        }
     }
 
     fn adding() -> Step<i64> {

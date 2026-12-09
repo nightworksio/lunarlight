@@ -99,6 +99,9 @@ mod task;
 #[cfg(feature = "webhook")]
 pub mod webhook;
 
+#[cfg(test)]
+mod testing;
+
 pub use failure::Failure;
 #[cfg(feature = "webhook")]
 pub use task::{Step, Task};

@@ -31,9 +31,6 @@ webhook = [
   # The instants a request names are read straight into jiff's types.
   "jiff/serde",
   "dep:lunarlight-clock",
-  # The keys a token is checked with, read as a JWK set, and the algorithms
-  # a token's rules name.
-  "dep:lunarlight-crypto",
   # What every signature is checked with: the engine takes the port, and the
   # bridge hands it the pure implementation.
   "dep:lunarlight-crypto-rustcrypto",
