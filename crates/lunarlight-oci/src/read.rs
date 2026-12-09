@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use lunarlight_http::base::origin_of;
+use lunarlight_http::base::{led, origin_of};
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
 use lunarlight_version::Tag;
@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use crate::digest::{Algorithm, Digest};
 use crate::error::{Error, Kind};
-use crate::flow::{Asking, joined, led};
+use crate::flow::{Asking, joined};
 use crate::manifest::{Image, Index, Manifest};
 use crate::media;
 use crate::platform::Platform;
@@ -249,7 +249,7 @@ impl Tags<'_> {
         if origin.as_deref() != Some(self.session.registry().base()) {
             return Err(Error::at(Kind::Elsewhere, origin));
         }
-        Ok(Some(led(&next)))
+        Ok(Some(led(next.as_str())))
     }
 }
 

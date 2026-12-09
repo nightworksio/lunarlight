@@ -1,6 +1,8 @@
 //! What the conversations with a registry share: each request asked for
 //! through its exchange with the registry, and the URLs a registry leads
-//! to.
+//! to, read against where they were found. A URL a registry led to is
+//! shown by its origin alone, through `lunarlight_http::base::led`,
+//! because a registry signs the URLs it hands out, an upload's among them.
 //!
 //! Every request a flow asks for goes to the registry or to the token
 //! service its challenge names. The client is expected to follow a redirect
@@ -9,7 +11,6 @@
 //! the answer.
 
 use lunarlight_http::{Request, Response};
-use lunarlight_secret::{Secret, SecretText};
 use url::Url;
 
 use crate::error::Error;
@@ -44,17 +45,6 @@ impl Asking {
     }
 }
 
-/// A URL a registry led to: its origin shown, so an error says where it
-/// led, and the rest held as a secret, because a registry signs the URLs it
-/// hands out, an upload's among them.
-pub(crate) fn led(url: &Url) -> SecretText {
-    let origin = url.origin().ascii_serialization();
-    match url.as_str().strip_prefix(&origin) {
-        Some(rest) => SecretText::plain(origin).then_secret(Secret::new(rest)),
-        None => SecretText::secret(Secret::new(url.as_str())),
-    }
-}
-
 /// `target` read against `base`, where both read as URLs.
 pub(crate) fn joined(base: &str, target: &str) -> Option<Url> {
     Url::parse(base).and_then(|base| base.join(target)).ok()
@@ -63,20 +53,6 @@ pub(crate) fn joined(base: &str, target: &str) -> Option<Url> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_url_led_to_shows_its_origin_alone() {
-        let url = Url::parse("https://blobs.example/a?sig=s3cr3t").unwrap();
-        let shown = led(&url);
-        assert_eq!(shown.redacted(), "https://blobs.example[REDACTED]");
-        assert_eq!(
-            shown.expose().as_str(),
-            "https://blobs.example/a?sig=s3cr3t"
-        );
-        let opaque = Url::parse("data:text/plain,x").unwrap();
-        assert_eq!(led(&opaque).redacted(), "[REDACTED]");
-        assert_eq!(led(&opaque).expose().as_str(), "data:text/plain,x");
-    }
 
     #[test]
     fn a_target_is_read_against_where_it_was_found() {

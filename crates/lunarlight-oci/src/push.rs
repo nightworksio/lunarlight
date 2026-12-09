@@ -1,13 +1,13 @@
 //! Pushing to a repository: a blob, uploaded whole, and a manifest put under
 //! a tag.
 
-use lunarlight_http::base::origin_of;
+use lunarlight_http::base::{led, origin_of};
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
 
 use crate::digest::Digest;
 use crate::error::{Error, Kind};
-use crate::flow::{Asking, joined, led};
+use crate::flow::{Asking, joined};
 use crate::manifest::Descriptor;
 use crate::media;
 use crate::reference::{repository_written, target_of};
@@ -174,7 +174,7 @@ fn put_to(
     at.query_pairs_mut()
         .append_pair("digest", &digest.to_string());
     let request = session
-        .request(Method::Put, led(&at))
+        .request(Method::Put, led(at.as_str()))
         .header("Content-Type", SecretText::plain(media::OCTET_STREAM))
         .body(bytes);
     Ok(Asking::new(session, request))
