@@ -128,8 +128,12 @@ final class Json
      * whole, where a pattern that repeats the pair takes a frame of PCRE's stack for each and gives
      * up on a run of some thousands.
      */
-    private static function nulsAs(#[SensitiveParameter] string $json, string $escape): string
-    {
+    private static function nulsAs(
+        #[SensitiveParameter]
+        string $json,
+        #[SensitiveParameter]
+        string $escape,
+    ): string {
         $written = '';
         $copied = 0;
         $at = 0;
@@ -147,8 +151,12 @@ final class Json
     }
 
     /** `value` with each `stand` in a string or a name as U+0000. */
-    private static function restored(#[SensitiveParameter] mixed $value, string $stand): mixed
-    {
+    private static function restored(
+        #[SensitiveParameter]
+        mixed $value,
+        #[SensitiveParameter]
+        string $stand,
+    ): mixed {
         if (\is_string($value)) {
             return str_replace($stand, "\0", $value);
         }
