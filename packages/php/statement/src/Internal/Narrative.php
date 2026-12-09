@@ -166,12 +166,11 @@ final class Narrative
             $from = $start + \strlen($keyword) + 1;
             $end = self::valueEnd($purpose, $from);
             $value = substr($purpose, $from, $end - $from);
-            $found = array_values(Lists::filter($found, static fn(
-                #[SensitiveParameter]
-                array $known,
-            ): bool => $known[0] !== $keyword));
+            // A keyword written again takes the place of the first, at the end, and goes where its
+            // value is nothing.
+            unset($found[$keyword]);
             if ($value !== '') {
-                $found[] = [$keyword, $value];
+                $found[$keyword] = $value;
             }
             $at = $end;
         }
@@ -187,11 +186,15 @@ final class Narrative
                 break;
             }
         }
+        $pairs = [];
+        foreach ($found as $keyword => $value) {
+            $pairs[] = [$keyword, $value];
+        }
         if ($bic !== null) {
-            $found[] = ['BIC', $bic];
+            $pairs[] = ['BIC', $bic];
         }
 
-        return $found;
+        return $pairs;
     }
 
     /** The purpose without its keywords, their values and its BIC, as one line. */
