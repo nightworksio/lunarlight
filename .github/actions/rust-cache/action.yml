@@ -1,0 +1,46 @@
+# The Cargo registry and a target directory, restored for one kind of build:
+# the cache of its exact lockfile and toolchain where there is one, else the
+# newest of its kind, so a new lockfile builds on the last one's work and
+# not from nothing. The jobs that build alike share a kind, and one of them
+# saves it, with rust-cache-save as its last step, which saves from main
+# alone: the caches of a repository share 10 GB, and a pull request's would
+# push main's out.
+name: rust-cache
+description: The Cargo registry and a target directory, restored for one kind of build
+inputs:
+  kind:
+    description: The kind of build, which names the cache
+    default: ${{ github.job }}
+  target:
+    description: The target directory kept, or empty for the registry alone
+    default: target
+  lock:
+    description: The lockfile the key is made from
+    default: Cargo.lock
+  also:
+    description: Another file the key is made from
+    default: rust-toolchain.toml
+  bin:
+    description: Whether the wasm-bindgen commands built into ~/.cargo/bin are kept too
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: plan
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+        TARGET: ${{ inputs.target }}
+        BIN: ${{ inputs.bin }}
+        HASH: ${{ hashFiles(inputs.lock, inputs.also) }}
+      run: .github/scripts/rust-cache.sh plan
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.plan.outputs.paths }}
+        key: ${{ steps.plan.outputs.key }}
+        restore-keys: ${{ inputs.kind }}-
+    - shell: bash
+      env:
+        HIT: ${{ steps.restore.outputs.cache-hit }}
+      run: .github/scripts/rust-cache.sh hit

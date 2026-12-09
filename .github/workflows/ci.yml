@@ -95,17 +95,13 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: &cargo-cache |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            target
-          key: clippy-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       # A crate builds without its optional features, and the code behind
       # them is held to the same lints.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - &save
+        uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
   # The suite, and in it the architecture tests of `lunarlight-arch`: the
   # layering, the runtimes no core crate reaches, the sources and the vector
@@ -119,10 +115,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: *cargo-cache
-          key: test-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: cargo nextest run --workspace --all-features --locked --profile ci
       # nextest runs no doctest, and a `compile_fail` one is a rule only the
@@ -137,6 +130,7 @@ jobs:
       # run their suites with it on too.
       - name: The suites that write a map, with serde_json's preserve_order
         run: cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
+      - *save
 
   # The adapters whose backend is a server or a runtime run their suites
   # against the real one, in tests that are ignored unless asked for.
@@ -169,17 +163,17 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: *cargo-cache
-          key: postgres-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: test
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: cargo nextest run --locked -p lunarlight-store-postgres --run-ignored only
 
   # workerd.sh names the crates, installs Miniflare from the lockfile in
   # .github/workerd, and builds the wasm-bindgen of the version in
-  # Cargo.lock. The cache keeps that build, and Cargo.lock is in its key, so
-  # a new version of the library is a new build of the command.
+  # Cargo.lock. The vectors job's cache, which it restores, keeps that build,
+  # and Cargo.lock is in its key, so a new version of the library is a new
+  # build of the command.
   workerd:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -192,14 +186,10 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/bin/wasm-bindgen
-            target
-          key: workerd-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: vectors
+          bin: "true"
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/workerd.sh --install
 
@@ -221,10 +211,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: *cargo-cache
-          key: dynamodb-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: test
       - run: .github/scripts/install-tool.sh cargo-nextest
       # The image has no command to ask it whether it is ready, so the port
       # is asked instead.
@@ -246,10 +235,9 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: *cargo-cache
-          key: wasmtime-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: wasm
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh wasmtime
       - run: .github/scripts/wasmtime.sh
@@ -269,17 +257,16 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: *cargo-cache
-          key: spin-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: wasm
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh spin
       - run: cargo nextest run --locked -p lunarlight-store-spin --run-ignored only
 
   # lunarlight-store-deno-kv's suite built for wasm32-unknown-unknown, bound
   # by wasm-bindgen and run in Deno over a store in memory (its
-  # tests/deno.mjs). The cache keeps the wasm-bindgen build, as in workerd.
+  # tests/deno.mjs), with the wasm-bindgen of the vectors job's cache.
   deno-kv:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -288,14 +275,10 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/bin/wasm-bindgen
-            target
-          key: deno-kv-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: vectors
+          bin: "true"
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh deno
       - run: .github/scripts/wasm-bindgen.sh --install
@@ -329,13 +312,11 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            bindings/php/target
-          key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
+          kind: php-ext-${{ matrix.php }}
+          target: bindings/php/target
+          lock: bindings/php/Cargo.lock
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           php-version: ${{ matrix.php }}
@@ -409,19 +390,17 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            standalone/lunarlight-store-fastly-kv/target
-          key: fastly-kv-${{ hashFiles('rust-toolchain.toml', 'standalone/lunarlight-store-fastly-kv/Cargo.lock') }}
+          target: standalone/lunarlight-store-fastly-kv/target
+          lock: standalone/lunarlight-store-fastly-kv/Cargo.lock
       - run: rustup target add wasm32-wasip1
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh cargo-llvm-cov
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/install-tool.sh viceroy
       - run: .github/scripts/fastly-kv.sh
+      - *save
 
   # ext-lunarlight is a workspace of its own, which builds against a PHP with
   # php-config and against libclang, so no other job reaches it. php-ext.sh
@@ -442,19 +421,18 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            bindings/php/target
-          key: php-ext-${{ matrix.php }}-${{ hashFiles('rust-toolchain.toml', 'bindings/php/Cargo.lock') }}
+          kind: php-ext-${{ matrix.php }}
+          target: bindings/php/target
+          lock: bindings/php/Cargo.lock
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           php-version: ${{ matrix.php }}
           extension: "true"
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/php-ext.sh
+      - *save
 
   # Every mutant of the fastly-kv workspace, made in place, when the main
   # workspace's mutants run. It is small enough to need no shards, and to be
@@ -484,12 +462,10 @@ jobs:
             echo "mutate=yes" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.changed.outputs.mutate == 'yes'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-          key: fastly-kv-mutants-${{ hashFiles('rust-toolchain.toml', 'standalone/lunarlight-store-fastly-kv/Cargo.lock') }}
+          target: ""
+          lock: standalone/lunarlight-store-fastly-kv/Cargo.lock
       - if: steps.changed.outputs.mutate == 'yes'
         run: .github/scripts/install-tool.sh cargo-nextest
       - if: steps.changed.outputs.mutate == 'yes'
@@ -502,6 +478,7 @@ jobs:
           name: fastly-kv-mutants
           path: standalone/lunarlight-store-fastly-kv/mutants.out
           retention-days: 7
+      - *save
 
   # Every line of the workspace, the architecture tooling and its binary
   # included. Nothing is excluded: a crate that is a stub has no line
@@ -516,10 +493,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: *cargo-cache
-          key: coverage-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh cargo-llvm-cov
       - run: .github/scripts/coverage.sh
@@ -529,6 +503,7 @@ jobs:
           name: coverage-report
           path: coverage.txt
           retention-days: 7
+      - *save
 
   # The benchmarks that hold a bound, nightly and when started by hand: a
   # time measured on a shared runner is no gate of a change. `full_pass` of
@@ -543,11 +518,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: *cargo-cache
-          key: bench-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: cargo bench --locked -p lunarlight-facts --all-features --bench full_pass
+      - *save
 
   # The oldest toolchain the workspace promises, `rust-version` in Cargo.toml.
   # RUSTUP_TOOLCHAIN takes precedence over rust-toolchain.toml, which would
@@ -570,12 +543,12 @@ jobs:
             exit 1
           fi
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: *cargo-cache
-          key: msrv-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          also: Cargo.toml
       - run: cargo check --workspace --all-targets --locked
       - run: cargo test --workspace --all-features --locked
+      - *save
 
   # Every core crate builds for wasm32-unknown-unknown and wasm32-wasip2,
   # without a warning (SPEC 2.1, principle 2). The script asks
@@ -588,11 +561,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: *cargo-cache
-          key: wasm-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/wasm.sh
+      - *save
 
   # Each crate by itself, once without its features, once for each one and
   # once with all, on the host, and each core crate on both wasm32 targets
@@ -612,14 +583,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: *cargo-cache
-          key: alone-${{ matrix.on }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: alone-${{ matrix.on }}
       - run: .github/scripts/install-tool.sh cargo-hack
       - env:
           PLACE: ${{ matrix.on }}
         run: .github/scripts/alone.sh --on "$PLACE"
+      - *save
 
   # Licences, bans and sources. Advisories are the advisories job's alone.
   deny:
@@ -669,14 +640,9 @@ jobs:
           persist-credentials: false
       # The cache keeps the wasm-bindgen build too, and Cargo.lock, which
       # names its version, is in the key.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/bin/wasm-bindgen
-            target
-          key: vectors-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          bin: "true"
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/install-tool.sh cargo-nextest
@@ -705,6 +671,7 @@ jobs:
             exit 1
           fi
           .github/scripts/vectors-touched.sh "$BEFORE"
+      - *save
 
   # typos.toml turns hidden files on, so `.docs` and `.github` are read.
   typos:
@@ -790,12 +757,10 @@ jobs:
       - run: python3 -m unittest discover .github/scripts
       # cargo-mutants reads the workspace's metadata, which names every
       # crate's manifest, so the registry the mutant shards keep is restored.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-          key: mutants-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: mutants
+          target: ""
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: composer --working-dir=packages/php/tools install --no-interaction --no-progress
       - run: .github/scripts/install-tool.sh cargo-mutants
@@ -868,12 +833,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-          key: mutants-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          kind: mutants
+          target: ""
       - name: Free the disk of the toolchains no step here uses
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
@@ -894,6 +857,7 @@ jobs:
           name: mutants-${{ matrix.shard }}
           path: mutants.out
           retention-days: 7
+      - *save
 
   mutants:
     needs: mutants-shard

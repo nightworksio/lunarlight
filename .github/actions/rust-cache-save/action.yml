@@ -1,0 +1,16 @@
+# Saves what rust-cache restored, from main alone and where its exact key
+# was not there already, without the workspace's own crates, which every
+# change builds again anyway.
+name: rust-cache-save
+description: Saves what rust-cache restored, from main alone
+runs:
+  using: composite
+  steps:
+    - if: github.ref == 'refs/heads/main' && env.RUST_CACHE_KEY != '' && env.RUST_CACHE_HIT != 'true'
+      shell: bash
+      run: .github/scripts/rust-cache.sh prune
+    - if: github.ref == 'refs/heads/main' && env.RUST_CACHE_KEY != '' && env.RUST_CACHE_HIT != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.RUST_CACHE_PATHS }}
+        key: ${{ env.RUST_CACHE_KEY }}

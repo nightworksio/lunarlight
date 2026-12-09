@@ -46,12 +46,10 @@ jobs:
       # targets build on the nightly of the day and not on the toolchain
       # rust-toolchain.toml pins.
       - run: rustup toolchain install nightly --profile minimal
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-          key: fuzz-${{ hashFiles('fuzz/Cargo.lock') }}
+          target: ""
+          lock: fuzz/Cargo.lock
       # A cache is written once under its key, so each night's shard saves
       # the corpus under a key of its own and starts from its newest one.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -72,6 +70,7 @@ jobs:
           name: fuzz-artifacts-${{ matrix.shard }}
           path: fuzz/artifacts
           retention-days: 30
+      - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
   # The targets a push reaches (fuzz.sh names the rule), against the commit
   # main was at before it, or its parent where that is not in the history,
@@ -102,12 +101,11 @@ jobs:
       - if: steps.reached.outputs.any == 'yes'
         run: rustup toolchain install nightly --profile minimal
       - if: steps.reached.outputs.any == 'yes'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-          key: fuzz-${{ hashFiles('fuzz/Cargo.lock') }}
+          kind: fuzz
+          target: ""
+          lock: fuzz/Cargo.lock
       - if: steps.reached.outputs.any == 'yes'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
