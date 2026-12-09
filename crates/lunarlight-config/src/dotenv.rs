@@ -258,11 +258,9 @@ fn is_key(key: &str) -> bool {
 /// quotes that go on past the line takes the lines up to the one that
 /// closes them, and `next` moves past them.
 fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Entry> {
+    // A blank line has no `=`, and a comment's key starts with `#`, which no
+    // key does, so neither is a setting.
     let content = text.get(line.start..line.content).unwrap_or_default();
-    let body = content.trim_start_matches([' ', '\t']);
-    if body.is_empty() || body.starts_with('#') {
-        return None;
-    }
     let (before, _) = content.split_once('=')?;
     let mut key = before.trim_matches([' ', '\t']);
     if let Some(rest) = key.strip_prefix("export")

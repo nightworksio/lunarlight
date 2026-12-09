@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "dotenv/read/comments-holding-an-equals-sign",
+  "input": {
+    "text": "# A=1\n  #B=2\n#export C=3\n\n"
+  },
+  "expect": {
+    "ok": {
+      "settings": []
+    }
+  }
+}
