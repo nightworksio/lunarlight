@@ -420,6 +420,7 @@ fn a_long_line_in_small_chunks_is_read_in_time_proportional_to_it() {
 #[test]
 fn an_event_may_be_megabytes() {
     let limits = Limits::default();
+    assert_eq!(Limits::new(), limits);
     assert_eq!(limits.most_line(), 16 * 1024 * 1024);
     assert_eq!(limits.most_event(), 16 * 1024 * 1024);
     assert_eq!(limits.most_held(), 32 * 1024 * 1024);

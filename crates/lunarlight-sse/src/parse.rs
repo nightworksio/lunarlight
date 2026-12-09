@@ -26,13 +26,15 @@ impl Limits {
     /// Sixteen MiB, the default for a line and for an event.
     const SIXTEEN_MIB: usize = 16 * 1024 * 1024;
 
-    /// At most `line` bytes in one line, its end not counted; `event` bytes
-    /// of data in one event, its lines joined with `\n`; and `held` bytes
-    /// held at once, which are the line being read and the data and name of
-    /// the event being gathered.
+    /// The parser's own limits: sixteen MiB in one line, its end not
+    /// counted, and in one event's data, and thirty-two held at once.
     #[must_use]
-    pub const fn new(line: usize, event: usize, held: usize) -> Self {
-        Self { line, event, held }
+    pub const fn new() -> Self {
+        Self {
+            line: Self::SIXTEEN_MIB,
+            event: Self::SIXTEEN_MIB,
+            held: Self::SIXTEEN_MIB.saturating_mul(2),
+        }
     }
 
     /// The same limits, with at most `line` bytes in one line, its end not
@@ -83,11 +85,7 @@ impl Limits {
 /// refused long before it fills the memory of a small host.
 impl Default for Limits {
     fn default() -> Self {
-        Self::new(
-            Self::SIXTEEN_MIB,
-            Self::SIXTEEN_MIB,
-            Self::SIXTEEN_MIB.saturating_mul(2),
-        )
+        Self::new()
     }
 }
 
