@@ -230,7 +230,10 @@ final class DocumentsTest extends TestCase
             self::assertSame('shape', self::kind(static fn() => $usage($wrong)), $wrong);
         }
         self::assertSame('missing', self::kind(static fn() => NodeInfo::read('{"version":"2.1","protocols":[]}')));
-        self::assertTrue(Media::isActivityJson('application/ld+json; profile=https://www.w3.org/ns/activitystreams'));
+        $profiled = 'application/ld+json; profile=%s' . Media::STREAMS . '%s';
+        self::assertFalse(Media::isActivityJson(\sprintf($profiled, '', '')));
+        self::assertTrue(Media::isActivityJson(\sprintf($profiled, '"', '"')));
+        self::assertFalse(Media::isActivityJson("application/activity+json\xFF"));
     }
 
     public function testAnActorsSharedInboxAndKeysAreReadWhereEachIsWritten(): void

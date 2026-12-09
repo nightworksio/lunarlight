@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
-use Lunarlight\Bytes\Text;
-use Lunarlight\Bytes\Utf8;
+use Lunarlight\Http\MediaType;
 use SensitiveParameter;
 
 /** The media types and the names ActivityPub's documents are served and written with. */
@@ -32,30 +31,19 @@ final class Media
     /**
      * Whether a document answered with the `Content-Type` `contentType` is an ActivityPub
      * document: `application/activity+json` with any parameters, or `application/ld+json` with a
-     * `profile` that names the Activity Streams context among its URIs. The type is read in any
-     * case.
+     * `profile` that names the Activity Streams context among its URIs. The type is read as the http
+     * package reads a media type, in any case, and a field that is none is no document.
      *
      * A server answers a page meant for a browser at the same URL, and a page read as a document
      * would be read as whatever it happens to say.
      */
     public static function isActivityJson(#[SensitiveParameter] ?string $contentType): bool
     {
-        if ($contentType === null || !Utf8::is($contentType)) {
-            return false;
-        }
-        [$kind, $parameters] = Text::cut($contentType, ';') ?? [$contentType, ''];
+        $media = $contentType === null ? null : MediaType::parse($contentType);
 
-        return match (strtolower(Text::trimmed($kind))) {
+        return match ($media?->essence()) {
             self::ACTIVITY_JSON => true,
-            'application/ld+json' => array_any(
-                explode(';', $parameters),
-                static function (string $parameter): bool {
-                    $profile = Text::trimmed($parameter);
-
-                    return str_starts_with($profile, 'profile=')
-                        && \in_array(self::STREAMS, explode(' ', trim(substr($profile, 8), '"')), true);
-                },
-            ),
+            'application/ld+json' => \in_array(self::STREAMS, explode(' ', $media->parameter('profile') ?? ''), true),
             default => false,
         };
     }
