@@ -1,6 +1,6 @@
 // Where in a text the rules match, and writing it without what they matched.
 
-import { joined, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, joined, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import {
     type Open,
@@ -143,7 +143,7 @@ export class Rules {
         if (!standsAlone(marker)) {
             throw new RuleError(
                 'marker',
-                `${JSON.stringify(marker)} cannot stand in place of a credential; use one line of text that does not end the way it begins, such as [REDACTED]`,
+                `${debugQuoted(marker)} cannot stand in place of a credential; use one line of text that does not end the way it begins, such as [REDACTED]`,
             );
         }
         // A blank value is left out, as a credential that was never set: looked for, it would be

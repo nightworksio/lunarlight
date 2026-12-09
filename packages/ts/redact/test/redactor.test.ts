@@ -237,21 +237,29 @@ test('half a character is not left behind', () => {
 });
 
 test('rules that cannot be kept are refused by name', () => {
-    for (const marker of [
-        '',
-        ' \u0085',
-        '***',
-        'a\nb',
-        'a\rb',
-        'xyx',
-        'abcab',
-        '\uD800',
-        'a\uDC00',
-    ]) {
+    // Each is quoted as the Rust crate's `{:?}` quotes it, half a character as U+FFFD.
+    const advice = 'use one line of text that does not end the way it begins, such as [REDACTED]';
+    for (const [marker, quoted] of [
+        ['', '""'],
+        [' \u0085', String.raw`" \u{85}"`],
+        ['***', '"***"'],
+        ['a\nb', String.raw`"a\nb"`],
+        ['a\rb', String.raw`"a\rb"`],
+        ['xyx', '"xyx"'],
+        ['abcab', '"abcab"'],
+        ['\uD800', '"\uFFFD"'],
+        ['a\uDC00', '"a\uFFFD"'],
+        ['/\u00e9\u0001\u2028\u007f/', `"/\u00e9${String.raw`\u{1}\u{2028}\u{7f}`}/"`],
+    ] as const) {
         const make = () => new Redactor({ marker, shapes: [] });
         expect(make).toThrow(RuleError);
-        expect(make).toThrow(expect.objectContaining({ kind: 'marker', name: 'RuleError' }));
-        expect(make).toThrow(`${JSON.stringify(marker)} cannot stand in place of a credential`);
+        expect(make).toThrow(
+            expect.objectContaining({
+                kind: 'marker',
+                name: 'RuleError',
+                message: `${quoted} cannot stand in place of a credential; ${advice}`,
+            }),
+        );
     }
     for (const marker of ['(set, not shown)', '*', 'aab', '﻿', '\u{1F512}']) {
         expect(new Redactor({ marker, shapes: [] }).text('password=x')).toBe(`password=${marker}`);
