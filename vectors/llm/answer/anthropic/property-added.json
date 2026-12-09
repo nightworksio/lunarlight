@@ -27,7 +27,6 @@
   },
   "expect": {
     "error": "off_schema",
-    "at": "/mood",
     "keyword": "additionalProperties"
   }
 }

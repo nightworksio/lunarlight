@@ -76,7 +76,6 @@
   },
   "expect": {
     "error": "off_schema",
-    "at": "/a~1b",
     "keyword": "additionalProperties"
   }
 }

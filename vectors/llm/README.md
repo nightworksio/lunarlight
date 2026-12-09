@@ -99,7 +99,10 @@ An error is its kind:
 | `off_schema` | what the model wrote does not meet the schema, beside `at`, the place in it as a JSON Pointer, and `keyword`, the keyword it does not meet |
 
 A place is never empty, so `at` is left out where it is the root, whose
-JSON Pointer is the empty text, and `keyword` stands alone.
+JSON Pointer is the empty text, and `keyword` stands alone. A place in an
+answer is made of the schema's property names and the indexes of arrays,
+never of a key the model wrote: an object with a property the schema
+does not name is off the schema at the object, by `additionalProperties`.
 
 The subset of JSON Schema, and the reason for each part of it, is written
 on `Schema` in `crates/lunarlight-llm/src/schema.rs`.
