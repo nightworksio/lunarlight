@@ -1,0 +1,44 @@
+{
+  "component": "json",
+  "case": "parse/strings/a-byte-order-mark-in-a-string-is-kept",
+  "input": {
+    "text": "[\"\ufeffa\", \"b\\n\ufeff\"]"
+  },
+  "expect": {
+    "ok": {
+      "duplicates": [],
+      "values": [
+        {
+          "kind": "array",
+          "path": [],
+          "span": [
+            0,
+            18
+          ]
+        },
+        {
+          "kind": "string",
+          "path": [
+            0
+          ],
+          "span": [
+            1,
+            7
+          ],
+          "value": "\ufeffa"
+        },
+        {
+          "kind": "string",
+          "path": [
+            1
+          ],
+          "span": [
+            9,
+            17
+          ],
+          "value": "b\n\ufeff"
+        }
+      ]
+    }
+  }
+}
