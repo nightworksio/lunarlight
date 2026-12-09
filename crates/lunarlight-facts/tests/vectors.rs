@@ -29,31 +29,10 @@ use lunarlight_facts::{
     Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Step, Text, Value, blade, php,
     rust, script,
 };
-use lunarlight_testkit::vectors::answer_every;
+use lunarlight_testkit::vectors::Vector;
 use script::Dialect;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
-
-#[cfg(test)]
-mod directory {
-    //! `vectors/facts/`, read when the test runs.
-
-    /// Every vector of `vectors/facts/`, in the order of their cases.
-    pub(crate) fn vectors() -> Vec<(String, String)> {
-        let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/facts");
-        lunarlight_testkit::vectors::read(directory).unwrap()
-    }
-}
-
-/// A vector, as `vectors/README.md` defines one.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Vector {
-    component: String,
-    case: String,
-    input: Input,
-    expect: Json,
-}
 
 /// The source a vector reads.
 #[derive(Deserialize)]
@@ -287,17 +266,14 @@ fn written(facts: &Facts) -> Json {
 
 #[test]
 fn every_vector_is_answered_as_it_expects() {
-    let vectors = directory::vectors();
-    assert!(vectors.len() > 20, "{}", vectors.len());
-    let cases = vectors
-        .into_iter()
-        .map(|(case, text)| (case.clone(), (case, text)));
-    answer_every(cases, |(case, text)| {
-        let vector: Vector = serde_json::from_str(&text).unwrap();
-        let named = (vector.component.as_str(), vector.case.as_str());
-        assert_eq!(named, ("facts", case.as_str()));
-        let answer = answer(&vector.input);
-        (vector.expect, answer)
-    })
+    let answered = lunarlight_testkit::vectors::answer_vectors(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/facts"),
+        "facts",
+        |vector: Vector<Input>| {
+            let answer = answer(&vector.input);
+            (vector.expect, answer)
+        },
+    )
     .unwrap();
+    assert!(answered > 20, "{answered}");
 }
