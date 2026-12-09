@@ -219,7 +219,7 @@ final readonly class Presented
         $unnamed = $created === null ? 'date' : '(created)';
         $names = array_values(array_filter(
             explode(' ', $parameters['headers'] ?? $unnamed),
-            static fn(string $one): bool => $one !== '',
+            static fn(#[SensitiveParameter] string $one): bool => $one !== '',
         ));
         if (\count($names) > $mostCovered) {
             throw self::refusal('too_many');
@@ -362,7 +362,7 @@ final readonly class Presented
             throw self::refusal('nothing');
         }
         $legacy = $algorithm !== null && (self::NAMED[$algorithm] ?? false);
-        $stamped = static function (?string $given) use ($legacy): string {
+        $stamped = static function (#[SensitiveParameter] ?string $given) use ($legacy): string {
             if ($legacy) {
                 throw self::refusal('legacy');
             }
@@ -448,7 +448,7 @@ final readonly class Presented
     private static function joined(#[SensitiveParameter] array $headers, string $name): string
     {
         $values = array_map(
-            static fn(string $value): string => self::unfolded(trim($value, " \t")),
+            static fn(#[SensitiveParameter] string $value): string => self::unfolded(trim($value, " \t")),
             self::all($headers, $name),
         );
 

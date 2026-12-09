@@ -44,7 +44,7 @@ final class WebFinger
     ): Request {
         $query = implode('&', [
             'resource=' . Percent::form($resource->uri()),
-            ...array_map(static fn(string $rel): string => 'rel=' . Percent::form($rel), $rels),
+            ...array_map(static fn(#[SensitiveParameter] string $rel): string => 'rel=' . Percent::form($rel), $rels),
         ]);
 
         return new Request(

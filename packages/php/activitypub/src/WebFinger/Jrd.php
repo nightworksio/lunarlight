@@ -106,7 +106,10 @@ final readonly class Jrd
 
         return array_any(
             $named,
-            static fn(string $one): bool => $one === $uri || ($account && strcasecmp($one, $uri) === 0),
+            static fn(
+                #[SensitiveParameter]
+                string $one,
+            ): bool => $one === $uri || ($account && strcasecmp($one, $uri) === 0),
         );
     }
 

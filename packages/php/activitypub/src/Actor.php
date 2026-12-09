@@ -83,7 +83,7 @@ final readonly class Actor
         if (!\in_array($kind, self::TYPES, true)) {
             throw new ActivityPubError('not_actor');
         }
-        $own = static fn(?string $found): ?string => $found !== null
+        $own = static fn(#[SensitiveParameter] ?string $found): ?string => $found !== null
             && $rules->ids->sameOrigin($found, $id) ? $found : null;
         $inbox = $own(Read::text($root, 'inbox')) ?? throw new ActivityPubError('no_inbox');
         $endpoints = Read::member($root, 'endpoints');
@@ -156,7 +156,10 @@ final readonly class Actor
         }
         // A key it does not list is found as nothing, which has no PEM, and is refused as `no_key`
         // with a key it lists without one.
-        $found = array_find(self::listed($root), static fn(mixed $one): bool => self::keyIdOf($one) === $keyId);
+        $found = array_find(self::listed($root), static fn(
+            #[SensitiveParameter]
+            mixed $one,
+        ): bool => self::keyIdOf($one) === $keyId);
         $owner = self::ownerOf($found);
         if ($owner !== null && $owner !== $id) {
             throw new ActivityPubError('misnamed');

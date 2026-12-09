@@ -39,7 +39,7 @@ final readonly class Claimed
         if (!Actor::acting($root)) {
             throw new ActivityPubError('not_actor');
         }
-        $lists = array_any(Actor::listed($root), function (mixed $key): bool {
+        $lists = array_any(Actor::listed($root), function (#[SensitiveParameter] mixed $key): bool {
             $owner = Actor::ownerOf($key);
 
             return Actor::keyIdOf($key) === $this->keyId && ($owner === null || $owner === $this->owner);

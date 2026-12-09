@@ -62,7 +62,10 @@ final class Read
     {
         $root = self::object($body, $rules->limits);
         $context = $root->member('@context');
-        $named = static fn(mixed $node): bool => $node === Media::STREAMS || $node === Media::STREAMS_HTTP;
+        $named = static fn(
+            #[SensitiveParameter]
+            mixed $node,
+        ): bool => $node === Media::STREAMS || $node === Media::STREAMS_HTTP;
         $holds = match (true) {
             !$root->has('@context') => $rules->context === Context::Assumed,
             \is_array($context) => array_any($context, $named),
