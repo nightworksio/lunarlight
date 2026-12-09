@@ -57,6 +57,7 @@ jobs:
       vectors: ${{ steps.bases.outputs.vectors }}
       fastly-kv: ${{ steps.bases.outputs.fastly-kv }}
       ts-mutants: ${{ steps.bases.outputs.ts-mutants }}
+      commits: ${{ steps.bases.outputs.commits }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for tier in "mutants=mutants" "vectors=vectors" "fastly-kv=fastly-kv-mutants" "ts-mutants=ts-mutants"; do
+          for tier in "mutants=mutants" "vectors=vectors" "fastly-kv=fastly-kv-mutants" "ts-mutants=ts-mutants" "commits=commits"; do
             base="$BASE"
             if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
@@ -102,6 +103,26 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+
+  # Every commit since the base builds, not only the last (commits.sh): a
+  # push of a batch is checked commit by commit, and a commit that changed
+  # nothing the workspace builds from is passed over.
+  commits:
+    needs: bases
+    if: ${{ needs.bases.outputs.commits != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - env:
+          BASE: ${{ needs.bases.outputs.commits }}
+        run: .github/scripts/commits.sh "$BASE"
+      - *save
 
   # The suite, and in it the architecture tests of `lunarlight-arch`: the
   # layering, the runtimes no core crate reaches, the sources and the vector
