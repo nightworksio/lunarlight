@@ -1,6 +1,8 @@
 // The one rule for a setting's name that holds a credential, which the withholder reads a settings
 // line by and the redact package reads an application's settings by.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
+
 /**
  * The words that name a credential itself: a setting called by one is secret, and a path segment
  * after one is the credential it names.
@@ -35,9 +37,9 @@ export const WHOLE_WORDS: readonly string[] = ['SID'];
  * of its own, without regard to ASCII case.
  */
 export function isSecret(name: string): boolean {
-    const upper = name.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
+    const raised = upper(name);
     return (
-        [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].some((word) => upper.includes(word)) ||
-        upper.split(/[^A-Z0-9]/).some((word) => WHOLE_WORDS.includes(word))
+        [...CREDENTIAL_WORDS, ...ACCOUNT_WORDS].some((word) => raised.includes(word)) ||
+        raised.split(/[^A-Z0-9]/).some((word) => WHOLE_WORDS.includes(word))
     );
 }

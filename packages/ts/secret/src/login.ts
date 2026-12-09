@@ -1,6 +1,8 @@
 // What a name says about the value after it, and where an address carries a credential. Whether a
 // setting's name holds a credential is `isSecret`, by its words.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
+
 import { CREDENTIAL_WORDS } from './names.ts';
 
 /**
@@ -41,14 +43,9 @@ export function words(text: string): string[] {
         .filter((word) => word !== '');
 }
 
-/** `text` with its ASCII letters in upper case, and every other character as it is. */
-export function shouted(text: string): string {
-    return text.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
-}
-
 /** Whether a name is a header whose whole value is a credential. */
 export function hidesTheLine(name: string): boolean {
-    return SECRET_HEADERS.has(shouted(name));
+    return SECRET_HEADERS.has(upper(name));
 }
 
 /**
@@ -79,8 +76,8 @@ export function readsAsSetting(name: string, value: string): boolean {
 
 /** Whether a path segment names a credential, so the segment after it is that credential. */
 export function namesAKey(segment: string): boolean {
-    const upper = shouted(segment);
-    return CREDENTIAL_WORDS.some((marker) => upper.includes(marker));
+    const raised = upper(segment);
+    return CREDENTIAL_WORDS.some((marker) => raised.includes(marker));
 }
 
 /** `text` cut at the first `separator`, or nothing where it holds none. */
