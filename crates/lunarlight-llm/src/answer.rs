@@ -163,10 +163,11 @@ pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
     if text.len() > limits.answer_bytes() {
         return Err(Kind::TooLong);
     }
-    let options = lunarlight_json::Options::new().limits(lunarlight_json::Limits::new(
-        limits.answer_bytes(),
-        limits.depth_read(),
-    ));
+    let options = lunarlight_json::Options::new().limits(
+        lunarlight_json::Limits::default()
+            .bytes(limits.answer_bytes())
+            .depth(limits.depth_read()),
+    );
     let document =
         lunarlight_json::parse(text, &options).map_err(|error| match error.reason() {
             lunarlight_json::Kind::TooDeep { .. } => Kind::TooDeep,

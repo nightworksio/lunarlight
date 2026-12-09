@@ -132,7 +132,9 @@ impl Schema {
         // The subset holds no number and no key twice, and a schema within
         // its depth nests no deeper than the reader goes, so every schema
         // it takes has a canonical form.
-        let limits = lunarlight_json::Limits::new(written.len(), crate::api::MOST_DEPTH_SET);
+        let limits = lunarlight_json::Limits::default()
+            .bytes(written.len())
+            .depth(crate::api::MOST_DEPTH_SET);
         let canonical =
             lunarlight_json::parse(&written, &lunarlight_json::Options::new().limits(limits))
                 .and_then(|document| document.canonical(lunarlight_json::Integers::Rounded))
