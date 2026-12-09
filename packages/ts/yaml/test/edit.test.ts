@@ -227,9 +227,13 @@ describe('tags', () => {
         expect(writtenTag(Array.from('&a x'), 0)).toBeUndefined();
     });
 
-    test('are dropped from a value set over them', () => {
-        const text = "db: !secret 'x'\nempty: !e\n";
-        expect(set(text, ['db'], 'y', { tags: true })).toBe("db: 'y'\nempty: !e\n");
+    test('are dropped from a value set over them, and a quoted value keeps its comment', () => {
+        const text = "db: !secret 'x' # kept elsewhere\nempty: !e\n";
+        expect(set(text, ['db'], 'y', { tags: true })).toBe(
+            "db: 'y' # kept elsewhere\nempty: !e\n",
+        );
         expect(set(text, ['empty'], 1n, { tags: true })).toBe(text.replace('!e', '1'));
+        expect(set("a: 'x''y' # c\n", ['a'], "it's")).toBe("a: 'it''s' # c\n");
+        expect(set('a: "x\\"" # c\n', ['a'], 'y')).toBe('a: "y" # c\n');
     });
 });

@@ -9,7 +9,7 @@
 import { YamlError, type Reason } from './error.ts';
 import { utf8Length } from './input.ts';
 import { type Event, Parser } from './parser.ts';
-import { type Options, read } from './read.ts';
+import { type Options, read, writtenTag } from './read.ts';
 import { plain } from './scalar.ts';
 import { key, type Scalar, scalar } from './spell.ts';
 import type { ScalarStyle, Span } from './tokens.ts';
@@ -225,11 +225,14 @@ class Walker {
             throw refusal('shared', this.#chars, start);
         }
         const block = style === 'literal' || style === 'folded';
+        // The parser's quoted scalar goes on over the comment after its closing quote, which is no
+        // part of it.
+        const quoted = style === 'single' || style === 'double';
         const last = block ? trimmed(this.#chars, end) : end;
         return {
             scalar: true,
             start,
-            end: last,
+            end: quoted ? (closing(this.#chars, start) ?? end) : last,
             style,
             text,
             flow,
@@ -337,6 +340,29 @@ class Walker {
 export function index(step: string): number | undefined {
     const number = Number(step);
     return /^(?:0|[1-9]\d*)$/u.test(step) && Number.isSafeInteger(number) ? number : undefined;
+}
+
+/**
+ * Where the quoted scalar whose properties start at `start` ends: past its closing quote. A `'` is
+ * written twice inside single quotes, and `\` escapes the character after it inside double quotes.
+ */
+function closing(chars: readonly string[], start: number): number | undefined {
+    let at = start + Array.from(writtenTag(chars, start) ?? '').length;
+    while (' \t\n\r'.includes(chars[at] ?? 'x')) {
+        at++;
+    }
+    const quote = chars[at];
+    for (let index = at + 1; index < chars.length; index++) {
+        const character = chars[index];
+        if (quote === '"' && character === '\\') {
+            index++;
+        } else if (character === quote && quote === "'" && chars[index + 1] === "'") {
+            index++;
+        } else if (character === quote) {
+            return index + 1;
+        }
+    }
+    return undefined;
 }
 
 /** The column of character `at`: how many characters stand before it on its line. */
