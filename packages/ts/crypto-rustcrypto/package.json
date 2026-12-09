@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
-    "@nightworksio/lunarlight-crypto": "workspace:^"
+    "@nightworksio/lunarlight-crypto": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^"
   }
 }

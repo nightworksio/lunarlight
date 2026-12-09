@@ -1,7 +1,7 @@
 // The keys that are credentials: a private key, and a secret both sides hold.
 
 import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-bytes';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Curve, type KeyKind, curveLength, kindOf } from './algorithm.ts';
 import {
@@ -48,33 +48,22 @@ const VERSION_0 = Uint8Array.of(0x02, 0x01, 0x00);
 /** The DER of version 1 of an EC private key, the only one there is. */
 const EC_VERSION = Uint8Array.of(0x02, 0x01, 0x01);
 
-/** What Node's inspector prints an object as, where the object says. */
-const INSPECTED = Symbol.for('nodejs.util.inspect.custom');
-
-/** The redaction of a secret named `name`, as the secret's own writes it. */
-function redaction(name: string | undefined): string {
-    return new Secret('', name).redacted();
-}
-
 /**
  * A private key, which signs.
  *
  * It is held as PKCS#8 DER (RFC 5958), the one form every library reads a key of each kind from,
- * in a private field: its string, its JSON and what Node's inspector prints show the secret's name
+ * in a `SecretBytes`: its string, its JSON and what Node's inspector prints show the secret's name
  * and never its bytes, and nothing that walks its properties reaches them. An RSA key written as
  * PKCS#1, an EC key written as SEC1, and a key read from a JWK, are written into PKCS#8 as they are
  * read, so whatever signs with it reads one form. A key that cannot be read is refused when it is
  * made, so one that is held can be signed with.
  */
-export class PrivateKey {
+export class PrivateKey extends HoldsSecret {
     readonly #kind: KeyKind;
-    readonly #der: Bytes;
-    readonly #name: string | undefined;
 
-    private constructor(kind: KeyKind, der: Bytes, name: string | undefined) {
+    private constructor(kind: KeyKind, der: SecretBytes) {
+        super(der);
         this.#kind = kind;
-        this.#der = der;
-        this.#name = name;
     }
 
     /**
@@ -103,28 +92,30 @@ export class PrivateKey {
     }
 
     /**
-     * The key a DER PKCS#8 `PrivateKeyInfo` or `OneAsymmetricKey` holds (RFC 5958): an RSA key, an
-     * EC key on P-256 or P-384, or an Ed25519 key (RFC 8410), named `name`.
+     * The key the DER PKCS#8 `PrivateKeyInfo` or `OneAsymmetricKey` in `der` holds (RFC 5958): an
+     * RSA key, an EC key on P-256 or P-384, or an Ed25519 key (RFC 8410). It is named after the
+     * secret.
      */
-    static fromPkcs8(der: Bytes, name?: string): PrivateKey {
-        return naming(name, () => PrivateKey.#pkcs8(der.slice(), name));
+    static fromPkcs8(der: SecretBytes): PrivateKey {
+        return naming(der.name, () => PrivateKey.#pkcs8(der.expose(), der.name));
     }
 
     /**
-     * The RSA key a DER PKCS#1 `RSAPrivateKey` holds (RFC 8017, appendix A.1.2), which is how some
-     * services hand out a key they made, named `name`.
+     * The RSA key the DER PKCS#1 `RSAPrivateKey` in `der` holds (RFC 8017, appendix A.1.2), which
+     * is how some services hand out a key they made. It is named after the secret.
      */
-    static fromPkcs1(der: Bytes, name?: string): PrivateKey {
-        return naming(name, () => PrivateKey.#pkcs1(der, name));
+    static fromPkcs1(der: SecretBytes): PrivateKey {
+        return naming(der.name, () => PrivateKey.#pkcs1(der.expose(), der.name));
     }
 
     /**
-     * The elliptic curve key a DER SEC1 `ECPrivateKey` holds (RFC 5915), on P-256 or P-384, which
-     * is how OpenSSL writes a key it makes with `ecparam`, named `name`. The structure has to name
-     * its curve: outside PKCS#8 nothing else says which one the key is on.
+     * The elliptic curve key the DER SEC1 `ECPrivateKey` in `der` holds (RFC 5915), on P-256 or
+     * P-384, which is how OpenSSL writes a key it makes with `ecparam`. It is named after the
+     * secret. The structure has to name its curve: outside PKCS#8 nothing else says which one the
+     * key is on.
      */
-    static fromSec1(der: Bytes, name?: string): PrivateKey {
-        return naming(name, () => PrivateKey.#sec1(der, name));
+    static fromSec1(der: SecretBytes): PrivateKey {
+        return naming(der.name, () => PrivateKey.#sec1(der.expose(), der.name));
     }
 
     /**
@@ -157,7 +148,7 @@ export class PrivateKey {
     }
 
     static #pkcs8(der: Bytes, name: string | undefined): PrivateKey {
-        return new PrivateKey(kindOfPkcs8(der), der, name);
+        return new PrivateKey(kindOfPkcs8(der), new SecretBytes(der, name));
     }
 
     static #pkcs1(der: Bytes, name: string | undefined): PrivateKey {
@@ -175,17 +166,12 @@ export class PrivateKey {
         return this.#kind;
     }
 
-    /** The name of the secret the key was read from, where it has one. */
-    name(): string | undefined {
-        return this.#name;
-    }
-
     /**
      * The key as PKCS#8 DER, for the code that signs with it and nothing else: whatever reads the
      * bytes says so by calling this. It is a copy, which the caller may wipe once it has signed.
      */
     exposePkcs8(): Bytes {
-        return this.#der.slice();
+        return this.exposeSecret().expose();
     }
 
     /**
@@ -198,7 +184,7 @@ export class PrivateKey {
             return undefined;
         }
         // The kind was read from this structure, so each part of it is where it was then.
-        const info = new Reader(whole(this.#der, SEQUENCE));
+        const info = new Reader(whole(this.exposePkcs8(), SEQUENCE));
         info.version();
         info.element(SEQUENCE);
         return whole(info.element(OCTET_STRING), OCTET_STRING)?.slice();
@@ -206,86 +192,39 @@ export class PrivateKey {
 
     /** The key as a `PRIVATE KEY` PEM block, a secret named as the key is. */
     toPem(): Secret {
-        return new Secret(armour(this.#der, PRIVATE_KEY), this.#name);
-    }
-
-    /** How it is shown wherever its bytes would be: the redaction of the secret it was read from. */
-    redacted(): string {
-        return redaction(this.#name);
-    }
-
-    /** The redaction. */
-    toString(): string {
-        return this.redacted();
-    }
-
-    /** The redaction. */
-    toJSON(): string {
-        return this.redacted();
+        return new Secret(armour(this.exposePkcs8(), PRIVATE_KEY), this.name());
     }
 }
 
 /**
- * A secret both sides hold: what an HMAC is keyed with. Its bytes are held in a private field, and
- * every showing of it is the redaction of the secret it was read from.
+ * A secret both sides hold: what an HMAC is keyed with and a value is sealed under. It is held in
+ * a `SecretBytes`, and every showing of it is the redaction of the secret it was read from.
  */
-export class SharedKey {
-    readonly #bytes: Bytes;
-    readonly #name: string | undefined;
-
-    private constructor(bytes: Bytes, name: string | undefined) {
-        this.#bytes = bytes;
-        this.#name = name;
+export class SharedKey extends HoldsSecret {
+    private constructor(secret: SecretBytes) {
+        super(secret);
     }
 
     /**
-     * The key whose bytes are `bytes`, named `name`; refused as `invalid` where there are none: an
-     * HMAC under no key is one anybody can make.
+     * The key whose bytes are `secret`'s, named after it; refused as `invalid` where there are
+     * none: an HMAC under no key is one anybody can make.
      */
-    static of(bytes: Bytes, name?: string): SharedKey {
-        if (bytes.length === 0) {
-            throw new KeyError('invalid', name);
+    static of(secret: SecretBytes): SharedKey {
+        if (secret.expose().length === 0) {
+            throw new KeyError('invalid', secret.name);
         }
-        return new SharedKey(bytes.slice(), name);
+        return new SharedKey(secret);
     }
 
     /** The key whose bytes are those of the text `secret` holds, as a webhook's signing secret is written. */
     static fromText(secret: Secret): SharedKey {
-        return SharedKey.of(utf8(secret.expose()), secret.name);
-    }
-
-    /** The name of the secret the key was read from, where it has one. */
-    name(): string | undefined {
-        return this.#name;
+        return SharedKey.of(new SecretBytes(utf8(secret.expose()), secret.name));
     }
 
     /** The key's bytes, for the code that signs with them and nothing else. A copy. */
     exposeBytes(): Bytes {
-        return this.#bytes.slice();
+        return this.exposeSecret().expose();
     }
-
-    /** How it is shown wherever its bytes would be: the redaction of the secret it was read from. */
-    redacted(): string {
-        return redaction(this.#name);
-    }
-
-    /** The redaction. */
-    toString(): string {
-        return this.redacted();
-    }
-
-    /** The redaction. */
-    toJSON(): string {
-        return this.redacted();
-    }
-}
-
-for (const type of [PrivateKey, SharedKey]) {
-    Object.defineProperty(type.prototype, INSPECTED, {
-        value(this: { redacted(): string }): string {
-            return this.redacted();
-        },
-    });
 }
 
 /** The `AlgorithmIdentifier` of a key on `curve`. */

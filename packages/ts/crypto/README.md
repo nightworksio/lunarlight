@@ -55,17 +55,21 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   at all: an RSA key with an odd modulus of 2048 to 8192 bits and an odd
   exponent above 1 and at most 2^33 - 1, as every implementation takes one
   (`takesFrom` moves the floor).
-- `PrivateKey` is read from PKCS#8, PKCS#1, SEC1 or PEM, or from a JWK, and
-  held as PKCS#8; `exposePkcs8` hands out a copy, and `exposeEd25519Seed` a
-  copy of an Ed25519 key's seed alone. A key that cannot be read
-  is refused when it is made. `String`, `JSON.stringify` and Node's
-  `inspect` show the secret's name and never the key; `SharedKey`, the
-  secret of an HMAC, is shown the same way.
+- `PrivateKey` is read from PKCS#8, PKCS#1 or SEC1, each handed over as a
+  `SecretBytes`, from PEM, or from a JWK, and held as PKCS#8;
+  `exposePkcs8` hands out a copy, and `exposeEd25519Seed` a copy of an
+  Ed25519 key's seed alone. A key that cannot be read is refused when it is
+  made. `String`, `JSON.stringify` and Node's `inspect` show the secret's
+  name and never the key; `SharedKey`, the secret of an HMAC, made of a
+  `SecretBytes` or of a `Secret`'s text, is shown the same way. Each key is
+  a `HoldsSecret` of `@nightworksio/lunarlight-secret`, so every key is
+  shown one way.
 - `signatureFromDer` and `signatureToDer` turn an ECDSA signature between
   DER and the fixed length JWS and WebCrypto write.
 - `AgreementPublicKey` and `AgreementPrivateKey` are the halves of an ECDH
   key pair on P-256, an uncompressed point and a scalar, read from their
-  bytes or from base64url as Web Push hands out `p256dh`; `AuthSecret` is a
+  bytes, a `SecretBytes` for the scalar, or from base64url as Web Push
+  hands out `p256dh`; `AuthSecret` is a
   subscription's `auth` and `Subscription` the two a sender is handed. The
   private halves are shown as `PrivateKey` is. Agreeing a secret and sealing
   a push message with them are `@nightworksio/lunarlight-crypto-rustcrypto`'s.

@@ -1,7 +1,7 @@
 // JSON Web Keys (RFC 7517), one at a time.
 
 import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-import type { Secret } from '@nightworksio/lunarlight-secret';
+import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import {
     type Algorithm,
@@ -157,7 +157,7 @@ function held(type: string, members: Members, name: string | undefined): Held {
         case 'OKP':
             return okp(members, name);
         case 'oct':
-            return [SharedKey.of(required(members, 'k'), name), undefined];
+            return [SharedKey.of(new SecretBytes(required(members, 'k'), name)), undefined];
         default:
             return refused('unsupported');
     }

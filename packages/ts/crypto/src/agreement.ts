@@ -2,7 +2,7 @@
 // of a subscription: the browser's point, `p256dh`, and its `auth` secret.
 
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { fromBase64url, base64url } from './base64url.ts';
 import { KeyError } from './error.ts';
@@ -15,9 +15,6 @@ export const AGREEMENT_PRIVATE_LENGTH = 32;
 
 /** The bytes of a Web Push authentication secret (RFC 8291, section 3.2). */
 export const AUTH_LENGTH = 16;
-
-/** What Node's inspector prints an object as, where the object says. */
-const INSPECTED = Symbol.for('nodejs.util.inspect.custom');
 
 /**
  * The public half of a key pair an agreement is made with: a point on P-256 with both of its
@@ -60,74 +57,45 @@ export class AgreementPublicKey {
     }
 }
 
-/** A secret of a fixed number of bytes, which shows only its secret's name. */
-abstract class Held {
-    readonly #bytes: Bytes;
-    readonly #name: string | undefined;
-
-    protected constructor(bytes: Bytes, name: string | undefined) {
-        this.#bytes = bytes;
-        this.#name = name;
+/** `secret`, where its bytes are `length`, or `invalid` naming it. */
+function sized(secret: SecretBytes, length: number): SecretBytes {
+    if (secret.expose().length !== length) {
+        throw new KeyError('invalid', secret.name);
     }
-
-    /** The name of the secret it was read from, where it has one. */
-    name(): string | undefined {
-        return this.#name;
-    }
-
-    /** Its bytes, for the code that agrees or seals with them and nothing else. A copy. */
-    exposeBytes(): Bytes {
-        return this.#bytes.slice();
-    }
-
-    /** How it is shown wherever its bytes would be: the redaction of the secret it was read from. */
-    redacted(): string {
-        return new Secret('', this.#name).redacted();
-    }
-
-    /** The redaction. */
-    toString(): string {
-        return this.redacted();
-    }
-
-    /** The redaction. */
-    toJSON(): string {
-        return this.redacted();
-    }
+    return secret;
 }
 
-Object.defineProperty(Held.prototype, INSPECTED, {
-    value(this: Held): string {
-        return this.redacted();
-    },
-});
-
-/** `bytes`, where they are `length`, or `invalid` naming `name`. */
-function sized(bytes: Bytes, length: number, name: string | undefined): Bytes {
-    if (bytes.length !== length) {
-        throw new KeyError('invalid', name);
-    }
-    return bytes.slice();
-}
-
-/** The bytes `secret` writes in base64url without padding, or `encoding` naming it. */
-function written(secret: Secret): Bytes {
-    return fromBase64url(secret.expose()) ?? throwing(new KeyError('encoding', secret.name));
+/** The bytes `secret` writes in base64url without padding, named after it, or `encoding` naming it. */
+function written(secret: Secret): SecretBytes {
+    const bytes = fromBase64url(secret.expose()) ?? throwing(new KeyError('encoding', secret.name));
+    return new SecretBytes(bytes, secret.name);
 }
 
 /**
  * The private half of a key pair an agreement is made with: a scalar on P-256. It shows only the
  * name of the secret it was read from.
  */
-export class AgreementPrivateKey extends Held {
-    /** The key whose scalar is `bytes`, named `name`; refused as `invalid` where they are not 32. */
-    static of(bytes: Bytes, name?: string): AgreementPrivateKey {
-        return new AgreementPrivateKey(sized(bytes, AGREEMENT_PRIVATE_LENGTH, name), name);
+export class AgreementPrivateKey extends HoldsSecret {
+    private constructor(secret: SecretBytes) {
+        super(secret);
+    }
+
+    /**
+     * The key whose scalar is `secret`'s bytes, named after it; refused as `invalid` where they are
+     * not {@link AGREEMENT_PRIVATE_LENGTH}.
+     */
+    static of(secret: SecretBytes): AgreementPrivateKey {
+        return new AgreementPrivateKey(sized(secret, AGREEMENT_PRIVATE_LENGTH));
     }
 
     /** The key whose scalar `secret` writes in base64url without padding. */
     static fromBase64url(secret: Secret): AgreementPrivateKey {
-        return AgreementPrivateKey.of(written(secret), secret.name);
+        return AgreementPrivateKey.of(written(secret));
+    }
+
+    /** Its bytes, for the code that agrees or seals with them and nothing else. A copy. */
+    exposeBytes(): Bytes {
+        return this.exposeSecret().expose();
     }
 }
 
@@ -135,15 +103,27 @@ export class AgreementPrivateKey extends Held {
  * The secret a browser makes for one push subscription and hands out as `auth`, which a sender
  * mixes into every message's key. It shows only the name of the secret it was read from.
  */
-export class AuthSecret extends Held {
-    /** The secret whose bytes are `bytes`, named `name`; refused as `invalid` where they are not 16. */
-    static of(bytes: Bytes, name?: string): AuthSecret {
-        return new AuthSecret(sized(bytes, AUTH_LENGTH, name), name);
+export class AuthSecret extends HoldsSecret {
+    private constructor(secret: SecretBytes) {
+        super(secret);
+    }
+
+    /**
+     * The secret whose bytes are `secret`'s, named after it; refused as `invalid` where they are
+     * not {@link AUTH_LENGTH}.
+     */
+    static of(secret: SecretBytes): AuthSecret {
+        return new AuthSecret(sized(secret, AUTH_LENGTH));
     }
 
     /** The secret `secret` writes in base64url without padding, as a browser hands out `auth`. */
     static fromBase64url(secret: Secret): AuthSecret {
-        return AuthSecret.of(written(secret), secret.name);
+        return AuthSecret.of(written(secret));
+    }
+
+    /** Its bytes, for the code that seals with them and nothing else. A copy. */
+    exposeBytes(): Bytes {
+        return this.exposeSecret().expose();
     }
 }
 

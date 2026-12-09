@@ -3,7 +3,7 @@
 // Rust runner has the implementation of the ports work it out.
 
 import { type Bytes, base64, fromBase64, hex } from '@nightworksio/lunarlight-bytes';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
 import {
@@ -92,10 +92,10 @@ async function privateKey(form: string, written: unknown): Promise<unknown> {
         const der = bytes(written);
         key =
             form === 'pkcs8'
-                ? PrivateKey.fromPkcs8(der)
+                ? PrivateKey.fromPkcs8(SecretBytes.of(der))
                 : form === 'pkcs1'
-                  ? PrivateKey.fromPkcs1(der)
-                  : PrivateKey.fromSec1(der);
+                  ? PrivateKey.fromPkcs1(SecretBytes.of(der))
+                  : PrivateKey.fromSec1(SecretBytes.of(der));
     }
     // The key is the same key once it is written in its armour and read again.
     const again = PrivateKey.fromPem(key.toPem());

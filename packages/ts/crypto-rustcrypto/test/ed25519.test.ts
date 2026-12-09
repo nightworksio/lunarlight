@@ -1,5 +1,6 @@
 import { type Bytes, fromBase64 } from '@nightworksio/lunarlight-bytes';
 import { PrivateKey, PublicKey, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import { ed25519Signed, ed25519Verifies, ed25519Weak } from '../src/index.ts';
@@ -12,7 +13,7 @@ const decoded = (text: string): Bytes => fromBase64(text) ?? new Uint8Array();
 
 describe('Ed25519', () => {
     test('signs and verifies strictly', async () => {
-        const key = PrivateKey.fromPkcs8(decoded(PKCS8));
+        const key = PrivateKey.fromPkcs8(SecretBytes.of(decoded(PKCS8)));
         const message = new TextEncoder().encode('the message');
         const signature = (await ed25519Signed(key, message)) ?? new Uint8Array();
         const pair = await crypto.subtle.importKey('pkcs8', decoded(PKCS8), 'Ed25519', true, [
@@ -57,7 +58,9 @@ describe('Ed25519', () => {
         ]);
         const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', ec.privateKey));
         const message = new TextEncoder().encode('the message');
-        expect(await ed25519Signed(PrivateKey.fromPkcs8(pkcs8), message)).toBeUndefined();
+        expect(
+            await ed25519Signed(PrivateKey.fromPkcs8(SecretBytes.of(pkcs8)), message),
+        ).toBeUndefined();
     });
 
     test('signs with a key of version 1 as with one of version 0', async () => {
@@ -65,8 +68,10 @@ describe('Ed25519', () => {
         // Version 1, which carries the public key after the seed.
         const v1 = bytes(0x30, 0x31, 0x02, 0x01, 0x01, ...der.subarray(5), 0x81, 0x01, 0x00);
         const message = new TextEncoder().encode('the message');
-        const one = await ed25519Signed(PrivateKey.fromPkcs8(v1), message);
-        expect(one).toEqual(await ed25519Signed(PrivateKey.fromPkcs8(der), message));
+        const one = await ed25519Signed(PrivateKey.fromPkcs8(SecretBytes.of(v1)), message);
+        expect(one).toEqual(
+            await ed25519Signed(PrivateKey.fromPkcs8(SecretBytes.of(der)), message),
+        );
     });
 
     test('verifies to nothing where the runtime refuses the key', async () => {

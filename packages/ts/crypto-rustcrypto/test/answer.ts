@@ -13,6 +13,7 @@ import {
     fits,
     fromJws,
 } from '@nightworksio/lunarlight-crypto';
+import { SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, text } from '../../tools/vectors.ts';
 import {
@@ -52,10 +53,11 @@ export async function answer(input: Fields): Promise<unknown> {
 /** What this package answers for a case of the agreement, the push messages or the coding. */
 async function pushed(kind: string, input: Fields): Promise<Bytes> {
     const number = (name: string): number => Number(input[name]);
-    const privateKey = (): AgreementPrivateKey => AgreementPrivateKey.of(bytes(input['private']));
+    const privateKey = (): AgreementPrivateKey =>
+        AgreementPrivateKey.of(SecretBytes.of(bytes(input['private'])));
     const publicKey = (): AgreementPublicKey => AgreementPublicKey.of(bytes(input['public']));
-    const auth = (): AuthSecret => AuthSecret.of(bytes(input['auth']));
-    const shared = (): SharedKey => SharedKey.of(bytes(input['under']));
+    const auth = (): AuthSecret => AuthSecret.of(SecretBytes.of(bytes(input['auth'])));
+    const shared = (): SharedKey => SharedKey.of(SecretBytes.of(bytes(input['under'])));
     switch (kind) {
         case 'agree':
             return (await agreed(privateKey(), publicKey())).exposeBytes();

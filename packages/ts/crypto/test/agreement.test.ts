@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import {
@@ -53,7 +53,7 @@ test('a private key and an auth secret show their name alone', () => {
         '"[REDACTED:PUSH_KEY]"',
         '[REDACTED:PUSH_KEY]',
     ]);
-    const auth = AuthSecret.of(new Uint8Array(16).fill(1));
+    const auth = AuthSecret.of(SecretBytes.of(new Uint8Array(16).fill(1)));
     expect([auth.name(), String(auth)]).toEqual([undefined, '[REDACTED]']);
     expect(AgreementPrivateKey.fromBase64url(Secret.of(RECEIVER_PRIVATE)).name()).toBeUndefined();
     const bytes = key.exposeBytes();
@@ -63,7 +63,9 @@ test('a private key and an auth secret show their name alone', () => {
 
 test('a key or a secret of another length or spelling is refused by its name', () => {
     for (const length of [31, 33]) {
-        const error = refusal(() => AgreementPrivateKey.of(new Uint8Array(length), 'K'));
+        const error = refusal(() =>
+            AgreementPrivateKey.of(SecretBytes.named('K', new Uint8Array(length))),
+        );
         expect([error.kind, error.secretName]).toEqual(['invalid', 'K']);
     }
     const unread = refusal(() => AuthSecret.fromBase64url(Secret.named('AUTH', 'BTBZ+qHH')));

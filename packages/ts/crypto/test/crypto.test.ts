@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 
 import { type Bytes, fromBase64, hex } from '@nightworksio/lunarlight-bytes';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import {
@@ -185,7 +185,7 @@ test('only a refusal of the key is named after its secret, and any other error i
 describe('secrets', () => {
     test('a private key is never shown', () => {
         const der = decoded(PKCS8);
-        const key = PrivateKey.fromPkcs8(der, 'SIGNING_KEY');
+        const key = PrivateKey.fromPkcs8(SecretBytes.named('SIGNING_KEY', der));
         const seed = hex(der.subarray(-32));
         for (const shown of [
             String(key),
@@ -202,7 +202,7 @@ describe('secrets', () => {
         expect(Object.keys(key)).toEqual([]);
         expect(key.name()).toBe('SIGNING_KEY');
         expect(key.toPem().name).toBe('SIGNING_KEY');
-        expect(String(PrivateKey.fromPkcs8(der))).toBe('[REDACTED]');
+        expect(String(PrivateKey.fromPkcs8(SecretBytes.of(der)))).toBe('[REDACTED]');
         expect(hex(key.exposePkcs8())).toBe(hex(der));
         // What is handed out is a copy, which wiping does not reach the key through.
         key.exposePkcs8().fill(0);
@@ -223,7 +223,7 @@ describe('secrets', () => {
         expect(new TextDecoder().decode(key.exposeBytes())).toBe('hunter2');
         key.exposeBytes().fill(0);
         expect(new TextDecoder().decode(key.exposeBytes())).toBe('hunter2');
-        expect(refused(() => SharedKey.of(new Uint8Array()))).toBe('invalid');
+        expect(refused(() => SharedKey.of(SecretBytes.of(new Uint8Array())))).toBe('invalid');
         expect(() => SharedKey.fromText(Secret.named('EMPTY', ''))).toThrow(
             expect.objectContaining({ secretName: 'EMPTY' }),
         );
@@ -596,8 +596,8 @@ describe('a private key', () => {
         ['encoding', sec1(version(1), secret, bytes(0x05, 0x00))],
         ['too_large', new Uint8Array(MOST_KEY_BYTES + 1)],
     ])('that is no PKCS#8 key is refused as %s: %#', (kind, der) => {
-        expect(refused(() => PrivateKey.fromPkcs8(der))).toBe(kind);
-        expect(() => PrivateKey.fromPkcs8(der, 'KEY')).toThrow(
+        expect(refused(() => PrivateKey.fromPkcs8(SecretBytes.of(der)))).toBe(kind);
+        expect(() => PrivateKey.fromPkcs8(SecretBytes.named('KEY', der))).toThrow(
             expect.objectContaining({ secretName: 'KEY' }),
         );
     });
@@ -611,11 +611,15 @@ describe('a private key', () => {
             [],
         ]) {
             const der = write(0x30, bytes(0x02, 0x01, 0x01, ...algorithm, ...seed, ...more));
-            expect(PrivateKey.fromPkcs8(der).kind(), hex(bytes(...more))).toBe('ed25519');
+            expect(PrivateKey.fromPkcs8(SecretBytes.of(der)).kind(), hex(bytes(...more))).toBe(
+                'ed25519',
+            );
         }
         expect(
             PrivateKey.fromPkcs8(
-                write(0x30, bytes(0x02, 0x01, 0x00, ...algorithm, ...seed, 0xa0, 0x00)),
+                SecretBytes.of(
+                    write(0x30, bytes(0x02, 0x01, 0x00, ...algorithm, ...seed, 0xa0, 0x00)),
+                ),
             ).kind(),
         ).toBe('ed25519');
     });
@@ -638,12 +642,12 @@ describe('a private key', () => {
         );
         const integers = numbers.map(integer);
         const pkcs1 = write(0x30, bytes(0x02, 0x01, 0x00), ...integers);
-        const key = PrivateKey.fromPkcs1(pkcs1, 'RSA');
+        const key = PrivateKey.fromPkcs1(SecretBytes.named('RSA', pkcs1));
         expect([key.kind(), key.name()]).toEqual(['rsa', 'RSA']);
         const pem = Secret.of(armour(pkcs1, 'RSA PRIVATE KEY'));
         expect(hex(PrivateKey.fromPem(pem).exposePkcs8())).toBe(hex(key.exposePkcs8()));
         const exported = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
-        expect(PrivateKey.fromPkcs8(exported).kind()).toBe('rsa');
+        expect(PrivateKey.fromPkcs8(SecretBytes.of(exported)).kind()).toBe('rsa');
 
         const cases: [string, Bytes][] = [
             ['unsupported', write(0x30, bytes(0x02, 0x01, 0x01), ...integers)],
@@ -678,11 +682,11 @@ describe('a private key', () => {
         ];
         for (const [kind, der] of cases) {
             expect(
-                refused(() => PrivateKey.fromPkcs1(der)),
+                refused(() => PrivateKey.fromPkcs1(SecretBytes.of(der))),
                 hex(der.subarray(0, 8)),
             ).toBe(kind);
         }
-        expect(() => PrivateKey.fromPkcs1(bytes(0x05, 0x00), 'RSA')).toThrow(
+        expect(() => PrivateKey.fromPkcs1(SecretBytes.named('RSA', bytes(0x05, 0x00)))).toThrow(
             expect.objectContaining({ secretName: 'RSA' }),
         );
     });
@@ -716,7 +720,7 @@ describe('a private key', () => {
                 write(0xa0, oid(bytes(...curve))),
                 write(0xa1, write(0x03, bytes(0, 4, ...number('x'), ...number('y')))),
             );
-            expect(PrivateKey.fromSec1(sec1).kind()).toBe(kind);
+            expect(PrivateKey.fromSec1(SecretBytes.of(sec1)).kind()).toBe(kind);
             expect(PrivateKey.fromPem(Secret.of(armour(sec1, 'EC PRIVATE KEY'))).kind()).toBe(kind);
         }
         const cases: [string, number[]][] = [
@@ -735,11 +739,11 @@ describe('a private key', () => {
         ];
         for (const [kind, der] of cases) {
             expect(
-                refused(() => PrivateKey.fromSec1(Uint8Array.from(der))),
+                refused(() => PrivateKey.fromSec1(SecretBytes.of(Uint8Array.from(der)))),
                 hex(Uint8Array.from(der)),
             ).toBe(kind);
         }
-        expect(() => PrivateKey.fromSec1(bytes(0x05, 0x00), 'EC')).toThrow(
+        expect(() => PrivateKey.fromSec1(SecretBytes.named('EC', bytes(0x05, 0x00)))).toThrow(
             expect.objectContaining({ secretName: 'EC' }),
         );
     });
@@ -802,7 +806,7 @@ test('an ECDSA signature is written in both forms', () => {
 describe('an Ed25519 key', () => {
     test('exposes its seed alone, as a copy', async () => {
         const der = decoded(PKCS8);
-        const key = PrivateKey.fromPkcs8(der);
+        const key = PrivateKey.fromPkcs8(SecretBytes.of(der));
         const seed = key.exposeEd25519Seed() ?? new Uint8Array();
         expect(seed).toEqual(der.subarray(-32));
         seed.fill(0);
@@ -810,12 +814,14 @@ describe('an Ed25519 key', () => {
 
         // Version 1, which carries the public key after the seed.
         const v1 = write(0x30, bytes(0x02, 0x01, 0x01), der.subarray(5), bytes(0x81, 0x01, 0x00));
-        expect(PrivateKey.fromPkcs8(v1).exposeEd25519Seed()).toEqual(der.subarray(-32));
+        expect(PrivateKey.fromPkcs8(SecretBytes.of(v1)).exposeEd25519Seed()).toEqual(
+            der.subarray(-32),
+        );
 
         const ec = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
             'sign',
         ]);
         const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', ec.privateKey));
-        expect(PrivateKey.fromPkcs8(pkcs8).exposeEd25519Seed()).toBeUndefined();
+        expect(PrivateKey.fromPkcs8(SecretBytes.of(pkcs8)).exposeEd25519Seed()).toBeUndefined();
     });
 });

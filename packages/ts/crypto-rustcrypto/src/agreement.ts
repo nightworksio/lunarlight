@@ -8,6 +8,7 @@ import {
     CryptoError,
     SharedKey,
 } from '@nightworksio/lunarlight-crypto';
+import { SecretBytes } from '@nightworksio/lunarlight-secret';
 
 /** The algorithm WebCrypto agrees with. */
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' } as const;
@@ -79,7 +80,7 @@ export async function agreed(
     const refused = new CryptoError('refused', key.name());
     const ours = (await privateKey(key.exposeBytes())) ?? throwing(refused);
     const theirs = (await publicKey(other.bytes())) ?? throwing(refused);
-    return SharedKey.of(await agree(ours, theirs), key.name());
+    return SharedKey.of(new SecretBytes(await agree(ours, theirs), key.name()));
 }
 
 /** The public half of `key`: refused where it is not a scalar of the curve. */

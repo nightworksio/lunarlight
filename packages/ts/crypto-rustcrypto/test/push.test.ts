@@ -6,7 +6,7 @@ import {
     SharedKey,
     Subscription,
 } from '@nightworksio/lunarlight-crypto';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import { takes } from '../src/agreement.ts';
@@ -38,7 +38,7 @@ test('a message sealed with the host’s bytes opens for its browser alone', asy
     expect(sealed.length).toBe(86 + 4 + 1 + 20 + 16);
     expect(await sealPush(to, utf8('wake'), 20)).not.toEqual(sealed);
     expect(await openPush(receiver(), auth(), sealed)).toEqual(utf8('wake'));
-    const key = SharedKey.of(utf8('keying material'));
+    const key = SharedKey.of(SecretBytes.of(utf8('keying material')));
     const coded = await sealCoded(key, 25, utf8('a1'), utf8('x'.repeat(40)));
     expect(await openCoded(key, coded)).toEqual(utf8('x'.repeat(40)));
 });
@@ -59,7 +59,7 @@ test('what the coding cannot write is refused', async () => {
     expect((await failure(() => sealPush(to, utf8('x'), Number.MAX_SAFE_INTEGER))).kind).toBe(
         'too_long',
     );
-    const key = SharedKey.of(utf8('keying material'), 'IKM');
+    const key = SharedKey.of(SecretBytes.named('IKM', utf8('keying material')));
     for (const [recordSize, keyId] of [
         [17, new Uint8Array()],
         [18.5, new Uint8Array()],
@@ -79,7 +79,7 @@ test('a scalar of the curve is not zero and below its order', async () => {
     expect(takes(new Uint8Array(32))).toBe(false);
     expect(takes(new Uint8Array(32).fill(0xff))).toBe(false);
     expect(takes(new Uint8Array(31).fill(1))).toBe(false);
-    const zero = AgreementPrivateKey.of(new Uint8Array(32), 'ZERO');
+    const zero = AgreementPrivateKey.of(SecretBytes.named('ZERO', new Uint8Array(32)));
     const error = await failure(() => agreementPublic(zero));
     expect([error.kind, error.secretName]).toEqual(['refused', 'ZERO']);
 });
