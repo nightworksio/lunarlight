@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Cassette\Cassette;
 use SensitiveParameter;
 
@@ -95,8 +96,8 @@ final class Credentials
                 return [...self::pair(substr($value, 0, $cut)), [substr($value, $cut), false]];
             case 'cookie':
                 $pieces = [];
-                preg_match_all('/[^;]*;|[^;]+\z/', $value, $cookies);
-                foreach ($cookies[0] as $cookie) {
+                // Each cookie and the `;` after it, where one is.
+                foreach (Pcre::pieces('/(?<=;)/', $value) as $cookie) {
                     $ended = str_ends_with($cookie, ';');
                     $pieces = [...$pieces, ...self::pair($ended ? substr($cookie, 0, -1) : $cookie)];
                     $pieces[] = [$ended ? ';' : '', false];

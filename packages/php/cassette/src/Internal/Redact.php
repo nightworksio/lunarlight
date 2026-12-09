@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Internal;
 
+use Lunarlight\Bytes\Pcre;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Redact\Redactor;
 use SensitiveParameter;
@@ -92,9 +93,9 @@ final class Redact implements Message
     /** `text`, which is no JSON document. A line of it may hold one, as in a stream of events. */
     private function redacted(#[SensitiveParameter] string $text): string
     {
-        preg_match_all('/[^\n]*\n|[^\n]+\z/', $text, $lines);
         $written = '';
-        foreach ($lines[0] as $line) {
+        // Each line and its line end, where one is.
+        foreach (Pcre::pieces('/(?<=\n)/', $text) as $line) {
             $at = strcspn($line, '{[');
             $document = Document::rewritten(substr($line, $at), $this);
             $written .= $document === null ? $line : substr($line, 0, $at) . $document;

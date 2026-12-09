@@ -42,9 +42,10 @@ final class Writer
             // A text that is no UTF-8 has no JSON.
             throw ReadError::notJson();
         }
-        // PHP indents by four spaces, and no string holds a line break of its own.
+        // PHP indents by four spaces, and no string holds a line break of its own: each run of
+        // spaces a line opens with is an indent, and half as long is two spaces a level.
         $json = Pcre::replacedBy(
-            '/^(?: {4})+/m',
+            '/^ ++/m',
             static fn(array $indent): string => str_repeat(' ', \strlen($indent[0]) >> 1),
             $json,
         ) . "\n";
