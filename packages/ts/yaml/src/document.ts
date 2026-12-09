@@ -143,13 +143,14 @@ export class Node {
      * labels it, hands the text back.
      */
     textAt(text: string): number {
-        const { at, held, tag } = this.#stored;
+        const { at, held } = this.#stored;
         if (held.kind !== 'string') {
             return at;
         }
         // Only its own properties are passed: what follows a value written as nothing may be the
-        // next key's.
-        const most = (tag === undefined ? 0 : 1) + (held.anchored ? 1 : 0);
+        // next key's. Such a value is text only by its tag, as a plain scalar of nothing reads as a
+        // null, so it has one, and its anchor where it has one.
+        const most = held.anchored ? 2 : 1;
         const end =
             held.style === 'plain' && held.value === ''
                 ? properties(text, held.unit, most).end
