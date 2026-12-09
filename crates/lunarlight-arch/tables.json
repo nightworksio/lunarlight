@@ -38,6 +38,7 @@
     "http": "Values",
     "json": "Values",
     "lines": "Base",
+    "llm": "Engines",
     "locale": "Values",
     "mail": "Engines",
     "markdown": "Engines",
