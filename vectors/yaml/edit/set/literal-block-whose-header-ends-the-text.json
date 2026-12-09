@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/set/literal-block-whose-header-ends-the-text",
+  "input": {
+    "text": "a: |",
+    "path": [
+      "a"
+    ],
+    "value": "x\n"
+  },
+  "expect": {
+    "ok": "a: |\n  x"
+  }
+}
