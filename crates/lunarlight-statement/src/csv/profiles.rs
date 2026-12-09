@@ -72,7 +72,7 @@ impl Named<'static> {
         ],
         date: "Completed Date",
         date_pattern: "YYYY-MM-DD ##:##:##",
-        amounts: Amounts::Signed("Amount"),
+        // Its signed `Amount` is the plain profile's.
         currency: Denomination::Column("Currency"),
         fee: Some("Fee"),
         name: Some("Description"),
