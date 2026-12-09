@@ -121,6 +121,7 @@ final class HandOffTest extends TestCase
             $refused = VerifierTest::assertRefused(
                 Reason::Unkept,
                 static fn(): Verified => $verified->once($seen, $until),
+                'RuntimeException: no route to redis://[REDACTED]@cache.internal',
             );
             self::assertSame(
                 'RuntimeException: no route to redis://[REDACTED]@cache.internal',

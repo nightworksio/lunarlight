@@ -347,6 +347,8 @@ final class VerifierTest extends TestCase
             $refused = self::assertRefused(
                 Reason::Unkept,
                 static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')),
+                'RuntimeException: could not connect to postgres://[REDACTED]@db.internal/webhooks: '
+                    . 'password=[REDACTED] refused',
             );
         } finally {
             ini_set('zend.exception_ignore_args', (string) $ignored);
@@ -430,6 +432,7 @@ final class VerifierTest extends TestCase
         $refused = self::assertRefused(
             Reason::Unkept,
             static fn(): Verified => $verified->once($seen, new DateTimeImmutable('@1')),
+            'RuntimeException: the store is away',
         );
         self::assertSame('RuntimeException: the store is away', $refused->getPrevious()?->getMessage());
 

@@ -24,7 +24,10 @@ final class Refused extends RuntimeException
     /** @internal */
     public function __construct(
         public readonly Reason $reason,
-        /** The header or the field it is about, if it is about one. */
+        /**
+         * The header or the field it is about, if it is about one; or, for a refusal that was not
+         * kept, what the store said, without the credentials in it.
+         */
         public readonly ?string $what = null,
         #[SensitiveParameter]
         ?Throwable $previous = null,
@@ -38,8 +41,8 @@ final class Refused extends RuntimeException
      * A store's own error quotes what it connects with, a database's address with its password
      * among them, and whatever prints an exception prints the ones before it. So what the store
      * said is kept as the Rust crate keeps it: its class and its words, without the credentials
-     * in them, as the exception before this one. The store's exception itself, with its trace
-     * and whatever came before it, is not kept.
+     * in them, said after the refusal's own sentence and kept as the exception before this one.
+     * The store's exception itself, with its trace and whatever came before it, is not kept.
      *
      * @internal
      */
@@ -47,6 +50,6 @@ final class Refused extends RuntimeException
     {
         $said = Withholder::standard()->withheldText($failed::class . ': ' . $failed->getMessage());
 
-        return new self(Reason::Unkept, previous: new RuntimeException($said));
+        return new self(Reason::Unkept, $said, new RuntimeException($said));
     }
 }

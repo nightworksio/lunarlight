@@ -26,10 +26,7 @@ final class TablesTest extends TestCase
         }
     }
 
-    /**
-     * Each refusal in the order Rust declares them, with what it says. A store's reason follows
-     * Rust's sentence of a refusal that was not kept, and is no part of PHP's.
-     */
+    /** Each refusal in the order Rust declares them, saying word for word what it says. */
     public function testARefusalHasTheSameKindAndSaysTheSame(): void
     {
         $refusals = Tables::of('webhook')['REFUSALS'] ?? null;
@@ -40,8 +37,9 @@ final class TablesTest extends TestCase
             self::assertIsArray($refusal);
             $said = $refusal[1] ?? null;
             self::assertIsString($said);
-            $message = $reason->message('{what}');
-            self::assertSame($message, substr($said, 0, \strlen($message)), $reason->value);
+            // The Rust crate's sentence holds `{what}`, or `{reason}` for what a store said.
+            $what = str_contains($said, '{reason}') ? '{reason}' : '{what}';
+            self::assertSame($said, $reason->message($what), $reason->value);
         }
     }
 }

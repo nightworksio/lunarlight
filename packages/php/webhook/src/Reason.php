@@ -88,7 +88,7 @@ enum Reason: string
                 => 'the delivery was signed too long ago or too far ahead; check that this clock is right',
             self::Replayed => 'the delivery was accepted before',
             self::Unidentified => 'nothing signed in the delivery says which delivery it is',
-            self::Unkept => 'whether the delivery was accepted before could not be kept',
+            self::Unkept => "whether the delivery was accepted before could not be kept: {$what}",
             self::NoKey => 'there is no key to verify the delivery with',
             self::UnusableKey => 'a key is not written the way this vendor writes its keys',
             self::UnknownKey => 'the delivery names a key that is not known here',
