@@ -72,10 +72,16 @@ final class Spell
         };
     }
 
+    /** Whether every character of `text` stands as itself in a line. */
+    public static function stands(#[SensitiveParameter] string $text): bool
+    {
+        return preg_match(self::STANDS, $text) === 1;
+    }
+
     /** Whether `text` can be written between single quotes: every character stands as itself. */
     private static function singleFits(#[SensitiveParameter] string $text): bool
     {
-        return preg_match(self::STANDS, $text) === 1;
+        return self::stands($text);
     }
 
     /**

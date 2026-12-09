@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Yaml;
 
+use Lunarlight\Yaml\Internal\Block;
 use Lunarlight\Yaml\Internal\Found;
 use Lunarlight\Yaml\Internal\Spell;
 use Lunarlight\Yaml\Internal\Walker;
@@ -23,6 +24,11 @@ use SensitiveParameter;
  * names the document's own value. A value is `null`, a boolean, an integer or text; text is written
  * so that it reads back as that text, in the style of the value it replaces where that style holds
  * it. A value that already says what the new one says, however it is written, is left as it is.
+ *
+ * A text written over a literal block is a literal block where one can hold it there: its lines at
+ * the column the old ones stood at, the comment after its `|` kept, and the chomping indicator the
+ * one that says how the text ends. Where none can, it is written as a text over any other scalar
+ * is, in double quotes where it holds a line end.
  */
 final class Edit
 {
@@ -137,6 +143,11 @@ final class Edit
     ): string {
         if (self::says($target, $value)) {
             return $text;
+        }
+        // A literal block takes a text as a block where one can hold it.
+        $block = $target->style === 'literal' && \is_string($value) ? Block::literal($text, $target, $value) : null;
+        if ($block !== null) {
+            return substr($text, 0, $target->start) . $block[1] . substr($text, $block[0]);
         }
         $spelled = Spell::scalar($value, $target->style, $target->flow);
         [$start, $end] = [$target->start, $target->end];

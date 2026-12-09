@@ -137,16 +137,22 @@ final class Walker
         if ($event->style === Style::Block) {
             $end = self::trimmed($this->text, $end);
         }
-        $member = ($this->open[\count($this->open) - 1] ?? null)?->mapping === true;
+        $last = $this->open[\count($this->open) - 1] ?? null;
+        $member = $last?->mapping === true;
+        $holder = match (true) {
+            $last === null || $last->flow => null,
+            $last->mapping => $last->column,
+            default => self::dash($this->text, $start),
+        };
 
-        return Found::scalar($start, $end, $style, $event->text, $flow, $member, $event->tagged);
+        return Found::scalar($start, $end, $style, $event->text, $flow, $member, $event->tagged, $holder);
     }
 
     /**
      * Where the scalar whose properties start at byte `start` starts itself: past its tag, and the
      * white space and the comments that may stand between a tag and its scalar.
      */
-    private static function own(#[SensitiveParameter] string $text, int $start): int
+    public static function own(#[SensitiveParameter] string $text, int $start): int
     {
         $at = $start + \strlen(Reading::writtenTag($text, $start) ?? '');
         while (true) {
@@ -290,6 +296,17 @@ final class Walker
         $line = max((int) strrpos("\n" . $before, "\n"), (int) strrpos("\n" . $before, "\r"));
 
         return $at - $line;
+    }
+
+    /**
+     * The column of the `-` that the line of byte `start` holds just before it, past white space
+     * alone: that of the item a scalar at `start` is.
+     */
+    private static function dash(#[SensitiveParameter] string $text, int $start): ?int
+    {
+        $before = rtrim(substr($text, 0, $start), " \t");
+
+        return str_ends_with($before, '-') ? self::column($text, \strlen($before) - 1) : null;
     }
 
     /** `end` moved back over the white space and the line breaks before it. */

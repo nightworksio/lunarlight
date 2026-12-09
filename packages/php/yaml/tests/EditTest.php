@@ -129,7 +129,7 @@ final class EditTest extends TestCase
     public function testABlockScalarIsReplacedAndTheLinesAfterItStay(): void
     {
         $block = "a: |\n  one\n  two\n\n# next\nb: 1\n";
-        self::assertSame("a: three\n\n# next\nb: 1\n", Edit::set($block, ['a'], 'three'));
+        self::assertSame("a: |-\n  three\n\n# next\nb: 1\n", Edit::set($block, ['a'], 'three'));
         self::assertSame("a: three\n", Edit::set("a: >-\n  one\n", ['a'], 'three'));
     }
 

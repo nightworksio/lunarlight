@@ -30,6 +30,9 @@ final readonly class Found
      * @param int $step how far the text indents a mapping within another
      * @param bool $tagged whether the scalar is written with a tag, which a new value takes the
      *                     place of
+     * @param ?int $holder the column of what holds the scalar, which a block's indentation
+     *                     indicator counts from: a block mapping's keys, or the `-` of a block
+     *                     sequence's item where the `-` is on the scalar's line; null where neither is
      */
     private function __construct(
         public bool $scalar,
@@ -47,6 +50,7 @@ final readonly class Found
         public int $column = 0,
         public int $step = 0,
         public bool $tagged = false,
+        public ?int $holder = null,
     ) {}
 
     /** The scalar from `start` to `end`, written in `style`, which says `text`. */
@@ -60,8 +64,9 @@ final readonly class Found
         bool $flow,
         bool $member,
         bool $tagged,
+        ?int $holder,
     ): self {
-        return new self(true, $start, $end, $style, $text, $flow, $member, tagged: $tagged);
+        return new self(true, $start, $end, $style, $text, $flow, $member, tagged: $tagged, holder: $holder);
     }
 
     /** The collection at `at`, on the path for `depth` steps, which does not have the next. */
