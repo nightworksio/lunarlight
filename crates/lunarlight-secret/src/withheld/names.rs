@@ -2,7 +2,11 @@
 
 /// The words that name a credential itself: a setting called by one is secret, and a
 /// path segment after one is the credential it names.
-const KEY_MARKERS: &[&str] = &[
+///
+/// With [`ACCOUNT_WORDS`] and [`WHOLE_WORDS`] they are the one rule for a setting's name
+/// that holds a credential, which [`is_secret`] answers and `lunarlight-redact` reads
+/// an application's settings by.
+pub const CREDENTIAL_WORDS: &[&str] = &[
     "KEY",
     "PASS",
     "SECRET",
@@ -18,11 +22,12 @@ const KEY_MARKERS: &[&str] = &[
 /// A path segment after one is not withheld, because a path names accounts and sign-ins
 /// by their routes: what follows `/Users/` is an account and what follows `/auth/` is
 /// `login`, and withholding either hides the route somebody came to read.
-const ACCOUNT_MARKERS: &[&str] = &["AUTH", "USER", "SESSION", "COOKIE"];
+pub const ACCOUNT_WORDS: &[&str] = &["AUTH", "USER", "SESSION", "COOKIE"];
 
 /// Names that are a credential only as a whole word, being too short to look for
-/// inside a longer one: a session cookie is called `SID`, and `INSIDE` is not one.
-const SECRET_WORDS: &[&str] = &["SID"];
+/// inside a longer one: a session cookie is called `SID`, and `INSIDE` is not one. A
+/// word of a name is what stands between characters that are no ASCII letter or digit.
+pub const WHOLE_WORDS: &[&str] = &["SID"];
 
 /// Headers whose whole value is a credential, whatever it is written in.
 ///
@@ -36,17 +41,19 @@ const SECRET_HEADERS: &[&str] = &[
     "SET-COOKIE",
 ];
 
-/// Whether a setting's value must be withheld when configuration is displayed.
+/// Whether a setting's value must be withheld when configuration is displayed: its name
+/// holds one of [`CREDENTIAL_WORDS`] or [`ACCOUNT_WORDS`] anywhere, or one of
+/// [`WHOLE_WORDS`] as a word of its own, without regard to case.
 #[must_use]
 pub fn is_secret(key: &str) -> bool {
     let upper = key.to_ascii_uppercase();
-    KEY_MARKERS
+    CREDENTIAL_WORDS
         .iter()
-        .chain(ACCOUNT_MARKERS)
+        .chain(ACCOUNT_WORDS)
         .any(|marker| upper.contains(marker))
         || upper
             .split(|character: char| !character.is_ascii_alphanumeric())
-            .any(|word| SECRET_WORDS.contains(&word))
+            .any(|word| WHOLE_WORDS.contains(&word))
 }
 
 /// Whether a name is a header whose whole value is a credential.
@@ -107,5 +114,5 @@ pub(super) fn reads_as_setting(name: &str, value: &str) -> bool {
 /// credential.
 pub(super) fn names_a_key(segment: &str) -> bool {
     let upper = segment.to_ascii_uppercase();
-    KEY_MARKERS.iter().any(|marker| upper.contains(marker))
+    CREDENTIAL_WORDS.iter().any(|marker| upper.contains(marker))
 }

@@ -17,6 +17,8 @@ zeroize.workspace = true
 
 [dev-dependencies]
 base16ct.workspace = true
+# The vectors answered.
+lunarlight-testkit.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 
