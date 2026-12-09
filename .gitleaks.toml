@@ -46,16 +46,19 @@ targetRules = ["generic-api-key"]
 paths = ['''^packages/php/(problem|secret)/tests/WithholderTest\.php$''']
 regexes = ['''^0123456789abcdef0123456789abcdef$''']
 
-# The webhook signer's tests in the wasm binding: the first key of RFC 8032
+# The webhook signer's tests in the bindings: the first key of RFC 8032
 # (section 7.1), published as a test vector, as the PEM of its PKCS#8. The
-# tests are in sign/tests.rs; gitleaks reads every commit, and in some of
-# them they are in sign.rs or webhook.rs. The armour's dashes are counted, so
+# tests are the bridge's vectors test; gitleaks reads every commit, and in
+# others they are in the wasm binding's sign/tests.rs, sign.rs or webhook.rs. The armour's dashes are counted, so
 # that this file holds no PEM block for another scanner to find.
 [[allowlists]]
-description = "RFC 8032's first test key in the wasm binding's webhook tests"
+description = "RFC 8032's first test key in the bindings' webhook tests"
 condition = "AND"
 targetRules = ["private-key"]
-paths = ['''^bindings/wasm/src/webhook(/sign(/tests)?)?\.rs$''']
+paths = [
+    '''^bindings/wasm/src/webhook(/sign(/tests)?)?\.rs$''',
+    '''^bindings/bridge/tests/vectors/webhook\.rs$''',
+]
 regexes = ['''^-{5}BEGIN PRIVATE KEY-{5}\\nMC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\\n-{5}END PRIVATE KEY-{5}$''']
 
 # A PEM block's first line written in code or as a fuzzer's token. What
