@@ -69,8 +69,9 @@ use crate::failure::{Failure, read, written};
 use crate::task::{Answer, Answers, Ran, Step, replayed};
 
 /// The kinds of error an application's function may answer with. A syntax
-/// error is the reader's alone.
-const KINDS: [ErrorKind; 16] = [
+/// error is the reader's alone, and too many calls the formatter's: a
+/// function that answered it would read as the bound on calls.
+const KINDS: [ErrorKind; 15] = [
     ErrorKind::TooLong,
     ErrorKind::TooDeep,
     ErrorKind::VariantKeyMismatch,
@@ -86,7 +87,6 @@ const KINDS: [ErrorKind; 16] = [
     ErrorKind::BadOption,
     ErrorKind::BadVariantKey,
     ErrorKind::UnsupportedOperation,
-    ErrorKind::TooManyCalls,
 ];
 
 /// The locale `text` writes.

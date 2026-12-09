@@ -374,5 +374,5 @@ fn a_message_asks_no_more_questions_than_it_may_call_functions() {
         .map(|error| error["kind"].as_str().unwrap())
         .collect();
     assert_eq!(kinds, vec!["too_many_calls"; 1_000]);
-    assert_eq!(kind("too_many_calls"), Ok(ErrorKind::TooManyCalls));
+    assert!(!is_function_error("too_many_calls"));
 }
