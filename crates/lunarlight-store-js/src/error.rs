@@ -1,28 +1,8 @@
 //! What a SQLite behind a binding says went wrong, without a value it says it
-//! about.
+//! about. Which failures may work the next time, and which constraints say
+//! what they say about the table alone, are store's, read here by name.
 
-use lunarlight_store::{Statement, StoreError};
-
-/// What SQLite could not do this time, because of the disk or of another that was
-/// using it.
-const MAY_WORK_LATER: [&str; 6] = [
-    "SQLITE_BUSY",
-    "SQLITE_LOCKED",
-    "SQLITE_IOERR",
-    "SQLITE_FULL",
-    "SQLITE_CANTOPEN",
-    "SQLITE_PROTOCOL",
-];
-
-/// The constraints whose message is about the table alone. A trigger says what it
-/// likes, and is not among them.
-const OF_THE_TABLE: [&str; 5] = [
-    "SQLITE_CONSTRAINT_CHECK",
-    "SQLITE_CONSTRAINT_FOREIGNKEY",
-    "SQLITE_CONSTRAINT_UNIQUE",
-    "SQLITE_CONSTRAINT_PRIMARYKEY",
-    "SQLITE_CONSTRAINT_NOTNULL",
-];
+use lunarlight_store::{Statement, StoreError, sqlite};
 
 /// What SQLite writes before and after the part of a statement it cannot read.
 const OF_THE_TEXT: [(&str, &str); 6] = [
@@ -62,9 +42,9 @@ pub fn failed(message: &str, statements: &[Statement]) -> StoreError {
         };
     };
     let code = extended.map_or_else(|| format!("SQLITE_{code}"), str::to_owned);
-    let told = OF_THE_TABLE.contains(&code.as_str()) || of_the_text(said, statements);
+    let told = sqlite::of_the_table_named(&code) || of_the_text(said, statements);
     let reason = if told { said } else { &code };
-    if MAY_WORK_LATER.iter().any(|later| code.starts_with(later)) {
+    if sqlite::may_work_later_named(&code) {
         StoreError::unavailable(reason)
     } else {
         StoreError::refused(reason)
@@ -146,9 +126,12 @@ mod tests {
 
     #[test]
     fn what_may_work_later_is_told_from_what_will_not() {
-        for name in MAY_WORK_LATER {
-            let message = format!("it did not work: {name}");
-            assert_eq!(told(&message), (FailedKind::Unavailable, name.to_owned()));
+        for code in sqlite::MAY_WORK_LATER {
+            let message = format!("it did not work: {}", code.name);
+            assert_eq!(
+                told(&message),
+                (FailedKind::Unavailable, code.name.to_owned())
+            );
         }
         let extended = told("disk I/O error: SQLITE_IOERR (extended: SQLITE_IOERR_READ)");
         assert_eq!(
