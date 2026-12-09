@@ -132,7 +132,10 @@ mod runner {
             _ => panic!("{case}: give `stream` or `stream_base64`"),
         };
         let limits = input.limits.map_or_else(Limits::default, |bounds| {
-            Limits::new(bounds.line, bounds.event, bounds.held)
+            Limits::default()
+                .line(bounds.line)
+                .event(bounds.event)
+                .held(bounds.held)
         });
         let mut resumed =
             Reconnect::resuming(input.last_event_id.as_deref().unwrap_or("")).unwrap();

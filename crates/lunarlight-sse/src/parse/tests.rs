@@ -223,12 +223,21 @@ fn a_byte_order_mark_opens_the_stream_once_however_it_is_cut() {
 
 #[test]
 fn a_stream_too_short_to_tell_a_byte_order_mark_holds_its_bytes() {
-    let (events, outcome, _) = fed(Limits::new(0, 0, 0), &[b"\xEF", b"\xBB"]);
+    let (events, outcome, _) = fed(
+        Limits::default().line(0).event(0).held(0),
+        &[b"\xEF", b"\xBB"],
+    );
     assert_eq!(events, []);
     assert_eq!(outcome, Ok(()));
-    let (_, outcome, _) = fed(Limits::new(0, 0, 0), &[b"\xEF", b"\xBB", b"\xBF"]);
+    let (_, outcome, _) = fed(
+        Limits::default().line(0).event(0).held(0),
+        &[b"\xEF", b"\xBB", b"\xBF"],
+    );
     assert_eq!(outcome, Ok(()));
-    let (_, outcome, _) = fed(Limits::new(1, 9, 9), &[b"\xEF", b"\xBBx"]);
+    let (_, outcome, _) = fed(
+        Limits::default().line(1).event(9).held(9),
+        &[b"\xEF", b"\xBBx"],
+    );
     assert_eq!(outcome, Err(Error::LineTooLong { limit: 1 }));
 }
 
@@ -268,7 +277,7 @@ fn an_event_left_open_when_the_stream_ends_is_dropped() {
 
 #[test]
 fn a_line_longer_than_a_line_may_be_is_refused_before_its_end_arrives() {
-    let mut parser = Parser::new(Limits::new(10, 100, 100));
+    let mut parser = Parser::new(Limits::default().line(10).event(100).held(100));
     let mut events = Vec::new();
     assert_eq!(parser.feed(b"data: 1234", &mut events), Ok(()));
     assert_eq!(
@@ -284,7 +293,10 @@ fn a_line_longer_than_a_line_may_be_is_refused_before_its_end_arrives() {
 
 #[test]
 fn a_line_end_does_not_count_toward_the_longest_line() {
-    let (events, outcome, _) = fed(Limits::new(9, 100, 100), &[b"data: 123\r", b"\n\r\n"]);
+    let (events, outcome, _) = fed(
+        Limits::default().line(9).event(100).held(100),
+        &[b"data: 123\r", b"\n\r\n"],
+    );
     assert_eq!(outcome, Ok(()));
     assert_eq!(events.len(), 1);
 }
@@ -292,7 +304,7 @@ fn a_line_end_does_not_count_toward_the_longest_line() {
 #[test]
 fn an_event_larger_than_an_event_may_be_is_refused_before_it_completes() {
     let (events, outcome, _) = fed(
-        Limits::new(100, 10, 100),
+        Limits::default().line(100).event(10).held(100),
         &[b"data: done\n\ndata: 12345\ndata: 1234\n", b"data: 6\n"],
     );
     assert_eq!(outcome, Err(Error::EventTooLarge { limit: 10 }));
@@ -304,7 +316,10 @@ fn an_event_larger_than_an_event_may_be_is_refused_before_it_completes() {
 
 #[test]
 fn an_event_as_large_as_an_event_may_be_arrives() {
-    let (events, outcome, _) = fed(Limits::new(100, 10, 100), &[b"data: 12345\ndata: 1234\n\n"]);
+    let (events, outcome, _) = fed(
+        Limits::default().line(100).event(10).held(100),
+        &[b"data: 12345\ndata: 1234\n\n"],
+    );
     assert_eq!(outcome, Ok(()));
     assert_eq!(
         events.iter().map(shown).collect::<Vec<_>>(),
@@ -316,27 +331,42 @@ fn an_event_as_large_as_an_event_may_be_arrives() {
 fn what_is_held_at_once_is_bounded_and_names_the_limit_passed_first() {
     // Five bytes of name and ten of data leave five for a line.
     let gathered = &b"event: abcde\ndata: 123456789\n"[..];
-    let (_, outcome, _) = fed(Limits::new(100, 100, 20), &[gathered, b"data: x\n"]);
+    let (_, outcome, _) = fed(
+        Limits::default().line(100).event(100).held(20),
+        &[gathered, b"data: x\n"],
+    );
     assert_eq!(outcome, Err(Error::HeldTooMuch { limit: 20 }));
-    let (_, outcome, _) = fed(Limits::new(100, 100, 20), &[gathered, b"id:12\n\n"]);
+    let (_, outcome, _) = fed(
+        Limits::default().line(100).event(100).held(20),
+        &[gathered, b"id:12\n\n"],
+    );
     assert_eq!(outcome, Ok(()));
     // Where both limits are passed, the one with less room was passed first,
     // and the line's own where they have the same. Fifteen bytes of data are
     // gathered by lines of ten.
     let gathered = &b"data: 1234\ndata: 1234\ndata: 1234\n"[..];
     let comment = &b": 12345678901234567890\n"[..];
-    let (_, outcome, _) = fed(Limits::new(10, 100, 20), &[gathered, comment]);
+    let (_, outcome, _) = fed(
+        Limits::default().line(10).event(100).held(20),
+        &[gathered, comment],
+    );
     assert_eq!(outcome, Err(Error::HeldTooMuch { limit: 20 }));
-    let (_, outcome, _) = fed(Limits::new(10, 100, 25), &[gathered, comment]);
+    let (_, outcome, _) = fed(
+        Limits::default().line(10).event(100).held(25),
+        &[gathered, comment],
+    );
     assert_eq!(outcome, Err(Error::LineTooLong { limit: 10 }));
-    let (_, outcome, _) = fed(Limits::new(10, 100, 30), &[gathered, comment]);
+    let (_, outcome, _) = fed(
+        Limits::default().line(10).event(100).held(30),
+        &[gathered, comment],
+    );
     assert_eq!(outcome, Err(Error::LineTooLong { limit: 10 }));
 }
 
 #[test]
 fn the_id_resumed_from_is_not_counted_as_held() {
     let resumed = Reconnect::resuming("a long id the caller kept").unwrap();
-    let mut parser = Parser::resuming(Limits::new(10, 10, 10), &resumed);
+    let mut parser = Parser::resuming(Limits::default().line(10).event(10).held(10), &resumed);
     let mut events = Vec::new();
     assert_eq!(parser.feed(b"data: x\n\n", &mut events), Ok(()));
     assert_eq!(events.len(), 1);
@@ -352,8 +382,8 @@ fn every_split_of_a_stream_gives_the_same_answer() {
     ];
     for limits in [
         Limits::default(),
-        Limits::new(8, 8, 12),
-        Limits::new(5, 20, 9),
+        Limits::default().line(8).event(8).held(12),
+        Limits::default().line(5).event(20).held(9),
     ] {
         for stream in streams {
             let whole = fed(limits, &[stream]);
@@ -390,9 +420,19 @@ fn a_long_line_in_small_chunks_is_read_in_time_proportional_to_it() {
 #[test]
 fn an_event_may_be_megabytes() {
     let limits = Limits::default();
-    assert_eq!(limits.line(), 16 * 1024 * 1024);
-    assert_eq!(limits.event(), 16 * 1024 * 1024);
-    assert_eq!(limits.held(), 32 * 1024 * 1024);
+    assert_eq!(limits.most_line(), 16 * 1024 * 1024);
+    assert_eq!(limits.most_event(), 16 * 1024 * 1024);
+    assert_eq!(limits.most_held(), 32 * 1024 * 1024);
+    let set = limits.line(1).event(2).held(3);
+    assert_eq!(
+        (set.most_line(), set.most_event(), set.most_held()),
+        (1, 2, 3)
+    );
+    let event = limits.event(2);
+    assert_eq!(
+        (event.most_line(), event.most_event(), event.most_held()),
+        (16 * 1024 * 1024, 2, 32 * 1024 * 1024)
+    );
     let large = [b"data: ".as_slice(), &vec![b'x'; 4 * 1024 * 1024], b"\n\n"].concat();
     let (events, outcome, _) = fed(limits, &[&large]);
     assert_eq!(outcome, Ok(()));

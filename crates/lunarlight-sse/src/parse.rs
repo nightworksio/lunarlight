@@ -35,21 +35,45 @@ impl Limits {
         Self { line, event, held }
     }
 
+    /// The same limits, with at most `line` bytes in one line, its end not
+    /// counted.
+    #[must_use]
+    pub const fn line(mut self, line: usize) -> Self {
+        self.line = line;
+        self
+    }
+
+    /// The same limits, with at most `event` bytes of data in one event,
+    /// its lines joined with `\n`.
+    #[must_use]
+    pub const fn event(mut self, event: usize) -> Self {
+        self.event = event;
+        self
+    }
+
+    /// The same limits, holding at most `held` bytes at once: the line
+    /// being read and the data and name of the event being gathered.
+    #[must_use]
+    pub const fn held(mut self, held: usize) -> Self {
+        self.held = held;
+        self
+    }
+
     /// The most bytes a line may have.
     #[must_use]
-    pub const fn line(&self) -> usize {
+    pub const fn most_line(self) -> usize {
         self.line
     }
 
     /// The most bytes an event's data may have.
     #[must_use]
-    pub const fn event(&self) -> usize {
+    pub const fn most_event(self) -> usize {
         self.event
     }
 
     /// The most bytes held at once.
     #[must_use]
-    pub const fn held(&self) -> usize {
+    pub const fn most_held(self) -> usize {
         self.held
     }
 }
