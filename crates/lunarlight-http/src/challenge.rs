@@ -5,7 +5,7 @@ use std::fmt;
 
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::field::Reading;
+use crate::field::{self, Reading};
 
 /// The most bytes of `WWW-Authenticate` read, all its lines together. A
 /// service names a few schemes, each with a handful of parameters; a field
@@ -113,10 +113,7 @@ impl Challenge {
     /// `realm` and `error` cannot.
     #[must_use]
     pub fn parameter(&self, name: &str) -> Option<&SecretText> {
-        self.parameters
-            .iter()
-            .find(|(held, _)| held.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value)
+        field::parameter(&self.parameters, name)
     }
 
     /// Every parameter, in the order written, each name in lower case: names

@@ -12,7 +12,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_secret::Secret;
 
-use crate::field::Reading;
+use crate::field::{self, Reading};
 use crate::headers::Headers;
 
 /// The most bytes of an `Authorization` value that are read. A signed
@@ -136,10 +136,7 @@ impl Authorization {
     /// written.
     #[must_use]
     pub fn parameter(&self, name: &str) -> Option<&Secret<String>> {
-        self.parameters
-            .iter()
-            .find(|(held, _)| held.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value)
+        field::parameter(&self.parameters, name)
     }
 
     /// Every parameter, in the order written, each name in lower case.

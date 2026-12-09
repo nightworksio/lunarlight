@@ -10,7 +10,7 @@
 
 use std::fmt;
 
-use crate::field::{Reading, tchar};
+use crate::field::{self, Reading, tchar};
 
 /// The media type of a JSON body, asked for or answered.
 pub const JSON: &str = "application/json";
@@ -169,10 +169,7 @@ impl MediaType {
     /// escapes.
     #[must_use]
     pub fn parameter(&self, name: &str) -> Option<&str> {
-        self.parameters
-            .iter()
-            .find(|(held, _)| held.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value.as_str())
+        field::parameter(&self.parameters, name).map(String::as_str)
     }
 
     /// Every parameter, in the order written, each name in lower case.

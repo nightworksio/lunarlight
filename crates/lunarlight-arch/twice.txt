@@ -58,6 +58,7 @@ crates/lunarlight-forge/src/api.rs:Forge::named
 crates/lunarlight-messageformat/src/plural.rs:Category::named
 crates/lunarlight-signature/src/cavage.rs:Named::from_name
 crates/lunarlight-statement/src/format.rs:Format::named
+crates/lunarlight-webhook/src/openid/id_token.rs:Algorithm::named
 
 # Kept apart (Q13.16): the two `Forge` enums are both in L2, so neither can
 # use the other's; `named(other.name())` converts between them.
@@ -193,9 +194,6 @@ fuzz/fuzz_targets/glob_match.rs:reference::segment
 crates/lunarlight-glob/src/glob/tests.rs:reference::walk
 fuzz/fuzz_targets/glob_match.rs:reference::walk
 
-# Not in Q13: http's `Challenge` and `Link` find a parameter the same way.
-crates/lunarlight-http/src/challenge.rs:Challenge::parameter
-crates/lunarlight-http/src/link.rs:Link::parameter
 
 # Not in Q13: http's challenge and link errors have the same three kinds.
 crates/lunarlight-http/src/challenge.rs:ChallengeError::kind

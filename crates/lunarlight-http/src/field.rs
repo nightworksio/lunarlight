@@ -54,6 +54,16 @@ impl Reading<'_> {
     }
 }
 
+/// The value of the parameter `name` among `parameters`, each a name and
+/// its value, whatever the case of the name, as the first that names it
+/// holds it: a parameter's name carries no case in any field that has them.
+pub(crate) fn parameter<'p, V>(parameters: &'p [(String, V)], name: &str) -> Option<&'p V> {
+    parameters
+        .iter()
+        .find(|(held, _)| held.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value)
+}
+
 /// Whether `c` may stand in a token.
 pub(crate) fn tchar(c: char) -> bool {
     c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c)
