@@ -1,0 +1,14 @@
+{
+    "component": "crypto",
+    "case": "coded-seal/records-filled-to-the-last",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "record_size": 25,
+        "key_id": "",
+        "plain": "c2l4dGVlbiBieXRlcyEhIQ==",
+        "drawn": "b8d0a45a2358cca4e704df638b7faa58"
+    },
+    "expect": {
+        "ok": "uNCkWiNYzKTnBN9ji3+qWAAAABkA9FLeOIrpIZ8Cf4Ew3CaffcKTgbh01Z/FQtMC54u3A2mBx7/Wd+fGDmT8Fs0wn8+A3wQ="
+    }
+}

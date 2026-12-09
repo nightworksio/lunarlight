@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "coded-open/rfc8188-encryption-of-a-response",
+    "input": {
+        "under": "yqdlZ+tYemfogSmv7Ws5PQ==",
+        "sealed": "I1BsxtFttlv3u/Oo94xnmwAAEAAA+NAVub2qFgBEuQKRapoZu+IxkIva3MEB1PD+ly8Thjg="
+    },
+    "expect": {
+        "ok": "SSBhbSB0aGUgd2FscnVz"
+    }
+}

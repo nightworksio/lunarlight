@@ -1,0 +1,12 @@
+{
+    "component": "crypto",
+    "case": "push-open/a-private-key-of-31-bytes",
+    "input": {
+        "private": "V1enDdSlPlU6a79x/+/qKHTsB6azeePEj4laAtwz3g==",
+        "auth": "BTBZMqHH6r4Tts7J/aSIgg==",
+        "sealed": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI/c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A/yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj/Qulcy4a+fN"
+    },
+    "expect": {
+        "error": "invalid"
+    }
+}

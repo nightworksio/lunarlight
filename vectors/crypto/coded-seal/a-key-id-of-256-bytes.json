@@ -1,0 +1,14 @@
+{
+    "component": "crypto",
+    "case": "coded-seal/a-key-id-of-256-bytes",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "record_size": 4096,
+        "key_id": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+        "plain": "SSBhbSB0aGUgd2FscnVz",
+        "drawn": "b8d0a45a2358cca4e704df638b7faa58"
+    },
+    "expect": {
+        "error": "unsealable"
+    }
+}

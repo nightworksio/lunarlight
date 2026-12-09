@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "coded-open/a-record-of-zeros",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "sealed": "uNCkWiNYzKTnBN9ji3+qWAAAABQAhzvAQoWpANZLv2zFhJNecHqr"
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

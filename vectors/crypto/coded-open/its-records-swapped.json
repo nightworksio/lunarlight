@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "coded-open/its-records-swapped",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "sealed": "uNCkWiNYzKTnBN9ji3+qWAAAABkCYTHUW+SPqFA908cjnU4RQoSmDPdKwtYipL+4zhvHIc/4J74DqnRmKL8co7qkciRYxA8qBQ=="
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

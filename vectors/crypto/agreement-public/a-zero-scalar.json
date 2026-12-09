@@ -1,0 +1,10 @@
+{
+    "component": "crypto",
+    "case": "agreement-public/a-zero-scalar",
+    "input": {
+        "private": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    "expect": {
+        "error": "refused"
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "component": "crypto",
+    "case": "push-open/a-header-cut-short",
+    "input": {
+        "private": "q1dXpw3UpT5VOmu/cf/v6ih07Aems3njxI+JWgLcM94=",
+        "auth": "BTBZMqHH6r4Tts7J/aSIgg==",
+        "sealed": "DGv6ra1nlYgDCS1FRnbzlwAAEAA="
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

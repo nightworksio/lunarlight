@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "coded-open/a-header-alone",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "sealed": "uNCkWiNYzKTnBN9ji3+qWAAAABQA"
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

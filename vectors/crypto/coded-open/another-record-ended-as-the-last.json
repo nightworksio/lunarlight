@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "coded-open/another-record-ended-as-the-last",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "sealed": "uNCkWiNYzKTnBN9ji3+qWAAAABQA5lmkTB3wf2LkwZrxLmy/QOKcXhHSeUdvUQaFtDsGek1AcXpu0c8="
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

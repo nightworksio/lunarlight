@@ -1,0 +1,14 @@
+{
+    "component": "crypto",
+    "case": "push-seal/nothing-drawn",
+    "input": {
+        "public": "BCVxsr7N/eNgVRqvHtD0zTZsEc6+VV+JvLexhqUzORcxaOzi6+AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4=",
+        "auth": "BTBZMqHH6r4Tts7J/aSIgg==",
+        "plain": "V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24=",
+        "padding": 0,
+        "drawn": ""
+    },
+    "expect": {
+        "error": "unsealable"
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "coded-open/padded-in-each-record",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "sealed": "uNCkWiNYzKTnBN9ji3+qWAAAABQA5lmnTMecRjEdJF6yGIKWztXhTtPSeZPu8mrsQo0rwUVYgZwHkYVySA=="
+    },
+    "expect": {
+        "ok": "YWJj"
+    }
+}

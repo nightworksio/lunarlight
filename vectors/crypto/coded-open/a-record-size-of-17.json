@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "coded-open/a-record-size-of-17",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "sealed": "uNCkWiNYzKTnBN9ji3+qWAAAABEA5jl7IozjjfYGBPG3jcAfhTvs"
+    },
+    "expect": {
+        "error": "unsealed"
+    }
+}

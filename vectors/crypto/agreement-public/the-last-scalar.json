@@ -1,0 +1,10 @@
+{
+    "component": "crypto",
+    "case": "agreement-public/the-last-scalar",
+    "input": {
+        "private": "/////wAAAAD//////////7zm+q2nF56E87nKwvxjJVA="
+    },
+    "expect": {
+        "ok": "BGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWsBy9HAHlgGVxGBS1g/Bh6dQxzKmUzqExNEm/l8hArgo="
+    }
+}

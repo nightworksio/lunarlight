@@ -1,0 +1,14 @@
+{
+    "component": "crypto",
+    "case": "coded-seal/records-of-25-bytes",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "record_size": 25,
+        "key_id": "YTE=",
+        "plain": "SSBhbSB0aGUgd2FscnVz",
+        "drawn": "b8d0a45a2358cca4e704df638b7faa58"
+    },
+    "expect": {
+        "ok": "uNCkWiNYzKTnBN9ji3+qWAAAABkCYTHOG8chz/gn2gI0ofGmv5f+6AkiuXzlWpUMkQzygrZXO6L+z5uKh9iiBcajZ/n9e5IG"
+    }
+}

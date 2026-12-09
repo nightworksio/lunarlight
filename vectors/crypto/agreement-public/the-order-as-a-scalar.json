@@ -1,0 +1,10 @@
+{
+    "component": "crypto",
+    "case": "agreement-public/the-order-as-a-scalar",
+    "input": {
+        "private": "/////wAAAAD//////////7zm+q2nF56E87nKwvxjJVE="
+    },
+    "expect": {
+        "error": "refused"
+    }
+}

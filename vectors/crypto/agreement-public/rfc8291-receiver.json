@@ -1,0 +1,10 @@
+{
+    "component": "crypto",
+    "case": "agreement-public/rfc8291-receiver",
+    "input": {
+        "private": "q1dXpw3UpT5VOmu/cf/v6ih07Aems3njxI+JWgLcM94="
+    },
+    "expect": {
+        "ok": "BCVxsr7N/eNgVRqvHtD0zTZsEc6+VV+JvLexhqUzORcxaOzi6+AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4="
+    }
+}

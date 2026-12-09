@@ -68,6 +68,33 @@
 //!   `unsealed`, or `invalid` for a key that is not 32 bytes.
 //! - `box-public/…`: `input` is `{ "private" }`, a private key, and `expect` is
 //!   `{ "ok": "<its public half>" }`.
+//! - `agree/…`: `input` is `{ "private", "public" }`, a scalar on P-256 and
+//!   an uncompressed point, and `expect` is `{ "ok": "<the secret they
+//!   agree>" }`, the error `refused` for a point off the curve or a scalar
+//!   that is zero or not below the order, `invalid` for a key of another
+//!   length, or `unsupported` for a point that does not start with `0x04`.
+//! - `agreement-public/…`: `input` is `{ "private" }`, and `expect` is
+//!   `{ "ok": "<its public half, uncompressed>" }` or the errors of `agree/`.
+//! - `push-seal/…`: `input` is `{ "public", "auth", "plain", "padding",
+//!   "drawn" }`: the browser's key and `auth` secret, the message, how many
+//!   zero bytes pad it, and in hex the bytes the implementation draws, 32
+//!   for the message key's scalar as often as it draws one, then 16 for the
+//!   salt. `expect` is `{ "ok": "<the push message>" }`, or the error
+//!   `too_long` past 3993 bytes, which is asked before the key is read,
+//!   `refused` for a browser key off the curve, `unsealable` where the
+//!   bytes run out or four draws give no scalar, or `invalid` for a key or
+//!   a secret of another length.
+//! - `push-open/…`: `input` is `{ "private", "auth", "sealed" }`, the
+//!   browser's private key and `auth` secret and the message, and `expect`
+//!   is `{ "ok": "<what was sealed>" }`, the error `unsealed`, `refused`
+//!   for a scalar outside the curve, or `invalid`.
+//! - `coded-seal/…`: `input` is `{ "under", "record_size", "key_id",
+//!   "plain", "drawn" }`, the keying material, the coding, the body, and in
+//!   hex the 16 bytes of the salt the implementation draws. `expect` is
+//!   `{ "ok": "<the coded body>" }`, or the error `unsealable` for a record
+//!   size below 18, a key id past 255 bytes, or no bytes drawn.
+//! - `coded-open/…`: `input` is `{ "under", "sealed" }`, and `expect` is
+//!   `{ "ok": "<the body>" }` or the error `unsealed`.
 //!
 //! No key here is a credential. Each is printed in an RFC to test against:
 //! the keys of RFC 7515's appendices A.1 to A.3, of RFC 8037's appendix A,
@@ -79,7 +106,12 @@
 //! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
 //! the key pair they are, with the nonce it derives. Its keys are those of
-//! RFC 7748's section 6.1. The Ed25519 keys and signatures a strict check
+//! RFC 7748's section 6.1. The cases of `agree/`, `push-seal/`, `push-open/`,
+//! `coded-seal/` and `coded-open/` named after an RFC are RFC 8291's
+//! section 5 and RFC 8188's section 3, with the keys, the salts and the
+//! bodies they print; every other was made, and every record crafted, by
+//! OpenSSL's ECDH, HKDF and AES-128-GCM, which also make the RFCs' bodies
+//! byte for byte. The Ed25519 keys and signatures a strict check
 //! refuses were computed with the reference arithmetic of RFC 8032, each
 //! so that a check that is not strict accepts it.
 
@@ -101,8 +133,9 @@ mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use lunarlight_crypto::{
-        Algorithm, BoxPrivateKey, BoxPublicKey, Curve, Jwk, PrivateKey, PublicKey, Sealing,
-        SharedKey, SigningKey,
+        AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
+        BoxPublicKey, Coding, Curve, Jwk, PrivateKey, PublicKey, Sealing, SharedKey, SigningKey,
+        Subscription,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -319,6 +352,71 @@ mod runner {
         Ok(json!(STANDARD.encode(half.as_bytes())))
     }
 
+    fn agreement_key(input: &Value) -> Result<AgreementPrivateKey, &'static str> {
+        AgreementPrivateKey::new(&Secret::new(bytes(&input["private"])))
+            .map_err(|error| error.kind())
+    }
+
+    fn agreement_point(input: &Value) -> Result<AgreementPublicKey, &'static str> {
+        AgreementPublicKey::new(&bytes(&input["public"])).map_err(|error| error.kind())
+    }
+
+    fn auth(input: &Value) -> Result<AuthSecret, &'static str> {
+        AuthSecret::new(&Secret::new(bytes(&input["auth"]))).map_err(|error| error.kind())
+    }
+
+    fn agree(input: &Value) -> Result<Value, &'static str> {
+        let (key, point) = (agreement_key(input)?, agreement_point(input)?);
+        RustCrypto::verifying()
+            .agreed(&key, &point)
+            .map(|secret| json!(STANDARD.encode(secret.expose())))
+            .map_err(|error| error.kind())
+    }
+
+    fn agreement_public(input: &Value) -> Result<Value, &'static str> {
+        RustCrypto::verifying()
+            .agreement_public_half(&agreement_key(input)?)
+            .map(|public| json!(STANDARD.encode(public.as_bytes())))
+            .map_err(|error| error.kind())
+    }
+
+    fn push_seal(input: &Value) -> Result<Value, &'static str> {
+        let to = Subscription::new(agreement_point(input)?, auth(input)?);
+        let padding = usize::try_from(input["padding"].as_u64().unwrap()).unwrap();
+        pure(unhex(&input["drawn"]))
+            .sealed_push(&to, &bytes(&input["plain"]), padding)
+            .map(|sealed| json!(STANDARD.encode(sealed)))
+            .map_err(|error| error.kind())
+    }
+
+    fn push_open(input: &Value) -> Result<Value, &'static str> {
+        let (key, auth) = (agreement_key(input)?, auth(input)?);
+        RustCrypto::verifying()
+            .opened_push(&key, &auth, &bytes(&input["sealed"]))
+            .map(|plain| json!(STANDARD.encode(plain.expose())))
+            .map_err(|error| error.kind())
+    }
+
+    fn coded_seal(input: &Value) -> Result<Value, &'static str> {
+        let record_size = u32::try_from(input["record_size"].as_u64().unwrap()).unwrap();
+        let key_id = bytes(&input["key_id"]);
+        pure(unhex(&input["drawn"]))
+            .sealed_coded(
+                &shared(input),
+                Coding::new(record_size, &key_id),
+                &bytes(&input["plain"]),
+            )
+            .map(|sealed| json!(STANDARD.encode(sealed)))
+            .map_err(|error| error.kind())
+    }
+
+    fn coded_open(input: &Value) -> Result<Value, &'static str> {
+        RustCrypto::verifying()
+            .opened_coded(&shared(input), &bytes(&input["sealed"]))
+            .map(|plain| json!(STANDARD.encode(plain.expose())))
+            .map_err(|error| error.kind())
+    }
+
     /// The algorithm a JWS or HTTP Message Signatures name names, by each
     /// of its names and the kind of key it takes.
     fn named(input: &Value) -> Value {
@@ -368,6 +466,18 @@ mod runner {
             box_open(input)
         } else if case.starts_with("box-public/") {
             box_public(input)
+        } else if case.starts_with("agree/") {
+            agree(input)
+        } else if case.starts_with("agreement-public/") {
+            agreement_public(input)
+        } else if case.starts_with("push-seal/") {
+            push_seal(input)
+        } else if case.starts_with("push-open/") {
+            push_open(input)
+        } else if case.starts_with("coded-seal/") {
+            coded_seal(input)
+        } else if case.starts_with("coded-open/") {
+            coded_open(input)
         } else {
             panic!("{case} is no kind of case this runner knows");
         };

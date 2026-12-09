@@ -1,0 +1,14 @@
+{
+    "component": "crypto",
+    "case": "coded-seal/nothing-drawn",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "record_size": 4096,
+        "key_id": "",
+        "plain": "SSBhbSB0aGUgd2FscnVz",
+        "drawn": ""
+    },
+    "expect": {
+        "error": "unsealable"
+    }
+}

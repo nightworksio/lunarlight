@@ -1,0 +1,14 @@
+{
+    "component": "crypto",
+    "case": "coded-seal/a-record-size-of-17",
+    "input": {
+        "under": "BO3ZVPxUlnLORbVGMpbT1Q==",
+        "record_size": 17,
+        "key_id": "",
+        "plain": "SSBhbSB0aGUgd2FscnVz",
+        "drawn": "b8d0a45a2358cca4e704df638b7faa58"
+    },
+    "expect": {
+        "error": "unsealable"
+    }
+}

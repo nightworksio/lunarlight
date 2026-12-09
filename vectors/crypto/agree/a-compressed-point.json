@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "agree/a-compressed-point",
+    "input": {
+        "private": "yfWPiYE+n46HLnH0KqZOF1fJJU3MYrct3AELtAQ+oRw=",
+        "public": "AiVxsr7N/eNgVRqvHtD0zTZsEc6+VV+JvLexhqUzORcx"
+    },
+    "expect": {
+        "error": "invalid"
+    }
+}

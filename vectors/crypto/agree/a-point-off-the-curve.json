@@ -1,0 +1,11 @@
+{
+    "component": "crypto",
+    "case": "agree/a-point-off-the-curve",
+    "input": {
+        "private": "yfWPiYE+n46HLnH0KqZOF1fJJU3MYrct3AELtAQ+oRw=",
+        "public": "BCVxsr7N/eNgVRqvHtD0zTZsEc6+VV+JvLexhqUzORcxaOzi6+AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw8="
+    },
+    "expect": {
+        "error": "refused"
+    }
+}

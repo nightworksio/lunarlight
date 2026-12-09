@@ -1,0 +1,10 @@
+{
+    "component": "crypto",
+    "case": "agreement-public/a-scalar-of-33-bytes",
+    "input": {
+        "private": "AMn1j4mBPp+Ohy5x9CqmThdXySVNzGK3LdwBC7QEPqEc"
+    },
+    "expect": {
+        "error": "invalid"
+    }
+}
