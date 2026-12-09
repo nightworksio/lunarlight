@@ -35,10 +35,12 @@ use RecursiveIteratorIterator;
  * So every pattern a package hands to a `preg_*` function or to `Lunarlight\Bytes\Pcre` is read
  * with a PHP parser, as far as it is written in the source: a literal, literals joined, a constant
  * of a class, or a variable set to those. Each is parsed here and refused where a group is
- * repeated without bound, or where one of its alternatives begins with a run something after it
- * can fail. A pattern that is anchored by `^`, `\A` or `\G`, or that opens with a lookbehind which
- * a run's own characters fail, such as `(?<![ \t])[ \t]+$`, is tried once per run, and passes. A
- * pattern made of what the source does not say, such as one a caller hands over, is not read.
+ * repeated without bound, or where one of its alternatives can begin with a run something after it
+ * can fail: what can match nothing in front of a run, as `-?`, `\B` or a lookahead, is read past, as
+ * a try reads past it at every place. A run held by `^` without the `m` flag, `\A` or `\G`, or by a
+ * negative lookbehind of its own characters, such as `(?<![ \t])[ \t]+$`, is tried once, and passes;
+ * `^` under `m` holds at every line, and another lookbehind can hold within the run. A pattern made
+ * of what the source does not say, such as one a caller hands over, is not read.
  *
  * The parse knows what a pattern of these packages is made of, and no more: groups, lookarounds,
  * verbs, classes, escapes, alternatives and quantifiers, without the `x` flag.
@@ -79,6 +81,15 @@ final class PatternsTest extends TestCase
         yield 'a run before a sign' => ['~\s*#~', $run];
         yield 'a run in a group' => ['/(?:a|\d++)x/', $run];
         yield 'a run before a lookahead' => ['#[\]\\\\]+(?=x)#', $run];
+        yield 'a run after what can be left out' => ['/-?[ \t]+$/', $run];
+        yield 'a run after a group that can be left out' => ['/(?:ab|)[ \t]+$/', $run];
+        yield 'a run after a boundary that holds within it' => ['/\B[ \t]+$/', $run];
+        yield 'a run at a word boundary' => ['/\bx+$/', $run];
+        yield 'a run after a lookahead' => ['/(?=[ \t])[ \t]+$/', $run];
+        yield 'a run after a lookbehind its characters pass' => ['/(?<=[ \t])[ \t]+$/', $run];
+        yield 'a run after a negative lookbehind of other characters' => ['/(?<!a)[ \t]+$/', $run];
+        yield 'a run from the start of each line' => ['/^\s*#/m', $run];
+        yield 'a run from the start of each line, by an option' => ['/(?m)^[ \t]*#/', $run];
         yield 'a repeated group' => ['/\A"(?:[^"\\\\]|\\\\.)*"\z/', $repeated];
         yield 'a possessive repeated group' => ['/\A(?:ab)*+\z/', $repeated];
         yield 'a group repeated past the bound' => ['/^(?:ab){1,65}$/D', $repeated];
@@ -88,8 +99,9 @@ final class PatternsTest extends TestCase
         yield 'a run with nothing after it' => ['/[A-Z]+/', null];
         yield 'a run after which nothing can fail' => ['/[^;]*;?/', null];
         yield 'a run from where the last match ended' => ['/\G[a-z]+=/', null];
-        yield 'a run from the start of a line' => ['/^[ \t]*#/m', null];
-        yield 'a run at a word boundary' => ['/\bx+$/', null];
+        yield 'an anchored run after what can be left out' => ['/\A-?[ \t]+$/', null];
+        yield 'a run after a negative lookbehind of its own characters' => ['/-?(?<![ \t])[ \t]+$/', null];
+        yield 'a run after what never matches' => ['/(*FAIL)[ \t]+$/', null];
         yield 'a bounded run' => ['/={1,2}$/', null];
         yield 'a run the next try skips' => ['/(?:[a-z]++|[0-9])(*SKIP)(*FAIL)|[0-9]/', null];
         yield 'a group repeated within the bound' => ['/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/D', null];
@@ -296,7 +308,10 @@ final class PatternsTest extends TestCase
         $delimiter = $pattern[0];
         $end = strrpos($pattern, $delimiter);
         \assert($end !== false && $end > 0);
-        $alternatives = new PcrePattern(substr($pattern, 1, $end - 1))->alternatives();
+        $source = substr($pattern, 1, $end - 1);
+        // `^` holds at the start of every line under the `m` flag, given after the pattern or within it.
+        $lines = str_contains(substr($pattern, $end + 1), 'm') || preg_match('/\(\?[a-zA-Z]*m/', $source) === 1;
+        $alternatives = new PcrePattern($source, $lines)->alternatives();
         if (self::repeats($alternatives)) {
             return 'a group is repeated without bound';
         }
@@ -325,28 +340,62 @@ final class PatternsTest extends TestCase
     }
 
     /**
-     * Whether `alternative`, followed by `rest`, begins with a run that something after it can fail.
+     * Whether `alternative`, followed by `rest`, can begin with a run that something after it can
+     * fail. What can match nothing in front of the run is read past, as a try reads past it at every
+     * place: only an anchor, or a negative lookbehind of the run's own text, holds a run to one try.
      *
      * @param list<PatternTerm> $alternative
      * @param list<PatternTerm> $rest
      */
     private static function runFirst(array $alternative, array $rest): bool
     {
-        $first = $alternative[0] ?? null;
-        if ($first === null || $first->kind === PatternTerm::ASSERTION) {
-            return false;
-        }
-        $after = [...\array_slice($alternative, 1), ...$rest];
-        if ($first->kind === PatternTerm::GROUP && $first->max === 1) {
-            return array_any($first->alternatives, static fn(array $inner): bool => self::runFirst($inner, $after));
+        $terms = [...$alternative, ...$rest];
+        foreach ($terms as $at => $term) {
+            $after = \array_slice($terms, $at + 1);
+            if ($term->kind === PatternTerm::ANCHOR || self::holdsOnce($term, $after[0] ?? null)) {
+                return false;
+            }
+            $run = $term->kind === PatternTerm::GROUP && $term->max === 1
+                ? array_any($term->alternatives, static fn(array $inner): bool => self::runFirst($inner, $after))
+                : self::isRun($term, $after);
+            if ($run) {
+                return true;
+            }
+            if (!self::empty($term)) {
+                return false;
+            }
         }
 
-        // `(*SKIP)` after the run tries the pattern again where the run ended, and not within it.
-        return $first->max === PHP_INT_MAX
-            && !array_any($after, static fn(PatternTerm $term): bool => $term->kind === PatternTerm::SKIP)
-            && array_any(
-                $after,
-                static fn(PatternTerm $term): bool => $term->kind === PatternTerm::ASSERTION || $term->min > 0,
-            );
+        return false;
+    }
+
+    /**
+     * Whether `term` is a run that something in `after` can fail. `(*SKIP)` after the run tries the
+     * pattern again where the run ended, and not within it.
+     *
+     * @param list<PatternTerm> $after
+     */
+    private static function isRun(PatternTerm $term, array $after): bool
+    {
+        return $term->max === PHP_INT_MAX
+            && !array_any($after, static fn(PatternTerm $next): bool => $next->kind === PatternTerm::SKIP)
+            && array_any($after, static fn(PatternTerm $next): bool => $next->min > 0);
+    }
+
+    /** Whether `term` is a negative lookbehind of the text of the run `next`, which fails within the run. */
+    private static function holdsOnce(PatternTerm $term, ?PatternTerm $next): bool
+    {
+        return $term->kind === PatternTerm::BEHIND && $next?->max === PHP_INT_MAX && $next->text === $term->text;
+    }
+
+    /** Whether `term` can match no character. */
+    private static function empty(PatternTerm $term): bool
+    {
+        return $term->min === 0
+            || \in_array($term->kind, [PatternTerm::ASSERTION, PatternTerm::BEHIND, PatternTerm::SKIP], true)
+            || ($term->kind === PatternTerm::GROUP && array_any(
+                $term->alternatives,
+                static fn(array $inner): bool => array_all($inner, self::empty(...)),
+            ));
     }
 }

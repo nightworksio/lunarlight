@@ -27,7 +27,8 @@ final class PcrePattern
 
     private int $at = 0;
 
-    public function __construct(private readonly string $source) {}
+    /** @param bool $lines whether `^` holds at the start of every line, as under the `m` flag */
+    public function __construct(private readonly string $source, private readonly bool $lines = false) {}
 
     /** @return list<list<PatternTerm>> */
     public function alternatives(): array
@@ -57,21 +58,30 @@ final class PcrePattern
         }
         $assertion = $this->taken(self::ASSERTION);
         if ($assertion !== '') {
-            return new PatternTerm($assertion === '(*SKIP)' ? PatternTerm::SKIP : PatternTerm::ASSERTION);
+            return new PatternTerm(match (true) {
+                $assertion === '(*SKIP)' => PatternTerm::SKIP,
+                ($assertion === '^' && !$this->lines)
+                    || \in_array($assertion, ['\\A', '\\G', '(*FAIL)', '(*F)'], true) => PatternTerm::ANCHOR,
+                default => PatternTerm::ASSERTION,
+            });
         }
         $opening = $this->taken(self::OPENING);
         if ($opening !== '') {
+            $from = $this->at;
             $inner = $this->alternatives();
+            $text = substr($this->source, $from, $this->at - $from);
             ++$this->at;
-            $looks = preg_match('/^\(\?<?[=!]/', $opening) === 1;
+            $kind = match (true) {
+                $opening === '(?<!' => PatternTerm::BEHIND,
+                preg_match('/^\(\?<?[=!]/', $opening) === 1 => PatternTerm::ASSERTION,
+                default => PatternTerm::GROUP,
+            };
 
-            return new PatternTerm($looks ? PatternTerm::ASSERTION : PatternTerm::GROUP, alternatives: $inner);
+            return new PatternTerm($kind, alternatives: $inner, text: $text);
         }
-        if ($this->taken(self::CLASS_) === '') {
-            $this->taken(self::ONE);
-        }
+        $class = $this->taken(self::CLASS_);
 
-        return new PatternTerm(PatternTerm::ONE);
+        return new PatternTerm(PatternTerm::ONE, text: $class === '' ? $this->taken(self::ONE) : $class);
     }
 
     /** `term` with the quantifier after it, where one is. */
@@ -89,7 +99,7 @@ final class PcrePattern
             default => [(int) $least, $comma === '' ? (int) $least : ($most === '' ? PHP_INT_MAX : (int) $most)],
         };
 
-        return new PatternTerm($term->kind, $min, $max, $term->alternatives);
+        return new PatternTerm($term->kind, $min, $max, $term->alternatives, $term->text);
     }
 
     /** What `pattern` matches at the place reached, which is then past it; nothing where it matches none. */
