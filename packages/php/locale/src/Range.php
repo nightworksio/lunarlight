@@ -33,7 +33,7 @@ final readonly class Range implements Stringable
         if (Extension::answers('locale')) {
             return self::fromNative(NativeRange::parse($text));
         }
-        if (\strlen($text) > Tag::LONGEST) {
+        if (\strlen($text) > Tag::MOST_BYTES) {
             throw new TagError(Fault::TooLong);
         }
         if (!Utf8::is($text)) {

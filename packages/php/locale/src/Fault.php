@@ -7,7 +7,7 @@ namespace Lunarlight\Locale;
 /** The kind of a {@see TagError}, by the name it has in every language. */
 enum Fault: string
 {
-    /** The text is longer than {@see Tag::LONGEST}. */
+    /** The text is longer than {@see Tag::MOST_BYTES}. */
     case TooLong = 'too_long';
 
     /** The subtag cannot be where it is. */
@@ -34,7 +34,7 @@ enum Fault: string
 
     /**
      * The text is not UTF-8, which every tag is. Only for a text of no more than
-     * {@see Tag::LONGEST} bytes: a longer one is {@see Fault::TooLong} whatever it holds.
+     * {@see Tag::MOST_BYTES} bytes: a longer one is {@see Fault::TooLong} whatever it holds.
      */
     case NotUtf8 = 'not_utf8';
 }

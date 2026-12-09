@@ -182,7 +182,7 @@ final class SpellingTest extends TestCase
 
     public function testALongTextIsRefusedBeforeItIsRead(): void
     {
-        $longest = 'b+' . str_repeat('a', Tag::LONGEST - 2);
+        $longest = 'b+' . str_repeat('a', Tag::MOST_BYTES - 2);
         try {
             Spelling::Android->read($longest);
             self::fail('it is read');
@@ -204,8 +204,8 @@ final class SpellingTest extends TestCase
         foreach (Spelling::cases() as $spelling) {
             $refused = [
                 "pt_\xFFBR" => Fault::NotUtf8,
-                str_repeat("\xFF", Tag::LONGEST) => Fault::NotUtf8,
-                str_repeat("\xFF", Tag::LONGEST + 1) => Fault::TooLong,
+                str_repeat("\xFF", Tag::MOST_BYTES) => Fault::NotUtf8,
+                str_repeat("\xFF", Tag::MOST_BYTES + 1) => Fault::TooLong,
             ];
             foreach ($refused as $bytes => $fault) {
                 try {

@@ -16,7 +16,7 @@ use SensitiveParameter;
 final readonly class AcceptLanguage
 {
     /** How many entries of a header are read: a browser sends a few, and a stranger sends any. */
-    public const int MOST = 32;
+    public const int MOST_ENTRIES = 32;
 
     /**
      * @param list<Range> $ranges
@@ -35,7 +35,7 @@ final readonly class AcceptLanguage
      * with a comma first.
      *
      * An entry that cannot be read is passed over, as is everything after the first
-     * {@see AcceptLanguage::MOST}, the empty ones counted: a request is not refused for the
+     * {@see AcceptLanguage::MOST_ENTRIES}, the empty ones counted: a request is not refused for the
      * language it asks for.
      */
     public static function read(string $header): self
@@ -59,7 +59,7 @@ final readonly class AcceptLanguage
     private static function own(string $header): self
     {
         $entries = [];
-        foreach (\array_slice(explode(',', $header), 0, self::MOST) as $text) {
+        foreach (\array_slice(explode(',', $header), 0, self::MOST_ENTRIES) as $text) {
             $entry = self::entry($text);
             if ($entry !== null) {
                 $entries[] = $entry;

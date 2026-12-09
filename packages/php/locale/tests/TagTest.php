@@ -75,8 +75,8 @@ final class TagTest extends TestCase
         self::assertSame([Fault::Repeated, 'a'], \array_slice(self::refused('en-a-bb-A-cc'), 0, 2));
         self::assertSame([Fault::NotUtf8, null, 'the language tag is not UTF-8'], self::refused("\xFF"));
         self::assertSame(Fault::NotUtf8, self::refused("nl-\xFFBE")[0]);
-        self::assertSame(Fault::NotUtf8, self::refused(str_repeat("\xFF", Tag::LONGEST))[0]);
-        self::assertSame(Fault::TooLong, self::refused(str_repeat("\xFF", Tag::LONGEST + 1))[0], 'the length first');
+        self::assertSame(Fault::NotUtf8, self::refused(str_repeat("\xFF", Tag::MOST_BYTES))[0]);
+        self::assertSame(Fault::TooLong, self::refused(str_repeat("\xFF", Tag::MOST_BYTES + 1))[0], 'the length first');
         self::assertSame(Fault::Malformed, self::refused('é')[0], 'text that is no tag');
         // A subtag is quoted as Rust's `{:?}` quotes it, so the message is the crate's byte for byte.
         foreach (

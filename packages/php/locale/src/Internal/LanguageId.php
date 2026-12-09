@@ -71,7 +71,7 @@ final readonly class LanguageId
     /**
      * The tag these parts are, with `und` for no language.
      *
-     * @throws TagError of {@see Fault::TooLong} where it is longer than {@see Tag::LONGEST}
+     * @throws TagError of {@see Fault::TooLong} where it is longer than {@see Tag::MOST_BYTES}
      */
     public function tag(): Tag
     {

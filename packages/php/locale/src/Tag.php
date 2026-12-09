@@ -26,7 +26,7 @@ use Stringable;
 final readonly class Tag implements Stringable
 {
     /** The longest tag that is read, in bytes. The RFC sets no limit, and a tag often comes from a stranger. */
-    public const int LONGEST = 128;
+    public const int MOST_BYTES = 128;
 
     /**
      * Where the parts of a tag start that is all rest: a grandfathered one, read whole, and the
@@ -51,7 +51,7 @@ final readonly class Tag implements Stringable
     ) {}
 
     /**
-     * The tag `text` writes. The length is checked first, so more than {@see Tag::LONGEST}
+     * The tag `text` writes. The length is checked first, so more than {@see Tag::MOST_BYTES}
      * bytes are {@see Fault::TooLong} whatever they hold, and then that they are UTF-8.
      *
      * @throws TagError where `text` is not a language tag
@@ -84,7 +84,7 @@ final readonly class Tag implements Stringable
      */
     public static function read(#[SensitiveParameter] string $text): self
     {
-        if (\strlen($text) > self::LONGEST) {
+        if (\strlen($text) > self::MOST_BYTES) {
             throw new TagError(Fault::TooLong);
         }
         if (!Utf8::is($text)) {
@@ -184,7 +184,7 @@ final readonly class Tag implements Stringable
      *
      * `iw` is `he`, `zh-yue` is `yue`, and `en-BU` is `en-MM`. Making a canonical tag canonical
      * changes nothing. A tag stays as it is where its canonical form would be longer than
-     * {@see Tag::LONGEST}.
+     * {@see Tag::MOST_BYTES}.
      */
     public function canonical(): self
     {
@@ -254,7 +254,7 @@ final readonly class Tag implements Stringable
      *                  unless the tag has its script and region already, of
      *                  {@see Fault::Unregistered} for an extended language that is not one of
      *                  the tag's language, and of {@see Fault::TooLong} where the tag would be
-     *                  longer than {@see Tag::LONGEST}
+     *                  longer than {@see Tag::MOST_BYTES}
      */
     public function maximize(): self
     {

@@ -77,7 +77,7 @@ enum Spelling: string
      * The language `text` spells in this system. The language need not exist:
      * {@see Tag::validate()} asks the registry.
      *
-     * @throws TagError of {@see Fault::TooLong} for a text longer than {@see Tag::LONGEST},
+     * @throws TagError of {@see Fault::TooLong} for a text longer than {@see Tag::MOST_BYTES},
      *                  whatever it holds, of {@see Fault::NotUtf8} for one that is not UTF-8, of
      *                  {@see Fault::Malformed} for one that is not spelled as this system spells a
      *                  language, and of {@see Fault::Unspellable} for one with a part no tag holds,
@@ -88,7 +88,7 @@ enum Spelling: string
         if (Extension::answers('locale')) {
             return Tag::fromNative(NativeSpelling::read($this->value, $text));
         }
-        if (\strlen($text) > Tag::LONGEST) {
+        if (\strlen($text) > Tag::MOST_BYTES) {
             throw new TagError(Fault::TooLong);
         }
         if (!Utf8::is($text)) {

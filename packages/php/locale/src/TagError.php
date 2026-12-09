@@ -29,7 +29,7 @@ final class TagError extends InvalidArgumentException
     ) {
         $quoted = Text::debugQuoted($subtag ?? '');
         parent::__construct(match ($fault) {
-            Fault::TooLong => 'the language tag is longer than ' . Tag::LONGEST . ' bytes',
+            Fault::TooLong => 'the language tag is longer than ' . Tag::MOST_BYTES . ' bytes',
             Fault::Malformed => "{$quoted} cannot be where it is in a language tag",
             Fault::Repeated => "{$quoted} is in the language tag twice",
             Fault::Unregistered => "{$quoted} is not in the registry of language subtags",
