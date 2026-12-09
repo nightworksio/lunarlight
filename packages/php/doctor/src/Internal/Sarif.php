@@ -8,6 +8,7 @@ use Lunarlight\Bytes\Utf8;
 use Lunarlight\Doctor\Checked;
 use Lunarlight\Doctor\Report;
 use Lunarlight\Doctor\Status;
+use Lunarlight\Http\Percent;
 use SensitiveParameter;
 
 /**
@@ -112,12 +113,12 @@ final class Sarif
     {
         $path = trim(str_replace('\\', '/', $directory), '/');
 
-        return $path === '' ? 'file:///' : 'file:///' . str_replace('%3A', ':', self::uri($path)) . '/';
+        return $path === '' ? 'file:///' : 'file:///' . Percent::encode(Utf8::lossy($path), '/:') . '/';
     }
 
     /** `file` as a URI reference: every byte outside RFC 3986's unreserved characters and `/` as `%XX`. */
     private static function uri(#[SensitiveParameter] string $file): string
     {
-        return str_replace('%2F', '/', rawurlencode(Utf8::lossy($file)));
+        return Percent::encode(Utf8::lossy($file), '/');
     }
 }
