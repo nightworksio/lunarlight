@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Http\Internal\Field;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
@@ -38,9 +39,6 @@ final readonly class Link
      * other may carry one: `anchor` is a URI, and a service may sign it as readily as the target.
      */
     private const array SHOWN = ['hreflang', 'media', 'rel', 'rev', 'title', 'title*', 'type'];
-
-    /** A token (RFC 9110, section 5.6.2). */
-    private const string TOKEN = "/\\G[!#$%&'*+\\-.^_`|~0-9A-Za-z]+/";
 
     /**
      * @param list<string> $relations
@@ -207,7 +205,7 @@ final readonly class Link
     private static function parameterAt(#[SensitiveParameter] string $text, int &$at): array
     {
         $at += strspn($text, " \t", $at);
-        if (preg_match(self::TOKEN, $text, $name, 0, $at) !== 1) {
+        if (preg_match(Field::TOKEN, $text, $name, 0, $at) !== 1) {
             throw new LinkError(LinkFault::Malformed);
         }
         $name = strtolower($name[0]);
@@ -219,8 +217,8 @@ final readonly class Link
             $at += strspn($text, " \t", $at);
             if (($text[$at] ?? '') === '"') {
                 ++$at;
-                $value = self::quoted($text, $at);
-            } elseif (preg_match(self::TOKEN, $text, $token, 0, $at) === 1) {
+                $value = Field::quoted($text, $at) ?? throw new LinkError(LinkFault::Malformed);
+            } elseif (preg_match(Field::TOKEN, $text, $token, 0, $at) === 1) {
                 $value = $token[0];
                 $at += \strlen($value);
             } else {
@@ -232,25 +230,5 @@ final readonly class Link
             $name,
             \in_array($name, self::SHOWN, true) ? SecretText::of($value) : SecretText::of(Secret::of($value)),
         ];
-    }
-
-    /**
-     * The rest of a quoted string, after its opening quote, with each escaped character taken as
-     * itself (RFC 9110, section 5.6.4). It is not read where it is not closed, or holds a control
-     * character other than a tab: what is not whole is not read.
-     */
-    private static function quoted(#[SensitiveParameter] string $text, int &$at): string
-    {
-        // A newline, escaped or not, is a control character, and refused whichever way it is read.
-        if (preg_match('/\G((?:[^"\\\\]|\\\\.)*)"/u', $text, $found, 0, $at) !== 1) {
-            throw new LinkError(LinkFault::Malformed);
-        }
-        $value = preg_replace('/\\\\(.)/su', '$1', $found[1]) ?? '';
-        if (preg_match('/[^\P{Cc}\t]/u', $value) === 1) {
-            throw new LinkError(LinkFault::Malformed);
-        }
-        $at += \strlen($found[0]);
-
-        return $value;
     }
 }

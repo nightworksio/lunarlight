@@ -119,6 +119,12 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.
+- `MediaType::parse` reads a `Content-Type` as RFC 9110 writes one, or is
+  null where it cannot: `essence` is its base value in lower case, `suffix`
+  its structured syntax suffix, and `isJson` and `isXml` tell JSON and XML
+  by name or by `+json` and `+xml`. `Response::mediaType` reads one, and
+  the class names the JSON, problem, form, octet-stream, XML, text and HTML
+  types.
 - `Percent::encode` writes bytes percent-encoded, keeping the unreserved
   characters and any others it is told to; `Percent::decode` reads a text
   a service wrote into its bytes, a `%` that starts no escape as itself,

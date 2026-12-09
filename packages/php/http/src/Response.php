@@ -40,6 +40,17 @@ final readonly class Response
         return Headers::first($this->headers, $name);
     }
 
+    /**
+     * What its body is, as its `Content-Type` says: null where it says nothing, or nothing that can
+     * be read as a media type.
+     */
+    public function mediaType(): ?MediaType
+    {
+        $type = $this->header('content-type');
+
+        return $type === null ? null : MediaType::parse($type);
+    }
+
     /** How long its `Retry-After` asks to wait, in seconds: {@see Headers::retryAfter()}. */
     public function retryAfter(): ?float
     {

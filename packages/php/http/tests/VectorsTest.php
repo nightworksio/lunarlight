@@ -15,6 +15,7 @@ use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
 use Lunarlight\Http\Link;
 use Lunarlight\Http\LinkError;
+use Lunarlight\Http\MediaType;
 use Lunarlight\Http\Percent;
 use Lunarlight\Http\PercentError;
 use Lunarlight\Http\Plain;
@@ -30,8 +31,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
- * `resolve/`, `base/`, `rate-limit/`, `link/` and `percent/`, answered as the Rust crate's `tests/vectors.rs` describes
- * them. The rest of the crate is Rust's alone.
+ * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/` and `media/`, answered as the Rust
+ * crate's `tests/vectors.rs` describes them. The rest of the crate is Rust's alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -54,7 +55,8 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'base/')
                 || str_starts_with($case, 'rate-limit/')
                 || str_starts_with($case, 'link/')
-                || str_starts_with($case, 'percent/'),
+                || str_starts_with($case, 'percent/')
+                || str_starts_with($case, 'media/'),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -81,6 +83,20 @@ final class VectorsTest extends VectorsTestCase
         }
         if (str_contains($this->case, '/http/link/')) {
             return self::links(new Response(200, self::headers($input), ''));
+        }
+        if (str_contains($this->case, '/http/media/')) {
+            $media = MediaType::parse($input->text('text'));
+
+            return ['ok' => $media === null ? null : [
+                'essence' => $media->essence(),
+                'type' => $media->type(),
+                'subtype' => $media->subtype(),
+                'suffix' => $media->suffix(),
+                'json' => $media->isJson(),
+                'xml' => $media->isXml(),
+                'parameters' => $media->parameters(),
+                'written' => $media->written(),
+            ]];
         }
         if (str_contains($this->case, '/http/percent/')) {
             return $this->percent($input);
