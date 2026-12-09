@@ -23,6 +23,10 @@ connect($url->expose()); // the one place the password is written out
   header value, kept as its pieces so that showing it never has to find the
   secret in it again. `expose()` writes it with its values, and
   `redacted()` without.
+- `HoldsSecret` is what a value made from a secret uses to be shown only as
+  that secret, as every key of `nightworksio/lunarlight-crypto` does:
+  printing it, dumping it and `json_encode` write the secret's redaction,
+  and it cannot be serialised.
 - `sameAs` compares two secrets by their name and every byte of their
   values, whatever the first difference.
 

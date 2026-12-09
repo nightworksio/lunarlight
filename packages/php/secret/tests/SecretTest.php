@@ -90,6 +90,7 @@ final class SecretTest extends TestCase
         yield 'a secret with none' => [Secret::of(self::VALUE)];
         yield 'a text' => [$text];
         yield 'an object holding both' => [$object];
+        yield 'a key made from a secret' => [new Key($named)];
     }
 
     /** Every route PHP has for showing an object, the ones that read past `__debugInfo` among them. */
@@ -121,6 +122,7 @@ final class SecretTest extends TestCase
     {
         yield 'a secret' => [Secret::class];
         yield 'a text' => [SecretText::class];
+        yield 'a key made from a secret' => [Key::class];
     }
 
     /** A serialised text could hold anything, so none is read back as one. */
@@ -129,6 +131,32 @@ final class SecretTest extends TestCase
     {
         $this->expectException(LogicException::class);
         unserialize(\sprintf('O:%d:"%s":0:{}', \strlen($class), $class));
+    }
+
+    public function testAValueMadeFromASecretIsShownAsTheSecret(): void
+    {
+        $key = new Key(Secret::named('SIGNING_KEY', self::VALUE));
+        self::assertSame('SIGNING_KEY', $key->name());
+        self::assertSame(self::VALUE, $key->secret()->expose());
+        self::assertSame('[REDACTED:SIGNING_KEY]', $key->redacted());
+        self::assertSame('[REDACTED:SIGNING_KEY]', (string) $key);
+        self::assertSame('"[REDACTED:SIGNING_KEY]"', json_encode($key));
+        self::assertSame(['secret' => '[REDACTED:SIGNING_KEY]'], $key->__debugInfo());
+        $unnamed = new Key(Secret::of(self::VALUE));
+        self::assertNull($unnamed->name());
+        self::assertSame('[REDACTED]', (string) $unnamed);
+    }
+
+    public function testAValueMadeFromASecretSaysWhyItIsNotSerialised(): void
+    {
+        $this->expectExceptionMessage(Key::class . ' is not serialised: expose its secret where it has to be sent');
+        serialize(new Key(Secret::of(self::VALUE)));
+    }
+
+    public function testAValueMadeFromASecretSaysWhyItIsNotUnserialised(): void
+    {
+        $this->expectExceptionMessage(Key::class . ' is not unserialised: make it from its secret');
+        unserialize(\sprintf('O:%d:"%s":0:{}', \strlen(Key::class), Key::class));
     }
 
     public function testATraceThroughASecretDoesNotShowIt(): void
