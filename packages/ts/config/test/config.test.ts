@@ -156,6 +156,20 @@ describe('a file of settings', () => {
         expect(file.get('C')?.text).toBe(`1${run}2`);
     });
 
+    test('reads a long run of `$` as referring where its length is odd, as a short one', () => {
+        const run = '$$'.repeat(2_000_000);
+        const text = `A=${run}$HOME\nB=${run}HOME\nC="${run}$$HOME"\nD=$\nE=a$_\n`;
+        const file = Dotenv.read(text, { bytes: text.length });
+        expect(['A', 'B', 'C', 'D', 'E'].map((key) => file.get(key)?.refers)).toEqual([
+            true,
+            false,
+            false,
+            false,
+            true,
+        ]);
+        expect(file.get('A')?.text).toBe(`${'$'.repeat(2_000_000)}$HOME`);
+    });
+
     test('answers an INI value as its kind, and shows nothing else of it', () => {
         const ini = Ini.read('k=a, @Rect(1 2 3 4)\nb=@ByteArray(hunter2)\n');
         const listed = ini.get(undefined, 'k');

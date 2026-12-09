@@ -97,7 +97,22 @@ function escapes(inside: string): string {
     );
 }
 
-/** Whether Compose expands a reference: a `$` that is not one of a `$$`, before `{`, a letter or `_`. */
+/**
+ * Whether Compose expands a reference: a `$` that is not one of a `$$`, before `{`, a letter or
+ * `_`. The `$$` pair from the left, so a run of `$` refers where its length is odd and what follows
+ * it can begin a name. Each run is measured, where a pattern that repeats the pair takes a frame of
+ * the stack for each and runs out on a run of some millions.
+ */
 function refers(value: string): boolean {
-    return /(?<!\$)(?:\$\$)*\$(?=[{_A-Za-z])/u.test(value);
+    for (let run = value.indexOf('$'); run >= 0;) {
+        let end = run;
+        while (value[end] === '$') {
+            end += 1;
+        }
+        if ((end - run) % 2 === 1 && /[{_A-Za-z]/.test(value.charAt(end))) {
+            return true;
+        }
+        run = value.indexOf('$', end);
+    }
+    return false;
 }
