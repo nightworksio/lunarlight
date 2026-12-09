@@ -147,16 +147,14 @@ impl Casing {
                 Self::ScreamingSnake | Self::Pascal => true,
                 Self::Camel => before.is_some(),
             };
-            let mut letters = word.chars();
-            if let Some(first) = letters.next() {
-                cased.push(if capital {
-                    first.to_ascii_uppercase()
+            // A word is never empty, so its first letter is always there.
+            for (at, letter) in word.chars().enumerate() {
+                let upper = if at == 0 {
+                    capital
                 } else {
-                    first.to_ascii_lowercase()
-                });
-            }
-            for letter in letters {
-                cased.push(if self == Self::ScreamingSnake {
+                    self == Self::ScreamingSnake
+                };
+                cased.push(if upper {
                     letter.to_ascii_uppercase()
                 } else {
                     letter.to_ascii_lowercase()
