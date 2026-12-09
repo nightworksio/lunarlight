@@ -1,0 +1,10 @@
+{
+  "component": "activitypub",
+  "case": "media/a-parameter-without-a-value",
+  "input": {
+    "content_type": "application/activity+json; charset"
+  },
+  "expect": {
+    "ok": false
+  }
+}
