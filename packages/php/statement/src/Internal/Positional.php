@@ -24,6 +24,7 @@ final readonly class Positional
     public function __construct(
         #[SensitiveParameter]
         public string $delimiter,
+        #[SensitiveParameter]
         public array $header,
         #[SensitiveParameter]
         public array $widths,

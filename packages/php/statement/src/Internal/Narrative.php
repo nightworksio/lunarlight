@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -107,9 +108,9 @@ final class Narrative
      * @param array<int, string> $subfields
      * @param list<int> $codes
      */
-    private static function joined(#[SensitiveParameter] array $subfields, array $codes): string
+    private static function joined(#[SensitiveParameter] array $subfields, #[SensitiveParameter] array $codes): string
     {
-        return implode('', array_map(static fn(int $code): string => $subfields[$code] ?? '', $codes));
+        return implode('', Lists::map(static fn(int $code): string => $subfields[$code] ?? '', $codes));
     }
 
     /** Whether a keyword's value ends at `at`: where a `BIC ` or another keyword begins. */
@@ -165,7 +166,7 @@ final class Narrative
             $from = $start + \strlen($keyword) + 1;
             $end = self::valueEnd($purpose, $from);
             $value = substr($purpose, $from, $end - $from);
-            $found = array_values(array_filter($found, static fn(
+            $found = array_values(Lists::filter($found, static fn(
                 #[SensitiveParameter]
                 array $known,
             ): bool => $known[0] !== $keyword));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -104,7 +105,10 @@ final class Row
     /** Whether every cell is blank. */
     public function blank(): bool
     {
-        return array_all($this->cells, static fn(#[SensitiveParameter] string $cell): bool => Text::trim($cell) === '');
+        return Lists::all(
+            $this->cells,
+            static fn(#[SensitiveParameter] string $cell): bool => Text::trim($cell) === '',
+        );
     }
 
     /** The cell at `index`, or the empty text where the row is shorter. */

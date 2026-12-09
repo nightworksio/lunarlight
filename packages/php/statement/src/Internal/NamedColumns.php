@@ -15,7 +15,7 @@ use SensitiveParameter;
 final readonly class NamedColumns
 {
     /** @param list<string> $names */
-    public function __construct(private array $names) {}
+    public function __construct(#[SensitiveParameter] private array $names) {}
 
     /** A header as it is matched: without its white space, and in small letters. */
     public static function normal(#[SensitiveParameter] string $header): string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -72,7 +73,7 @@ final class CamtEntry
         $found = self::shares($details, $whole, $debit, $context);
         if (
             $found !== null
-            && Total::of(array_map(static fn(
+            && Total::of(Lists::map(static fn(
                 #[SensitiveParameter]
                 array $share,
             ): int => $share[1]->minor, $found))->is($whole->minor)
@@ -91,7 +92,7 @@ final class CamtEntry
         if ($code === null) {
             return null;
         }
-        $parts = array_filter(
+        $parts = Lists::filter(
             [
                 $code->stated('Domn', 'Cd'),
                 $code->stated('Domn', 'Fmly', 'Cd'),

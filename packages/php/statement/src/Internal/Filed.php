@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -43,7 +44,7 @@ final class Filed
     /** @return list<Open> */
     public function finish(): array
     {
-        return array_map(static function (#[SensitiveParameter] array $filed): Open {
+        return Lists::map(static function (#[SensitiveParameter] array $filed): Open {
             [$statement, $notBooked] = $filed;
             if ($notBooked > 0) {
                 $statement->remarks[] = ['not_booked' => ['count' => $notBooked]];

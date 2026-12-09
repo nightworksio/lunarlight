@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Statement\Unreadable;
 use SensitiveParameter;
 
@@ -40,7 +41,7 @@ final class Formats
             return self::camt($head);
         }
         $lines = Text::lines($head);
-        if (array_any($lines, static fn(
+        if (Lists::any($lines, static fn(
             #[SensitiveParameter]
             string $line,
         ): bool => str_starts_with(Text::trimStart($line), ':20:'))) {

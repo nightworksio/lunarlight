@@ -16,7 +16,7 @@ final readonly class PayPalColumns
     /** @param list<string> $headers */
     public function __construct(public PayPalLanguage $language, #[SensitiveParameter] public array $headers) {}
 
-    public function told(Row $row, string $header): ?string
+    public function told(Row $row, #[SensitiveParameter] string $header): ?string
     {
         $at = array_search($header, $this->headers, true);
 
@@ -24,7 +24,7 @@ final readonly class PayPalColumns
     }
 
     /** The figure under `header`: nothing where the cell is blank, and `false` where it is no figure. */
-    public function figure(Row $row, string $header): Money|false|null
+    public function figure(Row $row, #[SensitiveParameter] string $header): Money|false|null
     {
         $written = $this->told($row, $header);
         if ($written === null) {

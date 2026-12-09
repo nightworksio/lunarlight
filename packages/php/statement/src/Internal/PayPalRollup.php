@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
 
 /**
@@ -56,17 +57,17 @@ final class PayPalRollup
      */
     private static function wallet(#[SensitiveParameter] string $native, #[SensitiveParameter] array $legs): ?string
     {
-        $restated = array_any($legs, static fn(Money $leg): bool => $leg->currency === $native);
+        $restated = Lists::any($legs, static fn(Money $leg): bool => $leg->currency === $native);
         $others = array_values(
-            array_filter(
-                array_map(static fn(Money $leg): string => $leg->currency, $legs),
+            Lists::filter(
+                Lists::map(static fn(Money $leg): string => $leg->currency, $legs),
                 static fn(#[SensitiveParameter] string $other): bool => $other !== $native,
             ),
         );
         $first = $others[0] ?? null;
 
         return $restated && $first !== null
-            && array_all($others, static fn(
+            && Lists::all($others, static fn(
                 #[SensitiveParameter]
                 string $other,
             ): bool => $other === $first) ? $first : null;
@@ -162,7 +163,7 @@ final class PayPalRollup
         }
         $first = $seen[0] ?? null;
 
-        return array_all($seen, static fn(
+        return Lists::all($seen, static fn(
             #[SensitiveParameter]
             string $other,
         ): bool => $other === $first) ? $first : null;
@@ -188,7 +189,7 @@ final class PayPalRollup
     private function entries(int $index, PayPalLine $line, #[SensitiveParameter] ?string $wallet): ?array
     {
         $language = $this->columns->language;
-        $told = fn(string $header): ?string => $this->columns->told($line->row, $header);
+        $told = fn(#[SensitiveParameter] string $header): ?string => $this->columns->told($line->row, $header);
         $written = $told($language->date);
         $booked = $written === null ? null : Flaw::ok(Day::slashed($written));
         $gross = $this->columns->gross($line->row);
@@ -247,7 +248,7 @@ final class PayPalRollup
                 $made->note($header, $line->row->cells[$at]);
             }
         }
-        $ids = array_filter(
+        $ids = Lists::filter(
             array_map(static fn(PayPalLine $leg): ?string => $leg->id, $conversions),
             static fn(#[SensitiveParameter] ?string $id): bool => $id !== null,
         );

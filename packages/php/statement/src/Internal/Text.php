@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text as Unicode;
 use Lunarlight\Bytes\Utf8;
@@ -247,7 +248,7 @@ final class Text
             if ($fields[0] === 'm') {
                 $small[self::chr($point($fields[1]))] = implode(
                     '',
-                    array_map(static fn(
+                    Lists::map(static fn(
                         #[SensitiveParameter]
                         string $one,
                     ): string => self::chr($point($one)), explode(' ', $fields[2])),
