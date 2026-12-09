@@ -331,10 +331,11 @@ impl Verified {
     ///
     /// It is done with a [`Failure`] of kind `replayed` where the store held
     /// the delivery, `unidentified` where nothing says which delivery it is,
-    /// `unkept` where the store failed, and `request` where `until` is no
-    /// instant or the store's answer cannot be read. What a store says of
+    /// `unkept` where the store failed, said as the crate says it with the
+    /// reason that the store did not answer, and `request` where `until` is
+    /// no instant or the store's answer cannot be read. What a store says of
     /// its failure is never quoted: it may name where the store lives and
-    /// how it is logged in to.
+    /// how it is logged in to, and a host answers with a kind alone.
     #[must_use]
     pub fn once(&self, until: &str) -> Step<Self> {
         let until = match instant(until) {
@@ -345,14 +346,11 @@ impl Verified {
         let store = Asked(Arc::clone(&desk));
         let verified = self.0.clone();
         suspended(desk, async move {
-            match verified.once(&store, until).await {
-                Ok(kept) => Ok(Self(kept)),
-                Err(Refused::Unkept { .. }) => Err(Failure::new(
-                    "unkept",
-                    "whether the delivery was accepted before could not be kept",
-                )),
-                Err(refused) => Err(refusal(&refused)),
-            }
+            verified
+                .once(&store, until)
+                .await
+                .map(Self)
+                .map_err(|refused| refusal(&refused))
         })
     }
 }
@@ -638,7 +636,7 @@ mod tests {
             (unkept.kind, unkept.message.as_str()),
             (
                 "unkept",
-                "whether the delivery was accepted before could not be kept"
+                "whether the delivery was accepted before could not be kept: the store did not answer"
             )
         );
         let task = asked(stripe().once(NOW));
