@@ -291,7 +291,7 @@ answer is asked through its question loop.
 | `ip` | package | package | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into a binding costs more than. |
 | `token` | package | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; each package signs and checks with its own language's `crypto`. |
 | `webpush` | package | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; each package signs and seals with its own language's `crypto-rustcrypto`, as the crate does through its ports. |
-| `ci` | package | package | no | no | A job in any language asks for its run's ID token in one request, and a PHP tool reads a repository's workflows: a few kilobytes read once, which crossing into a binding costs more than. The TypeScript package carries the ID token alone. What a job's variables say of its run, its log and summary, and the results service stay Rust's, and each package passes over the vectors it does not carry. |
+| `ci` | package | package | no | no | Its parts are carried apart. The run's ID token (`id_token`): a package in PHP and in TypeScript, as a job in any language asks for it in one request. A workflow read (`workflow`): the PHP package alone, for a PHP tool that checks a repository's workflows. What a job's variables say of its run, what it writes to its log and summary, and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and each package answers the vectors of the parts it carries (`id-token/`, and in PHP `uses/` and `workflow/`) and passes over the rest. |
 | every other component | no | no | no | no | Rust only (ADR-0007). |
 
 A package with no binding to hand its work to is pure PHP or TypeScript,
@@ -473,7 +473,7 @@ lunarlight/
                           markdown, json, yaml, feed, hls, crypto, signature,
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
-                          forge, schedule, config, llm, token, ip
+                          forge, schedule, config, llm, token, ip, ci
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -567,9 +567,11 @@ lunarlight/
   written again as itself, and any answer checked against one it took),
   `token_read` (a text nobody signed read against a ring of keys it cannot
   sign with, and a token minted from any purpose, life, subject, nonce and
-  time read back as the same claims and hash) and `webpush_read` (any
+  time read back as the same claims and hash), `webpush_read` (any
   endpoint, subscription and push service's answer, and the request of any
-  message, held to what a push service takes).
+  message, held to what a push service takes) and `ci_read` (any workflow,
+  `uses:`, ID token held or answered, and answer of GitHub Actions' results
+  service, a token never shown by a refusal).
   The `fuzz` workflow runs each of them every night, from the inputs the
   nights before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.
