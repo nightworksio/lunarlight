@@ -24,6 +24,9 @@ pub enum Category {
     Other,
 }
 
+// `Category::named`, the value whose name is the one asked for.
+lunarlight_named::named!(Category);
+
 impl Category {
     /// Every category there is.
     pub const ALL: [Self; 6] = [
@@ -34,14 +37,6 @@ impl Category {
         Self::Many,
         Self::Other,
     ];
-
-    /// The category with this name.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|category| category.name() == name)
-    }
 
     /// Its name, as it is written in a message.
     #[must_use]

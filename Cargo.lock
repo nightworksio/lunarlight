@@ -2001,6 +2001,7 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "lunarlight-locale",
+ "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-testkit",
  "serde_json",

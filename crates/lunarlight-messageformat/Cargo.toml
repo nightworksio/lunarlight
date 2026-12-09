@@ -21,6 +21,8 @@ numbers = ["dep:icu_decimal", "dep:icu_locale_core"]
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# A plural category found by the name a message writes it as.
+lunarlight-named.workspace = true
 # Numbers without the rounding of a float, and the rounding a message asks for.
 fixed_decimal.workspace = true
 icu_calendar = { workspace = true, optional = true }

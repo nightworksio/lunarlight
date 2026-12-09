@@ -1198,7 +1198,12 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "lunarlight-locale",
+ "lunarlight-named",
 ]
+
+[[package]]
+name = "lunarlight-named"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-php"
