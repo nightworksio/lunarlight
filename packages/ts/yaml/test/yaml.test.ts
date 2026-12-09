@@ -92,23 +92,37 @@ describe('a document', () => {
         expect(root.item(0)).toBeUndefined();
     });
 
-    test('finds each key of a large mapping without reading the keys before it', () => {
-        const names = [
-            '',
-            '__proto__',
-            'constructor',
-            ...Array.from({ length: 30_000 }, (_, n) => `k${n}`),
-        ];
-        const large = read(names.map((name, n) => `${JSON.stringify(name)}: ${n}\n`).join(''), {
-            values: 100_000,
-        }).root();
-        const started = performance.now();
+    test('finds each key of a mapping, whatever its name', () => {
+        const names = ['', '__proto__', 'constructor', '1', 'b', 'a'];
+        const mapping = read(names.map((name, n) => `${JSON.stringify(name)}: ${n}\n`).join(''))
+            .root()
+            .value() as Mapping;
         names.forEach((name, n) => {
-            expect((large.value() as Mapping).get(name)?.asInteger()).toBe(BigInt(n));
+            expect(mapping.get(name)?.asInteger()).toBe(BigInt(n));
         });
-        // Reading the keys in order for each would take seconds; an index takes milliseconds.
-        expect(performance.now() - started).toBeLessThan(1000);
-        expect((large.value() as Mapping).get('toString')).toBeUndefined();
+        expect(mapping.get('toString')).toBeUndefined();
+    });
+
+    test('finds each key of a large mapping without reading the keys before it', () => {
+        // The fastest of a few rounds of asking a mapping of `size` keys for each of them, once
+        // the first key asked has built its index.
+        const lookups = (size: number): number => {
+            const names = Array.from({ length: size }, (_, n) => `k${n}`);
+            const root = read(names.map((name, n) => `${name}: ${n}\n`).join(''), {
+                values: 100_000,
+            }).root();
+            root.get('k0');
+            return Math.min(
+                ...Array.from({ length: 5 }, () => {
+                    const started = performance.now();
+                    names.forEach((name) => root.get(name));
+                    return performance.now() - started;
+                }),
+            );
+        };
+        // Eight times the keys take eight times as long through an index, and sixty-four times
+        // as long reading the keys in order; a ratio says so on a runner of any speed.
+        expect(lookups(16_000) / lookups(2_000)).toBeLessThan(24);
     });
 
     test('shows nothing of what it says', () => {
