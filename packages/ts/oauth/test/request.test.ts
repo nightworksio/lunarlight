@@ -13,7 +13,6 @@ import {
 } from '../src/index.ts';
 import { secure, withQuery } from '../src/address.ts';
 import { Form } from '../src/form.ts';
-import { fields } from '../src/text.ts';
 
 const kind = (made: () => unknown): unknown => {
     try {
@@ -76,18 +75,6 @@ describe('an address', () => {
 describe('a form', () => {
     test('is written as the URL Standard writes it', () => {
         expect(new Form().add('a Z0*-._~+/é', '\n').written()).toBe('a+Z0*-._%7E%2B%2F%C3%A9=%0A');
-    });
-
-    test('is read as the URL Standard reads it', () => {
-        expect(fields('a=1&&b&c=%2F+%41%zz&=d&e=%FF%C3')).toEqual([
-            ['a', '1'],
-            ['b', ''],
-            ['c', '/ A%zz'],
-            ['', 'd'],
-            ['e', '��'],
-        ]);
-        expect(fields('')).toEqual([]);
-        expect(fields('a=%4')).toEqual([['a', '%4']]);
     });
 
     test('names each parameter once, and none empty', () => {

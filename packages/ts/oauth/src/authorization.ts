@@ -1,6 +1,7 @@
 // The authorization code: the URL a browser is sent to, and the code it comes back with (RFC 6749,
 // section 4.1; RFC 7636).
 
+import { formFields } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { secure, withQuery } from './address.ts';
@@ -8,7 +9,6 @@ import { isCode } from './answer.ts';
 import { Failure } from './failure.ts';
 import { Form } from './form.ts';
 import type { State, Verifier } from './pkce.ts';
-import { fields } from './text.ts';
 
 /** What a request is made of: what is written before the challenge, the challenge and what is added, and the first failure. */
 interface Parts {
@@ -150,7 +150,7 @@ export function callback(url: string, state: State, issuer?: string): Secret {
     const at = url.indexOf('?');
     const query = at < 0 ? '' : url.slice(at + 1).replace(/#[^]*/, '');
     const found = new Map<string, string>();
-    for (const [name, value] of fields(query)) {
+    for (const [name, value] of formFields(query)) {
         if (found.has(name)) {
             throw new Failure('malformed');
         }
