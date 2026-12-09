@@ -165,9 +165,10 @@ function entry(
     next: number,
 ): readonly [Entry, number] | undefined {
     const body = text.slice(line.start, line.content);
-    const bare = body.replace(/^[ \t]+/u, '');
+    // A blank line has no `=`, and a comment's key starts with `#`, which no key does, so neither
+    // is a setting.
     const equals = body.indexOf('=');
-    if (bare === '' || bare.startsWith('#') || equals < 0) {
+    if (equals < 0) {
         return undefined;
     }
     let key = body.slice(0, equals).replace(/^[ \t]+|[ \t]+$/gu, '');
