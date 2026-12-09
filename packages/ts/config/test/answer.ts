@@ -17,7 +17,9 @@ import {
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {
     const { kind, limits: bounds, ...rest } = input;
-    const limits: Limits = bounds === undefined ? {} : fields(bounds, ['bytes', 'lines']);
+    const { tags, ...sizes } =
+        bounds === undefined ? {} : fields(bounds, ['bytes', 'lines', 'tags']);
+    const limits: Limits = { ...sizes, yaml: { tags: tags === true } };
     const [format, how] = text(kind).split('/');
     switch (format) {
         case 'dotenv':
