@@ -79,6 +79,11 @@ final class MediaTypeTest extends TestCase
         self::assertTrue($typed('application/problem+json')->mediaType()?->isJson());
         self::assertNull($typed('not a type')->mediaType());
         self::assertNull((new Response(200, [], ''))->mediaType());
+        self::assertNull($typed('application/json; charset')->mediaType());
+        self::assertSame(
+            'application/json',
+            $typed('application/json; charset')->mediaType(MediaReading::Lenient)?->essence(),
+        );
     }
 
     public function testALenientReadingTakesAParameterNoGrammarReads(): void

@@ -42,19 +42,20 @@ final readonly class Response
 
     /**
      * The body of an answer to a JSON call, for the caller's own JSON reader, as the Rust crate's
-     * `Response::json_body` reads it. An answer that names no media type is read as JSON.
+     * `Response::json_body` reads it, its `Content-Type` read as `$reading` says. An answer that
+     * names no media type is read as JSON.
      *
      * @throws CallError where the status is no success, quoting at most 300 characters of the body,
      *                   withheld; where the body was longer than the request reads; and where it
      *                   names a media type that is not JSON, or none that can be read
      */
-    public function jsonBody(): string
+    public function jsonBody(MediaReading $reading = MediaReading::Strict): string
     {
         if (!$this->succeeded()) {
             throw new CallError(CallKind::Status, $this->status, $this->body);
         }
         $named = $this->header('content-type');
-        if ($named !== null && MediaType::parse($named)?->isJson() !== true) {
+        if ($named !== null && MediaType::read($named, $reading)?->isJson() !== true) {
             throw new CallError(CallKind::NotJson, $this->status);
         }
 
@@ -81,14 +82,14 @@ final readonly class Response
     }
 
     /**
-     * What its body is, as its `Content-Type` says: null where it says nothing, or nothing that can
-     * be read as a media type.
+     * What its body is, as its `Content-Type` read as `$reading` says it is: null where it says
+     * nothing, or nothing that can be read as a media type.
      */
-    public function mediaType(): ?MediaType
+    public function mediaType(MediaReading $reading = MediaReading::Strict): ?MediaType
     {
         $type = $this->header('content-type');
 
-        return $type === null ? null : MediaType::parse($type);
+        return $type === null ? null : MediaType::read($type, $reading);
     }
 
     /** How long its `Retry-After` asks to wait, in seconds: {@see Headers::retryAfter()}. */

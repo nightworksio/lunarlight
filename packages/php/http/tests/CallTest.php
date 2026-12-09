@@ -7,6 +7,7 @@ namespace Lunarlight\Http\Tests;
 use Lunarlight\Http\CallError;
 use Lunarlight\Http\CallKind;
 use Lunarlight\Http\IdempotencyKey;
+use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +52,26 @@ final class CallTest extends TestCase
                 self::fail('the answer was read');
             } catch (CallError $refused) {
                 self::assertSame([$said, null], [$refused->getMessage(), $refused->said]);
+            }
+        }
+    }
+
+    public function testASuccessesTypeIsReadAsTheCallerSaysStrictlyByDefault(): void
+    {
+        $bare = new Response(200, [['Content-Type', 'application/json; charset']], '{}');
+        self::assertSame('{}', $bare->jsonBody(MediaReading::Lenient));
+        $html = new Response(200, [['Content-Type', 'text/html; charset']], '<p>');
+        $refused = [
+            static fn(): string => $bare->jsonBody(),
+            static fn(): string => $bare->jsonBody(MediaReading::Strict),
+            static fn(): string => $html->jsonBody(MediaReading::Lenient),
+        ];
+        foreach ($refused as $read) {
+            try {
+                $read();
+                self::fail('the answer was read');
+            } catch (CallError $error) {
+                self::assertSame(CallKind::NotJson, $error->reason);
             }
         }
     }

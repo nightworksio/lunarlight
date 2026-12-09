@@ -166,7 +166,7 @@ final class VectorsTest extends VectorsTestCase
             return $this->cookie($input);
         }
         if (str_contains($this->case, '/http/media/')) {
-            $media = MediaType::read($input->text('text'), MediaReading::from($input->maybe('reading') ?? 'strict'));
+            $media = MediaType::read($input->text('text'), self::reading($input));
 
             return ['ok' => $media === null ? null : [
                 'essence' => $media->essence(),
@@ -290,7 +290,9 @@ final class VectorsTest extends VectorsTestCase
         $body = $input->any('body');
         self::assertTrue($body === null || \is_string($body));
         try {
-            return ['ok' => ['body' => (new Response($input->number('status'), $headers, $body))->jsonBody()]];
+            $response = new Response($input->number('status'), $headers, $body);
+
+            return ['ok' => ['body' => $response->jsonBody(self::reading($input))]];
         } catch (CallError $refused) {
             return ['ok' => ['kind' => $refused->kind, 'status' => $refused->status, 'said' => $refused->said]];
         }
@@ -550,5 +552,11 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return [$bare->kind => $bare->value];
+    }
+
+    /** How the vector says a media type is read: strictly where it says nothing. */
+    private static function reading(Input $input): MediaReading
+    {
+        return MediaReading::from($input->maybe('reading') ?? 'strict');
     }
 }

@@ -134,7 +134,8 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - A JSON call: `Request::json` sends a body as JSON and asks for JSON back,
   and `Response::jsonBody` hands the caller's JSON reader the body of a
   success, or throws a `CallError` for a refusal, one too long or one that
-  is not JSON. A refusal quotes at most 300 characters of its body,
+  is not JSON, its `Content-Type` read strictly unless told to read it
+  leniently. A refusal quotes at most 300 characters of its body,
   withheld whole before it is cut.
 - `HttpError` is nothing answering a request, by the way it went
   unanswered, an `Unanswered`: `unsent` says the request never left, and
@@ -172,9 +173,9 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   also takes a parameter with no value or an unquoted value no token holds,
   as some servers write them: `essence` is its base value in lower case, `suffix`
   its structured syntax suffix, and `isJson` and `isXml` tell JSON and XML
-  by name or by `+json` and `+xml`. `Response::mediaType` reads one, and
-  the class names the JSON, problem, form, octet-stream, XML, text and HTML
-  types.
+  by name or by `+json` and `+xml`. `Response::mediaType` reads one,
+  strictly unless told otherwise, and the class names the JSON, problem,
+  form, octet-stream, XML, text and HTML types.
 - `Percent::encode` writes bytes percent-encoded, keeping the unreserved
   characters, or a form's (`Percent::FORM`, which keeps `*` and not `~`),
   and any others it is told to; `Percent::form` writes a value as a form
