@@ -115,7 +115,7 @@ fn a_text_that_is_no_pointer_is_refused_where_it_goes_wrong() {
 
 #[test]
 fn a_pointer_is_held_to_the_limits_of_a_document() {
-    let limits = Limits::new(8, 2);
+    let limits = Limits::default().bytes(8).depth(2);
     assert!(Pointer::parse_within("/a/b", &limits).is_ok());
     let deep = Pointer::parse_within("/a/b/c", &limits).unwrap_err();
     assert_eq!((deep.kind(), deep.at()), ("too_deep", 4));

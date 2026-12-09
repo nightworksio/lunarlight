@@ -137,13 +137,21 @@ mod tests {
         overlapping.replace(1..1, "");
         let cases = [
             (
-                parse("[]", &Options::new().limits(Limits::new(1, 1))).expect_err("too large"),
+                parse(
+                    "[]",
+                    &Options::new().limits(Limits::default().bytes(1).depth(1)),
+                )
+                .expect_err("too large"),
                 "The JSON is larger than this application takes.",
                 LARGER,
                 "Check that it is",
             ),
             (
-                parse("[[]]", &Options::new().limits(Limits::new(9, 1))).expect_err("too deep"),
+                parse(
+                    "[[]]",
+                    &Options::new().limits(Limits::default().bytes(9).depth(1)),
+                )
+                .expect_err("too deep"),
                 "The JSON is larger than this application takes.",
                 LARGER,
                 "Check that it is",
@@ -234,7 +242,7 @@ mod tests {
             unread.todo(),
             "Check the file at that line, or ask for a copy that is whole."
         );
-        let options = Options::new().limits(Limits::new(1, 1));
+        let options = Options::new().limits(Limits::default().bytes(1).depth(1));
         let larger = parse("[]", &options)
             .expect_err("too large")
             .explain(NO_FILE);
@@ -294,7 +302,8 @@ mod tests {
                 "a `~` in a pointer is written `~0`, and a `/` in a token `~1`, at byte 1",
             ),
         ] {
-            let refused = Pointer::parse_within(text, &Limits::new(8, 2)).unwrap_err();
+            let refused =
+                Pointer::parse_within(text, &Limits::default().bytes(8).depth(2)).unwrap_err();
             let problem = refused.explain(NO_FILE);
             assert_eq!(problem.code(), NO_FILE, "{text}");
             assert_eq!(problem.what(), what, "{text}");

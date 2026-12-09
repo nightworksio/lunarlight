@@ -291,11 +291,11 @@ fn an_error_names_its_line() {
 fn a_tree_deeper_than_the_stack_is_written_without_a_call_for_each_level() {
     let depth = 200_000;
     let text = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
-    let options = Options::new().limits(Limits::new(text.len(), depth));
+    let options = Options::new().limits(Limits::default().bytes(text.len()).depth(depth));
     let document = parse(&text, &options).expect("it is JSON");
     assert_eq!(document.canonical(Integers::Exact), Ok(text));
     let keyed = format!("{}1{}", "{\"a\":".repeat(depth), "}".repeat(depth));
-    let options = Options::new().limits(Limits::new(keyed.len(), depth));
+    let options = Options::new().limits(Limits::default().bytes(keyed.len()).depth(depth));
     let document = parse(&keyed, &options).expect("it is JSON");
     assert_eq!(document.canonical(Integers::Exact), Ok(keyed));
 }

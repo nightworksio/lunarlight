@@ -453,7 +453,7 @@ fn a_rename_that_would_change_what_a_reader_sees_is_refused() {
 
 #[test]
 fn an_edit_that_would_pass_the_limits_is_refused() {
-    let options = Options::new().limits(Limits::new(11, 2));
+    let options = Options::new().limits(Limits::default().bytes(11).depth(2));
     let text = r#"{"a": [1]}"#;
     let document = parse(text, &options).expect("it is JSON");
     assert_eq!(
@@ -485,7 +485,11 @@ fn an_edit_that_would_pass_the_limits_is_refused() {
         refused(document.rename(&keys(&["a"]), "abcd")),
         (Kind::TooLarge { limit: 11 }, 2)
     );
-    let empty = parse("{}", &Options::new().limits(Limits::new(4, 1))).expect("it is JSON");
+    let empty = parse(
+        "{}",
+        &Options::new().limits(Limits::default().bytes(4).depth(1)),
+    )
+    .expect("it is JSON");
     assert_eq!(
         refused(empty.insert(&[], "a", &New::Null)),
         (Kind::TooLarge { limit: 4 }, 1)
@@ -538,7 +542,7 @@ fn a_raw_value_must_be_one_json_value_and_nothing_around_it() {
 
 #[test]
 fn a_raw_value_is_held_to_the_limits_of_its_place() {
-    let options = Options::new().limits(Limits::new(16, 3));
+    let options = Options::new().limits(Limits::default().bytes(16).depth(3));
     let text = r#"{"a": [1]}"#;
     let document = parse(text, &options).expect("it is JSON");
     let two = New::Raw("[[]]");

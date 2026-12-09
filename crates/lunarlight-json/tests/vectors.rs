@@ -82,7 +82,7 @@ mod runner {
 
     impl Input {
         fn bounds(&self) -> Limits {
-            Bounds::limits(self.limits, Limits::new)
+            Bounds::set(self.limits, Limits::bytes, Limits::depth)
         }
 
         fn options(&self) -> Options {

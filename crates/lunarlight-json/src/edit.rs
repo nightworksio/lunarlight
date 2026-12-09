@@ -355,7 +355,9 @@ impl Document<'_> {
             // since a raw value is within `depth` of the arrays and objects
             // the value has.
             let room = limit.saturating_sub(around.saturating_add(depth));
-            let limits = Limits::new(self.limits.most_bytes(), room);
+            let limits = Limits::default()
+                .bytes(self.limits.most_bytes())
+                .depth(room);
             let kind = match parse(text, &Options::new().limits(limits)) {
                 Ok(read) if read.root().span() == (0..text.len()) => continue,
                 Ok(_) => Kind::Spelling,

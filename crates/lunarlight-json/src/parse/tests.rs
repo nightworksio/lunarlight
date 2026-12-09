@@ -122,7 +122,7 @@ fn what_is_not_json_is_refused_with_where_and_on_which_line() {
 
 #[test]
 fn a_text_longer_than_the_limit_is_refused_before_it_is_read() {
-    let options = Options::new().limits(Limits::new(3, 128));
+    let options = Options::new().limits(Limits::default().bytes(3).depth(128));
     let error = parse("[1, 2]", &options).expect_err("it is too long");
     assert_eq!(
         (error.reason(), error.at()),
@@ -144,13 +144,13 @@ fn arrays_and_objects_are_only_so_deep() {
     assert!(parse(&deep(128), &Options::new()).is_ok());
     let error = parse(&deep(100_000), &Options::new()).expect_err("it is too deep");
     assert_eq!(error.reason(), Kind::TooDeep { limit: 128 });
-    let flat = Options::new().limits(Limits::new(64, 0));
+    let flat = Options::new().limits(Limits::default().bytes(64).depth(0));
     assert!(parse("1", &flat).is_ok());
     assert_eq!(
         parse("[]", &flat).expect_err("it is too deep").reason(),
         Kind::TooDeep { limit: 0 }
     );
-    let options = Options::new().limits(Limits::new(64, 2));
+    let options = Options::new().limits(Limits::default().bytes(64).depth(2));
     assert!(parse("[[], {}, [1]]", &options).is_ok());
     let error = parse("[[[]]]", &options).expect_err("it is too deep");
     assert_eq!(
@@ -189,7 +189,7 @@ fn repeated_keys_are_listed_in_the_order_the_later_ones_are_written() {
 
 #[test]
 fn a_reader_is_held_to_its_limits_and_options_in_the_document() {
-    let options = Options::new().limits(Limits::new(10, 3));
+    let options = Options::new().limits(Limits::default().bytes(10).depth(3));
     let document = parse("[]", &options).expect("it is JSON");
-    assert_eq!(document.limits, Limits::new(10, 3));
+    assert_eq!(document.limits, Limits::default().bytes(10).depth(3));
 }

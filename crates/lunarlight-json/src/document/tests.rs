@@ -325,7 +325,8 @@ fn an_empty_list_has_a_null_in_no_bytes_for_its_root() {
 fn a_tree_as_deep_as_its_text_is_walked_and_let_go_of_without_recursion() {
     let depth = 500_000;
     let text = "[".repeat(depth) + &"]".repeat(depth);
-    let options = Options::new().limits(crate::Limits::new(usize::MAX, usize::MAX));
+    let options =
+        Options::new().limits(crate::Limits::default().bytes(usize::MAX).depth(usize::MAX));
     let document = parse(&text, &options).expect("it is JSON");
     let deepest = document.nodes().last().expect("it has values");
     assert_eq!(deepest.depth(), depth - 1);

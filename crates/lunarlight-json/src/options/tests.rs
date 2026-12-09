@@ -4,15 +4,21 @@ use super::*;
 fn the_default_is_a_mebibyte_128_deep_two_spaces_and_lf() {
     let options = Options::new();
     assert_eq!(options, Options::default());
-    assert_eq!(options.limits, Limits::new(1024 * 1024, 128));
-    assert_eq!(Limits::default(), Limits::new(1_048_576, 128));
+    assert_eq!(
+        options.limits,
+        Limits::default().bytes(1024 * 1024).depth(128)
+    );
+    assert_eq!(
+        Limits::default(),
+        Limits::default().bytes(1_048_576).depth(128)
+    );
     assert_eq!(options.indent, Indent::Spaces(2));
     assert_eq!(options.line_end, LineEnd::Lf);
 }
 
 #[test]
 fn each_option_changes_its_own_and_keeps_the_rest() {
-    let limits = Limits::new(1, 2);
+    let limits = Limits::default().bytes(1).depth(2);
     let options = Options::new().limits(limits);
     assert_eq!((limits.most_bytes(), limits.most_depth()), (1, 2));
     assert_eq!(options.limits, limits);
