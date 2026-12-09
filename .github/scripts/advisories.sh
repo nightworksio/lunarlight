@@ -16,8 +16,9 @@
 # each that did, as shipped or as tooling. Both fail it, and they are told
 # apart so an advisory in what a user installs is seen first: tooling is a
 # lockfile of the fuzz targets, of a test's probe, of CI's own tools under
-# .github, or of the PHP packages' tools, and pnpm's lockfile is read twice,
-# for the packages' own dependencies, which are shipped, and for their
+# .github, of the PHP packages' tools, or of a project in examples/ci that
+# kit.yml holds the kit to. A pnpm lockfile is read twice, for the packages'
+# own dependencies, which are shipped where the lockfile is, and for their
 # development tools. It asks the network.
 #
 #   advisories.sh           read every lockfile
@@ -45,7 +46,7 @@ reader() {
 # Whether a lockfile's dependencies are shipped or tooling, as said above.
 purpose() {
   case "$1" in
-    fuzz/* | .github/* | packages/php/tools/* | packages/ts/*/test/*) echo tooling ;;
+    fuzz/* | .github/* | packages/php/tools/* | packages/ts/*/test/* | examples/ci/*) echo tooling ;;
     *) echo shipped ;;
   esac
 }
@@ -108,7 +109,7 @@ fi
 readings=()
 for lockfile in "${lockfiles[@]}"; do
   if [[ "$(reader "$lockfile")" == pnpm ]]; then
-    readings+=("${lockfile} shipped prod" "${lockfile} tooling dev")
+    readings+=("${lockfile} $(purpose "$lockfile") prod" "${lockfile} tooling dev")
   else
     readings+=("${lockfile} $(purpose "$lockfile") all")
   fi
