@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Tests;
 
+use DateTimeImmutable;
+use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Http\Authorization;
 use Lunarlight\Http\Bare;
 use Lunarlight\Http\Base;
@@ -20,6 +22,8 @@ use Lunarlight\Http\IdempotencyKey;
 use Lunarlight\Http\IdempotencyKeyError;
 use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
+use Lunarlight\Http\Jar;
+use Lunarlight\Http\JarError;
 use Lunarlight\Http\Link;
 use Lunarlight\Http\LinkError;
 use Lunarlight\Http\MediaType;
@@ -30,6 +34,7 @@ use Lunarlight\Http\Reference;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\SameSite;
+use Lunarlight\Http\Scope;
 use Lunarlight\Http\SetCookie;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
@@ -319,6 +324,9 @@ final class VectorsTest extends VectorsTestCase
      */
     private function cookie(Input $input): array
     {
+        if (str_contains($this->case, '/cookie/jar/')) {
+            return ['ok' => self::jar($input)];
+        }
         if (str_contains($this->case, '/cookie/set/')) {
             $cookie = SetCookie::parse($input->text('text'));
 
@@ -359,6 +367,46 @@ final class VectorsTest extends VectorsTestCase
         } catch (CookieError $refused) {
             return ['error' => $refused->kind];
         }
+    }
+
+    /**
+     * What each step of a case below `cookie/jar/` came to: what was kept, or the header sent.
+     *
+     * @return list<mixed>
+     */
+    private static function jar(Input $input): array
+    {
+        $clock = new StoppedClock(new DateTimeImmutable('@0'));
+        $jar = (new Jar($clock))
+            ->scope(Scope::from($input->maybe('scope') ?? 'origin'))
+            ->limits(
+                $input->has('per_key') ? $input->number('per_key') : Jar::PER_KEY,
+                $input->has('total') ? $input->number('total') : Jar::TOTAL,
+            )
+            ->publicSuffixes($input->texts('public_suffixes'));
+        $answers = [];
+        foreach ($input->objects('steps') as $step) {
+            $clock->set(new DateTimeImmutable('@' . $step->number('at')));
+            $url = $step->text('url');
+            if (!$step->has('set')) {
+                $answers[] = $jar->header($url)?->expose();
+                continue;
+            }
+            $kept = [];
+            foreach ($step->texts('set') as $text) {
+                $cookie = SetCookie::parse($text);
+                self::assertNotNull($cookie, 'each reads as a cookie');
+                try {
+                    $jar->set($url, $cookie);
+                    $kept[] = 'kept';
+                } catch (JarError $refused) {
+                    $kept[] = $refused->kind;
+                }
+            }
+            $answers[] = $kept;
+        }
+
+        return $answers;
     }
 
     /** The cookie a case of `cookie/write/` names. */

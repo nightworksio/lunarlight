@@ -187,8 +187,10 @@ final readonly class Base implements Stringable
      * port: 65535 at most, with any zeros before.
      *
      * @return ?array{string, ?string}
+     *
+     * @internal
      */
-    private static function hostAndPort(#[SensitiveParameter] string $authority): ?array
+    public static function hostAndPort(#[SensitiveParameter] string $authority): ?array
     {
         if (str_starts_with($authority, '[')) {
             $close = strpos($authority, ']');

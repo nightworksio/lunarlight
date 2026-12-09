@@ -7,8 +7,8 @@ credential may be sent below, a reference resolved against a base, the
 links a response points onward with and an RFC 3339 timestamp; a
 conversation with a service held as values, which sends nothing itself; and
 a URL read and written as the WHATWG parser does. PHP 8.4,
-`nightworksio/lunarlight-secret` and `nightworksio/lunarlight-bytes`; ext-intl
-where a URL's host is beyond ASCII.
+`nightworksio/lunarlight-secret`, `nightworksio/lunarlight-bytes` and
+`nightworksio/lunarlight-clock`; ext-intl where a URL's host is beyond ASCII.
 
 ```php
 use Lunarlight\Http\Base;
@@ -151,6 +151,21 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   `CookieError`. `Cookies::read` reads a `Cookie` header and
   `Cookies::header` writes one, and `Response::cookies` reads every cookie
   an answer sets. A value is a `Secret` throughout.
+- A `Jar` keeps the cookies answers set (`store`, `set`) and writes the
+  `Cookie` header of a request (`header`). By default each is held to the
+  scheme, host and port that set it, so services on one address are handed
+  none of each other's sessions and a `Domain` widens nothing;
+  `scope(Scope::Host)` keeps them as RFC 6265 does. Either way a cookie is
+  checked as RFC 6265bis checks one, and one it would not keep is refused
+  with a `JarError` whose `JarKind` says why: `Secure` over plain `http`, a
+  domain the host is not within, a public suffix of one label or of
+  `publicSuffixes`, `SameSite=None` without `Secure`, a prefix it does not
+  hold to, a control character, a name and value past 4096 bytes, plain
+  `http` beside a secure cookie, or no URL it can be kept for. It lives as its
+  `Max-Age` or `Expires` says, read on the `Clock` it was given and never
+  past 400 days, and `limits` holds it to so many for one origin and in all
+  (`Jar::PER_KEY`, 50, and `Jar::TOTAL`, 3000), the one used longest ago
+  going first.
 - `MediaType::parse` reads a `Content-Type` as RFC 9110 writes one, or is
   null where it cannot: `essence` is its base value in lower case, `suffix`
   its structured syntax suffix, and `isJson` and `isXml` tell JSON and XML
