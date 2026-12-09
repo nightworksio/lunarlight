@@ -153,6 +153,17 @@ if ! cargo +nightly fuzz build --fuzz-dir fuzz --target "$host"; then
   exit 1
 fi
 
+# How many artifacts a target has left: none where its directory is not yet
+# made, as on a fresh runner, where `find` fails and pipefail would end the
+# run with no word said.
+found() {
+  if [[ -d "fuzz/artifacts/$1" ]]; then
+    find "fuzz/artifacts/$1" -type f | wc -l
+  else
+    echo 0
+  fi
+}
+
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 failed=()
@@ -162,11 +173,11 @@ while IFS= read -r target; do
   if [[ -f "$dictionary" ]]; then
     options+=("-dict=${dictionary}")
   fi
-  before="$(find "fuzz/artifacts/${target}" -type f 2>/dev/null | wc -l)"
+  before="$(found "$target")"
   echo "fuzz: ${target} for ${seconds} s"
   status=0
   cargo +nightly fuzz run --fuzz-dir fuzz --target "$host" "$target" -- "${options[@]}" 2>&1 | tee "$log" || status="${PIPESTATUS[0]}"
-  after="$(find "fuzz/artifacts/${target}" -type f 2>/dev/null | wc -l)"
+  after="$(found "$target")"
   answer="$(result "$status" "$((after - before))" < "$log")"
   runs="${answer%%$'\t'*}" said="${answer#*$'\t'}"
   summary+=("| \`${target}\` | ${seconds} | ${runs} | ${said} |")
