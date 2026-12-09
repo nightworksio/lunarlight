@@ -11,6 +11,19 @@
 //!   words or the account words anywhere, or one of the whole words as a
 //!   word of its own, without regard to ASCII case. A word of a name is
 //!   what stands between characters that are no ASCII letter or digit.
+//! - `withheld/…`: `input` is `{ "lines" }`, texts another service wrote.
+//!   `expect` is `{ "ok": [ … ] }`, one answer for each line, in order:
+//!   `withheld`, `text`, `query` and `credentials` are what `withheld`,
+//!   `withheld_text`, `without_query` and `without_credentials` make of
+//!   it; `none` and `all` what `withheld_by` makes of it with a rule that
+//!   takes no setting's name and with one that takes every name; `secret`
+//!   whether `is_secret` takes the line as a setting's name; `login` the
+//!   login `login` finds in it, or `null`; `worded` what a withholder
+//!   whose marker is `(set, not shown)` makes of it; and `marker` whether
+//!   the line may be a withholder's marker. `by-hand` holds texts written
+//!   one by one, and `swept/…` every line put together from one name and
+//!   the separators, values and texts around them that each rule starts
+//!   at, stops at or looks past.
 
 #[cfg(test)]
 mod directory {
@@ -25,7 +38,10 @@ mod directory {
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_secret::withheld::is_secret;
+    use lunarlight_secret::withheld::{
+        Withholder, is_secret, login, withheld, withheld_by, withheld_text, without_credentials,
+        without_query,
+    };
     use lunarlight_testkit::vectors::answer_every;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -53,9 +69,41 @@ mod runner {
         json!({ "ok": { "secret": is_secret(&input.name) } })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Lines {
+        lines: Vec<String>,
+    }
+
+    fn lines(input: Json) -> Json {
+        let input: Lines = serde_json::from_value(input).unwrap();
+        let worded = Withholder::new("(set, not shown)").unwrap();
+        let answers: Vec<Json> = input
+            .lines
+            .iter()
+            .map(|line| {
+                let line = line.as_str();
+                json!({
+                    "withheld": withheld(line),
+                    "text": withheld_text(line),
+                    "query": without_query(line),
+                    "credentials": without_credentials(line),
+                    "none": withheld_by(line, &|_| false),
+                    "all": withheld_by(line, &|_| true),
+                    "secret": is_secret(line),
+                    "login": login(line),
+                    "worded": worded.withheld_text(line),
+                    "marker": Withholder::new(line).is_some(),
+                })
+            })
+            .collect();
+        json!({ "ok": answers })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("setting") => setting(input),
+            Some("withheld") => lines(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }
