@@ -3,7 +3,8 @@
 //! The first byte picks the forge, whether the answer has a `Link`, and
 //! the call: one issue, pull request, commit, release, file or branch, a
 //! listing of any of the first four or a tree, a comment, a pull request or
-//! a branch made, or a change of one file or several written. The second
+//! a branch made, a change of one file or several written, a commit's
+//! checks, a branch's required checks, or a comment kept. The second
 //! picks the status from a few a forge answers with. With a `Link`, the
 //! text up to the first newline is its value and the rest is the body;
 //! without, all of it is the body.
@@ -90,7 +91,9 @@ single!(
     lunarlight_forge::Comment,
     lunarlight_forge::File,
     lunarlight_forge::Branch,
-    lunarlight_forge::Committed
+    lunarlight_forge::Committed,
+    lunarlight_forge::Required,
+    lunarlight_forge::Kept
 );
 
 fn repository(pick: u8) -> Repository {
@@ -125,7 +128,7 @@ fuzz_target!(|data: &[u8]| {
     let revision = || lunarlight_forge::Revision::new(SHA);
     let one = lunarlight_forge::Change::new("m").update("a/b", b"x", revision());
     let several = one.clone().create("c", b"").delete("d", revision());
-    match (first >> 2) % 16 {
+    match (first >> 2) % 19 {
         0 => answered(repository.issue(7).unwrap(), response, &base, None),
         1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
@@ -153,6 +156,16 @@ fuzz_target!(|data: &[u8]| {
         12 => answered(repository.create_branch("b", SHA).unwrap(), response, &base, None),
         13 => answered(repository.tree("main", Some("a")).unwrap(), response, &base, Some(MOST)),
         14 => answered(repository.commit_files("main", &one).unwrap(), response, &base, None),
-        _ => answered(repository.commit_files("main", &several).unwrap(), response, &base, None),
+        15 => answered(repository.commit_files("main", &several).unwrap(), response, &base, None),
+        16 => answered(repository.checks("abc").unwrap(), response, &base, Some(MOST)),
+        17 => answered(repository.required_checks("main").unwrap(), response, &base, None),
+        _ => answered(
+            repository
+                .keep_comment(lunarlight_forge::On::Pull(7), "report", "x")
+                .unwrap(),
+            response,
+            &base,
+            None,
+        ),
     }
 });
