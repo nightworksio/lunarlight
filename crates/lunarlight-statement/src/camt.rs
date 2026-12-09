@@ -44,7 +44,7 @@ use crate::error::Error;
 use crate::limit::Options;
 use crate::model::{Account, Balance, Period, Remark, Statement};
 use crate::money::Currency;
-use crate::text::without_bom;
+use crate::text::utf8;
 
 use entry::Context;
 use lunarlight_xml::{Element, Event, Reader};
@@ -226,7 +226,8 @@ impl Reading<'_> {
 /// be read, with its line.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     options.limits.admit(bytes)?;
-    let text = without_bom(std::str::from_utf8(bytes).map_err(|_| Error::NotText)?);
+    let decoded = utf8(bytes)?;
+    let text: &str = &decoded;
     if !text.trim_start().starts_with('<') {
         return Err(Error::NotThisFormat);
     }

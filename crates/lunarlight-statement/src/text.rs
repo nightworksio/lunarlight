@@ -2,45 +2,39 @@
 
 use std::borrow::Cow;
 
-use lunarlight_lines::Ends;
+use lunarlight_lines::{Decoded, Decoding, Ends};
 
-/// The byte order mark some exports open with. It is not part of the first
-/// field.
-const BOM: &str = "\u{FEFF}";
+use crate::error::Error;
 
-/// What the bytes `0x80` to `0x9F` are in Windows-1252, where Latin-1 has
-/// control characters. The five that Windows-1252 leaves undefined keep the
-/// control character, as browsers read them.
-const WINDOWS_1252: [char; 32] = [
-    '\u{20AC}', '\u{0081}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}', '\u{2021}',
-    '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{008D}', '\u{017D}', '\u{008F}',
-    '\u{0090}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}', '\u{2014}',
-    '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '\u{009D}', '\u{017E}', '\u{0178}',
-];
-
-/// `text` without the byte order mark it may open with.
-pub(crate) fn without_bom(text: &str) -> &str {
-    text.strip_prefix(BOM).unwrap_or(text)
+/// The text of a format that is UTF-8 alone, as ISO 20022 writes CAMT,
+/// without the byte order mark it may open with.
+///
+/// No bound is set here: every reader admits its file to its limits first.
+pub(crate) fn utf8(bytes: &[u8]) -> Result<Cow<'_, str>, Error> {
+    Decoding::new(usize::MAX)
+        .decode(bytes)
+        .map(Decoded::into_text)
+        .map_err(|_| Error::NotText)
 }
 
 /// The text of a line-based export.
 ///
-/// A file that is valid UTF-8 is UTF-8. One that is not was written by a
-/// bank still on Windows-1252, and is read as that: every byte has a
-/// character there, so the name of a counterparty stays a name instead of
-/// becoming replacement marks, and every language decodes it to the same
-/// text.
+/// A file that is valid UTF-8 is UTF-8, without its byte order mark. One
+/// that is not was written by a bank still on Windows-1252, and is read as
+/// that: every byte has a character there, so the name of a counterparty
+/// stays a name instead of becoming replacement marks, and every language
+/// decodes it to the same text. The five bytes Windows-1252 leaves
+/// undefined keep the control character, as browsers read them.
+///
+/// No bound is set here, since every reader admits its file to its limits
+/// first, and every byte is a character of Windows-1252, so nothing is
+/// refused.
 pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => Cow::Borrowed(without_bom(text)),
-        Err(_) => Cow::Owned(bytes.iter().map(|byte| windows_1252(*byte)).collect()),
-    }
-}
-
-fn windows_1252(byte: u8) -> char {
-    byte.checked_sub(0x80)
-        .and_then(|high| WINDOWS_1252.get(usize::from(high)))
-        .map_or(char::from(byte), |mapped| *mapped)
+    Decoding::new(usize::MAX)
+        .windows_1252()
+        .decode(bytes)
+        .map(Decoded::into_text)
+        .unwrap_or_default()
 }
 
 /// `text` with every run of whitespace made one space, and none at either
@@ -84,7 +78,8 @@ mod tests {
     fn utf8_is_read_as_utf8_without_its_byte_order_mark() {
         assert_eq!(decode("Café Plein".as_bytes()), "Café Plein");
         assert_eq!(decode(b"\xEF\xBB\xBFDatum"), "Datum");
-        assert_eq!(without_bom("Datum"), "Datum");
+        assert_eq!(utf8(b"\xEF\xBB\xBFDatum"), Ok(Cow::Borrowed("Datum")));
+        assert_eq!(utf8(b"Caf\xE9"), Err(Error::NotText));
     }
 
     #[test]
@@ -92,6 +87,10 @@ mod tests {
         assert_eq!(decode(b"Caf\xE9 Plein"), "Café Plein");
         assert_eq!(decode(b"\x80 5,00 \x96 \x93ok\x94 \xFF"), "€ 5,00 – “ok” ÿ");
         assert_eq!(decode(b"\x81\x9F\x7F\xA0"), "\u{0081}Ÿ\u{007F}\u{00A0}");
+        // A mark of UTF-8 before bytes that are not UTF-8 is three bytes of
+        // Windows-1252, and a mark of UTF-16 two.
+        assert_eq!(decode(b"\xEF\xBB\xBF\xE9"), "ï»¿é");
+        assert_eq!(decode(b"\xFF\xFEa\x00"), "ÿþa\u{0}");
     }
 
     #[test]
