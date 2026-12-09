@@ -484,7 +484,18 @@ fn a_binding_carries_a_component_through_a_carrier_it_names() {
     // A feature of the carrier beneath that turns on something else, and a
     // crate beneath that carries nothing, reach nothing.
     assert_eq!(found(&["x-bind/guard"]), missing[..1]);
-    assert_eq!(found(&["x-b-host/b"]), missing[..1]);
+    // A crate beneath that carries nothing turns no carrier on, so the
+    // part's weak `x-bind?/b-extra` reaches nothing either.
+    assert_eq!(found(&["x-b-host/b"]), missing);
+    // The weak form turns the carrier beneath on in no build: with only it,
+    // `--no-default-features --features b` leaves `x-bind` off, and so
+    // carries nothing. It reaches the carrier's feature where something
+    // else the feature turns on turns the carrier on.
+    assert_eq!(found(&["x-bind?/b"]), missing);
+    assert_eq!(found(&["x-bind?/b", "x-bind?/guard"]), missing);
+    assert_eq!(found(&["dep:x-bind", "x-bind?/b"]), [] as [String; 0]);
+    assert_eq!(found(&["x-bind", "x-bind?/b"]), [] as [String; 0]);
+    assert_eq!(found(&["x-bind?/b", "x-bind/guard"]), [] as [String; 0]);
     let mut own = over(&["x-bind/b"]);
     own.features
         .insert("b-extra".to_owned(), vec!["x-bind/b-extra".to_owned()]);

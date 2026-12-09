@@ -117,35 +117,67 @@ impl Judged<'_> {
     /// What `feature` of `package` turns on, and what it turns on through
     /// each carrier it names: `<carrier>/<feature>` stands for everything
     /// that feature of the carrier turns on, so a binding over another
-    /// carries what it reaches through the one beneath.
+    /// carries what it reaches through the one beneath. The weak form,
+    /// `<carrier>?/<feature>`, turns nothing on in a build where nothing
+    /// else turns the carrier on, so it stands for that feature only where
+    /// what is turned on names the carrier in a form that turns it on.
     fn turns(&self, package: &Package, feature: &str) -> Vec<String> {
         let mut found = Vec::new();
         let mut seen = BTreeSet::new();
+        let mut on: BTreeSet<String> = BTreeSet::new();
+        let mut weak: Vec<(String, String)> = Vec::new();
         let mut next = vec![(package.name.clone(), feature.to_owned())];
-        while let Some((name, feature)) = next.pop() {
-            if !seen.insert((name.clone(), feature.clone())) {
-                continue;
+        loop {
+            while let Some((name, feature)) = next.pop() {
+                if !seen.insert((name.clone(), feature.clone())) {
+                    continue;
+                }
+                let own = (name == package.name).then_some(package);
+                let Some(turns) = own
+                    .or_else(|| self.package(&name))
+                    .and_then(|carrier| carrier.features.get(&feature))
+                else {
+                    continue;
+                };
+                for turned in turns {
+                    found.push(turned.clone());
+                    on.extend(self.turned_on(turned).map(str::to_owned));
+                    let Some((carrier, its)) = turned.split_once('/') else {
+                        // Another feature of the same crate, which turns on
+                        // what it turns on; no feature is named `dep:…`.
+                        next.push((name.clone(), turned.clone()));
+                        continue;
+                    };
+                    let (carrier, strong) = carrier
+                        .strip_suffix('?')
+                        .map_or((carrier, true), |carrier| (carrier, false));
+                    if self.carriers.iter().any(|listed| listed.name == carrier) {
+                        let beneath = (carrier.to_owned(), its.to_owned());
+                        if strong { &mut next } else { &mut weak }.push(beneath);
+                    }
+                }
             }
-            let own = (name == package.name).then_some(package);
-            let Some(turns) = own
-                .or_else(|| self.package(&name))
-                .and_then(|carrier| carrier.features.get(&feature))
-            else {
-                continue;
-            };
-            for turned in turns {
-                found.push(turned.clone());
-                let beneath = turned.split_once('/').and_then(|(carrier, its)| {
-                    let carrier = carrier.strip_suffix('?').unwrap_or(carrier);
-                    self.carriers
-                        .iter()
-                        .any(|listed| listed.name == carrier)
-                        .then(|| (carrier.to_owned(), its.to_owned()))
-                });
-                next.extend(beneath);
+            let (ready, waiting): (Vec<_>, Vec<_>) = weak
+                .into_iter()
+                .partition(|(carrier, _)| on.contains(carrier));
+            weak = waiting;
+            if ready.is_empty() {
+                return found;
             }
+            next = ready;
         }
-        found
+    }
+
+    /// The carrier a feature's entry turns on, where it turns one on:
+    /// `dep:<carrier>`, `<carrier>` and `<carrier>/<feature>` do, and
+    /// `<carrier>?/…` does not.
+    fn turned_on<'t>(&self, turned: &'t str) -> Option<&'t str> {
+        let carrier = turned.strip_prefix("dep:").unwrap_or(turned);
+        let carrier = carrier
+            .split_once('/')
+            .map_or(carrier, |(carrier, _)| carrier);
+        (!carrier.ends_with('?') && self.carriers.iter().any(|listed| listed.name == carrier))
+            .then_some(carrier)
     }
 
     fn short<'n>(&self, name: &'n str) -> &'n str {
