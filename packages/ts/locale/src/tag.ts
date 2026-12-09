@@ -1,7 +1,9 @@
 import { lower as lowered, upper as raised } from '@nightworksio/lunarlight-bytes';
 
+import { RTL } from './cldr.ts';
 import { MOST_BYTES, TagError, textOf, tooLong } from './error.ts';
 import { maximize, minimize } from './likely.ts';
+import { keyNamed, nameOf } from './names.ts';
 import { extendsWith, isGrandfathered, isRegistered, replacement } from './registry.ts';
 
 /**
@@ -18,6 +20,9 @@ interface Starts {
 }
 
 const NONE: Starts = { extlang: 0, script: 0, region: 0, variants: 0, extensions: 0, rest: 0 };
+
+/** Which way a text is read, by the name HTML's `dir` and MessageFormat 2's `u:dir` give it. */
+export type Direction = 'ltr' | 'rtl';
 
 /**
  * A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
@@ -149,6 +154,62 @@ export class Tag {
      */
     minimize(): Tag {
         return minimize(this);
+    }
+
+    /**
+     * What CLDR calls the language in English: `Dutch` for `nl`, `Flemish` for `nl-BE`, and
+     * `Traditional Chinese` for `zh-Hant-TW`.
+     *
+     * The tag is first made canonical, so `iw` is named as `he` is. Its name is CLDR's for the
+     * first of its language with its script and region, with its region, with its script, and
+     * alone, that CLDR names, as UTS #35 finds a locale's display name. A region CLDR does not name
+     * the language with is left unsaid: no name of a region is carried. A tag without a language,
+     * as `x-ours`, has no name.
+     */
+    englishName(): string | undefined {
+        return nameOf('english', this.canonical());
+    }
+
+    /**
+     * What CLDR calls the language in that language: `Nederlands` for `nl`, and `français` for
+     * `fr`, in lower case as CLDR writes it. It is found as {@link Tag.englishName} is, and a
+     * language CLDR has no locale of, as `tl`, has none.
+     */
+    ownName(): string | undefined {
+        return nameOf('own', this.canonical());
+    }
+
+    /**
+     * The language `name` is the English or the own name of, as CLDR names it: `nl` for `Dutch`
+     * and for `Nederlands`, `pt-BR` for `Brazilian Portuguese`.
+     *
+     * A name is matched without its case and its accents, so `NORSK BOKMAL` is `nb`, through the
+     * folding table every implementation reads, and the name must be the whole of `name`: the
+     * spaces around it are the caller's to take away.
+     */
+    static named(name: string): Tag | undefined {
+        const key = keyNamed(name);
+        return key === undefined ? undefined : Tag.parse(key);
+    }
+
+    /**
+     * Which way the language is written: as its script is, which is the tag's own or the one
+     * {@link Tag.maximize} finds likely. `ar` and `pa-PK` are written from right to left, as are
+     * `ar-Arab` and `und-IL`, and `pa`, `ar-Latn` and `en` from left to right.
+     *
+     * CLDR's script metadata says which scripts are written from right to left. A tag whose script
+     * cannot be told, as `x-ours` and a language CLDR knows nothing of, is written from left to
+     * right, since an answer is needed and that is what a page assumes without one.
+     */
+    direction(): Direction {
+        let script: string | undefined;
+        try {
+            script = maximize(this).script;
+        } catch {
+            script = undefined;
+        }
+        script ??= this.script;
+        return script !== undefined && RTL.includes(script) ? 'rtl' : 'ltr';
     }
 
     /**

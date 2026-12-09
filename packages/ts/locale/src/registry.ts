@@ -1,5 +1,7 @@
-// What the IANA language subtag registry says, from the two files in `data.ts`. Everything here is
-// asked in lower case.
+// What the IANA language subtag registry says, from the two files in `data.ts`. Everything here but
+// a code of ISO 639-1 is asked in lower case.
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 import { CANONICAL, SUBTAGS } from './data.ts';
 
 /** The words on the line of `data` that is about `kind`. */
@@ -11,6 +13,18 @@ function words(data: string, kind: string): string[] {
         }
     }
     return [];
+}
+
+/**
+ * Whether `code` is a code of ISO 639-1, the two-letter codes of languages, in any case: `nl` and
+ * `NL` are, and `nld` and `nl-BE` are not.
+ *
+ * The deprecated codes `iw`, `in`, `ji`, `jw` and `mo` are not, though `Tag.canonical` reads
+ * each as its successor (`he`, `id`, `yi`, `jv` and `ro`), nor is `bh`, which the registry replaces
+ * with a collection, nor `sh`, which ISO 639-1 withdrew and the registry keeps without marking it.
+ */
+export function isIso6391(code: string): boolean {
+    return code.length === 2 && words(CANONICAL, 'iso-639-1').includes(lower(code));
 }
 
 /** Whether `tag` was registered whole, before there were subtags. */

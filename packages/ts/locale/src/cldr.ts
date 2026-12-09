@@ -1,5 +1,5 @@
-// What CLDR says of likely subtags and of aliases, from `likely.txt` and `aliases.txt` in
-// `data.ts`. They are read where they lie, and nothing in them is taken apart before it is asked
+// What CLDR says of likely subtags, of the direction of scripts and of aliases, from `likely.txt`
+// and `aliases.txt` in `data.ts`. They are read where they lie, and nothing in them is taken apart before it is asked
 // for: each line is found once, when the module is loaded, a word among sorted `key=value` words
 // by halving, comparing the keys' bytes, and a language of three letters by its bit in a bitmap.
 import { ALIASES, LIKELY } from './data.ts';
@@ -41,6 +41,9 @@ export const LEGACY: string = line(ALIASES, 'legacy');
 
 /** The rules. */
 export const RULES: string = line(ALIASES, 'rules');
+
+/** The scripts written from right to left. */
+export const RTL: readonly string[] = line(LIKELY, 'rtl').split(' ');
 
 /** The language, script and region CLDR finds likely for a languageId. */
 export interface Likely {

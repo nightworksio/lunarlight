@@ -7,6 +7,7 @@ import {
     TagError,
     fallbacks,
     filter,
+    isIso6391,
     lookup,
     shortened,
 } from '../src/index.ts';
@@ -23,6 +24,10 @@ const ASKED = [
     'read',
     'write',
     'likely',
+    'names',
+    'named',
+    'direction',
+    'iso_639_1',
 ];
 
 const SPELLINGS: Readonly<Record<string, Spelling>> = {
@@ -89,6 +94,17 @@ export function answer(input: Fields): unknown {
             });
         case 'likely':
             return each(likelyOf);
+        case 'names':
+            return each((one) => {
+                const tag = Tag.parse(one);
+                return { english: tag.englishName() ?? null, own: tag.ownName() ?? null };
+            });
+        case 'named':
+            return each((one) => Tag.named(one)?.text ?? null);
+        case 'direction':
+            return each((one) => Tag.parse(one).direction());
+        case 'iso_639_1':
+            return each(isIso6391);
         default:
             throw new TypeError('the vector asks nothing');
     }

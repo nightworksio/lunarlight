@@ -13,13 +13,19 @@
  *   cannot.
  * - {@link Tag.maximize} adds the script and region a tag leaves out, as CLDR finds them likely,
  *   and {@link Tag.minimize} takes away what it would add.
+ * - {@link Tag.englishName} and {@link Tag.ownName} are what CLDR calls a language in English and
+ *   in that language, and {@link Tag.named} the language a name is of, matched without case or
+ *   accents.
+ * - {@link Tag.direction} is which way a language is written, from its script, and
+ *   {@link isIso6391} whether a code is one of ISO 639-1's.
  *
- * The data is the IANA registry, and CLDR's likely subtags and aliases. The Rust and PHP implementations answer the same cases, in
- * `vectors/locale/`.
+ * The data is the IANA registry, and CLDR's likely subtags, scripts, aliases and names of
+ * languages. The Rust and PHP implementations answer the same cases, in `vectors/locale/`.
  */
 
 export { type Kind, TagError } from './error.ts';
 export { AcceptLanguage } from './accept.ts';
 export { Range, fallbacks, filter, lookup, shortened } from './range.ts';
 export { Spelling, type System } from './spelling.ts';
-export { Tag } from './tag.ts';
+export { isIso6391 } from './registry.ts';
+export { type Direction, Tag } from './tag.ts';
