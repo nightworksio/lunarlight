@@ -1,0 +1,31 @@
+/**
+ * The CI run's own OIDC ID token, from what its CI hands the job, as the Rust crate `lunarlight-ci`
+ * has it: the same requests, the same tokens and the same refusals by the same names.
+ *
+ * - {@link idToken} reads which way the job's CI hands it its token from the variables the caller
+ *   hands over, never the environment itself: held in a variable on GitLab CI, which the job's
+ *   `id_tokens` names, and on CircleCI, or the {@link Asking} request that GitHub Actions (and
+ *   Forgejo and Gitea where their runner sets the same variables) and Azure Pipelines answer, a
+ *   flow of one request.
+ * - The token is a `Secret`, checked to be a JWT of at most {@link MOST_ID_TOKEN_BYTES} whose claims
+ *   are a JSON object and, where an audience is asked, to name it; the `oauth` package takes it as a
+ *   client assertion or a token exchange's subject, for a cloud that trusts the CI in place of a
+ *   stored key.
+ * - Each refusal is an {@link IdTokenError} whose kind is the same in every language. No token, no
+ *   request token and no URL asked is shown by a request printed or quoted by an error.
+ */
+
+export {
+    AZURE_ACCESS_TOKEN,
+    AZURE_API_VERSION,
+    AZURE_REQUEST_URL,
+    AZURE_SERVICE_CONNECTION,
+    CIRCLECI_TOKENS,
+    GITHUB_REQUEST_TOKEN,
+    GITHUB_REQUEST_URL,
+    MOST_ID_TOKEN_ANSWER_BYTES,
+    MOST_ID_TOKEN_BYTES,
+} from './bounds.ts';
+export { CIS, type Ci, type Variables, detect, title, variable } from './ci.ts';
+export { ID_TOKEN_KINDS, IdTokenError, type IdTokenKind } from './error.ts';
+export { type Ask, Asking, idToken, unreachable } from './id-token.ts';

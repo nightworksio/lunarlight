@@ -1,0 +1,35 @@
+{
+  "name": "@nightworksio/lunarlight-ci",
+  "description": "The CI run's own OIDC ID token, asked of its CI or read from its variables, for a cloud that trusts the CI in place of a stored key",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/ci"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. ci/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-crypto": "workspace:^",
+    "@nightworksio/lunarlight-http": "workspace:^",
+    "@nightworksio/lunarlight-problem": "workspace:^",
+    "@nightworksio/lunarlight-secret": "workspace:^"
+  }
+}

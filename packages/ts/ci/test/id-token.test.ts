@@ -1,0 +1,222 @@
+// What the vectors do not show of the run's ID token: each CI told by its variable, what printing a
+// request shows, the flow, and how each refusal is said and explained.
+import { base64url } from '@nightworksio/lunarlight-crypto';
+import { HttpError } from '@nightworksio/lunarlight-http';
+import { codes } from '@nightworksio/lunarlight-problem';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import {
+    Asking,
+    CIS,
+    type Ci,
+    ID_TOKEN_KINDS,
+    IdTokenError,
+    type IdTokenKind,
+    detect,
+    idToken,
+    unreachable,
+    variable,
+} from '../src/index.ts';
+
+const REQUEST_TOKEN = 'an-invented-request-token';
+
+/** An invented JWT whose claims are `claims`. */
+function jwt(claims: string): string {
+    const part = (text: string) => base64url(new TextEncoder().encode(text));
+    return [part('{"alg":"RS256"}'), part(claims), part('an invented signature')].join('.');
+}
+
+function asked(): Asking {
+    const found = idToken({
+        GITHUB_ACTIONS: 'true',
+        ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.example/idtoken?api-version=2.0',
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: REQUEST_TOKEN,
+    });
+    expect(found).toBeInstanceOf(Asking);
+    return found as Asking;
+}
+
+test('each CI is told by its own variable, in the crate’s order', () => {
+    const marked: Readonly<Record<string, string>> = {
+        FORGEJO_ACTIONS: 'true',
+        GITEA_ACTIONS: 'true',
+        GITHUB_ACTIONS: 'true',
+        GITLAB_CI: 'true',
+        BUILDKITE: 'true',
+        CIRCLECI: 'true',
+        TF_BUILD: 'True',
+        BITBUCKET_BUILD_NUMBER: '7',
+        BUILD_TAG: 'jenkins-app-7',
+    };
+    expect(Object.entries(marked).map(([name, value]) => detect({ [name]: value }))).toEqual(CIS);
+    expect(detect(marked)).toBe('forgejo_actions');
+    expect(detect({ GITHUB_ACTIONS: 'false', TF_BUILD: '' })).toBeUndefined();
+    expect(variable({ A: '' }, 'A')).toBeUndefined();
+    expect(variable({}, 'toString')).toBeUndefined();
+    expect(variable({ A: 'b' }, 'A')).toBe('b');
+});
+
+test('printing a request or a token shows neither the token nor the URL', () => {
+    const token = jwt('{}');
+    const held = idToken({ GITLAB_CI: 'true', T: token }, { variable: 'T' });
+    expect(held).toBeInstanceOf(Secret);
+    const asking = asked();
+    const shown = `${(held as Secret).toString()} ${JSON.stringify(held)} ${asking.request.url.toString()} ${JSON.stringify(asking.request)}`;
+    expect(shown).not.toContain(token);
+    expect(shown).not.toContain(REQUEST_TOKEN);
+    expect(shown).not.toContain('idtoken');
+    expect(asking.ci).toBe('github_actions');
+});
+
+test('the flow asks once and is done with the token', () => {
+    const token = jwt('{"aud":"a"}');
+    const asking = asked();
+    expect(asking.start()).toBe(asking.request);
+    const step = asking.answer({
+        status: 200,
+        headers: [],
+        body: JSON.stringify({ value: token }),
+    });
+    expect(step.act).toBe('done');
+    expect(step.act === 'done' ? step.found.expose() : undefined).toBe(token);
+    const bytes = asking.read({
+        status: 200,
+        headers: [],
+        body: new TextEncoder().encode(JSON.stringify({ value: token })),
+    });
+    expect(bytes.expose()).toBe(token);
+    expect(() => asking.read({ status: 200, headers: [], body: new Uint8Array([0xff]) })).toThrow(
+        IdTokenError,
+    );
+});
+
+test('a refusal keeps its status and what was said, withheld', () => {
+    const token = ['ghp', '_0123456789abcdef', 'ABCDEF0123456789abcd'].join('');
+    const thrown = (() => {
+        try {
+            asked().read({
+                status: 401,
+                headers: [],
+                body: `{"message":"Bad credentials","token":"${token}"}`,
+            });
+        } catch (error) {
+            return error as IdTokenError;
+        }
+        return undefined;
+    })();
+    expect(thrown?.kind).toBe('refused');
+    expect(thrown?.status).toBe(401);
+    expect(thrown?.said).not.toContain(token);
+    expect(
+        thrown?.message.startsWith('GitHub Actions refused the request for an ID token with 401: '),
+    ).toBe(true);
+    expect(thrown?.cause).toBeDefined();
+});
+
+test('nothing answering is unreachable', () => {
+    const error = unreachable(
+        new HttpError('unconnected', SecretText.of('https://t.example'), 'down'),
+    );
+    expect([error.kind, error.ci, error.status]).toEqual(['unreachable', undefined, undefined]);
+    expect(error.message.startsWith('the request for an ID token went unanswered: ')).toBe(true);
+    expect(new IdTokenError('unreachable').message).toBe(
+        'the request for an ID token went unanswered',
+    );
+});
+
+test('each refusal is said and explained as the crate says it', () => {
+    const { NO_TOKEN: code } = codes('https://acme.example/errors', {
+        NO_TOKEN: { code: 'ACME-1', status: 500, title: 'No token', docs: 'Ask again.' },
+    });
+    const cases: readonly (readonly [IdTokenKind, Ci | undefined, string, string])[] = [
+        [
+            'no_ci',
+            undefined,
+            'no CI known here runs this job, so it has no ID token',
+            'Run the job on a CI',
+        ],
+        [
+            'unsupported',
+            'jenkins',
+            'Jenkins hands a job no ID token in a way read here; name the variable that holds one',
+            'Run the job on a CI',
+        ],
+        [
+            'unnamed',
+            'gitlab_ci',
+            "GitLab CI holds an ID token in the variable the job's id_tokens names; name that variable",
+            'Give the job',
+        ],
+        [
+            'unnamed',
+            'azure_pipelines',
+            'Azure Pipelines makes an ID token for a service connection; name it, or run the step in a task that sets AZURESUBSCRIPTION_SERVICE_CONNECTION_ID',
+            'Give the job',
+        ],
+        ['not_set', 'circleci', 'CircleCI set no variable that holds the ID token', 'Give the job'],
+        [
+            'not_granted',
+            'github_actions',
+            'GitHub Actions hands this job no ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN; give the job write access to id-token in its permissions',
+            'Give the job',
+        ],
+        [
+            'not_granted',
+            'azure_pipelines',
+            "Azure Pipelines hands this step no SYSTEM_OIDCREQUESTURI and SYSTEM_ACCESSTOKEN; map System.AccessToken into the step's environment",
+            'Give the job',
+        ],
+        [
+            'address',
+            'github_actions',
+            'GitHub Actions names an address for ID tokens that is not https, nor plain http to this machine',
+            'Run the job where',
+        ],
+        ['refused', undefined, 'the CI refused the request for an ID token', 'Ask again'],
+        [
+            'too_long',
+            'github_actions',
+            'GitHub Actions answered the request for an ID token with more than 32768 bytes',
+            'Ask again',
+        ],
+        [
+            'unanswered',
+            'azure_pipelines',
+            'Azure Pipelines answered the request for an ID token with no token',
+            'Ask again',
+        ],
+        [
+            'unreadable',
+            'gitlab_ci',
+            'the ID token from GitLab CI is no JWT of at most 16384 bytes',
+            'Ask again',
+        ],
+        [
+            'audience',
+            'circleci',
+            'the ID token from CircleCI is not meant for the audience asked',
+            'Ask for the audience',
+        ],
+        ['unreachable', undefined, 'the request for an ID token went unanswered', 'Ask again'],
+    ];
+    expect([...new Set(cases.map(([kind]) => kind))]).toEqual(ID_TOKEN_KINDS);
+    for (const [kind, ci, says, todo] of cases) {
+        const error = new IdTokenError(kind, ci);
+        expect([error.kind, error.name, error.message]).toEqual([kind, 'IdTokenError', says]);
+        const problem = error.explain(code);
+        expect(problem.what).toBe("The run's ID token could not be had.");
+        expect(problem.means).toBe('Nothing that takes the token is reached without it.');
+        expect(problem.todo.startsWith(todo)).toBe(true);
+        expect(problem.detail).toBe(says);
+    }
+});
+
+test('an address that is no URL at all is refused', () => {
+    const plain = {
+        GITHUB_ACTIONS: 'true',
+        ACTIONS_ID_TOKEN_REQUEST_URL: 'not a url',
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: 't',
+    };
+    expect(() => idToken(plain)).toThrow(IdTokenError);
+});

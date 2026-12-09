@@ -1,0 +1,146 @@
+// Why the run's ID token was not had, by the same kinds as in Rust.
+
+import type { CallError, HttpError } from '@nightworksio/lunarlight-http';
+import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+
+import {
+    AZURE_ACCESS_TOKEN,
+    AZURE_REQUEST_URL,
+    AZURE_SERVICE_CONNECTION,
+    GITHUB_REQUEST_TOKEN,
+    GITHUB_REQUEST_URL,
+    MOST_ID_TOKEN_ANSWER_BYTES,
+    MOST_ID_TOKEN_BYTES,
+} from './bounds.ts';
+import { type Ci, title } from './ci.ts';
+
+/** Why the run's ID token was not had, by the name it has in every language. */
+export type IdTokenKind =
+    | 'no_ci'
+    | 'unsupported'
+    | 'unnamed'
+    | 'not_set'
+    | 'not_granted'
+    | 'address'
+    | 'refused'
+    | 'too_long'
+    | 'unanswered'
+    | 'unreadable'
+    | 'audience'
+    | 'unreachable';
+
+/** Every kind, in the order Rust declares them. */
+export const ID_TOKEN_KINDS: readonly IdTokenKind[] = [
+    'no_ci',
+    'unsupported',
+    'unnamed',
+    'not_set',
+    'not_granted',
+    'address',
+    'refused',
+    'too_long',
+    'unanswered',
+    'unreadable',
+    'audience',
+    'unreachable',
+];
+
+/**
+ * Why the run's ID token was not had: its kind, the CI, and for a refusal the status and what the
+ * CI said, withheld, as the Rust crate's `IdTokenError` says it. It quotes no token, no request
+ * token and no URL.
+ */
+export class IdTokenError extends Error implements Explain {
+    override readonly name = 'IdTokenError';
+    /** Why, the same in every language. */
+    readonly kind: IdTokenKind;
+    /** The CI the job runs in, where one runs it. */
+    readonly ci: Ci | undefined;
+    /** The status the CI answered with, where it answered. */
+    readonly status: number | undefined;
+    /** What the CI said of a refusal, with every credential withheld. */
+    readonly said: string | undefined;
+
+    /** @internal */
+    constructor(kind: IdTokenKind, ci?: Ci, cause?: CallError | HttpError) {
+        const call = cause !== undefined && 'status' in cause ? cause : undefined;
+        super(says(kind, ci, call?.status, call?.said, cause), { cause });
+        this.kind = kind;
+        this.ci = ci;
+        this.status = call?.status;
+        this.said = call?.said;
+    }
+
+    explain(code: Code): Problem {
+        return new Problem(
+            code,
+            "The run's ID token could not be had.",
+            'Nothing that takes the token is reached without it.',
+            todo(this.kind),
+            this.message,
+        );
+    }
+}
+
+/** What to do, for each kind, as the crate's problem says it. */
+function todo(kind: IdTokenKind): string {
+    switch (kind) {
+        case 'no_ci':
+        case 'unsupported':
+            return 'Run the job on a CI that issues ID tokens, or name the variable that holds one.';
+        case 'unnamed':
+        case 'not_set':
+        case 'not_granted':
+            return "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job.";
+        case 'address':
+            return "Run the job where the CI's address for ID tokens is https.";
+        case 'audience':
+            return 'Ask for the audience the token is made for, or have the CI make it for the one asked.';
+        default:
+            return 'Ask again; if the CI answers the same, read what it said.';
+    }
+}
+
+/** What went wrong, as the Rust crate's `Display` writes it. */
+function says(
+    kind: IdTokenKind,
+    ci: Ci | undefined,
+    status: number | undefined,
+    said: string | undefined,
+    cause: Error | undefined,
+): string {
+    const named = ci === undefined ? 'the CI' : title(ci);
+    const azure = ci === 'azure_pipelines';
+    switch (kind) {
+        case 'no_ci':
+            return 'no CI known here runs this job, so it has no ID token';
+        case 'unsupported':
+            return `${named} hands a job no ID token in a way read here; name the variable that holds one`;
+        case 'unnamed':
+            return azure
+                ? `${named} makes an ID token for a service connection; name it, or run the step in a task that sets ${AZURE_SERVICE_CONNECTION}`
+                : `${named} holds an ID token in the variable the job's id_tokens names; name that variable`;
+        case 'not_set':
+            return `${named} set no variable that holds the ID token`;
+        case 'not_granted':
+            return azure
+                ? `${named} hands this step no ${AZURE_REQUEST_URL} and ${AZURE_ACCESS_TOKEN}; map System.AccessToken into the step's environment`
+                : `${named} hands this job no ${GITHUB_REQUEST_URL} and ${GITHUB_REQUEST_TOKEN}; give the job write access to id-token in its permissions`;
+        case 'address':
+            return `${named} names an address for ID tokens that is not https, nor plain http to this machine`;
+        case 'refused':
+            return `${named} refused the request for an ID token${status === undefined ? '' : ` with ${status}`}${said === undefined || said === '' ? '' : `: ${said}`}`;
+        case 'too_long':
+            return `${named} answered the request for an ID token with more than ${MOST_ID_TOKEN_ANSWER_BYTES} bytes`;
+        case 'unanswered':
+            return `${named} answered the request for an ID token with no token`;
+        case 'unreadable':
+            return `the ID token from ${named} is no JWT of at most ${MOST_ID_TOKEN_BYTES} bytes`;
+        case 'audience':
+            return `the ID token from ${named} is not meant for the audience asked`;
+        case 'unreachable':
+            return cause === undefined
+                ? 'the request for an ID token went unanswered'
+                : `the request for an ID token went unanswered: ${cause.message}`;
+    }
+}

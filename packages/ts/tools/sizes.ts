@@ -17,6 +17,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // both ways, and where bytes stop being UTF-8. Raised once to hold what the packages share.
     bytes: 2_500,
     cassette: 12_000,
+    // Each CI told by its variable, the request for the run's ID token and its answer read, and the
+    // JWT's claims checked; base64url is `crypto`'s, the request and the URL's checks `http`'s.
+    ci: 2_900,
     clock: 300,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, and dotted paths; YAML is `yaml`'s and SHA-256 `bytes`'.
