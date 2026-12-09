@@ -4,11 +4,6 @@
 # or why they stay apart. A copy that is taken out takes its line out with
 # it, and a new copy is never added here: call the one there is.
 
-# Not in Q13: the bridge reads a failure as the wasm binding does; the
-# binding calls the bridge's.
-bindings/bridge/src/failure.rs:read
-bindings/wasm/src/failure.rs:read
-
 # Q13.9: a test helper that reads one header of what was asked.
 crates/lunarlight-activitypub/src/outbox/tests.rs:header
 crates/lunarlight-oci/src/push/tests.rs:header
