@@ -117,7 +117,10 @@ final class CamtEntry
     {
         $role = $debit ? 'Cdtr' : 'Dbtr';
         // Since version 8 the party sits one element deeper.
-        $name = static fn(#[SensitiveParameter] string $named): ?string => $detail->stated('RltdPties', $named, 'Nm')
+        $name = static fn(
+            #[SensitiveParameter]
+            string $named,
+        ): ?string => $detail->stated('RltdPties', $named, 'Nm')
             ?? $detail->stated('RltdPties', $named, 'Pty', 'Nm');
         $account = "{$role}Acct";
         $agent = "{$role}Agt";

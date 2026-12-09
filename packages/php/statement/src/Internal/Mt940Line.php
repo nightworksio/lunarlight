@@ -58,7 +58,10 @@ final readonly class Mt940Line
             #[SensitiveParameter]
             string $glyph,
         ): bool => \strlen($glyph) === 1 && strspn($glyph, '0123456789') === 1;
-        $capital = static fn(#[SensitiveParameter] string $glyph): bool => \strlen($glyph) === 1
+        $capital = static fn(
+            #[SensitiveParameter]
+            string $glyph,
+        ): bool => \strlen($glyph) === 1
             && strspn($glyph, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') === 1;
         $valueDigits = $rest->exactly(6, $digit);
         if ($valueDigits === null) {
