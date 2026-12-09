@@ -28,7 +28,11 @@ const KEY_LENGTH = 20;
  */
 const SPACE = /[\t-\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/u;
 
-const AROUND = new RegExp(`^${SPACE.source}+|${SPACE.source}+$`, 'gu');
+/**
+ * The white space at either end. The run at the end is tried only where a run starts: tried at
+ * every character, a long run in the middle is read again from each of its characters.
+ */
+const AROUND = new RegExp(`^${SPACE.source}+|(?<!${SPACE.source})${SPACE.source}+$`, 'gu');
 const BETWEEN = new RegExp(`${SPACE.source}+`, 'u');
 
 /** `text` without the white space around it. */

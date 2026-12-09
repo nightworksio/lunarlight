@@ -192,3 +192,17 @@ test('a login cut short by a character it should have encoded is found whole', (
     );
     expect(withoutCredentials('https://app.example/docs#top')).toBe('https://app.example/docs#top');
 });
+
+test('a long run of white space inside a value is read once', () => {
+    const run = ' \u3000'.repeat(40_000);
+    const line = `note: a${run}b${run}`;
+    expect(withheld(line)).toBe(line);
+});
+
+test('a long word reads as a word, as a short one does, and keeps the sentence after it', () => {
+    const line = `Token${'\u00e9a'.repeat(20_000)}: the request was refused by the indexer`;
+    expect(withheld(line)).toBe(line);
+    expect(withheld('Token: the request was refused by the indexer')).toBe(
+        'Token: the request was refused by the indexer',
+    );
+});
