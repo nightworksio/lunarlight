@@ -131,7 +131,7 @@ final class Answer
     private static function read(#[SensitiveParameter] string $body): ?JsonObject
     {
         try {
-            $read = Json::read($body, new Limits(depth: self::MOST_DEPTH));
+            $read = Json::read($body, new Limits()->depth(self::MOST_DEPTH));
         } catch (JsonError) {
             return null;
         }
