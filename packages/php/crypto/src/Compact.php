@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use LogicException;
+use Lunarlight\Crypto\Internal\Json;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
-use stdClass;
+use SensitiveParameterValue;
 use Throwable;
 
 /**
@@ -38,21 +39,27 @@ final readonly class Compact
     public const int MOST_SIGNATURE_BYTES = PublicKey::MOST_RSA_BITS / 8;
 
     /**
-     * The most lists and objects one may be within, as the Rust crate reads JSON, and one more, as
-     * `json_decode` counts.
+     * What the signature is made over, the payload and the signature, by those names, held where
+     * neither `var_export` nor a cast to an array reads them.
      */
-    private const int DEPTH = 128;
+    private SensitiveParameterValue $parts;
 
     /** @param array<mixed> $header */
     private function __construct(
-        #[SensitiveParameter]
-        private string $signed,
         private array $header,
         #[SensitiveParameter]
-        private string $payload,
+        string $signed,
         #[SensitiveParameter]
-        private string $signature,
-    ) {}
+        string $payload,
+        #[SensitiveParameter]
+        string $signature,
+    ) {
+        $this->parts = new SensitiveParameterValue([
+            'signed' => $signed,
+            'payload' => $payload,
+            'signature' => $signature,
+        ]);
+    }
 
     /**
      * The token `token`, of at most `most` bytes.
@@ -67,24 +74,25 @@ final readonly class Compact
         if (\strlen($token) > $most || \count($parts) !== 3) {
             throw new JwsError(JwsReason::Malformed);
         }
-        $decoded = array_map(
-            static fn(string $part): string => Base64Url::decoded($part) ?? throw new JwsError(JwsReason::Malformed),
-            $parts,
-        );
-        $header = json_decode($decoded[0], false, self::DEPTH);
+        // A plain loop, so that no frame of a callback holds a part where a stack trace shows it.
+        $decoded = [];
+        foreach ($parts as $part) {
+            $decoded[] = Base64Url::decoded($part) ?? throw new JwsError(JwsReason::Malformed);
+        }
+        $header = Json::object($decoded[0]);
         // A key is named by text alone: a `kid` of another type names no key, and is not read as
         // naming none.
-        if (!$header instanceof stdClass || (property_exists($header, 'kid') && !\is_string($header->kid))) {
+        if ($header === null || (\array_key_exists('kid', $header) && !\is_string($header['kid']))) {
             throw new JwsError(JwsReason::Malformed);
         }
 
-        return new self("{$parts[0]}.{$parts[1]}", get_object_vars($header), $decoded[1], $decoded[2]);
+        return new self($header, "{$parts[0]}.{$parts[1]}", $decoded[1], $decoded[2]);
     }
 
     /** What the signature is made over: the header and the payload as they were presented, and the dot between them. */
     public function signingInput(): string
     {
-        return $this->signed;
+        return $this->part('signed');
     }
 
     /** The header's member `name`, where it is text. */
@@ -104,13 +112,13 @@ final readonly class Compact
     /** The payload's bytes. */
     public function payload(): string
     {
-        return $this->payload;
+        return $this->part('payload');
     }
 
     /** The signature's bytes. */
     public function signature(): string
     {
-        return $this->signature;
+        return $this->part('signature');
     }
 
     /**
@@ -180,17 +188,27 @@ final readonly class Compact
         if (!$key->fits($algorithm)) {
             throw new JwsError(JwsReason::UnfitKey);
         }
-        if (\strlen($this->signature) > self::MOST_SIGNATURE_BYTES) {
+        $signature = $this->signature();
+        if (\strlen($signature) > self::MOST_SIGNATURE_BYTES) {
             throw new JwsError(JwsReason::Malformed);
         }
         try {
-            $holds = $verify($algorithm, $key->verifying(), $this->signed, $this->signature);
+            $holds = $verify($algorithm, $key->verifying(), $this->signingInput(), $signature);
         } catch (Throwable) {
             throw new JwsError(JwsReason::UnusableKey);
         }
         if (!$holds) {
             throw new JwsError(JwsReason::WrongSignature);
         }
+    }
+
+    /** The part `name` of the token: `signed`, `payload` or `signature`. */
+    private function part(string $name): string
+    {
+        /** @var array<string, string> $parts */
+        $parts = $this->parts->getValue();
+
+        return $parts[$name];
     }
 
     /**

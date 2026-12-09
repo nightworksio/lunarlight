@@ -102,6 +102,50 @@ final class JwsTest extends TestCase
         self::assertCount(3, JwkSet::read($three, \strlen($three), 3)->keys());
     }
 
+    public function testASetIsReadAsTheCrateReadsJson(): void
+    {
+        $one = ['kty' => 'oct', 'k' => self::K, 'kid' => 'one'];
+        $members = json_encode($one, JSON_THROW_ON_ERROR);
+        foreach ([
+            '{"keys":[],"x":1e999}', '{"keys":[-1e999]}', '{"keys":{"0":' . $members . '}}', ' []',
+            '{"keys":' . str_repeat('[', 127) . str_repeat(']', 127) . '}',
+        ] as $text) {
+            self::assertSame('json', self::why(static fn(): JwkSet => JwkSet::read($text)), $text);
+        }
+        $named = JwkSet::read('{"keys":[' . substr($members, 0, -1) . ',"\u0000":1}],"\u0000":{"keys":{}}}');
+        self::assertSame(['one', 0], [$named->only()?->id(), $named->skipped()]);
+        $deep = '{"keys":[' . str_repeat('[', 125) . str_repeat(']', 125) . ']}';
+        self::assertSame(1, JwkSet::read(" \t\r\n{$deep}")->skipped());
+        self::assertSame(['one', 1], [
+            JwkSet::read('{"keys":[' . $members . ',{"kid":"\u0000"}]}')->only()?->id(),
+            JwkSet::read('{"keys":[{"kid":"\u0000"}]}')->skipped(),
+        ]);
+        self::assertTrue(JwkSet::read('{"keys":[{"kid":"\u0000"}]}')->skips("\0"));
+        $endless = '{"kty":"oct","k":"' . self::K . '","x":1e999}';
+        self::assertSame('json', self::why(static fn(): Jwk => Jwk::read($endless)));
+        self::assertSame('one', Jwk::read(substr($members, 0, -1) . ',"\u0000":1}')->id());
+    }
+
+    public function testASetShowsNoKeyAndNoTextAndIsNotSerialised(): void
+    {
+        $set = JwkSet::read(
+            '{"keys":[{"kty":"EC","crv":"P-521","kid":"a","x":"AA","y":"AA","d":"TOP-SECRET"},'
+                . '{"kty":"oct","kid":"b","k":"bad!! TOP-SECRET"}]}',
+        );
+        self::assertSame(2, $set->skipped());
+        foreach ([var_export($set, true), print_r((array) $set, true), print_r($set, true)] as $shown) {
+            self::assertStringNotContainsString('TOP-SECRET', $shown);
+        }
+        self::assertStringContainsString('TOP-SECRET', $set->json());
+        try {
+            serialize($set);
+            self::fail('it was serialised');
+        } catch (LogicException) {
+        }
+        $this->expectException(LogicException::class);
+        $set->__unserialize([]);
+    }
+
     public function testATokenIsWrittenInBase64UrlAndSignedAsASecret(): void
     {
         $input = Jws::signingInput('{"alg":"HS256"}', "\xFB\xFF");
@@ -130,9 +174,12 @@ final class JwsTest extends TestCase
         self::assertSame(substr($written, 0, (int) strrpos($written, '.')), $read->signingInput());
         self::assertSame(['{"sub":"someone"}', 'good'], [$read->payload(), $read->signature()]);
         self::assertSame(['one', 'HS256', null], [$read->keyId(), $read->member('alg'), $read->member('nope')]);
-        $shown = print_r($read, true);
-        self::assertStringContainsString('HS256', $shown);
-        self::assertStringNotContainsString('someone', $shown);
+        self::assertSame(['alg' => 'HS256', 'kid' => 'one', 'payload' => '[REDACTED]'], $read->__debugInfo());
+        foreach ([print_r($read, true), var_export($read, true), print_r((array) $read, true)] as $shown) {
+            self::assertStringNotContainsString('someone', $shown);
+            self::assertStringNotContainsString('good', $shown);
+            self::assertStringNotContainsString(Base64Url::encoded('{"sub":"someone"}'), $shown);
+        }
         self::assertNull(Compact::read(self::token('{"alg":7}', '{}', ''))->member('alg'));
     }
 
@@ -146,6 +193,38 @@ final class JwsTest extends TestCase
         }
         $this->expectException(LogicException::class);
         $read->__unserialize([]);
+    }
+
+    public function testATokenOutOfItsFormKeepsItsPartsOutOfAStackTrace(): void
+    {
+        $ignored = ini_set('zend.exception_ignore_args', '0');
+        try {
+            Compact::read(Base64Url::encoded('{"alg":"HS256"}') . '.' . Base64Url::encoded('TOP-SECRET') . '.Z29vZA=');
+            self::fail('read');
+        } catch (JwsError $error) {
+            self::assertStringNotContainsString('TOP-SECRET', print_r($error->getTrace(), true));
+            self::assertStringNotContainsString(Base64Url::encoded('TOP-SECRET'), print_r($error->getTrace(), true));
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $ignored);
+        }
+    }
+
+    public function testAHeaderIsReadAsTheCrateReadsJson(): void
+    {
+        $set = self::set([['kty' => 'oct', 'k' => self::K, 'kid' => 'one']]);
+        $key = static fn(string $header): mixed => self::why(
+            static fn(): Jwk => Compact::read(self::token($header, '{}', ''))->key($set, Algorithm::HmacSha256),
+        );
+        self::assertSame('malformed', $key('{"alg":"HS256","kid":"one","x":1e999}'));
+        $deep = str_repeat('[', 126) . str_repeat(']', 126);
+        self::assertSame('malformed', $key('{"alg":"HS256","kid":"one","x":[' . $deep . ']}'));
+        self::assertSame('malformed', $key(' ["HS256"]'));
+        self::assertSame('unknown_key', $key('{"alg":"HS256","kid":"other","\u0000":1}'));
+        self::assertInstanceOf(Jwk::class, $key(" {\"alg\":\"HS256\",\"kid\":\"one\",\"x\":[\"\\u0000\"]}"));
+        self::assertSame(['HS256', null], [
+            Compact::read(self::token('{"alg":"HS256","crit":["\u0000"],"\u0000":1}', '{}', ''))->member('alg'),
+            Compact::read(self::token('{"alg":"HS256"}', '{}', ''))->member("\0"),
+        ]);
     }
 
     public function testATokenOutOfItsFormIsMalformed(): void
@@ -229,5 +308,14 @@ final class JwsTest extends TestCase
             self::assertSame([$reason->value, $reason], [$error->kind, $error->reason]);
             self::assertStringStartsWith('the ', $error->getMessage());
         }
+        self::assertSame(
+            'the token is signed with an algorithm that is not accepted, or asks for an extension that is '
+                . 'not understood',
+            new JwsError(JwsReason::Algorithm)->getMessage(),
+        );
+        self::assertSame(
+            'the key the token names cannot be read or is refused; check the keys that were given',
+            new JwsError(JwsReason::UnusableKey)->getMessage(),
+        );
     }
 }

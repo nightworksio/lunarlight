@@ -8,6 +8,7 @@ use LogicException;
 use Lunarlight\Crypto\AgreementPrivateKey;
 use Lunarlight\Crypto\AgreementPublicKey;
 use Lunarlight\Crypto\AuthSecret;
+use Lunarlight\Crypto\Base64Url;
 use Lunarlight\Crypto\Coding;
 use Lunarlight\Crypto\CryptoError;
 use Lunarlight\Crypto\Failure;
@@ -93,6 +94,8 @@ final class AgreementTest extends TestCase
         $read = Subscription::fromBase64url(self::RECEIVER, Secret::named('AUTH', self::AUTH));
         self::assertSame(self::RECEIVER, $read->public->base64url());
         self::assertSame('AUTH', $read->auth->name());
+        self::assertSame(Base64Url::decoded(self::AUTH), $read->auth->secret()->expose());
+        self::assertSame('AUTH', $read->auth->secret()->name);
         self::assertStringNotContainsString(self::AUTH, print_r($read, true));
     }
 

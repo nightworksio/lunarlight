@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto;
 
+use Lunarlight\Crypto\Internal\Json;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
-use stdClass;
 
 /**
  * One JSON Web Key (RFC 7517): the key, and what its writer says it is for.
@@ -18,12 +18,6 @@ use stdClass;
  */
 final readonly class Jwk
 {
-    /**
-     * The most lists and objects one may be within, as the Rust crate reads JSON, and one more, as
-     * `json_decode` counts.
-     */
-    private const int DEPTH = 128;
-
     private function __construct(
         #[SensitiveParameter]
         private ?string $id,
@@ -139,11 +133,9 @@ final readonly class Jwk
             if (\strlen($json) > PublicKey::MOST_TEXT_BYTES) {
                 throw new KeyError(Reason::TooLarge);
             }
-            $object = json_decode($json, false, self::DEPTH);
+            $object = Json::object($json);
 
-            return $object instanceof stdClass
-                ? self::object((array) $object, $name)
-                : throw new KeyError(Reason::Json);
+            return $object === null ? throw new KeyError(Reason::Json) : self::object($object, $name);
         } catch (KeyError $error) {
             throw $error->named($name);
         }

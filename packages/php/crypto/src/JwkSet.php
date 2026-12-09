@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto;
 
+use LogicException;
+use Lunarlight\Crypto\Internal\Json;
 use SensitiveParameter;
-use stdClass;
+use SensitiveParameterValue;
 
 /**
  * The keys of a JWK set (RFC 7517), as an issuer publishes them.
@@ -16,6 +18,9 @@ use stdClass;
  * {@see JwkSet::skips()} says whether one of them named itself by an id: a token that names such a
  * key names one that cannot be used, and not one to fetch the set again for. The set is still
  * bounded: what is passed over counts towards the most keys it holds.
+ *
+ * A set may hold private and shared keys, so a dump shows how many keys it holds and none of them,
+ * nor the text it was read from, and it is not serialised.
  */
 final readonly class JwkSet
 {
@@ -26,23 +31,17 @@ final readonly class JwkSet
     public const int MOST_KEYS = 64;
 
     /**
-     * The most lists and objects one may be within, as the Rust crate reads JSON, and one more, as
-     * `json_decode` counts.
-     */
-    private const int DEPTH = 128;
-
-    /**
      * @param list<Jwk> $keys
      * @param list<?string> $skipped the `kid` of each member that was passed over, where it wrote one
-     * @param string $json the text the set was read from
+     * @param SensitiveParameterValue $json the text the set was read from, which may hold a private
+     *                                      key, where neither `var_export` nor a cast to an array reads it
      */
     private function __construct(
         #[SensitiveParameter]
         private array $keys,
         #[SensitiveParameter]
         private array $skipped,
-        #[SensitiveParameter]
-        private string $json,
+        private SensitiveParameterValue $json,
     ) {}
 
     /**
@@ -60,9 +59,8 @@ final readonly class JwkSet
         if (\strlen($json) > $bytes) {
             throw new KeyError(Reason::TooLarge);
         }
-        $set = json_decode($json, false, self::DEPTH);
-        $listed = $set instanceof stdClass ? ($set->keys ?? null) : null;
-        if (!\is_array($listed)) {
+        $listed = Json::object($json)['keys'] ?? null;
+        if (!\is_array($listed) || !array_is_list($listed) || !Json::listed($json, 'keys')) {
             throw new KeyError(Reason::Json);
         }
         if (\count($listed) > $keys) {
@@ -70,21 +68,17 @@ final readonly class JwkSet
         }
         $read = [];
         $skipped = [];
+        // A member that is a list holds no `kty`, and is passed over as a value of another type is.
         foreach ($listed as $member) {
-            if (!$member instanceof stdClass) {
-                $skipped[] = null;
-                continue;
-            }
-            $object = (array) $member;
             try {
-                $read[] = Jwk::object($object, null);
+                $read[] = \is_array($member) ? Jwk::object($member, null) : throw new KeyError(Reason::Json);
             } catch (KeyError) {
-                $id = $object['kid'] ?? null;
+                $id = \is_array($member) ? $member['kid'] ?? null : null;
                 $skipped[] = \is_string($id) ? $id : null;
             }
         }
 
-        return new self($read, $skipped, $json);
+        return new self($read, $skipped, new SensitiveParameterValue($json));
     }
 
     /** The first key whose `kid` is `id`. */
@@ -124,7 +118,8 @@ final readonly class JwkSet
     /** @internal The text the set was read from, which the extension reads again. */
     public function json(): string
     {
-        return $this->json;
+        /** @var string */
+        return $this->json->getValue();
     }
 
     /**
@@ -135,5 +130,25 @@ final readonly class JwkSet
     public function __debugInfo(): array
     {
         return ['keys' => \count($this->keys), 'skipped' => \count($this->skipped)];
+    }
+
+    /**
+     * A set is not serialised: it may hold a private or a shared key, and the text it was read from.
+     *
+     * @return never
+     */
+    public function __serialize(): array
+    {
+        throw new LogicException('a JWK set is not serialised: it may hold a private key');
+    }
+
+    /**
+     * Nor is one made from a serialised text, which could say anything at all.
+     *
+     * @param array<mixed> $data
+     */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a JWK set is not made from a serialised text');
     }
 }
