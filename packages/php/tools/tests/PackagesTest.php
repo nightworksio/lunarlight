@@ -457,6 +457,102 @@ final class PackagesTest extends TestCase
     }
 
     /**
+     * A coverage report counts no line an attribute stands on as one that runs. A closure or an
+     * arrow function that spans lines and opens on the line of a parameter's attribute takes that
+     * line, the first of the statement around it, out of the report, and the report may then name
+     * the callback's last line as one no test reached.
+     */
+    #[DataProvider('packages')]
+    public function testNoCallbackOpensOnTheLineOfAnAttribute(Package $package): void
+    {
+        $opened = [];
+        foreach (self::sources($package) as $path => $parsed) {
+            foreach (self::opensOnAnAttribute($parsed) as $line) {
+                $opened[] = "{$path}:{$line}";
+            }
+        }
+
+        self::assertSame([], $opened, 'put each parameter and its attribute on lines of their own');
+    }
+
+    /** @return iterable<string, array{string, list<int>}> */
+    public static function openings(): iterable
+    {
+        $kept = '#[\SensitiveParameter]';
+        yield 'an arrow function across lines' => [
+            "\$f = static fn({$kept} string \$a): bool => \$a\n    === 'b';",
+            [1],
+        ];
+        yield 'a closure across lines' => [
+            "g(function ({$kept} string \$a): string {\n    return \$a;\n});",
+            [1],
+        ];
+        yield 'the attribute of a later parameter' => [
+            "g(static fn(int \$b, {$kept} string \$a): string\n    => \$a);",
+            [1],
+        ];
+        yield 'one opening below another' => [
+            "g(\n    static fn({$kept} string \$a): bool => \$a\n        === 'b',\n);",
+            [2],
+        ];
+        yield 'the attribute on a line of its own' => [
+            "g(function (\n    {$kept}\n    string \$a,\n): string {\n    return \$a;\n});",
+            [],
+        ];
+        yield 'a callback on one line' => ["g(static fn({$kept} string \$a): string => \$a);", []];
+        yield 'a callback across lines with no attribute' => [
+            "g(function (string \$a): string {\n    return \$a;\n});",
+            [],
+        ];
+    }
+
+    /**
+     * The rule names what it should, by line, so that a callback it passes is one a coverage report
+     * reads whole.
+     *
+     * @param list<int> $lines
+     */
+    #[DataProvider('openings')]
+    public function testACallbackOpeningOnTheLineOfAnAttributeIsNamed(string $code, array $lines): void
+    {
+        $parsed = (new ParserFactory())->createForNewestSupportedVersion()->parse("<?php\n{$code}");
+        self::assertIsArray($parsed);
+        self::assertSame(
+            $lines,
+            array_map(static fn(int $line): int => $line - 1, self::opensOnAnAttribute($parsed)),
+        );
+    }
+
+    /**
+     * The line of each closure and arrow function in `parsed` that spans lines and opens on the
+     * line of one of its parameters' attributes.
+     *
+     * @param array<Node> $parsed
+     *
+     * @return list<int>
+     */
+    private static function opensOnAnAttribute(array $parsed): array
+    {
+        $lines = [];
+        foreach ((new NodeFinder())->find($parsed, self::isClosure(...)) as $closure) {
+            self::assertInstanceOf(FunctionLike::class, $closure);
+            $line = $closure->getStartLine();
+            $opens = $closure->getEndLine() !== $line && array_any(
+                $closure->getParams(),
+                static fn(Param $parameter): bool => array_any(
+                    $parameter->attrGroups,
+                    static fn(AttributeGroup $group): bool => $group->getStartLine() === $line,
+                ),
+            );
+            if ($opens) {
+                $lines[] = $line;
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
      * Each call in `parsed` of a function that is handed a callback and what is kept out: a
      * parameter its function keeps out, or a callback that keeps its own parameter out. A
      * callback is a function written in place, one named as `name(...)`, or a parameter of the
