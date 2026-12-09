@@ -77,7 +77,7 @@ final readonly class Evidence implements JsonSerializable
             #[SensitiveParameter]
             string|Secret $segment,
         ): bool => \is_string($segment) && $segment !== '';
-        $plain = array_any($segments, $text);
+        $plain = Lists::any($segments, $text);
 
         return $secret && !$plain;
     }
