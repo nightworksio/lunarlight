@@ -2,7 +2,7 @@
 // the Rust crate's `Target` holds it, so that a gate that checks a path and the service that serves
 // it read the same one.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { PercentError, UNRESERVED, percentDecode, percentDecodeText } from './percent.ts';
 
@@ -34,18 +34,12 @@ const SAYS: Readonly<Record<TargetKind, string>> = {
 const PATH = new Set(`${UNRESERVED}!$&'()*+,;=:@/%`);
 
 /** Why a target is not in the normal form, and where: never the target, as a query may carry a token. */
-export class TargetError extends Error {
+export class TargetError extends RefusedAt<TargetKind> {
     override readonly name = 'TargetError';
-    /** The kind's name, the same in every language. */
-    readonly kind: TargetKind;
-    /** The byte of the target the fault is at, counted from 0 in its UTF-8. */
-    readonly at: number;
 
     /** @internal */
     constructor(kind: TargetKind, at: number) {
-        super(`${SAYS[kind]}, at byte ${at}`);
-        this.kind = kind;
-        this.at = at;
+        super(kind, SAYS[kind], at);
     }
 }
 

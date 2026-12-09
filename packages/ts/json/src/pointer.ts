@@ -1,7 +1,7 @@
 // JSON Pointer (RFC 6901), read, written and resolved as the Rust crate's `Pointer` is: the tokens
 // on the way to a value, each a key of an object or an index of an array.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import type { Document, Node } from './document.ts';
 import { BYTES, DEPTH, type Limits } from './parse.ts';
@@ -17,18 +17,12 @@ const SAYS: Readonly<Record<PointerKind, string>> = {
 };
 
 /** Why a text is no JSON Pointer, and where: never the text, as a key may be a credential. */
-export class PointerError extends Error {
+export class PointerError extends RefusedAt<PointerKind> {
     override readonly name = 'PointerError';
-    /** The kind's name, the same in every language. */
-    readonly kind: PointerKind;
-    /** The byte of the text the fault is at, counted from 0 in its UTF-8. */
-    readonly at: number;
 
     /** @internal */
     constructor(kind: PointerKind, at: number) {
-        super(`${SAYS[kind]}, at byte ${at}`);
-        this.kind = kind;
-        this.at = at;
+        super(kind, SAYS[kind], at);
     }
 }
 

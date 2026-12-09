@@ -2,7 +2,7 @@
 // writes and reads it: one encoder and two decoders, so that every part of a URL is written and read
 // alike. Neither decoder reads `+` as a space: that is a form's rule, not a URL's.
 
-import { type Bytes, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /** The unreserved characters (RFC 3986, section 2.3), which mean the same escaped or not. */
 export const UNRESERVED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
@@ -19,18 +19,12 @@ const SAYS: Readonly<Record<PercentKind, string>> = {
  * Why a text could not be decoded, and the byte it is at: never the text, as a value in a URL may
  * be a credential.
  */
-export class PercentError extends Error {
+export class PercentError extends RefusedAt<PercentKind> {
     override readonly name = 'PercentError';
-    /** The kind's name, the same in every language. */
-    readonly kind: PercentKind;
-    /** The byte of the text the fault is at, counted from 0 in its UTF-8. */
-    readonly at: number;
 
     /** @internal */
     constructor(kind: PercentKind, at: number) {
-        super(`${SAYS[kind]}, at byte ${at}`);
-        this.kind = kind;
-        this.at = at;
+        super(kind, SAYS[kind], at);
     }
 }
 

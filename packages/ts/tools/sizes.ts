@@ -43,8 +43,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // RFC 8288, each read byte by byte as the Rust crate reads it, percent-encoding with its two
     // decoders, a media type read with its essence and its suffix, cookies read and written, an
     // idempotency key made, carried and read, how a request went unanswered, a JSON call, the
-    // `Authorization` a request carries, and its target held to its normal form.
-    http: 11_800,
+    // `Authorization` a request carries, and its target held to its normal form; its errors are
+    // `bytes`' `RefusedAt` each with a name of its own.
+    http: 11_900,
     // The whole reader, each value with its span and each key written twice, JSON Pointer read,
     // written and resolved, and the compact writer; its bytes are read as text by `bytes`.
     json: 3_400,

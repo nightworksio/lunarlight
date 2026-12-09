@@ -2,7 +2,7 @@
 // once, made, carried and read as the Rust crate's `IdempotencyKey` is. A key is no credential, so
 // it is shown.
 
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lower, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { HttpRequest } from './flow.ts';
@@ -24,18 +24,12 @@ const SAYS: Readonly<Record<IdempotencyKeyKind, string>> = {
 };
 
 /** Why a text is no idempotency key, and the byte it is at. */
-export class IdempotencyKeyError extends Error {
+export class IdempotencyKeyError extends RefusedAt<IdempotencyKeyKind> {
     override readonly name = 'IdempotencyKeyError';
-    /** The kind's name, the same in every language. */
-    readonly kind: IdempotencyKeyKind;
-    /** The byte the fault is at, counted from 0. */
-    readonly at: number;
 
     /** @internal */
     constructor(kind: IdempotencyKeyKind, at: number) {
-        super(`${SAYS[kind]}, at byte ${at}`);
-        this.kind = kind;
-        this.at = at;
+        super(kind, SAYS[kind], at);
     }
 }
 

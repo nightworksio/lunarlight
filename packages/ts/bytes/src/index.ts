@@ -7,6 +7,7 @@
  */
 
 export { base64, fromBase64, fromLenientBase64 } from './base64.ts';
+export { RefusedAt } from './refused.ts';
 export { hex, sha256 } from './sha256.ts';
 export {
     type Bytes,
