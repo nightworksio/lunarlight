@@ -31,13 +31,14 @@ SHARD = {"${SHARD}": "0", "${SHARDS}": "8"}
 
 def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
     """Each workflow or action of the repository's that passes mutants.sh its
-    arguments, and those arguments."""
+    arguments, in a step or as the kit's `mutants` and `mutants-list`
+    inputs, and those arguments."""
     found = []
     files = [*sorted((root / ".github/workflows").glob("*.yml")),
              *sorted((root / ".github/actions").glob("*/action.yml"))]
     for path in files:
         for line in path.read_text().splitlines():
-            if called := re.search(r"run: .*?\.github/scripts/mutants\.sh ([^|]*)", line):
+            if called := re.search(r"(?:run|mutants|mutants-list): .*?\.github/scripts/mutants\.sh ([^|]*)", line):
                 text = called.group(1).strip()
                 for name, value in SHARD.items():
                     text = text.replace(name, value)

@@ -107,8 +107,7 @@ jobs:
   # minute or two to build and test, so they are dealt over 128 shards of
   # about 135 each, a shard given nearly the six hours a hosted job may run.
   # A night has eighteen or nineteen of them, all at once. A shard is
-  # the mutants action, as ci.yml's mutants-shard is, and any missed mutant
-  # fails it.
+  # the mutants action, and any missed mutant fails it.
   mutants-whole:
     name: mutants whole ${{ matrix.shard }}
     needs: plan

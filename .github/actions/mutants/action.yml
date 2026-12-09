@@ -1,11 +1,11 @@
-# One shard of the workspace's mutants, for ci.yml's mutants-shard and
-# whole.yml's mutants-whole. A public repository's hosted runner has 14 GB
-# of disk free, and one that runs out of it stops answering and leaves
-# nothing, so the shard builds and tests one mutant at a time, in place, in
-# the one target directory, on a disk cleared of the toolchains no step here
-# uses (free-disk). The run is ended after `minutes`, well before the job
-# is, so that what it found is uploaded either way, and any missed mutant,
-# or one whose tests time out, fails it (mutants.sh).
+# One shard of the workspace's mutants, for whole.yml's mutants-whole. A
+# public repository's hosted runner has 14 GB of disk free, and one that
+# runs out of it stops answering and leaves nothing, so the shard builds and
+# tests one mutant at a time, in place, in the one target directory, on a
+# disk cleared of the toolchains no step here uses (free-disk). The run is
+# ended after `minutes`, well before the job is, so that what it found is
+# uploaded either way, and any missed mutant, or one whose tests time out,
+# fails it (mutants.sh).
 name: mutants
 description: One shard of the workspace's mutants, tested in place and kept as an artifact
 inputs:

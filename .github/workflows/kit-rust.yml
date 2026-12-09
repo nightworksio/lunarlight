@@ -1,0 +1,577 @@
+# The kit's tiers for a Rust workspace, the ones Lunarlight's own gate runs:
+# smoke (formatting, spelling and the workflows), test (the suite), coverage
+# (a floor of lines), mutants (the mutants of a change, from the last commit
+# where they passed), supply-chain (bans, licences, sources and the
+# advisories of every lockfile), secrets (gitleaks over the history) and
+# vectors (a runner held to the shared vectors). ci.yml calls it for
+# Lunarlight, and kit.yml over the projects in examples/ci, which stand for
+# a project that builds on Lunarlight; .docs/guides/ci-baseline.md says how
+# a project calls it.
+#
+# Each tier is a job, `<caller> / <tier>` in a run, which checks out the
+# project and the kit at `kit-ref` (its actions and scripts, into
+# .lunarlight-kit), sets up what the tier needs, runs the tier's commands,
+# each whatever the one before said (kit-run.sh), and ends by the outcome of
+# every check in it (kit-verdict.sh). A tier's commands default to the plain
+# use of each tool, and a project hands its own in their place. With
+# `continue-on-error`, every job passes and the workflow's outputs say how
+# each tier ended, for a workflow that holds the kit to a project meant to
+# fail it.
+name: kit-rust
+
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        description: The commit of the kit's actions and scripts, the one after `@` in `uses:`
+        type: string
+        required: true
+      kit-repository:
+        description: The repository the kit is checked out from
+        type: string
+        default: nightworksio/lunarlight
+      caller:
+        description: The name of the job that calls this workflow, which names its jobs in a run, so a tier's green base reads its own jobs alone
+        type: string
+        default: rust
+      tiers:
+        description: The tiers run, space separated, of smoke, test, coverage, mutants, supply-chain, secrets and vectors
+        type: string
+        default: smoke test coverage mutants supply-chain secrets
+      working-directory:
+        description: The project's directory in the repository
+        type: string
+        default: "."
+      before:
+        description: Commands run in the project's directory in every tier's job before its checks, one to a line
+        type: string
+        default: ""
+      variables:
+        description: NAME=value lines set in the environment of every tier's commands as written
+        type: string
+        default: ""
+      cache:
+        description: Whether the Cargo registry and the target directory are kept between runs, a cache for each tier saved from main
+        type: boolean
+        default: true
+      everything:
+        description: Whether mutants and vectors take everything rather than the change since their green base
+        type: boolean
+        default: false
+      continue-on-error:
+        description: Whether every job passes, its tier's outcome in the workflow's outputs
+        type: boolean
+        default: false
+      smoke:
+        description: The smoke tier's commands, which build nothing
+        type: string
+        default: cargo fmt --all --check
+      typos:
+        description: Whether the smoke tier checks the spelling with typos
+        type: boolean
+        default: true
+      typos-isolated:
+        description: Whether typos ignores every configuration file, for a project inside another repository's tree
+        type: boolean
+        default: false
+      workflows:
+        description: Whether the smoke tier checks the repository's workflows with actionlint and zizmor and its scripts with shellcheck
+        type: boolean
+        default: true
+      test:
+        description: The test tier's commands
+        type: string
+        default: cargo test --workspace --all-features --locked
+      test-tools:
+        description: The tools the test tier installs, of those install-tool.sh pins, space separated
+        type: string
+        default: ""
+      coverage:
+        description: The coverage tier's commands, which fail under the floor
+        type: string
+        default: cargo llvm-cov --workspace --all-features --locked --fail-under-lines 100
+      coverage-tools:
+        description: The tools the coverage tier installs
+        type: string
+        default: cargo-llvm-cov
+      coverage-report:
+        description: A file the coverage tier leaves, kept as the coverage-report artifact, or empty
+        type: string
+        default: ""
+      mutants:
+        description: The command of each mutants shard, which reads SHARD, SHARDS, EVENT and BASE
+        type: string
+        default: cargo mutants --workspace --no-shuffle --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin $("${KIT}/.github/scripts/kit-diff.sh" in-diff)
+      mutants-tools:
+        description: The tools the mutants tier installs
+        type: string
+        default: cargo-mutants
+      mutants-list:
+        description: A command that names the change's mutants, one to a line, without building, from which they are dealt over a shard for about every 60 (shards.py)
+        type: string
+        default: cargo mutants --workspace --list $("${KIT}/.github/scripts/kit-diff.sh" in-diff)
+      mutants-minutes:
+        description: How long a shard's command may take, well within the job's 90 minutes, so what it found is kept either way
+        type: number
+        default: 75
+      supply-chain:
+        description: The supply-chain tier's commands
+        type: string
+        default: |
+          cargo deny --locked check bans licenses sources
+          ADVISORIES_ROOT=. "${KIT}/.github/scripts/advisories.sh"
+      supply-chain-tools:
+        description: The tools the supply-chain tier installs
+        type: string
+        default: cargo-deny cargo-audit
+      supply-chain-setup:
+        description: What the supply-chain tier sets up beside Rust, of php, node and node-modules
+        type: string
+        default: ""
+      vectors:
+        description: The vectors tier's commands, which read EVENT and BASE
+        type: string
+        default: python3 "${KIT}/.github/scripts/kit-vectors.py"
+      vectors-runner:
+        description: The project's vector runner, handed `<vectors directory> <component>`
+        type: string
+        default: ""
+      vectors-directory:
+        description: The directory of the vectors in the project, or empty for Lunarlight's own at `kit-ref`
+        type: string
+        default: ""
+      vectors-components:
+        description: The components whose vectors the runner answers, space separated
+        type: string
+        default: ""
+      vectors-tools:
+        description: The tools the vectors tier installs
+        type: string
+        default: ""
+      vectors-setup:
+        description: What the vectors tier sets up beside Rust, of php, node and node-modules
+        type: string
+        default: ""
+      php-tools:
+        description: The directory whose composer.lock names the Composer tools kept between runs, where PHP is set up
+        type: string
+        default: ""
+      node-directory:
+        description: The directory pnpm installs from, where Node is set up
+        type: string
+        default: "."
+    outputs:
+      smoke:
+        description: How the smoke tier ended, success or failure, or empty where it did not run
+        value: ${{ jobs.smoke.outputs.outcome }}
+      test:
+        description: How the test tier ended
+        value: ${{ jobs.test.outputs.outcome }}
+      coverage:
+        description: How the coverage tier ended
+        value: ${{ jobs.coverage.outputs.outcome }}
+      mutants:
+        description: How the mutants tier's last shard ended
+        value: ${{ jobs.mutants-shard.outputs.outcome }}
+      supply-chain:
+        description: How the supply-chain tier ended
+        value: ${{ jobs.supply-chain.outputs.outcome }}
+      secrets:
+        description: How the secrets tier ended
+        value: ${{ jobs.secrets.outputs.outcome }}
+      vectors:
+        description: How the vectors tier ended
+        value: ${{ jobs.vectors.outputs.outcome }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  KIT: ${{ github.workspace }}/.lunarlight-kit
+
+jobs:
+  # The commit mutants and vectors hold a change against (kit-base.sh): a
+  # pull request's base, or on a push the merge base with the newest commit
+  # where `<caller> / <tier>` passed in the caller's workflow; nothing, and
+  # so everything, on any other run. And how many shards the mutants are
+  # dealt over, from how many the change brings, listed without building.
+  bases:
+    if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') || contains(format(' {0} ', inputs.tiers), ' vectors ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mutants: ${{ steps.bases.outputs.mutants }}
+      vectors: ${{ steps.bases.outputs.vectors }}
+      shards: ${{ steps.shards.outputs.shards || '[0]' }}
+    steps:
+      - &history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - &kit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .lunarlight-kit
+          sparse-checkout: .github
+          persist-credentials: false
+      - id: bases
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          EVERYTHING: ${{ inputs.everything }}
+          CALLER: ${{ inputs.caller }}
+        run: |
+          set -euo pipefail
+          for tier in mutants vectors; do
+            "${KIT}/.github/scripts/kit-base.sh" "$tier" "${CALLER} / ${tier}"
+          done
+      - if: ${{ inputs.cache && contains(format(' {0} ', inputs.tiers), ' mutants ') }}
+        uses: ./.lunarlight-kit/.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: mutants
+          target: ""
+      - if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
+        uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          tools: ${{ inputs.mutants-tools }}
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+      - id: shards
+        if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          EVENT: ${{ steps.bases.outputs.mutants && github.event_name || 'everything' }}
+          BASE: ${{ steps.bases.outputs.mutants }}
+          LIST: ${{ inputs.mutants-list }}
+        run: bash -euo pipefail -c "$LIST" | python3 "${KIT}/.github/scripts/shards.py"
+
+  smoke:
+    if: ${{ contains(format(' {0} ', inputs.tiers), ' smoke ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      outcome: ${{ steps.verdict.outputs.outcome }}
+    steps:
+      - &project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - *kit
+      - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+      - id: typos
+        if: ${{ inputs.typos }}
+        continue-on-error: true
+        uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+        with:
+          files: ${{ inputs.working-directory }}
+          isolated: ${{ inputs.typos-isolated }}
+      # actionlint and zizmor are the release binaries, pinned by version and
+      # by SHA-256, so what runs is what was read. shellcheck is the runner's
+      # own, and reads every script git tracks.
+      - id: actionlint
+        if: ${{ inputs.workflows }}
+        continue-on-error: true
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        run: |
+          set -euo pipefail
+          url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+            -o "${RUNNER_TEMP}/actionlint.tar.gz" "$url"
+          sha256sum --check --strict <<<"${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/actionlint.tar.gz"
+          tar xzf "${RUNNER_TEMP}/actionlint.tar.gz" -C "${RUNNER_TEMP}" actionlint
+          "${RUNNER_TEMP}/actionlint"
+      - id: zizmor
+        if: ${{ inputs.workflows }}
+        continue-on-error: true
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIZMOR_VERSION: "1.33.1"
+          ZIZMOR_SHA256: "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43"
+        run: |
+          set -euo pipefail
+          url="https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
+            -o "${RUNNER_TEMP}/zizmor.tar.gz" "$url"
+          sha256sum --check --strict <<<"${ZIZMOR_SHA256}  ${RUNNER_TEMP}/zizmor.tar.gz"
+          tar xzf "${RUNNER_TEMP}/zizmor.tar.gz" -C "${RUNNER_TEMP}" zizmor
+          "${RUNNER_TEMP}/zizmor" .
+      - id: shellcheck
+        if: ${{ inputs.workflows }}
+        continue-on-error: true
+        working-directory: ${{ inputs.working-directory }}
+        run: git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck
+      - id: run
+        continue-on-error: true
+        uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          commands: ${{ inputs.smoke }}
+          variables: ${{ inputs.variables }}
+          working-directory: ${{ inputs.working-directory }}
+          title: smoke
+      - &verdict
+        id: verdict
+        env:
+          STEPS: ${{ toJSON(steps) }}
+          SOFT: ${{ inputs.continue-on-error }}
+        run: '"${KIT}/.github/scripts/kit-verdict.sh"'
+
+  test:
+    if: ${{ contains(format(' {0} ', inputs.tiers), ' test ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      outcome: ${{ steps.verdict.outputs.outcome }}
+    steps:
+      - *project
+      - *kit
+      - if: ${{ inputs.cache }}
+        uses: ./.lunarlight-kit/.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          tools: ${{ inputs.test-tools }}
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+      - id: run
+        continue-on-error: true
+        uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          commands: ${{ inputs.test }}
+          variables: ${{ inputs.variables }}
+          working-directory: ${{ inputs.working-directory }}
+          title: test
+      - *verdict
+      - &save
+        if: ${{ inputs.cache }}
+        uses: ./.lunarlight-kit/.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+
+  coverage:
+    if: ${{ contains(format(' {0} ', inputs.tiers), ' coverage ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      outcome: ${{ steps.verdict.outputs.outcome }}
+    steps:
+      - *project
+      - *kit
+      - if: ${{ inputs.cache }}
+        uses: ./.lunarlight-kit/.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          tools: ${{ inputs.coverage-tools }}
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+      - id: run
+        continue-on-error: true
+        uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          commands: ${{ inputs.coverage }}
+          variables: ${{ inputs.variables }}
+          working-directory: ${{ inputs.working-directory }}
+          title: coverage
+      - if: ${{ !cancelled() && inputs.coverage-report != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: ${{ inputs.working-directory }}/${{ inputs.coverage-report }}
+          if-no-files-found: ignore
+          retention-days: 7
+      - *verdict
+      - *save
+
+  supply-chain:
+    if: ${{ contains(format(' {0} ', inputs.tiers), ' supply-chain ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      outcome: ${{ steps.verdict.outputs.outcome }}
+    steps:
+      - *project
+      - *kit
+      - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          setup: ${{ inputs.supply-chain-setup }}
+          tools: ${{ inputs.supply-chain-tools }}
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+          php-tools: ${{ inputs.php-tools }}
+          node-directory: ${{ inputs.node-directory }}
+      - id: run
+        continue-on-error: true
+        uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          commands: ${{ inputs.supply-chain }}
+          variables: ${{ inputs.variables }}
+          working-directory: ${{ inputs.working-directory }}
+          title: supply-chain
+      - *verdict
+
+  # A shard builds and tests one mutant at a time, in place, in the one
+  # target directory, on a disk cleared of what no step here uses, and its
+  # command is ended before the job is, so mutants.out is kept either way.
+  # Any missed mutant fails its shard, and so does one whose tests time out.
+  # A shard with no mutant in it passes: a crate that is a stub has none.
+  mutants-shard:
+    name: mutants shard ${{ matrix.shard }}
+    needs: bases
+    if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.bases.outputs.shards) }}
+    outputs:
+      outcome: ${{ steps.verdict.outputs.outcome }}
+    steps:
+      - *history
+      - *kit
+      - if: ${{ inputs.cache }}
+        uses: ./.lunarlight-kit/.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: mutants
+          target: ""
+      - uses: ./.lunarlight-kit/.github/actions/free-disk # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          tools: ${{ inputs.mutants-tools }}
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+      - id: run
+        continue-on-error: true
+        uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        env:
+          EVENT: ${{ needs.bases.outputs.mutants && github.event_name || 'everything' }}
+          BASE: ${{ needs.bases.outputs.mutants }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        with:
+          commands: ${{ inputs.mutants }}
+          variables: ${{ inputs.variables }}
+          working-directory: ${{ inputs.working-directory }}
+          title: mutants
+          minutes: ${{ inputs.mutants-minutes }}
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: ${{ inputs.working-directory }}/mutants.out
+          if-no-files-found: ignore
+          retention-days: 7
+      - *verdict
+      - *save
+
+  # The shards' one answer, whose success the bases job reads as every
+  # mutant of the change tested: a shard cancelled before it ended fails it.
+  mutants:
+    needs: mutants-shard
+    if: ${{ always() && contains(format(' {0} ', inputs.tiers), ' mutants ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.mutants-shard.result }}
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "::error::A mutants shard ended ${RESULT}; its mutants artifact names each mutant that survived."
+            exit 1
+          fi
+
+  vectors:
+    needs: bases
+    if: ${{ contains(format(' {0} ', inputs.tiers), ' vectors ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      outcome: ${{ steps.verdict.outputs.outcome }}
+    steps:
+      - *history
+      - if: ${{ inputs.vectors-directory != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .lunarlight-kit
+          sparse-checkout: .github
+          persist-credentials: false
+      # Lunarlight's vectors and their schemas, at the kit's commit, which is
+      # their pin.
+      - if: ${{ inputs.vectors-directory == '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.kit-repository }}
+          ref: ${{ inputs.kit-ref }}
+          path: .lunarlight-kit
+          sparse-checkout: |
+            .github
+            vectors
+            schemas
+          persist-credentials: false
+      # The cache keeps the wasm-bindgen commands built into ~/.cargo/bin too.
+      - if: ${{ inputs.cache }}
+        uses: ./.lunarlight-kit/.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          bin: "true"
+      - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          setup: ${{ inputs.vectors-setup }}
+          tools: ${{ inputs.vectors-tools }}
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+          php-tools: ${{ inputs.php-tools }}
+          node-directory: ${{ inputs.node-directory }}
+      - id: run
+        continue-on-error: true
+        uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ needs.bases.outputs.vectors }}
+          VECTORS_RUNNER: ${{ inputs.vectors-runner }}
+          VECTORS_DIRECTORY: ${{ inputs.vectors-directory || format('{0}/.lunarlight-kit/vectors', github.workspace) }}
+          VECTORS_COMPONENTS: ${{ inputs.vectors-components }}
+        with:
+          commands: ${{ inputs.vectors }}
+          variables: ${{ inputs.variables }}
+          working-directory: ${{ inputs.working-directory }}
+          title: vectors
+      - *verdict
+      - *save
+
+  secrets:
+    if: ${{ contains(format(' {0} ', inputs.tiers), ' secrets ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      outcome: ${{ steps.verdict.outputs.outcome }}
+    steps:
+      - *history
+      - *kit
+      - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          before: ${{ inputs.before }}
+          working-directory: ${{ inputs.working-directory }}
+      - id: run
+        continue-on-error: true
+        uses: ./.lunarlight-kit/.github/actions/kit-secrets # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          working-directory: ${{ inputs.working-directory }}
+      - *verdict

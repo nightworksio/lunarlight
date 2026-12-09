@@ -1,4 +1,5 @@
-# Spelling, for `just typos` and the `typos` job in .github/workflows/ci.yml.
+# Spelling, for `just typos` and the smoke tier of the kit, `rust / smoke` in
+# .github/workflows/ci.yml.
 
 [files]
 # Hidden files are read, so `.docs` and `.github` are checked. `.git` holds

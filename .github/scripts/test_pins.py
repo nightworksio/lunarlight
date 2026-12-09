@@ -86,7 +86,7 @@ class Downloads(unittest.TestCase):
             pins.downloads('  HELM_VERSION: "4.3.1"\n  url="https://get.helm.sh/helm-v${HELM_VERSION}.tar.gz"\n')
 
     def test_the_gate_s_own_downloads_are_read(self):
-        workflow = (pins.ROOT / ".github/workflows/ci.yml").read_text()
+        workflow = (pins.ROOT / ".github/workflows/kit-rust.yml").read_text()
         self.assertEqual([pin.name for pin in pins.downloads(workflow)], ["actionlint", "zizmor"])
 
 

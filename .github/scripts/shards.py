@@ -1,6 +1,7 @@
 """How many shards a push's mutants are dealt over: python3 .github/scripts/shards.py < list
 
-ci.yml's bases job hands it the mutants mutants.sh lists for the push, one
+The bases job of kit-rust.yml hands it the mutants the change brings, as
+the caller's `mutants-list` names them (for Lunarlight, mutants.sh), one
 to a line, and it writes `shards`, the indices of the mutants-shard matrix,
 to $GITHUB_OUTPUT, or prints it where there is none. A shard tests about
 PER_SHARD mutants, which with the baseline and a mutant that runs to its

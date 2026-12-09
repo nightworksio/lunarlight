@@ -67,8 +67,9 @@ def caches() -> list[tuple[str, str, dict[str, str], bool]]:
         jobs = list(re.finditer(r"(?m)^  ([a-z-]+):\n", text))
         for index, job in enumerate(jobs):
             body = text[job.end():jobs[index + 1].start() if index + 1 < len(jobs) else len(text)]
-            step = re.search(r"uses: \./\.github/actions/rust-cache\b(?!-save).*\n((?:        with:\n)(?:          .*\n)*)?",
-                             body)
+            # A job of the kit restores it from the kit's checkout.
+            step = re.search(r"uses: \./(?:\.lunarlight-kit/)?\.github/actions/rust-cache\b(?!-save).*\n"
+                             r"((?:        with:\n)(?:          .*\n)*)?", body)
             if step is None:
                 continue
             given = dict(re.findall(r"^          ([a-z]+): (.*)$", step.group(1) or "", re.M))

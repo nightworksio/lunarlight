@@ -18,13 +18,16 @@ OPTIONS = {
 
 class Reading(unittest.TestCase):
     def test_every_workflow_that_mutates_is_read_with_a_shard_named(self):
-        found = dict(flags.mutant_sets(flags.ROOT))
-        self.assertEqual(sorted(found), [".github/actions/mutants/action.yml", ".github/workflows/ci.yml"])
-        shard = found[".github/actions/mutants/action.yml"]
-        self.assertIn("--in-place", shard)
-        self.assertEqual(shard[shard.index("--shard") + 1], "0/8")
-        # The bases job lists the push's mutants, and pipes them on.
-        self.assertEqual(found[".github/workflows/ci.yml"], ["--list"])
+        found = flags.mutant_sets(flags.ROOT)
+        self.assertEqual(sorted({name for name, _ in found}),
+                         [".github/actions/mutants/action.yml", ".github/workflows/ci.yml"])
+        shards = [argv for _, argv in found if "--shard" in argv]
+        self.assertEqual(len(shards), 2)
+        for shard in shards:
+            self.assertIn("--in-place", shard)
+            self.assertEqual(shard[shard.index("--shard") + 1], "0/8")
+        # The kit's bases job lists the push's mutants, and pipes them on.
+        self.assertIn((".github/workflows/ci.yml", ["--list"]), found)
 
     def test_a_value_flags_py_cannot_name_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:

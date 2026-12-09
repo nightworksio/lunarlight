@@ -4,7 +4,10 @@
 # Markdown, the line cap, the sign-offs, the scripts and the workflows
 # themselves, the adapters against their real backends and runtimes, the
 # TypeScript packages, the fastly-kv workspace, each crate built by itself,
-# and mutation testing in shards. The PHP packages and the ext-lunarlight
+# and mutation testing in shards. Formatting, spelling, the workflows, the
+# suite, coverage, the dependency audits, the mutants and the vectors are
+# the kit's tiers (kit-rust.yml), which the rust job calls as a project that
+# builds on Lunarlight calls them. The PHP packages and the ext-lunarlight
 # workspace are php.yml's. The benchmarks run nightly, every mutant over a
 # week of nights in whole.yml, and the fuzz targets in fuzz.yml. `just ci`
 # runs the same steps locally, in its own order, all but these: the
@@ -29,10 +32,11 @@ permissions:
   contents: read
 
 # A pull request pushed again cancels the run on its old head, and a push to
-# main the run of the push before it: each push job is held against the last
-# commit where it passed (the bases job), so the next run asks again what a
-# cancelled one did not answer. A nightly run or one started by hand is
-# grouped by itself, so it is never cancelled and never cancels.
+# main the run of the push before it: each push job is held against the
+# last commit where it passed (the bases job, and the kit's own), so the
+# next run asks again what a cancelled one did not answer. A nightly run or
+# one started by hand is grouped by itself, so it is never cancelled and
+# never cancels.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: true
@@ -44,22 +48,20 @@ env:
 jobs:
   # The commit each kind of job is held against, by green-base.sh on a push:
   # the merge base with the newest commit on main where that job passed, so
-  # a mutant or a vector one push left missed is asked of the next until a
-  # run passes; on a pull request, its base. An empty one takes everything.
+  # what one push left missed is asked of the next until a run passes; on a
+  # pull request, its base. An empty one takes everything. The kit's tiers
+  # find their own (kit-base.sh).
   bases:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
     outputs:
-      mutants: ${{ steps.bases.outputs.mutants }}
-      vectors: ${{ steps.bases.outputs.vectors }}
       fastly-kv: ${{ steps.bases.outputs.fastly-kv }}
       ts-mutants: ${{ steps.bases.outputs.ts-mutants }}
       commits: ${{ steps.bases.outputs.commits }}
       ts: ${{ steps.bases.outputs.ts }}
-      shards: ${{ steps.shards.outputs.shards || '[0]' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,36 +76,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for tier in "mutants=mutants" "vectors=vectors" "fastly-kv=fastly-kv-mutants" "ts-mutants=ts-mutants" "commits=commits" "ts=ts"; do
+          for tier in "fastly-kv=fastly-kv-mutants" "ts-mutants=ts-mutants" "commits=commits" "ts=ts"; do
             base="$BASE"
             if [ "$EVENT" = push ]; then base="$(.github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
           done
-      # How many shards the mutants are dealt over, from how many the push
-      # brings, as mutants.sh lists them without building (shards.py).
-      - if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
-        uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: mutants
-          target: ""
-      - if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
-        run: .github/scripts/install-tool.sh cargo-mutants
-      - id: shards
-        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
-        env:
-          EVENT: ${{ steps.bases.outputs.mutants && github.event_name || 'everything' }}
-          BASE: ${{ steps.bases.outputs.mutants }}
-        run: .github/scripts/mutants.sh --list | python3 .github/scripts/shards.py
-
-  fmt:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - run: cargo fmt --all --check
 
   clippy:
     runs-on: ubuntu-latest
@@ -121,16 +98,14 @@ jobs:
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
-  # What changed since the vectors' and the TypeScript job's bases reaches
-  # (`lunarlight-arch affected`, affected.sh), which those jobs check alone;
-  # everything on a nightly run, and where a change reaches every check.
+  # What changed since the TypeScript job's base reaches (`lunarlight-arch
+  # affected`, affected.sh), which that job checks alone; everything on a
+  # nightly run, and where a change reaches every check.
   reach:
     needs: bases
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      vectors-everything: ${{ steps.reach.outputs.vectors-everything }}
-      vectors: ${{ steps.reach.outputs.vectors-vectors }}
       ts-everything: ${{ steps.reach.outputs.ts-everything }}
       ts: ${{ steps.reach.outputs.ts-ts }}
     steps:
@@ -144,11 +119,8 @@ jobs:
           kind: test
       - id: reach
         env:
-          VECTORS: ${{ needs.bases.outputs.vectors }}
           TS: ${{ needs.bases.outputs.ts }}
-        run: |
-          .github/scripts/affected.sh vectors "$VECTORS"
-          .github/scripts/affected.sh ts "$TS"
+        run: .github/scripts/affected.sh ts "$TS"
 
   # Every commit since the base builds, not only the last (commits.sh): a
   # push of a batch is checked commit by commit, and a commit that changed
@@ -170,34 +142,82 @@ jobs:
         run: .github/scripts/commits.sh "$BASE"
       - *save
 
-  # The suite, and in it the architecture tests of `lunarlight-arch`: the
-  # layering, the runtimes no core crate reaches, the sources and the vector
-  # format (AGENTS.md, rules 1 to 5). They run a second time by name, so a
-  # filter that ever left them out of the suite fails here.
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: cargo nextest run --workspace --all-features --locked --profile ci
-      # nextest runs no doctest, and a `compile_fail` one is a rule only the
-      # compiler holds.
-      - run: cargo test --doc --workspace --all-features --locked
-      - name: The architecture tests, by name
-        run: cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
-      # A build that takes a crate with others gives a shared dependency the
-      # features any of them asks for: ext-lunarlight turns serde_json's
-      # `preserve_order` on, and with it the order of every map the
-      # workspace writes. The crates whose bytes a map's order could change
-      # run their suites with it on too.
-      - name: The suites that write a map, with serde_json's preserve_order
-        run: cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
-      - *save
+  # The tiers a project that builds on Lunarlight runs too, through the kit
+  # (kit-rust.yml), called as any project calls it: smoke (formatting,
+  # spelling, the workflows and the scripts), the suite with the
+  # architecture tests, every line run, bans, licences and sources and the
+  # advisories of every lockfile, the mutants of a change, and the shared
+  # vectors through every implementation. Each tier is a job, `rust /
+  # <tier>`, and the kit holds mutants and vectors against the last commit
+  # where theirs passed. A nightly run and one started by hand mutate
+  # nothing here: whole.yml mutates the workspace.
+  rust:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      kit-ref: ${{ github.sha }}
+      kit-repository: ${{ github.repository }}
+      tiers: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'smoke test coverage supply-chain mutants vectors' || 'smoke test coverage supply-chain vectors' }}
+      php-tools: packages/php/tools
+      node-directory: packages/ts
+      # typos.toml turns hidden files on, so `.docs` and `.github` are read.
+      smoke: cargo fmt --all --check
+      # The suite, and in it the architecture tests of `lunarlight-arch`: the
+      # layering, the runtimes no core crate reaches, the sources and the
+      # vector format (AGENTS.md, rules 1 to 5).
+      test-tools: cargo-nextest
+      test: |
+        cargo nextest run --workspace --all-features --locked --profile ci
+        # nextest runs no doctest, and a `compile_fail` one is a rule only the compiler holds.
+        cargo test --doc --workspace --all-features --locked
+        # The architecture tests again by name, so a filter that ever left them out of the suite fails here.
+        cargo nextest run --all-features --locked --profile ci -p lunarlight-arch --test arch
+        # ext-lunarlight turns serde_json's `preserve_order` on in a build that takes it with the crates, and
+        # with it the order of every map they write, so the crates whose bytes a map's order could change
+        # run their suites with it on too.
+        cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
+      # Every line of the workspace, the architecture tooling and its binary
+      # included. Nothing is excluded: a crate that is a stub has no line to
+      # miss. A line counts as run when any instance of its function runs it.
+      # The script names each line no instance runs when the floor is not
+      # met, and leaves the whole report in coverage.txt.
+      coverage-tools: cargo-nextest cargo-llvm-cov
+      coverage: .github/scripts/coverage.sh
+      coverage-report: coverage.txt
+      # Licences, bans and sources, and the advisories and yanked crates of
+      # every lockfile git tracks, each read by its own tool (advisories.sh),
+      # nightly too, so one published today is known the next morning. `just
+      # deny` and `just advisories` run the same.
+      supply-chain-setup: php node
+      supply-chain: |
+        cargo deny --locked check bans licenses sources
+        .github/scripts/advisories.sh
+      # A pull request mutates what its diff touches, and a push what changed
+      # since the last commit where `rust / mutants` passed, dealt over a
+      # shard for about every 60 of them, up to 16. `just mutants-count` says
+      # before a push how many it brings.
+      mutants-tools: cargo-nextest cargo-mutants
+      mutants-list: .github/scripts/mutants.sh --list
+      mutants: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
+      # The shared vectors through every implementation that exists
+      # (vectors/README.md), so PHP and Composer, Node and pnpm are here too,
+      # and an engine changed without its vectors fails, against the last
+      # commit where `rust / vectors` passed or a pull request's base. A
+      # forced push with no green run in reach leaves nothing to compare
+      # with, and fails rather than pass unread. `just vectors-touched` runs
+      # the rule against origin/main.
+      vectors-directory: vectors
+      vectors-setup: php node-modules
+      vectors-tools: cargo-nextest wasm-opt
+      vectors: |
+        # What bindings/wasm/build.sh builds each module with: the wasm-bindgen of the version in Cargo.lock.
+        .github/scripts/wasm-bindgen.sh --install
+        # The implementations of the components the change reaches (run.sh).
+        .github/scripts/vectors-reached.sh "$BASE"
+        if [ "$EVENT" = pull_request ]; then .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"; fi
+        if [ "$EVENT" = push ]; then .github/scripts/vectors-touched.sh "${BASE:?no run on main passed rust / vectors, so the vectors rule has nothing to compare with}"; fi
 
   # The adapters whose backend is a server or a runtime run their suites
   # against the real one, in tests that are ignored unless asked for.
@@ -238,9 +258,9 @@ jobs:
 
   # workerd.sh names the crates, installs Miniflare from the lockfile in
   # .github/workerd, and builds the wasm-bindgen of the version in
-  # Cargo.lock. The vectors job's cache, which it restores, keeps that build,
-  # and Cargo.lock is in its key, so a new version of the library is a new
-  # build of the command.
+  # Cargo.lock. The cache of `rust / vectors`, which it restores, keeps that
+  # build, and Cargo.lock is in its key, so a new version of the library is a
+  # new build of the command.
   workerd:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -333,7 +353,7 @@ jobs:
 
   # lunarlight-store-deno-kv's suite built for wasm32-unknown-unknown, bound
   # by wasm-bindgen and run in Deno over a store in memory (its
-  # tests/deno.mjs), with the wasm-bindgen of the vectors job's cache.
+  # tests/deno.mjs), with the wasm-bindgen of the cache of `rust / vectors`.
   deno-kv:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -486,31 +506,6 @@ jobs:
           retention-days: 7
       - *save
 
-  # Every line of the workspace, the architecture tooling and its binary
-  # included. Nothing is excluded: a crate that is a stub has no line
-  # to miss. A line counts as run when any instance of its function runs
-  # it. The script names each line no instance runs when the floor is not
-  # met, and leaves the whole report in coverage.txt.
-  coverage:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: .github/scripts/install-tool.sh cargo-llvm-cov
-      - run: .github/scripts/coverage.sh
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-report
-          path: coverage.txt
-          retention-days: 7
-      - *save
-
   # The API documentation of every crate, every feature on, with every warning
   # an error: a link that leads nowhere or a doc that does not render is a
   # doc that misleads. `just docs` runs the same.
@@ -630,103 +625,6 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-machete
       - run: cargo machete --with-metadata .
 
-  # Licences, bans and sources. Advisories are the advisories job's alone.
-  deny:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - run: .github/scripts/install-tool.sh cargo-deny
-      - run: cargo deny --locked check bans licenses sources
-
-  # The advisories and yanked crates of every lockfile git tracks, each read
-  # by its own tool (advisories.sh), and nightly with the scheduled run, so
-  # one published today is known the next morning. A job of its own, so it
-  # hides nothing the suite says. `just advisories` runs the same.
-  advisories:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          install: "false"
-      - run: .github/scripts/install-tool.sh cargo-deny
-      - run: .github/scripts/install-tool.sh cargo-audit
-      - run: .github/scripts/advisories.sh
-
-  # The shared vectors through every implementation that exists
-  # (vectors/README.md), so PHP and Composer, Node and pnpm are here too. An
-  # engine changed without its vectors fails too, against the base the bases
-  # job gives. `just vectors-touched` runs the same against origin/main.
-  vectors:
-    needs: [bases, reach]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      # The cache keeps the wasm-bindgen build too, and Cargo.lock, which
-      # names its version, is in the key.
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          bin: "true"
-      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - run: .github/scripts/install-tool.sh cargo-nextest
-      # What bindings/wasm/build.sh builds each module with: the
-      # wasm-bindgen of the version in Cargo.lock, and the wasm-opt its
-      # budgets are measured with.
-      - run: .github/scripts/wasm-bindgen.sh --install
-      - run: .github/scripts/install-tool.sh wasm-opt
-      # The implementations of the components the push reaches (run.sh).
-      - env:
-          EVERYTHING: ${{ needs.reach.outputs.vectors-everything }}
-          ONLY: ${{ needs.reach.outputs.vectors }}
-        run: |
-          if [ "$EVERYTHING" = true ]; then exec vectors/run.sh; fi
-          VECTORS_ONLY="$ONLY" vectors/run.sh
-      - name: An engine change brings its vectors
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"
-      # Against the last commit where this job passed. A forced push with no
-      # green run in reach leaves nothing to compare with. It fails here
-      # rather than pass unread; `just vectors-touched <commit>` reads it.
-      - name: A pushed engine change brings its vectors
-        if: github.event_name == 'push'
-        env:
-          BEFORE: ${{ needs.bases.outputs.vectors }}
-        run: |
-          set -euo pipefail
-          if [ -z "$BEFORE" ]; then
-            echo "::error::no run on main passed this job, and the push's base is not a commit of this history, so the vectors rule has nothing to compare with"
-            exit 1
-          fi
-          .github/scripts/vectors-touched.sh "$BEFORE"
-      - *save
-
-  # typos.toml turns hidden files on, so `.docs` and `.github` are read.
-  typos:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
-
   # lychee.toml turns hidden files on and holds the accepted status codes.
   links:
     runs-on: ubuntu-latest
@@ -814,104 +712,10 @@ jobs:
       - if: ${{ !cancelled() }}
         run: python3 .github/scripts/flags.py
 
-  # The workflows and the scripts. actionlint and zizmor are the release
-  # binaries, pinned by version and by SHA-256, so what runs is what was
-  # read. shellcheck is the runner's own, and reads every script git tracks.
-  workflows:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      ACTIONLINT_VERSION: "1.7.12"
-      ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
-      ZIZMOR_VERSION: "1.33.1"
-      ZIZMOR_SHA256: "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: |
-          set -euo pipefail
-          url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-            -o "${RUNNER_TEMP}/actionlint.tar.gz" "$url"
-          sha256sum --check --strict <<<"${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/actionlint.tar.gz"
-          tar xzf "${RUNNER_TEMP}/actionlint.tar.gz" -C "${RUNNER_TEMP}" actionlint
-          "${RUNNER_TEMP}/actionlint"
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          url="https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
-          curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors \
-            -o "${RUNNER_TEMP}/zizmor.tar.gz" "$url"
-          sha256sum --check --strict <<<"${ZIZMOR_SHA256}  ${RUNNER_TEMP}/zizmor.tar.gz"
-          tar xzf "${RUNNER_TEMP}/zizmor.tar.gz" -C "${RUNNER_TEMP}" zizmor
-          "${RUNNER_TEMP}/zizmor" .
-      - run: git ls-files -z '*.sh' | xargs -0 shellcheck
-
-  # A pull request mutates what its diff touches, and a push what changed
-  # since its base (the bases job), dealt over a shard for about every 60 of
-  # them, up to 16 (shards.py). Any missed mutant fails its shard, and so does
-  # one whose tests time out, and a shard cancelled before it ended fails the
-  # mutants job. A shard with no mutant in it passes: a crate that is a stub
-  # has none. `just mutants-count` says before a push how many it brings.
-  #
-  # A shard is the mutants action, which says how it is run on a hosted
-  # runner's disk.
-  mutants-shard:
-    name: mutants shard ${{ matrix.shard }}
-    needs: bases
-    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.bases.outputs.shards) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: mutants
-          target: ""
-      - uses: ./.github/actions/mutants # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          shard: ${{ matrix.shard }}
-          shards: ${{ strategy.job-total }}
-          minutes: 75
-          event: ${{ needs.bases.outputs.mutants && github.event_name || 'everything' }}
-          base: ${{ needs.bases.outputs.mutants }}
-      - *save
-
-  mutants:
-    needs: mutants-shard
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # The shards are skipped only on a run that mutates nothing. A push or
-      # a pull request whose shards were skipped passes nothing, since the
-      # bases job reads this job's success as every mutant tested.
-      - env:
-          RESULT: ${{ needs.mutants-shard.result }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$RESULT" = skipped ] && [ "$EVENT" != push ] && [ "$EVENT" != pull_request ]; then
-            exit 0
-          fi
-          if [ "$RESULT" != "success" ]; then
-            echo "::error::A mutants shard ended ${RESULT}; its mutants.out artifact names each mutant that survived."
-            exit 1
-          fi
-
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, fmt, clippy, reach, commits, test, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, ts-mutants, fastly-kv, fastly-kv-mutants, coverage, docs, bench, msrv, wasm, alone, unused, deny, advisories, vectors, typos, links, markdown, lines, signed-off, scripts, workflows, mutants-shard, mutants]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, ts-mutants, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, alone, unused, links, markdown, lines, signed-off, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
