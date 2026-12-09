@@ -83,7 +83,7 @@ pub(crate) fn is_code(code: &str) -> bool {
 pub(crate) fn object(body: &[u8]) -> Result<Document<'_>, Error> {
     let malformed = || Error::new(Reason::Malformed);
     let text = std::str::from_utf8(body).map_err(|_| malformed())?;
-    let limits = Limits::new(MOST_ANSWER_BYTES, MOST_DEPTH);
+    let limits = Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH);
     let document = parse(text, &Options::new().limits(limits)).map_err(|_| malformed())?;
     let is_object = matches!(document.root().value(), Value::Object(_));
     if !is_object || document.duplicates().next().is_some() {
