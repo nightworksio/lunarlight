@@ -265,11 +265,10 @@ mod runner {
             };
             answered(edited.map(Json::String))
         } else if case.starts_with("node/") {
-            let path = input.path.iter().flatten();
+            let mut path = input.path.iter().flatten();
             answered(read(&input.text, &options).map(|document| {
                 let node = path
-                    .fold(Some(document.root()), |node, step| {
-                        let node = node?;
+                    .try_fold(document.root(), |node, step| {
                         node.get(step)
                             .or_else(|| step.parse().ok().and_then(|index| node.item(index)))
                     })

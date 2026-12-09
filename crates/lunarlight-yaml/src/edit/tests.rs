@@ -404,7 +404,11 @@ fn the_helpers_answer_at_the_edges_of_a_text() {
     assert_eq!(after_line("a\nb", 1), 2);
     assert_eq!(line_end("a"), "\n");
     assert_eq!(column("ab\ncd", 4), 1);
-    assert_eq!(column("\u{feff}ab", 4), 1, "a byte order mark is no part of its line");
+    assert_eq!(
+        column("\u{feff}ab", 4),
+        1,
+        "a byte order mark is no part of its line"
+    );
     assert_eq!(column("a\n\u{feff}\u{feff}b", 8), 0);
     assert_eq!(column("a\u{feff}b", 4), 4, "one past a line's start is");
     assert_eq!(trimmed("a \n\n", 4), 1);
