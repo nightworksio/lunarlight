@@ -8,8 +8,9 @@
 //! up to the first newline; the rest is the body.
 //!
 //! An answer meets the schema it was asked for. An error is a refusal of
-//! what came back, never of what was asked, has a kind, and quotes no more
-//! than the limits allow.
+//! what came back, never of what was asked, has a kind, quotes no more
+//! than the limits allow, names a place made of the schema's property
+//! names and indexes alone, and keeps a stop that is a short word.
 
 #![no_main]
 
@@ -19,11 +20,16 @@ use lunarlight_llm::{Api, Ask, ChatFormat, Limits, Message, Schema};
 use serde_json::json;
 
 /// The statuses the second byte picks from.
-const STATUSES: [u16; 14] = [200, 201, 400, 401, 402, 403, 404, 408, 413, 424, 429, 500, 503, 529];
+const STATUSES: [u16; 14] = [
+    200, 201, 400, 401, 402, 403, 404, 408, 413, 424, 429, 500, 503, 529,
+];
 
 /// The most characters an error quotes here, small so that a body passes
 /// it.
 const EXCERPT: usize = 40;
+
+/// The property names of the schema, the only names a place may hold.
+const NAMES: [&str; 3] = ["priority", "labels", "score"];
 
 /// The headers the third byte picks from, beside none.
 const HEADERS: [&str; 2] = ["Retry-After", "x-amzn-ErrorType"];
@@ -70,7 +76,10 @@ fuzz_target!(|data: &[u8]| {
     let mut headers = Headers::new();
     let body = match HEADERS.get(usize::from(*third) % 3) {
         Some(name) => {
-            let split = rest.iter().position(|byte| *byte == b'\n').unwrap_or(rest.len());
+            let split = rest
+                .iter()
+                .position(|byte| *byte == b'\n')
+                .unwrap_or(rest.len());
             let (value, body) = rest.split_at(split);
             headers.add(*name, String::from_utf8_lossy(value).into_owned().into());
             body.get(1..).unwrap_or_default()
@@ -79,19 +88,44 @@ fuzz_target!(|data: &[u8]| {
     };
     match call.read(&Response::new(status, headers, body)) {
         Ok(answer) => {
-            assert!(schema().check(answer.value()).is_ok(), "{:?}", answer.value());
-            let _ = (answer.usage(), answer.stop(), answer.model());
+            assert!(
+                schema().check(answer.value()).is_ok(),
+                "{:?}",
+                answer.value()
+            );
+            if let Some(stop) = answer.stop() {
+                assert!(stop.len() <= lunarlight_llm::MOST_STOP, "{stop}");
+            }
+            let _ = (answer.usage(), answer.model());
         }
         Err(error) => {
             assert!(!error.reason().unasked(), "{error}");
             let kind = error.kind();
             assert!(!kind.is_empty());
-            assert!(kind.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_'));
+            assert!(
+                kind.bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
+            );
             if let Some(said) = error.said() {
                 assert!(said.as_str().chars().count() <= EXCERPT, "{said}");
             }
             assert_eq!(error.at().is_some(), error.keyword().is_some());
-            let _ = (error.to_string(), format!("{error:?}"), error.wait(), error.usage());
+            for step in error.at().unwrap_or_default().split('/').skip(1) {
+                let index = !step.is_empty() && step.bytes().all(|byte| byte.is_ascii_digit());
+                assert!(
+                    index || NAMES.contains(&step),
+                    "`{step}` is no name of the schema"
+                );
+            }
+            if let Some(stop) = error.stop() {
+                assert!(stop.len() <= lunarlight_llm::MOST_STOP, "{stop}");
+            }
+            let _ = (
+                error.to_string(),
+                format!("{error:?}"),
+                error.wait(),
+                error.usage(),
+            );
         }
     }
 });
