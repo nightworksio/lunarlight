@@ -33,7 +33,9 @@
       "{'\\u12'}",
       "{'\\uD800'}",
       "{'\\U110000'}",
-      "{'a\nb'}"
+      "{'a\nb'}",
+      "@:\tkey @:a b @:c\rd @:e\r\nf @:g\nh",
+      "@:\t\t"
     ]
   },
   "expect": {
@@ -89,7 +91,15 @@
       "{'\\u12'}": {"error": ["bad_escape", 2, 6]},
       "{'\\uD800'}": {"error": ["bad_escape", 2, 8]},
       "{'\\U110000'}": {"error": ["bad_escape", 2, 10]},
-      "{'a\nb'}": {"error": ["unterminated", 0, 3]}
+      "{'a\nb'}": {"error": ["unterminated", 0, 3]},
+      "@:\tkey @:a b @:c\rd @:e\r\nf @:g\nh": [
+        [0, 6, "linked", "key", "", null],
+        [7, 13, "linked", "a b", "", null],
+        [14, 19, "linked", "c\rd", "", null],
+        [20, 23, "linked", "e", "", null],
+        [27, 30, "linked", "g", "", null]
+      ],
+      "@:\t\t": {"error": ["empty_name", 0, 4]}
     }
   }
 }

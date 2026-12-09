@@ -26,6 +26,12 @@
       "%.*f": [
         "%2$.*1$f",
         "%f"
+      ],
+      "%p %C %S": [
+        "%lp %lC %hS"
+      ],
+      "%s": [
+        "%ls"
       ]
     }
   },
@@ -71,6 +77,14 @@
         "%f": [
           ["missing", "positional", 2, 0, 4],
           ["other_conversion", "positional", 1, 0, 2]
+        ]
+      },
+      "%p %C %S": {
+        "%lp %lC %hS": []
+      },
+      "%s": {
+        "%ls": [
+          ["other_conversion", "positional", 1, 0, 3]
         ]
       }
     }

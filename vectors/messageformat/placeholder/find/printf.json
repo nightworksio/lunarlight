@@ -42,7 +42,12 @@
       "%.*f %1$*2$.*3$f",
       "%B",
       "%w7d",
-      "%wd"
+      "%wd",
+      "%lc %ls %lp %hhp %lC %hS %lln",
+      "%hs",
+      "%Ls",
+      "%llc",
+      "%zs"
     ]
   },
   "expect": {
@@ -154,7 +159,20 @@
       "%.*f %1$*2$.*3$f": {"error": ["mixed_arguments", 5, 16]},
       "%B": {"error": ["unknown_conversion", 0, 2]},
       "%w7d": {"error": ["unknown_conversion", 0, 2]},
-      "%wd": {"error": ["unknown_conversion", 0, 2]}
+      "%wd": {"error": ["unknown_conversion", 0, 2]},
+      "%lc %ls %lp %hhp %lC %hS %lln": [
+        [0, 3, "next", 1, "lc", "lc"],
+        [4, 7, "next", 2, "ls", "ls"],
+        [8, 11, "next", 3, "lp", "p"],
+        [12, 16, "next", 4, "hhp", "p"],
+        [17, 20, "next", 5, "lC", "lc"],
+        [21, 24, "next", 6, "hS", "ls"],
+        [25, 29, "next", 7, "lln", "lln"]
+      ],
+      "%hs": {"error": ["unknown_conversion", 0, 3]},
+      "%Ls": {"error": ["unknown_conversion", 0, 3]},
+      "%llc": {"error": ["unknown_conversion", 0, 4]},
+      "%zs": {"error": ["unknown_conversion", 0, 3]}
     }
   }
 }
