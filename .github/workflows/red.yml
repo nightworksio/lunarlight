@@ -1,0 +1,40 @@
+# One issue, labelled ci-red, open while anything on main is red: each
+# watched workflow's latest run there, and each scheduled one's last run
+# within its window. It is written when a watched workflow ends on main,
+# and hourly, which is what notices a schedule that stopped or a run that
+# never started, since neither ends anything. red.py holds the logic and
+# reads everything from the API, so this workflow runs no code of the run
+# that started it.
+name: red
+
+on:
+  # zizmor: ignore[dangerous-triggers] the job checks out main, never the run's head, and reads only the API
+  workflow_run:
+    workflows: [ci, security, sonar, fuzz, whole, pins, codeql]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The script itself, read from main.
+      contents: read
+      # The runs, their jobs and their logs.
+      actions: read
+      # The issue and its label.
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/red.py

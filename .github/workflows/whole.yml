@@ -10,6 +10,8 @@
 # whole.py deals each night the shards and PHP jobs whose index modulo 7 is
 # the day of the week, and max-parallel keeps a night to 32 runners at most.
 name: whole
+# A night started by hand says which, so red.py holds it to that night.
+run-name: ${{ inputs.day && format('whole, day {0}', inputs.day) || 'whole' }}
 
 on:
   schedule:

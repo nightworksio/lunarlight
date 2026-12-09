@@ -1,0 +1,238 @@
+"""Keeps one issue labelled `ci-red` while anything on main is red:
+python3 .github/scripts/red.py   (red.yml runs it)
+
+Each run reads the whole state from the API rather than from the issue or
+from the event that started it, so two runs that overlap write the same
+answer and the last one written is true. A watched workflow is red where
+its latest completed run on main failed, timed out or never started; a
+scheduled one is red too where it had no scheduled run within its window,
+which is how a schedule GitHub turned off, or one that stopped starting,
+is noticed. The issue lists every one, red or ticked off, with each failed
+job, its link and the first errors its log holds, and it is closed when all
+are green.
+
+A workflow's runs are told apart where one kind cannot answer for another:
+a push does not clear what a nightly run of ci found, since the nightly
+runs jobs the push does not, and a night of whole is answered for only by
+the same night of a later week, since each night takes a different share.
+
+It needs GH_TOKEN with `issues: write` and `actions: read`, and
+GITHUB_REPOSITORY."""
+import datetime
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+
+LABEL = "ci-red"
+TITLE = "main is red"
+DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+# The workflows watched, by file, and red.yml's `workflow_run` names them.
+WATCHED = ["ci", "security", "sonar", "fuzz", "whole", "pins", "codeql"]
+# How long each scheduled workflow may go without a scheduled run: its
+# period and two hours more, since GitHub starts a scheduled run late when
+# it is busy.
+WINDOWS = {
+    "ci": datetime.timedelta(hours=26),
+    "fuzz": datetime.timedelta(hours=26),
+    "whole": datetime.timedelta(hours=26),
+    "pins": datetime.timedelta(days=8),
+    "codeql": datetime.timedelta(days=8),
+}
+RED = {"failure", "timed_out", "startup_failure"}
+# A run cancelled, skipped or waiting on a person says nothing either way.
+ANSWERS = RED | {"success"}
+EVENTS = ["push", "schedule", "workflow_dispatch"]
+# A night of whole started by hand says which in its title (whole.yml's
+# run-name); one started without a day takes the day it starts on.
+NIGHT = re.compile(r"\bday ([0-6])\b")
+ERROR = re.compile(r"^\S+Z ##\[error\](.*)$", re.M)
+GENERIC = re.compile(r"^(Process completed|Failed) with exit code:? \d+\.?$")
+ERRORS_PER_JOB = 5
+JOBS_READ = 10
+
+
+@dataclass
+class Entry:
+    key: str
+    red: bool
+    line: str
+
+
+def when(text: str) -> datetime.datetime:
+    return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def part(workflow: str, run: dict) -> str:
+    """Which kind of run of `workflow` this is, of those that answer only for
+    their own kind."""
+    if workflow == "whole":
+        named = NIGHT.search(run.get("display_title") or "")
+        day = int(named.group(1)) if named else (when(run["created_at"]).weekday() + 1) % 7
+        return DAYS[day]
+    return "push" if run["event"] == "push" else "scheduled"
+
+
+def errors(log: str) -> list[str]:
+    """The first errors a job's log holds, the step's own exit code only
+    where nothing else was said."""
+    found = [line.strip() for line in ERROR.findall(log)]
+    said = [line for line in found if not GENERIC.match(line)]
+    return [line[:300] for line in (said or found)[:ERRORS_PER_JOB]]
+
+
+class Api:
+    """The few REST calls red.py makes, over urllib."""
+
+    def __init__(self, token: str, repository: str):
+        self.token = token
+        self.repository = repository
+
+    def call(self, method: str, path: str, body: dict | None = None, raw: bool = False):
+        request = urllib.request.Request(
+            f"https://api.github.com/repos/{self.repository}/{path}",
+            method=method,
+            data=None if body is None else json.dumps(body).encode(),
+            headers={"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+                     "User-Agent": "lunarlight-red", "Content-Type": "application/json"},
+        )
+        # A log is a redirect to storage that refuses the token, so the token
+        # goes to GitHub alone.
+        request.add_unredirected_header("Authorization", f"Bearer {self.token}")
+        with urllib.request.urlopen(request, timeout=60) as answer:
+            text = answer.read().decode("utf-8", "replace")
+        return text if raw else (json.loads(text) if text else None)
+
+    def get(self, path: str):
+        return self.call("GET", path)
+
+    def log(self, job: int) -> str:
+        return self.call("GET", f"actions/jobs/{job}/logs", raw=True)
+
+    def missing(self, path: str) -> bool:
+        try:
+            self.call("GET", path)
+        except urllib.error.HTTPError as refused:
+            if refused.code == 404:
+                return True
+            raise
+        return False
+
+
+def runs(api, workflow: str) -> list[dict]:
+    """The completed runs of `workflow` on main that main's own commits
+    started, newest first: a pull request from a fork's branch named main is
+    not one of them."""
+    found = []
+    for event in EVENTS:
+        answer = api.get(f"actions/workflows/{workflow}.yml/runs"
+                         f"?branch=main&event={event}&status=completed&per_page=10")
+        found += [run for run in answer["workflow_runs"] if run.get("conclusion") in ANSWERS
+                  and (run.get("head_repository") or {}).get("full_name") == api.repository]
+    return sorted(found, key=lambda run: run["created_at"], reverse=True)
+
+
+def failed(api, run: dict) -> list[str]:
+    """Each failed job of `run`, its link, and the first errors of its log."""
+    answer = api.get(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
+    jobs = [job for job in answer["jobs"] if job.get("conclusion") in RED]
+    lines = []
+    for index, job in enumerate(jobs):
+        lines.append(f"  - [`{job['name']}`]({job['html_url']}) ended {job['conclusion']}")
+        if index >= JOBS_READ:
+            continue
+        try:
+            said = errors(api.log(job["id"]))
+        except urllib.error.URLError:
+            said = ["(its log could not be read)"]
+        lines += [f"    - `{line.replace('`', chr(39))}`" for line in said]
+    if not jobs:
+        lines.append("  - no job ended red: the workflow did not start, or its file was refused")
+    return lines
+
+
+def entries(api, now: datetime.datetime) -> list[Entry]:
+    found = []
+    for workflow in WATCHED:
+        latest: dict[str, dict] = {}
+        every = runs(api, workflow)
+        for run in every:
+            latest.setdefault(part(workflow, run), run)
+        for name, run in sorted(latest.items()):
+            key = f"{workflow} {name}"
+            title = f"[run {run['run_number']}]({run['html_url']}) of `{run['head_sha'][:8]}`"
+            if run["conclusion"] in RED:
+                lines = [f"- [ ] **{key}**: {run['conclusion']} in {title}", *failed(api, run)]
+                found.append(Entry(key, True, "\n".join(lines)))
+            else:
+                found.append(Entry(key, False, f"- [x] **{key}**: {run['conclusion']} in {title}"))
+        if workflow in WINDOWS:
+            window = WINDOWS[workflow]
+            scheduled = [run for run in every if run["event"] == "schedule"]
+            key = f"{workflow} on time"
+            hours = int(window.total_seconds() // 3600)
+            if scheduled and now - when(scheduled[0]["created_at"]) <= window:
+                found.append(Entry(key, False, f"- [x] **{key}**: a scheduled run within {hours} h"))
+            else:
+                last = f"since {scheduled[0]['created_at']}" if scheduled else "at all"
+                found.append(Entry(key, True, f"- [ ] **{key}**: no scheduled run {last}, "
+                                              f"and its window is {hours} h"))
+    return found
+
+
+def body(found: list[Entry]) -> str:
+    return "\n".join([
+        f"Written by `.github/scripts/red.py` each time a watched workflow ends on main, and "
+        f"hourly. A box is ticked when that workflow is green again, and the issue is closed "
+        f"when all are.",
+        "",
+        *[entry.line for entry in found],
+        "",
+    ])
+
+
+def open_red(text: str) -> set[str]:
+    """The keys an issue's body holds as red."""
+    return set(re.findall(r"^- \[ \] \*\*(.+?)\*\*", text, re.M))
+
+
+def report(api, now: datetime.datetime) -> str:
+    """Opens, updates or closes the issue, and says which it did."""
+    found = entries(api, now)
+    red = {entry.key for entry in found if entry.red}
+    issues = api.get(f"issues?labels={LABEL}&state=open&per_page=10")
+    issue = next((item for item in issues if "pull_request" not in item), None)
+    text = body(found)
+    if issue is None:
+        if not red:
+            return "every watched workflow is green"
+        if api.missing(f"labels/{LABEL}"):
+            api.call("POST", "labels", {"name": LABEL, "color": "b60205",
+                                        "description": "A workflow on main is red; red.py keeps it"})
+        made = api.call("POST", "issues", {"title": TITLE, "body": text, "labels": [LABEL]})
+        return f"opened #{made['number']}: {', '.join(sorted(red))}"
+    number = issue["number"]
+    if not red:
+        api.call("PATCH", f"issues/{number}", {"body": text, "state": "closed", "state_reason": "completed"})
+        return f"closed #{number}"
+    new = red - open_red(issue.get("body") or "")
+    api.call("PATCH", f"issues/{number}", {"body": text})
+    if new:
+        api.call("POST", f"issues/{number}/comments", {"body": f"Red: {', '.join(sorted(new))}."})
+    return f"updated #{number}: {', '.join(sorted(red))}"
+
+
+def main() -> int:
+    token, repository = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repository:
+        print("red.py: it needs GH_TOKEN and GITHUB_REPOSITORY", file=sys.stderr)
+        return 2
+    print(f"red.py: {report(Api(token, repository), datetime.datetime.now(datetime.UTC))}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

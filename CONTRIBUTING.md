@@ -88,7 +88,10 @@ Two of the gates count in a way worth knowing before you meet them:
 Beside CI's gate, SonarCloud analyses every push and the `sonar` workflow
 fails while it holds an open issue, the `pins` workflow names each pinned CI
 tool and image with a newer release, weekly, and CodeQL and the OpenSSF Scorecard run
-on every push to main.
+on every push to main. While any of those or the gate is red on main, or a
+scheduled one did not run in its window, the `red` workflow keeps one issue
+labelled `ci-red` open that names each failed job, and closes it when all
+are green.
 
 Each tool reads its configuration from the repository's root: `clippy.toml`,
 `rustfmt.toml`, `deny.toml`, `typos.toml`, `lychee.toml`,
