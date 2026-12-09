@@ -157,3 +157,19 @@ test('a line written to slow a backtracking engine down is read a few times', ()
         expect(read / length, `${name} on ${part}`).toBeLessThan(40);
     }
 });
+
+test('what nothing is found in is read again once in a stream', () => {
+    // A stream's first reading writes what is read again, where a private key can be found, only as
+    // far as a reading finds something or holds something. A text with nothing in it is looked along
+    // about five times for each byte, and reading it again as often as a text can be would be more.
+    const redactor = new Redactor();
+    const text = 'a plain line\n'.repeat(200);
+    const streamed = looks(() => {
+        const stream = redactor.stream();
+        for (const piece of chunks(utf8(text), 13)) {
+            stream.push(piece);
+        }
+        stream.finish();
+    });
+    expect(streamed).toBeLessThan(6 * text.length);
+});

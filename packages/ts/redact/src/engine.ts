@@ -101,10 +101,15 @@ export interface Engine {
  *   line of the key. So a key whose end never comes takes its own lines and not the rest of the log.
  * - Lines that read as a key's body with no beginning above them, as many as an end that has none runs
  *   back over: 128. One that is not ends them.
+ * - What the redaction writes is read again, as often as a whole text is, since removing one thing can
+ *   uncover another. Where a private key can be found, each of those readings holds the line of what
+ *   it was handed that has not ended: a key that only a later reading finds goes on into the lines
+ *   after it, as in a whole text, and what may be of it is held until it is known. Of that line only
+ *   what follows its last marker is held, which is of one line of the text, read whole.
  *
  * So a stream shows a line when the line is over, or the lines of a body when they are, and what is
- * held is never more than those, the longest line, the piece being read and the length of a known
- * value.
+ * held is never more than those, the longest line for each reading, the piece being read and the
+ * length of a known value.
  *
  * **Why an overlong line is removed.** It can be neither read whole nor held for ever. Letting it go
  * unread ships whatever is in it, and removing it loses the detail. Losing the detail is the survivable

@@ -2,11 +2,50 @@ import { joined } from '@nightworksio/lunarlight-bytes';
 
 import type { Stream as Public } from './engine.ts';
 import { type Report, inOrder } from './report.ts';
-import { type Carried, type Span, OVERLONG, Rules, lastLine, lineEnd, lines } from './rules.ts';
+import {
+    type Carried,
+    type Span,
+    OVERLONG,
+    READINGS,
+    Rules,
+    lastLine,
+    lineEnd,
+    lines,
+} from './rules.ts';
 import type { Range } from './scan.ts';
 
 /** The longest line that is read whole, in bytes, unless the caller says otherwise. */
 export const LONGEST: number = 64 * 1024;
+
+/**
+ * A reading after the first, which reads what the reading before it wrote.
+ *
+ * The whole text is read again from end to end, so a private key that only a later reading finds
+ * goes on into the lines after it, as far as they read as its lines. A stream does the same by
+ * reading again a line of what was written only once the line has ended, and handing what it left
+ * to the next one.
+ */
+interface Again {
+    /** The line of what the reading before wrote that has not ended. */
+    unended: Uint8Array;
+    /** What the lines read so far left to the next. */
+    carried: Carried;
+}
+
+/** Whether `again` holds something that what is still to come is read with. */
+function holds(again: Again): boolean {
+    return again.unended.length > 0 || again.carried.open !== undefined;
+}
+
+/** Where the last `marker` in `text` from `from` on starts, or -1 where none does. */
+function lastAt(text: Uint8Array, marker: Uint8Array, from: number): number {
+    for (let at = text.length - marker.length; at >= from; at--) {
+        if (marker.every((byte, index) => text[at + index] === byte)) {
+            return at;
+        }
+    }
+    return -1;
+}
 
 /**
  * The stream of the package's own engine, which holds back what a later piece could still change.
@@ -42,6 +81,11 @@ export class Stream implements Public {
      * back once for each line and not for each piece.
      */
     #holding: { readonly from: number; readonly to: number } | undefined;
+    /** Each reading after the first, in turn. */
+    readonly #again: Again[] = Array.from({ length: READINGS }, () => ({
+        unended: new Uint8Array(),
+        carried: { again: true },
+    }));
 
     /** @internal */
     constructor(rules: Rules, longest: number = LONGEST) {
@@ -78,6 +122,7 @@ export class Stream implements Public {
     finish(): Uint8Array {
         const out: Uint8Array[] = [];
         this.#release(this.#length, out);
+        out.push(this.#readAgain(new Uint8Array(), true));
         this.#overlong = false;
         this.#carried = {};
         inOrder(this.report);
@@ -188,6 +233,52 @@ export class Stream implements Public {
         );
         const once = joined(written);
         this.#forget(until);
-        out.push(this.#rules.redacted(once, 1, this.report) ?? once);
+        out.push(this.#readAgain(once, false));
+    }
+
+    /**
+     * What the first reading `written` comes to once it is read again as often as the whole text is,
+     * or as much of it as is known: all of it at the `end` of the text.
+     *
+     * Where no private key can go on past its line, nothing is carried from one line to the next when
+     * a text is read again, and what is written is read again at once. Where one can, each reading
+     * after the first reads only the lines of what it is handed that have ended, and holds the rest
+     * until they do. A later reading that reads nothing new, while none after it holds anything,
+     * leaves the rest as it is.
+     *
+     * What is held is the end of one unended line of what each reading wrote, after its last marker:
+     * a marker is a wall that nothing after it changes how what is before it reads. Two lines of the
+     * text are joined in what is written only where a marker stands for the break between them, so
+     * what follows the last marker is of one line that was read whole. Each of the
+     * {@link READINGS} holds no more than the longest line, then.
+     */
+    #readAgain(written: Uint8Array, end: boolean): Uint8Array {
+        if (!this.#rules.followsKeys) {
+            return this.#rules.redacted(written, 1, this.report) ?? written;
+        }
+        const deepest = this.#again.findLastIndex(holds);
+        const marker = this.#rules.written;
+        let text = written;
+        for (const [index, again] of this.#again.entries()) {
+            const given = joined([again.unended, text]);
+            const broken = lastLine(given);
+            const walled = lastAt(given, marker, broken);
+            const ended = end ? given.length : walled < 0 ? broken : walled + marker.length;
+            again.unended = given.slice(ended);
+            const read = this.#rules.reading(
+                given.subarray(0, ended),
+                index + 1,
+                again.carried,
+                this.report,
+            );
+            if (end) {
+                again.carried = { again: true };
+            }
+            text = read ?? given.subarray(0, ended);
+            if (!read && index >= deepest) {
+                break;
+            }
+        }
+        return text;
     }
 }

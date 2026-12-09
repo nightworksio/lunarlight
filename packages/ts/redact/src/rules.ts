@@ -68,8 +68,7 @@ export interface Carried {
     below?: Below | undefined;
     /**
      * Whether the text was read before. A key at the margin was at the margin then, and what is
-     * read again may start within a line. Neither a value below a key nor a private key goes past
-     * its line then.
+     * read again may start within a line.
      */
     readonly again?: boolean;
 }
@@ -383,11 +382,7 @@ export class Rules {
                 }
                 continue;
             }
-            const keys = keysIn(line);
-            const { found } = keys;
-            // A key read again goes no further than its line, as a value below a key does not: a
-            // stream reads again only what it lets go of, and the lines after it are not yet there.
-            const open = carried.again ? undefined : keys.open;
+            const { found, open } = keysIn(line);
             if (found.length > 0) {
                 carried.open = open;
             }
@@ -435,6 +430,16 @@ export class Rules {
         }
     }
 
+    /** Whether a private key may go on past its line, which only its own shape lets it. */
+    get followsKeys(): boolean {
+        return this.#shapes.some((shape) => shape.isBlock);
+    }
+
+    /** The marker, as it is written. */
+    get written(): Uint8Array {
+        return this.#marker;
+    }
+
     /**
      * `text`, which was read `before` so often, without what the rules match, or nothing where they
      * match nothing.
@@ -461,7 +466,20 @@ export class Rules {
      * {@link READINGS} times `before`, or nothing where there is none.
      */
     #reading(text: Uint8Array, before: number, report: Report): Uint8Array | undefined {
-        const spans = this.spans(text, text.length, { again: before > 0 });
+        return this.reading(text, before, { again: before > 0 }, report);
+    }
+
+    /**
+     * As a reading of `text` that was read `before` times, where `text` goes on from lines that left
+     * `carried`, and leaves it to the lines after it.
+     */
+    reading(
+        text: Uint8Array,
+        before: number,
+        carried: Carried,
+        report: Report,
+    ): Uint8Array | undefined {
+        const spans = this.spans(text, text.length, carried);
         // Stryker disable next-line ArrowFunction,ConditionalExpression: the text written out unchanged is the same answer, at more cost.
         if (spans.every((span) => span.order === MARKER)) {
             return undefined;
