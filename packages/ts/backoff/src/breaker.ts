@@ -296,10 +296,9 @@ export class Breaker {
             return this;
         }
         const at = instant(now);
-        const trial =
-            this.#openUntil !== undefined &&
-            admitted.kind === 'trial' &&
-            this.#trialUntil === admitted.until;
+        // The trial that holds it, whose hold was not taken over: each holds it until a later
+        // instant.
+        const trial = admitted.kind === 'trial' && this.#trialUntil === admitted.until;
         switch (outcome.kind) {
             case 'answered':
                 return Breaker.CLOSED;
