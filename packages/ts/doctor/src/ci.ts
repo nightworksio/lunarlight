@@ -1,6 +1,7 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
-import { hex, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { Parts } from '@nightworksio/lunarlight-crypto';
 import { percentEncode } from '@nightworksio/lunarlight-http';
 import { shownLines } from '@nightworksio/lunarlight-shown';
 
@@ -96,13 +97,15 @@ export function markdown(report: Report, within: number): string {
     return '';
 }
 
-/** What the parts of a fingerprint begin with. */
+/** What the parts of a fingerprint are framed under. */
 const TAG = 'lunarlight-doctor/fingerprint/1';
 
 /**
- * The fingerprint of each check of `report`: the SHA-256 of the doctor's name, the check's id, its
- * file, what it found and how many checks before it said the same with that id about that file,
- * each written as a netstring, so that it stays while lines are added above the finding.
+ * The fingerprint of each check of `report`: the crypto package's digest of the doctor's name, the
+ * check's id, its file, what it found and how many checks before it said the same with that id
+ * about that file, framed as netstrings under the tag, so that it stays while lines are added above
+ * the finding. A service keeps the fingerprints it has seen, so the framing and the tag stay as
+ * they are.
  */
 export function fingerprints(report: Report): string[] {
     const seen = new Map<string, number>();
@@ -111,8 +114,14 @@ export function fingerprints(report: Report): string[] {
         const key = JSON.stringify([id, file, finding.what]);
         const occurrence = seen.get(key) ?? 0;
         seen.set(key, occurrence + 1);
-        const parts = [TAG, report.name, id, file, finding.what, String(occurrence)];
-        return hex(sha256(utf8(parts.map((part) => `${bytes(part)}:${part},`).join(''))));
+        return new Parts('netstring', TAG)
+            .part(report.name)
+            .part(id)
+            .part(file)
+            .part(finding.what)
+            .part(String(occurrence))
+            .digest()
+            .hex();
     });
 }
 
