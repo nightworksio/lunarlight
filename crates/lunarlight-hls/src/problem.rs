@@ -68,7 +68,7 @@ mod tests {
     #[test]
     fn each_kind_says_what_it_means_and_what_to_do() {
         let plain = Options::new();
-        let tiny = Options::new().limits(Limits::new(4, 8, 8));
+        let tiny = Options::new().limits(Limits::default().bytes(4).lines(8).expanded(8));
         let relative = Options::new().address("/main.m3u8");
         let rewritten = read(b"#EXTM3U\n#EXTINF:1,\na.ts", &plain)
             .unwrap()

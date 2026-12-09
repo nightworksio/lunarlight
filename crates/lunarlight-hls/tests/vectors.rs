@@ -103,7 +103,12 @@ mod runner {
         fn options(&self) -> Options {
             let mut options = Options::new();
             if let Some(bounds) = self.limits {
-                options = options.limits(Limits::new(bounds.bytes, bounds.lines, bounds.expanded));
+                options = options.limits(
+                    Limits::default()
+                        .bytes(bounds.bytes)
+                        .lines(bounds.lines)
+                        .expanded(bounds.expanded),
+                );
             }
             if let Some(address) = &self.address {
                 options = options.address(address.as_str());

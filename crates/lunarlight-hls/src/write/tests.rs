@@ -89,7 +89,7 @@ fn a_variant_s_line_is_rewritten_as_a_line() {
 #[test]
 fn a_rewrite_is_held_to_the_bytes_it_was_read_within() {
     let text = "#EXTM3U\n#EXTINF:1,\na\n#EXTINF:1,\nb\n";
-    let limits = |bytes| Options::new().limits(Limits::new(bytes, 9, 0));
+    let limits = |bytes| Options::new().limits(Limits::default().bytes(bytes).lines(9).expanded(0));
     let playlist = read(text.as_bytes(), &limits(text.len() + 2)).unwrap();
     assert_eq!(
         playlist.rewrite(|_| Some("aa".to_owned())),

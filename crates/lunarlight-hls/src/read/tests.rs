@@ -420,9 +420,9 @@ fn an_address_line_empty_once_replaced_is_refused() {
 #[test]
 fn a_playlist_is_read_within_its_limits() {
     let text = "#EXTM3U\n#EXTINF:1,\na.ts\n";
-    let exact = Limits::new(text.len(), 3, 0);
+    let exact = Limits::default().bytes(text.len()).lines(3).expanded(0);
     assert!(read(text.as_bytes(), &Options::new().limits(exact)).is_ok());
-    let short = Options::new().limits(Limits::new(text.len() - 1, 3, 0));
+    let short = Options::new().limits(exact.bytes(text.len() - 1));
     let error = read(text.as_bytes(), &short).unwrap_err();
     assert_eq!(
         error.reason(),
@@ -430,7 +430,7 @@ fn a_playlist_is_read_within_its_limits() {
             limit: text.len() - 1
         }
     );
-    let few = Options::new().limits(Limits::new(100, 2, 0));
+    let few = Options::new().limits(Limits::default().bytes(100).lines(2).expanded(0));
     let error = read(text.as_bytes(), &few).unwrap_err();
     assert_eq!(
         (error.reason(), error.line()),
@@ -438,12 +438,12 @@ fn a_playlist_is_read_within_its_limits() {
     );
     let large = read(
         b"#EXTM3U\n# \xff",
-        &Options::new().limits(Limits::new(5, 9, 9)),
+        &Options::new().limits(Limits::default().bytes(5).lines(9).expanded(9)),
     );
     assert_eq!(large.unwrap_err().kind(), "too_large");
     let cut = read(
         b"#EXTM3U\n# \xc3\xa9",
-        &Options::new().limits(Limits::new(11, 9, 9)),
+        &Options::new().limits(Limits::default().bytes(11).lines(9).expanded(9)),
     );
     assert_eq!(cut.unwrap_err().line(), 2);
 }
@@ -451,9 +451,9 @@ fn a_playlist_is_read_within_its_limits() {
 #[test]
 fn what_variables_add_is_held_to_its_limit() {
     let text = "#EXTM3U\n#EXT-X-DEFINE:NAME=\"a\",VALUE=\"1234\"\n#EXTINF:1,\n{$a}{$a}\n";
-    let enough = Options::new().limits(Limits::new(100, 9, 8));
+    let enough = Options::new().limits(Limits::default().bytes(100).lines(9).expanded(8));
     assert!(read(text.as_bytes(), &enough).is_ok());
-    let short = Options::new().limits(Limits::new(100, 9, 7));
+    let short = Options::new().limits(Limits::default().bytes(100).lines(9).expanded(7));
     let error = read(text.as_bytes(), &short).unwrap_err();
     assert_eq!(
         (error.reason(), error.line()),

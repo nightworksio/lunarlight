@@ -20,7 +20,7 @@
 //! The one bound substitution needs is on what it adds: a short value used
 //! many times on many lines makes a large playlist of a small one, so the
 //! bytes every reference adds are counted together against
-//! [`Limits::expanded`](crate::Limits::expanded).
+//! [`Limits::most_expanded`](crate::Limits::most_expanded).
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;

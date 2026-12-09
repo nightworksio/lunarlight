@@ -58,9 +58,9 @@ const NAMING: [&str; 3] = ["NAME", "IMPORT", "QUERYPARAM"];
 /// ```
 pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Error> {
     let limits = options.limits;
-    if bytes.len() > limits.bytes() {
-        let read = bytes.get(..limits.bytes()).unwrap_or_default();
-        let limit = limits.bytes();
+    if bytes.len() > limits.most_bytes() {
+        let read = bytes.get(..limits.most_bytes()).unwrap_or_default();
+        let limit = limits.most_bytes();
         return Err(Error::new(Kind::TooLarge { limit }, prefix(read), limit));
     }
     let text = std::str::from_utf8(bytes)
@@ -80,7 +80,7 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
         text,
         options,
         base,
-        budget: limits.expanded(),
+        budget: limits.most_expanded(),
         variables: Variables::new(),
         tags: Vec::new(),
         addresses: Vec::new(),
@@ -98,8 +98,8 @@ pub fn read<'t>(bytes: &'t [u8], options: &Options) -> Result<Playlist<'t>, Erro
         if line.number > 1 && line.whole.is_empty() {
             break;
         }
-        if line.number > limits.lines() {
-            let limit = limits.lines();
+        if line.number > limits.most_lines() {
+            let limit = limits.most_lines();
             return Err(Error::new(
                 Kind::TooManyLines { limit },
                 text,
@@ -288,7 +288,7 @@ impl<'t> Reader<'t, '_> {
                     self.error(Kind::UndefinedVariable, at.saturating_add(within))
                 }
                 Unreplaced::Expanded => {
-                    let limit = self.options.limits.expanded();
+                    let limit = self.options.limits.most_expanded();
                     self.error(Kind::TooExpanded { limit }, at)
                 }
             })

@@ -55,7 +55,7 @@ impl Playlist<'_> {
         &self,
         mut replace: impl FnMut(&Address) -> Option<String>,
     ) -> Result<String, Error> {
-        let limit = self.limits.bytes();
+        let limit = self.limits.most_bytes();
         let mut written = String::with_capacity(self.text.len());
         let mut copied = 0;
         for address in &self.addresses {
