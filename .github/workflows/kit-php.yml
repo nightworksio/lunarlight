@@ -159,24 +159,45 @@ on:
       smoke:
         description: How the smoke tier ended, success or failure, or empty where it did not run
         value: ${{ jobs.smoke.outputs.outcome }}
+      smoke-failed:
+        description: The steps of the smoke tier that failed, space separated, `checks` the kit's own checks and `run` the tier's commands
+        value: ${{ jobs.smoke.outputs.failed }}
       test:
         description: How the last of the test tier's jobs to end ended
         value: ${{ jobs.test.outputs.outcome }}
+      test-failed:
+        description: The steps of the test tier that failed, space separated, `checks` the kit's own checks and `run` the tier's commands
+        value: ${{ jobs.test.outputs.failed }}
       coverage:
         description: How the coverage tier ended
         value: ${{ jobs.coverage.outputs.outcome }}
+      coverage-failed:
+        description: The steps of the coverage tier that failed, space separated, `checks` the kit's own checks and `run` the tier's commands
+        value: ${{ jobs.coverage.outputs.failed }}
       mutants:
         description: How the mutants tier ended
         value: ${{ jobs.mutants.outputs.outcome }}
+      mutants-failed:
+        description: The steps of the mutants tier that failed, space separated, `checks` the kit's own checks and `run` the tier's commands
+        value: ${{ jobs.mutants.outputs.failed }}
       supply-chain:
         description: How the supply-chain tier ended
         value: ${{ jobs.supply-chain.outputs.outcome }}
+      supply-chain-failed:
+        description: The steps of the supply-chain tier that failed, space separated, `checks` the kit's own checks and `run` the tier's commands
+        value: ${{ jobs.supply-chain.outputs.failed }}
       secrets:
         description: How the secrets tier ended
         value: ${{ jobs.secrets.outputs.outcome }}
+      secrets-failed:
+        description: The steps of the secrets tier that failed, space separated, `checks` the kit's own checks and `run` the tier's commands
+        value: ${{ jobs.secrets.outputs.failed }}
       vectors:
         description: How the vectors tier ended
         value: ${{ jobs.vectors.outputs.outcome }}
+      vectors-failed:
+        description: The steps of the vectors tier that failed, space separated, `checks` the kit's own checks and `run` the tier's commands
+        value: ${{ jobs.vectors.outputs.failed }}
 
 permissions:
   contents: read
@@ -233,6 +254,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
+      failed: ${{ steps.verdict.outputs.failed }}
     steps:
       - &project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -281,6 +303,7 @@ jobs:
         group: ${{ fromJSON(inputs.groups) }}
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
+      failed: ${{ steps.verdict.outputs.failed }}
     steps:
       - *history
       - *kit
@@ -324,6 +347,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
+      failed: ${{ steps.verdict.outputs.failed }}
     steps:
       - *project
       - *kit
@@ -353,6 +377,7 @@ jobs:
     timeout-minutes: 120
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
+      failed: ${{ steps.verdict.outputs.failed }}
     steps:
       - *history
       - *kit
@@ -377,6 +402,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
+      failed: ${{ steps.verdict.outputs.failed }}
     steps:
       - *project
       - *kit
@@ -403,6 +429,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
+      failed: ${{ steps.verdict.outputs.failed }}
     steps:
       - *history
       - if: ${{ inputs.vectors-directory != '' }}
@@ -455,6 +482,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
+      failed: ${{ steps.verdict.outputs.failed }}
     steps:
       - *history
       - *kit

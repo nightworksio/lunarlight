@@ -5,9 +5,13 @@
 # it is passes every tier; each twin passes its test tier, where it has one,
 # and fails the tier it breaks: a test a mutant passes fails mutants, a
 # function no test runs fails coverage, a private key in the history fails
-# secrets, and a misspelling fails smoke. Every call is made with
-# `continue-on-error`, so its jobs pass and its outputs say how each tier
-# ended, and the outcomes job holds those to EXPECTED (kit-outcomes.py).
+# secrets, and a misspelling fails smoke, each at the step that checks it:
+# the kit's own checks (`checks`) for a misspelling, the tier's commands
+# (`run`) for the rest, and for the Rust project's mutants, mutants that
+# were missed. Every call is made with `continue-on-error`, so its jobs
+# pass but where a step that is no check fails, as an install does, and its
+# outputs say how each tier ended and at which steps; the outcomes job
+# holds those to EXPECTED (kit-outcomes.py).
 #
 # It runs where a change can alter what the kit does: its workflows and
 # actions, the scripts they run, and the projects. test_kit.py holds these
@@ -353,11 +357,11 @@ jobs:
             rust secrets success
             rust vectors success
             rust-mutant test success
-            rust-mutant mutants failure
+            rust-mutant mutants failure run:missed
             rust-uncovered test success
-            rust-uncovered coverage failure
-            rust-secret secrets failure
-            rust-typo smoke failure
+            rust-uncovered coverage failure run
+            rust-secret secrets failure run
+            rust-typo smoke failure checks
             ts smoke success
             ts test success
             ts coverage success
@@ -366,11 +370,11 @@ jobs:
             ts secrets success
             ts vectors success
             ts-mutant test success
-            ts-mutant mutants failure
+            ts-mutant mutants failure run
             ts-uncovered test success
-            ts-uncovered coverage failure
-            ts-secret secrets failure
-            ts-typo smoke failure
+            ts-uncovered coverage failure run
+            ts-secret secrets failure run
+            ts-typo smoke failure checks
             php smoke success
             php test success
             php coverage success
@@ -379,9 +383,9 @@ jobs:
             php secrets success
             php vectors success
             php-mutant test success
-            php-mutant mutants failure
+            php-mutant mutants failure run
             php-uncovered test success
-            php-uncovered coverage failure
-            php-secret secrets failure
-            php-typo smoke failure
+            php-uncovered coverage failure run
+            php-secret secrets failure run
+            php-typo smoke failure checks
         run: python3 .github/scripts/kit-outcomes.py

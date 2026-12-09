@@ -86,25 +86,32 @@ class Run(Scratch):
 
 
 class Verdict(Scratch):
-    def verdict(self, steps: dict, soft: str = "false") -> subprocess.CompletedProcess:
+    def verdict(self, steps: dict, soft: str = "false", **env: str) -> subprocess.CompletedProcess:
         return script("kit-verdict.sh", cwd=self.root, STEPS=json.dumps(steps), SOFT=soft,
-                      GITHUB_OUTPUT=str(self.root / "outputs"))
+                      GITHUB_OUTPUT=str(self.root / "outputs"), **env)
 
     def test_a_tier_whose_checks_all_passed_or_were_skipped_passes(self):
-        run = self.verdict({"typos": {"outcome": "success"}, "workflows": {"outcome": "skipped"}})
+        run = self.verdict({"checks": {"outcome": "success"}, "run": {"outcome": "skipped"}})
         self.assertEqual(run.returncode, 0)
-        self.assertEqual(self.outputs(), {"outcome": "success"})
+        self.assertEqual(self.outputs(), {"outcome": "success", "failed": ""})
 
     def test_a_tier_with_a_failed_check_fails_naming_it(self):
-        run = self.verdict({"typos": {"outcome": "failure"}, "run": {"outcome": "success"}})
+        run = self.verdict({"run": {"outcome": "failure"}, "checks": {"outcome": "failure"}})
         self.assertEqual(run.returncode, 1)
-        self.assertIn("::error::kit: typos failed", run.stdout)
-        self.assertEqual(self.outputs(), {"outcome": "failure"})
+        self.assertIn("::error::kit: checks run failed", run.stdout)
+        self.assertEqual(self.outputs(), {"outcome": "failure", "failed": "checks run"})
 
-    def test_a_soft_tier_passes_and_says_it_failed(self):
-        run = self.verdict({"run": {"outcome": "failure"}}, soft="true")
+    def test_a_soft_tier_passes_and_says_which_checks_failed_and_why(self):
+        run = self.verdict({"run": {"outcome": "failure"}}, soft="true", DETAIL="missed+carried")
         self.assertEqual(run.returncode, 0)
-        self.assertEqual(self.outputs(), {"outcome": "failure"})
+        self.assertEqual(self.outputs(), {"outcome": "failure", "failed": "run:missed+carried"})
+
+    def test_a_step_that_is_no_check_fails_even_a_soft_tier(self):
+        run = self.verdict({"run": {"outcome": "failure"}, "setup": {"outcome": "failure"}}, soft="true")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("::error::kit: setup failed, which is no check of the tier", run.stdout)
+        self.assertEqual(self.outputs(), {"outcome": "failure", "failed": "run setup"})
+        self.assertEqual(self.verdict({"setup": {"outcome": "failure"}}, soft="true", CHECKS="setup").returncode, 0)
 
 
 class History(Scratch):

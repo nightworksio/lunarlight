@@ -16,8 +16,12 @@ ROOT = HERE.parents[1]
 KIT = ROOT / ".github/workflows/kit.yml"
 PROJECTS = ROOT / "examples/ci"
 LANGUAGES = ["rust", "ts", "php"]
-# Each twin, and the tier it breaks.
+# Each twin, the tier it breaks, and the step of that tier that must fail:
+# the kit's own checks for a misspelling, the tier's commands for the rest.
 TWINS = {"mutant": "mutants", "uncovered": "coverage", "secret": "secrets", "typo": "smoke"}
+STEPS = {"mutant": "run", "uncovered": "run", "secret": "run", "typo": "checks"}
+# The Rust kit says why its mutants failed (kit-ledger.py settle).
+STEPS_OF = {("rust", "mutant"): "run:missed"}
 ISOLATED = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
@@ -56,11 +60,19 @@ def matches(path: str, pattern: str) -> bool:
 
 
 class Outcomes(unittest.TestCase):
-    WANTED = "rust test success\nrust-mutant mutants failure\n"
+    WANTED = "rust test success\nrust-mutant mutants failure run:missed\n"
 
-    def needs(self, rust: str = "success", mutants: str = "failure", result: str = "success") -> dict:
-        return {"rust": {"result": result, "outputs": {"test": rust, "coverage": ""}},
-                "rust-mutant": {"result": "success", "outputs": {"mutants": mutants}}}
+    def needs(self, rust: str = "success", mutants: str = "failure", result: str = "success",
+              failed: str = "run:missed") -> dict:
+        return {"rust": {"result": result, "outputs": {"test": rust, "test-failed": "", "coverage": ""}},
+                "rust-mutant": {"result": "success", "outputs": {"mutants": mutants, "mutants-failed": failed}}}
+
+    def test_a_twin_that_fails_at_another_step_fails_the_run(self):
+        for failed in ["run:unreported", "checks run:missed", ""]:
+            with self.subTest(failed=failed):
+                run = outcomes(self.needs(failed=failed), self.WANTED)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn("and run:missed is the step that checks what it breaks", run.stdout)
 
     def test_every_tier_as_expected_passes(self):
         run = outcomes(self.needs(), self.WANTED)
@@ -96,7 +108,8 @@ class Outcomes(unittest.TestCase):
 
     def test_what_cannot_be_read_is_told_apart(self):
         for needs, wanted in [("not json", self.WANTED), ([], self.WANTED), (self.needs(), "rust test passed"),
-                              (self.needs(), "rust test\n"), (self.needs(), self.WANTED + "rust test success\n")]:
+                              (self.needs(), "rust test\n"), (self.needs(), self.WANTED + "rust test success\n"),
+                              (self.needs(), "rust test failure\n"), (self.needs(), "rust test success run\n")]:
             with self.subTest(needs=needs, wanted=wanted):
                 self.assertEqual(outcomes(needs, wanted).returncode, 2)
 
@@ -126,7 +139,7 @@ class Workflow(unittest.TestCase):
     def test_expected_names_every_tier_each_call_runs_and_no_other(self):
         lines = expected()
         self.assertEqual(len(lines), len(set(lines)))
-        wanted = {tuple(line.split()[:2]): line.split()[2] for line in lines}
+        wanted = {tuple(line.split()[:2]): " ".join(line.split()[2:]) for line in lines}
         made = calls()
         self.assertEqual({(name, tier) for name, given in made.items() for tier in given["tiers"].split()},
                          set(wanted))
@@ -135,7 +148,9 @@ class Workflow(unittest.TestCase):
             with self.subTest(call=name):
                 for tier in given["tiers"].split():
                     broken = twin and TWINS[twin] == tier
-                    self.assertEqual(wanted[(name, tier)], "failure" if broken else "success")
+                    language = given["working-directory"].removeprefix("examples/ci/")
+                    step = STEPS_OF.get((language, twin), STEPS.get(twin, ""))
+                    self.assertEqual(wanted[(name, tier)], f"failure {step}" if broken else "success")
                 if twin:
                     self.assertIn(TWINS[twin], given["tiers"].split())
 

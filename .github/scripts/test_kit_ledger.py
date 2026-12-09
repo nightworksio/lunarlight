@@ -201,8 +201,11 @@ class Settle(Scratch):
         self.results(0, caught=["a:1:1: x"], missed=["a:2:1: y"])
         self.results(1, timeout=["a:3:1: z"])
         out = self.root / "ledger/backlog.txt"
-        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+        output = self.root / "output"
+        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said, \
+                unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
             self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 1)
+        self.assertEqual(output.read_text(), "left=missed+timeout+unreported+carried\n")
         self.assertEqual(ledger.names(out), ["a:2:1: y", "a:3:1: z", "a:4:1: w", "a:9:1: later"])
         self.assertIn("1 missed, 1 timed out, 1 not reported, 1 carried", said.getvalue())
         self.assertIn("::error::mutant carried: a:9:1: later", said.getvalue())

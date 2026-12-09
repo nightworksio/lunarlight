@@ -33,7 +33,8 @@ writes <out>, the new backlog: every mutant of <selection>/selected.txt no
 shard proved, and <selection>/carried.txt. A mutant is proven when it was
 caught, or when it does not build (unviable); one that was missed, that
 timed out, or that no shard reported, as in a shard that was cancelled,
-stays. It exits 1 naming the backlog where it is not empty, so a carried
+stays. It writes `left=` to GITHUB_OUTPUT, what kinds are left of
+missed, timeout, unreported and carried, joined by `+`. It exits 1 naming the backlog where it is not empty, so a carried
 mutant keeps the tier red until a run proves it. `proven` writes what the
 mutants.out directories under <results> proved. `regexes` writes the
 `--re` patterns that take exactly the names of <list>, a hundred to a line,
@@ -194,6 +195,11 @@ def settle(selection: pathlib.Path, results: pathlib.Path, out: pathlib.Path) ->
 
     counts = {said: sum(1 for name in left if why(name) == said)
               for said in ["missed", "timed out", "not reported", "carried"]}
+    kinds = {"missed": "missed", "timed out": "timeout", "not reported": "unreported", "carried": "carried"}
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as file:
+            file.write(f"left={'+'.join(kinds[said] for said, count in counts.items() if count)}\n")
     tested = sum(1 for name in selected if name in proven)
     line = (f"{tested} of {len(selected)} mutants taken were proven; {len(left)} are left unproven: "
             + ", ".join(f"{count} {said}" for said, count in counts.items()))

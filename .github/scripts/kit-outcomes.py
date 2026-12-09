@@ -2,13 +2,19 @@
 python3 .github/scripts/kit-outcomes.py
 
 NEEDS is the `needs` context of the job that runs it, as JSON: each call,
-its result, and its outputs, a tier's outcome each. EXPECTED holds a line
-for each tier a call runs, `<call> <tier> <success|failure>`. A call is
-made with `continue-on-error`, so each of its jobs passes, and its outputs
-say how each tier ended: the project as it is passes every tier, and each
-twin fails the tier it breaks. It exits 0 when every call passed and every
-tier ended as its line says, 1 naming each that did not, and a tier that
-ran with no line, and 2 when NEEDS or a line cannot be read."""
+its result, and its outputs: a tier's outcome under the tier's name, and
+the steps that failed under `<tier>-failed`. EXPECTED holds a line for
+each tier a call runs, `<call> <tier> success`, or `<call> <tier> failure
+<steps>` with the steps that must have failed, as kit-verdict.sh names
+them, so a tier that fails for another reason than the one meant, such as
+its project's own commands where the kit's check was meant, is told
+apart. A call is made with `continue-on-error`, so each of its jobs
+passes, but for one a step that is no check failed in, as in a failed
+install, and its outputs say how each tier ended: the project as it is
+passes every tier, and each twin fails the tier it breaks at the step
+that checks it. It exits 0 when every call passed and every tier ended as
+its line says, 1 naming each that did not, and a tier that ran with no
+line, and 2 when NEEDS or a line cannot be read."""
 import json
 import os
 import sys
@@ -20,24 +26,25 @@ class Unreadable(Exception):
     """NEEDS or EXPECTED is not what this script reads."""
 
 
-def expected(text: str) -> dict[tuple[str, str], str]:
-    """Each line of `text`, a call and a tier to the outcome expected of it.
-    Blank lines and those that start with `#` are passed over."""
-    found: dict[tuple[str, str], str] = {}
+def expected(text: str) -> dict[tuple[str, str], tuple[str, str]]:
+    """Each line of `text`, a call and a tier to the outcome expected of it
+    and the steps that must have failed. Blank lines and those that start
+    with `#` are passed over."""
+    found: dict[tuple[str, str], tuple[str, str]] = {}
     for line in text.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        words = line.split()
-        if len(words) != 3 or words[2] not in OUTCOMES:
-            raise Unreadable(f"`{line.strip()}` is not `<call> <tier> <success|failure>`")
-        call, tier, outcome = words
+        words = line.split(maxsplit=3)
+        if not (words[2:3] == ["success"] and len(words) == 3 or words[2:3] == ["failure"] and len(words) == 4):
+            raise Unreadable(f"`{line.strip()}` is not `<call> <tier> success` or `<call> <tier> failure <steps>`")
+        call, tier, outcome = words[:3]
         if (call, tier) in found:
             raise Unreadable(f"{call} {tier} is expected twice")
-        found[(call, tier)] = outcome
+        found[(call, tier)] = (outcome, words[3] if len(words) == 4 else "")
     return found
 
 
-def problems(needs: dict[str, dict], wanted: dict[tuple[str, str], str]) -> list[str]:
+def problems(needs: dict[str, dict], wanted: dict[tuple[str, str], tuple[str, str]]) -> list[str]:
     """Each way the calls in `needs` did not end as `wanted` says."""
     found = []
     for call in sorted({call for call, _ in wanted} - set(needs)):
@@ -47,14 +54,18 @@ def problems(needs: dict[str, dict], wanted: dict[tuple[str, str], str]) -> list
             found.append(f"{call} ended {job.get('result')}, and a call of the kit under continue-on-error passes")
         outputs = job.get("outputs") or {}
         for tier, outcome in sorted(outputs.items()):
-            if outcome and (call, tier) not in wanted:
+            if outcome and not tier.endswith("-failed") and (call, tier) not in wanted:
                 found.append(f"{call}'s tier {tier} ended {outcome} with no line in EXPECTED")
-    for (call, tier), outcome in sorted(wanted.items()):
+    for (call, tier), (outcome, steps) in sorted(wanted.items()):
         if call not in needs:
             continue
-        answered = (needs[call].get("outputs") or {}).get(tier) or "nothing"
+        outputs = needs[call].get("outputs") or {}
+        answered = outputs.get(tier) or "nothing"
         if answered != outcome:
             found.append(f"{call}'s tier {tier} ended {answered}, and {outcome} is expected")
+        elif steps and " ".join(sorted((outputs.get(f"{tier}-failed") or "").split())) != steps:
+            found.append(f"{call}'s tier {tier} failed at {outputs.get(f'{tier}-failed') or 'no step'}, "
+                         f"and {steps} is the step that checks what it breaks")
     return found
 
 
