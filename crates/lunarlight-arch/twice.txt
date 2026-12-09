@@ -1,0 +1,297 @@
+# The functions written more than once in the crates, which the twice rule
+# (src/twice.rs) knows of. Each group says why its copies are there: the item
+# of the duplication audit (.docs/todo/quality.md, Q13) that takes them out,
+# or why they stay apart. A copy that is taken out takes its line out with
+# it, and a new copy is never added here: call the one there is.
+
+# Not in Q13: the bridge reads a failure as the wasm binding does; the
+# binding calls the bridge's.
+bindings/bridge/src/failure.rs:read
+bindings/wasm/src/failure.rs:read
+
+# Q13.9: a test helper that reads one header of what was asked.
+crates/lunarlight-activitypub/src/outbox/tests.rs:header
+crates/lunarlight-oci/src/push/tests.rs:header
+crates/lunarlight-oci/src/read/tests.rs:header
+crates/lunarlight-oci/src/session/tests.rs:header
+
+# Not in Q13: arch reads a file into a ReadError four times, where source.rs
+# shares one `read` with the crate; the others call it.
+crates/lunarlight-arch/src/manifests.rs:read
+crates/lunarlight-arch/src/readmes.rs:read
+crates/lunarlight-arch/src/source.rs:read
+crates/lunarlight-arch/src/spec.rs:read
+
+# Not in Q13: kinds reads a file into a ReadError as runners does.
+crates/lunarlight-arch/src/kinds.rs:text
+crates/lunarlight-arch/src/runners.rs:read
+
+# Not in Q13: kinds walks the vectors' directory as vectors does.
+crates/lunarlight-arch/src/kinds.rs:cases::collect
+crates/lunarlight-arch/src/vectors.rs:collect
+
+# Not in Q13: arch's tests write a scratch tree each their own way; one
+# scratch helper for the crate's tests.
+crates/lunarlight-arch/src/kinds/tests.rs:Scratch::write
+crates/lunarlight-arch/src/readers.rs:tests::Scratch::write
+crates/lunarlight-arch/src/readmes/tests.rs:Scratch::write
+crates/lunarlight-arch/src/runners/tests.rs:Scratch::write
+
+# Not in Q13: arch's tests check a scratch tree the same way.
+crates/lunarlight-arch/src/kinds/tests.rs:Scratch::check
+crates/lunarlight-arch/src/runners/tests.rs:Scratch::check
+
+# Not in Q13: the workspace's root is found twice in arch's tests.
+crates/lunarlight-arch/tests/arch/held.rs:root
+crates/lunarlight-arch/tests/arch/schema.rs:root
+
+# Q13.9: a test redaction gate over the same two secrets.
+crates/lunarlight-cassette/src/leak.rs:tests::gate
+crates/lunarlight-redact/src/gate/tests.rs:gate
+
+# Q13.9: a test writer with room for a bound number of bytes.
+crates/lunarlight-ci/src/lib.rs:testing::<Room as Write>::write_str
+crates/lunarlight-doctor/src/render.rs:testing::<Room as Write>::write_str
+crates/lunarlight-shown/src/lib.rs:tests::<Room as Write>::write_str
+
+# Not in Q13: each closed set of names finds one by its name the same way;
+# one trait or macro below the components that answers `named`.
+crates/lunarlight-codegen/src/casing.rs:Casing::named
+crates/lunarlight-codegen/src/language.rs:Language::named
+crates/lunarlight-codeowners/src/forge.rs:Forge::named
+crates/lunarlight-forge/src/api.rs:Forge::named
+crates/lunarlight-messageformat/src/plural.rs:Category::named
+crates/lunarlight-signature/src/cavage.rs:Named::from_name
+crates/lunarlight-statement/src/format.rs:Format::named
+crates/lunarlight-webhook/src/openid/id_token.rs:Algorithm::named
+
+# Kept apart (Q13.16): the two `Forge` enums are both in L2, so neither can
+# use the other's; `named(other.name())` converts between them.
+crates/lunarlight-codeowners/src/forge.rs:Forge::name
+crates/lunarlight-forge/src/api.rs:Forge::name
+
+# Q13.9: a test helper that reads base64 written over several lines.
+crates/lunarlight-crypto-rustcrypto/src/testing.rs:base64
+crates/lunarlight-crypto/src/testing.rs:base64
+
+# Not in Q13: crypto names a secret the same way for an agreement key and a
+# private key; one helper in the crate.
+crates/lunarlight-crypto/src/agreement.rs:named
+crates/lunarlight-crypto/src/private.rs:secret
+
+# Q13.9: polling once is `testkit::poll_once`.
+crates/lunarlight-crypto/src/testing.rs:ready
+crates/lunarlight-signature/src/testing.rs:now
+
+# Q13.9: doctor's and shown's vector runners hold a quote the same way.
+crates/lunarlight-doctor/tests/vectors.rs:a_character_outside_ascii_is_shown_as_a_vector_writes_it
+crates/lunarlight-shown/tests/vectors.rs:a_character_outside_ascii_is_shown_as_a_vector_writes_it
+
+# Q13.9: doctor's and shown's vector runners quote a text the same way.
+crates/lunarlight-doctor/tests/vectors.rs:held
+crates/lunarlight-shown/tests/vectors.rs:held
+
+# Q13.9: each workerd suite is started the same way; one testkit helper.
+crates/lunarlight-egress-fetch/tests/workerd.rs:fetch_passes_the_suite_inside_workerd
+crates/lunarlight-store-d1/tests/workerd.rs:d1_passes_the_suite_inside_workerd
+crates/lunarlight-store-durable-object/tests/workerd.rs:a_durable_object_passes_the_suite_inside_workerd
+
+# Q13.9: one test certificate, written out twice.
+crates/lunarlight-egress-reqwest/src/tls/tests.rs:pem
+crates/lunarlight-store-postgres/tests/databases/server.rs:pem
+
+# Not in Q13: the two Spin examples answer a request the same way.
+crates/lunarlight-egress-spin/examples/spin_component.rs:component::answer
+crates/lunarlight-store-spin/examples/spin_component.rs:component::answer
+
+# Q13.9: egress's port tests script the same answers in two files.
+crates/lunarlight-egress/tests/ports/egress.rs:answering
+crates/lunarlight-egress/tests/ports/following.rs:answering
+
+# Q13.9: egress's port tests write the same redirect in two files.
+crates/lunarlight-egress/tests/ports/egress.rs:moved
+crates/lunarlight-egress/tests/ports/following.rs:moved
+
+# Not in Q13: facts' Blade and Vue readers find a text the same way.
+crates/lunarlight-facts/src/blade.rs:Reader::find
+crates/lunarlight-facts/src/script/vue.rs:Reader::next
+
+# Q13.9: facts' tests of each language's parameters share one helper.
+crates/lunarlight-facts/src/php/parameters/tests.rs:passed
+crates/lunarlight-facts/src/rust/parameters/tests.rs:passed
+crates/lunarlight-facts/src/script/parameters/tests.rs:passed
+
+# Q13.9: facts' tests of PHP and Rust nest a source the same way.
+crates/lunarlight-facts/src/php/tests.rs:deep
+crates/lunarlight-facts/src/rust/tests.rs:deep
+
+# Q13.9: facts' tests of Rust and script read a shape the same way.
+crates/lunarlight-facts/src/rust/tests.rs:shape
+crates/lunarlight-facts/src/script/tests.rs:shape
+
+# Not in Q13: the error of each reader with a place prints it the same way;
+# one `Debug` for an error with a `Place`, beside `Place`.
+crates/lunarlight-feed/src/error.rs:<Error as Debug>::fmt
+crates/lunarlight-hls/src/error.rs:<Error as Debug>::fmt
+crates/lunarlight-json/src/error.rs:<Error as Debug>::fmt
+crates/lunarlight-xml/src/error.rs:<Error as Debug>::fmt
+crates/lunarlight-yaml/src/error.rs:<Error as Debug>::fmt
+
+# Not in Q13: the same error with a place whose lines end at `\n` alone.
+crates/lunarlight-feed/src/error.rs:Error::new
+crates/lunarlight-hls/src/error.rs:Error::new
+crates/lunarlight-xml/src/error.rs:Error::new
+
+# Not in Q13: the same error with a place whose lines end at any ending.
+crates/lunarlight-json/src/error.rs:Error::new
+crates/lunarlight-yaml/src/error.rs:Error::new
+
+# Q13.9: feed's JSON and XML tests show an entry the same way.
+crates/lunarlight-feed/src/json/tests.rs:shown
+crates/lunarlight-feed/src/xml/tests.rs:shown
+
+# Not in Q13: feed and hls each take the valid UTF-8 prefix of their bytes;
+# one function below both.
+crates/lunarlight-feed/src/read.rs:valid
+crates/lunarlight-hls/src/read.rs:prefix
+
+# Not in Q13: files-std reads an absent file as none in two modules.
+crates/lunarlight-files-std/src/looked.rs:found
+crates/lunarlight-files-std/src/unix.rs:found
+
+# Q13.9: an in-memory files fake is written in files' tests beside testkit's.
+crates/lunarlight-files/src/port/tests.rs:<Memory as Files>::remove
+crates/lunarlight-testkit/src/conformance/files/tests.rs:<Flat as Files>::remove
+
+# Q13.9: a test answer with received headers and a body.
+crates/lunarlight-forge/src/answer.rs:tests::response
+crates/lunarlight-oci/src/read/tests.rs:answer
+crates/lunarlight-oci/src/session/tests.rs:answer
+
+# Q13.9: forge's tests run a flow to its end the same way.
+crates/lunarlight-forge/src/comment/tests.rs:found
+crates/lunarlight-forge/src/commit/tests.rs:found
+crates/lunarlight-forge/src/release/tests.rs:found
+
+# Q13.9: forge's tests run a flow to its end the same way.
+crates/lunarlight-forge/src/issue/tests.rs:found
+crates/lunarlight-forge/src/pull/tests.rs:found
+
+# Q13.9: forge's tests show what a flow sent the same way.
+crates/lunarlight-forge/src/issue/tests.rs:shown
+crates/lunarlight-forge/src/pull/tests.rs:shown
+crates/lunarlight-forge/src/release/tests.rs:shown
+
+# Q13.9: forge's and oci's flow tests end a replay the same way.
+crates/lunarlight-forge/tests/flows.rs:replay::Conversation::finish
+crates/lunarlight-oci/tests/flows.rs:replay::Conversation::finish
+
+# Not in Q13: gateway's Slack and oauth hold a refusal's code to the same
+# shape; one check for it.
+crates/lunarlight-gateway/src/slack.rs:is_code
+crates/lunarlight-oauth/src/answer.rs:is_code
+
+# Q13.9: the fuzz harness copies glob's reference matcher.
+crates/lunarlight-glob/src/glob/tests.rs:reference
+fuzz/fuzz_targets/glob_match.rs:reference
+
+# Q13.9: the fuzz harness copies glob's reference matcher.
+crates/lunarlight-glob/src/glob/tests.rs:reference::segment
+fuzz/fuzz_targets/glob_match.rs:reference::segment
+
+# Q13.9: the fuzz harness copies glob's reference matcher.
+crates/lunarlight-glob/src/glob/tests.rs:reference::walk
+fuzz/fuzz_targets/glob_match.rs:reference::walk
+
+# Not in Q13: http's `Challenge` and `Link` find a parameter the same way.
+crates/lunarlight-http/src/challenge.rs:Challenge::parameter
+crates/lunarlight-http/src/link.rs:Link::parameter
+
+# Not in Q13: http's challenge and link errors have the same three kinds.
+crates/lunarlight-http/src/challenge.rs:ChallengeError::kind
+crates/lunarlight-http/src/link.rs:LinkError::kind
+
+# Q13.9: http's challenge and link tests read a parameter the same way.
+crates/lunarlight-http/src/challenge/tests.rs:parameter
+crates/lunarlight-http/src/link/tests.rs:parameter
+
+# Q13.9: xorshift, written in each crate's tests.
+crates/lunarlight-http/src/structured/tests.rs:Draw::next
+crates/lunarlight-json/src/canonical/tests.rs:Draw::next
+crates/lunarlight-signature/src/multibase/tests.rs:Draw::next
+
+# Q13.9: polling once is `testkit::poll_once`.
+crates/lunarlight-http/src/testing.rs:now
+crates/lunarlight-store/src/testing.rs:now
+
+# Q13.9: polling once is `testkit::poll_once`.
+crates/lunarlight-oauth/src/assertion/tests.rs:now
+crates/lunarlight-oauth/tests/vectors.rs:runner::now
+
+# Q13.9: a test answer with received headers and an empty body.
+crates/lunarlight-oci/src/push/tests.rs:answer
+crates/lunarlight-pace/src/retry/tests.rs:answered
+
+# Q13.9: oci's tests read what a flow sent the same way.
+crates/lunarlight-oci/src/push/tests.rs:sent
+crates/lunarlight-oci/src/session/tests.rs:sent
+
+# Q13.9: redact's tests expose a list of secrets the same way.
+crates/lunarlight-redact/src/spelling/tests.rs:texts
+crates/lunarlight-redact/tests/vectors.rs:runner::exposed
+
+# Q13.9: hex helpers, written in each crate's tests.
+crates/lunarlight-signature/src/testing.rs:unhex
+crates/lunarlight-signature/tests/vectors.rs:runner::unhex
+
+# Q13.9: statement's camt tests read a tree the same way.
+crates/lunarlight-statement/src/camt/entry/tests.rs:node
+crates/lunarlight-statement/src/camt/tree/tests.rs:tree
+
+# Q13.9: statement's tests read raw fields the same way.
+crates/lunarlight-statement/src/camt/entry/tests.rs:raw
+crates/lunarlight-statement/src/coda/tests.rs:raw
+
+# Q13.9: statement's tests sum the moves the same way.
+crates/lunarlight-statement/src/camt/tests.rs:moves
+crates/lunarlight-statement/src/mt940/tests.rs:moves
+
+# Q13.9: statement's tests make money in a currency the same way.
+crates/lunarlight-statement/src/check.rs:tests::money
+crates/lunarlight-statement/src/paypal/tests.rs:money
+
+# Q13.9: the stores' tests make a key of parts the same way.
+crates/lunarlight-store-dynamodb/src/key.rs:tests::key
+crates/lunarlight-store-dynamodb/src/table/tests.rs:key
+crates/lunarlight-store-dynamodb/tests/table/modelled.rs:key
+crates/lunarlight-store-spin/src/key.rs:tests::key
+standalone/lunarlight-store-fastly-kv/src/key.rs:tests::key
+
+# Not in Q13: the Fastly KV store copies the Spin store's key coding; one
+# key coding in `store` that both take.
+crates/lunarlight-store-spin/src/key.rs:part
+standalone/lunarlight-store-fastly-kv/src/key.rs:part
+
+# Not in Q13: the Fastly KV store copies the Spin store's key coding.
+crates/lunarlight-store-spin/src/key.rs:read
+standalone/lunarlight-store-fastly-kv/src/key.rs:read
+
+# Not in Q13: the Fastly KV store copies the Spin store's key tests.
+crates/lunarlight-store-spin/src/key.rs:tests::a_key_is_written_and_read_back
+standalone/lunarlight-store-fastly-kv/src/key.rs:tests::a_key_is_written_and_read_back
+
+# Not in Q13: the Fastly KV store copies the Spin store's key tests.
+crates/lunarlight-store-spin/src/key.rs:tests::a_row_of_another_is_no_key
+standalone/lunarlight-store-fastly-kv/src/key.rs:tests::an_item_of_another_is_no_key
+
+# Q13.9: polling once is `testkit::poll_once`.
+crates/lunarlight-store-spin/src/kv/tests.rs:done
+standalone/lunarlight-store-fastly-kv/src/kv/tests.rs:done
+
+# Q13.9: the fuzz harnesses copy `FakeRandom`.
+fuzz/fuzz_targets/gateway_discord.rs:<Drawn as Random>::fill
+fuzz/fuzz_targets/gateway_slack.rs:<Drawn as Random>::fill
+
+# Q13.9: the fuzz harnesses copy a span check.
+fuzz/fuzz_targets/json_parse.rs:within
+fuzz/fuzz_targets/markdown_parse.rs:within

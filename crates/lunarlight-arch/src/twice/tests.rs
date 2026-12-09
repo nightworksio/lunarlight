@@ -1,0 +1,242 @@
+use super::*;
+
+/// The pairs `copies` finds between one file and another, each written as
+/// its labels joined by `~`.
+fn pairs(one: &str, other: &str) -> Vec<String> {
+    let mut read = functions("one.rs", one);
+    read.extend(functions("other.rs", other));
+    copies(&read)
+        .iter()
+        .map(|set| {
+            set.iter()
+                .map(|function| function.label())
+                .collect::<Vec<_>>()
+                .join(" ~ ")
+        })
+        .collect()
+}
+
+const SUM: &str = "fn first(items: &[u32]) -> u32 { let mut total = 0; for item in items { total += item * 2; } total }";
+
+#[test]
+fn a_copy_with_its_locals_renamed_is_a_copy() {
+    let renamed = "fn second(values: &[u32]) -> u32 { let mut sum = 0; for value in values { sum += value * 2; } sum }";
+    assert_eq!(pairs(SUM, renamed), ["one.rs:first ~ other.rs:second"]);
+}
+
+#[test]
+fn the_same_body_under_another_name_is_a_copy() {
+    assert_eq!(
+        pairs(SUM, &SUM.replace("first", "second")),
+        ["one.rs:first ~ other.rs:second"]
+    );
+}
+
+#[test]
+fn the_same_statements_in_another_order_are_another_body() {
+    let one = "fn first(a: &[u32]) -> [usize; 3] { let b = a.len(); let c = a.iter().count(); let d = a.first().is_some(); [b, c, usize::from(d)] }";
+    let other = "fn second(a: &[u32]) -> [usize; 3] { let c = a.iter().count(); let b = a.len(); let d = a.first().is_some(); [b, c, usize::from(d)] }";
+    assert_eq!(pairs(one, other), Vec::<String>::new());
+}
+
+#[test]
+fn another_literal_is_another_body() {
+    assert_eq!(pairs(SUM, &SUM.replace("* 2", "* 3")), Vec::<String>::new());
+}
+
+#[test]
+fn one_name_with_another_body_is_no_copy() {
+    let other = "fn first(items: &[u32]) -> u32 { let mut total = 1; for item in items { total *= item + 2; } total }";
+    assert_eq!(pairs(SUM, other), Vec::<String>::new());
+}
+
+#[test]
+fn the_parameters_swapped_are_another_body() {
+    let one = "fn first(a: u32, b: u32) -> u32 { a.div_euclid(b) + a.div_euclid(2) + b.div_euclid(3) + a }";
+    let other = "fn second(a: u32, b: u32) -> u32 { b.div_euclid(a) + b.div_euclid(2) + a.div_euclid(3) + b }";
+    assert_eq!(pairs(one, other), Vec::<String>::new());
+}
+
+#[test]
+fn a_one_liner_under_the_floor_is_passed_over() {
+    let accessor = "struct A(Vec<u8>);\nimpl A { fn len(&self) -> usize { self.0.len() } }";
+    assert_eq!(pairs(accessor, accessor), Vec::<String>::new());
+    assert!(functions("a.rs", accessor)[0].body.len() < FLOOR);
+}
+
+#[test]
+fn methods_of_two_types_are_compared_and_their_fields_kept() {
+    let one = "impl A { fn shown(&self, a: &[&str]) -> String { a.iter().map(|b| format!(\"'{b}'\")).collect::<Vec<_>>().join(\", \") } }";
+    let other = "impl B { fn quoted(&self, x: &[&str]) -> String { x.iter().map(|y| format!(\"'{b}'\")).collect::<Vec<_>>().join(\", \") } }";
+    assert_eq!(pairs(one, other), ["one.rs:A::shown ~ other.rs:B::quoted"]);
+    let setter = |field: &str| {
+        format!(
+            "impl A {{ fn set(self, value: u32) -> Self {{ Self {{ {field}: Some(value.saturating_add(1).min(9)), ..self }} }} }}"
+        )
+    };
+    assert_eq!(
+        pairs(&setter("first"), &setter("second")),
+        Vec::<String>::new(),
+        "a field of a struct's literal says what is set"
+    );
+    assert_eq!(
+        pairs(&setter("first"), &setter("first")),
+        ["one.rs:A::set ~ other.rs:A::set"]
+    );
+}
+
+#[test]
+fn a_range_and_a_typed_local_bind_their_names() {
+    let one = "fn first(text: &str) -> Vec<u8> { let all: Vec<u8> = (0..text.len()).map(|at| text.as_bytes()[at]).collect(); all }";
+    let other = "fn second(input: &str) -> Vec<u8> { let every: Vec<u8> = (0..input.len()).map(|i| input.as_bytes()[i]).collect(); every }";
+    assert_eq!(pairs(one, other), ["one.rs:first ~ other.rs:second"]);
+}
+
+#[test]
+fn helpers_of_their_own_called_alike_are_no_copies() {
+    let file = |helper: &str| {
+        format!(
+            "fn read(a: &str) -> Vec<&str> {{ {helper} }}\nfn first(a: &[&str]) -> usize {{ let b = read(a[0]); let c = read(a[1]); b.len() + c.len() + 1 }}"
+        )
+    };
+    assert_eq!(
+        pairs(
+            &file("a.split(',').collect()"),
+            &file("a.lines().collect()")
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        pairs(
+            &file("a.split(',').collect()"),
+            &file("a.split(',').collect()")
+        ),
+        ["one.rs:first ~ other.rs:first"]
+    );
+    let method = |helper: &str| {
+        format!(
+            "impl A {{ fn read(&self) -> u32 {{ {helper} }} fn first(&self) -> u32 {{ let b = self.read(); let c = Self::read(self); b.saturating_add(c).saturating_add(1) }} }}"
+        )
+    };
+    assert_eq!(
+        pairs(&method("self.0"), &method("self.1")),
+        Vec::<String>::new(),
+        "a method of its own, called through self"
+    );
+}
+
+#[test]
+fn two_functions_of_one_file_are_not_a_pair() {
+    let text = format!("{SUM}\n{}", SUM.replace("first", "second"));
+    assert_eq!(copies(&functions("one.rs", &text)).len(), 0);
+}
+
+#[test]
+fn a_function_is_named_by_what_it_is_written_in() {
+    let text = "\
+fn free() {}
+impl<T: Clone> Wrapper<T> where T: Default { fn new() {} }
+impl fmt::Display for Quoted<'_> { fn fmt(&self) {} }
+trait Shown { fn shown(&self) -> u8 { 1 } fn bare(&self); }
+mod inner { fn helper() { fn nested() {} } }
+#[cfg(a)] fn twice() {}
+#[cfg(not(a))] fn twice() {}
+type Pointer = fn(u8) -> u8;
+fn takes(f: impl Fn() -> u8) {}
+";
+    let labels: Vec<String> = functions("f.rs", text)
+        .iter()
+        .map(Function::label)
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "f.rs:free",
+            "f.rs:Wrapper::new",
+            "f.rs:<Quoted as Display>::fmt",
+            "f.rs:Shown::shown",
+            "f.rs:inner::helper",
+            "f.rs:inner::helper::nested",
+            "f.rs:twice",
+            "f.rs:twice#2",
+            "f.rs:takes",
+        ]
+    );
+    assert_eq!(functions("f.rs", "fn a( {"), [], "what is not Rust");
+}
+
+#[test]
+fn the_list_is_read_as_groups_each_with_its_reason() {
+    assert_eq!(
+        known("# Q1: one.\n# More of it.\na.rs:x\nb.rs:y\n\n# Q2\nc.rs:z\nd.rs:w"),
+        Ok(vec![
+            Known {
+                reason: "Q1: one. More of it.".to_owned(),
+                labels: vec!["a.rs:x".to_owned(), "b.rs:y".to_owned()],
+            },
+            Known {
+                reason: "Q2".to_owned(),
+                labels: vec!["c.rs:z".to_owned(), "d.rs:w".to_owned()],
+            },
+        ])
+    );
+    assert_eq!(known(""), Ok(Vec::new()));
+    assert_eq!(
+        known("# What the list is.\n\n"),
+        Ok(Vec::new()),
+        "comment lines alone"
+    );
+    assert_eq!(
+        known("a.rs:x\nb.rs:y\n"),
+        Err(vec![
+            "line 1: a group of known copies says why they are there in a `#` line above it"
+                .to_owned()
+        ])
+    );
+    assert_eq!(
+        known("\n# Q1\na.rs:x\n"),
+        Err(vec![
+            "line 2: a group of known copies names at least two functions".to_owned()
+        ])
+    );
+    assert_eq!(
+        known("# Q1\na.rs:x\n# more\nb.rs:y\n"),
+        Err(vec![
+            "line 3: a group's reason is written above its labels".to_owned()
+        ])
+    );
+}
+
+#[test]
+fn a_pair_the_list_does_not_hold_fails_and_so_does_a_line_that_is_no_copy_any_more() {
+    let mut read = Vec::new();
+    for name in ["a", "b", "c"] {
+        read.extend(functions(
+            &format!("{name}.rs"),
+            &format!("\n{}", SUM.replace("first", name)),
+        ));
+    }
+    let found = copies(&read);
+    let list = |text: &str| known(text).unwrap();
+    assert_eq!(
+        compare(&found, &list("# Q1\na.rs:a\nb.rs:b\nc.rs:c")),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        compare(&found, &list("# Q1\na.rs:a\nb.rs:b\nd.rs:d")),
+        [
+            "a.rs:2: `a` is written again at c.rs:2 as `c`; call one from the other, or move it to a crate at or below both (SPEC 2.2) and call it from each",
+            "b.rs:2: `b` is written again at c.rs:2 as `c`; call one from the other, or move it to a crate at or below both (SPEC 2.2) and call it from each",
+            "the known copy d.rs:d is not the copy of another of its group any more; take its line out of the list",
+        ]
+    );
+    assert_eq!(
+        compare(
+            &found,
+            &list("# Q1\na.rs:a\nb.rs:b\n\n# Q2\nc.rs:c\nd.rs:d")
+        )
+        .len(),
+        4,
+        "copies in two groups are a pair no group holds"
+    );
+}

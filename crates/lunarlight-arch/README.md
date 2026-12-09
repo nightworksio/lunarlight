@@ -19,6 +19,7 @@ empty, and names each place when it is not.
 | `lints`     | A crate that cannot inherit the root's lints sets each of them at the same level or a stricter one.                                                                           |
 | `readmes`   | A README for every crate with a library and every package that is installed, and a crate's is its crate doc as Markdown.                                                      |
 | `spec`      | SPEC's diagram of the layers, its table of twins and bindings, and each heading of a layer's file name exactly the table's crates, and say "(Rust only)" exactly where no other language has a package. |
+| `twice`     | No function body, its locals renamed, written in two files of the workspace but those `twice.txt` knows of, each with why; and no line of `twice.txt` that is no copy any more. |
 | `versions`  | Every version written by hand, in a manifest, a `package.json`, a `composer.json` or a constant, is the root manifest's.                                                      |
 
 Lunarlight's own table is `table::TABLE`, in `src/table.rs`, and the

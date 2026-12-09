@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_arch::table::{CARRIERS, SPEC, TABLE};
 use lunarlight_arch::{
-    Workspace, graph, manifests, readmes, runners, shape, source, spec, umbrella, vectors,
+    Workspace, graph, manifests, readmes, runners, shape, source, spec, twice, umbrella, vectors,
     versions, workspace,
 };
 
@@ -238,6 +238,20 @@ fn the_workspace_is_read_with_its_sources() {
         .find(|package| package.name == "lunarlight-http")
         .expect("the crate is a member");
     assert!(!http.own_clippy_config);
+}
+
+/// No function is written twice across the crates, or within one, but
+/// those `twice.txt` knows of, each with why; and every function it knows
+/// of is still a copy, so the list only shrinks.
+#[test]
+fn no_function_is_written_twice() {
+    let list = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("twice.txt"))
+        .expect("the list of known copies");
+    let broken = twice::findings(&workspace(), &list).expect("every source can be read");
+    held(
+        "a function is written twice, or twice.txt knows of a copy that is gone",
+        &broken,
+    );
 }
 
 /// The lines of a `deny.toml` that say something, without the lists that
