@@ -27,8 +27,10 @@ final class Names
     public static function isSecret(#[SensitiveParameter] string $key): bool
     {
         $upper = strtoupper($key);
+        // Read without what separates its words, as the redact package reads a key.
+        $joined = str_replace(['_', '-', ' '], '', $upper);
         foreach ([...Withholder::CREDENTIAL_WORDS, ...Withholder::ACCOUNT_WORDS] as $marker) {
-            if (str_contains($upper, $marker)) {
+            if (str_contains($joined, $marker)) {
                 return true;
             }
         }

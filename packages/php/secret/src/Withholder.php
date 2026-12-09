@@ -60,10 +60,11 @@ final readonly class Withholder
 
     /**
      * Names that are a credential only as a whole word, being too short to look for inside a
-     * longer one: a session cookie is called `SID`, and `INSIDE` is not one. A word of a name
-     * is what stands between characters that are no ASCII letter or digit.
+     * longer one: a session cookie is called `SID`, and `INSIDE` is not one; PHP calls its own
+     * `PHPSESSID`, which holds no word of the lists above. A word of a name is what stands
+     * between characters that are no ASCII letter or digit.
      */
-    public const array WHOLE_WORDS = ['SID'];
+    public const array WHOLE_WORDS = ['SID', 'PHPSESSID'];
 
     private function __construct(
         /** What is shown in place of a value. */
@@ -88,8 +89,9 @@ final readonly class Withholder
 
     /**
      * Whether a setting's value must be withheld when configuration is displayed: its name holds
-     * one of {@see Withholder::CREDENTIAL_WORDS} or {@see Withholder::ACCOUNT_WORDS} anywhere, or
-     * one of {@see Withholder::WHOLE_WORDS} as a word of its own, without regard to case.
+     * one of {@see Withholder::CREDENTIAL_WORDS} or {@see Withholder::ACCOUNT_WORDS} anywhere, read
+     * without its `_`, `-` and spaces as the redact package reads a key, or one of
+     * {@see Withholder::WHOLE_WORDS} as a word of its own, without regard to case.
      */
     public static function isSecret(string $name): bool
     {
