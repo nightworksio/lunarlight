@@ -3,6 +3,7 @@
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
+    Limits,
     NewValue,
     type Node,
     Pointer,
@@ -23,10 +24,12 @@ export function answer(input: Fields): unknown {
         return quoted(text(input['quote']));
     }
     fields(input, ['text', 'limits', 'pointer']);
-    const limits =
+    const bounds =
         input['limits'] === undefined
-            ? {}
+            ? undefined
             : (fields(input['limits'], ['bytes', 'depth']) as { bytes: number; depth: number });
+    const limits =
+        bounds === undefined ? new Limits() : new Limits().bytes(bounds.bytes).depth(bounds.depth);
     if ('pointer' in input && !('text' in input)) {
         try {
             const pointer = Pointer.parse(text(input['pointer']), limits);

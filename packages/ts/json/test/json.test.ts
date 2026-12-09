@@ -8,13 +8,13 @@ import {
     JsonError,
     JsonNumber,
     JsonObject,
-    type Limits,
+    Limits,
     parse,
     quoted,
     read,
 } from '../src/index.ts';
 
-function error(text: string, limits: Limits = {}): JsonError {
+function error(text: string, limits: Limits = new Limits()): JsonError {
     try {
         read(text, limits);
     } catch (thrown) {
@@ -136,20 +136,38 @@ describe('a refusal', () => {
 describe('the limits', () => {
     test('bound the bytes and the depth', () => {
         expect([BYTES, DEPTH]).toEqual([1024 * 1024, 128]);
-        const large = error('[1, 2]', { bytes: 5 });
+        const large = error('[1, 2]', new Limits().bytes(5));
         expect([large.kind, large.at, large.message]).toEqual([
             'too_large',
             5,
             'line 1: the text is longer than 5 bytes',
         ]);
-        const deep = error('[[[]]]', { bytes: 64, depth: 2 });
+        const deep = error('[[[]]]', new Limits().depth(2));
         expect([deep.kind, deep.at, deep.message]).toEqual([
             'too_deep',
             2,
             'line 1: the text nests deeper than 2',
         ]);
-        expect(read('[[[]]]', { bytes: 6, depth: 3 })).toEqual([[[]]]);
-        expect(parse('1', { bytes: 1, depth: 0 }).root().said).toBe('1');
+        expect(read('[[[]]]', new Limits().bytes(6).depth(3))).toEqual([[[]]]);
+        expect(parse('1', new Limits().bytes(1).depth(0)).root().said).toBe('1');
+    });
+
+    test('are the defaults, each set alone, and whole numbers that are not negative', () => {
+        const limits = new Limits();
+        expect([limits.mostBytes(), limits.mostDepth()]).toEqual([BYTES, DEPTH]);
+        const set = limits.bytes(5);
+        expect([set.mostBytes(), set.mostDepth()]).toEqual([5, DEPTH]);
+        expect([set.depth(4).mostBytes(), set.depth(4).mostDepth()]).toEqual([5, 4]);
+        expect([limits.mostBytes(), limits.mostDepth()]).toEqual([BYTES, DEPTH]);
+        const none = limits.bytes(0).depth(0);
+        expect([none.mostBytes(), none.mostDepth()]).toEqual([0, 0]);
+        expect(error('1', none).kind).toBe('too_large');
+        for (const wrong of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+            expect(() => limits.bytes(wrong)).toThrow(
+                new RangeError('limits are whole numbers, not negative'),
+            );
+            expect(() => limits.depth(wrong)).toThrow(RangeError);
+        }
     });
 });
 

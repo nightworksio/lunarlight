@@ -62,10 +62,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // request carries, its target held to its normal form, and the special-use names, IANA's
     // registry among them; its errors are `bytes`' `RefusedAt` each with a name of its own.
     http: 14_800,
-    // The whole reader, each value with its span and each key written twice, JSON Pointer read,
-    // written and resolved, and the compact writer, which keeps a stack of its own; its bytes are
-    // read as text by `bytes`.
-    json: 3_500,
+    // The whole reader, each value with its span and each key written twice, the limits it reads
+    // within, JSON Pointer read, written and resolved, and the compact writer, which keeps a stack
+    // of its own; its bytes are read as text by `bytes`.
+    json: 3_600,
     // The five files every implementation reads, whole: IANA's subtag registry, and CLDR's likely
     // subtags, aliases, and names of languages with the table a name is folded by. They are near
     // 40,000 of it; the code that reads a tag is the rest.

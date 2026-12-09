@@ -30,6 +30,6 @@ export {
 } from './document.ts';
 export { JsonError, type Reason } from './error.ts';
 export { NewValue } from './new.ts';
-export { BYTES, DEPTH, type Limits, parse, read } from './parse.ts';
+export { BYTES, DEPTH, Limits, parse, read } from './parse.ts';
 export { Pointer, PointerError, type PointerKind, pointed, pointerOf } from './pointer.ts';
 export { quoted } from './write.ts';

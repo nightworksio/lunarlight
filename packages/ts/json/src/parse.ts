@@ -23,10 +23,67 @@ export const DEPTH = 128;
  * The most a text may be read at: how many bytes of its UTF-8, and how many arrays and objects
  * may be open at once. More than a document kept by hand or a service's answer needs, and little
  * enough that a hostile one costs nothing.
+ *
+ * `new Limits()` gives {@link BYTES} and {@link DEPTH}, and each method that sets a bound answers
+ * new limits.
  */
-export interface Limits {
+export class Limits {
+    readonly #bytes: number;
+    readonly #depth: number;
+
+    /**
+     * At most `bytes` bytes of UTF-8, at most `depth` arrays and objects open at once.
+     *
+     * @throws {RangeError} where either is not a whole number, or is negative
+     */
+    constructor(bytes: number = BYTES, depth: number = DEPTH) {
+        if (![bytes, depth].every((bound) => Number.isSafeInteger(bound) && bound >= 0)) {
+            throw new RangeError('limits are whole numbers, not negative');
+        }
+        this.#bytes = bytes;
+        this.#depth = depth;
+    }
+
+    /**
+     * The same limits, reading at most `bytes` bytes of UTF-8.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    bytes(bytes: number): Limits {
+        return new Limits(bytes, this.#depth);
+    }
+
+    /**
+     * The same limits, reading at most `depth` arrays and objects open at once.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    depth(depth: number): Limits {
+        return new Limits(this.#bytes, depth);
+    }
+
+    /** The most bytes of UTF-8 read. */
+    mostBytes(): number {
+        return this.#bytes;
+    }
+
+    /** The most arrays and objects open at once. */
+    mostDepth(): number {
+        return this.#depth;
+    }
+}
+
+/** Bounds handed over as an object, each one left out the default's. */
+export interface Bounds {
     readonly bytes?: number;
     readonly depth?: number;
+}
+
+/** `limits` as {@link Limits}. */
+export function limited(limits: Limits | Bounds): Limits {
+    return limits instanceof Limits
+        ? limits
+        : new Limits(limits.bytes ?? BYTES, limits.depth ?? DEPTH);
 }
 
 /** What an escape after a backslash stands for, but `\u`. */
@@ -74,20 +131,21 @@ const isDigit = (byte: number | undefined): boolean =>
  * its start is passed over. It throws a {@link JsonError} where the text is longer or deeper than
  * `limits`, or is not JSON.
  */
-export function parse(text: string, limits: Limits = {}): Document {
+export function parse(text: string, limits: Limits | Bounds = new Limits()): Document {
+    const within = limited(limits);
     const bytes = utf8(text);
-    const most = limits.bytes ?? BYTES;
+    const most = within.mostBytes();
     if (bytes.length > most) {
         throw new JsonError('too_large', bytes, most, most);
     }
-    return new Reader(bytes, limits.depth ?? DEPTH).document();
+    return new Reader(bytes, within.mostDepth()).document();
 }
 
 /**
  * What `text` says, read as one JSON value: {@link parse}, then {@link Document.value}, which
  * refuses a text with a key written twice as `repeated`.
  */
-export function read(text: string, limits: Limits = {}): Json {
+export function read(text: string, limits: Limits | Bounds = new Limits()): Json {
     return parse(text, limits).value();
 }
 

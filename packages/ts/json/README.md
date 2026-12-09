@@ -7,10 +7,10 @@ and the same refusals by the same names. It needs
 it does in Node.
 
 ```ts
-import { JsonError, JsonObject, read } from '@nightworksio/lunarlight-json';
+import { JsonError, JsonObject, Limits, read } from '@nightworksio/lunarlight-json';
 
 try {
-    const answer = read(body, { bytes: 65_536, depth: 16 });
+    const answer = read(body, new Limits().bytes(65_536).depth(16));
     if (answer instanceof JsonObject) {
         answer.member('expires_in'); // a JsonNumber, as it is written: "3600"
     }
@@ -43,8 +43,9 @@ try {
   refusing one with a `PointerError` that names the byte and never the text;
   its `toString` writes it back escaped, `pointed` resolves one, and
   `pointerOf` names any value.
-- `Limits` bound the bytes and the depth read: a megabyte and 128 unless told
-  otherwise.
+- `Limits` bound the bytes and the depth read: a megabyte and 128 unless
+  `bytes()` or `depth()` sets another, and `mostBytes()` and `mostDepth()`
+  answer them.
 
 `JSON.parse` keeps the last of two keys without a word, reads a number as a
 double that loses what was written, and says where it stopped in words of its
