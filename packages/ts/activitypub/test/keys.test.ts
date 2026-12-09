@@ -196,8 +196,8 @@ test('a point that is not on its curve checks no signature', async () => {
 test('a signing key whose parts do not agree signs nothing', async () => {
     const rsa = await pair(RSA);
     const key = await signing(Secret.of(rsa.private));
-    // An RSA key held as an Ed25519 key is, with no key of WebCrypto's.
-    await expect(sign({ ...key, made: undefined }, 'a')).rejects.toMatchObject({ kind: 'crypto' });
+    // An RSA key held as an Ed25519 key is.
+    await expect(sign({ ...key, kind: 'ed25519' }, 'a')).rejects.toMatchObject({ kind: 'crypto' });
     // A key on P-384 held as one on P-256 signs as long a signature as its own curve's.
     const larger = await signing(
         Secret.of((await pair({ name: 'ECDSA', namedCurve: 'P-384' })).private),

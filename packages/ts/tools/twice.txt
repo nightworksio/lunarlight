@@ -4,10 +4,6 @@
 # or why they stay apart. A copy that is taken out takes its line out with
 # it, and a new copy is never added here: call the one there is.
 
-# Q13.5: lenient base64url is read once, in bytes.
-packages/ts/activitypub/src/keys.ts:exported
-packages/ts/crypto-rustcrypto/src/agreement.ts:coordinate
-
 # Q13.5: http exports its trims for the packages above it.
 packages/ts/activitypub/src/request.ts:trimmed
 packages/ts/config/src/ini.ts:trimmed

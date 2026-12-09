@@ -9,8 +9,9 @@ import { components } from './files.ts';
 /** In bytes. A budget is raised on purpose, in the change that needs it. */
 const BUDGETS: Readonly<Record<string, number>> = {
     // A request's date and signature header, since it reads every document and delivery as the
-    // Rust crate does; its keys are read by `crypto`.
-    activitypub: 11_500,
+    // Rust crate does; its keys are read by `crypto`, and sign and check through
+    // `crypto-rustcrypto`.
+    activitypub: 11_200,
     backoff: 900,
     // With SHA-256, which a package that needs a digest at once takes from here, and ASCII's case
     // both ways.
