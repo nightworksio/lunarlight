@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/lunarlight-token",
+  "input": {
+    "text": "sent https://example.test/join/ll<>t1.2026-12.magic-link.1800000000.1800000900.LeJk_p-Ufr6vhitNa_4Gdg..PjqpqeOCb421AA5xWtdFQSHrr5Kp4D_lokdvlgSpKtk and \"ll<>t1.e1.magic-link.1800000000.1800000900.AAECAwQFBgcICQoLDA0ODw.cHJvamVjdC03.wdvBvVVdcpkw6acYT2yF84gNkOSeFa7uJ_1vsWxJiLaT3M9WdY3VgEcKyU5O9yVVJOSDx6LDr9EuRqwuFh4JDA\" to the owner"
+  },
+  "expect": {
+    "ok": {
+      "text": "sent https://example.test/join/[REDACTED] and \"[REDACTED]\" to the owner",
+      "report": {
+        "shape:lunarlight_token": 2
+      }
+    }
+  }
+}
