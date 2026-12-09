@@ -24,12 +24,17 @@
 //!   one by one, and `swept/…` every line put together from one name and
 //!   the separators, values and texts around them that each rule starts
 //!   at, stops at or looks past.
+//! - `excerpt/…`: `input` is `{ "said", "most" }`, another system's words
+//!   and the most characters kept of them. `expect` is `{ "ok": <text> }`,
+//!   what `Quoted::excerpt` keeps: at most `most` characters, withheld
+//!   before they are cut, of `said` as far as four times `most`, and 1024
+//!   characters at the least, reaches.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_secret::withheld::{
-        Withholder, is_secret, login, withheld, withheld_by, withheld_text, without_credentials,
-        without_query,
+        Quoted, Withholder, is_secret, login, withheld, withheld_by, withheld_text,
+        without_credentials, without_query,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -77,10 +82,23 @@ mod runner {
         json!({ "ok": answers })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Said {
+        said: String,
+        most: usize,
+    }
+
+    fn excerpt(input: Json) -> Json {
+        let input: Said = serde_json::from_value(input).unwrap();
+        json!({ "ok": Quoted::excerpt(&input.said, input.most).as_str() })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("setting") => setting(input),
             Some("withheld") => lines(input),
+            Some("excerpt") => excerpt(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

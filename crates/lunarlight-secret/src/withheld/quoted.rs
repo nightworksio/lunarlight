@@ -26,6 +26,27 @@ impl Quoted {
         Self(withheld_text(&said.to_string()))
     }
 
+    /// At most `most_characters` characters of `said`, withheld before it
+    /// is cut, so that a credential the excerpt holds part of is withheld
+    /// whole. A character is a Unicode scalar value.
+    ///
+    /// A credential that starts inside the excerpt ends within a few
+    /// hundred characters of it, so four times as many, and never fewer
+    /// than 1024, are read and withheld before the cut: the rest of a long
+    /// text is never read.
+    #[must_use]
+    pub fn excerpt(said: &str, most_characters: usize) -> Self {
+        let read: String = said
+            .chars()
+            .take(most_characters.saturating_mul(4).max(1024))
+            .collect();
+        let withheld = withheld_text(&read);
+        let cut: String = withheld.chars().take(most_characters).collect();
+        // Withholding what is already withheld leaves it as it is, so the
+        // excerpt is kept as it was cut.
+        Self::new(cut)
+    }
+
     /// The words, as they were kept.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -54,6 +75,54 @@ mod tests {
         assert!(quoted.to_string().contains(REDACTED), "{quoted}");
         assert_eq!(quoted.as_str(), withheld_text(said));
         assert_eq!(quoted.to_string(), quoted.as_str());
+    }
+
+    /// A URL's password is known by the `@` after it, which a cut before
+    /// the `@` takes away.
+    fn addressed(password: usize) -> String {
+        format!("refused https://ana:{}@host.example", "x".repeat(password))
+    }
+
+    #[test]
+    fn an_excerpt_withholds_a_credential_its_cut_goes_through_whole() {
+        let said = addressed(40);
+        for most in 0..=said.len() {
+            let excerpt = Quoted::excerpt(&said, most);
+            assert!(!excerpt.as_str().contains("ana:x"), "{most}: {excerpt}");
+            assert_eq!(excerpt.as_str().chars().count(), most.min(39), "{most}");
+        }
+        assert_eq!(
+            Quoted::excerpt(&said, 100).as_str(),
+            format!("refused https://{REDACTED}@host.example")
+        );
+    }
+
+    #[test]
+    fn an_excerpt_counts_characters() {
+        assert_eq!(Quoted::excerpt("é€😀b", 3).as_str(), "é€😀");
+        assert_eq!(Quoted::excerpt("é€😀b", 4).as_str(), "é€😀b");
+        assert_eq!(Quoted::excerpt("abc", usize::MAX).as_str(), "abc");
+    }
+
+    /// The read-ahead is four times the excerpt, and 1024 characters at the
+    /// least: a credential that ends within it is withheld, and one that
+    /// runs on past it is cut before it is known.
+    #[test]
+    fn an_excerpt_reads_four_times_as_far_and_1024_characters_at_the_least() {
+        let prefix = "refused https://ana:".chars().count();
+        for (most, ahead) in [(300, 1200), (25, 1024), (256, 1024), (257, 1028)] {
+            // The `@` is the last character read, or the first one not.
+            let read = addressed(ahead - prefix - 1);
+            assert!(
+                !Quoted::excerpt(&read, most).as_str().contains("ana:x"),
+                "{most}"
+            );
+            let unread = addressed(ahead - prefix);
+            assert!(
+                Quoted::excerpt(&unread, most).as_str().contains("ana:x"),
+                "{most}"
+            );
+        }
     }
 
     #[test]
