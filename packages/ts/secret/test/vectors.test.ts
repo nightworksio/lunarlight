@@ -3,8 +3,9 @@
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
-import { type Fields, failures, fields, text } from '../../tools/vectors.ts';
+import { type Fields, failures, fields, list, text } from '../../tools/vectors.ts';
 import { isSecret } from '../src/index.ts';
+import { answered } from './lines.ts';
 
 /** What this package answers for `input`, by the kind its case's first directory names. */
 function answer(input: Fields): unknown {
@@ -13,6 +14,10 @@ function answer(input: Fields): unknown {
         case 'setting': {
             const { name } = fields(rest, ['name']);
             return { secret: isSecret(text(name)) };
+        }
+        case 'withheld': {
+            const { lines } = fields(rest, ['lines']);
+            return list(lines).map((line) => answered(text(line)));
         }
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);

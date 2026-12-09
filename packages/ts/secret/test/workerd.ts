@@ -1,8 +1,9 @@
-// The cases `tools/workerd.ts` runs inside workerd, since `vectors/` holds none for secret: a secret
-// with a name and one without, alone and inside a text.
+// The cases `tools/workerd.ts` runs inside workerd: every vector of `vectors/secret/`, and a secret
+// with a name and one without, alone and inside a text, which the vectors cannot show.
+import { vectorsOf } from '../../tools/files.ts';
 import type { Vector } from '../../tools/vectors.ts';
 
-/** Each case, and what it shows. */
+/** Each vector, then each secret and what it shows. */
 export function cases(): Vector[] {
     const value = 'specimen-value-1234';
     const text = (secret: string) => `redis://cache:${secret}@cache`;
@@ -38,6 +39,7 @@ export function cases(): Vector[] {
         };
     };
     return [
+        ...vectorsOf('secret'),
         {
             path: 'secret/test/workerd.ts#unnamed',
             input: { value, around: ['redis://cache:', '@cache'] },
