@@ -64,9 +64,12 @@ export function readsAsName(text: string): boolean {
  * Whether a word reads as the name of a field rather than as a word in a sentence: it carries a
  * separator, it shouts, or it changes case within itself. The marker words are ordinary English,
  * and a clause that ends on one keeps its sentence.
+ *
+ * A letter after the first is one class, of what is a small letter and alphabetic both, so that a
+ * long word takes no frame of the stack for each of its letters, which would run out.
  */
 export function namesAField(word: string): boolean {
-    return !/^\p{Alphabetic}(?:(?=\p{Lowercase})\p{Alphabetic})*$/u.test(word) && word !== '';
+    return !/^\p{Alphabetic}[^\P{Lowercase}\P{Alphabetic}]*$/u.test(word) && word !== '';
 }
 
 /**

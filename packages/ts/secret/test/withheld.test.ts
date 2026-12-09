@@ -206,3 +206,11 @@ test('a long word reads as a word, as a short one does, and keeps the sentence a
         'Token: the request was refused by the indexer',
     );
 });
+
+test('a word of ten million letters is read without running out of stack', () => {
+    const word = 'a'.repeat(10_000_000);
+    expect(withheld(`${word}=x`)).toBe(`${word}=x`);
+    expect(withheld(`Token${word}: the request was refused`)).toBe(
+        `Token${word}: the request was refused`,
+    );
+});
