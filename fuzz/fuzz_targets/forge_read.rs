@@ -115,8 +115,8 @@ fuzz_target!(|data: &[u8]| {
     let response = Response::new(status, headers, body);
     let base = repository.api().base().to_owned();
     match (first >> 2) % 10 {
-        0 => answered(repository.issue(7), response, &base, None),
-        1 => answered(repository.pull(7), response, &base, None),
+        0 => answered(repository.issue(7).unwrap(), response, &base, None),
+        1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
         3 => answered(repository.release("v1").unwrap(), response, &base, None),
         4 => answered(repository.issues(Which::All), response, &base, Some(MOST)),
