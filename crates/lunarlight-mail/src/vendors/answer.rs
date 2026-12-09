@@ -95,7 +95,7 @@ fn object(body: &[u8]) -> Option<Document<'_>> {
     let text = std::str::from_utf8(body).ok()?;
     let read = parse(
         text,
-        &Options::new().limits(Limits::new(MOST_ANSWER_BYTES, MOST_DEPTH)),
+        &Options::new().limits(Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH)),
     )
     .ok()?;
     let whole =
