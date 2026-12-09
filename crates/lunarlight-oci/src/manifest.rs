@@ -254,12 +254,16 @@ impl Manifest {
         if written.schema_version != 2 {
             return Err(Error::new(Kind::UnknownMediaType));
         }
-        let (media_type, form) = match (&written.media_type, content_type) {
+        let answered = content_type
+            .and_then(media::essence)
+            .filter(|essence| Form::of(essence).is_some());
+        let (media_type, form) = match (&written.media_type, answered) {
             (Some(declared), _) => (declared.clone(), Form::of(declared)),
-            (None, Some(answered)) if Form::of(answered).is_some() => {
-                (media::essence(answered), Form::of(answered))
+            (None, Some(essence)) => {
+                let form = Form::of(&essence);
+                (essence, form)
             }
-            (None, _) => shaped(&written),
+            (None, None) => shaped(&written),
         };
         let annotations = written.annotations.unwrap_or_default();
         match form {

@@ -1,5 +1,7 @@
 //! The media types a registry and its client name manifests and blobs by.
 
+use lunarlight_http::MediaType;
+
 /// An OCI image index: one manifest for each platform an image is built
 /// for.
 pub const OCI_INDEX: &str = "application/vnd.oci.image.index.v1+json";
@@ -49,10 +51,10 @@ pub enum Form {
 impl Form {
     /// The form a manifest of the media type `media_type` has, where it is
     /// one this reads; any parameters after a `;` and the case of the type
-    /// aside.
+    /// aside. A text that is no media type, as http reads one, has none.
     #[must_use]
     pub fn of(media_type: &str) -> Option<Self> {
-        let essence = essence(media_type);
+        let essence = essence(media_type)?;
         if INDEXES.contains(&essence.as_str()) {
             Some(Self::Index)
         } else if IMAGES.contains(&essence.as_str()) {
@@ -72,15 +74,11 @@ impl Form {
     }
 }
 
-/// A media type without its parameters, in lower case: a type carries no
-/// case, and a `Content-Type` may add a `charset`.
-pub(crate) fn essence(media_type: &str) -> String {
-    media_type
-        .split(';')
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase()
+/// A media type without its parameters, in lower case, as http reads it: a
+/// type carries no case, and a `Content-Type` may add a `charset`. Nothing
+/// where `media_type` is no media type.
+pub(crate) fn essence(media_type: &str) -> Option<String> {
+    MediaType::parse(media_type).map(|parsed| parsed.essence().to_owned())
 }
 
 #[cfg(test)]
@@ -98,6 +96,8 @@ mod tests {
             Some(Form::Index)
         );
         assert_eq!(Form::of("application/json"), None);
+        assert_eq!(Form::of("application/vnd.oci.image.index.v1+json; charset"), None);
+        assert_eq!(Form::of(""), None);
         assert_eq!(
             Form::of("application/vnd.docker.distribution.manifest.v1+prettyjws"),
             None
