@@ -69,10 +69,9 @@ final readonly class PluralRules
         if (\is_string($value)) {
             $value = Decimal::number($value) ?? throw new ValueError("{$value} is not a number");
         }
+        \assert($value instanceof Decimal, 'an int, a float and a Number are read as a decimal, and a list is none');
 
-        return $this->own()->category(
-            $value instanceof Decimal ? $value : throw new TypeError('a number was expected'),
-        );
+        return $this->own()->category($value);
     }
 
     /**

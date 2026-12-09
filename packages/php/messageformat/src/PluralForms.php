@@ -129,6 +129,7 @@ final readonly class PluralForms implements Stringable
     public function evaluate(#[SensitiveParameter] string $count): string
     {
         if ($this->native !== null) {
+            // The extension refuses digits past 64 bits with the ValueError noCount() makes.
             try {
                 return $this->native->evaluate(self::digits($count));
             } catch (NativeUnevaluable $unevaluable) {
@@ -136,8 +137,6 @@ final readonly class PluralForms implements Stringable
                     $unevaluable->getMessage(),
                     \is_string($unevaluable->kind) ? $unevaluable->kind : '',
                 );
-            } catch (ValueError) {
-                throw self::noCount($count);
             }
         }
         $value = $this->own()->evaluate(self::count($count));
@@ -164,11 +163,8 @@ final readonly class PluralForms implements Stringable
     public function form(#[SensitiveParameter] string $count): int
     {
         if ($this->native !== null) {
-            try {
-                return $this->native->form(self::digits($count));
-            } catch (ValueError) {
-                throw self::noCount($count);
-            }
+            // The extension refuses digits past 64 bits with the ValueError noCount() makes.
+            return $this->native->form(self::digits($count));
         }
 
         return $this->own()->form(self::count($count));

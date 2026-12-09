@@ -68,7 +68,8 @@ final class Chars
         return $point;
     }
 
-    public static function chr(int $point): string
+    /** The UTF-8 bytes of the code point `point`. */
+    private static function chr(int $point): string
     {
         return match (true) {
             $point < 0x80 => \chr($point),

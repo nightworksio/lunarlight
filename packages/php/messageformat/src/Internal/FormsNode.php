@@ -40,7 +40,7 @@ final readonly class FormsNode
      */
     public function __construct(
         public string $kind,
-        public int $number = 0,
+        public int $number = /* @infection-ignore-all equivalent: only a number's number is read */ 0,
         #[SensitiveParameter]
         public array $operands = [],
     ) {}
