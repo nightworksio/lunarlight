@@ -143,6 +143,7 @@ final class VectorsTest extends VectorsTestCase
     private static function request(Input $input): array
     {
         $request = self::flow(self::repository($input, 'repository'), $input->object('call'))->start();
+        $body = $request->exposedBody();
 
         return [
             'method' => $request->method,
@@ -151,7 +152,7 @@ final class VectorsTest extends VectorsTestCase
                 static fn(array $header): string => "{$header[0]}: {$header[1]->expose()}",
                 $request->headers,
             ),
-            'body' => $request->body === null ? null : json_decode($request->body, flags: JSON_THROW_ON_ERROR),
+            'body' => $body === null ? null : json_decode($body, flags: JSON_THROW_ON_ERROR),
         ];
     }
 
