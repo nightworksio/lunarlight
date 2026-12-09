@@ -26,6 +26,22 @@ export function bytesOf(text: string): number {
 }
 
 /**
+ * `text` without the spaces and tabs at its edges, a character at a time from each end, where a
+ * pattern anchored at the end would be tried again from every character of a long run of them.
+ */
+function unpadded(text: string): string {
+    let start = 0;
+    while (/[ \t]/.test(text.charAt(start))) {
+        start += 1;
+    }
+    let end = text.length;
+    while (/[ \t]/.test(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(start, end);
+}
+
+/**
  * A schedule, as the minutes, hours, days of the month, months and days of the week it fires in,
  * read as the Rust crate `lunarlight-schedule` reads it.
  *
@@ -53,7 +69,7 @@ export class Cron {
         if (bytesOf(text) > MOST_BYTES) {
             throw new ScheduleError('too_long');
         }
-        let trimmed = text.replace(/^[ \t]+|[ \t]+$/g, '');
+        let trimmed = unpadded(text);
         if (trimmed.startsWith('@')) {
             trimmed = SHORTCUTS[trimmed] ?? '';
             if (trimmed === '') {
