@@ -23,13 +23,13 @@ final readonly class NewValue
 
     /**
      * @param 'null'|'bool'|'number'|'string'|'array'|'object'|'raw' $kind
-     * @param string $text a number as written, a string as it reads, or a raw value's text
+     * @param string $text `true` or `false`, a number as written, a string as it reads, or a raw
+     *                     value's text
      * @param list<NewValue> $items an array's items
      * @param list<array{string, NewValue}> $members an object's members
      */
     private function __construct(
         private string $kind,
-        private bool $truth = false,
         #[SensitiveParameter]
         string $text = '',
         #[SensitiveParameter]
@@ -49,7 +49,7 @@ final readonly class NewValue
     /** `true` or `false`. */
     public static function bool(bool $value): self
     {
-        return new self('bool', truth: $value);
+        return new self('bool', text: $value ? 'true' : 'false');
     }
 
     /** A number, as it is to be written: `-0`, `12`, `1.50`, `6.02e23`. */
@@ -123,9 +123,8 @@ final readonly class NewValue
             }
             $written .= match ($next->kind) {
                 'null' => 'null',
-                'bool' => $next->truth ? 'true' : 'false',
                 'string' => Json::quoted($text),
-                'number', 'raw' => $text,
+                'bool', 'number', 'raw' => $text,
                 'array' => '[',
                 'object' => '{',
             };

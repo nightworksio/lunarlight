@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Json\Tests;
 
 use Lunarlight\Json\Json;
+use Lunarlight\Json\Limits;
 use Lunarlight\Json\Pointer;
 use Lunarlight\Json\PointerError;
 use Lunarlight\Json\PointerKind;
@@ -23,6 +24,16 @@ final class PointerTest extends TestCase
         self::assertTrue($document->root()->pointer()->isRoot());
         self::assertSame('/a~1b/1/~0', Pointer::root()->child('a/b')->child('1')->child('~')->written());
         self::assertNull($document->pointed(Pointer::parse('/a~1b/0/x')));
+        self::assertNull($document->pointed(Pointer::parse('/nope/x')));
+        self::assertNull($document->pointed(Pointer::parse('/a~1b/9/x')));
+        self::assertNull($document->pointed(Pointer::parse('/a~1b/01')));
+        self::assertSame(['/ab'], [Pointer::parse('/ab', new Limits(3))->written()]);
+        try {
+            Pointer::parse('/ab', new Limits(2));
+            self::fail('the pointer was read');
+        } catch (PointerError $refused) {
+            self::assertSame(PointerKind::TooLong, $refused->reason);
+        }
     }
 
     public function testAnErrorSaysWhereAndNeverWhatAndADumpCountsTheTokens(): void
