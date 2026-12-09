@@ -465,7 +465,7 @@ lunarlight/
                           markdown, json, yaml, feed, hls, crypto, signature,
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
-                          forge, schedule, config
+                          forge, schedule, config, llm
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -547,10 +547,13 @@ lunarlight/
   two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
   close and time in any order against what a session promises),
   `activitypub_read` (any document another server sends), `forge_read`
-  (any answer to any of a forge's calls) and `config_edit` (a `.env` and an
+  (any answer to any of a forge's calls), `config_edit` (a `.env` and an
   INI file read back as themselves, a value set read back with every other
   setting as it was, a region put and taken out, and a marked file the
-  caller's until a byte of it changes).
+  caller's until a byte of it changes) and two of `llm` (`llm_read`, any
+  answer of each provider with any status, an answer that meets its schema
+  or a refusal of what came back, and `llm_schema`, any JSON as a schema,
+  written again as itself, and any answer checked against one it took).
   The `fuzz` workflow runs each of them every night, from the inputs the
   nights before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.
