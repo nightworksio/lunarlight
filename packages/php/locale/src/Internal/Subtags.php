@@ -171,7 +171,10 @@ final class Subtags
      */
     private function contents(#[SensitiveParameter] string $of, int $shortest): void
     {
-        $content = static fn(#[SensitiveParameter] string $subtag): bool => self::alphanumeric($subtag)
+        $content = static fn(
+            #[SensitiveParameter]
+            string $subtag,
+        ): bool => self::alphanumeric($subtag)
             && \strlen($subtag) >= $shortest
             && \strlen($subtag) <= 8;
         if ($this->take($content) === null) {
