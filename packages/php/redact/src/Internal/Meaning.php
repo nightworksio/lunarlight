@@ -101,7 +101,9 @@ final class Meaning
      */
     private static function result(#[SensitiveParameter] string $value): bool
     {
-        $amount = '(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:' . self::UNITS . ')?';
+        // The digits after a point are read only after one: `[0-9]+\.?[0-9]*` tries every way of
+        // parting a run of digits between its two runs before it gives up on what follows them.
+        $amount = '(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:' . self::UNITS . ')?';
 
         return preg_match('/^(?i:' . self::RESULTS . ')$/D', $value) === 1
             || preg_match("/^{$amount}(?:(?: of |\\/){$amount})?$/D", $value) === 1;

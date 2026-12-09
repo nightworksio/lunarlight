@@ -123,10 +123,11 @@ final class RedactorTest extends TestCase
     {
         $left = [
             'PWD' => '/usr/lib', 'pass' => 12, 'first_pass' => true, 'second_pass' => null, 'third_pass' => 0.5,
-            'a_pass' => ' 12/12 ', 'b_pass' => '98%',
+            'a_pass' => ' 12/12 ', 'b_pass' => '98%', 'c_pass' => str_repeat('1', 100_000) . '.5ms',
         ];
         self::assertSame($left, new Redactor()->value($left));
-        foreach ([['pass' => ['12']], ['db_pass' => 12], ['pass' => '12 a'], ['pwd' => '/aB3dE6gH9']] as $gone) {
+        foreach ([['pass' => ['12']], ['db_pass' => 12], ['pass' => '12 a'], ['pwd' => '/aB3dE6gH9'],
+            ['pass' => str_repeat('1', 100_000) . 'x']] as $gone) {
             self::assertSame(['[REDACTED]'], array_values((array) new Redactor()->value($gone)));
         }
     }
