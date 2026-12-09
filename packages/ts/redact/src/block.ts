@@ -108,16 +108,20 @@ export function keysIn(line: Uint8Array): { found: Range[]; open: Open | undefin
             began = undefined;
         }
     }
-    // After it, each beginning is a key that goes on as long as its lines read as one.
+    // After it, each beginning is a key that goes on as long as its lines read as one. A body the
+    // key before it goes on into is of that key. One it stops short of is a key of its own.
+    let reached = 0;
     for (const [at, edge] of edges.entries()) {
-        if (at >= ends) {
-            const rest = line.subarray(edge.end, edges[at + 1]?.start);
+        if (at >= ends && !(edge.bare && edge.start < reached)) {
+            const next = edges.slice(at + 1).find((each) => !each.bare)?.start;
+            const rest = line.subarray(edge.end, next);
             const end = edge.end + within.reach(rest);
             open =
                 end === line.length
                     ? { before: wordsOf(line.subarray(0, edge.start)).length }
                     : undefined;
             found.push([edge.start, end]);
+            reached = end;
         }
     }
     return { found, open };
@@ -143,14 +147,7 @@ function edgesOf(text: Uint8Array): Edge[] {
         all.push({ start, end, begins: true, bare: true });
         found = bodyStart.search(text, found.end);
     }
-    const edges: Edge[] = [];
-    for (const each of all.toSorted((one, other) => one.start - other.start)) {
-        // A body after a beginning is of the key that began.
-        if (!each.bare || edges.at(-1)?.begins !== true) {
-            edges.push(each);
-        }
-    }
-    return edges;
+    return all.toSorted((one, other) => one.start - other.start);
 }
 
 /**
