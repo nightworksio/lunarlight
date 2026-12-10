@@ -124,6 +124,13 @@ impl Message {
         (self.body, self.html)
     }
 
+    /// A message of `body` and `html`, for a caller that cuts or changes one
+    /// it was given and keeps the rest of it.
+    #[must_use]
+    pub const fn from_parts(body: String, html: Option<String>) -> Self {
+        Self { body, html }
+    }
+
     /// The length of the message as `measure` counts it: its body and its
     /// HTML together, as a target that holds both in one message limits
     /// them.

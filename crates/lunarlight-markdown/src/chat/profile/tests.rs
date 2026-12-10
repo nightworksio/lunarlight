@@ -96,6 +96,7 @@ fn a_message_is_measured_with_its_html() {
     };
     assert_eq!(plain.size(Measure::Bytes), 2);
     assert_eq!(plain.html(), None);
+    assert_eq!(Message::from_parts("é".to_owned(), None), plain);
     assert_eq!(
         message.into_parts(),
         ("é".to_owned(), Some("<p>é</p>".to_owned()))
