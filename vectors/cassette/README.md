@@ -22,7 +22,10 @@ its value, and a body with its pieces joined. What is not in the file is `null`.
 An implementation that writes cassettes also writes each `file` again, byte for
 byte, from what it read.
 
-The errors are `not_json`, `too_long`, `version` and `invalid`.
+The errors are `not_json`, `too_long`, `version` and `invalid`. Where a name
+of the format is misspelt, a kind of failure or a reason a body is left out,
+`invalid` comes with `meant`, the name it most likely meant: the nearest within
+`named`'s standard budget, compared without ASCII's case.
 
 | Key | What it holds |
 |-----|---------------|

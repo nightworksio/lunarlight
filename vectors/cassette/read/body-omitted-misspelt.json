@@ -1,0 +1,32 @@
+{
+  "component": "cassette",
+  "case": "read/body-omitted-misspelt",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [],
+            "body": {
+              "omitted": "Secret"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "invalid",
+    "meant": "secret"
+  }
+}

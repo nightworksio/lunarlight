@@ -1,0 +1,26 @@
+{
+  "component": "cassette",
+  "case": "read/failure-misspelt",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "failure": "timed_ot"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "invalid",
+    "meant": "timed_out"
+  }
+}

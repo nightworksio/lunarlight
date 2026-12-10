@@ -174,7 +174,10 @@ mod runner {
                     }
                 }
                 let answer = match found {
-                    Err(error) => json!({ "error": error.kind() }),
+                    Err(error) => match error.meant() {
+                        Some(meant) => json!({ "error": error.kind(), "meant": meant }),
+                        None => json!({ "error": error.kind() }),
+                    },
                     Ok(cassette) if input["requests"].is_array() => {
                         json!({ "ok": replayed(input, cassette) })
                     }

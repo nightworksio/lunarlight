@@ -38,6 +38,10 @@ pub enum ReadError {
         at: String,
         /// What it has to be.
         wanted: &'static str,
+        /// Where it has to be one of a set of names and is a misspelt one,
+        /// the name it most likely meant. It is one of the format's own
+        /// names, so it quotes nothing of the file.
+        meant: Option<&'static str>,
     },
 }
 
@@ -50,6 +54,16 @@ impl ReadError {
             Self::NotJson => "not_json",
             Self::Version { .. } => "version",
             Self::Invalid { .. } => "invalid",
+        }
+    }
+
+    /// Where a name of the format is misspelt, the one it most likely
+    /// meant.
+    #[must_use]
+    pub const fn meant(&self) -> Option<&'static str> {
+        match self {
+            Self::Invalid { meant, .. } => *meant,
+            _ => None,
         }
     }
 }
@@ -67,7 +81,19 @@ impl fmt::Display for ReadError {
                 f,
                 "the cassette says no version that is a whole number, and this reads version {VERSION} only"
             ),
-            Self::Invalid { at, wanted } => write!(f, "{at} in the cassette is not {wanted}"),
+            Self::Invalid {
+                at,
+                wanted,
+                meant: None,
+            } => write!(f, "{at} in the cassette is not {wanted}"),
+            Self::Invalid {
+                at,
+                wanted,
+                meant: Some(meant),
+            } => write!(
+                f,
+                "{at} in the cassette is not {wanted}; did you mean `{meant}`?"
+            ),
         }
     }
 }
@@ -82,9 +108,18 @@ struct At<'v> {
 
 impl<'v> At<'v> {
     fn wrong<T>(&self, wanted: &'static str) -> Result<T, ReadError> {
+        self.misspelt(wanted, None)
+    }
+
+    fn misspelt<T>(
+        &self,
+        wanted: &'static str,
+        meant: Option<&'static str>,
+    ) -> Result<T, ReadError> {
         Err(ReadError::Invalid {
             at: self.path.clone(),
             wanted,
+            meant,
         })
     }
 
@@ -135,6 +170,21 @@ impl<'v> At<'v> {
             .as_str()
             .and_then(read)
             .map_or_else(|| self.wrong(wanted), Ok)
+    }
+
+    /// One of a closed set of names, read by `read`; where the text is none
+    /// of them, the refusal names the one `nearest` finds it most likely
+    /// meant.
+    fn name<T>(
+        &self,
+        wanted: &'static str,
+        read: impl Fn(&str) -> Option<T>,
+        nearest: impl Fn(&str) -> Option<&'static str>,
+    ) -> Result<T, ReadError> {
+        match self.value.as_str() {
+            Some(text) => read(text).map_or_else(|| self.misspelt(wanted, nearest(text)), Ok),
+            None => self.wrong(wanted),
+        }
     }
 
     /// A whole number. `200.0` is one: JavaScript writes no other.
@@ -192,7 +242,11 @@ fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
     let request = at.field("request")?;
     let answer = match (at.optional("response")?, at.optional("failure")?) {
         (Some(response), None) => Ok(answered(&response)?),
-        (None, Some(failure)) => Err(failure.text("a kind of failure", UnansweredKind::named)?),
+        (None, Some(failure)) => Err(failure.name(
+            "a kind of failure",
+            UnansweredKind::named,
+            |text| UnansweredKind::nearest(text).map(UnansweredKind::name),
+        )?),
         _ => return at.wrong("a request with either a response or a failure"),
     };
     let (headers, body) = message(&request)?;
@@ -299,7 +353,9 @@ fn read_body(at: &At<'_>) -> Result<(Body, bool), ReadError> {
             (Body::Held { bytes, scrubbed }, false)
         }
         (None, None, Some(omitted)) => {
-            let why = omitted.text("a reason to leave a body out", OmittedKind::named)?;
+            let why = omitted.name("a reason to leave a body out", OmittedKind::named, |text| {
+                OmittedKind::nearest(text).map(OmittedKind::name)
+            })?;
             (Body::Omitted(why), false)
         }
         _ => return at.wrong("a body in one of its forms: `text`, `base64` or `omitted`"),

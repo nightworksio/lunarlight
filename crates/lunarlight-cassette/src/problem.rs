@@ -112,9 +112,20 @@ mod tests {
                 ReadError::Invalid {
                     at: "exchanges[0].request.url".to_owned(),
                     wanted: "a text",
+                    meant: None,
                 },
                 "Record the cassette again, or correct that part of it.",
                 "exchanges[0].request.url in the cassette is not a text".to_owned(),
+            ),
+            (
+                ReadError::Invalid {
+                    at: "exchanges[0].failure".to_owned(),
+                    wanted: "a kind of failure",
+                    meant: Some("timed_out"),
+                },
+                "Record the cassette again, or correct that part of it.",
+                "exchanges[0].failure in the cassette is not a kind of failure; did you mean `timed_out`?"
+                    .to_owned(),
             ),
         ] {
             let problem = error.explain(CASSETTE);
