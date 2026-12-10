@@ -581,12 +581,11 @@ mod runner {
             (None, Some(written)) => text(written).to_owned(),
             _ => panic!("a set is written as JSON or as text"),
         };
-        let limits = input
-            .get("limits")
-            .map_or(Limits::DEFAULT, |limits| Limits {
-                bytes: usize::try_from(limits["bytes"].as_u64().unwrap()).unwrap(),
-                keys: usize::try_from(limits["keys"].as_u64().unwrap()).unwrap(),
-            });
+        let limits = input.get("limits").map_or(Limits::new(), |limits| {
+            Limits::new()
+                .bytes(usize::try_from(limits["bytes"].as_u64().unwrap()).unwrap())
+                .keys(usize::try_from(limits["keys"].as_u64().unwrap()).unwrap())
+        });
         JwkSet::read_within(written.as_bytes(), limits).map_err(|error| error.kind())
     }
 

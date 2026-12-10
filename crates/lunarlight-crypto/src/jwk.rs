@@ -25,15 +25,50 @@ pub struct Limits {
 impl Limits {
     /// Room for every key a provider publishes at once, several times over:
     /// 256 KiB and 64 keys.
-    pub const DEFAULT: Self = Self {
-        bytes: 256 * 1024,
-        keys: 64,
-    };
+    pub const DEFAULT: Self = Self::new();
+
+    /// The reader's own limits: room for every key a provider publishes at
+    /// once, several times over, 256 KiB and 64 keys.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            bytes: 256 * 1024,
+            keys: 64,
+        }
+    }
+
+    /// The same limits, reading at most `bytes` bytes of JSON.
+    #[must_use]
+    pub const fn bytes(mut self, bytes: usize) -> Self {
+        self.bytes = bytes;
+        self
+    }
+
+    /// The same limits, reading a set of at most `keys` keys, those passed
+    /// over among them.
+    #[must_use]
+    pub const fn keys(mut self, keys: usize) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// The most bytes of JSON.
+    #[must_use]
+    pub const fn most_bytes(self) -> usize {
+        self.bytes
+    }
+
+    /// The most keys in the set, those passed over among them.
+    #[must_use]
+    pub const fn most_keys(self) -> usize {
+        self.keys
+    }
 }
 
+/// 256 KiB and 64 keys.
 impl Default for Limits {
     fn default() -> Self {
-        Self::DEFAULT
+        Self::new()
     }
 }
 
@@ -229,13 +264,13 @@ pub struct JwkSet {
 }
 
 impl JwkSet {
-    /// The keys of the set `json` holds, within [`Limits::DEFAULT`].
+    /// The keys of the set `json` holds, within the default [`Limits`].
     ///
     /// # Errors
     ///
     /// As [`JwkSet::read_within`].
     pub fn read(json: &[u8]) -> Result<Self, KeyError> {
-        Self::read_within(json, Limits::DEFAULT)
+        Self::read_within(json, Limits::new())
     }
 
     /// The keys of the set `json` holds, within `limits`.
@@ -245,7 +280,7 @@ impl JwkSet {
     /// Where `json` passes a limit, or is not a JSON object with a list of
     /// `keys`.
     pub fn read_within(json: &[u8], limits: Limits) -> Result<Self, KeyError> {
-        if json.len() > limits.bytes {
+        if json.len() > limits.most_bytes() {
             return Err(Reason::TooLarge.into());
         }
         let keys = match serde_json::from_slice::<Value>(json) {
@@ -255,7 +290,7 @@ impl JwkSet {
             },
             _ => return Err(Reason::Json.into()),
         };
-        if keys.len() > limits.keys {
+        if keys.len() > limits.most_keys() {
             return Err(Reason::TooLarge.into());
         }
         let mut set = Self::default();

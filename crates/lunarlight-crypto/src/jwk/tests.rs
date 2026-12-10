@@ -354,7 +354,7 @@ fn a_set_is_an_object_with_a_list_of_keys_within_its_limits() {
     let x = member(&jwk(RFC8037), "x");
     let one = format!(r#"{{"kty":"OKP","crv":"Ed25519","x":"{x}"}}"#);
     let three = format!(r#"{{"keys":[{one},{one},{one}]}}"#);
-    let limits = |bytes, keys| Limits { bytes, keys };
+    let limits = |bytes, keys| Limits::new().bytes(bytes).keys(keys);
     assert_eq!(
         JwkSet::read_within(three.as_bytes(), limits(three.len(), 3))
             .unwrap()
@@ -375,8 +375,9 @@ fn a_set_is_an_object_with_a_list_of_keys_within_its_limits() {
         )),
         Reason::TooLarge
     );
-    assert_eq!(Limits::default(), Limits::DEFAULT);
-    assert_eq!(Limits::DEFAULT, limits(256 * 1024, 64));
+    assert_eq!(Limits::default(), Limits::new());
+    assert_eq!(Limits::new().most_bytes(), 256 * 1024);
+    assert_eq!(Limits::new().most_keys(), 64);
     let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
     let nested = format!(r#"{{"keys":[{deep}]}}"#);
     assert_eq!(
