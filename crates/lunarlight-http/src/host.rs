@@ -163,13 +163,16 @@ fn unrooted(text: &str) -> &str {
 /// special-use domain names and `internal`, or nothing where it is neither.
 ///
 /// `name` is any text a host is written as: labels parted by dots, with
-/// any one dot of the root after them, compared without regard to ASCII
-/// case. A name is under a listed one where it ends in a dot and that name,
-/// so `api.example` is under `example` and `myexample` is not. The listed
-/// name is answered in lower case and without its root, the longest where
-/// two would answer. A host a URL holds may be no host name, such as one
-/// with an underscore, and is answered all the same, so that a check
-/// before a request is sent misses no host for being written oddly.
+/// any dots after them left out, compared without regard to ASCII case. A
+/// name has one dot of the root at most, but a resolver asked for
+/// `localhost..` may read it as `localhost`, so a check misses no name for
+/// the dots after it. A name is under a listed one where it ends in a dot
+/// and that name, so `api.example` is under `example` and `myexample` is
+/// not. The listed name is answered in lower case and without its root,
+/// the longest where two would answer. A host a URL holds may be no host
+/// name, such as one with an underscore, and is answered all the same, so
+/// that a check before a request is sent misses no host for being written
+/// oddly.
 #[must_use]
 pub fn special_use(name: &str) -> Option<&'static str> {
     listed(name, &SPECIAL)
@@ -192,7 +195,7 @@ pub fn customary(name: &str) -> Option<&'static str> {
 /// The longest name of the sets `sets` of [`SPECIAL_USE`] that `name` is or
 /// is under.
 fn listed(name: &str, sets: &[&str]) -> Option<&'static str> {
-    let name = unrooted(name).as_bytes();
+    let name = name.trim_end_matches('.').as_bytes();
     SPECIAL_USE
         .lines()
         .filter_map(|line| line.split_once(' '))

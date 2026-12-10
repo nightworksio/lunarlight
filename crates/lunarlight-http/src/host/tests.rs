@@ -280,7 +280,10 @@ fn a_special_use_name_is_one_of_the_registry_or_internal_or_under_one() {
         ("printer.lan", None),
         ("", None),
         (".", None),
-        ("example..", None),
+        ("..", None),
+        ("example..", Some("example")),
+        ("localhost...", Some("localhost")),
+        ("printer.local..", Some("local")),
         ("..example", Some("example")),
     ] {
         assert_eq!(special_use(name), special, "{name:?}");
