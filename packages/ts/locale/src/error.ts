@@ -1,4 +1,4 @@
-import { debugQuoted, textOf as decoded, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, longerThan, textOf as decoded } from '@nightworksio/lunarlight-bytes';
 
 /** The longest tag that is read, in bytes. The RFC sets no limit, and a tag often comes from a stranger. */
 export const MOST_BYTES = 128;
@@ -47,7 +47,7 @@ export class TagError extends Error {
 
 /** Whether `text` is longer than {@link MOST_BYTES} in UTF-8, as the Rust crate counts it. */
 export function tooLong(text: string): boolean {
-    return utf8(text).length > MOST_BYTES;
+    return longerThan(text, MOST_BYTES);
 }
 
 /**
