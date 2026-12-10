@@ -119,7 +119,7 @@ impl FromStr for Format {
     fn from_str(name: &str) -> Result<Self, NoSuchFormat> {
         Self::named(name).ok_or_else(|| NoSuchFormat {
             name: name.to_owned(),
-            meant: Self::nearest(name),
+            meant: Self::nearest(name).map(Self::name),
         })
     }
 }
@@ -135,7 +135,10 @@ impl FromStr for Format {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoSuchFormat {
     name: String,
-    meant: Option<Format>,
+    // The format it meant is a suggestion and not a reason, and the enums
+    // of the crate an error holds are the reasons its `reason()` answers;
+    // so it is held by its name, as the message writes it.
+    meant: Option<&'static str>,
 }
 
 impl NoSuchFormat {
@@ -153,8 +156,8 @@ impl NoSuchFormat {
 
     /// The format the name most likely meant, where it is near one.
     #[must_use]
-    pub const fn meant(&self) -> Option<Format> {
-        self.meant
+    pub fn meant(&self) -> Option<Format> {
+        self.meant.and_then(Format::named)
     }
 }
 
@@ -162,7 +165,7 @@ impl fmt::Display for NoSuchFormat {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "there is no format {:?}", self.name)?;
         match self.meant {
-            Some(meant) => write!(f, "; did you mean {:?}?", meant.name()),
+            Some(meant) => write!(f, "; did you mean {meant:?}?"),
             None => Ok(()),
         }
     }
