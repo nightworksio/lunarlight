@@ -96,6 +96,18 @@ test('a digest is written whole or half, and stays open for more parts', () => {
     const first = parts.digest().hex();
     expect(parts.digest().hex()).toBe(first);
     expect(parts.part('more').digest().hex()).not.toBe(first);
+    // Many parts, each digest asked for after one more, hashed as they come and not kept.
+    const many = new Parts('netstring', 'tag');
+    const part = new Uint8Array(100);
+    for (let at = 0; at < 20_000; at++) {
+        many.part(part).digest();
+    }
+    part.fill(1);
+    const again = new Parts('netstring', 'tag');
+    for (let at = 0; at < 20_000; at++) {
+        again.part(new Uint8Array(100));
+    }
+    expect(many.digest().hex()).toBe(again.digest().hex());
     expect(() => new Digest(new Uint8Array(31))).toThrow(
         new RangeError('a digest is 32 bytes, not 31'),
     );

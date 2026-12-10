@@ -2,7 +2,7 @@
 // same bytes, and the buckets and rollouts read from one, as the Rust crate's `Parts`, `bucket` and
 // `rollout` take them.
 
-import { type Bytes, hex, joined, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, hex, Sha256, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 
 /**
  * How each part, the tag first, is written before it is hashed, by the name the Rust crate gives
@@ -21,9 +21,9 @@ export const DIGEST_LENGTH = 32;
 const WORDS = 2 ** 32;
 
 /** `part` with its length before it, as `framing` writes one. */
-function framed(framing: Framing, part: Uint8Array): Bytes[] {
+function framed(framing: Framing, part: Uint8Array): Uint8Array[] {
     if (framing === 'netstring') {
-        return [utf8(`${part.length}:`), Uint8Array.from(part), utf8(',')];
+        return [utf8(`${part.length}:`), part, utf8(',')];
     }
     const length = new Uint8Array(8);
     const view = new DataView(length.buffer);
@@ -31,7 +31,7 @@ function framed(framing: Framing, part: Uint8Array): Bytes[] {
     // A length is below 2^53, so its high word is whole and its low word its remainder.
     view.setUint32(little ? 4 : 0, Math.floor(part.length / WORDS), little);
     view.setUint32(little ? 0 : 4, part.length % WORDS, little);
-    return [length, Uint8Array.from(part)];
+    return [length, part];
 }
 
 /**
@@ -40,10 +40,13 @@ function framed(framing: Framing, part: Uint8Array): Bytes[] {
  * `['ab', 'c']` and `['a', 'bc']` would be the same bytes. The tag goes first so that a digest of
  * one kind of thing is never taken for another's with the same parts, and no tag runs on into the
  * first part. A text is taken as its bytes of UTF-8. Nothing of the parts is shown.
+ *
+ * Each part is hashed as it is added, and not kept, so a digest asked for after each of many parts
+ * costs what the part does and not what all of them do.
  */
 export class Parts {
     readonly #framing: Framing;
-    readonly #written: Bytes[] = [];
+    readonly #hash = new Sha256();
 
     /**
      * A digest under `tag`, which names what is digested and the version of how, such as
@@ -67,13 +70,15 @@ export class Parts {
 
     /** Adds `part` after those before it, and answers this digest for the next. */
     part(part: string | Uint8Array): this {
-        this.#written.push(...framed(this.#framing, typeof part === 'string' ? utf8(part) : part));
+        for (const written of framed(this.#framing, typeof part === 'string' ? utf8(part) : part)) {
+            this.#hash.update(written);
+        }
         return this;
     }
 
     /** The SHA-256 of the tag and the parts as they were framed; more parts may follow it. */
     digest(): Digest {
-        return new Digest(sha256(joined(this.#written)));
+        return new Digest(this.#hash.digest());
     }
 }
 
