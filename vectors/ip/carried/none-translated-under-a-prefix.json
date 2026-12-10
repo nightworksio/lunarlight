@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "carried/none-translated-under-a-prefix",
+  "input": {
+    "address": "1::ffff:0:192.0.2.1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

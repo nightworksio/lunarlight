@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "address/refused/zone-after-dotted-double-colon",
+  "input": {
+    "text": "1.2.3.4::%eth0"
+  },
+  "expect": {
+    "error": "address"
+  }
+}

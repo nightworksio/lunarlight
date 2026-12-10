@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv6-one-zero-group-first",
+  "input": {
+    "text": "0:1:2:3:4:5:6:7"
+  },
+  "expect": {
+    "ok": {
+      "address": "0:1:2:3:4:5:6:7",
+      "version": 6
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "ip",
+  "case": "address/ipv6-letters-at-each-end",
+  "input": {
+    "text": "a:A:f:F::"
+  },
+  "expect": {
+    "ok": {
+      "address": "a:a:f:f::",
+      "version": 6
+    }
+  }
+}
