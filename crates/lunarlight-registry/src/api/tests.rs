@@ -237,3 +237,17 @@ fn a_docker_hub_account_is_exchanged_in_a_sealed_body() {
         None
     );
 }
+
+#[test]
+fn a_token_http_basic_cannot_carry_is_not_sent() {
+    let packagist = Api::public(Registry::Packagist)
+        .token(Secret::new("t\u{7f}".to_owned()))
+        .unwrap();
+    let asked = packagist.get(&format!("{PACKAGIST_API}/p2/a/b.json"), media::JSON, None);
+    assert_eq!(header(&asked, "Authorization"), None);
+    let pypi = Api::public(Registry::PyPi)
+        .account("ci", Secret::new("t\r".to_owned()))
+        .unwrap();
+    let asked = pypi.get(&format!("{PYPI_API}/six/"), media::JSON, None);
+    assert_eq!(header(&asked, "Authorization"), None);
+}
