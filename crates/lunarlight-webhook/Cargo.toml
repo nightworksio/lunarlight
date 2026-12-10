@@ -20,7 +20,7 @@ sign = []
 # The check of an ID token, or of a bearer token, against the rules a caller
 # states: `openid::Rules`. Off by default, so that a receiver of vendors'
 # deliveries, a wasm module above all, carries no check it never calls.
-id-token = []
+id-token = ["dep:lunarlight-glob"]
 
 [dependencies]
 base16ct.workspace = true
@@ -33,7 +33,7 @@ lunarlight-clock.workspace = true
 # the implementation is the caller's to choose and hand over.
 lunarlight-crypto.workspace = true
 # The claim patterns are its globs, read with `**` crossing no `/`.
-lunarlight-glob.workspace = true
+lunarlight-glob = { workspace = true, optional = true }
 lunarlight-http.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

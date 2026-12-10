@@ -17,9 +17,12 @@ What is here:
   send a token both sides know, and `ProofKind` tells the two apart.
 - `Seen`, the port `Verified::once` refuses a replay through, with
   `DynSeen` for the caller that needs it as a trait object.
-- `openid`, for the vendors that send a signed token, and for any
-  `OpenID` Connect ID token, held to the rules its caller states.
+- `openid`, for the vendors that send a signed token.
 
+- With the `id-token` feature, which is off by default, `openid::Rules`:
+  any `OpenID` Connect ID token, or a bearer token, held to the rules its
+  caller states. A receiver of vendors' deliveries never calls it, and
+  leaves it out.
 - With the `sign` feature, which is off by default, `sign`: the
   sending side, a delivery signed under a scheme as its vendor signs
   one, which `verify` accepts with the same key.

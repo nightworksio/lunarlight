@@ -1,6 +1,7 @@
 //! Deliveries that carry a signed token instead of a signature: Google
-//! Pub/Sub push with [`verify`], and any `OpenID` Connect ID token, held to
-//! the [`Rules`] a caller states, with [`Rules::check`].
+//! Pub/Sub push with [`verify`], and, with the `id-token` feature, any
+//! `OpenID` Connect ID token, held to the [`Rules`] a caller states, with
+//! [`Rules::check`].
 //!
 //! The issuer's keys are the caller's to fetch and keep. They change every
 //! few weeks, so [`Refused::UnknownKey`] is the sign to fetch them again, and
@@ -41,13 +42,16 @@ use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_http::Headers;
 use serde_json::Value;
 
+#[cfg(feature = "id-token")]
 pub use id_token::{ALGORITHMS, IdToken, Rules, Screened};
 
 use crate::delivery::one;
 use crate::refused::{Refused, Timing};
 use crate::verified::{ProofKind, Verified};
 
+#[cfg(feature = "id-token")]
 mod id_token;
+#[cfg(feature = "id-token")]
 mod pattern;
 
 /// The fewest bits of an RSA key a token is checked with: a modulus of 256
