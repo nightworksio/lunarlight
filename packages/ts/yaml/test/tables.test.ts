@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
-import { Limits, VALUES } from '../src/index.ts';
+import { BYTES, DEPTH, Limits, VALUES } from '../src/index.ts';
 
 test('the default limits are the Rust crate’s', () => {
     const limits = new Limits();
@@ -11,5 +11,6 @@ test('the default limits are the Rust crate’s', () => {
         bytes: limits.mostBytes(),
         depth: limits.mostDepth(),
     });
+    expect(tables('yaml')['LIMITS']).toEqual({ bytes: BYTES, depth: DEPTH });
     expect(tables('yaml')['VALUES']).toBe(VALUES);
 });

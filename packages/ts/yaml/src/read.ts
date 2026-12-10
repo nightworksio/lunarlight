@@ -1,6 +1,6 @@
 // A text read as YAML, within the caller's bounds, as the Rust crate `lunarlight-yaml` reads it.
 
-import { counts, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, Limits as BytesLimits, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { Document, type Held, type Member, type Stored } from './document.ts';
 import { type Reason, YamlError } from './error.ts';
@@ -39,33 +39,10 @@ export const VALUES = 100_000;
  * some tens of kilobytes, and nothing written by a person nests 64 deep. `new Limits()` gives
  * those, and each method that sets a bound answers new limits.
  */
-export class Limits {
-    readonly #bytes: number;
-    readonly #depth: number;
-
+export class Limits extends BytesLimits {
     /** At most `bytes` bytes, at most `depth` deep: a `RangeError` where either is no count. */
     constructor(bytes: number = BYTES, depth: number = DEPTH) {
-        [this.#bytes, this.#depth] = counts(bytes, depth);
-    }
-
-    /** The same limits, reading at most `bytes` bytes: a `RangeError` where it is no count. */
-    bytes(bytes: number): Limits {
-        return new Limits(bytes, this.#depth);
-    }
-
-    /** The same limits, reading at most `depth` deep: a `RangeError` where it is no count. */
-    depth(depth: number): Limits {
-        return new Limits(this.#bytes, depth);
-    }
-
-    /** The most bytes read. */
-    mostBytes(): number {
-        return this.#bytes;
-    }
-
-    /** The deepest read. */
-    mostDepth(): number {
-        return this.#depth;
+        super(bytes, depth);
     }
 }
 
