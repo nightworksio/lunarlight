@@ -2,7 +2,9 @@
 // is what the Rust crate counts: Unicode's, which has U+0085 and not the byte order mark that
 // JavaScript's `trim` takes off as well.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { CsvError, Limits, Reading } from '@nightworksio/lunarlight-csv';
+
+import { notText } from './refused.ts';
 
 /** The white space of Unicode, as a class of a regular expression. */
 const SPACE = String.raw`\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000`;
@@ -12,12 +14,6 @@ const RUNS = new RegExp(`[${SPACE}]+`);
 
 /** The byte order mark some exports open with. It is not part of the first field. */
 const BOM = '\ufeff';
-
-/**
- * What the bytes `0x80` to `0x9F` are in Windows-1252, where Latin-1 has control characters. The
- * five that Windows-1252 leaves undefined keep the control character, as browsers read them.
- */
-const WINDOWS_1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f' + '\u0090‘’“”•–—˜™š›œ\u009džŸ';
 
 export const trimStart = (text: string): string => text.replace(LEADING, '');
 export const trimEnd = (text: string): string => trimmedEnd(text, ONE_SPACE);
@@ -47,23 +43,22 @@ export function withoutBom(text: string): string {
 }
 
 /**
- * The text of a line-based export. A file that is valid UTF-8 is UTF-8. One that is not was written
- * by a bank still on Windows-1252, and is read as that: every byte has a character there, so the
- * name of a counterparty stays a name, and every language decodes it to the same text.
+ * The text of a line-based export, as the csv package reads a file. A file that opens with a byte
+ * order mark of UTF-16 is UTF-16, as a spreadsheet saves "Unicode text". One that is valid UTF-8 is
+ * UTF-8, without its byte order mark. One that is neither was written by a bank still on
+ * Windows-1252, and is read as that: every byte has a character there, so the name of a
+ * counterparty stays a name, and every language decodes it to the same text. No bound is set here:
+ * every reader admits its file to its limits first.
+ *
+ * @throws {StatementError} `not_text` for UTF-16 with half of a surrogate pair or of a code unit in
+ *     it
  */
 export function decode(bytes: Uint8Array): string {
-    const text = textOf(bytes);
-    if (text !== undefined) {
-        return withoutBom(text);
+    try {
+        return new Reading(new Limits(Number.MAX_SAFE_INTEGER)).windows1252().decode(bytes);
+    } catch (error) {
+        throw error instanceof CsvError ? notText() : error;
     }
-    let decoded = '';
-    for (const byte of bytes) {
-        decoded +=
-            byte >= 0x80 && byte < 0xa0
-                ? WINDOWS_1252.charAt(byte - 0x80)
-                : String.fromCodePoint(byte);
-    }
-    return decoded;
 }
 
 /**

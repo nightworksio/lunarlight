@@ -62,13 +62,32 @@ function rowsOf(head: string): readonly Row[] | undefined {
 }
 
 /**
+ * The text of the head of `bytes`, or nothing where it is no text. A cut through UTF-16 may part a
+ * surrogate pair, whose first half is then alone at the end: the head without that unit is read
+ * instead.
+ */
+function headOf(bytes: Uint8Array, cut: boolean): string | undefined {
+    for (const length of cut ? [HEAD, HEAD - 2] : [HEAD]) {
+        try {
+            return decode(bytes.subarray(0, length));
+        } catch {
+            // No text at this length: the next, if there is one.
+        }
+    }
+    return undefined;
+}
+
+/**
  * The format `bytes` are in, by how they start, or `null` when it is none this package reads. Only
  * the first eight kilobytes are looked at and no entry is parsed, so the answer is a promise of
  * nothing: the reader still decides whether the file can be read.
  */
 export function detect(bytes: Uint8Array): Format | null {
     const cut = bytes.length > HEAD;
-    const decoded = decode(bytes.subarray(0, HEAD));
+    const decoded = headOf(bytes, cut);
+    if (decoded === undefined) {
+        return null;
+    }
     // What was cut off mid-line is not a line to judge by.
     const end = decoded.lastIndexOf('\n');
     const head = trimStart(cut && end >= 0 ? decoded.slice(0, end) : decoded);
