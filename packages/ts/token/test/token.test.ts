@@ -120,11 +120,33 @@ test('a leeway is whole seconds from none to 400 days', async () => {
     );
 });
 
-test('a token lasts whole seconds, and a clock that reads no time mints nothing', async () => {
+test('a token lasts whole seconds and names a whole subject, and a clock that reads no time mints nothing', async () => {
     const signing = Signing.hmac('k1', key());
-    expect(await kind(signing.mint(clock(), { purpose: 'invite', lasts: 1.5 }, zeros))).toBe(
-        'bad_lasts',
+    const fraction = await signing.mint(clock(), { purpose: 'invite', lasts: 1.999 }, zeros);
+    expect(fraction.expires.getTime() - fraction.issued.getTime()).toBe(1000);
+    for (const lasts of [0.999, -1, Number.NaN, Number.POSITIVE_INFINITY, 400 * 86_400 + 1]) {
+        expect(
+            await kind(signing.mint(clock(), { purpose: 'invite', lasts }, zeros)),
+            String(lasts),
+        ).toBe('bad_lasts');
+    }
+    expect(
+        await kind(
+            signing.mint(clock(), { purpose: 'invite', lasts: 60, subject: 'a\ud800' }, zeros),
+        ),
+    ).toBe('bad_subject');
+    const whole = await signing.mint(
+        clock(),
+        { purpose: 'invite', lasts: 60, subject: '\u{1f600}' },
+        zeros,
     );
+    expect(
+        (
+            await Keys.none()
+                .hmac('k1', key())
+                .read(clock(), whole.token.expose(), { purpose: 'invite' })
+        ).subject,
+    ).toBe('\u{1f600}');
     expect(
         await kind(
             signing.mint(

@@ -3,7 +3,7 @@
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, PrivateKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
 import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import {
     FEWEST_KEY_BYTES,
@@ -21,7 +21,10 @@ import { Token, drawn } from './token.ts';
 export interface Mint {
     /** What the token is for, such as `invite`: a token for one purpose never opens another. */
     readonly purpose: string;
-    /** How many seconds it lasts from the second it is issued, from 1 to `MOST_LIFE`. */
+    /**
+     * How many seconds it lasts from the second it is issued, from 1 to `MOST_LIFE`: its whole
+     * seconds, as the Rust crate counts a `Duration`'s, so 1.5 lasts one second and 0.5 none.
+     */
     readonly lasts: number;
     /**
      * What it is about, in the caller's own words, such as the id of the project an invite is to:
@@ -119,14 +122,22 @@ export class Signing {
      * bytes to give, and `crypto` where the key could not sign.
      */
     async mint(clock: Clock, mint: Mint, random?: Random): Promise<Minted> {
-        const { purpose, lasts, subject } = mint;
+        const { purpose, subject } = mint;
+        const lasts = Math.floor(mint.lasts);
         if (!name(purpose)) {
             throw new TokenError('bad_purpose');
         }
-        if (!Number.isSafeInteger(lasts) || lasts < 1 || lasts > MOST_LIFE) {
+        if (!(lasts >= 1 && lasts <= MOST_LIFE)) {
             throw new TokenError('bad_lasts');
         }
-        if (subject !== undefined && (subject === '' || longerThan(subject, MOST_SUBJECT_BYTES))) {
+        // A subject is text as Rust holds it: half a character, which its UTF-8 would write as
+        // U+FFFD, is refused, as the PHP package refuses bytes that are no UTF-8.
+        if (
+            subject !== undefined &&
+            (subject === '' ||
+                longerThan(subject, MOST_SUBJECT_BYTES) ||
+                wellFormed(subject) !== subject)
+        ) {
             throw new TokenError('bad_subject');
         }
         const issued = secondOf(clock.now());
