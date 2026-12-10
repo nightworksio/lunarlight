@@ -1,7 +1,7 @@
 // Files on a branch: one read with what a write names to replace it, and a change of one file or
 // several written as one commit, each file compared with what it expects.
 
-import { base64, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, fromBase64, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Node } from '@nightworksio/lunarlight-json';
 import {
     type Flow,
@@ -230,7 +230,7 @@ export function checkedPath(path: string): string {
     const named = path
         .split('/')
         .every((name) => !['', '.', '..'].includes(name) && !name.includes('\0'));
-    if (utf8(path).length > MOST_FILE_PATH || !named) {
+    if (longerThan(path, MOST_FILE_PATH) || !named) {
         throw new ForgeError('bad_path');
     }
     return path;

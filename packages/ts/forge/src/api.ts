@@ -1,6 +1,6 @@
 // A forge's API, the repositories below it, and what is asked of them.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-bytes';
 import { Base, type HttpRequest, type Plain, percentForm } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -192,7 +192,7 @@ export class Api {
             ? names.length >= 2 && names.length <= MOST_GITLAB_NAMES
             : names.length === 2;
         const named = names.every((name) => !['', '.', '..'].includes(name));
-        if (utf8(path).length > MOST_PATH || !counted || !named) {
+        if (longerThan(path, MOST_PATH) || !counted || !named) {
             throw new ForgeError('bad_repository');
         }
         const url = gitlab
@@ -731,7 +731,7 @@ export class Repository {
             }
             paths.add(path);
             const named = revision?.asStr();
-            if (named !== undefined && (named === '' || utf8(named).length > MOST_NAME)) {
+            if (named !== undefined && (named === '' || longerThan(named, MOST_NAME))) {
                 throw new ForgeError('bad_name');
             }
         }

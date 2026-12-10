@@ -1,7 +1,7 @@
 // The names a request is asked with: a tag, a branch or a commit as a segment of a path or a value
 // of a query, a number, and a kept comment's marker, each refused where no forge would read it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { percentEncode, percentForm } from '@nightworksio/lunarlight-http';
 
 import { ForgeError } from './error.ts';
@@ -61,7 +61,7 @@ export function escaped(name: string): string {
  * @throws {ForgeError} `bad_name` where it is empty, `.` or `..`, or longer than {@link MOST_NAME}
  */
 export function segment(name: string): string {
-    if (['', '.', '..'].includes(name) || utf8(name).length > MOST_NAME) {
+    if (['', '.', '..'].includes(name) || longerThan(name, MOST_NAME)) {
         throw new ForgeError('bad_name');
     }
     return escaped(name);
@@ -74,7 +74,7 @@ export function segment(name: string): string {
  * @throws {ForgeError} `bad_name` where it is empty or longer than {@link MOST_NAME}
  */
 export function queried(name: string): string {
-    if (name === '' || utf8(name).length > MOST_NAME) {
+    if (name === '' || longerThan(name, MOST_NAME)) {
         throw new ForgeError('bad_name');
     }
     return percentForm(name);
