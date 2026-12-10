@@ -20,8 +20,8 @@ const QUOTED = /["\r\n,;\t|]/;
 /**
  * Writes rows of cells as CSV that a spreadsheet opens as text. Each cell is guarded where a
  * spreadsheet would run it as a formula, and quoted where it holds a quote, a line end or any
- * delimiter a reader may cut at, its quotes doubled, so that it reads back whole whichever
- * delimiter the reader finds. A row ends with `\r\n`.
+ * delimiter a reader may cut at, or starts with a byte order mark, its quotes doubled, so that it
+ * reads back whole whichever delimiter the reader finds. A row ends with `\r\n`.
  */
 export class Writer {
     readonly #delimiter: Delimiter;
@@ -36,10 +36,15 @@ export class Writer {
         return new Writer(delimiter);
     }
 
-    /** `text` as one cell: guarded, and quoted where it must be. */
+    /**
+     * `text` as one cell: guarded, and quoted where it must be. A cell that starts with a byte order
+     * mark is quoted too: as the first cell of a file it would be read as the file's own mark and
+     * left out, and in quotes it is a character of its cell.
+     */
     cell(text: string): string {
         const safe = guarded(text);
-        return QUOTED.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+        const quoted = safe.startsWith(MARK) || QUOTED.test(safe);
+        return quoted ? `"${safe.replaceAll('"', '""')}"` : safe;
     }
 
     /**

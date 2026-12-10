@@ -291,6 +291,19 @@ test('a writer guards and quotes each cell', () => {
     expect(writer.row(new Set(['a', 'b']))).toBe('a,b\r\n');
 });
 
+test("a cell that starts with a mark is quoted, so no reader takes it for the file's", () => {
+    const writer = new Writer();
+    expect(writer.cell('\ufeffa')).toBe('"\ufeffa"');
+    expect(writer.cell('a\ufeff')).toBe('a\ufeff');
+    // The bytes a fuzzer found: UTF-16 whose first character after its mark is a second mark.
+    const bytes = Uint8Array.of(0xfe, 0xff, 0xfe, 0xff, 0xd1, 0xd5, 0xef, 0xbb, 0xbf, 0xbb);
+    const first = new Reading().delimiter('\t').read(bytes).rows()[0]?.cells() ?? [];
+    expect(first).toEqual(['\ufeff\ud1d5\uefbb\ubfbb']);
+    const again = new Reading().delimiter(',').text(writer.row(first));
+    expect(again.marked()).toBe(false);
+    expect(again.rows()[0]?.cells()).toEqual(first);
+});
+
 test('every cell reads back as it was written', () => {
     const pieces = ['', "'", '=', ' ', '\t', '\r', '\n', 'a', '-', '＠', 'x'];
     for (const first of pieces) {
