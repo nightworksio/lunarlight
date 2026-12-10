@@ -21,8 +21,17 @@ import { fromUuid, uuid } from './encoding.ts';
 import { WebAuthnError } from './error.ts';
 import { FORMATS, type Format } from './settings.ts';
 
-/** What the authenticator's attestation vouched for: nothing (`none`), or that it holds the key (`self`). */
-export type Attestation = 'none' | 'self';
+/**
+ * What the authenticator's attestation vouched for: nothing (`none`); that it holds the key, which
+ * it signed with (`self`); that it is of a model one of the relying party's roots vouches for
+ * (`certified`); or that a certificate was made for its key, by a chain that reaches none of the
+ * roots, which the relying party allowed (`uncertified`). With the format beside it, it is the
+ * attestation type Web Authentication names.
+ */
+export type Attestation = 'none' | 'self' | 'certified' | 'uncertified';
+
+/** Every attestation a record names. */
+const ATTESTATIONS: readonly Attestation[] = ['none', 'self', 'certified', 'uncertified'];
 
 /** A transport's name: lower-case letters, digits and hyphens. */
 const TRANSPORT = new RegExp(`^[a-z0-9-]{1,${MOST_TRANSPORT_CHARS}}$`, 'u');
@@ -195,7 +204,7 @@ function read(json: Uint8Array): CredentialRecord | undefined {
     const transports = kept(members['transports']);
     const aaguid = typeof members['aaguid'] === 'string' ? fromUuid(members['aaguid']) : undefined;
     const format = FORMATS.find((name) => name === members['format']);
-    const attestation = (['none', 'self'] as const).find((name) => name === members['attestation']);
+    const attestation = ATTESTATIONS.find((name) => name === members['attestation']);
     if (
         id === undefined ||
         id.length === 0 ||

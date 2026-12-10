@@ -1,17 +1,34 @@
-// The attestation object, and the formats its statement is checked in.
+// The attestation object, and the formats its statement is checked in, as the Rust crate checks
+// them: a statement is read whole, as its format writes it, and each format makes its own checks
+// in one order across the formats, the chain last, to the relying party's roots for the format.
 
-import { Document, type Entries } from '@nightworksio/lunarlight-cbor';
+import { sha256 } from '@nightworksio/lunarlight-bytes';
+import { Document, type Entries, type Item } from '@nightworksio/lunarlight-cbor';
 import {
+    type Algorithm,
     type CoseKey,
     CryptoError,
+    type PublicKey,
     type Verify,
     curveOf,
+    der,
+    fits,
+    fromCose,
     signatureFromDer,
+    x509,
 } from '@nightworksio/lunarlight-crypto';
 
+import { checkedAndroid } from './android.ts';
+import { checkedApple } from './apple.ts';
 import { WebAuthnError, refuse } from './error.ts';
+import { checkedPacked } from './packed.ts';
 import type { Attestation } from './record.ts';
-import type { Format } from './settings.ts';
+import type { Format, Keystore, Unrooted } from './settings.ts';
+import { checkedTpm } from './tpm.ts';
+import { checkedU2f } from './u2f.ts';
+
+/** The extension a certificate names its authenticator's model in (`id-fido-gen-ce-aaguid`). */
+const AAGUID = '1.3.6.1.4.1.45724.1.1.4';
 
 /** The attestation object, read: its format's name, its statement as written, and the authenticator data. */
 export interface AttestationObject {
@@ -25,7 +42,7 @@ export interface AttestationObject {
  * `authData`, bytes, each once and nothing else, read within the cbor package's own limits, and
  * nothing after it.
  */
-export function readAttestationObject(bytes: Uint8Array): AttestationObject {
+export function readAttestationObject(bytes: Uint8Array<ArrayBuffer>): AttestationObject {
     let entries: Entries | undefined;
     try {
         entries = Document.read(bytes).root().map();
@@ -56,84 +73,264 @@ export function readAttestationObject(bytes: Uint8Array): AttestationObject {
     return { format, statement, authData };
 }
 
-/** What a statement's signature is over, and with which key. */
+/** What a statement is checked against: the ceremony's data, and the passkey the authenticator data attests. */
 export interface Signed {
-    /** The authenticator data and the SHA-256 of the client data, one after the other. */
-    readonly message: Uint8Array<ArrayBuffer>;
+    /** The authenticator data, as it is written. */
+    readonly authData: Uint8Array<ArrayBuffer>;
+    /** The SHA-256 of the client data. */
+    readonly clientHash: Uint8Array<ArrayBuffer>;
+    /** The SHA-256 of the relying party's id the authenticator data names. */
+    readonly rpIdHash: Uint8Array<ArrayBuffer>;
+    /** The passkey's id. */
+    readonly id: Uint8Array<ArrayBuffer>;
+    /** The AAGUID of the authenticator's model. */
+    readonly aaguid: Uint8Array<ArrayBuffer>;
     /** The passkey's key. */
     readonly key: CoseKey;
     /** The COSE number the passkey's key names its algorithm by. */
     readonly algorithm: number;
 }
 
-/** Checks the statement of `format`, written as `statement`, over `signed`, and says what it vouched for. */
-export async function checked(
-    verify: Verify,
-    format: Format,
-    statement: Uint8Array,
-    signed: Signed,
-): Promise<Attestation> {
-    const members = Document.read(statement).root().map();
-    if (members === undefined) {
-        return refuse('attestation_statement');
-    }
-    if (format === 'none') {
-        return members.size === 0 ? 'none' : refuse('attestation_statement');
-    }
-    let algorithm: bigint | undefined;
-    let signature: Uint8Array<ArrayBuffer> | undefined;
-    let chain = false;
-    for (const [name, value] of members.pairs()) {
-        switch (name.text()) {
-            case 'alg':
-                algorithm = value.integer()?.toBigInt();
-                break;
-            case 'sig':
-                signature = value.bytes();
-                break;
-            case 'x5c':
-                chain = true;
-                break;
-            default:
-                return refuse('attestation_statement');
-        }
-    }
-    if (algorithm === undefined || signature === undefined) {
-        return refuse('attestation_statement');
-    }
-    // A statement with a certificate is checked by its chain, to roots the relying party gives, and
-    // none is given here.
-    if (chain) {
-        return refuse('no_root');
-    }
-    // Self-attestation: the passkey signed the statement itself, under its own algorithm.
-    if (algorithm !== BigInt(signed.algorithm)) {
-        return refuse('attestation_algorithm');
-    }
-    return (await holds(verify, signed.key, signed.message, signature))
-        ? 'self'
-        : refuse('attestation_signature');
+/** What every format but `fido-u2f` signs or names: the authenticator data, then the client data's hash. */
+export function message(signed: Signed): Uint8Array<ArrayBuffer> {
+    const joined = new Uint8Array(signed.authData.length + signed.clientHash.length);
+    joined.set(signed.authData);
+    joined.set(signed.clientHash, signed.authData.length);
+    return joined;
 }
 
 /**
- * Whether `signature` is `key`'s of `message`, under the algorithm the key is for. Web
- * Authentication writes an ECDSA signature as DER, and the ports take `r` and `s` at the length of
- * the curve, so it is converted here; one that is not DER does not hold. A verifier that will not
- * check it throws `unverifiable`.
+ * What a chain is checked to, and what is taken of an attestation: the roots the relying party
+ * gives for the format, whether a chain that reaches none is taken, where an Android key may be
+ * kept, and the moment of the ceremony.
+ */
+export interface Trust {
+    readonly roots: readonly x509.Certificate[];
+    readonly unrooted: Unrooted;
+    readonly keystore: Keystore;
+    readonly now: Date;
+}
+
+/** The certificates' bytes an `x5c` holds: the attestation's own, then those of the authorities above it. */
+export interface X5c {
+    readonly own: Uint8Array<ArrayBuffer>;
+    readonly above: readonly Uint8Array<ArrayBuffer>[];
+}
+
+/** A statement's members, each read where it is written and is of its type. */
+export interface Statement {
+    alg?: bigint;
+    sig?: Uint8Array<ArrayBuffer>;
+    x5c?: X5c;
+    ver?: string;
+    certInfo?: Uint8Array<ArrayBuffer>;
+    pubArea?: Uint8Array<ArrayBuffer>;
+}
+
+/**
+ * The members of `item`, a map, where each is one of `names` and of its type: `alg` an integer,
+ * `ver` a text, `x5c` 1 to `MOST_CHAIN` certificates' bytes, and the rest bytes.
+ */
+export function readStatement(item: Item, names: readonly string[]): Statement {
+    const members = item.map() ?? refuse('attestation_statement');
+    const statement: Statement = {};
+    for (const [name, value] of members.pairs()) {
+        const named = name.text();
+        if (named === undefined || !names.includes(named)) {
+            return refuse('attestation_statement');
+        }
+        switch (named) {
+            case 'alg':
+                statement.alg = value.integer()?.toBigInt() ?? refuse('attestation_statement');
+                break;
+            case 'sig':
+                statement.sig = value.bytes() ?? refuse('attestation_statement');
+                break;
+            case 'x5c':
+                statement.x5c = chain(value) ?? refuse('attestation_statement');
+                break;
+            case 'ver':
+                statement.ver = value.text() ?? refuse('attestation_statement');
+                break;
+            case 'certInfo':
+                statement.certInfo = value.bytes() ?? refuse('attestation_statement');
+                break;
+            default:
+                statement.pubArea = value.bytes() ?? refuse('attestation_statement');
+        }
+    }
+    return statement;
+}
+
+/** The `x5c` `item` is: a list of 1 to `MOST_CHAIN` certificates' bytes. */
+export function chain(item: Item): X5c | undefined {
+    const items = item.array();
+    if (items === undefined || items.length > x509.MOST_CHAIN) {
+        return undefined;
+    }
+    const written = items.map((certificate) => certificate.bytes());
+    const [own, ...above] = written;
+    if (own === undefined || above.some((certificate) => certificate === undefined)) {
+        return undefined;
+    }
+    return { own, above: above as Uint8Array<ArrayBuffer>[] };
+}
+
+/** Checks the statement of `format`, written as `statement`, over `signed`, its chain to what `trust` gives, and says what it vouched for. */
+export async function checked(
+    verify: Verify,
+    format: Format,
+    statement: Uint8Array<ArrayBuffer>,
+    signed: Signed,
+    trust: Trust,
+): Promise<Attestation> {
+    let root: Item;
+    try {
+        root = Document.read(statement).root();
+    } catch {
+        return refuse('attestation_statement');
+    }
+    switch (format) {
+        case 'none':
+            readStatement(root, []);
+            return 'none';
+        case 'packed':
+            return checkedPacked(verify, readStatement(root, ['alg', 'sig', 'x5c']), signed, trust);
+        case 'tpm':
+            return checkedTpm(
+                verify,
+                readStatement(root, ['ver', 'alg', 'x5c', 'sig', 'certInfo', 'pubArea']),
+                signed,
+                trust,
+            );
+        case 'android-key':
+            return checkedAndroid(
+                verify,
+                readStatement(root, ['alg', 'sig', 'x5c']),
+                signed,
+                trust,
+            );
+        case 'fido-u2f':
+            return checkedU2f(verify, readStatement(root, ['sig', 'x5c']), signed, trust);
+        default:
+            return checkedApple(verify, readStatement(root, ['x5c']), signed, trust);
+    }
+}
+
+/** The certificates of an `x5c`, read: the attestation's own, and the whole chain, that one first. */
+export function certificates(x5c: X5c): [x509.Certificate, x509.Certificate[]] {
+    const read = (bytes: Uint8Array<ArrayBuffer>): x509.Certificate => {
+        try {
+            return x509.Certificate.read(bytes);
+        } catch (error) {
+            // A certificate that is not read throws only why.
+            throw new WebAuthnError('certificate', error as x509.X509Error);
+        }
+    };
+    const own = read(x5c.own);
+    return [own, [own, ...x5c.above.map(read)]];
+}
+
+/** Whether the AAGUID `own` names, where it names one, is `aaguid`: an `OCTET STRING` of 16 bytes inside the extension's own. */
+export function sameModel(own: x509.Certificate, aaguid: Uint8Array<ArrayBuffer>): void {
+    const extension = own.extension(AAGUID);
+    if (extension === undefined) {
+        return;
+    }
+    const named = der.whole(extension.value(), der.OCTET_STRING);
+    if (named?.length !== aaguid.length || !named.every((byte, at) => byte === aaguid[at])) {
+        refuse('aaguid');
+    }
+}
+
+/** Whether an AAGUID extension `own` carries is one a reader that does not understand it may pass over. */
+export function aaguidNotCritical(own: x509.Certificate): boolean {
+    return own.extension(AAGUID)?.critical() !== true;
+}
+
+/**
+ * The algorithm the COSE number `alg` names, where it signs with a key of `key`'s kind: RSA over
+ * SHA-1 only where `sha1` says a TPM's attestation may be signed with it.
+ */
+export function signingAlgorithm(alg: bigint, key: PublicKey, sha1: boolean): Algorithm {
+    const number =
+        alg >= BigInt(Number.MIN_SAFE_INTEGER) && alg <= BigInt(Number.MAX_SAFE_INTEGER)
+            ? Number(alg)
+            : undefined;
+    const algorithm = number === undefined ? undefined : fromCose(number);
+    if (
+        algorithm === undefined ||
+        !fits(algorithm, key.kind()) ||
+        (!sha1 && algorithm === 'RsaPkcs1Sha1')
+    ) {
+        return refuse('attestation_algorithm');
+    }
+    return algorithm;
+}
+
+/** Checks the attestation's signature `signature` of `bytes` by `key` under `algorithm`. */
+export async function signedBy(
+    verify: Verify,
+    algorithm: Algorithm,
+    key: PublicKey,
+    bytes: Uint8Array<ArrayBuffer>,
+    signature: Uint8Array<ArrayBuffer>,
+): Promise<void> {
+    if (!(await holds(verify, algorithm, key, bytes, signature))) {
+        refuse('attestation_signature');
+    }
+}
+
+/**
+ * What `certificates` vouches for, checked to `trust`'s roots, with the dates of the attestation's
+ * own certificate set aside where `dated` is false: `certified` where it reaches one of them, and
+ * `uncertified` where it reaches none and the relying party allows that.
+ */
+export async function rooted(
+    verify: Verify,
+    trust: Trust,
+    certificates: readonly x509.Certificate[],
+    dated: boolean,
+): Promise<Attestation> {
+    const check = new x509.Check(trust.roots, trust.now);
+    try {
+        await (dated ? check : check.ignoringTheKeysDates()).verify(verify, certificates);
+        return 'certified';
+    } catch (error) {
+        // A check throws only the rule the chain broke.
+        const broken = error as x509.ChainError;
+        if (broken.kind !== 'no_root') {
+            throw new WebAuthnError('chain', broken);
+        }
+        return trust.unrooted === 'allowed' ? 'uncertified' : refuse('no_root');
+    }
+}
+
+/** The SHA-256 of `bytes`. */
+export function hashed(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
+    return sha256(bytes) as Uint8Array<ArrayBuffer>;
+}
+
+/**
+ * Whether `signature` is `key`'s of `bytes`, under `algorithm`. Web Authentication writes an ECDSA
+ * signature as DER, and the ports take `r` and `s` at the length of the curve, so it is converted
+ * here; one that is not DER does not hold. A verifier that will not check it throws
+ * `unverifiable`.
  */
 export async function holds(
     verify: Verify,
-    key: CoseKey,
-    message: Uint8Array<ArrayBuffer>,
+    algorithm: Algorithm,
+    key: PublicKey,
+    bytes: Uint8Array<ArrayBuffer>,
     signature: Uint8Array<ArrayBuffer>,
 ): Promise<boolean> {
-    const curve = curveOf(key.key().kind());
+    const curve = curveOf(key.kind());
     const fixed = curve === undefined ? signature : signatureFromDer(curve, signature);
     if (fixed === undefined) {
         return false;
     }
     try {
-        return await verify(key.algorithm(), key.key(), message, fixed);
+        return await verify(algorithm, key, bytes, fixed);
     } catch (error) {
         if (error instanceof CryptoError) {
             throw new WebAuthnError('unverifiable', error);

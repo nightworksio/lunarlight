@@ -1,8 +1,8 @@
 // What a relying party is configured with, read and checked when it is built, as the Rust crate's
 // `RelyingParty` is.
 
-import { jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
-import { type Algorithm, fromCose, keyOf } from '@nightworksio/lunarlight-crypto';
+import { fromBase64, jsonObject, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Algorithm, fromCose, keyOf, x509 } from '@nightworksio/lunarlight-crypto';
 
 import {
     ALGORITHMS,
@@ -31,14 +31,45 @@ export type Counter = 'increasing' | 'unchecked';
 /** Whether a passkey that can be backed up, as a synced one is, is taken. */
 export type Backup = 'allowed' | 'refused';
 
-/** An attestation format: `none`, or `packed`, whose self-attestation the passkey signs itself. */
-export type Format = 'none' | 'packed';
+/**
+ * An attestation format. Each but `none` vouches for the passkey by a chain of certificates to a
+ * root the relying party gives for that format, and `packed` may also be signed by the passkey
+ * itself. `android-safetynet` is not read: it is no longer issued.
+ */
+export type Format = 'none' | 'packed' | 'tpm' | 'android-key' | 'fido-u2f' | 'apple';
+
+/**
+ * Whether an attestation whose chain reaches none of the relying party's roots is refused, or
+ * taken and recorded as uncertified.
+ */
+export type Unrooted = 'refused' | 'allowed';
+
+/**
+ * Where an Android key may be kept for its attestation to be taken: in the phone's secure hardware
+ * alone, or in software too.
+ */
+export type Keystore = 'hardware' | 'software';
+
+/** The roots of each format a chain of that format is checked to. */
+export type Roots = Readonly<Partial<Record<Format, readonly x509.Certificate[]>>>;
 
 /** The three words of a requirement, in the order the options write them. */
 const LEVELS: readonly string[] = ['required', 'preferred', 'discouraged'];
 
-/** Every format read here. */
-export const FORMATS: readonly Format[] = ['none', 'packed'];
+/** Every format read here, in the order the Rust crate names them. */
+export const FORMATS: readonly Format[] = [
+    'none',
+    'packed',
+    'tpm',
+    'android-key',
+    'fido-u2f',
+    'apple',
+];
+
+/** Whether `format` vouches by a chain alone, which a root must be given for. */
+export function chained(format: Format): boolean {
+    return format !== 'none' && format !== 'packed';
+}
 
 /** What a relying party is configured with, each setting but the first three optional. */
 export interface Configuration {
@@ -55,6 +86,10 @@ export interface Configuration {
     /** The COSE numbers of the algorithms it takes, preferred first. */
     readonly algorithms?: readonly number[];
     readonly formats?: readonly Format[];
+    /** The roots each format's chain is checked to, none by default. */
+    readonly roots?: Roots;
+    readonly unrooted?: Unrooted;
+    readonly keystore?: Keystore;
     readonly counter?: Counter;
     readonly backup?: Backup;
     /** The seconds a challenge stands for. */
@@ -74,6 +109,9 @@ const MEMBERS = [
     'discoverable',
     'algorithms',
     'formats',
+    'roots',
+    'unrooted',
+    'keystore',
     'counter',
     'backup',
     'lifetime',
@@ -82,7 +120,7 @@ const MEMBERS = [
 /**
  * The settings `configuration` gives, with the defaults for each it leaves out, where they hold.
  * It throws a `WebAuthnError` of the first that does not: `rp_id`, `user` (the name),
- * `origins`, `top_origins`, `algorithms`, `formats`, `lifetime`.
+ * `origins`, `top_origins`, `algorithms`, `formats`, `roots`, `lifetime`.
  */
 export function built(configuration: Configuration): Settings {
     const settings: Settings = {
@@ -93,7 +131,10 @@ export function built(configuration: Configuration): Settings {
         userVerification: configuration.userVerification ?? 'required',
         discoverable: configuration.discoverable ?? 'preferred',
         algorithms: configuration.algorithms ?? ALGORITHMS,
-        formats: configuration.formats ?? FORMATS,
+        formats: configuration.formats ?? DEFAULT_FORMATS,
+        roots: configuration.roots ?? {},
+        unrooted: configuration.unrooted ?? 'refused',
+        keystore: configuration.keystore ?? 'hardware',
         counter: configuration.counter ?? 'increasing',
         backup: configuration.backup ?? 'allowed',
         lifetime: configuration.lifetime ?? LIFETIME,
@@ -119,18 +160,64 @@ export function built(configuration: Configuration): Settings {
     if (settings.formats.length === 0 || !listedOnce(settings.formats, () => true)) {
         refuse('formats');
     }
+    // A root given where no chain is read, or for a format that is not taken, is a mistake the
+    // caller would not see otherwise; and a format that vouches by a chain alone, with no root to
+    // check it to, takes nothing unless the caller takes what reaches none.
+    const misplaced = FORMATS.some((format) => {
+        const roots = settings.roots[format] ?? [];
+        return (
+            roots.length > 0 &&
+            (format === 'none' ||
+                !settings.formats.includes(format) ||
+                !roots.every(
+                    (root, at) =>
+                        !roots.slice(0, at).some((other) => same(other.der(), root.der())),
+                ))
+        );
+    });
+    const rootless = settings.formats.some(
+        (format) =>
+            chained(format) &&
+            rootsOf(settings, format).length === 0 &&
+            settings.unrooted === 'refused',
+    );
+    if (misplaced || rootless) {
+        refuse('roots');
+    }
     if (settings.lifetime < FEWEST_LIFETIME || settings.lifetime > MOST_LIFETIME) {
         refuse('lifetime');
     }
     return settings;
 }
 
+/** The formats a relying party takes unless it says otherwise. */
+const DEFAULT_FORMATS: readonly Format[] = ['none', 'packed'];
+
+/** The roots a chain of `format` is checked to. */
+export function rootsOf(settings: Settings, format: Format): readonly x509.Certificate[] {
+    return settings.roots[format] ?? [];
+}
+
+/**
+ * Whether a format `settings` take can vouch by a chain, so that the options ask the browser to
+ * hand the authenticator's attestation over as it was made.
+ */
+export function wantsChains(settings: Settings): boolean {
+    return settings.formats.some(
+        (format) =>
+            chained(format) ||
+            (format === 'packed' &&
+                (rootsOf(settings, format).length > 0 || settings.unrooted === 'allowed')),
+    );
+}
+
 /**
  * The settings a configuration's JSON describes, as the Rust crate reads it: an object with `id`,
  * `name` and `origins`, and, each where the default is not wanted, `top_origins`,
- * `user_verification`, `discoverable`, `algorithms`, `formats`, `counter`, `backup` and
- * `lifetime`. It throws a `WebAuthnError` of `configuration` where the JSON is not such an object,
- * and as {@link built} refuses.
+ * `user_verification`, `discoverable`, `algorithms`, `formats`, `roots` (an object of each
+ * format's roots, a list of certificates in DER, each in base64 with its padding), `unrooted`,
+ * `keystore`, `counter`, `backup` and `lifetime`. It throws a `WebAuthnError` of `configuration`
+ * where the JSON is not such an object, and as {@link built} refuses.
  */
 export function readConfiguration(json: string | Uint8Array): Settings {
     const bytes = typeof json === 'string' ? utf8(json) : json;
@@ -178,6 +265,12 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
                     (FORMATS as readonly string[]).includes(format) ? format : refuse('formats'),
                 ),
             };
+        case 'roots':
+            return { roots: roots(value) };
+        case 'unrooted':
+            return { unrooted: word(value, ['refused', 'allowed']) };
+        case 'keystore':
+            return { keystore: word(value, ['hardware', 'software']) };
         case 'counter':
             return { counter: word(value, ['increasing', 'unchecked']) };
         case 'backup':
@@ -186,6 +279,35 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
             // A lifetime past what 32 bits hold is past the most there is, and refused as that.
             return { lifetime: Math.min(whole(value, 0), 2 ** 32 - 1) };
     }
+}
+
+/**
+ * The roots a configuration's `roots` gives: an object of lists, each named by a format, its
+ * certificates in DER in base64 with padding, read in the order {@link FORMATS} names them, as
+ * the Rust crate reads them.
+ */
+function roots(value: unknown): Roots {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        return refuse('configuration');
+    }
+    const members = value as Readonly<Record<string, unknown>>;
+    if (Object.keys(members).some((name) => !(FORMATS as readonly string[]).includes(name))) {
+        return refuse('roots');
+    }
+    const read: Partial<Record<Format, readonly x509.Certificate[]>> = {};
+    for (const format of FORMATS) {
+        const listed = members[format];
+        if (listed !== undefined) {
+            read[format] = texts(listed).map((written) => {
+                try {
+                    return x509.Certificate.read(fromBase64(written) ?? refuse('roots'));
+                } catch {
+                    return refuse('roots');
+                }
+            });
+        }
+    }
+    return read;
 }
 
 /** `value` as a text. */

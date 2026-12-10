@@ -21,7 +21,7 @@ import {
 } from './bounds.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import type { CredentialRecord } from './record.ts';
-import type { Settings } from './settings.ts';
+import { type Settings, wantsChains } from './settings.ts';
 
 /**
  * What a passkey is registered for: the user's handle, at most {@link MOST_USER_BYTES} random
@@ -204,7 +204,10 @@ export function beginRegistration(
     }
     const challenge = drawn(random, excluded.length);
     const options = {
-        attestation: 'none',
+        // Unless an attestation's chain is checked, the browser is asked to hand none over, which
+        // spares the person the question whether to tell the relying party what their
+        // authenticator is.
+        attestation: wantsChains(settings) ? 'direct' : 'none',
         authenticatorSelection: {
             requireResidentKey: settings.discoverable === 'required',
             residentKey: settings.discoverable,

@@ -1,7 +1,7 @@
 // Why a relying party was not built, a ceremony not begun, or what an authenticator handed back
 // refused, by the same kinds as in Rust.
 
-import { CryptoError, KeyError } from '@nightworksio/lunarlight-crypto';
+import { CryptoError, KeyError, x509 } from '@nightworksio/lunarlight-crypto';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
 /** What each kind means, word for word what the crate says, in the order a ceremony is checked in. */
@@ -16,6 +16,7 @@ const SAYS = {
         'the algorithms are none, or one is given twice or is not one a passkey signs with here',
     formats:
         'the formats are none, or one is given twice or is not an attestation format read here',
+    roots: 'a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none',
     lifetime: 'a challenge stands for 30 seconds at the least and 10 minutes at most',
     user: "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes",
     listed: 'more than 64 passkeys are listed',
@@ -47,9 +48,21 @@ const SAYS = {
     unsupported_format: "the attestation's format is not one read here",
     format_not_allowed: "the attestation's format is not one the relying party allows",
     attestation_statement: 'the attestation statement is not written as its format writes one',
-    attestation_algorithm: "the attestation statement names another algorithm than the passkey's",
-    no_root: "the attestation's certificate reaches none of the relying party's roots",
+    certificate: 'a certificate of the attestation cannot be read',
+    attestation_certificate: "the attestation's certificate is not what its format requires",
+    aaguid: "the attestation's certificate names another model than the authenticator data",
+    attestation_algorithm:
+        "the attestation statement's algorithm is not the passkey's, its key's or its format's",
+    pub_area: "the TPM's description of the key cannot be read",
+    attested_key: "the key the attestation vouches for is not the passkey's",
+    cert_info: 'what the TPM signed is not of this key and this ceremony',
+    nonce: 'the certificate Apple made for the passkey is of another ceremony',
+    key_description:
+        "the Android key's description is unreadable, of another ceremony, or of a key not kept for signing for this relying party",
+    software: 'the Android key is kept in software',
     attestation_signature: "the attestation's signature does not hold",
+    chain: "the attestation's certificates are not a chain",
+    no_root: "the attestation's chain reaches none of the relying party's roots",
     signature: 'the signature does not hold',
     counter: 'the signature counter did not go up',
     unverifiable: 'the verifier would not check the signature',
@@ -115,6 +128,11 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
         UNBUILT,
         'List each format once, such as none and packed.',
     ],
+    roots: [
+        "The roots are not ones an attestation's chain is checked to.",
+        UNBUILT,
+        "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
+    ],
     lifetime: [
         "The challenge's lifetime is out of bounds.",
         UNBUILT,
@@ -154,10 +172,13 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
     ],
 };
 
+/** Whose refusal a `WebAuthnError` passes on. */
+type Cause = KeyError | CryptoError | x509.X509Error | x509.ChainError;
+
 /**
  * Why a relying party was not built, a ceremony not begun, or a response refused: its kind, with
- * the key's or the verifier's own refusal where one of them refused. It holds nothing of what was
- * handed over.
+ * the key's, the verifier's, a certificate's or a chain's own refusal where one of them refused. It
+ * holds nothing of what was handed over.
  *
  * The kinds are for the caller's logs: a person is shown one refusal whatever the kind, since one
  * that tells a wrong origin from a wrong challenge from a wrong signature answers whoever probes it.
@@ -170,13 +191,22 @@ export class WebAuthnError extends Error implements Explain {
     readonly key: KeyError | undefined;
     /** The refusal of the verifier, where that is why. */
     readonly crypto: CryptoError | undefined;
+    /** Why a certificate of the attestation could not be read, where that is why. */
+    readonly certificate: x509.X509Error | undefined;
+    /**
+     * The rule of a chain the attestation's certificates broke, where that is why. A chain that
+     * reaches no root is `no_root`, which a relying party may allow.
+     */
+    readonly chain: x509.ChainError | undefined;
 
     /** @internal */
-    constructor(kind: Kind, cause?: KeyError | CryptoError) {
+    constructor(kind: Kind, cause?: Cause) {
         super(cause === undefined ? SAYS[kind] : `${SAYS[kind]}: ${cause.message}`, { cause });
         this.kind = kind;
         this.key = cause instanceof KeyError ? cause : undefined;
         this.crypto = cause instanceof CryptoError ? cause : undefined;
+        this.certificate = cause instanceof x509.X509Error ? cause : undefined;
+        this.chain = cause instanceof x509.ChainError ? cause : undefined;
     }
 
     explain(code: Code): Problem {

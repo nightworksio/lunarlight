@@ -6,8 +6,18 @@
  *
  * - {@link RelyingParty}, who asks: its id and name, the exact origins its pages and apps are at,
  *   and what it takes, refused when it is built where it could not hold. Its defaults are the
- *   safe ones: the user verified, only `none` and `packed` self-attestation, no frame of another
- *   origin, a counter that must go up where one counts, and synced passkeys taken.
+ *   safe ones: the user verified, only `none` and `packed` self-attestation until roots are given,
+ *   no frame of another origin, a counter that must go up where one counts, and synced passkeys
+ *   taken.
+ * - Every attestation format Web Authentication defines but one ({@link Format}): `none`;
+ *   `packed`, signed by the passkey itself or by a key a certificate vouches for; `tpm`;
+ *   `android-key`; `fido-u2f`; and `apple`. Each certificate is read by the crypto package's X.509,
+ *   held to what its format requires of it, and its chain checked to the roots the relying party
+ *   gives for that format. A format that vouches by a chain alone is refused when the relying
+ *   party is built unless its roots are given or a chain that reaches none is taken
+ *   ({@link Unrooted}), and an Android key is taken only where the phone's secure hardware keeps it
+ *   ({@link Keystore}), each unless the relying party says otherwise. `android-safetynet` is no
+ *   longer issued, and is refused as a format not read here.
  * - {@link RelyingParty.beginRegistration} and {@link RelyingParty.beginAuthentication} draw a
  *   challenge and write the options a browser's `parseCreationOptionsFromJSON()` and
  *   `parseRequestOptionsFromJSON()` read, with the {@link Ceremony} the caller keeps until the
@@ -24,7 +34,8 @@
  *
  * Nothing is fetched and nothing is kept: the caller stores the ceremony and the records, hands
  * them back with the browser's answer and the time, and drops a ceremony once it is answered, taken
- * or refused, so that a challenge is answered once.
+ * or refused, so that a challenge is answered once. No certificate's revocation is looked up: the
+ * roots, and which of them the relying party still trusts, are its own.
  */
 
 export { AuthenticatorData, type Attested } from './authData.ts';
@@ -62,5 +73,8 @@ export type {
     Counter,
     Discoverable,
     Format,
+    Keystore,
+    Roots,
+    Unrooted,
     UserVerification,
 } from './settings.ts';

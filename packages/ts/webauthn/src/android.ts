@@ -1,0 +1,244 @@
+// `android-key` (Web Authentication, section 8.4): an Android phone's keystore certifies the
+// passkey's key, and the certificate carries the key's description, which says where the key is
+// kept, that the keystore made it rather than took it in from outside, what it may do, and the
+// challenge it was certified for.
+//
+// The description says where the key lives and where the attestation was made, each as software,
+// the phone's trusted environment or a secure chip of its own; and it lists what the keystore
+// enforces itself apart from what the operating system enforces in software. A key the secure
+// hardware keeps is taken unless the relying party also takes one kept in software, and its origin
+// and purpose are then read from what the hardware enforces alone.
+
+import { same } from '@nightworksio/lunarlight-bytes';
+import { type Verify, der } from '@nightworksio/lunarlight-crypto';
+
+import {
+    type Signed,
+    type Statement,
+    type Trust,
+    certificates,
+    message,
+    rooted,
+    signedBy,
+    signingAlgorithm,
+} from './attestation.ts';
+import { refuse } from './error.ts';
+import type { Attestation } from './record.ts';
+
+/** The extension the key's description is written in. */
+const KEY_DESCRIPTION = '1.3.6.1.4.1.11129.2.1.17';
+
+/** The authorizations read here, by their numbers. */
+const PURPOSE = 1;
+const ALL_APPLICATIONS = 600;
+const ORIGIN = 702;
+
+/** The security level of software, below the trusted environment (1) and a secure chip (2). */
+const SOFTWARE = 0;
+
+/** What a list of authorizations says, as far as it is read here. @internal */
+export interface Authorizations {
+    readonly purpose: readonly Uint8Array<ArrayBuffer>[] | undefined;
+    readonly origin: Uint8Array<ArrayBuffer> | undefined;
+    readonly allApplications: boolean;
+}
+
+/** What a key's description says, as far as it is read here. @internal */
+export interface Description {
+    /** Where the attestation was made. */
+    readonly attested: number;
+    /** Where the key is kept. */
+    readonly kept: number;
+    /** The challenge the key was certified for. */
+    readonly challenge: Uint8Array<ArrayBuffer>;
+    /** What the operating system enforces. */
+    readonly software: Authorizations;
+    /** What the keystore's secure hardware enforces. */
+    readonly hardware: Authorizations;
+}
+
+/**
+ * Checks an `android-key` statement over `signed`, and its chain to `trust`. The dates of the key's
+ * own certificate are the phone's, which no authority vouched for, so they are set aside.
+ */
+export async function checkedAndroid(
+    verify: Verify,
+    statement: Statement,
+    signed: Signed,
+    trust: Trust,
+): Promise<Attestation> {
+    const { alg, sig, x5c } = statement;
+    if (alg === undefined || sig === undefined || x5c === undefined) {
+        return refuse('attestation_statement');
+    }
+    const [own, chain] = certificates(x5c);
+    const algorithm = signingAlgorithm(alg, own.key(), false);
+    if (!own.key().equals(signed.key.key())) {
+        return refuse('attested_key');
+    }
+    const extension = own.extension(KEY_DESCRIPTION);
+    const description = extension === undefined ? undefined : readDescription(extension.value());
+    if (
+        description === undefined ||
+        !same(description.challenge, signed.clientHash) ||
+        description.software.allApplications ||
+        description.hardware.allApplications ||
+        !madeToSign(description)
+    ) {
+        return refuse('key_description');
+    }
+    if (trust.keystore === 'hardware' && !inHardware(description)) {
+        return refuse('software');
+    }
+    await signedBy(verify, algorithm, own.key(), message(signed), sig);
+    return rooted(verify, trust, chain, false);
+}
+
+/**
+ * The description an extension's `value` holds: a `KeyDescription` of its two versions and
+ * security levels, the challenge, the key's unique id, and its two lists of authorizations, in
+ * that order. Fields a later version adds after them are passed over. @internal
+ */
+export function readDescription(value: Uint8Array<ArrayBuffer>): Description | undefined {
+    const fields = new der.Reader(der.whole(value, der.SEQUENCE));
+    if (fields.element(der.INTEGER) === undefined) {
+        return undefined;
+    }
+    const attested = level(fields.element(der.ENUMERATED));
+    if (fields.element(der.INTEGER) === undefined) {
+        return undefined;
+    }
+    const kept = level(fields.element(der.ENUMERATED));
+    const challenge = fields.element(der.OCTET_STRING);
+    const unique = fields.element(der.OCTET_STRING);
+    const software = readAuthorizations(fields.element(der.SEQUENCE));
+    const hardware = readAuthorizations(fields.element(der.SEQUENCE));
+    if (
+        attested === undefined ||
+        kept === undefined ||
+        challenge === undefined ||
+        unique === undefined ||
+        software === undefined ||
+        hardware === undefined
+    ) {
+        return undefined;
+    }
+    return { attested, kept, challenge, software, hardware };
+}
+
+/**
+ * Whether the key was made by the keystore to sign, as both lists together say: each that names
+ * the key's origin or purpose names those of a generated key that signs, and one of them names
+ * each. @internal
+ */
+export function madeToSign(description: Description): boolean {
+    const lists = [description.software, description.hardware];
+    const origins = lists.flatMap((list) => (list.origin === undefined ? [] : [list.origin]));
+    const purposes = lists.flatMap((list) => (list.purpose === undefined ? [] : [list.purpose]));
+    return (
+        origins.length > 0 &&
+        origins.every(generated) &&
+        purposes.length > 0 &&
+        purposes.every(signs)
+    );
+}
+
+/** Whether the key is kept and was attested in the phone's secure hardware, which made it to sign. @internal */
+export function inHardware(description: Description): boolean {
+    const { origin, purpose } = description.hardware;
+    return (
+        description.attested !== SOFTWARE &&
+        description.kept !== SOFTWARE &&
+        origin !== undefined &&
+        generated(origin) &&
+        purpose !== undefined &&
+        signs(purpose)
+    );
+}
+
+/** Whether an origin is that of a key the keystore made itself (`KM_ORIGIN_GENERATED`). */
+function generated(origin: Uint8Array<ArrayBuffer>): boolean {
+    return origin.length === 1 && origin[0] === 0;
+}
+
+/** Whether a key's purposes are to sign (`KM_PURPOSE_SIGN`), and only that. @internal */
+export function signs(purposes: readonly Uint8Array<ArrayBuffer>[]): boolean {
+    const [only] = purposes;
+    return purposes.length === 1 && only?.length === 1 && only[0] === 2;
+}
+
+/** A security level, as its one byte: software, the trusted environment or a secure chip. @internal */
+export function level(content: Uint8Array<ArrayBuffer> | undefined): number | undefined {
+    const [only] = content ?? [];
+    return content?.length === 1 && only !== undefined && only <= 2 ? only : undefined;
+}
+
+/**
+ * The authorizations an `AuthorizationList`'s content holds, each a field tagged by its number and
+ * written inside that tag. A field read here that is written twice, or not as it is read, refuses
+ * the list. @internal
+ */
+export function readAuthorizations(
+    content: Uint8Array<ArrayBuffer> | undefined,
+): Authorizations | undefined {
+    if (content === undefined) {
+        return undefined;
+    }
+    const list = new der.Reader(content);
+    let purpose: Uint8Array<ArrayBuffer>[] | undefined;
+    let origin: Uint8Array<ArrayBuffer> | undefined;
+    let allApplications = false;
+    const seen: number[] = [];
+    while (!list.empty()) {
+        const field = list.any();
+        if (
+            field === undefined ||
+            der.tagClass(field.tag) !== 'context' ||
+            !der.tagConstructed(field.tag)
+        ) {
+            return undefined;
+        }
+        const number = der.tagNumber(field.tag);
+        if ([PURPOSE, ALL_APPLICATIONS, ORIGIN].includes(number)) {
+            if (seen.includes(number)) {
+                return undefined;
+            }
+            seen.push(number);
+        }
+        if (number === PURPOSE) {
+            purpose = integers(field.content);
+            if (purpose === undefined) {
+                return undefined;
+            }
+        } else if (number === ALL_APPLICATIONS) {
+            if (der.whole(field.content, der.NULL) === undefined) {
+                return undefined;
+            }
+            allApplications = true;
+        } else if (number === ORIGIN) {
+            origin = der.whole(field.content, der.INTEGER);
+            if (origin === undefined) {
+                return undefined;
+            }
+        }
+    }
+    return { purpose, origin, allApplications };
+}
+
+/** The contents of the integers of the `SET OF INTEGER` that is the whole of `bytes`. @internal */
+export function integers(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer>[] | undefined {
+    const set = der.whole(bytes, der.SET);
+    if (set === undefined) {
+        return undefined;
+    }
+    const reader = new der.Reader(set);
+    const read: Uint8Array<ArrayBuffer>[] = [];
+    while (!reader.empty()) {
+        const integer = reader.element(der.INTEGER);
+        if (integer === undefined) {
+            return undefined;
+        }
+        read.push(integer);
+    }
+    return read;
+}

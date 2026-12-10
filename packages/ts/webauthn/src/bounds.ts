@@ -7,8 +7,8 @@ export const CHALLENGE_LENGTH = 32;
 /** The fewest bytes of a challenge read back: Web Authentication asks for at least 16 random ones. */
 export const FEWEST_CHALLENGE_BYTES = 16;
 
-/** The most bytes of a challenge read back. */
-export const MOST_CHALLENGE_BYTES = 64;
+/** The most bytes of a challenge read back: Web Authentication's own example of ES512 is issued 128. */
+export const MOST_CHALLENGE_BYTES = 256;
 
 /** The fewest seconds a challenge stands for: a person needs that long to touch a key or look at a phone. */
 export const FEWEST_LIFETIME = 30;
@@ -22,8 +22,8 @@ export const LIFETIME = 300;
 /** The most bytes of a relying party's or a user's name: an authenticator keeps 64 and cuts the rest. */
 export const MOST_NAME_BYTES = 1024;
 
-/** The most bytes a configuration's JSON is read from. */
-export const MOST_CONFIGURATION_BYTES: number = 64 * 1024;
+/** The most bytes a configuration's JSON is read from: room for the hundreds of roots of every certified model. */
+export const MOST_CONFIGURATION_BYTES: number = 1024 * 1024;
 
 /** The algorithms a relying party takes unless it says otherwise, by their COSE numbers, preferred first. */
 export const ALGORITHMS: readonly number[] = [-8, -7, -35, -257, -37, -48, -49, -50];

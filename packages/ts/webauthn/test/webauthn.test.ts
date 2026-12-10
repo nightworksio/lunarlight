@@ -20,6 +20,7 @@ import {
 import { fromUuid, uuid } from '../src/encoding.ts';
 import { isDomain, isOrigin } from '../src/origin.ts';
 import { cases } from './cases.ts';
+import { thrown } from './thrown.ts';
 
 /** The input of the vector at `path`. */
 function input(path: string): Fields {
@@ -34,16 +35,6 @@ function input(path: string): Fields {
 async function refusal(promise: Promise<unknown>): Promise<string> {
     try {
         await promise;
-    } catch (error) {
-        return error instanceof WebAuthnError ? error.kind : String(error);
-    }
-    return 'taken';
-}
-
-/** The kind `run` throws. */
-function thrown(run: () => unknown): string {
-    try {
-        run();
     } catch (error) {
         return error instanceof WebAuthnError ? error.kind : String(error);
     }
@@ -217,7 +208,7 @@ test('authenticator data is read as its flags say', () => {
 });
 
 test('each kind is named and explained as the crate names and explains it', () => {
-    expect(KINDS).toHaveLength(41);
+    expect(KINDS).toHaveLength(52);
     expect(KINDS.slice(0, 3)).toEqual(['configuration', 'rp_id', 'origins']);
     expect(KINDS.at(-1)).toBe('unverifiable');
     const { UNTAKEN: code } = codes('https://acme.example/errors', {
@@ -225,18 +216,21 @@ test('each kind is named and explained as the crate names and explains it', () =
     });
     for (const kind of KINDS) {
         const error = new WebAuthnError(kind);
-        expect([error.name, error.message, error.key, error.crypto]).toEqual([
-            'WebAuthnError',
-            says(kind),
-            undefined,
-            undefined,
-        ]);
+        expect([
+            error.name,
+            error.message,
+            error.key,
+            error.crypto,
+            error.certificate,
+            error.chain,
+        ]).toEqual(['WebAuthnError', says(kind), undefined, undefined, undefined, undefined]);
         const problem = error.explain(code);
         expect([problem.code, problem.detail]).toEqual([code, says(kind)]);
         expect(problem.what).not.toBe('');
     }
     expect(new WebAuthnError('origin').explain(code).todo).toContain('probes it');
     expect(new WebAuthnError('lifetime').explain(code).todo).toContain('10 minutes');
+    expect(new WebAuthnError('roots').explain(code).todo).toContain('reach none');
     const key = new KeyError('encoding');
     const read = new WebAuthnError('public_key', key);
     expect([read.key, read.crypto, read.cause, read.message]).toEqual([

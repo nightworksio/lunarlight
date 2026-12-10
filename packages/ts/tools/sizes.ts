@@ -138,10 +138,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
     webhook: 9_100,
     // A relying party's configuration, its options and ceremonies, the client data, the
-    // authenticator data and the attestation object checked in the crate's order, and each
-    // refusal's words and explanation; CBOR, keys and signatures are `cbor`'s, `crypto`'s and
-    // `crypto-rustcrypto`'s, and the JSON is read by `bytes`.
-    webauthn: 8_300,
+    // authenticator data and the attestation object checked in the crate's order, each
+    // attestation format with a TPM's structures and an Android key's description read, and each
+    // refusal's words and explanation; CBOR, keys, certificates, chains and signatures are
+    // `cbor`'s, `crypto`'s and `crypto-rustcrypto`'s, and the JSON is read by `bytes`.
+    webauthn: 12_300,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`.
