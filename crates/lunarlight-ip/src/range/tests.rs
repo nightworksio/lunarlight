@@ -42,6 +42,28 @@ fn a_range_is_read_and_written_as_its_first_address_and_prefix() {
     assert_eq!((read.first(), read.prefix()), (ip("198.51.100.0"), 24));
 }
 
+/// A range of fewer than 96 bits holds no IPv4-mapped address, so one that
+/// ends with the IPv4-mapped block ends at the address before it, which it
+/// holds, as it holds none after it.
+#[test]
+fn a_range_that_ends_with_the_mapped_block_ends_before_it() {
+    for written in ["::/80", "::8000:0:0/81", "::fffe:0:0/95"] {
+        let read = range(written);
+        assert_eq!(read.last(), ip("::fffe:ffff:ffff"), "{written}");
+        assert!(read.contains(read.last()), "{written}");
+        assert!(!read.contains(ip("::ffff:0:0")), "{written}");
+    }
+    for (written, last) in [
+        ("::/79", "::1:ffff:ffff:ffff"),
+        ("::ffff:0:0/96", "::ffff:255.255.255.255"),
+        ("::/64", "::ffff:ffff:ffff:ffff"),
+    ] {
+        let read = range(written);
+        assert_eq!(read.last(), ip(last), "{written}");
+        assert!(read.contains(read.last()), "{written}");
+    }
+}
+
 #[test]
 fn a_range_with_a_bit_past_its_prefix_is_refused() {
     for refused in [

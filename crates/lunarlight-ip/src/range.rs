@@ -23,6 +23,9 @@ const BITS_V6: u8 = 128;
 /// The bits of an IPv6 address before the IPv4 address it maps.
 const MAPPED_BITS: u8 = 96;
 
+/// The address before the IPv4-mapped block, `::ffff:0:0/96`.
+const BEFORE_MAPPED: Ipv6Addr = Ipv6Addr::new(0, 0, 0, 0, 0, 0xfffe, 0xffff, 0xffff);
+
 /// The most digits of a prefix.
 const MOST_PREFIX_DIGITS: usize = 3;
 
@@ -119,6 +122,11 @@ impl Range {
 
     /// The last address of the range: the first with every bit past the
     /// prefix set.
+    ///
+    /// An IPv6 range of fewer than 96 bits holds no IPv4-mapped address,
+    /// as [`contains`](Self::contains) says, so one that ends with the
+    /// IPv4-mapped block, from `::/80` to `::fffe:0:0/95`, ends at the
+    /// address before it, `::fffe:ffff:ffff`: the last it holds.
     #[must_use]
     pub fn last(&self) -> IpAddr {
         match self.first {
@@ -126,7 +134,12 @@ impl Range {
                 IpAddr::V4(Ipv4Addr::from_bits(first.to_bits() | !mask_v4(self.prefix)))
             }
             IpAddr::V6(first) => {
-                IpAddr::V6(Ipv6Addr::from_bits(first.to_bits() | !mask_v6(self.prefix)))
+                let last = Ipv6Addr::from_bits(first.to_bits() | !mask_v6(self.prefix));
+                if self.prefix < MAPPED_BITS && last.to_ipv4_mapped().is_some() {
+                    IpAddr::V6(BEFORE_MAPPED)
+                } else {
+                    IpAddr::V6(last)
+                }
             }
         }
     }

@@ -27,7 +27,9 @@
 //!   address, `null` for every other form.
 //! - `range/read/…`: `input` is `{ "text" }`, an address and a prefix or an
 //!   address alone. `expect` is `{ "ok": { "range", "first", "last",
-//!   "prefix" } }`.
+//!   "prefix" } }`, `last` the last address the range holds: before the
+//!   IPv4-mapped block for an IPv6 range of fewer than 96 bits that ends
+//!   with it.
 //! - `range/around/…`: `input` is `{ "address", "prefix" }`. `expect` is
 //!   `{ "ok": <range> }`, the address with every bit past the prefix
 //!   cleared, or `{ "error": "prefix" }`.
