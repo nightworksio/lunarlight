@@ -16,8 +16,9 @@ fn a_length_is_short_below_128_bytes_and_long_from_there() {
 fn an_element_is_written_into_a_buffer_of_exactly_its_size() {
     for length in [0, 1, 127, 128, 255, 256, 65_535, 65_536] {
         let parts = [vec![1; length / 2], vec![2; length - length / 2]];
-        let written = write(OCTET_STRING, &[&parts[0], &parts[1]]);
+        let written = write_held(OCTET_STRING, &[&parts[0], &parts[1]]);
         assert_eq!(written.capacity(), written.len(), "{length}");
+        assert_eq!(write(OCTET_STRING, &[&parts[0], &parts[1]]), *written);
         assert_eq!(header(OCTET_STRING, length).len(), written.len() - length);
         assert_eq!(
             &written[written.len() - length..],
@@ -34,6 +35,22 @@ fn an_integer_is_positive_and_as_short_as_it_can_be() {
     assert_eq!(*integer(&[0xff]), [0x02, 2, 0x00, 0xff]);
     assert_eq!(*integer(&[]), [0x02, 1, 0x00]);
     assert_eq!(*integer(&[0, 0]), [0x02, 1, 0x00]);
+    assert_eq!(*integer_held(&[0x00, 0x80]), [0x02, 2, 0x00, 0x80]);
+}
+
+#[test]
+fn what_is_written_is_read_back_as_it_was_written() {
+    let inner = write(Tag::explicit(3), &[&integer(&[0x01, 0x00])]);
+    let tag = Tag::new(Class::Private, false, 31);
+    let outer = write(SEQUENCE, &[&inner, &write(tag, &[b"x"])]);
+    let mut reader = Reader::new(&outer);
+    let sequence = reader.any().unwrap();
+    assert_eq!(sequence.tag(), SEQUENCE);
+    assert_eq!(reader.rest(), b"");
+    let mut fields = Reader::new(sequence.content());
+    assert_eq!(fields.any().unwrap().encoded(), inner);
+    let last = fields.any().unwrap();
+    assert_eq!((last.tag(), last.content()), (tag, &b"x"[..]));
 }
 
 #[test]

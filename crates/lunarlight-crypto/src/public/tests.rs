@@ -186,7 +186,7 @@ fn an_ec_point_is_read_with_both_its_coordinates_at_the_curve_s_length() {
 fn spki(algorithm: &[&[u8]], key: &[u8]) -> Vec<u8> {
     let algorithm = der::write(SEQUENCE, algorithm);
     let key = der::write(BIT_STRING, &[&[0], key]);
-    der::write(SEQUENCE, &[&algorithm, &key]).to_vec()
+    der::write(SEQUENCE, &[&algorithm, &key])
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn a_subject_public_key_info_that_is_not_one_of_these_is_refused() {
     let mut unused = good.clone();
     unused[11] = 1;
     assert_eq!(reason(PublicKey::from_spki(&unused)), Reason::Encoding);
-    let no_key = der::write(SEQUENCE, &[&der::write(SEQUENCE, &[&ed])]).to_vec();
+    let no_key = der::write(SEQUENCE, &[&der::write(SEQUENCE, &[&ed])]);
     assert_eq!(reason(PublicKey::from_spki(&no_key)), Reason::Encoding);
     let trailing = der::write(
         SEQUENCE,

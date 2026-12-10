@@ -58,7 +58,7 @@ impl PrivateKey {
             if text.expose().len() > MOST_TEXT_BYTES {
                 return Err(Reason::TooLarge.into());
             }
-            match pem::unarmour(text.expose()) {
+            match pem::unarmour_held(text.expose()) {
                 Some((pem::PRIVATE_KEY, der)) => Self::pkcs8(der, name),
                 Some((pem::RSA_PRIVATE_KEY, der)) => Self::pkcs1(&der, name),
                 Some((pem::EC_PRIVATE_KEY, der)) => Self::sec1(&der, name),
@@ -125,7 +125,7 @@ impl PrivateKey {
     /// curve it names. The structure goes in as it is, its curve still named
     /// inside, and is read through there as any PKCS#8 key is.
     fn sec1(der: &[u8], name: Option<&str>) -> Result<Self, KeyError> {
-        let algorithm = der::write(
+        let algorithm = der::write_held(
             SEQUENCE,
             &[&oid(der::EC_PUBLIC_KEY), &oid(curve_oid(named_curve(der)?))],
         );
@@ -137,11 +137,13 @@ impl PrivateKey {
     /// exponents modulo each prime less one, and the inverse of the second
     /// prime modulo the first.
     pub(crate) fn rsa_numbers(numbers: &[&[u8]; 8], name: Option<&str>) -> Result<Self, KeyError> {
-        let integers: Vec<Zeroizing<Vec<u8>>> =
-            numbers.iter().map(|number| der::integer(number)).collect();
+        let integers: Vec<Zeroizing<Vec<u8>>> = numbers
+            .iter()
+            .map(|number| der::integer_held(number))
+            .collect();
         let mut parts: Vec<&[u8]> = vec![VERSION_0.as_slice()];
         parts.extend(integers.iter().map(|integer| integer.as_slice()));
-        Self::pkcs1(&der::write(SEQUENCE, &parts), name)
+        Self::pkcs1(&der::write_held(SEQUENCE, &parts), name)
     }
 
     /// The key on `curve` whose private value is `private` and whose public
@@ -152,16 +154,16 @@ impl PrivateKey {
         point: &[u8],
         name: Option<&str>,
     ) -> Result<Self, KeyError> {
-        let public = der::write(BIT_STRING, &[&[0], point]);
-        let key = der::write(
+        let public = der::write_held(BIT_STRING, &[&[0], point]);
+        let key = der::write_held(
             SEQUENCE,
             &[
                 &EC_VERSION,
-                &der::write(OCTET_STRING, &[private]),
-                &der::write(CONTEXT_1, &[&public]),
+                &der::write_held(OCTET_STRING, &[private]),
+                &der::write_held(CONTEXT_1, &[&public]),
             ],
         );
-        let algorithm = der::write(
+        let algorithm = der::write_held(
             SEQUENCE,
             &[&oid(der::EC_PUBLIC_KEY), &oid(curve_oid(curve))],
         );
@@ -170,8 +172,8 @@ impl PrivateKey {
 
     /// The Ed25519 key whose seed is `seed`, written as RFC 8410 writes it.
     pub(crate) fn ed25519(seed: &[u8], name: Option<&str>) -> Result<Self, KeyError> {
-        let key = der::write(OCTET_STRING, &[seed]);
-        let algorithm = der::write(SEQUENCE, &[&oid(der::ED25519)]);
+        let key = der::write_held(OCTET_STRING, &[seed]);
+        let algorithm = der::write_held(SEQUENCE, &[&oid(der::ED25519)]);
         Self::pkcs8(wrap(&algorithm, &key), name)
     }
 
@@ -218,7 +220,7 @@ impl PrivateKey {
     /// The key as a `PRIVATE KEY` PEM block, a secret named as the key is.
     #[must_use]
     pub fn to_pem(&self) -> Secret<String> {
-        let mut block = pem::armour(self.der.expose(), pem::PRIVATE_KEY);
+        let mut block = pem::armour_held(self.der.expose(), pem::PRIVATE_KEY);
         match self.name() {
             Some(name) => Secret::named(name, std::mem::take(&mut *block)),
             None => Secret::new(std::mem::take(&mut *block)),
@@ -430,14 +432,14 @@ pub(crate) fn secret(name: Option<&str>, bytes: Vec<u8>) -> Secret<Vec<u8>> {
 
 /// The `AlgorithmIdentifier` of an RSA key.
 fn rsa_algorithm() -> Zeroizing<Vec<u8>> {
-    der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &der::NULL_ELEMENT])
+    der::write_held(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &der::NULL_ELEMENT])
 }
 
 /// The PKCS#8 key of `algorithm` whose own structure is `key`, written into
 /// one buffer of its size: the structure is copied once, into a buffer that
 /// is zeroed when it is dropped.
 fn wrap(algorithm: &[u8], key: &[u8]) -> Zeroizing<Vec<u8>> {
-    der::write(
+    der::write_held(
         SEQUENCE,
         &[
             &VERSION_0,

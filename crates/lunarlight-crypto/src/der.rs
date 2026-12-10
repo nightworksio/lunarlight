@@ -444,8 +444,9 @@ pub(crate) const ML_DSA_65: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 
 pub(crate) const ML_DSA_87: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13];
 
 /// The tag and the length that open a DER element of `length` bytes of
-/// content, in their shortest form.
-pub(crate) fn header(tag: Tag, length: usize) -> Vec<u8> {
+/// content, each in its shortest form, the one spelling the reader takes.
+#[must_use]
+pub fn header(tag: Tag, length: usize) -> Vec<u8> {
     let mut out = tag.identifier();
     if length < 0x80 {
         out.extend(length.to_be_bytes().last());
@@ -464,12 +465,32 @@ pub(crate) fn header(tag: Tag, length: usize) -> Vec<u8> {
 }
 
 /// One DER element of tag `tag` whose content is `parts` one after the
+/// other: a structure is written from the elements it holds, each written
+/// first.
+///
+/// What it writes is public. A private key is written by
+/// [`PrivateKey`](crate::PrivateKey), into memory that is zeroed when it
+/// is dropped.
+#[must_use]
+pub fn write(tag: Tag, parts: &[&[u8]]) -> Vec<u8> {
+    std::mem::take(&mut *write_held(tag, parts))
+}
+
+/// The unsigned big-endian `value` as one DER `INTEGER`: its leading zeros
+/// taken off, and one put back where the first bit would make it negative,
+/// so that it has the one spelling the reader takes.
+#[must_use]
+pub fn integer(value: &[u8]) -> Vec<u8> {
+    std::mem::take(&mut *integer_held(value))
+}
+
+/// One DER element of tag `tag` whose content is `parts` one after the
 /// other, in a buffer of exactly its size.
 ///
 /// The buffer never grows, so no copy of what it holds is left behind in
 /// memory that was given back: a private key is written through here into a
 /// buffer that is zeroed when it is dropped, and no other copy of it exists.
-pub(crate) fn write(tag: Tag, parts: &[&[u8]]) -> Zeroizing<Vec<u8>> {
+pub(crate) fn write_held(tag: Tag, parts: &[&[u8]]) -> Zeroizing<Vec<u8>> {
     let length: usize = parts.iter().map(|part| part.len()).sum();
     let header = header(tag, length);
     let mut out = Zeroizing::new(Vec::with_capacity(header.len().saturating_add(length)));
@@ -480,14 +501,14 @@ pub(crate) fn write(tag: Tag, parts: &[&[u8]]) -> Zeroizing<Vec<u8>> {
     out
 }
 
-/// The unsigned big-endian `value` as one DER `INTEGER`: its leading zeros
-/// taken off, and one put back where the first bit would make it negative.
-pub(crate) fn integer(value: &[u8]) -> Zeroizing<Vec<u8>> {
+/// [`integer`], in a buffer that is zeroed when it is dropped, for the
+/// numbers of a private key.
+pub(crate) fn integer_held(value: &[u8]) -> Zeroizing<Vec<u8>> {
     let start = value.iter().take_while(|byte| **byte == 0).count();
     let trimmed = value.get(start..).unwrap_or_default();
     match trimmed.first() {
-        Some(first) if *first < 0x80 => write(INTEGER, &[trimmed]),
-        _ => write(INTEGER, &[&[0], trimmed]),
+        Some(first) if *first < 0x80 => write_held(INTEGER, &[trimmed]),
+        _ => write_held(INTEGER, &[&[0], trimmed]),
     }
 }
 

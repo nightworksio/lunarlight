@@ -5,6 +5,7 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::jws::JwsError;
+use crate::pem::PemError;
 use crate::vapid::VapidError;
 use crate::x509::{ChainError, X509Error};
 use crate::{CryptoError, KeyError, Reason};
@@ -83,7 +84,11 @@ impl Explain for JwsError {
             ),
             Self::Algorithm => (
                 "The token is signed in a way that is not accepted.",
-                "Have the issuer sign with an algorithm that is accepted here, and without critical extensions.",
+                "Have the issuer sign with an algorithm that is accepted here.",
+            ),
+            Self::Critical => (
+                "The token asks for an extension that is not understood here.",
+                "Have the issuer sign without critical extensions: a header that marks a member with `crit` is never accepted.",
             ),
             Self::UnknownKey => (
                 "The token names a key that is not among the keys given.",
@@ -107,6 +112,29 @@ impl Explain for JwsError {
             ),
         };
         Problem::new(code, what, "Nothing the token says was believed.", todo)
+            .with_detail(&self.to_string())
+    }
+}
+
+/// A block that is not read or written is not handed on, so nothing was
+/// made of it.
+impl Explain for PemError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self {
+            Self::Armour => (
+                "The text is not one PEM block.",
+                "Give one block, whole, with no text around it and no headers in it.",
+            ),
+            Self::Label => (
+                "The block's label is not one PEM allows.",
+                "Name the block in printable ASCII, such as CERTIFICATE, with single spaces between words.",
+            ),
+            Self::Private => (
+                "The block holds a private key.",
+                "Read and write a private key as a PrivateKey, which keeps it secret.",
+            ),
+        };
+        Problem::new(code, what, "Nothing was read from it or written.", todo)
             .with_detail(&self.to_string())
     }
 }
@@ -224,7 +252,8 @@ mod tests {
     fn each_refusal_of_a_token_says_what_happened_and_what_to_do() {
         let cases = [
             (JwsError::Malformed, "three parts"),
-            (JwsError::Algorithm, "critical extensions"),
+            (JwsError::Algorithm, "accepted here"),
+            (JwsError::Critical, "without critical extensions"),
             (JwsError::UnknownKey, "Fetch the issuer's keys again"),
             (JwsError::UnfitKey, "what each is for"),
             (JwsError::UnusableKey, "Check the keys"),
@@ -234,6 +263,20 @@ mod tests {
         for (error, todo) in cases {
             let problem = error.explain(NO_KEY);
             assert_eq!(problem.means(), "Nothing the token says was believed.");
+            assert!(problem.todo().contains(todo), "{error:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn each_refusal_of_a_block_says_what_happened_and_what_to_do() {
+        for (error, todo) in [
+            (PemError::Armour, "no headers"),
+            (PemError::Label, "printable ASCII"),
+            (PemError::Private, "as a PrivateKey"),
+        ] {
+            let problem = error.explain(NO_KEY);
+            assert_eq!(problem.means(), "Nothing was read from it or written.");
             assert!(problem.todo().contains(todo), "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }

@@ -54,7 +54,7 @@ impl Curve {
         }
         let (r, s) = fixed.split_at_checked(self.length())?;
         let (r, s) = (der::integer(r), der::integer(s));
-        Some(std::mem::take(&mut *der::write(SEQUENCE, &[&r, &s])))
+        Some(der::write(SEQUENCE, &[&r, &s]))
     }
 }
 

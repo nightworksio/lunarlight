@@ -47,12 +47,12 @@ fn an_rsa_key_handed_out_as_pkcs1_is_written_into_the_pkcs8_openssl_writes() {
 #[test]
 fn an_ec_key_that_names_its_curve_inside_is_read() {
     let sec1 = base64(EC_SEC1);
-    let algorithm = der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]);
+    let algorithm = der::write_held(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]);
     assert_eq!(
         pkcs8(&wrap(&algorithm, &sec1)).unwrap().kind(),
         KeyKind::Ec(Curve::P256)
     );
-    let other = der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P384)]);
+    let other = der::write_held(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P384)]);
     assert_eq!(reason(pkcs8(&wrap(&other, &sec1))), Reason::Invalid);
 }
 
@@ -134,28 +134,28 @@ fn info(version: u8, algorithm: &[u8], key: &[u8], rest: &[&[u8]]) -> Vec<u8> {
     let version = [0x02, 1, version];
     let mut parts: Vec<&[u8]> = vec![&version];
     parts.push(algorithm);
-    let key = der::write(OCTET_STRING, &[key]);
+    let key = der::write_held(OCTET_STRING, &[key]);
     parts.push(&key);
     parts.extend(rest);
-    der::write(SEQUENCE, &parts).to_vec()
+    der::write_held(SEQUENCE, &parts).to_vec()
 }
 
 /// The Ed25519 `AlgorithmIdentifier`, and a seed as RFC 8410 writes it.
 fn ed25519() -> (Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>) {
     (
-        der::write(SEQUENCE, &[&oid(der::ED25519)]),
-        der::write(OCTET_STRING, &[&[7; 32]]),
+        der::write_held(SEQUENCE, &[&oid(der::ED25519)]),
+        der::write_held(OCTET_STRING, &[&[7; 32]]),
     )
 }
 
 #[test]
 fn a_version_1_key_may_carry_its_public_key_either_way_it_is_tagged() {
     let (algorithm, seed) = ed25519();
-    let public = der::write(BIT_STRING, &[&[0], &[9; 32]]);
-    let attributes = der::write(CONTEXT_0, &[&der::write(SEQUENCE, &[])]);
-    let mut implicit = der::write(BIT_STRING, &[&[0], &[9; 32]]);
+    let public = der::write_held(BIT_STRING, &[&[0], &[9; 32]]);
+    let attributes = der::write_held(CONTEXT_0, &[&der::write_held(SEQUENCE, &[])]);
+    let mut implicit = der::write_held(BIT_STRING, &[&[0], &[9; 32]]);
     implicit[0] = 0x81;
-    let wrapped = der::write(CONTEXT_1, &[&public]);
+    let wrapped = der::write_held(CONTEXT_1, &[&public]);
     for rest in [
         vec![],
         vec![implicit.as_slice()],
@@ -188,27 +188,27 @@ fn a_version_1_key_may_carry_its_public_key_either_way_it_is_tagged() {
 fn a_pkcs8_key_that_is_not_one_of_these_is_refused() {
     let (algorithm, seed) = ed25519();
     let rsa = rsa_algorithm();
-    let pss = der::write(
+    let pss = der::write_held(
         SEQUENCE,
         &[&oid(&[
             0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0a,
         ])],
     );
-    let ec_unknown = der::write(
+    let ec_unknown = der::write_held(
         SEQUENCE,
         &[
             &oid(der::EC_PUBLIC_KEY),
             &oid(&[0x2b, 0x81, 0x04, 0x00, 0x23]),
         ],
     );
-    let ec_bare = der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY)]);
-    let ec_extra = der::write(
+    let ec_bare = der::write_held(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY)]);
+    let ec_extra = der::write_held(
         SEQUENCE,
         &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256), &[0x05, 0]],
     );
-    let ed_with_null = der::write(SEQUENCE, &[&oid(der::ED25519), &[0x05, 0]]);
-    let rsa_with_value = der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &[0x05, 1, 0]]);
-    let rsa_bare = der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION)]);
+    let ed_with_null = der::write_held(SEQUENCE, &[&oid(der::ED25519), &[0x05, 0]]);
+    let rsa_with_value = der::write_held(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &[0x05, 1, 0]]);
+    let rsa_bare = der::write_held(SEQUENCE, &[&oid(der::RSA_ENCRYPTION)]);
     let pkcs1 = base64(RSA_PKCS1);
     let cases = [
         (info(0, &pss, &seed, &[]), Reason::Unsupported),
@@ -218,15 +218,25 @@ fn a_pkcs8_key_that_is_not_one_of_these_is_refused() {
         (info(0, &ed_with_null, &seed, &[]), Reason::Encoding),
         (info(0, &rsa_with_value, &pkcs1, &[]), Reason::Encoding),
         (
-            info(0, &der::write(SEQUENCE, &[]), &seed, &[]),
+            info(0, &der::write_held(SEQUENCE, &[]), &seed, &[]),
             Reason::Encoding,
         ),
         (
-            info(0, &algorithm, &der::write(OCTET_STRING, &[&[7; 31]]), &[]),
+            info(
+                0,
+                &algorithm,
+                &der::write_held(OCTET_STRING, &[&[7; 31]]),
+                &[],
+            ),
             Reason::Invalid,
         ),
         (
-            info(0, &algorithm, &der::write(OCTET_STRING, &[&[7; 33]]), &[]),
+            info(
+                0,
+                &algorithm,
+                &der::write_held(OCTET_STRING, &[&[7; 33]]),
+                &[],
+            ),
             Reason::Invalid,
         ),
         (info(0, &algorithm, &[7; 32], &[]), Reason::Encoding),
@@ -243,20 +253,22 @@ fn a_pkcs8_key_that_is_not_one_of_these_is_refused() {
     }
     assert!(pkcs8(&info(0, &rsa_bare, &pkcs1, &[])).is_ok());
     assert!(pkcs8(&info(0, &rsa, &pkcs1, &[])).is_ok());
-    let no_key = der::write(SEQUENCE, &[&[0x02, 1, 0], &algorithm]);
+    let no_key = der::write_held(SEQUENCE, &[&[0x02, 1, 0], &algorithm]);
     assert_eq!(reason(pkcs8(&no_key)), Reason::Encoding);
-    let no_algorithm = der::write(SEQUENCE, &[&[0x02, 1, 0]]);
+    let no_algorithm = der::write_held(SEQUENCE, &[&[0x02, 1, 0]]);
     assert_eq!(reason(pkcs8(&no_algorithm)), Reason::Encoding);
 }
 
 /// A PKCS#1 key of `version` and `numbers`.
 fn pkcs1(version: u8, numbers: &[&[u8]]) -> Vec<u8> {
-    let integers: Vec<Zeroizing<Vec<u8>>> =
-        numbers.iter().map(|number| der::integer(number)).collect();
+    let integers: Vec<Zeroizing<Vec<u8>>> = numbers
+        .iter()
+        .map(|number| der::integer_held(number))
+        .collect();
     let version = [0x02, 1, version];
     let mut parts: Vec<&[u8]> = vec![&version];
     parts.extend(integers.iter().map(|integer| integer.as_slice()));
-    der::write(SEQUENCE, &parts).to_vec()
+    der::write_held(SEQUENCE, &parts).to_vec()
 }
 
 #[test]
@@ -309,24 +321,27 @@ fn ec_key(version: u8, parts: &[&[u8]]) -> Vec<u8> {
     let version = [0x02, 1, version];
     let mut all: Vec<&[u8]> = vec![&version];
     all.extend(parts);
-    let algorithm = der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]);
-    wrap(&algorithm, &der::write(SEQUENCE, &all)).to_vec()
+    let algorithm = der::write_held(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]);
+    wrap(&algorithm, &der::write_held(SEQUENCE, &all)).to_vec()
 }
 
 #[test]
 fn an_ec_key_is_version_1_with_a_private_value_at_the_curve_s_length() {
-    let private = der::write(OCTET_STRING, &[&[7; 32]]);
+    let private = der::write_held(OCTET_STRING, &[&[7; 32]]);
     let point = [[4].as_slice(), &[1; 64]].concat();
-    let public = der::write(CONTEXT_1, &[&der::write(BIT_STRING, &[&[0], &point])]);
-    let named = der::write(CONTEXT_0, &[&oid(der::P256)]);
+    let public = der::write_held(CONTEXT_1, &[&der::write_held(BIT_STRING, &[&[0], &point])]);
+    let named = der::write_held(CONTEXT_0, &[&oid(der::P256)]);
     assert!(pkcs8(&ec_key(1, &[&private])).is_ok());
     assert!(pkcs8(&ec_key(1, &[&private, &named, &public])).is_ok());
-    let short = der::write(OCTET_STRING, &[&[7; 31]]);
-    let bad_point = der::write(CONTEXT_1, &[&der::write(BIT_STRING, &[&[0], &point[..64]])]);
-    let not_bits = der::write(CONTEXT_1, &[&der::write(OCTET_STRING, &[&point])]);
-    let unused = der::write(CONTEXT_1, &[&der::write(BIT_STRING, &[&[1], &point])]);
-    let unknown = der::write(CONTEXT_0, &[&oid(&[0x2b, 0x81, 0x04, 0x00, 0x23])]);
-    let not_oid = der::write(CONTEXT_0, &[&[0x05, 0]]);
+    let short = der::write_held(OCTET_STRING, &[&[7; 31]]);
+    let bad_point = der::write_held(
+        CONTEXT_1,
+        &[&der::write_held(BIT_STRING, &[&[0], &point[..64]])],
+    );
+    let not_bits = der::write_held(CONTEXT_1, &[&der::write_held(OCTET_STRING, &[&point])]);
+    let unused = der::write_held(CONTEXT_1, &[&der::write_held(BIT_STRING, &[&[1], &point])]);
+    let unknown = der::write_held(CONTEXT_0, &[&oid(&[0x2b, 0x81, 0x04, 0x00, 0x23])]);
+    let not_oid = der::write_held(CONTEXT_0, &[&[0x05, 0]]);
     let cases: [(Vec<u8>, Reason); 9] = [
         (ec_key(0, &[&private]), Reason::Encoding),
         (ec_key(1, &[&short]), Reason::Invalid),
@@ -342,7 +357,7 @@ fn an_ec_key_is_version_1_with_a_private_value_at_the_curve_s_length() {
         assert_eq!(reason(pkcs8(&der)), refused, "{der:02x?}");
     }
     let not_sequence = wrap(
-        &der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]),
+        &der::write_held(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]),
         &private,
     );
     assert_eq!(reason(pkcs8(&not_sequence)), Reason::Encoding);
@@ -454,7 +469,7 @@ fn sec1_key(version: u8, parts: &[&[u8]]) -> Vec<u8> {
     let version = [0x02, 1, version];
     let mut all: Vec<&[u8]> = vec![&version];
     all.extend(parts);
-    der::write(SEQUENCE, &all).to_vec()
+    der::write_held(SEQUENCE, &all).to_vec()
 }
 
 fn sec1(der: &[u8]) -> Result<PrivateKey, KeyError> {
@@ -464,7 +479,7 @@ fn sec1(der: &[u8]) -> Result<PrivateKey, KeyError> {
 #[test]
 fn a_sec1_key_is_written_into_pkcs8_on_the_curve_it_names() {
     let der = base64(EC_SEC1);
-    let algorithm = der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]);
+    let algorithm = der::write_held(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P256)]);
     let expected = wrap(&algorithm, &der);
     let key = PrivateKey::from_pem(&armoured_secret("EC", "EC PRIVATE KEY", EC_SEC1)).unwrap();
     assert_eq!(key.kind(), KeyKind::Ec(Curve::P256));
@@ -483,10 +498,10 @@ fn a_sec1_key_is_written_into_pkcs8_on_the_curve_it_names() {
 
 #[test]
 fn a_sec1_key_on_p384_is_read_with_or_without_its_public_key() {
-    let private = der::write(OCTET_STRING, &[&[7; 48]]);
-    let named = der::write(CONTEXT_0, &[&oid(der::P384)]);
+    let private = der::write_held(OCTET_STRING, &[&[7; 48]]);
+    let named = der::write_held(CONTEXT_0, &[&oid(der::P384)]);
     let point = [[4].as_slice(), &[1; 96]].concat();
-    let public = der::write(CONTEXT_1, &[&der::write(BIT_STRING, &[&[0], &point])]);
+    let public = der::write_held(CONTEXT_1, &[&der::write_held(BIT_STRING, &[&[0], &point])]);
     for parts in [
         vec![&private[..], &named[..]],
         vec![&private[..], &named[..], &public[..]],
@@ -495,21 +510,21 @@ fn a_sec1_key_on_p384_is_read_with_or_without_its_public_key() {
         let key = sec1(&der).unwrap();
         assert_eq!(key.kind(), KeyKind::Ec(Curve::P384));
         assert_eq!(key.name(), None);
-        let algorithm = der::write(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P384)]);
+        let algorithm = der::write_held(SEQUENCE, &[&oid(der::EC_PUBLIC_KEY), &oid(der::P384)]);
         assert_eq!(*key.pkcs8_der().expose(), *wrap(&algorithm, &der));
     }
 }
 
 #[test]
 fn a_sec1_key_that_cannot_be_placed_on_a_curve_is_refused() {
-    let private = der::write(OCTET_STRING, &[&[7; 32]]);
-    let long = der::write(OCTET_STRING, &[&[7; 48]]);
-    let named = der::write(CONTEXT_0, &[&oid(der::P256)]);
+    let private = der::write_held(OCTET_STRING, &[&[7; 32]]);
+    let long = der::write_held(OCTET_STRING, &[&[7; 48]]);
+    let named = der::write_held(CONTEXT_0, &[&oid(der::P256)]);
     let point = [[4].as_slice(), &[1; 64]].concat();
-    let public = der::write(CONTEXT_1, &[&der::write(BIT_STRING, &[&[0], &point])]);
-    let unknown = der::write(CONTEXT_0, &[&oid(&[0x2b, 0x81, 0x04, 0x00, 0x23])]);
-    let not_oid = der::write(CONTEXT_0, &[&[0x05, 0]]);
-    let two = der::write(CONTEXT_0, &[&oid(der::P256), &oid(der::P256)]);
+    let public = der::write_held(CONTEXT_1, &[&der::write_held(BIT_STRING, &[&[0], &point])]);
+    let unknown = der::write_held(CONTEXT_0, &[&oid(&[0x2b, 0x81, 0x04, 0x00, 0x23])]);
+    let not_oid = der::write_held(CONTEXT_0, &[&[0x05, 0]]);
+    let two = der::write_held(CONTEXT_0, &[&oid(der::P256), &oid(der::P256)]);
     let cases: [(Vec<u8>, Reason); 12] = [
         // No curve is named, alone and before a public key.
         (sec1_key(1, &[&private]), Reason::Encoding),
@@ -530,7 +545,7 @@ fn a_sec1_key_that_cannot_be_placed_on_a_curve_is_refused() {
         assert_eq!(reason(sec1(&der)), refused, "{der:02x?}");
     }
     let version = [0x02, 2, 0x01, 0x00];
-    let wide = der::write(SEQUENCE, &[&version, &private, &named]);
+    let wide = der::write_held(SEQUENCE, &[&version, &private, &named]);
     assert_eq!(reason(sec1(&wide)), Reason::Encoding);
     let after = [&sec1_key(1, &[&private, &named])[..], &[0]].concat();
     assert_eq!(reason(sec1(&after)), Reason::Encoding);
@@ -551,9 +566,9 @@ fn a_sec1_key_that_cannot_be_read_names_its_secret_and_is_bounded() {
     );
     // A structure that names its curve and then runs past what a key is
     // read from.
-    let private = der::write(OCTET_STRING, &[&[7; 32]]);
-    let named = der::write(CONTEXT_0, &[&oid(der::P256)]);
-    let filler = der::write(CONTEXT_1, &[&vec![0; MOST_KEY_BYTES]]);
+    let private = der::write_held(OCTET_STRING, &[&[7; 32]]);
+    let named = der::write_held(CONTEXT_0, &[&oid(der::P256)]);
+    let filler = der::write_held(CONTEXT_1, &[&vec![0; MOST_KEY_BYTES]]);
     let huge = sec1_key(1, &[&private, &named, &filler]);
     assert_eq!(reason(sec1(&huge)), Reason::TooLarge);
 }

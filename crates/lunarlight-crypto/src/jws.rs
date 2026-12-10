@@ -18,7 +18,9 @@
 //!   accepts it: a list a token chooses from is a token that chooses how it
 //!   is checked. A header that marks any member as critical, with `crit`,
 //!   asks for an extension that is not understood here, and is refused
-//!   (section 4.1.11).
+//!   (section 4.1.11) as [`JwsError::Critical`], a refusal of its own: an
+//!   issuer that starts to use an extension is told apart from one that
+//!   signs with an algorithm that is not accepted.
 //! - The key is the one the header's `kid` names in a [`JwkSet`], or with no
 //!   `kid` the only key the set holds, and it has to fit the algorithm by
 //!   its kind, its `alg` and its `use` ([`Jwk::fits`]). A `kid` that names a
@@ -69,9 +71,11 @@ pub enum JwsError {
     /// whose `kid` is not text; or, once its key is found, a signature
     /// longer than any algorithm makes.
     Malformed,
-    /// The header names an algorithm that is not accepted, or none, or marks
-    /// a member as critical.
+    /// The header names an algorithm that is not accepted, or none.
     Algorithm,
+    /// The header marks a member as critical, with `crit`: it asks for an
+    /// extension that is not understood here.
+    Critical,
     /// The header names a key the set does not hold, or names none where the
     /// set holds more than one.
     UnknownKey,
@@ -96,6 +100,7 @@ impl JwsError {
         match self {
             Self::Malformed => "malformed",
             Self::Algorithm => "algorithm",
+            Self::Critical => "critical",
             Self::UnknownKey => "unknown_key",
             Self::UnfitKey => "unfit_key",
             Self::UnusableKey => "unusable_key",
@@ -109,8 +114,9 @@ impl fmt::Display for JwsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Malformed => "the token is not a JWS in its compact form",
-            Self::Algorithm => {
-                "the token is signed with an algorithm that is not accepted, or asks for an extension that is not understood"
+            Self::Algorithm => "the token is signed with an algorithm that is not accepted",
+            Self::Critical => {
+                "the token marks a member of its header as critical, an extension that is not understood"
             }
             Self::UnknownKey => "the token names a key that is not among the keys given",
             Self::UnfitKey => "the key the token names is not one for the algorithm it is signed with",
@@ -305,11 +311,12 @@ impl<'a> Compact<'a> {
     ///
     /// # Errors
     ///
-    /// [`JwsError::Algorithm`] where the header names no algorithm, one that
-    /// is not accepted, or has a `crit`.
+    /// [`JwsError::Critical`] where the header has a `crit`, whatever it
+    /// lists, and [`JwsError::Algorithm`] where it names no algorithm or one
+    /// that is not accepted.
     pub fn algorithm(&self, accepted: &[Algorithm]) -> Result<Algorithm, JwsError> {
         if self.header.contains_key("crit") {
-            return Err(JwsError::Algorithm);
+            return Err(JwsError::Critical);
         }
         self.member("alg")
             .and_then(Algorithm::from_jws)

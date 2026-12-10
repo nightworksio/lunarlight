@@ -1,5 +1,22 @@
-//! The PEM armour keys travel in (RFC 7468): DER in base64, between a
-//! `BEGIN` and an `END` line that name what it is.
+//! The PEM armour keys and certificates travel in (RFC 7468): DER in
+//! base64, between a `BEGIN` and an `END` line that name what it is.
+//!
+//! [`armour`] and [`unarmour`] write and read a block of anything public: a
+//! certificate, a public key, a request for a certificate. A block whose
+//! label names a private key is refused by both, as [`PemError::Private`]:
+//! its DER would sit in a plain `String` or `Vec`, which prints what it
+//! holds and is not zeroed when it is dropped. A private key is read and
+//! written by [`PrivateKey`](crate::PrivateKey), which keeps it in a
+//! [`Secret`](lunarlight_secret::Secret) and its PEM in one too.
+//!
+//! A label is what RFC 7468 allows (section 3): printable ASCII, with a
+//! single space or hyphen between two other characters, and nothing else.
+//! The block is written in lines of 64 characters, and read as the one
+//! block that is the whole of the text, with nothing around it but
+//! whitespace. Reading takes time in proportion to the text, and what it
+//! answers is shorter than the text.
+
+use std::fmt;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -26,10 +43,154 @@ const BEGIN: (&str, &str) = ("-----BEGIN ", "-----");
 /// What opens and closes the line that ends a block.
 const END: (&str, &str) = ("-----END ", "-----");
 
+/// What every label that names a private key ends with: PKCS#8's, PKCS#1's
+/// and SEC1's, and an encrypted PKCS#8 key's.
+const PRIVATE: &str = "PRIVATE KEY";
+
+/// Why a block is not written or not read.
+///
+/// It names what is wrong and never a part of the block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum PemError {
+    /// The text is not one PEM block with nothing but whitespace around it,
+    /// or its body is not base64.
+    Armour,
+    /// The label is not one RFC 7468 allows.
+    Label,
+    /// The label names a private key, which `PrivateKey` reads and writes.
+    Private,
+}
+
+impl PemError {
+    /// The refusal's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Armour => "armour",
+            Self::Label => "label",
+            Self::Private => "private",
+        }
+    }
+}
+
+impl fmt::Display for PemError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Armour => "the text is not one PEM block with nothing around it",
+            Self::Label => {
+                "the label is not printable ASCII with single spaces or hyphens between words"
+            }
+            Self::Private => {
+                "the block holds a private key, which is read and written as a PrivateKey"
+            }
+        })
+    }
+}
+
+impl std::error::Error for PemError {}
+
+/// One PEM block that was read: its label and the DER it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pem {
+    label: String,
+    der: Vec<u8>,
+}
+
+impl Pem {
+    /// The label, as the `BEGIN` and `END` lines write it, such as
+    /// `CERTIFICATE`.
+    #[must_use]
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// The DER the block holds.
+    #[must_use]
+    pub fn der(&self) -> &[u8] {
+        &self.der
+    }
+
+    /// The DER, kept.
+    #[must_use]
+    pub fn into_der(self) -> Vec<u8> {
+        self.der
+    }
+}
+
+/// The PEM block of `der` labelled `label`, such as `CERTIFICATE` or
+/// `PUBLIC KEY`, in lines of 64 characters, each line ending with `\n`.
+///
+/// # Errors
+///
+/// [`PemError::Label`] where the label is not one RFC 7468 allows, and
+/// [`PemError::Private`] where it names a private key.
+pub fn armour(label: &str, der: &[u8]) -> Result<String, PemError> {
+    public(label)?;
+    Ok(std::mem::take(&mut *armour_held(der, label)))
+}
+
+/// The one PEM block that is the whole of `text`, with only whitespace
+/// around it: its label and its DER.
+///
+/// Text before or after the block is refused, and so is a second block:
+/// either would let a file hold another value than the one that is read.
+/// A block with headers, which is how an encrypted key is written, is
+/// refused for its colon. A private key's block is refused before its body
+/// is decoded.
+///
+/// # Errors
+///
+/// [`PemError::Armour`] where `text` is not one block or its body is not
+/// base64, [`PemError::Label`] where its label is not one RFC 7468 allows,
+/// and [`PemError::Private`] where it names a private key.
+pub fn unarmour(text: &str) -> Result<Pem, PemError> {
+    let (label, inner) = split(text).ok_or(PemError::Armour)?;
+    public(label)?;
+    let der = decoded(inner).ok_or(PemError::Armour)?;
+    Ok(Pem {
+        label: label.to_owned(),
+        der: der.to_vec(),
+    })
+}
+
+/// Whether `label` is one RFC 7468 allows and names no private key.
+fn public(label: &str) -> Result<(), PemError> {
+    if !allowed(label) {
+        return Err(PemError::Label);
+    }
+    if label.ends_with(PRIVATE) {
+        return Err(PemError::Private);
+    }
+    Ok(())
+}
+
+/// Whether `label` is what RFC 7468 allows (section 3): characters from
+/// `!` to `~` other than `-`, with a single space or hyphen between two of
+/// them. It may be empty.
+fn allowed(label: &str) -> bool {
+    let character = |byte: u8| (0x21..=0x7e).contains(&byte) && byte != b'-';
+    let bytes = label.as_bytes();
+    let mut joined = false;
+    for (at, byte) in bytes.iter().enumerate() {
+        if character(*byte) {
+            joined = false;
+            continue;
+        }
+        let between = matches!(byte, b' ' | b'-') && !joined && at > 0;
+        if !between {
+            return false;
+        }
+        joined = true;
+    }
+    !joined
+}
+
 /// The PEM block of `der` labelled `label`, in a buffer of exactly its
 /// size, so a private key's block leaves no copy of itself behind in memory
 /// that was given back as it grew.
-pub(crate) fn armour(der: &[u8], label: &str) -> Zeroizing<String> {
+pub(crate) fn armour_held(der: &[u8], label: &str) -> Zeroizing<String> {
     let line = |(open, close): (&str, &str)| {
         open.len()
             .saturating_add(label.len())
@@ -68,7 +229,14 @@ pub(crate) fn armour(der: &[u8], label: &str) -> Zeroizing<String> {
 /// block: either would let a file hold another key than the one that is
 /// read. A block with headers, which is how an encrypted key is written,
 /// is refused for its colon.
-pub(crate) fn unarmour(text: &str) -> Option<(&str, Zeroizing<Vec<u8>>)> {
+pub(crate) fn unarmour_held(text: &str) -> Option<(&str, Zeroizing<Vec<u8>>)> {
+    let (label, inner) = split(text)?;
+    Some((label, decoded(inner)?))
+}
+
+/// The label and the body of the one block that is the whole of `text`,
+/// with only whitespace around it, before the body is decoded.
+fn split(text: &str) -> Option<(&str, &str)> {
     let text = text.trim();
     let rest = text.strip_prefix(BEGIN.0)?;
     let (label, rest) = rest.split_once(BEGIN.1)?;
@@ -77,7 +245,7 @@ pub(crate) fn unarmour(text: &str) -> Option<(&str, Zeroizing<Vec<u8>>)> {
     if ending != label || inner.contains("-----") {
         return None;
     }
-    Some((label, decoded(inner)?))
+    Some((label, inner))
 }
 
 /// The bytes `inner` holds in base64, read across any whitespace and ending

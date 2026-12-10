@@ -306,7 +306,7 @@ impl PublicKey {
         if text.len() > MOST_TEXT_BYTES {
             return Err(Reason::TooLarge.into());
         }
-        match pem::unarmour(text) {
+        match pem::unarmour_held(text) {
             Some((pem::PUBLIC_KEY, der)) => Self::from_spki(&der),
             Some((pem::RSA_PUBLIC_KEY, der)) => Self::from_pkcs1(&der),
             _ => Err(Reason::Armour.into()),
@@ -378,7 +378,7 @@ impl PublicKey {
             ),
         };
         let key = der::write(BIT_STRING, &[&[0], &key]);
-        std::mem::take(&mut *der::write(SEQUENCE, &[&algorithm, &key]))
+        der::write(SEQUENCE, &[&algorithm, &key])
     }
 
     /// An RSA key as a DER PKCS#1 `RSAPublicKey`, and nothing for a key of
@@ -389,10 +389,7 @@ impl PublicKey {
             Public::Rsa { modulus, exponent } => {
                 let modulus = der::integer(modulus);
                 let exponent = der::integer(exponent);
-                Some(std::mem::take(&mut *der::write(
-                    SEQUENCE,
-                    &[&modulus, &exponent],
-                )))
+                Some(der::write(SEQUENCE, &[&modulus, &exponent]))
             }
             Public::Ed25519(_) | Public::Ec { .. } | Public::MlDsa { .. } => None,
         }
@@ -402,7 +399,7 @@ impl PublicKey {
     /// lines of 64 characters.
     #[must_use]
     pub fn to_pem(&self) -> String {
-        std::mem::take(&mut *pem::armour(&self.to_spki(), pem::PUBLIC_KEY))
+        std::mem::take(&mut *pem::armour_held(&self.to_spki(), pem::PUBLIC_KEY))
     }
 
     /// The key as a JWK with the members its type requires and no other, in
@@ -511,7 +508,7 @@ const fn ml_dsa_oid(kind: KeyKind) -> &'static [u8] {
 
 /// The object identifier whose content is `content`, as DER.
 pub(crate) fn oid(content: &[u8]) -> Vec<u8> {
-    std::mem::take(&mut *der::write(OID, &[content]))
+    der::write(OID, &[content])
 }
 
 #[cfg(test)]

@@ -3,12 +3,12 @@ use crate::der::INTEGER;
 
 /// The DER `SEQUENCE` of `parts`.
 fn sequence(parts: &[&[u8]]) -> Vec<u8> {
-    der::write(SEQUENCE, parts).to_vec()
+    der::write(SEQUENCE, parts)
 }
 
 /// The DER `INTEGER` whose content is `content`, as it is.
 fn raw(content: &[u8]) -> Vec<u8> {
-    der::write(INTEGER, &[content]).to_vec()
+    der::write(INTEGER, &[content])
 }
 
 /// `length` bytes that end in `last`, after `first`.

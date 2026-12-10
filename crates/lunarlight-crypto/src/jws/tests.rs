@@ -154,11 +154,13 @@ fn the_algorithm_is_one_the_caller_accepts_and_nothing_is_critical() {
         (r#"{"alg":"rs256"}"#, Err(JwsError::Algorithm)),
         (r#"{"alg":7}"#, Err(JwsError::Algorithm)),
         ("{}", Err(JwsError::Algorithm)),
-        (r#"{"alg":"RS256","crit":[]}"#, Err(JwsError::Algorithm)),
+        (r#"{"alg":"RS256","crit":[]}"#, Err(JwsError::Critical)),
         (
             r#"{"alg":"RS256","crit":["exp"],"exp":1}"#,
-            Err(JwsError::Algorithm),
+            Err(JwsError::Critical),
         ),
+        // Asked first, so an extension is told whatever the algorithm is.
+        (r#"{"alg":"HS256","crit":["b64"]}"#, Err(JwsError::Critical)),
     ] {
         let written = token(header, "{}", b"");
         let read = Compact::read(&written).unwrap();
@@ -280,6 +282,7 @@ fn each_refusal_has_its_name_and_a_sentence() {
     for (error, kind) in [
         (JwsError::Malformed, "malformed"),
         (JwsError::Algorithm, "algorithm"),
+        (JwsError::Critical, "critical"),
         (JwsError::UnknownKey, "unknown_key"),
         (JwsError::UnfitKey, "unfit_key"),
         (JwsError::UnusableKey, "unusable_key"),

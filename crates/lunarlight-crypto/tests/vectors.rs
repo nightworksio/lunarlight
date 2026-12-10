@@ -41,6 +41,22 @@
 //!   `{ "class", "constructed", "number", "content" }`, its class by name
 //!   and its content in hex, until the bytes end or it refuses one, and in
 //!   hex the bytes it left.
+//! - `der-write/…`: `input` is `{ "tag", "parts" }`, an element's tag as
+//!   `{ "class", "constructed", "number" }` and its content as parts in hex,
+//!   written one after the other; or `{ "integer" }`, an unsigned number in
+//!   hex, big-endian, with as many leading zeros as it is given.
+//!   `expect` is `{ "ok": "<the element in hex>" }`: the tag and the length
+//!   each in their shortest form, and an integer without the zeros it does
+//!   not need and with one where its first bit is set. Every element it
+//!   writes, `der/` reads back as it was written.
+//! - `pem/armour/…`: `input` is `{ "label", "der" }`, the DER in base64.
+//!   `expect` is `{ "ok": "<the block>" }`, in lines of 64 characters each
+//!   ending with a line feed, or the error `label` for a label RFC 7468
+//!   does not allow, or `private` for one that names a private key.
+//! - `pem/unarmour/…`: `input` is `{ "text" }`. `expect` is `{ "ok": {
+//!   "label", "der" } }`, or the error `armour` for text that is not one
+//!   block with only whitespace around it, `label`, or `private`, which is
+//!   asked before the body is decoded.
 //! - `cose-key/…`: `input` is `{ "hex" }`, the bytes a `COSE_Key` starts.
 //!   `expect` is `{ "ok": { "cose", "kind", "length", "spki" } }`: the
 //!   algorithm the key names, by the number COSE gives it, which for a
@@ -132,7 +148,8 @@
 //!   with HMAC, which a runner can check without one. `expect` is `{ "ok":
 //!   { "algorithm", "key", "payload" } }`: the algorithm by its JWS name,
 //!   the key it is checked with as `jwk-set/` writes one, and the payload's
-//!   bytes. The errors are `malformed`, `algorithm`, `unknown_key`,
+//!   bytes. The errors are `malformed`, `critical` for a header with a
+//!   `crit`, whatever it lists, `algorithm`, `unknown_key`,
 //!   `unfit_key`, `unusable_key` and, where the signature is checked,
 //!   `malformed` for one longer than 1024 bytes and `wrong_signature`, in
 //!   the order they are asked. Every token a case that is not checked
@@ -376,6 +393,55 @@ mod runner {
             }));
         }
         json!({ "elements": elements, "rest": hex(reader.rest()) })
+    }
+
+    /// What `der-write/` answers: the element it writes, which `der/` reads
+    /// back as it was written.
+    fn der_write(input: &Value) -> Value {
+        use lunarlight_crypto::der::{self, Class, Tag};
+        if let Some(number) = input.get("integer") {
+            let written = der::integer(&unhex(number));
+            let mut reader = der::Reader::new(&written);
+            assert!(reader.unsigned().is_some() && reader.rest().is_empty());
+            return json!(hex(&written));
+        }
+        let given = &input["tag"];
+        let class = match text(&given["class"]) {
+            "universal" => Class::Universal,
+            "application" => Class::Application,
+            "context" => Class::Context,
+            "private" => Class::Private,
+            other => panic!("{other} is no class"),
+        };
+        let number = u32::try_from(given["number"].as_u64().unwrap()).unwrap();
+        let tag = Tag::new(class, given["constructed"].as_bool().unwrap(), number);
+        let parts: Vec<Vec<u8>> = input["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(unhex)
+            .collect();
+        let borrowed: Vec<&[u8]> = parts.iter().map(Vec::as_slice).collect();
+        let written = der::write(tag, &borrowed);
+        let mut reader = der::Reader::new(&written);
+        let read = reader.any().unwrap();
+        assert_eq!((read.tag(), read.content()), (tag, &borrowed.concat()[..]));
+        assert_eq!(reader.rest(), b"");
+        json!(hex(&written))
+    }
+
+    /// What `pem/armour/` and `pem/unarmour/` answer.
+    fn pem(case: &str, input: &Value) -> Result<Value, &'static str> {
+        use lunarlight_crypto::pem::{self, PemError};
+        if case.starts_with("pem/armour/") {
+            let block = pem::armour(text(&input["label"]), &bytes(&input["der"]))
+                .map_err(PemError::kind)?;
+            let read = pem::unarmour(&block).unwrap();
+            assert_eq!(read.der(), bytes(&input["der"]));
+            return Ok(json!(block));
+        }
+        let read = pem::unarmour(text(&input["text"])).map_err(PemError::kind)?;
+        Ok(json!({ "label": read.label(), "der": STANDARD.encode(read.der()) }))
     }
 
     /// What `cose-key/` answers.
@@ -854,6 +920,10 @@ mod runner {
             Ok(named(input))
         } else if case.starts_with("der/") {
             Ok(der(input))
+        } else if case.starts_with("der-write/") {
+            Ok(der_write(input))
+        } else if case.starts_with("pem/armour/") || case.starts_with("pem/unarmour/") {
+            pem(case, input)
         } else if case.starts_with("cose-key/") {
             cose_key(input)
         } else if case.starts_with("ecdsa/from-der/") {
