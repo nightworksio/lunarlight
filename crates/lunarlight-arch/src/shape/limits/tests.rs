@@ -145,3 +145,26 @@ fn the_rule_runs_over_every_component() {
         [(Rule::Limits, 3)]
     );
 }
+
+/// The inputs of a function are split at the commas of their own level,
+/// never at one inside a type's angle brackets, however deep, and a level
+/// closed opens the commas after it again.
+#[test]
+fn inputs_are_split_at_their_own_commas_alone() {
+    let split_of = |text: &str| -> Vec<String> {
+        let trees: Vec<TokenTree> = text
+            .parse::<proc_macro2::TokenStream>()
+            .expect("the fixture is Rust")
+            .into_iter()
+            .collect();
+        split(&trees)
+            .iter()
+            .map(|input| written(input).concat())
+            .collect()
+    };
+    assert_eq!(
+        split_of("self, by: Map<K, Vec<(A, B)>>, most: usize,"),
+        ["self", "by:Map<K,Vec<(A , B)>>", "most:usize"]
+    );
+    assert_eq!(split_of("a: X<Y<Z>>, b: u8"), ["a:X<Y<Z>>", "b:u8"]);
+}

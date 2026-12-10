@@ -201,6 +201,15 @@ fn a_component_with_vectors_and_no_runner_is_named() {
     let found = scratch.check().expect("the directories are read");
     assert_eq!(found.len(), 1, "no runner where one is looked for");
     assert!(found[0].starts_with("crates/lunarlight-webhook/tests/vectors.rs "));
+    // The table is read for its prefix and the directories it lets the
+    // crate alone answer, which this tree holds none of.
+    let table = &crate::table::TABLE;
+    let through_table = check(table, &scratch.0).expect("the directories are read");
+    assert_eq!(
+        through_table,
+        check_by(table.prefix, table.crate_only, &scratch.0).expect("the directories are read")
+    );
+    assert!(through_table.contains(&found[0]), "{through_table:?}");
 }
 
 #[test]
