@@ -185,10 +185,10 @@ fn escaped(text: &str, fresh: bool) -> String {
 }
 
 /// A list open: numbered from the next number, or not; how wide the
-/// marker of the last of its items still written is, which the items of a
-/// list in it are indented by; and how many quotes were open around it. A
-/// quote's lines are indented apart from what is around it, so only a list
-/// in the same quote indents an item.
+/// marker of the last of its items still written is, which every line
+/// that item holds after its first is indented by; and how many quotes
+/// were open around it. A quote's lines are indented apart from what is
+/// around it, so only a list in the same quote indents a line.
 struct List {
     next: Option<u64>,
     last: Option<usize>,
@@ -202,23 +202,27 @@ struct Open {
 }
 
 /// Where a list item's line starts in the output, and where its text
-/// starts, after its marker and a space. How wide its list's last item
-/// still written was before it, so that an item that holds nothing can be
-/// taken out as if it had never been written.
+/// starts, after its marker and a space. Whether it is in a list of its
+/// own, which ends with it, and how wide its list's last item still
+/// written was before it, so that an item that holds nothing can be taken
+/// out as if it had never been written.
 #[derive(Clone, Copy)]
 struct Item {
     start: usize,
     body: usize,
+    alone: bool,
     before: Option<usize>,
 }
 
-/// A quote open: where it starts in the output, and how far each of its
-/// lines after the first is indented, which is the width of the markers
-/// its first line is written beside.
+/// A quote open: where it starts in the output, how far each of its lines
+/// is indented, which is the indent of the items it is in, and whether its
+/// first line is written beside the markers of items, and so is indented
+/// already.
 #[derive(Clone, Copy)]
 struct Quote {
     start: usize,
     indent: usize,
+    beside: bool,
 }
 
 /// A link open: its target where it keeps one, and where its text starts.
@@ -251,6 +255,11 @@ struct Writer {
     spanned: bool,
     /// Whether the next text starts a block, a list item or a heading.
     fresh: bool,
+    /// Where a list item or the start of a list ended a block without a
+    /// blank line, which text written there starts after: text is a block
+    /// of its own beside an item, but the next item follows on the next
+    /// line, or the list would read as loose.
+    broken: Option<usize>,
 }
 
 impl Writer {
@@ -269,6 +278,7 @@ impl Writer {
             span_end: None,
             spanned: false,
             fresh: true,
+            broken: None,
         }
     }
 
@@ -309,6 +319,10 @@ impl Writer {
         self.close(&open.name);
         if let Some(item) = open.item {
             self.emptied(item);
+            if item.alone {
+                self.lists.pop();
+            }
+            self.broken = Some(self.out.len());
         }
     }
 
@@ -339,29 +353,62 @@ impl Writer {
         self.links.iter().any(|link| link.target.is_some())
     }
 
-    /// How wide the line being written is, where it holds nothing yet but
-    /// the indent and the markers of the list items it starts, in Markdown:
-    /// where what was written last is the marker of an item still open.
+    /// Whether the line being written holds nothing yet but the indent and
+    /// the markers of the list items it starts, in Markdown: whether what
+    /// was written last is the marker of an item still open.
     ///
     /// A block that starts there is written on that line. Its marker alone
     /// on a line of its own would be a line of `-`, which Markdown reads as
     /// the underline of a heading of the line above, or a number and a dot,
     /// which it reads as more of that line's paragraph; beside the block it
     /// starts the item the block is in: `- - x`, `- > q`, `1. 1. x`. The
-    /// block's lines after the first are indented by the width, so that
-    /// they stay in the item.
+    /// block's lines after the first are indented by the item's
+    /// [`depth`](Self::depth), so that they stay in the item.
     ///
     /// Where each marker ends is kept as it is written, not read back from
     /// the line: an item's text can look like a marker, as ten digits and
     /// a dot do, which Markdown reads as text.
-    fn beside_marker(&self) -> Option<usize> {
-        let marked = self.form == Form::Markdown
+    fn beside(&self) -> bool {
+        self.form == Form::Markdown
             && self
                 .open
                 .iter()
-                .any(|open| open.item.is_some_and(|item| item.body == self.out.len()));
-        let start = self.out.rfind('\n').map_or(0, |at| at.saturating_add(1));
-        marked.then(|| self.out.len().saturating_sub(start))
+                .any(|open| open.item.is_some_and(|item| item.body == self.out.len()))
+    }
+
+    /// How far a line that the items open hold is indented: the width of
+    /// the marker of each list in the innermost quote but the `skip`
+    /// innermost, which is where the text of the innermost item starts.
+    fn depth(&self, skip: usize) -> usize {
+        let quotes = self.quotes.len();
+        self.lists
+            .iter()
+            .rev()
+            .filter(|list| list.quotes == quotes)
+            .skip(skip)
+            .map(|list| list.last.unwrap_or_default())
+            .sum()
+    }
+
+    /// The indent of the items open, where a line of Markdown starts, so
+    /// that a block after an item's first stays in the item. It is written
+    /// only before what follows it on the line, so that no line is left
+    /// holding nothing but spaces.
+    fn lead(&mut self) {
+        if self.form == Form::Markdown && self.out.ends_with('\n') {
+            let indent = " ".repeat(self.depth(0));
+            self.out.push_str(&indent);
+        }
+    }
+
+    /// Inline content about to be written: after a blank line where a
+    /// list item or the start of a list ended a block there, and indented
+    /// into the items open where it starts a line.
+    fn inline(&mut self) {
+        if self.broken == Some(self.out.len()) {
+            self.block();
+        }
+        self.lead();
     }
 
     fn trim_end(&mut self) {
@@ -374,7 +421,7 @@ impl Writer {
             self.space();
             return;
         }
-        if self.beside_marker().is_some() {
+        if self.beside() {
             self.fresh = true;
             return;
         }
@@ -393,7 +440,7 @@ impl Writer {
             self.space();
             return;
         }
-        if self.beside_marker().is_some() {
+        if self.beside() {
             self.fresh = true;
             return;
         }
@@ -428,11 +475,13 @@ impl Writer {
             .split(|character: char| character.is_ascii_whitespace())
             .filter(|word| !word.is_empty())
             .collect();
-        if words.is_empty() || raw.starts_with(|character: char| character.is_ascii_whitespace()) {
-            self.space();
-        }
         if words.is_empty() {
+            self.space();
             return;
+        }
+        self.inline();
+        if raw.starts_with(|character: char| character.is_ascii_whitespace()) {
+            self.space();
         }
         let joined = words.join(" ");
         if self.code > 0 && self.form == Form::Markdown {
@@ -481,7 +530,11 @@ impl Writer {
         let code = held.strip_prefix('\n').unwrap_or(&held);
         let code = code.strip_suffix('\n').unwrap_or(code);
         self.block();
-        let indent = " ".repeat(self.beside_marker().unwrap_or_default());
+        self.lead();
+        let indent = match self.form {
+            Form::Markdown => " ".repeat(self.depth(0)),
+            Form::Text | Form::Line => String::new(),
+        };
         if self.form == Form::Markdown && self.spanned {
             self.lines(code, &indent);
         } else if self.form == Form::Markdown {
@@ -529,6 +582,14 @@ impl Writer {
         }
     }
 
+    /// The mark that opens emphasis, as inline content.
+    fn open_mark(&mut self, mark: &str) {
+        if self.form == Form::Markdown {
+            self.inline();
+            self.out.push_str(mark);
+        }
+    }
+
     /// The element `name` begun, and where it is a list item begun, where
     /// that item is.
     fn opened(&mut self, name: &str, element: &Element<'_>) -> Option<Item> {
@@ -554,7 +615,7 @@ impl Writer {
         match name {
             // A break beside a marker breaks nothing: the line holds no
             // text yet, and the marker alone would be left on it.
-            "br" if self.beside_marker().is_some() => self.fresh = true,
+            "br" if self.beside() => self.fresh = true,
             "br" => {
                 self.trim_end();
                 let to = if self.form == Form::Markdown {
@@ -569,11 +630,8 @@ impl Writer {
                 self.block();
                 // Beside the markers of items, a rule of `-` would make the
                 // whole line one rule, and no item.
-                let rule = if self.beside_marker().is_some() {
-                    "***"
-                } else {
-                    "---"
-                };
+                let rule = if self.beside() { "***" } else { "---" };
+                self.lead();
                 self.out.push_str(rule);
                 self.block();
             }
@@ -583,31 +641,30 @@ impl Writer {
                     .get(1..)
                     .and_then(|level| level.parse().ok())
                     .unwrap_or(1);
+                self.lead();
                 self.mark(&format!("{} ", "#".repeat(level)));
             }
-            "strong" | "b" => self.mark("**"),
-            "em" | "i" => self.mark("*"),
-            "del" | "s" | "strike" => self.mark("~~"),
+            "strong" | "b" => self.open_mark("**"),
+            "em" | "i" => self.open_mark("*"),
+            "del" | "s" | "strike" => self.open_mark("~~"),
             "code" => self.code = self.code.saturating_add(1),
             "pre" => {
                 self.block();
                 self.preformatted = 1;
             }
-            "ul" => {
+            "ul" | "ol" => {
+                // A list follows the line above it straight, but text in
+                // it outside its items is a block of its own.
                 self.line();
-                self.lists.push(List {
-                    next: None,
-                    last: None,
-                    quotes: self.quotes.len(),
+                self.broken = Some(self.out.len());
+                let next = (name == "ol").then(|| {
+                    element
+                        .value("start")
+                        .and_then(|start| start.trim().parse().ok())
+                        .unwrap_or(1)
                 });
-            }
-            "ol" => {
-                self.line();
-                let start = element
-                    .value("start")
-                    .and_then(|start| start.trim().parse().ok());
                 self.lists.push(List {
-                    next: Some(start.unwrap_or(1)),
+                    next,
                     last: None,
                     quotes: self.quotes.len(),
                 });
@@ -615,10 +672,14 @@ impl Writer {
             "li" => return Some(self.item()),
             "blockquote" => {
                 self.block();
-                let indent = self.beside_marker().unwrap_or_default();
+                let indent = match self.form {
+                    Form::Markdown => self.depth(0),
+                    Form::Text | Form::Line => 0,
+                };
                 let quote = (!self.linking()).then_some(Quote {
                     start: self.out.len(),
                     indent,
+                    beside: self.beside(),
                 });
                 self.quotes.push(quote);
             }
@@ -640,21 +701,29 @@ impl Writer {
     fn item(&mut self) -> Item {
         self.line();
         let start = self.out.len();
+        // An item is in the list open around it where no other item and no
+        // quote is open between them. Any other is a list of its own, which
+        // ends with it: a browser shows it as an item all the same.
+        let quotes = self.quotes.len();
+        let around = self
+            .open
+            .iter()
+            .rev()
+            .map(|open| open.name.as_str())
+            .find(|name| matches!(*name, "ul" | "ol" | "li"));
+        let alone = !matches!(around, Some("ul" | "ol"))
+            || self.lists.last().is_none_or(|list| list.quotes != quotes);
+        if alone {
+            self.lists.push(List {
+                next: None,
+                last: None,
+                quotes,
+            });
+        }
         // Beside the marker of the item it is in, an item is indented by
         // that marker already.
-        let quotes = self.quotes.len();
-        let beside = self.beside_marker().is_some();
-        let indent: usize = if beside {
-            0
-        } else {
-            self.lists
-                .iter()
-                .rev()
-                .skip(1)
-                .filter(|list| list.quotes == quotes)
-                .map(|list| list.last.unwrap_or_default())
-                .sum()
-        };
+        let beside = self.beside();
+        let indent = if beside { 0 } else { self.depth(1) };
         let mut marker = "- ".to_owned();
         let mut before = None;
         let mut interrupts = false;
@@ -683,6 +752,7 @@ impl Writer {
         Item {
             start,
             body: self.out.len(),
+            alone,
             before,
         }
     }
@@ -696,6 +766,7 @@ impl Writer {
             .filter(|_| !self.linking() && self.form != Form::Line)
             .map(safe_url);
         if target.is_some() && self.form == Form::Markdown {
+            self.inline();
             self.out.push('[');
         }
         self.links.push(Link {
@@ -756,7 +827,12 @@ impl Writer {
             "del" | "s" | "strike" => self.mark("~~"),
             "code" => self.code = self.code.saturating_sub(1),
             "blockquote" => {
-                let Some(Some(Quote { start, indent })) = self.quotes.pop() else {
+                let Some(Some(Quote {
+                    start,
+                    indent,
+                    beside,
+                })) = self.quotes.pop()
+                else {
                     self.block();
                     return;
                 };
@@ -769,7 +845,11 @@ impl Writer {
                     .lines()
                     .enumerate()
                     .map(|(index, line)| {
-                        let indent = if index == 0 { "" } else { indent.as_str() };
+                        let indent = if index == 0 && beside {
+                            ""
+                        } else {
+                            indent.as_str()
+                        };
                         if line.is_empty() {
                             format!("{indent}>")
                         } else {

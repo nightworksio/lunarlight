@@ -423,28 +423,6 @@ fn preformatted_text_a_block_would_keep_from_reading_back_is_code_spans() {
     assert_eq!(md("<pre>x\n---\na\n--</pre>"), "```\nx\n---\na\n--\n```");
 }
 
-/// Whether `token` is the marker of a list item as an item is written: a
-/// `-`, or a number and a dot.
-fn marker(token: &str) -> bool {
-    token == "-"
-        || token.strip_suffix('.').is_some_and(|number| {
-            !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
-        })
-}
-
-/// Every line that holds nothing but the markers of list items, and the
-/// `>` of quotes: a marker alone, which Markdown reads as the underline of
-/// a heading or as more of a paragraph.
-fn bare_markers(markdown: &str) -> Vec<&str> {
-    markdown
-        .lines()
-        .filter(|line| {
-            let mut tokens = line.split([' ', '>']).filter(|token| !token.is_empty());
-            tokens.clone().next().is_some() && tokens.all(marker)
-        })
-        .collect()
-}
-
 /// Whether a reader of `markdown` finds a heading in it.
 fn headed(markdown: &str) -> bool {
     let document = parse(markdown, &Options::new()).unwrap();
@@ -463,7 +441,10 @@ fn a_block_an_item_starts_with_is_written_beside_its_marker() {
     for (html, written) in [
         ("a<ul><li><ul><li>x</ul></ul>", "a\n- - x"),
         ("a<ol><li><ol><li>x</ol></ol>", "a\n1. 1. x"),
-        ("a<ul><li><ul><li>x<li>y</ul>z</ul>", "a\n- - x\n  - y\n\nz"),
+        (
+            "a<ul><li><ul><li>x<li>y</ul>z</ul>",
+            "a\n- - x\n  - y\n\n  z",
+        ),
         ("<ol><li><ul><li>x<li>y</ul></ol>", "1. - x\n   - y"),
         ("a<ul><li><hr></ul>", "a\n- ***"),
         ("a<ul><li><ul><li><hr></ul></ul>", "a\n- - ***"),
@@ -478,7 +459,7 @@ fn a_block_an_item_starts_with_is_written_beside_its_marker() {
         ),
         (
             "a<ul><li><pre>x\n\ny</pre>b</ul>",
-            "a\n- ```\n  x\n\n  y\n  ```\n\nb",
+            "a\n- ```\n  x\n\n  y\n  ```\n\n  b",
         ),
         ("a<ul><li><p>x</p></ul>", "a\n- x"),
         ("a<ul><li><br>x</ul>", "a\n- x"),
@@ -552,28 +533,278 @@ fn text_that_looks_like_a_marker_is_no_marker() {
     }
 }
 
-/// Every HTML of up to six of these pieces is read into Markdown that reads
-/// back, with no heading the HTML did not have and no marker alone on a
-/// line. An end tag with nothing of its name open before it is left out
-/// by the reader, so the HTML it is in is read as a shorter one already
-/// tried, and is skipped.
+/// Every block an item holds after its first is indented into the item,
+/// after a blank line. Text in a list outside its items is a block of its
+/// own, in the item before it, or before the list where no item is, and an
+/// item outside its list's items is a list of its own.
 #[test]
-fn no_item_s_marker_is_left_alone_on_its_line() {
-    const PIECES: [&str; 12] = [
+fn every_block_an_item_holds_stays_in_it() {
+    for (html, written) in [
+        (
+            "<ul><li><p>a</p><p>b</p></li><li>c</ul>",
+            "- a\n\n  b\n\n- c",
+        ),
+        (
+            "<ol><li>a<h2>h</h2></li><li>c</ol>",
+            "1. a\n\n   ## h\n\n2. c",
+        ),
+        ("<ul><li><h1>t</h1>more</ul>", "- # t\n\n  more"),
+        ("<ul><li>a<hr>b</ul>", "- a\n\n  ---\n\n  b"),
+        (
+            "<ul><li>a<pre>x\ny</pre></ul>",
+            "- a\n\n  ```\n  x\n  y\n  ```",
+        ),
+        (
+            "<ul><li>a<blockquote>q<p>r</blockquote></ul>",
+            "- a\n\n  > q\n  >\n  > r",
+        ),
+        (
+            "<ul><li>a<b>b</b><p><i>c</i> <a href=\"https://e.org\">d</a>",
+            "- a**b**\n\n  *c* [d](https://e.org)",
+        ),
+        ("<ul><li>a</li>b<li>c</li>d</ul>", "- a\n\n  b\n- c\n\n  d"),
+        ("<ul><li>a<ul><li></ul>b</ul>", "- a\n\n  b"),
+        ("a<ul>b<li>c</ul>", "a\n\nb\n- c"),
+        (
+            "<ol><li>a<blockquote><li>b</blockquote></ol>",
+            "1. a\n\n   > - b",
+        ),
+        ("<ol><h2>t<li>a</h2><li>b</ol>", "## t\n1. a\n\n2. b"),
+        (
+            "<ul><li><blockquote><ul><li>x<pre>a\nb</pre></ul></blockquote></ul>",
+            "- > - x\n  >\n  >   ```\n  >   a\n  >   b\n  >   ```",
+        ),
+    ] {
+        let markdown = md(html);
+        assert_eq!(markdown, written, "{html}");
+        assert_eq!(
+            normal(found(&markdown)),
+            normal(shown(&dom(html))),
+            "{html}"
+        );
+    }
+}
+
+/// A block as Markdown and HTML both have it: what the structural check
+/// compares, without the text.
+#[derive(Debug, Clone, PartialEq)]
+enum Block {
+    List {
+        ordered: bool,
+        items: Vec<Vec<Block>>,
+    },
+    Quote(Vec<Block>),
+    Rule,
+    Code,
+    Heading,
+    Paragraph,
+    Other(String),
+}
+
+/// An HTML element, as the reader closes it, or text, which shows
+/// something where it holds more than white space.
+enum Dom {
+    Element(String, Vec<Dom>),
+    Text(bool),
+}
+
+/// `html` as the reader reads it, with the ends it implies.
+fn dom(html: &str) -> Vec<Dom> {
+    let mut reader = Reader::new(html, lunarlight_xml::Options::new(128).html());
+    let mut stack = vec![(String::new(), Vec::new())];
+    let close = |stack: &mut Vec<(String, Vec<Dom>)>| {
+        let (name, children) = stack.pop().unwrap();
+        stack
+            .last_mut()
+            .unwrap()
+            .1
+            .push(Dom::Element(name, children));
+    };
+    loop {
+        match reader.read() {
+            Ok(Event::Start(element)) => {
+                stack.push((element.name().to_ascii_lowercase(), Vec::new()));
+            }
+            Ok(Event::End(_)) => close(&mut stack),
+            Ok(Event::Text(text)) => {
+                let shows = !text.as_str().trim_ascii().is_empty();
+                stack.last_mut().unwrap().1.push(Dom::Text(shows));
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
+    while stack.len() > 1 {
+        close(&mut stack);
+    }
+    stack.pop().unwrap().1
+}
+
+/// The blocks the HTML `nodes` show, as Markdown can hold them. Text and
+/// what is inline with it is a paragraph; preformatted text is one block,
+/// whatever it holds. A heading's line is its text up to the first block
+/// in it, and what follows that block is blocks of its own, as Markdown's
+/// heading is one line. What a list holds outside its items is in the item
+/// before it that holds something, as an item that holds nothing is left
+/// out, or before the list where no such item is. A list item outside its
+/// list's items is in a list of its own, of the kind of the list around
+/// it, or of bullets where another item or a quote is between them.
+fn shown(nodes: &[Dom]) -> Vec<Block> {
+    let mut blocks = Vec::new();
+    shown_into(nodes, &mut blocks, &mut false, None);
+    blocks
+}
+
+fn shown_into(nodes: &[Dom], blocks: &mut Vec<Block>, paragraph: &mut bool, kind: Option<bool>) {
+    for node in nodes {
+        let Dom::Element(name, children) = node else {
+            if matches!(node, Dom::Text(true)) && !*paragraph {
+                blocks.push(Block::Paragraph);
+                *paragraph = true;
+            }
+            continue;
+        };
+        match name.as_str() {
+            "br" | "b" | "i" | "code" | "span" | "a" => {
+                shown_into(children, blocks, paragraph, kind);
+                continue;
+            }
+            "hr" => blocks.push(Block::Rule),
+            "pre" => blocks.push(Block::Code),
+            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                blocks.push(Block::Heading);
+                shown_into(children, blocks, &mut true, kind);
+            }
+            "blockquote" => blocks.push(Block::Quote(shown(children))),
+            "li" => blocks.push(Block::List {
+                ordered: kind.unwrap_or(false),
+                items: vec![shown(children)],
+            }),
+            "ul" | "ol" => {
+                let ordered = name == "ol";
+                let mut items: Vec<Vec<Block>> = Vec::new();
+                let mut open = false;
+                for child in children {
+                    if let Dom::Element(name, inner) = child
+                        && name == "li"
+                    {
+                        items.push(shown(inner));
+                        open = false;
+                        continue;
+                    }
+                    let into = match items
+                        .iter_mut()
+                        .rfind(|item| !normal((*item).clone()).is_empty())
+                    {
+                        Some(item) => item,
+                        None => &mut *blocks,
+                    };
+                    shown_into(std::slice::from_ref(child), into, &mut open, Some(ordered));
+                }
+                blocks.push(Block::List { ordered, items });
+            }
+            _ => shown_into(children, blocks, &mut false, kind),
+        }
+        *paragraph = false;
+    }
+}
+
+/// The blocks a reader of `markdown` finds in it.
+fn found(markdown: &str) -> Vec<Block> {
+    fn blocks(nodes: &[Node]) -> Vec<Block> {
+        nodes
+            .iter()
+            .map(|node| match node {
+                Node::List(list) => Block::List {
+                    ordered: list.ordered,
+                    items: list
+                        .children
+                        .iter()
+                        .map(|item| blocks(item.children().map_or(&[][..], Vec::as_slice)))
+                        .collect(),
+                },
+                Node::Blockquote(quote) => Block::Quote(blocks(&quote.children)),
+                Node::ThematicBreak(_) => Block::Rule,
+                Node::Code(_) => Block::Code,
+                Node::Heading(_) => Block::Heading,
+                Node::Paragraph(_) => Block::Paragraph,
+                other => Block::Other(format!("{other:?}")),
+            })
+            .collect()
+    }
+    let document = parse(markdown, &Options::new()).unwrap();
+    blocks(document.tree().children().map_or(&[][..], Vec::as_slice))
+}
+
+/// `blocks` with what Markdown cannot hold apart taken as one: an item, a
+/// list or a quote that holds nothing is left out, as the Markdown leaves
+/// it out, and two lists of one kind side by side are one list, as
+/// Markdown reads them.
+fn normal(blocks: Vec<Block>) -> Vec<Block> {
+    let mut kept: Vec<Block> = Vec::new();
+    for block in blocks {
+        let block = match block {
+            Block::List { ordered, items } => {
+                let items: Vec<Vec<Block>> = items
+                    .into_iter()
+                    .map(normal)
+                    .filter(|item| !item.is_empty())
+                    .collect();
+                if items.is_empty() {
+                    continue;
+                }
+                Block::List { ordered, items }
+            }
+            Block::Quote(inner) => {
+                let inner = normal(inner);
+                if inner.is_empty() {
+                    continue;
+                }
+                Block::Quote(inner)
+            }
+            other => other,
+        };
+        match (kept.last_mut(), block) {
+            (
+                Some(Block::List { ordered, items }),
+                Block::List {
+                    ordered: next,
+                    items: more,
+                },
+            ) if *ordered == next => items.extend(more),
+            (_, block) => kept.push(block),
+        }
+    }
+    kept
+}
+
+/// Every HTML of up to five of these pieces is read into Markdown that
+/// reads back into the blocks the HTML shows: its lists, their items and
+/// how they nest, its quotes, rules, headings, preformatted text and
+/// paragraphs. An end tag with nothing of its name open before it is left
+/// out by the reader, so the HTML it is in is read as a shorter one
+/// already tried, and is skipped.
+#[test]
+fn markdown_reads_back_into_the_blocks_the_html_shows() {
+    const PIECES: [&str; 15] = [
         "a",
+        "1234567890. ",
         "<ul>",
         "</ul>",
         "<ol>",
         "</ol>",
         "<li>",
+        "</li>",
         "<blockquote>",
         "</blockquote>",
         "<hr>",
         "<pre>",
         "<p>",
-        "<br>",
+        "<h2>",
+        "</h2>",
     ];
-    let mut seen = std::collections::HashSet::new();
+    let mut read = std::collections::HashMap::new();
+    let mut wrong = Vec::new();
     let mut picks = vec![0_usize; 0];
     loop {
         let pieces: Vec<&str> = picks.iter().map(|&pick| PIECES[pick]).collect();
@@ -582,25 +813,35 @@ fn no_item_s_marker_is_left_alone_on_its_line() {
                 .strip_prefix("</")
                 .is_some_and(|name| !pieces[..at].contains(&format!("<{name}").as_str()))
         });
-        let html = pieces.concat();
-        let markdown = if stray { String::new() } else { md(&html) };
-        if !stray && seen.insert(markdown.clone()) {
-            assert_eq!(
-                bare_markers(&markdown),
-                Vec::<&str>::new(),
-                "{html:?} {markdown:?}"
-            );
-            assert!(!headed(&markdown), "{html:?} {markdown:?}");
+        if !stray {
+            let html = pieces.concat();
+            let markdown = md(&html);
+            let back = read
+                .entry(markdown.clone())
+                .or_insert_with(|| normal(found(&markdown)));
+            let shows = normal(shown(&dom(&html)));
+            if *back != shows {
+                wrong.push(format!(
+                    "{html:?} -> {markdown:?}\n  shows {shows:?}\n  reads {back:?}"
+                ));
+            }
         }
-        // The next pick of pieces, counting in base twelve, one longer
+        // The next pick of pieces, counting in base fifteen, one longer
         // once every pick of this length is done.
         match picks.iter().rposition(|&pick| pick + 1 < PIECES.len()) {
             Some(at) => {
                 picks[at] += 1;
                 picks[at + 1..].fill(0);
             }
-            None if picks.len() < 6 => picks = vec![0; picks.len() + 1],
+            None if picks.len() < 5 => picks = vec![0; picks.len() + 1],
             None => break,
         }
     }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong of {}:\n{}",
+        wrong.len(),
+        read.len(),
+        wrong.join("\n")
+    );
 }
