@@ -17,11 +17,29 @@ const SKIPPED: [char; 4] = [' ', '\t', '\r', '\n'];
 /// it as text, and runs nothing in it.
 const GUARD: char = '\'';
 
+/// Whether `cell` is a plain decimal number and nothing else: an optional
+/// `+` or `-`, digits, and optionally a `.` and digits, with no exponent
+/// and no space. A spreadsheet reads it as a number and runs nothing, and
+/// guarded it would be text, so a column of amounts would no longer add
+/// up.
+fn number(cell: &str) -> bool {
+    let unsigned = cell.strip_prefix(['+', '-']).unwrap_or(cell);
+    let (whole, fraction) = unsigned
+        .split_once('.')
+        .map_or((unsigned, None), |(whole, fraction)| {
+            (whole, Some(fraction))
+        });
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    digits(whole) && fraction.is_none_or(digits)
+}
+
 /// Whether a spreadsheet would run `cell`: it starts with a tab or a
 /// carriage return, which OWASP counts among the dangerous starts, or with
-/// a sign after what a spreadsheet passes over.
+/// a sign after what a spreadsheet passes over, and it is no plain number.
 fn formula(cell: &str) -> bool {
-    cell.starts_with(['\t', '\r']) || cell.trim_start_matches(SKIPPED).starts_with(SIGNS)
+    let starts =
+        cell.starts_with(['\t', '\r']) || cell.trim_start_matches(SKIPPED).starts_with(SIGNS);
+    starts && !number(cell)
 }
 
 /// Whether `cell` is guarded when written: a formula, or a formula with
@@ -39,8 +57,11 @@ fn guards(cell: &str) -> bool {
 ///
 /// A cell is guarded where it starts with a tab or a carriage return, or
 /// where its first sign after spaces, tabs and line ends is one of
-/// [`SIGNS`]. A cell that starts with `'`s before such a cell is guarded
-/// too, so [`unguarded`] gives back every cell this was handed.
+/// [`SIGNS`], unless it is a plain decimal number: an optional sign,
+/// digits, and optionally a `.` and digits, as `-5` and `+5.5` are, which a
+/// spreadsheet reads as a number and runs nothing. A cell that starts with
+/// `'`s before such a cell is guarded too, so [`unguarded`] gives back
+/// every cell this was handed.
 ///
 /// ```
 /// use lunarlight_csv::guarded;
@@ -48,6 +69,8 @@ fn guards(cell: &str) -> bool {
 /// assert_eq!(guarded("=HYPERLINK(\"x\")"), "'=HYPERLINK(\"x\")");
 /// assert_eq!(guarded("  @SUM(A1)"), "'  @SUM(A1)");
 /// assert_eq!(guarded("'=1"), "''=1");
+/// assert_eq!(guarded("-5.50"), "-5.50");
+/// assert_eq!(guarded("-5e3"), "'-5e3");
 /// assert_eq!(guarded("Café"), "Café");
 /// assert_eq!(guarded("'tis"), "'tis");
 /// ```
@@ -97,9 +120,29 @@ mod tests {
             let cell = format!("{sign}1+1");
             assert_eq!(guarded(&cell), format!("'{cell}"), "{sign}");
         }
-        for cell in ["=", "+", "-", "@", "-5", "@user", "＝1"] {
+        for cell in ["=", "+", "-", "@", "@user", "＝1", "－5"] {
             assert_eq!(guarded(cell), format!("'{cell}"));
         }
+    }
+
+    #[test]
+    fn a_plain_decimal_number_is_written_as_it_is() {
+        for cell in ["-5", "+5.5", "-0", "+00.10", "-123456789.987654321"] {
+            assert!(
+                matches!(guarded(cell), Cow::Borrowed(same) if same == cell),
+                "{cell}"
+            );
+            assert_eq!(unguarded(cell), cell);
+        }
+        // Anything more is a formula a spreadsheet may run.
+        for cell in [
+            "-5e3", "- 5", "-5+1", "-.5", "-5.", "-5.5.5", " -5", "-5 ", "+-5", "-٥", "-5\n",
+        ] {
+            assert_eq!(guarded(cell), format!("'{cell}"), "{cell:?}");
+        }
+        // A number with a `'` before it is the cell's own text.
+        assert_eq!(guarded("'-5"), "'-5");
+        assert_eq!(unguarded("'-5"), "'-5");
     }
 
     #[test]
@@ -149,7 +192,9 @@ mod tests {
 
     #[test]
     fn every_cell_reads_back_as_it_was_written() {
-        let pieces = ["", "'", "=", " ", "\t", "\r", "\n", "a", "-", "＠", "x"];
+        let pieces = [
+            "", "'", "=", " ", "\t", "\r", "\n", "a", "-", "＠", "5", ".",
+        ];
         for first in pieces {
             for second in pieces {
                 for third in pieces {

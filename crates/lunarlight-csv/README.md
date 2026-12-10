@@ -49,10 +49,14 @@ the line of the row it was met in.
 
 A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@`, or with
 their full-width forms, which some locales read as the same, and a cell
-that starts with a tab or a carriage return, which some read as the
-start of another cell. It skips spaces, tabs and line ends before it
+that starts with a tab or a carriage return, which OWASP counts among
+the dangerous starts. It skips spaces, tabs and line ends before it
 looks, so a sign after them counts too. Such a cell is written with a
 `'` before it, as OWASP advises, and the spreadsheet shows it as text.
+A plain decimal number, an optional sign, digits, and optionally a `.`
+and digits, is a number to a spreadsheet and runs nothing, so `-5` and
+`+5.5` are written as they are and a column of amounts still adds up;
+`-5e3`, `- 5` and `-5+1` are guarded.
 
 The guard is one a reader can take off again: a cell that starts with
 `'`s before a formula is guarded too, so `unguarded` takes one `'` off
