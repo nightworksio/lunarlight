@@ -190,12 +190,8 @@ test('bytes are written in lower-case hexadecimal, two digits to a byte', () => 
 });
 
 test('a bound is a count: a whole number, and not negative', () => {
-    expect(() => {
-        counts();
-    }).not.toThrow();
-    expect(() => {
-        counts(0, 1, Number.MAX_SAFE_INTEGER);
-    }).not.toThrow();
+    expect(counts()).toEqual([]);
+    expect(counts(0, 1, Number.MAX_SAFE_INTEGER)).toEqual([0, 1, Number.MAX_SAFE_INTEGER]);
     for (const [bound, written] of [
         [-1, '-1'],
         [0.5, '0.5'],

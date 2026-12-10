@@ -19,8 +19,8 @@ the Rust crates do:
 - `sha256` and `hex`: the SHA-256 of bytes, worked out at once where the
   platform's digest is waited for, and bytes as lower-case hexadecimal.
 - `lower`: a text in the lower case of ASCII alone.
-- `counts`: whether every bound a reader's `Limits` is given is a count, a
-  whole number and not negative, as Rust's `usize` is; a `RangeError`
+- `counts`: the bounds a reader's `Limits` is given, where each is a count,
+  a whole number and not negative, as Rust's `usize` is; a `RangeError`
   where one is not.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
