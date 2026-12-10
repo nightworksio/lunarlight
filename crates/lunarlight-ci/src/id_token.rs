@@ -16,6 +16,7 @@
 
 use std::fmt;
 
+use lunarlight_crypto::jws::Compact;
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
     Base, CallError, Flow, HttpError, MediaReading, Method, Plain, Request, Response, Step, media,
@@ -24,7 +25,6 @@ use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
 
 use crate::answered::Answered;
-use crate::claims;
 use crate::job::{Ci, Variables};
 
 /// The most bytes an ID token is read in. A CI's token is a JWT of a
@@ -349,11 +349,9 @@ impl Flow for Asking {
 /// `audience` where one is asked. Its signature is the party's that takes
 /// it to check, against the CI's keys.
 fn checked(token: &str, audience: Option<&str>, ci: Ci) -> Result<Secret<String>, IdTokenError> {
-    let unreadable = || IdTokenError::new(IdTokenKind::Unreadable, Some(ci));
-    if token.len() > MOST_ID_TOKEN_BYTES {
-        return Err(unreadable());
-    }
-    let claims = claims::of(token).ok_or_else(unreadable)?;
+    let claims = Compact::read_within(token, MOST_ID_TOKEN_BYTES)
+        .and_then(|read| read.unverified_claims())
+        .map_err(|_| IdTokenError::new(IdTokenKind::Unreadable, Some(ci)))?;
     if let Some(audience) = audience {
         let named = match claims.get("aud") {
             Some(Value::String(one)) => one == audience,

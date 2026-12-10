@@ -165,6 +165,19 @@ fn a_token_that_names_no_run_makes_no_artifact_but_reaches_the_cache() {
             URL_SAFE_NO_PAD.encode("{}"),
             URL_SAFE_NO_PAD.encode(r#"{"scp":7}"#)
         ),
+        // A key named by other than text, as no JWS names one.
+        format!(
+            "{}.{}.c2ln",
+            URL_SAFE_NO_PAD.encode(r#"{"kid":7}"#),
+            URL_SAFE_NO_PAD.encode(json!({ "scp": RUN }).to_string())
+        ),
+        // No signature, and longer than any token is read.
+        format!(
+            "{}.{}.",
+            URL_SAFE_NO_PAD.encode("{}"),
+            URL_SAFE_NO_PAD.encode(json!({ "scp": RUN }).to_string())
+        ),
+        format!("{}{}", token(RUN), "A".repeat(16 * 1024)),
     ] {
         let results = Results::new("https://results.example", Secret::new(token.clone())).unwrap();
         let error = results.create_artifact("a", "text/plain").unwrap_err();

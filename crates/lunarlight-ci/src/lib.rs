@@ -70,7 +70,6 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod answered;
-mod claims;
 mod command;
 mod id_token;
 mod job;

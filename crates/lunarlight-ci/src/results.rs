@@ -29,6 +29,7 @@
 
 use std::fmt;
 
+use lunarlight_crypto::jws::Compact;
 use lunarlight_http::{
     Base, CallError, HttpError, MediaReading, Method, Plain, Request, Response, base,
 };
@@ -36,7 +37,6 @@ use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
 
 use crate::answered::Answered;
-use crate::claims;
 use crate::job::Variables;
 
 /// Where the results service is, as the runner hands it to an action.
@@ -269,7 +269,9 @@ impl fmt::Debug for Results {
 /// The run's and the job's ids a runtime token names in its scope
 /// `Actions.Results:<run>:<job>`, as the toolkit reads them.
 fn run_of(token: &str) -> Option<(String, String)> {
-    let claims = claims::of(token)?;
+    let claims = Compact::read(token)
+        .and_then(|read| read.unverified_claims())
+        .ok()?;
     let scopes = claims.get("scp")?.as_str()?;
     let scope = scopes
         .split(' ')

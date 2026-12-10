@@ -15,9 +15,10 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# The claims of the run's ID token are read from its base64url, to check it
-# is a JWT and names the audience asked.
-base64.workspace = true
+# The claims of the run's ID token are read as every JWS is, without its
+# signature checked, to check it is a JWT and names the audience asked, and
+# so are those of the runtime token, to find the run it is for.
+lunarlight-crypto.workspace = true
 # A project's name in a run's URL is percent-encoded by http's one encoder,
 # so it is written as every other part of a URL is.
 lunarlight-http.workspace = true
@@ -38,6 +39,8 @@ lunarlight-yaml.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# A test writes the parts of the tokens it reads in base64url itself.
+base64.workspace = true
 # Every vector answered, and every wrong answer named at once.
 lunarlight-testkit = { workspace = true, features = ["http", "tables", "vectors"] }
 
