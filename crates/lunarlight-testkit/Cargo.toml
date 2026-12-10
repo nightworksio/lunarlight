@@ -23,6 +23,7 @@ default = [
     "files",
     "http",
     "lease",
+    "pace",
     "rand",
     "secret",
     "store",
@@ -43,6 +44,8 @@ files = ["dep:lunarlight-files"]
 http = ["clock", "dep:lunarlight-http", "dep:lunarlight-secret"]
 # The suite a lease is held to over each store, on the fake clock.
 lease = ["clock", "store", "lunarlight-store/lease"]
+# A breaker kept in a store; its tests hand the breaker the time.
+pace = ["dep:jiff", "dep:lunarlight-pace"]
 rand = ["dep:lunarlight-rand"]
 secret = ["dep:lunarlight-secret"]
 store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
@@ -65,6 +68,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-pace = { workspace = true, optional = true }
 # How a test polls a future once, which every fake answers within.
 lunarlight-port.workspace = true
 lunarlight-rand = { workspace = true, optional = true }

@@ -2480,6 +2480,7 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-files",
  "lunarlight-http",
+ "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-secret",
