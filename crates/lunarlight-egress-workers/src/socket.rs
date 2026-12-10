@@ -255,14 +255,14 @@ fn arrived(inbox: &mut Inbox, data: &JsValue) -> Option<u16> {
             return inbox.too_big();
         }
         if let Some(text) = text.as_string() {
-            return inbox.message(Received::Text(text));
+            return inbox.text(text);
         }
     } else if let Some(bytes) = data.dyn_ref::<ArrayBuffer>() {
         let length = usize::try_from(bytes.byte_length()).unwrap_or(usize::MAX);
         if !inbox.fits(length) {
             return inbox.too_big();
         }
-        return inbox.message(Received::Binary(Uint8Array::new(bytes).to_vec()));
+        return inbox.bytes(Uint8Array::new(bytes).to_vec());
     }
     inbox.broke("it received a message that is neither text nor bytes".to_owned());
     Some(UNREADABLE)

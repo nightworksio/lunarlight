@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use std::task::{Context, Poll, Waker};
 
 use lunarlight_socket::Received;
-use zeroize::Zeroize as _;
+use zeroize::Zeroizing;
 
 use crate::rules::ended;
 
@@ -42,10 +42,36 @@ enum End {
     Over,
 }
 
+/// A message that waits to be received, in a buffer that is wiped where
+/// it is dropped unreceived: it may carry another service's token.
+#[derive(Debug)]
+enum Held {
+    Text(Zeroizing<String>),
+    Binary(Zeroizing<Vec<u8>>),
+}
+
+impl Held {
+    /// How many bytes it holds.
+    fn length(&self) -> usize {
+        match self {
+            Self::Text(text) => text.len(),
+            Self::Binary(bytes) => bytes.len(),
+        }
+    }
+
+    /// The message, handed out: what it is handed to holds it from here.
+    fn received(self) -> Received {
+        match self {
+            Self::Text(mut text) => Received::Text(std::mem::take(&mut *text)),
+            Self::Binary(mut bytes) => Received::Binary(std::mem::take(&mut *bytes)),
+        }
+    }
+}
+
 /// The messages waiting to be received, and how the socket ends.
 #[derive(Debug)]
 pub(crate) struct Inbox {
-    waiting: VecDeque<Received>,
+    waiting: VecDeque<Held>,
     held: usize,
     most: usize,
     end: End,
@@ -70,14 +96,23 @@ impl Inbox {
         self.end == End::Open && bytes <= self.most.saturating_sub(self.held)
     }
 
-    /// `message`, which arrived, kept to be received; or, where it is past
-    /// the bound, wiped, and the code the socket is to close with now.
-    pub(crate) fn message(&mut self, mut message: Received) -> Option<u16> {
-        if !self.fits(length(&message)) {
-            wipe(&mut message);
+    /// A text message that arrived, kept to be received; or, where it is
+    /// past the bound, wiped, and the code the socket is to close with now.
+    pub(crate) fn text(&mut self, text: String) -> Option<u16> {
+        self.kept(Held::Text(Zeroizing::new(text)))
+    }
+
+    /// A binary message that arrived, kept as [`text`](Self::text) keeps
+    /// one.
+    pub(crate) fn bytes(&mut self, bytes: Vec<u8>) -> Option<u16> {
+        self.kept(Held::Binary(Zeroizing::new(bytes)))
+    }
+
+    fn kept(&mut self, message: Held) -> Option<u16> {
+        if !self.fits(message.length()) {
             return self.too_big();
         }
-        self.held = self.held.saturating_add(length(&message));
+        self.held = self.held.saturating_add(message.length());
         self.waiting.push_back(message);
         self.wake();
         None
@@ -121,7 +156,8 @@ impl Inbox {
     /// The socket was closed here: what waits is wiped, and every receive
     /// answers that it is closed.
     pub(crate) fn over(&mut self) {
-        self.wipe();
+        self.waiting.clear();
+        self.held = 0;
         self.end = End::Over;
         self.wake();
     }
@@ -130,8 +166,8 @@ impl Inbox {
     /// ended, else nothing yet, and the receive is woken when there is.
     pub(crate) fn receive(&mut self, context: &Context<'_>) -> Poll<Result<Received, String>> {
         if let Some(message) = self.waiting.pop_front() {
-            self.held = self.held.saturating_sub(length(&message));
-            return Poll::Ready(Ok(message));
+            self.held = self.held.saturating_sub(message.length());
+            return Poll::Ready(Ok(message.received()));
         }
         match std::mem::replace(&mut self.end, End::Over) {
             End::Open => {
@@ -149,37 +185,6 @@ impl Inbox {
         if let Some(waker) = self.waker.take() {
             waker.wake();
         }
-    }
-
-    fn wipe(&mut self) {
-        for mut message in self.waiting.drain(..) {
-            wipe(&mut message);
-        }
-        self.held = 0;
-    }
-}
-
-impl Drop for Inbox {
-    fn drop(&mut self) {
-        self.wipe();
-    }
-}
-
-/// How many bytes `message` holds.
-fn length(message: &Received) -> usize {
-    match message {
-        Received::Text(text) => text.len(),
-        Received::Binary(bytes) => bytes.len(),
-        _ => 0,
-    }
-}
-
-/// `message`'s bytes overwritten: it may carry another service's token.
-fn wipe(message: &mut Received) {
-    match message {
-        Received::Text(text) => text.zeroize(),
-        Received::Binary(bytes) => bytes.zeroize(),
-        _ => {}
     }
 }
 
@@ -205,6 +210,10 @@ mod tests {
         Received::Text(text.to_owned())
     }
 
+    fn owned(text: &str) -> String {
+        text.to_owned()
+    }
+
     fn next(inbox: &mut Inbox) -> Poll<Result<Received, String>> {
         inbox.receive(&Context::from_waker(Waker::noop()))
     }
@@ -213,8 +222,8 @@ mod tests {
     fn messages_are_received_in_turn_and_a_receive_waits_for_the_next() {
         let mut inbox = Inbox::new(64);
         assert_eq!(next(&mut inbox), Poll::Pending);
-        assert_eq!(inbox.message(text("one")), None);
-        assert_eq!(inbox.message(Received::Binary(vec![1, 2])), None);
+        assert_eq!(inbox.text(owned("one")), None);
+        assert_eq!(inbox.bytes(vec![1, 2]), None);
         assert_eq!(next(&mut inbox), Poll::Ready(Ok(text("one"))));
         assert_eq!(
             next(&mut inbox),
@@ -232,9 +241,9 @@ mod tests {
         let mut inbox = Inbox::new(64);
         let waits = |inbox: &mut Inbox| assert_eq!(inbox.receive(&context), Poll::Pending);
         waits(&mut inbox);
-        inbox.message(text("a"));
+        inbox.text(owned("a"));
         assert_eq!(woken.0.load(Ordering::SeqCst), 1);
-        inbox.message(text("b"));
+        inbox.text(owned("b"));
         assert_eq!(woken.0.load(Ordering::SeqCst), 1, "no waker was left");
         let mut inbox = Inbox::new(64);
         waits(&mut inbox);
@@ -254,14 +263,14 @@ mod tests {
     #[test]
     fn a_close_is_received_after_what_came_before_it_and_then_closed_with_none() {
         let mut inbox = Inbox::new(64);
-        inbox.message(text("last"));
+        inbox.text(owned("last"));
         assert_eq!(inbox.closed(4000), Answer::Close(Some(4000)));
         assert_eq!(
             inbox.closed(1000),
             Answer::Unanswered,
             "only the first end counts"
         );
-        inbox.message(text("after"));
+        inbox.text(owned("after"));
         assert_eq!(next(&mut inbox), Poll::Ready(Ok(text("last"))));
         assert_eq!(
             next(&mut inbox),
@@ -310,11 +319,11 @@ mod tests {
         let mut inbox = Inbox::new(4);
         assert!(inbox.fits(4));
         assert!(!inbox.fits(5));
-        assert_eq!(inbox.message(text("ab")), None);
+        assert_eq!(inbox.text(owned("ab")), None);
         assert!(inbox.fits(2));
         assert!(!inbox.fits(3));
-        assert_eq!(inbox.message(text("abcde")), Some(1009));
-        assert_eq!(inbox.message(text("a")), None, "nothing is taken after");
+        assert_eq!(inbox.text(owned("abcde")), Some(1009));
+        assert_eq!(inbox.text(owned("a")), None, "nothing is taken after");
         assert!(!inbox.fits(0));
         assert_eq!(inbox.too_big(), None, "it closed once");
         assert_eq!(
@@ -333,13 +342,13 @@ mod tests {
     #[test]
     fn what_waits_is_held_to_the_bound_in_all_and_frees_its_room_as_it_is_received() {
         let mut inbox = Inbox::new(4);
-        assert_eq!(inbox.message(text("ab")), None);
-        assert_eq!(inbox.message(Received::Binary(vec![1, 2])), None);
+        assert_eq!(inbox.text(owned("ab")), None);
+        assert_eq!(inbox.bytes(vec![1, 2]), None);
         assert_eq!(inbox.held, 4);
         assert_eq!(next(&mut inbox), Poll::Ready(Ok(text("ab"))));
         assert_eq!(inbox.held, 2);
-        assert_eq!(inbox.message(text("cd")), None);
-        assert_eq!(inbox.message(text("e")), Some(1009));
+        assert_eq!(inbox.text(owned("cd")), None);
+        assert_eq!(inbox.text(owned("e")), Some(1009));
         let mut uncopied = Inbox::new(4);
         assert_eq!(uncopied.too_big(), Some(1009));
         assert_eq!(
@@ -351,7 +360,7 @@ mod tests {
     #[test]
     fn a_socket_closed_here_drops_what_waits_and_answers_closed() {
         let mut inbox = Inbox::new(64);
-        inbox.message(text("unread"));
+        inbox.text(owned("unread"));
         inbox.over();
         assert_eq!(inbox.held, 0);
         assert!(inbox.waiting.is_empty());
@@ -360,17 +369,15 @@ mod tests {
     }
 
     #[test]
-    fn a_message_dropped_is_wiped() {
-        let mut message = text("tok-4f9a");
-        wipe(&mut message);
-        assert_eq!(message, text(""));
-        let mut bytes = Received::Binary(vec![7, 7]);
-        wipe(&mut bytes);
-        assert_eq!(bytes, Received::Binary(Vec::new()));
-        let mut heard = Received::Heard;
-        wipe(&mut heard);
-        assert_eq!(heard, Received::Heard);
-        assert_eq!(length(&Received::Heard), 0);
-        assert_eq!(length(&Received::Closed(Some(1000))), 0);
+    fn a_message_is_handed_out_whole_and_its_buffer_left_empty() {
+        let mut held = Held::Text(Zeroizing::new(owned("tok-4f9a")));
+        assert_eq!(held.length(), 8);
+        if let Held::Text(text) = &mut held {
+            text.push('!');
+        }
+        assert_eq!(held.received(), text("tok-4f9a!"));
+        let bytes = Held::Binary(Zeroizing::new(vec![7, 7]));
+        assert_eq!(bytes.length(), 2);
+        assert_eq!(bytes.received(), Received::Binary(vec![7, 7]));
     }
 }
