@@ -161,7 +161,7 @@ fuzz_target!(|data: &[u8]| {
         17 => answered(repository.required_checks("main").unwrap(), response, &base, None),
         _ => answered(
             repository
-                .keep_comment(lunarlight_forge::On::Pull(7), "report", "x")
+                .keep_comment(lunarlight_forge::On::Pull(7), "bot", "report", "x")
                 .unwrap(),
             response,
             &base,
