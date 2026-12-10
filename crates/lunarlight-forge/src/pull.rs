@@ -28,22 +28,22 @@ const GITLAB_DRAFT: &str = "Draft: ";
 /// describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullRequest {
-    number: u64,
-    title: String,
-    body: Option<String>,
-    state: State,
-    draft: bool,
-    author: Option<Account>,
-    base: Option<String>,
-    head: Option<String>,
-    head_sha: Option<String>,
-    merged_by: Option<Account>,
-    labels: Vec<String>,
-    url: String,
-    created: Timestamp,
-    updated: Option<Timestamp>,
-    merged: Option<Timestamp>,
-    closed: Option<Timestamp>,
+    pub(crate) number: u64,
+    pub(crate) title: String,
+    pub(crate) body: Option<String>,
+    pub(crate) state: State,
+    pub(crate) draft: bool,
+    pub(crate) author: Option<Account>,
+    pub(crate) base: Option<String>,
+    pub(crate) head: Option<String>,
+    pub(crate) head_sha: Option<String>,
+    pub(crate) merged_by: Option<Account>,
+    pub(crate) labels: Vec<String>,
+    pub(crate) url: String,
+    pub(crate) created: Timestamp,
+    pub(crate) updated: Option<Timestamp>,
+    pub(crate) merged: Option<Timestamp>,
+    pub(crate) closed: Option<Timestamp>,
 }
 
 impl PullRequest {
@@ -199,7 +199,7 @@ struct Branch {
 
 /// A pull request, as GitHub and Forgejo describe it.
 #[derive(Deserialize)]
-struct HubPull {
+pub(crate) struct HubPull {
     #[serde(deserialize_with = "number")]
     number: u64,
     title: String,
@@ -223,7 +223,7 @@ struct HubPull {
 }
 
 impl HubPull {
-    fn read(self, forge: Forge) -> Result<PullRequest, Error> {
+    pub(crate) fn read(self, forge: Forge) -> Result<PullRequest, Error> {
         // GitHub's listing says no `merged`, only when it was merged.
         let merged = self.merged || self.merged_at.is_some();
         let state = match (self.state.as_str(), merged) {
@@ -286,18 +286,11 @@ struct LabPull {
 
 impl LabPull {
     fn read(self) -> Result<PullRequest, Error> {
-        let state = match self.state.as_str() {
-            // Locked is the moment it is merged: it is open until it is.
-            "opened" | "locked" => State::Open,
-            "merged" => State::Merged,
-            "closed" => State::Closed,
-            _ => return Err(Error::new(Kind::Malformed)),
-        };
         Ok(PullRequest {
             number: self.iid,
             title: self.title,
             body: self.description,
-            state,
+            state: lab_state(&self.state)?,
             // `work_in_progress` is the name GitLab gave it before `draft`.
             draft: self.draft || self.work_in_progress,
             author: self.author.map(Account::from),
@@ -314,6 +307,21 @@ impl LabPull {
             merged: at_any(self.merged_at.as_deref())?,
             closed: at_any(self.closed_at.as_deref())?,
         })
+    }
+}
+
+/// Where a GitLab merge request whose `state` is `said` stands.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where GitLab names no such state.
+pub(crate) fn lab_state(said: &str) -> Result<State, Error> {
+    match said {
+        // Locked is the moment it is merged: it is open until it is.
+        "opened" | "locked" => Ok(State::Open),
+        "merged" => Ok(State::Merged),
+        "closed" => Ok(State::Closed),
+        _ => Err(Error::new(Kind::Malformed)),
     }
 }
 

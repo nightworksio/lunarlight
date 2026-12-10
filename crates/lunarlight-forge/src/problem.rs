@@ -60,6 +60,11 @@ impl Explain for Error {
                 REFUSED,
                 "Name the API at the address the forge writes its own links with.",
             ),
+            Kind::NotAnEvent => (
+                "The delivery's headers name no event of a forge this reads.",
+                "Nothing of the delivery was read.",
+                "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
+            ),
             Kind::Unanswered(_) => (
                 "The forge did not answer.",
                 "The request may or may not have reached it.",
@@ -97,6 +102,7 @@ mod tests {
             (Kind::Conflict, "The branch holds other"),
             (Kind::NotAFile, "What is at the path"),
             (Kind::Missing, "The repository, the branch or the commit"),
+            (Kind::NotAnEvent, "The delivery's headers name no event"),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
                 "The forge did not answer",

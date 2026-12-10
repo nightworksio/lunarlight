@@ -2,10 +2,11 @@
 //!
 //! # The shape of a vector
 //!
-//! A case's kind is told by its first directory. Every kind's `input` has
-//! `forge`, `github`, `gitlab` or `forgejo`, and may have `api`, the base of
-//! its API, which is the forge's public one where it is left out, and
-//! `http`, `true` where the base may be plain `http` to any host.
+//! A case's kind is told by its first directory. Every kind's `input` but
+//! `event/…`'s has `forge`, `github`, `gitlab` or `forgejo`, and may have
+//! `api`, the base of its API, which is the forge's public one where it is
+//! left out, and `http`, `true` where the base may be plain `http` to any
+//! host.
 //!
 //! - `repository/…`: `input` adds `path`, or `project`, a GitLab project's
 //!   number. `expect` is `{ "ok": { "url" } }`, the URL of the repository's
@@ -36,6 +37,13 @@
 //!   requests in turn. `expect` is `{ "ok": { "found", "asked" } }`: what
 //!   it found, written as in `answer/…`, and every request it asked for,
 //!   each `{ "method", "url", "body" }` as in `request/…`.
+//! - `event/…`: a webhook delivery. `input` has `headers`, `[name, value]`
+//!   pairs, and `body`, a text, and may have `forge`, which reads the
+//!   headers as that forge's alone, and `bytes`, `commits` and
+//!   `github_pushed`, the limits. `expect` is `{ "ok": { "forge", "name",
+//!   "kind", "event" } }`: the forge and the event's name the headers say,
+//!   the kind it is read as, and the event, or `null` where it is of no
+//!   kind read.
 //!
 //! A `call` is an object of one key:
 //!
@@ -79,6 +87,19 @@
 //!   }`; and a comment kept: `{ "kept", "comment" }`, `kept` `made`,
 //!   `edited` or `unchanged`.
 //!
+//! An event is written as JSON too:
+//!
+//! - a push: `{ "repository", "ref", "branch", "tag", "before", "after",
+//!   "created", "deleted", "commits", "paths", "total", "cut_short" }`,
+//!   each commit `{ "commit", "added", "modified", "removed" }`, `commit`
+//!   written as a commit is;
+//! - a release's: `{ "repository", "action", "said", "release" }`;
+//! - a pull request's: `{ "repository", "action", "said", "before", "pull"
+//!   }`;
+//! - a workflow run: `{ "repository", "id", "number", "attempt",
+//!   "workflow", "event", "reference", "sha", "state", "said", "url",
+//!   "title" }`.
+//!
 //! A number, of a `call` or a `project`, is a whole number of none or more,
 //! as this crate takes one, and one past `MOST_NUMBER`, 2^53 − 1, is
 //! refused. The PHP and TypeScript packages also refuse a number less than
@@ -94,9 +115,10 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_forge::{
         Account, Api, Branch, Change, Check, Checking, Comment, Commit, Committed, Committing,
-        Create, Entry, Error, File, Flow, Forge, Get, Issue, Keeping, Kept, Limits, List, Listed,
-        NewIssue, NewPull, NewRelease, On, Person, PullRequest, ReadFile, Release, Repository,
-        Required, Requiring, Revision, Step, Token, Which,
+        Create, Delivery, Entry, Error, Event, EventLimits, File, Flow, Forge, Get, Issue, Keeping,
+        Kept, Limits, List, Listed, NewIssue, NewPull, NewRelease, On, Person, PullRequest, Push,
+        ReadFile, Release, Repository, Required, Requiring, Revision, Step, Token, Which,
+        WorkflowRun,
     };
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
@@ -107,7 +129,7 @@ mod runner {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Input {
-        forge: String,
+        forge: Option<String>,
         api: Option<String>,
         #[serde(default)]
         http: bool,
@@ -125,6 +147,9 @@ mod runner {
         headers: Vec<(String, String)>,
         body: Option<String>,
         answers: Option<Vec<Page>>,
+        bytes: Option<usize>,
+        commits: Option<usize>,
+        github_pushed: Option<usize>,
     }
 
     #[derive(Deserialize)]
@@ -606,7 +631,7 @@ mod runner {
     }
 
     fn api(input: &Input) -> Result<Api, Error> {
-        let forge = Forge::named(&input.forge).unwrap();
+        let forge = Forge::named(input.forge.as_deref().unwrap()).unwrap();
         let mut api = match &input.api {
             Some(base) if input.http => Api::at_allowing_http(forge, base)?,
             Some(base) => Api::at(forge, base)?,
@@ -720,8 +745,74 @@ mod runner {
                     json!({ "found": found?, "asked": asked.iter().map(asked_json).collect::<Vec<_>>() }),
                 )
             }
+            Some("event") => event(input),
             _ => panic!("{case}: no such kind of case"),
         }
+    }
+
+    /// What a delivery's headers name, and its event read from its body.
+    fn event(input: Input) -> Result<Json, Error> {
+        let headers = Headers::received(input.headers);
+        let delivery = match &input.forge {
+            Some(forge) => Delivery::from_forge(Forge::named(forge).unwrap(), &headers)?,
+            None => Delivery::from_headers(&headers)?,
+        };
+        let mut limits = EventLimits::new();
+        if let Some(bytes) = input.bytes {
+            limits = limits.bytes(bytes);
+        }
+        if let Some(commits) = input.commits {
+            limits = limits.commits(commits);
+        }
+        if let Some(commits) = input.github_pushed {
+            limits = limits.github_pushed(commits);
+        }
+        let body = input.body.unwrap();
+        let event = match delivery.read_within(body.as_bytes(), &limits)? {
+            Event::Push(push) => pushed(&push),
+            Event::Release(event) => json!({
+                "repository": event.repository(), "action": event.action().name(),
+                "said": event.said(), "release": release(event.release()),
+            }),
+            Event::PullRequest(event) => json!({
+                "repository": event.repository(), "action": event.action().name(),
+                "said": event.said(), "before": event.before(), "pull": pull(event.pull()),
+            }),
+            Event::WorkflowRun(run) => ran(&run),
+            _ => Json::Null,
+        };
+        Ok(json!({
+            "forge": delivery.forge().name(), "name": delivery.name(),
+            "kind": delivery.kind().name(), "event": event,
+        }))
+    }
+
+    fn pushed(push: &Push) -> Json {
+        let commits: Vec<Json> = push
+            .commits()
+            .iter()
+            .map(|pushed| {
+                json!({
+                    "commit": commit(pushed.commit()), "added": pushed.added(),
+                    "modified": pushed.modified(), "removed": pushed.removed(),
+                })
+            })
+            .collect();
+        json!({
+            "repository": push.repository(), "ref": push.reference(), "branch": push.branch(),
+            "tag": push.tag(), "before": push.before(), "after": push.after(),
+            "created": push.created(), "deleted": push.deleted(), "commits": commits,
+            "paths": push.paths(), "total": push.total(), "cut_short": push.cut_short(),
+        })
+    }
+
+    fn ran(run: &WorkflowRun) -> Json {
+        json!({
+            "repository": run.repository(), "id": run.id(), "number": run.number(),
+            "attempt": run.attempt(), "workflow": run.workflow(), "event": run.event(),
+            "reference": run.reference(), "sha": run.sha(), "state": run.state().name(),
+            "said": run.said(), "url": run.url(), "title": run.title(),
+        })
     }
 
     #[test]

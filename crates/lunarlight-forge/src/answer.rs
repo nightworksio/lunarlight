@@ -89,6 +89,41 @@ pub(crate) fn number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, 
     Ok(number)
 }
 
+/// A number a forge wrote that is read as [`number`] reads one, where it is
+/// one member of a body among others that may be left out.
+#[derive(Deserialize)]
+pub(crate) struct Counted(#[serde(deserialize_with = "number")] pub(crate) u64);
+
+/// What GitLab writes after the time of day in a webhook's times, which
+/// are in UTC: `2026-10-28 21:42:40 UTC`.
+const GITLAB_UTC: &str = " UTC";
+
+/// The moment `text` writes, as RFC 3339 does, with any offset, or as
+/// GitLab writes most of the times in its webhooks, a date and a time of
+/// day in UTC parted by a space and followed by ` UTC`.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it writes neither.
+pub(crate) fn hook_at(text: &str) -> Result<Timestamp, Error> {
+    match text
+        .strip_suffix(GITLAB_UTC)
+        .and_then(|civil| civil.split_once(' '))
+    {
+        Some((date, time)) => at(&format!("{date}T{time}Z")),
+        None => at(text),
+    }
+}
+
+/// The moment `text` writes as [`hook_at`] reads one, where it writes one.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it is there and writes none.
+pub(crate) fn hook_at_any(text: Option<&str>) -> Result<Option<Timestamp>, Error> {
+    text.map(hook_at).transpose()
+}
+
 /// The moment `text` writes, as RFC 3339 does, with any offset.
 ///
 /// # Errors
@@ -225,7 +260,28 @@ mod tests {
             "2026-01-02T03:04:05.081Z"
         );
         assert_eq!(at("yesterday").unwrap_err().reason(), Kind::Malformed);
+        assert_eq!(
+            hook_at("2026-10-28 21:42:40 UTC").unwrap().to_string(),
+            "2026-10-28T21:42:40Z"
+        );
+        assert_eq!(
+            hook_at("2011-12-12T14:27:31+02:00").unwrap().to_string(),
+            "2011-12-12T12:27:31Z"
+        );
+        for written in [
+            "2026-10-28T21:42:40Z UTC",
+            "2026-10-28 21:42:40 +02:00 UTC",
+            " UTC",
+        ] {
+            assert_eq!(hook_at(written).unwrap_err().reason(), Kind::Malformed);
+        }
         assert_eq!(at_any(None).unwrap(), None);
+        assert_eq!(hook_at_any(None).unwrap(), None);
+        assert!(
+            hook_at_any(Some("2026-01-01 00:00:00 UTC"))
+                .unwrap()
+                .is_some()
+        );
         assert!(at_any(Some("2026-01-01T00:00:00Z")).unwrap().is_some());
     }
 

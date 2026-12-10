@@ -14,9 +14,9 @@ use crate::single::Get;
 /// Who wrote or committed a commit, as git records them.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Person {
-    name: String,
-    email: String,
-    at: Option<Timestamp>,
+    pub(crate) name: String,
+    pub(crate) email: String,
+    pub(crate) at: Option<Timestamp>,
 }
 
 impl Person {
@@ -42,13 +42,13 @@ impl Person {
 /// A commit, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Commit {
-    sha: String,
-    message: String,
-    author: Option<Person>,
-    committer: Option<Person>,
-    login: Option<String>,
-    parents: Vec<String>,
-    url: Option<String>,
+    pub(crate) sha: String,
+    pub(crate) message: String,
+    pub(crate) author: Option<Person>,
+    pub(crate) committer: Option<Person>,
+    pub(crate) login: Option<String>,
+    pub(crate) parents: Vec<String>,
+    pub(crate) url: Option<String>,
 }
 
 impl Commit {

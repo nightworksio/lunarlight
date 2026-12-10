@@ -1,0 +1,759 @@
+//! Tests of reading a forge's webhook deliveries.
+
+use lunarlight_http::Headers;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::Account;
+use crate::check::CheckState;
+use crate::state::State;
+
+fn headers(pairs: &[(&str, &str)]) -> Headers {
+    Headers::received(pairs.iter().copied())
+}
+
+fn delivery(pairs: &[(&str, &str)]) -> Delivery {
+    Delivery::from_headers(&headers(pairs)).unwrap()
+}
+
+fn read(forge: Forge, name: &str, body: &Value) -> Event {
+    Delivery {
+        forge,
+        name: name.to_owned(),
+        kind: EventKind::named(forge, name),
+    }
+    .read(body.to_string().as_bytes())
+    .unwrap()
+}
+
+fn refused(forge: Forge, name: &str, body: &[u8]) -> Kind {
+    Delivery {
+        forge,
+        name: name.to_owned(),
+        kind: EventKind::named(forge, name),
+    }
+    .read(body)
+    .unwrap_err()
+    .reason()
+}
+
+fn push(event: Event) -> Push {
+    match event {
+        Event::Push(push) => push,
+        other => panic!("not a push: {other:?}"),
+    }
+}
+
+const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
+const ZEROS: &str = "0000000000000000000000000000000000000000";
+
+#[test]
+fn each_forge_is_told_by_the_header_only_it_sends() {
+    let gitea = delivery(&[
+        ("X-GitHub-Event", "push"),
+        ("X-Gitea-Event", "push"),
+        ("X-Gogs-Event", "push"),
+    ]);
+    assert_eq!(
+        (gitea.forge(), gitea.kind()),
+        (Forge::Forgejo, EventKind::Push)
+    );
+    let forgejo = delivery(&[
+        ("x-github-event", "release"),
+        ("X-Gitea-Event", "push"),
+        ("X-FORGEJO-EVENT", "release"),
+    ]);
+    assert_eq!(forgejo.forge(), Forge::Forgejo);
+    assert_eq!(forgejo.name(), "release");
+    assert_eq!(forgejo.kind(), EventKind::Release);
+    let gitlab = delivery(&[
+        ("X-GitHub-Event", "push"),
+        ("X-Gitlab-Event", "Tag Push Hook"),
+    ]);
+    assert_eq!(
+        (gitlab.forge(), gitlab.kind()),
+        (Forge::GitLab, EventKind::Push)
+    );
+    let github = delivery(&[
+        ("X-GitHub-Event", "workflow_run"),
+        ("X-GitHub-Event", "push"),
+    ]);
+    assert_eq!(
+        (github.forge(), github.name()),
+        (Forge::GitHub, "workflow_run")
+    );
+    // A header with no value names nothing, and the next is read.
+    let empty = delivery(&[("X-Forgejo-Event", ""), ("X-Gitea-Event", "pull_request")]);
+    assert_eq!(empty.kind(), EventKind::PullRequest);
+    for none in [
+        &[][..],
+        &[("X-GitHub-Event", "")],
+        &[("X-Gogs-Event", "push")],
+    ] {
+        assert_eq!(
+            Delivery::from_headers(&headers(none)).unwrap_err().reason(),
+            Kind::NotAnEvent
+        );
+    }
+}
+
+#[test]
+fn a_forge_named_reads_its_own_headers_alone() {
+    let sent = headers(&[("X-GitHub-Event", "push"), ("X-Gitea-Event", "release")]);
+    let github = Delivery::from_forge(Forge::GitHub, &sent).unwrap();
+    assert_eq!((github.forge(), github.name()), (Forge::GitHub, "push"));
+    let forgejo = Delivery::from_forge(Forge::Forgejo, &sent).unwrap();
+    assert_eq!(
+        (forgejo.forge(), forgejo.name()),
+        (Forge::Forgejo, "release")
+    );
+    assert_eq!(
+        Delivery::from_forge(Forge::GitLab, &sent)
+            .unwrap_err()
+            .reason(),
+        Kind::NotAnEvent
+    );
+}
+
+#[test]
+fn each_forge_s_event_names_are_read_as_their_kind() {
+    let cases = [
+        (Forge::GitHub, "push", EventKind::Push),
+        (Forge::GitHub, "release", EventKind::Release),
+        (Forge::GitHub, "pull_request", EventKind::PullRequest),
+        (Forge::GitHub, "workflow_run", EventKind::WorkflowRun),
+        (Forge::GitHub, "Push Hook", EventKind::Other),
+        (Forge::GitHub, "workflow_run_success", EventKind::Other),
+        (Forge::GitHub, "ping", EventKind::Other),
+        (Forge::GitLab, "Push Hook", EventKind::Push),
+        (Forge::GitLab, "Tag Push Hook", EventKind::Push),
+        (Forge::GitLab, "Release Hook", EventKind::Release),
+        (Forge::GitLab, "Merge Request Hook", EventKind::PullRequest),
+        (Forge::GitLab, "Pipeline Hook", EventKind::WorkflowRun),
+        (Forge::GitLab, "push", EventKind::Other),
+        (Forge::GitLab, "push hook", EventKind::Other),
+        (Forge::Forgejo, "push", EventKind::Push),
+        (Forge::Forgejo, "release", EventKind::Release),
+        (Forge::Forgejo, "pull_request", EventKind::PullRequest),
+        (Forge::Forgejo, "workflow_run", EventKind::WorkflowRun),
+        (
+            Forge::Forgejo,
+            "workflow_run_failure",
+            EventKind::WorkflowRun,
+        ),
+        (Forge::Forgejo, "action_run_success", EventKind::WorkflowRun),
+        (Forge::Forgejo, "workflow_run_", EventKind::Other),
+        (Forge::Forgejo, "action_run_", EventKind::Other),
+        (Forge::Forgejo, "pull_request_sync", EventKind::Other),
+        (Forge::Forgejo, "Pipeline Hook", EventKind::Other),
+    ];
+    for (forge, name, kind) in cases {
+        assert_eq!(EventKind::named(forge, name), kind, "{forge:?} {name}");
+    }
+    let names: Vec<&str> = EventKind::ALL.iter().map(|kind| kind.name()).collect();
+    assert_eq!(
+        names,
+        ["push", "release", "pull_request", "workflow_run", "other"]
+    );
+}
+
+#[test]
+fn an_event_not_read_here_leaves_its_body_unread() {
+    let ping = delivery(&[("X-GitHub-Event", "ping")]);
+    assert_eq!(ping.kind(), EventKind::Other);
+    assert_eq!(ping.read(b"not json").unwrap(), Event::Other);
+}
+
+#[test]
+fn a_body_longer_than_is_read_is_refused_before_it_is_read() {
+    let body = json!({
+        "ref": "refs/heads/main", "before": SHA, "after": SHA,
+        "repository": { "full_name": "acme/app" },
+    })
+    .to_string();
+    let push = delivery(&[("X-GitHub-Event", "push")]);
+    let limits = EventLimits::new().bytes(body.len());
+    assert!(push.read_within(body.as_bytes(), &limits).is_ok());
+    let limits = limits.bytes(body.len() - 1);
+    for kind in ["push", "release", "pull_request", "workflow_run"] {
+        let delivery = delivery(&[("X-GitHub-Event", kind)]);
+        assert_eq!(
+            delivery
+                .read_within(body.as_bytes(), &limits)
+                .unwrap_err()
+                .reason(),
+            Kind::TooLong
+        );
+    }
+}
+
+#[test]
+fn the_limits_hold_what_they_are_set_to() {
+    let limits = EventLimits::default();
+    assert_eq!(limits, EventLimits::new());
+    assert_eq!(
+        (
+            limits.most_bytes(),
+            limits.most_commits(),
+            limits.most_github_pushed()
+        ),
+        (MOST_EVENT_BYTES, MOST_PUSHED, GITHUB_PUSHED)
+    );
+    let set = limits.bytes(0).commits(0).github_pushed(0);
+    assert_eq!(
+        (
+            set.most_bytes(),
+            set.most_commits(),
+            set.most_github_pushed()
+        ),
+        (0, 1, 1)
+    );
+    let set = limits.commits(7).github_pushed(9);
+    assert_eq!((set.most_commits(), set.most_github_pushed()), (7, 9));
+}
+
+fn hub_commit(id: &str, added: &[&str], modified: &[&str], removed: &[&str]) -> Value {
+    json!({
+        "id": id, "message": format!("change {id}"), "url": format!("https://x.example/{id}"),
+        "timestamp": "2026-01-02T03:04:05+01:00",
+        "author": { "name": "Ana", "email": "ana@example.com", "username": "ana" },
+        "committer": { "name": "Bo", "email": "bo@example.com", "username": "bo" },
+        "added": added, "modified": modified, "removed": removed,
+    })
+}
+
+#[test]
+fn a_push_s_paths_are_each_named_once_in_the_order_they_first_are() {
+    let body = json!({
+        "ref": "refs/heads/main", "before": SHA, "after": SHA,
+        "commits": [
+            hub_commit("a", &["new.txt", "b.txt"], &["a.txt"], &[]),
+            hub_commit("b", &[], &["b.txt", "c.txt"], &["new.txt", "a.txt"]),
+        ],
+        "repository": { "full_name": "acme/app" },
+    });
+    let push = push(read(Forge::GitHub, "push", &body));
+    assert_eq!(push.repository(), "acme/app");
+    assert_eq!(push.reference(), "refs/heads/main");
+    assert_eq!((push.branch(), push.tag()), (Some("main"), None));
+    assert_eq!((push.before(), push.after()), (SHA, SHA));
+    assert!(!push.created() && !push.deleted());
+    assert_eq!(push.paths(), ["new.txt", "b.txt", "a.txt", "c.txt"]);
+    assert_eq!((push.total(), push.cut_short()), (None, false));
+    let first = &push.commits()[0];
+    assert_eq!(first.added(), ["new.txt", "b.txt"]);
+    assert_eq!(first.modified(), ["a.txt"]);
+    assert_eq!(first.removed(), [] as [String; 0]);
+    let commit = first.commit();
+    assert_eq!(
+        (commit.sha(), commit.message(), commit.login(), commit.url()),
+        ("a", "change a", Some("ana"), Some("https://x.example/a"))
+    );
+    let author = commit.author().unwrap();
+    assert_eq!(author.name(), "Ana");
+    assert_eq!(author.at().unwrap().to_string(), "2026-01-02T02:04:05Z");
+    assert_eq!(commit.committer().unwrap().at(), None);
+    assert_eq!(commit.parents(), [] as [String; 0]);
+}
+
+#[test]
+fn a_push_that_made_or_removed_a_tag_says_so() {
+    let body = json!({
+        "ref": "refs/tags/v1.0.0", "before": ZEROS, "after": SHA,
+        "commits": null, "total_commits_count": 0,
+        "project": { "path_with_namespace": "group/sub/app" },
+    });
+    let made = push(read(Forge::GitLab, "Tag Push Hook", &body));
+    assert_eq!(made.repository(), "group/sub/app");
+    assert_eq!((made.tag(), made.branch()), (Some("v1.0.0"), None));
+    assert!(made.created() && !made.deleted());
+    assert!(made.commits().is_empty() && !made.cut_short());
+    let removed = json!({
+        "ref": "refs/tags/v1.0.0", "before": SHA, "after": ZEROS,
+        "project": { "path_with_namespace": "group/app" },
+    });
+    let removed = push(read(Forge::GitLab, "Tag Push Hook", &removed));
+    assert!(removed.deleted() && !removed.created());
+    assert_eq!(removed.total(), None);
+    let odd = json!({
+        "ref": "HEAD", "before": "", "after": "00x",
+        "repository": { "full_name": "acme/app" },
+    });
+    let odd = push(read(Forge::Forgejo, "push", &odd));
+    assert!(!odd.created() && !odd.deleted());
+    assert_eq!((odd.branch(), odd.tag()), (None, None));
+}
+
+#[test]
+fn a_push_is_cut_short_where_the_forge_lists_fewer_than_were_pushed() {
+    let commits = |count: usize| -> Vec<Value> {
+        (0..count)
+            .map(|at| hub_commit(&format!("c{at}"), &[&format!("f{at}")], &[], &[]))
+            .collect()
+    };
+    let lab = |count: usize, total: u64| {
+        let body = json!({
+            "ref": "refs/heads/main", "before": SHA, "after": SHA,
+            "commits": commits(count), "total_commits_count": total,
+            "project": { "path_with_namespace": "group/app" },
+        });
+        push(read(Forge::GitLab, "Push Hook", &body))
+    };
+    assert!(lab(20, 21).cut_short());
+    assert!(!lab(20, 20).cut_short());
+    assert_eq!(lab(3, 3).total(), Some(3));
+    let hub = |forge: Forge, count: usize, total: Option<u64>| {
+        let body = json!({
+            "ref": "refs/heads/main", "before": SHA, "after": SHA,
+            "commits": commits(count), "total_commits": total,
+            "repository": { "full_name": "acme/app" },
+        });
+        push(read(forge, "push", &body))
+    };
+    assert!(hub(Forge::Forgejo, 5, Some(9)).cut_short());
+    assert!(!hub(Forge::Forgejo, 5, Some(5)).cut_short());
+    assert!(!hub(Forge::Forgejo, 25, None).cut_short());
+    assert!(hub(Forge::GitHub, 20, None).cut_short());
+    assert!(!hub(Forge::GitHub, 19, None).cut_short());
+    // Gitea's `total_commits` is read wherever it is written.
+    assert!(hub(Forge::GitHub, 2, Some(3)).cut_short());
+}
+
+#[test]
+fn a_push_s_commits_are_read_no_further_than_the_limit() {
+    let body = json!({
+        "ref": "refs/heads/main", "before": SHA, "after": SHA,
+        "commits": [
+            hub_commit("a", &["a"], &[], &[]),
+            hub_commit("b", &["b"], &[], &[]),
+            hub_commit("c", &["c"], &[], &[]),
+        ],
+        "total_commits": 3,
+        "repository": { "full_name": "acme/app" },
+    })
+    .to_string();
+    let delivery = delivery(&[("X-Gitea-Event", "push")]);
+    let read = |most: usize| {
+        let limits = EventLimits::new().commits(most);
+        push(delivery.read_within(body.as_bytes(), &limits).unwrap())
+    };
+    let cut = read(2);
+    assert_eq!(cut.commits().len(), 2);
+    assert_eq!(cut.paths(), ["a", "b"]);
+    assert!(cut.cut_short());
+    assert!(!read(3).cut_short());
+    let github = Delivery::from_headers(&headers(&[("X-GitHub-Event", "push")])).unwrap();
+    let limits = EventLimits::new().github_pushed(3);
+    assert!(push(github.read_within(body.as_bytes(), &limits).unwrap()).cut_short());
+    let limits = limits.github_pushed(4);
+    assert!(!push(github.read_within(body.as_bytes(), &limits).unwrap()).cut_short());
+}
+
+#[test]
+fn a_gitlab_commit_s_time_is_read_in_either_way_gitlab_writes_one() {
+    let commit = |timestamp: &str| {
+        json!({
+            "ref": "refs/heads/main", "before": SHA, "after": SHA,
+            "commits": [{
+                "id": SHA, "message": "m", "timestamp": timestamp,
+                "author": { "name": "Ana", "email": "ana@example.com" },
+                "added": null, "modified": ["a"], "removed": null,
+            }],
+            "project": { "path_with_namespace": "group/app" },
+        })
+    };
+    let pushed = push(read(
+        Forge::GitLab,
+        "Push Hook",
+        &commit("2026-01-02 03:04:05 UTC"),
+    ));
+    let first = &pushed.commits()[0];
+    let author = first.commit().author().unwrap();
+    assert_eq!(author.at().unwrap().to_string(), "2026-01-02T03:04:05Z");
+    assert_eq!(
+        (first.commit().login(), first.commit().committer()),
+        (None, None)
+    );
+    assert!(first.added().is_empty() && first.removed().is_empty());
+    assert_eq!(
+        refused(
+            Forge::GitLab,
+            "Push Hook",
+            commit("yesterday").to_string().as_bytes()
+        ),
+        Kind::Malformed
+    );
+    // GitHub's times are RFC 3339 alone.
+    let hub = json!({
+        "ref": "refs/heads/main", "before": SHA, "after": SHA,
+        "commits": [{ "id": SHA, "message": "m", "timestamp": "2026-01-02 03:04:05 UTC" }],
+        "repository": { "full_name": "acme/app" },
+    });
+    assert_eq!(
+        refused(Forge::GitHub, "push", hub.to_string().as_bytes()),
+        Kind::Malformed
+    );
+}
+
+#[test]
+fn a_body_that_is_not_its_event_is_malformed() {
+    let cases = [
+        (Forge::GitHub, "push", "{"),
+        (
+            Forge::GitHub,
+            "push",
+            r#"{"ref":"refs/heads/main","before":"a","after":"b"}"#,
+        ),
+        (
+            Forge::GitLab,
+            "Push Hook",
+            r#"{"ref":"r","before":"a","after":"b","repository":{"full_name":"a/b"}}"#,
+        ),
+        (
+            Forge::GitHub,
+            "push",
+            r#"{"ref":"r","before":"a","after":"b","total_commits":-1,"repository":{"full_name":"a/b"}}"#,
+        ),
+        (
+            Forge::GitHub,
+            "push",
+            r#"{"ref":"r","ref":"s","before":"a","after":"b","repository":{"full_name":"a/b"}}"#,
+        ),
+        (
+            Forge::GitHub,
+            "release",
+            r#"{"action":"published","repository":{"full_name":"a/b"}}"#,
+        ),
+        (
+            Forge::GitHub,
+            "pull_request",
+            r#"{"action":"opened","repository":{"full_name":"a/b"}}"#,
+        ),
+        (
+            Forge::GitHub,
+            "workflow_run",
+            r#"{"workflow_run":{"id":1},"repository":{"full_name":"a/b"}}"#,
+        ),
+        (
+            Forge::GitLab,
+            "Pipeline Hook",
+            r#"{"object_attributes":{"id":1,"status":"x"}}"#,
+        ),
+        (
+            Forge::Forgejo,
+            "action_run_success",
+            r#"{"run":{"id":1,"status":"success"}}"#,
+        ),
+        (
+            Forge::GitLab,
+            "Merge Request Hook",
+            r#"{"project":{"path_with_namespace":"a/b"},"object_attributes":{"iid":1,"title":"t","url":"u","state":"weird","created_at":"2026-01-01T00:00:00Z"}}"#,
+        ),
+    ];
+    for (forge, name, body) in cases {
+        assert_eq!(
+            refused(forge, name, body.as_bytes()),
+            Kind::Malformed,
+            "{name} {body}"
+        );
+    }
+}
+
+fn release_of(event: Event) -> ReleaseEvent {
+    match event {
+        Event::Release(release) => release,
+        other => panic!("not a release: {other:?}"),
+    }
+}
+
+#[test]
+fn a_release_event_s_action_is_read_as_each_forge_names_it() {
+    let hub = |forge: Forge, action: &str| {
+        let body = json!({
+            "action": action,
+            "release": {
+                "tag_name": "v1", "name": "One", "body": "notes", "draft": false,
+                "prerelease": true, "html_url": "https://x.example/r/v1",
+                "created_at": "2026-01-01T00:00:00Z", "published_at": null,
+            },
+            "repository": { "full_name": "acme/app" },
+        });
+        release_of(read(forge, "release", &body))
+    };
+    let cases = [
+        (Forge::GitHub, "published", ReleaseAction::Published),
+        (Forge::GitHub, "edited", ReleaseAction::Edited),
+        (Forge::GitHub, "updated", ReleaseAction::Other),
+        (Forge::GitHub, "deleted", ReleaseAction::Deleted),
+        (Forge::GitHub, "released", ReleaseAction::Other),
+        (Forge::Forgejo, "published", ReleaseAction::Published),
+        (Forge::Forgejo, "updated", ReleaseAction::Edited),
+        (Forge::Forgejo, "edited", ReleaseAction::Other),
+        (Forge::Forgejo, "deleted", ReleaseAction::Deleted),
+    ];
+    for (forge, said, action) in cases {
+        let event = hub(forge, said);
+        assert_eq!((event.action(), event.said()), (action, said), "{forge:?}");
+        assert_eq!(event.repository(), "acme/app");
+        assert_eq!(event.release().tag(), "v1");
+        assert_eq!(event.release().prerelease(), Some(true));
+    }
+    let lab = |action: &str| {
+        let body = json!({
+            "action": action, "tag": "v2", "name": null, "description": "d",
+            "url": "https://gitlab.example/g/a/-/releases/v2",
+            "created_at": "2026-10-28 21:42:40 UTC", "released_at": "2026-10-29T00:00:00Z",
+            "project": { "path_with_namespace": "g/a" },
+        });
+        release_of(read(Forge::GitLab, "Release Hook", &body))
+    };
+    for (said, action) in [
+        ("create", ReleaseAction::Published),
+        ("update", ReleaseAction::Edited),
+        ("delete", ReleaseAction::Deleted),
+        ("published", ReleaseAction::Other),
+    ] {
+        let event = lab(said);
+        assert_eq!(event.action(), action);
+        let release = event.release();
+        assert_eq!(
+            (release.tag(), release.name(), release.body()),
+            ("v2", None, Some("d"))
+        );
+        assert_eq!(
+            (release.draft(), release.prerelease(), release.upcoming()),
+            (false, None, None)
+        );
+        assert_eq!(
+            release.created().unwrap().to_string(),
+            "2026-10-28T21:42:40Z"
+        );
+        assert_eq!(
+            release.published().unwrap().to_string(),
+            "2026-10-29T00:00:00Z"
+        );
+    }
+    let names: Vec<&str> = ReleaseAction::ALL
+        .iter()
+        .map(|action| action.name())
+        .collect();
+    assert_eq!(names, ["published", "edited", "deleted", "other"]);
+}
+
+fn pull_of(event: Event) -> PullEvent {
+    match event {
+        Event::PullRequest(pull) => pull,
+        other => panic!("not a pull request: {other:?}"),
+    }
+}
+
+#[test]
+fn a_pull_request_event_s_action_is_read_as_each_forge_names_it() {
+    let hub = |forge: Forge, action: &str, merged: bool| {
+        let body = json!({
+            "action": action, "before": "b1",
+            "pull_request": {
+                "number": 7, "title": "Fix", "body": null, "html_url": "https://x.example/p/7",
+                "state": if action == "closed" { "closed" } else { "open" }, "merged": merged,
+                "user": { "login": "ana", "type": "User" },
+                "created_at": "2026-01-01T00:00:00Z",
+                "base": { "ref": "main", "sha": "s0" }, "head": { "ref": "fix", "sha": "s1" },
+            },
+            "repository": { "full_name": "acme/app" },
+        });
+        pull_of(read(forge, "pull_request", &body))
+    };
+    let cases = [
+        (Forge::GitHub, "opened", false, PullAction::Opened),
+        (Forge::GitHub, "reopened", false, PullAction::Reopened),
+        (Forge::GitHub, "synchronize", false, PullAction::Pushed),
+        (Forge::GitHub, "synchronized", false, PullAction::Other),
+        (Forge::GitHub, "closed", false, PullAction::Closed),
+        (Forge::GitHub, "closed", true, PullAction::Merged),
+        (Forge::GitHub, "labeled", false, PullAction::Other),
+        (Forge::Forgejo, "synchronized", false, PullAction::Pushed),
+        (Forge::Forgejo, "synchronize", false, PullAction::Other),
+        (Forge::Forgejo, "closed", true, PullAction::Merged),
+    ];
+    for (forge, said, merged, action) in cases {
+        let event = hub(forge, said, merged);
+        assert_eq!(
+            (event.action(), event.said()),
+            (action, said),
+            "{forge:?} {said}"
+        );
+        assert_eq!(
+            (event.repository(), event.before()),
+            ("acme/app", Some("b1"))
+        );
+        assert_eq!(event.pull().head_sha(), Some("s1"));
+    }
+    let names: Vec<&str> = PullAction::ALL.iter().map(|action| action.name()).collect();
+    assert_eq!(
+        names,
+        ["opened", "reopened", "pushed", "closed", "merged", "other"]
+    );
+}
+
+#[test]
+fn a_gitlab_merge_request_names_who_acted_where_that_is_its_author_or_merger() {
+    let lab = |action: Option<&str>, oldrev: Option<&str>, state: &str| {
+        let body = json!({
+            "user": { "username": "ana" },
+            "project": { "path_with_namespace": "g/a" },
+            "object_attributes": {
+                "iid": 3, "title": "Draft: x", "description": "d",
+                "url": "https://gitlab.example/g/a/-/merge_requests/3", "state": state,
+                "action": action, "work_in_progress": true,
+                "source_branch": "x", "target_branch": "main",
+                "last_commit": { "id": "s2" }, "oldrev": oldrev,
+                "created_at": "2026-01-01 10:00:00 UTC", "updated_at": "2026-01-02T00:00:00Z",
+            },
+            "labels": [{ "title": "bug" }],
+        });
+        pull_of(read(Forge::GitLab, "Merge Request Hook", &body))
+    };
+    let opened = lab(Some("open"), None, "opened");
+    assert_eq!(opened.action(), PullAction::Opened);
+    let pull = opened.pull();
+    assert_eq!(pull.author().map(Account::login), Some("ana"));
+    assert_eq!(pull.merged_by(), None);
+    assert_eq!(
+        (pull.number(), pull.state(), pull.draft()),
+        (3, State::Open, true)
+    );
+    assert_eq!(
+        (pull.base(), pull.head(), pull.head_sha()),
+        (Some("main"), Some("x"), Some("s2"))
+    );
+    assert_eq!(pull.labels(), ["bug"]);
+    assert_eq!(pull.created().to_string(), "2026-01-01T10:00:00Z");
+    assert_eq!(pull.updated().unwrap().to_string(), "2026-01-02T00:00:00Z");
+    let merged = lab(Some("merge"), None, "merged");
+    assert_eq!(merged.action(), PullAction::Merged);
+    assert_eq!(merged.pull().merged_by().map(Account::login), Some("ana"));
+    assert_eq!(merged.pull().author(), None);
+    let pushed = lab(Some("update"), Some("s1"), "opened");
+    assert_eq!(
+        (pushed.action(), pushed.before()),
+        (PullAction::Pushed, Some("s1"))
+    );
+    let edited = lab(Some("update"), None, "locked");
+    assert_eq!(
+        (edited.action(), edited.pull().state()),
+        (PullAction::Other, State::Open)
+    );
+    for (said, action) in [
+        ("reopen", PullAction::Reopened),
+        ("close", PullAction::Closed),
+        ("approved", PullAction::Other),
+    ] {
+        assert_eq!(lab(Some(said), None, "opened").action(), action);
+    }
+    let unnamed = lab(None, None, "closed");
+    assert_eq!((unnamed.action(), unnamed.said()), (PullAction::Other, ""));
+}
+
+fn run_of(event: Event) -> WorkflowRun {
+    match event {
+        Event::WorkflowRun(run) => run,
+        other => panic!("not a run: {other:?}"),
+    }
+}
+
+#[test]
+fn a_run_is_read_as_each_forge_describes_one() {
+    let hub = |forge: Forge, status: &str, conclusion: Option<&str>| {
+        let body = json!({
+            "action": "completed",
+            "workflow_run": {
+                "id": 30433, "name": null, "run_number": 562, "run_attempt": 2,
+                "event": "push", "status": status, "conclusion": conclusion,
+                "head_branch": "main", "head_sha": SHA,
+                "html_url": "https://x.example/runs/30433", "display_title": "Fix",
+            },
+            "workflow": { "name": "CI" },
+            "repository": { "full_name": "acme/app" },
+        });
+        run_of(read(forge, "workflow_run", &body))
+    };
+    let run = hub(Forge::GitHub, "completed", Some("failure"));
+    assert_eq!(
+        (run.repository(), run.id(), run.number(), run.attempt()),
+        ("acme/app", 30433, Some(562), Some(2))
+    );
+    assert_eq!(
+        (run.workflow(), run.event(), run.reference(), run.sha()),
+        (Some("CI"), Some("push"), Some("main"), Some(SHA))
+    );
+    assert_eq!((run.state(), run.said()), (CheckState::Failed, "failure"));
+    assert_eq!(
+        (run.url(), run.title()),
+        (Some("https://x.example/runs/30433"), Some("Fix"))
+    );
+    let queued = hub(Forge::Forgejo, "queued", None);
+    assert_eq!(
+        (queued.state(), queued.said()),
+        (CheckState::Pending, "queued")
+    );
+    let pipeline = |status: &str| {
+        let body = json!({
+            "object_attributes": {
+                "id": 31, "iid": 3, "name": "Pipeline for branch: main", "ref": "main",
+                "sha": SHA, "status": status, "source": "merge_request_event",
+                "url": "https://gitlab.example/g/a/-/pipelines/31",
+            },
+            "project": { "path_with_namespace": "g/a" },
+        });
+        run_of(read(Forge::GitLab, "Pipeline Hook", &body))
+    };
+    for (status, state) in [
+        ("success", CheckState::Passed),
+        ("skipped", CheckState::Passed),
+        ("failed", CheckState::Failed),
+        ("canceled", CheckState::Failed),
+        ("manual", CheckState::Pending),
+        ("running", CheckState::Pending),
+    ] {
+        let run = pipeline(status);
+        assert_eq!((run.state(), run.said()), (state, status));
+        assert_eq!(
+            (run.number(), run.attempt(), run.title()),
+            (Some(3), None, None)
+        );
+        assert_eq!(run.event(), Some("merge_request_event"));
+    }
+    let forgejo = |name: &str, status: &str| {
+        let body = json!({
+            "action": "run_completed",
+            "run": {
+                "id": 30433, "index_in_repo": 562, "workflow_id": "testing.yml",
+                "title": "Update README.md", "status": status, "event": "push",
+                "prettyref": "forgejo", "commit_sha": SHA,
+                "html_url": "https://codeberg.org/forgejo/forgejo/actions/runs/562",
+                "repository": { "full_name": "forgejo/forgejo" },
+            },
+        });
+        run_of(read(Forge::Forgejo, name, &body))
+    };
+    for (status, state) in [
+        ("success", CheckState::Passed),
+        ("skipped", CheckState::Passed),
+        ("failure", CheckState::Failed),
+        ("cancelled", CheckState::Failed),
+        ("running", CheckState::Pending),
+        ("blocked", CheckState::Pending),
+    ] {
+        let run = forgejo("workflow_run_x", status);
+        assert_eq!((run.state(), run.said()), (state, status));
+        assert_eq!(
+            (run.repository(), run.number(), run.workflow()),
+            ("forgejo/forgejo", Some(562), Some("testing.yml"))
+        );
+        assert_eq!(
+            (run.reference(), run.title()),
+            (Some("forgejo"), Some("Update README.md"))
+        );
+    }
+    assert_eq!(forgejo("action_run_failure", "failure").attempt(), None);
+}

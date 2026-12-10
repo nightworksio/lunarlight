@@ -37,9 +37,11 @@ pub enum Kind {
     TooMany,
     /// The forge's API cannot do what was asked of it.
     Unsupported,
-    /// An answer is not the JSON it should be.
+    /// An answer, or a webhook delivery's body, is not the JSON it should
+    /// be.
     Malformed,
-    /// An answer's body is longer than the request reads.
+    /// An answer's body is longer than the request reads, or a webhook
+    /// delivery's than [`EventLimits`](crate::EventLimits) reads.
     TooLong,
     /// A `Link` of a listing is not written as RFC 8288 says.
     BadLink,
@@ -65,6 +67,10 @@ pub enum Kind {
     /// What a write names is not there: the repository, the branch, or the
     /// commit a branch is made from.
     Missing,
+    /// A webhook delivery's headers name no forge's event: none of
+    /// `X-GitHub-Event`, `X-Gitlab-Event`, `X-Forgejo-Event` and
+    /// `X-Gitea-Event`, or not the one of the forge it was read as.
+    NotAnEvent,
     /// The forge answered with a status this does not read as an answer.
     Answered,
     /// Nothing answered, as the client's [`UnansweredKind`] says.
@@ -94,6 +100,7 @@ impl Kind {
             Self::NotAFile => "not_a_file",
             Self::Conflict => "conflict",
             Self::Missing => "missing",
+            Self::NotAnEvent => "not_an_event",
             Self::Answered => "answered",
             Self::Unanswered(_) => "unanswered",
         }
@@ -126,6 +133,7 @@ impl fmt::Display for Kind {
             Self::NotAFile => "what is at the path is not a file",
             Self::Conflict => "the branch holds other than the write expected",
             Self::Missing => "the repository, the branch or the commit the write names is not there",
+            Self::NotAnEvent => "the delivery's headers name no forge's event",
             Self::Answered => "the forge answered with a status that is no answer to what was asked",
             Self::Unanswered(_) => "nothing answered",
         })
@@ -298,6 +306,7 @@ mod tests {
             (Kind::NotAFile, "not_a_file"),
             (Kind::Conflict, "conflict"),
             (Kind::Missing, "missing"),
+            (Kind::NotAnEvent, "not_an_event"),
             (Kind::Answered, "answered"),
             (Kind::Unanswered(UnansweredKind::TimedOut), "unanswered"),
         ];

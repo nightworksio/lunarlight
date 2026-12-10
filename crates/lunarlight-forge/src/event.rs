@@ -1,0 +1,389 @@
+//! A forge's webhook deliveries: which forge sent one and which event it
+//! is, told by its headers, and its push, release, pull request or workflow
+//! run read from its body into one model, whichever forge wrote it.
+//!
+//! Whether the delivery came from the forge is not told here. That is
+//! `lunarlight-webhook`'s to verify, by the forge's scheme in its catalogue
+//! and the forge's key, and a delivery is read only once it is verified:
+//!
+//! ```text
+//! let delivery = Delivery::from_headers(&headers)?;
+//! let scheme = match delivery.forge() {
+//!     Forge::GitHub => &vendors::GITHUB,
+//!     Forge::GitLab => &vendors::GITLAB,
+//!     _ => &vendors::FORGEJO_GITEA,
+//! };
+//! verify(&verifier, scheme, &headers, &body, &keys, now).await?;
+//! let event = delivery.read(&body)?;
+//! ```
+//!
+//! The forge a header names is only a claim until the signature under that
+//! forge's key holds, which is why the scheme is chosen by it and the body
+//! read after. A caller that takes deliveries of one forge alone names it
+//! with [`Delivery::from_forge`], and reads no other forge's headers.
+
+mod pull;
+mod push;
+mod release;
+mod run;
+
+use lunarlight_http::Headers;
+use serde::Deserialize;
+
+use crate::answer::json;
+use crate::api::Forge;
+use crate::error::{Error, Kind};
+
+pub use pull::{PullAction, PullEvent};
+pub use push::{Push, PushedCommit};
+pub use release::{ReleaseAction, ReleaseEvent};
+pub use run::WorkflowRun;
+
+/// The most bytes of a delivery's body read, where the caller sets no
+/// other: GitHub delivers no payload larger than 25 MB, and the other
+/// forges send less.
+pub const MOST_EVENT_BYTES: usize = 25 << 20;
+
+/// The most commits of a push read, where the caller sets no other: the
+/// most a GitHub push event lists, which is the most any forge lists.
+pub const MOST_PUSHED: usize = 2_048;
+
+/// The most commits GitHub lists in a push, where the caller sets no
+/// other. GitHub says nothing of how many were pushed, so a push that
+/// lists this many may have been cut short.
+pub const GITHUB_PUSHED: usize = 20;
+
+/// The header GitHub names a delivery's event in.
+const GITHUB_EVENT: &str = "x-github-event";
+/// The header GitLab names a delivery's event in.
+const GITLAB_EVENT: &str = "x-gitlab-event";
+/// The header Forgejo names a delivery's event in.
+const FORGEJO_EVENT: &str = "x-forgejo-event";
+/// The header Gitea names a delivery's event in, which Forgejo sends too.
+const GITEA_EVENT: &str = "x-gitea-event";
+
+/// The headers a delivery's event is named in, in the order they are read,
+/// each with the forge that sends it. Forgejo sends Gitea's header beside
+/// its own, and both send GitHub's as well, so the one only Forgejo sends
+/// is read first and GitHub's, which the others copy, last.
+const NAMED: [(&str, Forge); 4] = [
+    (FORGEJO_EVENT, Forge::Forgejo),
+    (GITEA_EVENT, Forge::Forgejo),
+    (GITLAB_EVENT, Forge::GitLab),
+    (GITHUB_EVENT, Forge::GitHub),
+];
+
+/// What a forge's event names say Forgejo's workflow runs by, before the
+/// run's status, such as `workflow_run_failure`: one name for each status
+/// in newer releases, and one for each way a run ends in older ones.
+const FORGEJO_RUNS: [&str; 2] = ["workflow_run_", "action_run_"];
+
+/// Which of the events read here a delivery is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum EventKind {
+    /// Commits or a tag pushed, or a branch or a tag made or removed by a
+    /// push: GitHub's, Forgejo's and Gitea's `push`, and GitLab's `Push
+    /// Hook` and `Tag Push Hook` alike, the reference telling a branch from
+    /// a tag.
+    Push,
+    /// A release published, edited or deleted: `release`, and GitLab's
+    /// `Release Hook`.
+    Release,
+    /// A pull request opened, pushed to, closed or merged: `pull_request`,
+    /// and GitLab's `Merge Request Hook`.
+    PullRequest,
+    /// A CI run requested, started or ended: GitHub's and Gitea's
+    /// `workflow_run`, Forgejo's `workflow_run_*` and `action_run_*`, and
+    /// GitLab's `Pipeline Hook`.
+    WorkflowRun,
+    /// Any other event, which is not read.
+    Other,
+}
+
+impl EventKind {
+    /// Every kind, in this order.
+    pub const ALL: [Self; 5] = [
+        Self::Push,
+        Self::Release,
+        Self::PullRequest,
+        Self::WorkflowRun,
+        Self::Other,
+    ];
+
+    /// Its name, as each language writes it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Push => "push",
+            Self::Release => "release",
+            Self::PullRequest => "pull_request",
+            Self::WorkflowRun => "workflow_run",
+            Self::Other => "other",
+        }
+    }
+
+    /// The kind of the event `forge` names `name`.
+    fn named(forge: Forge, name: &str) -> Self {
+        match (forge, name) {
+            (Forge::GitLab, "Push Hook" | "Tag Push Hook")
+            | (Forge::GitHub | Forge::Forgejo, "push") => Self::Push,
+            (Forge::GitLab, "Release Hook") | (Forge::GitHub | Forge::Forgejo, "release") => {
+                Self::Release
+            }
+            (Forge::GitLab, "Merge Request Hook")
+            | (Forge::GitHub | Forge::Forgejo, "pull_request") => Self::PullRequest,
+            (Forge::GitLab, "Pipeline Hook") | (Forge::GitHub | Forge::Forgejo, "workflow_run") => {
+                Self::WorkflowRun
+            }
+            (Forge::Forgejo, _) if forgejo_run(name) => Self::WorkflowRun,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// Whether Forgejo names a run's event `name`: one of [`FORGEJO_RUNS`]
+/// followed by a status.
+fn forgejo_run(name: &str) -> bool {
+    FORGEJO_RUNS.iter().any(|prefix| {
+        name.strip_prefix(prefix)
+            .is_some_and(|status| !status.is_empty())
+    })
+}
+
+/// How much of a delivery is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventLimits {
+    bytes: usize,
+    commits: usize,
+    github_pushed: usize,
+}
+
+/// [`MOST_EVENT_BYTES`], [`MOST_PUSHED`] and [`GITHUB_PUSHED`].
+impl Default for EventLimits {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl EventLimits {
+    /// The reader's own limits: [`MOST_EVENT_BYTES`] of a body, and
+    /// [`MOST_PUSHED`] of a push's commits, a GitHub push of
+    /// [`GITHUB_PUSHED`] commits taken as cut short.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            bytes: MOST_EVENT_BYTES,
+            commits: MOST_PUSHED,
+            github_pushed: GITHUB_PUSHED,
+        }
+    }
+
+    /// The same limits, reading at most `bytes` of a body.
+    #[must_use]
+    pub const fn bytes(self, bytes: usize) -> Self {
+        Self { bytes, ..self }
+    }
+
+    /// The same limits, reading at most `commits` of a push's commits, and
+    /// at least one. A push that lists more is cut short.
+    #[must_use]
+    pub fn commits(self, commits: usize) -> Self {
+        Self {
+            commits: commits.max(1),
+            ..self
+        }
+    }
+
+    /// The same limits, taking a GitHub push that lists `commits` or more
+    /// as cut short, at least one: as many as GitHub lists at most.
+    #[must_use]
+    pub fn github_pushed(self, commits: usize) -> Self {
+        Self {
+            github_pushed: commits.max(1),
+            ..self
+        }
+    }
+
+    /// The most bytes of a body read.
+    #[must_use]
+    pub const fn most_bytes(self) -> usize {
+        self.bytes
+    }
+
+    /// The most commits of a push read.
+    #[must_use]
+    pub const fn most_commits(self) -> usize {
+        self.commits
+    }
+
+    /// How many commits a GitHub push lists at most.
+    #[must_use]
+    pub const fn most_github_pushed(self) -> usize {
+        self.github_pushed
+    }
+}
+
+/// A webhook delivery, as its headers name it: the forge that sent it and
+/// its event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Delivery {
+    forge: Forge,
+    name: String,
+    kind: EventKind,
+}
+
+impl Delivery {
+    /// The delivery `headers` name: by the first of `X-Forgejo-Event`,
+    /// `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` they carry
+    /// with a value, in any case. Forgejo sends the first two and GitHub's,
+    /// and Gitea the second and GitHub's, so each is told by the one only
+    /// it sends; Gitea is read as Forgejo, whose API and payloads are
+    /// Gitea's. Where a header is sent twice, its first value is read.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::NotAnEvent`] where they carry none of them.
+    pub fn from_headers(headers: &Headers) -> Result<Self, Error> {
+        NAMED
+            .iter()
+            .find_map(|&(header, forge)| Self::named(forge, headers, header))
+            .ok_or_else(|| Error::new(Kind::NotAnEvent))
+    }
+
+    /// The delivery `headers` name, read as `forge`'s alone: by its own
+    /// header, and on Forgejo by `X-Forgejo-Event` or else
+    /// `X-Gitea-Event`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::NotAnEvent`] where they carry none of them.
+    pub fn from_forge(forge: Forge, headers: &Headers) -> Result<Self, Error> {
+        NAMED
+            .iter()
+            .filter(|&&(_, sender)| sender == forge)
+            .find_map(|&(header, _)| Self::named(forge, headers, header))
+            .ok_or_else(|| Error::new(Kind::NotAnEvent))
+    }
+
+    /// The delivery of `forge` whose event `header` of `headers` names,
+    /// where it carries one.
+    fn named(forge: Forge, headers: &Headers, header: &str) -> Option<Self> {
+        let value = headers.get(header)?.expose();
+        let name = value.as_str();
+        (!name.is_empty()).then(|| Self {
+            forge,
+            name: name.to_owned(),
+            kind: EventKind::named(forge, name),
+        })
+    }
+
+    /// The forge that sent it, by the header that named its event.
+    #[must_use]
+    pub const fn forge(&self) -> Forge {
+        self.forge
+    }
+
+    /// Its event's name, as the forge wrote it: `push`, `Tag Push Hook`,
+    /// `workflow_run_success`.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Which of the events read here it is.
+    #[must_use]
+    pub const fn kind(&self) -> EventKind {
+        self.kind
+    }
+
+    /// Its `body` read as its event, within [`EventLimits::new`].
+    ///
+    /// # Errors
+    ///
+    /// As [`read_within`](Self::read_within) says.
+    pub fn read(&self, body: &[u8]) -> Result<Event, Error> {
+        self.read_within(body, &EventLimits::new())
+    }
+
+    /// Its `body` read as its event, within `limits`: [`Event::Other`],
+    /// its body unread, where it is of none read here.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooLong`] where the body is longer than `limits` reads, and
+    /// [`Kind::Malformed`] where it is not the JSON its event is.
+    pub fn read_within(&self, body: &[u8], limits: &EventLimits) -> Result<Event, Error> {
+        let forge = self.forge;
+        let within = || {
+            if body.len() > limits.bytes {
+                return Err(Error::new(Kind::TooLong));
+            }
+            Ok(body)
+        };
+        match self.kind {
+            EventKind::Push => Ok(Event::Push(push::read(forge, within()?, limits)?)),
+            EventKind::Release => Ok(Event::Release(release::read(forge, within()?)?)),
+            EventKind::PullRequest => Ok(Event::PullRequest(pull::read(forge, within()?)?)),
+            EventKind::WorkflowRun => {
+                Ok(Event::WorkflowRun(run::read(forge, &self.name, within()?)?))
+            }
+            EventKind::Other => Ok(Event::Other),
+        }
+    }
+}
+
+/// A delivery's event, read into one model whichever forge wrote it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Event {
+    /// Commits or a tag pushed.
+    Push(Push),
+    /// A release published, edited or deleted.
+    Release(ReleaseEvent),
+    /// A pull request opened, pushed to, closed or merged.
+    PullRequest(PullEvent),
+    /// A CI run requested, started or ended.
+    WorkflowRun(WorkflowRun),
+    /// An event not read here, of the [`EventKind::Other`] kind.
+    Other,
+}
+
+/// A repository, as GitHub, Forgejo and Gitea name it in a delivery.
+#[derive(Deserialize)]
+struct Named {
+    full_name: String,
+}
+
+/// A project, as GitLab names it in a delivery.
+#[derive(Deserialize)]
+struct Project {
+    path_with_namespace: String,
+}
+
+/// `body` read as GitLab writes its `L` where `forge` is GitLab, and as
+/// GitHub, Forgejo and Gitea write their `H` otherwise, made into what is
+/// read by `lab` or `hub`.
+///
+/// # Errors
+///
+/// [`Kind::Malformed`] where it is not, or where what it says cannot be
+/// read.
+fn either<H, L, T>(
+    forge: Forge,
+    body: &[u8],
+    hub: impl FnOnce(H) -> Result<T, Error>,
+    lab: impl FnOnce(L) -> Result<T, Error>,
+) -> Result<T, Error>
+where
+    H: serde::de::DeserializeOwned,
+    L: serde::de::DeserializeOwned,
+{
+    match forge {
+        Forge::GitLab => lab(json(body)?),
+        Forge::GitHub | Forge::Forgejo => hub(json(body)?),
+    }
+}
+
+#[cfg(test)]
+mod tests;

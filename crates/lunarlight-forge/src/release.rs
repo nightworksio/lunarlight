@@ -16,15 +16,15 @@ use crate::single::{Create, Get};
 /// A release, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
-    tag: String,
-    name: Option<String>,
-    body: Option<String>,
-    draft: bool,
-    prerelease: Option<bool>,
-    upcoming: Option<bool>,
-    url: String,
-    created: Option<Timestamp>,
-    published: Option<Timestamp>,
+    pub(crate) tag: String,
+    pub(crate) name: Option<String>,
+    pub(crate) body: Option<String>,
+    pub(crate) draft: bool,
+    pub(crate) prerelease: Option<bool>,
+    pub(crate) upcoming: Option<bool>,
+    pub(crate) url: String,
+    pub(crate) created: Option<Timestamp>,
+    pub(crate) published: Option<Timestamp>,
 }
 
 impl Release {
@@ -153,7 +153,7 @@ impl NewRelease {
 
 /// A release, as GitHub and Forgejo describe it.
 #[derive(Deserialize)]
-struct HubRelease {
+pub(crate) struct HubRelease {
     tag_name: String,
     name: Option<String>,
     body: Option<String>,
@@ -167,7 +167,7 @@ struct HubRelease {
 }
 
 impl HubRelease {
-    fn read(self) -> Result<Release, Error> {
+    pub(crate) fn read(self) -> Result<Release, Error> {
         Ok(Release {
             tag: self.tag_name,
             name: self.name,

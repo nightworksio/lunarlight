@@ -180,7 +180,7 @@ struct LabStatus {
 
 /// The state of a check run that is `status`, and `conclusion` where it is
 /// done.
-fn run_state(status: &str, conclusion: Option<&str>) -> CheckState {
+pub(crate) fn run_state(status: &str, conclusion: Option<&str>) -> CheckState {
     match (status, conclusion) {
         ("completed", Some(conclusion)) if PASSING_RUN.contains(&conclusion) => CheckState::Passed,
         ("completed", _) => CheckState::Failed,
@@ -190,7 +190,7 @@ fn run_state(status: &str, conclusion: Option<&str>) -> CheckState {
 
 /// The state of a status that `forge` says is `said`, which may fail where
 /// `allowed`.
-fn status_state(forge: Forge, said: &str, allowed: bool) -> CheckState {
+pub(crate) fn status_state(forge: Forge, said: &str, allowed: bool) -> CheckState {
     match (forge, said) {
         (Forge::GitLab, "success" | "skipped") | (_, "success") | (Forge::Forgejo, "warning") => {
             CheckState::Passed

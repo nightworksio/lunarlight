@@ -3,7 +3,7 @@
 Layer 2, engines: GitHub's, GitLab's and Forgejo's REST APIs as
 requests and answers, for the issues, pull requests, commits and
 releases of a repository, the files on its branches, and what its checks
-came to.
+came to; and their webhook deliveries, read into one model.
 
 Nothing here sends a request. A `Flow` asks for each request it needs
 sent and reads each answer, so the same code runs on any client, in any
@@ -51,6 +51,18 @@ What is here:
   branch protection and rulesets together; and `Keeping` keeps a
   comment up to date, found by a marker it carries and the account that
   wrote it, and edited in place, or made where there is none.
+- Webhook deliveries: `Delivery` tells which forge sent one and which
+  `EventKind` it is from its headers, `X-Forgejo-Event`,
+  `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` read in that
+  order, as Forgejo and Gitea send GitHub's header too and Forgejo
+  Gitea's; GitLab's `Push Hook` and `Tag Push Hook` are both a push.
+  Its body is read within `EventLimits` into an `Event`: a `Push`
+  with its reference, the commits before and after, its
+  `PushedCommit`s, every path they changed, and whether the forge cut
+  the list short, as GitHub, which lists at most `GITHUB_PUSHED` and
+  says nothing of the rest, may; a `ReleaseEvent`; a `PullEvent`; or
+  a `WorkflowRun`, each action read into one `ReleaseAction` or
+  `PullAction` with the forge's own word kept beside it.
 - The answers, read into one shape whichever forge wrote them: an
   issue's or a pull request's `State`, its `Account`s, a commit's
   `Person`s. A forge that has no word for something says nothing of
@@ -75,6 +87,27 @@ when it resets. A refusal keeps what the forge said of it, with anything
 that reads as a credential withheld, and a token is held as a secret, so
 no `Debug` or error shows one. An error says what went wrong by its
 `Kind`.
+
+Whether a delivery came from its forge is `lunarlight-webhook`'s to
+verify, and a delivery is read once it is: its headers name the forge,
+the forge chooses the scheme (`vendors::GITHUB`, `vendors::GITLAB` or
+`vendors::FORGEJO_GITEA`) and the key that `webhook::verify` checks the
+headers and the body with, and the body is read after.
+
+```rust
+use lunarlight_forge::{Delivery, Event, Forge};
+use lunarlight_http::Headers;
+
+let headers = Headers::received([("X-Gitlab-Event", "Tag Push Hook")]);
+let delivery = Delivery::from_headers(&headers)?;
+assert_eq!(delivery.forge(), Forge::GitLab);
+// `webhook::verify(&verifier, &vendors::GITLAB, &headers, body, &keys, now)` first.
+let body = br#"{"ref": "refs/tags/v1.0.0", "before": "0000000000000000000000000000000000000000",
+    "after": "82b3d5ae55f7080f1e6022629cdb57bfae7cccc7", "total_commits_count": 0,
+    "project": {"path_with_namespace": "group/app"}}"#;
+let event = delivery.read(body)?;
+assert!(matches!(&event, Event::Push(push) if push.tag() == Some("v1.0.0") && push.created()));
+```
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
