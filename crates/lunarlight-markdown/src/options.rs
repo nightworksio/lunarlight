@@ -146,11 +146,11 @@ impl Options {
                 ..constructs
             };
         }
+        // A guard: every set of constructs the parser starts from has it
+        // off already, until a version of the parser turns it on in one.
+        constructs.frontmatter = false;
         ParseOptions {
-            constructs: Constructs {
-                frontmatter: false,
-                ..constructs
-            },
+            constructs,
             mdx_esm_parse: self.mdx.then(|| Box::new(esm::whole) as Box<_>),
             ..ParseOptions::default()
         }
