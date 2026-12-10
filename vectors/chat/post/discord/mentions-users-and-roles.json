@@ -1,0 +1,120 @@
+{
+  "component": "chat",
+  "case": "post/discord/mentions-users-and-roles",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "limits": {
+        "first": 40,
+        "rest": 60
+      }
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "@everyone, it is out.\n\nThe gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it.",
+      "key": "k-1",
+      "mentions": [
+        {
+          "role": "1566190000000000001"
+        },
+        {
+          "user": "1566190000000000099"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": [],
+              "roles": [
+                "1566190000000000001"
+              ],
+              "users": [
+                "1566190000000000099"
+              ]
+            },
+            "content": "<@&1566190000000000001> <@1566190000000000099>",
+            "embeds": [
+              {
+                "description": "@​everyone\\, it is out\\.\n\nThe gate holds",
+                "title": "Release 2.0"
+              }
+            ],
+            "enforce_nonce": true,
+            "nonce": "dbbd8e8ab0a31d39bb6434dea"
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": true,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        },
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "content": "every change to its tests\\, and it says which test a change",
+            "enforce_nonce": true,
+            "nonce": "9dd536fa09948b3c5543e7bf3"
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": true,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        },
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "content": "escaped\\, which file and which line\\, before anyone merges",
+            "enforce_nonce": true,
+            "nonce": "1e29d67ccf13aa3aec0fe5bb1"
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": true,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        },
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "content": "it\\.",
+            "enforce_nonce": true,
+            "nonce": "bc1094f07d565b62fcde2ceee"
+          },
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "method": "POST",
+          "repeatable": true,
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

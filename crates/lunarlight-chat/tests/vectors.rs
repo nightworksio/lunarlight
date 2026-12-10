@@ -11,16 +11,18 @@
 //!   and `base`, the API's base, which Matrix and Mastodon need and Slack
 //!   and Discord take in place of their own. It may have `agent`, the
 //!   `User-Agent`; `statuses`, Mastodon's `{ "visibility", "language",
-//!   "warning", "url_length" }`, each of which may be left out; and
+//!   "warning", "url_length" }`, each of which may be left out;
 //!   `limits`, `{ "title", "first", "rest", "message", "parts",
 //!   "markdown_bytes" }`, each of which may be left out, and is then the
-//!   vendor's own.
+//!   vendor's own; and `single`, whether each post is cut to one message.
 //!
 //! The kinds:
 //!
 //! - `post/<vendor>/…`: `input` is `{ "target", "post" }`, the post `{
 //!   "title", "markdown" }` with `link`, `color` as `[red, green, blue]`,
-//!   `time` in RFC 3339 and `key`, each of which may be left out. It may
+//!   `time` in RFC 3339, `key` and `mentions`, each `{ "user" }` or `{
+//!   "role" }` with the vendor's id and perhaps `name`, each of which may
+//!   be left out. It may
 //!   have `posted`, the id the vendor answered each message with, in
 //!   order, `null` for one it answered with none. `expect` is `{ "ok": {
 //!   "title", "requests" } }`: the title as it is posted, and the request
@@ -28,7 +30,8 @@
 //!   "method", "url", "headers", "body", "repeatable" }`, each header as
 //!   `Name: value`, credentials shown, and the body as the JSON value it
 //!   is. A refusal names `count` and `most` where it is of how many
-//!   messages a post is cut into, and `markdown`, the kind
+//!   messages a post is cut into or of how many mentions it names, and
+//!   `markdown`, the kind
 //!   `lunarlight_markdown` names, where the Markdown is not read.
 //! - `answer/<vendor>/…`: `input` is `{ "target", "status", "headers",
 //!   "body" }`, the headers as pairs and the body a text or `null`, one
@@ -42,7 +45,7 @@
 mod runner {
     use jiff::Timestamp;
     use lunarlight_chat::{
-        Error, Limits, Post, Posted, Statuses, Target, Thread, Vendor, Visibility,
+        Error, Limits, Mention, Post, Posted, Statuses, Target, Thread, Vendor, Visibility,
     };
     use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
     use lunarlight_secret::Secret;
@@ -61,6 +64,16 @@ mod runner {
         agent: Option<String>,
         statuses: Option<Written>,
         limits: Option<Bounds>,
+        #[serde(default)]
+        single: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Named {
+        user: Option<String>,
+        role: Option<String>,
+        name: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -92,6 +105,8 @@ mod runner {
         color: Option<[u8; 3]>,
         time: Option<String>,
         key: Option<String>,
+        #[serde(default)]
+        mentions: Vec<Named>,
     }
 
     #[derive(Deserialize)]
@@ -205,6 +220,9 @@ mod runner {
         if let Some(agent) = &aimed.agent {
             target = target.identified(agent);
         }
+        if aimed.single {
+            target = target.single();
+        }
         Ok(target.limits(limits(aimed.limits)))
     }
 
@@ -221,6 +239,17 @@ mod runner {
         }
         if let Some(key) = &said.key {
             post = post.key(&IdempotencyKey::new(key).unwrap());
+        }
+        for named in &said.mentions {
+            let mention = match (&named.user, &named.role) {
+                (Some(user), None) => Mention::user(user),
+                (None, Some(role)) => Mention::role(role),
+                _ => panic!("a mention names a user or a role"),
+            };
+            post = post.mention(match &named.name {
+                Some(name) => mention.named(name),
+                None => mention,
+            });
         }
         Ok(post)
     }

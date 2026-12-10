@@ -1,0 +1,52 @@
+{
+  "component": "chat",
+  "case": "post/slack/one-message-whole",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+      "single": true
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it."
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "emoji": true,
+                  "text": "Release 2.0",
+                  "type": "plain_text"
+                },
+                "type": "header"
+              },
+              {
+                "text": {
+                  "text": "The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it.",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              }
+            ],
+            "text": "Release 2.0\n\nThe gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it.",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "component": "chat",
+  "case": "post/slack/mentions-users-and-a-group",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "Ready for review, @here.",
+      "mentions": [
+        {
+          "user": "U0123ABCD"
+        },
+        {
+          "user": "W0456EFGH"
+        },
+        {
+          "role": "S0789IJKL"
+        },
+        {
+          "user": "U0123ABCD"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "blocks": [
+              {
+                "text": {
+                  "emoji": true,
+                  "text": "Release 2.0",
+                  "type": "plain_text"
+                },
+                "type": "header"
+              },
+              {
+                "text": {
+                  "text": "Ready for review, @​here.",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              },
+              {
+                "text": {
+                  "text": "<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>",
+                  "type": "mrkdwn"
+                },
+                "type": "section"
+              }
+            ],
+            "text": "Release 2.0\n\nReady for review, @​here.\n\n<@U0123ABCD> <@W0456EFGH> <!subteam^S0789IJKL>",
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

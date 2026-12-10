@@ -1,0 +1,91 @@
+{
+  "component": "chat",
+  "case": "post/teams/mentions-named-and-not",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "Ready for review.",
+      "mentions": [
+        {
+          "user": "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e6f",
+          "name": "Ann Lee"
+        },
+        {
+          "user": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "attachments": [
+              {
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "body": [
+                    {
+                      "size": "Large",
+                      "text": "Release 2\\.0",
+                      "type": "TextBlock",
+                      "weight": "Bolder",
+                      "wrap": true
+                    },
+                    {
+                      "text": "Ready for review\\.",
+                      "type": "TextBlock",
+                      "wrap": true
+                    },
+                    {
+                      "text": "<at>Ann Lee</at> <at>0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0</at>",
+                      "type": "TextBlock",
+                      "wrap": true
+                    }
+                  ],
+                  "msteams": {
+                    "entities": [
+                      {
+                        "mentioned": {
+                          "id": "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e6f",
+                          "name": "Ann Lee"
+                        },
+                        "text": "<at>Ann Lee</at>",
+                        "type": "mention"
+                      },
+                      {
+                        "mentioned": {
+                          "id": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+                          "name": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+                        },
+                        "text": "<at>0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0</at>",
+                        "type": "mention"
+                      }
+                    ]
+                  },
+                  "type": "AdaptiveCard",
+                  "version": "1.0"
+                },
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null
+              }
+            ],
+            "type": "message"
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

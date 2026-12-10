@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/mention-refused",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "",
+      "mentions": [
+        {
+          "user": "@admin@mastodon.example"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_mention"
+  }
+}

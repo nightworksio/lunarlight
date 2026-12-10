@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "post/teams/mention-name-with-markup",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "",
+      "mentions": [
+        {
+          "user": "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e6f",
+          "name": "**Ann**"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_mention"
+  }
+}

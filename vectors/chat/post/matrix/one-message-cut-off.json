@@ -1,0 +1,44 @@
+{
+  "component": "chat",
+  "case": "post/matrix/one-message-cut-off",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "limits": {
+        "first": 200
+      },
+      "single": true
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "**The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it.**\n\nThe gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it.",
+      "key": "k-1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "body": "Release 2.0\n\nThe gate holds every change to its tests, and it says which test a change escaped,…",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<h4>Release 2.0</h4>\n<p><strong>The gate holds every change to its tests, and it says which test a change escaped,</strong>…</p>",
+            "m.mentions": {},
+            "msgtype": "m.text"
+          },
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "PUT",
+          "repeatable": true,
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/dbbd8e8ab0a31d39bb6434dea0bc3a3b"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

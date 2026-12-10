@@ -1,0 +1,41 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/one-message-cut-off",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "warning": "release notes"
+      },
+      "single": true
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it.",
+      "link": "https://example.org/widget/releases/tag/v2.0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "spoiler_text": "release notes",
+            "status": "Release 2.0\n\nThe gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every…\n\nhttps://example.org/widget/releases/tag/v2.0",
+            "visibility": "public"
+          },
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://mastodon.example/api/v1/statuses"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

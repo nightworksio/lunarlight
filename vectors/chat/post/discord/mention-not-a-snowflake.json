@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "post/discord/mention-not-a-snowflake",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "",
+      "mentions": [
+        {
+          "role": "everyone"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_mention"
+  }
+}

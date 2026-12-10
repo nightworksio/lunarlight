@@ -1,0 +1,44 @@
+{
+  "component": "chat",
+  "case": "post/discord/one-message-after-a-code-block",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz",
+      "limits": {
+        "first": 40
+      },
+      "single": true
+    },
+    "post": {
+      "title": "t",
+      "markdown": "```rust\nfn main() {}\n```\n\nThe gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it."
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "allowed_mentions": {
+              "parse": []
+            },
+            "embeds": [
+              {
+                "description": "```rust\nfn main() {}\n```\n\nThe gate…",
+                "title": "t"
+              }
+            ]
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true"
+        }
+      ],
+      "title": "t"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "post/slack/mention-not-an-id",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "",
+      "mentions": [
+        {
+          "user": "here"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_mention"
+  }
+}

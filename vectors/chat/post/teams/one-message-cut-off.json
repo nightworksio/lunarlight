@@ -1,0 +1,61 @@
+{
+  "component": "chat",
+  "case": "post/teams/one-message-cut-off",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop",
+      "limits": {
+        "message": 700
+      },
+      "single": true
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it. The gate holds every change to its tests, and it says which test a change escaped, which file and which line, before anyone merges it."
+    }
+  },
+  "expect": {
+    "ok": {
+      "requests": [
+        {
+          "body": {
+            "attachments": [
+              {
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "body": [
+                    {
+                      "size": "Large",
+                      "text": "Release 2\\.0",
+                      "type": "TextBlock",
+                      "weight": "Bolder",
+                      "wrap": true
+                    },
+                    {
+                      "text": "The gate holds every change to its tests\\, and it says which test a change escaped\\, which file and which line\\, before anyone merges it\\. The gate holds every change to its tests\\, and it says which test a change escaped\\, which file and which line\\, before anyone merges it\\. The gate holds every change to its tests\\, and…",
+                      "type": "TextBlock",
+                      "wrap": true
+                    }
+                  ],
+                  "type": "AdaptiveCard",
+                  "version": "1.0"
+                },
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null
+              }
+            ],
+            "type": "message"
+          },
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "method": "POST",
+          "repeatable": false,
+          "url": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+        }
+      ],
+      "title": "Release 2.0"
+    }
+  }
+}

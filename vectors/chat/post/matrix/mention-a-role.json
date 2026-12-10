@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "post/matrix/mention-a-role",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "",
+      "key": "k-1",
+      "mentions": [
+        {
+          "role": "@ann:example.org"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_mention"
+  }
+}
