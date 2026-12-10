@@ -57,6 +57,57 @@ class Changed(unittest.TestCase):
                                             "crates/lunarlight-yamlish/src/lib.rs"]), [])
 
 
+def entry(line: str) -> bytes | None:
+    """The bytes libFuzzer reads from a line of a dictionary, as its
+    ParseOneDictionaryEntry reads them, or None where it refuses the line,
+    which it refuses the whole dictionary for, and the target never starts.
+    Between the quotes a byte is printable ASCII or white space, and a
+    backslash escapes `\\`, `"` or two hexadecimal digits after `x`, and
+    nothing else: not `\\r` nor `\\n`."""
+    text = line.strip(" \t\n\v\f\r")
+    if len(text) < 3 or not text.endswith('"') or text.find('"') >= len(text) - 1:
+        return None
+    inside = text[text.find('"') + 1:-1]
+    read = bytearray()
+    at = 0
+    while at < len(inside):
+        character = inside[at]
+        if not ("\x20" <= character <= "\x7e" or character in " \t\n\v\f\r"):
+            return None
+        if character != "\\":
+            read.append(ord(character))
+            at += 1
+        elif inside[at + 1:at + 2] in ("\\", '"'):
+            read.append(ord(inside[at + 1]))
+            at += 2
+        elif inside[at + 1:at + 2] == "x" and re.fullmatch(r"[0-9A-Fa-f]{2}", inside[at + 2:at + 4]):
+            read.append(int(inside[at + 2:at + 4], 16))
+            at += 4
+        else:
+            return None
+    return bytes(read)
+
+
+class Dictionaries(unittest.TestCase):
+    def test_libfuzzer_reads_an_entry_as_it_reads_one(self):
+        self.assertEqual(entry('"\\x0D\\x00\\x0A\\x00"'), b"\r\x00\n\x00")
+        self.assertEqual(entry('  name="a\\\\b\\"c"  '), b'a\\b"c')
+        self.assertIsNone(entry('"\\r\\x00\\n\\x00"'))
+        self.assertIsNone(entry('"\\x0"'))
+        self.assertIsNone(entry('"é"'))
+        self.assertIsNone(entry('""'))
+        self.assertIsNone(entry('"a'))
+
+    def test_every_line_of_every_dictionary_is_one_libfuzzer_reads(self):
+        dictionaries = sorted((ROOT / "fuzz").glob("*.dict"))
+        self.assertTrue(dictionaries)
+        for dictionary in dictionaries:
+            for number, line in enumerate(dictionary.read_text().split("\n"), start=1):
+                if line.strip() == "" or line.strip().startswith("#"):
+                    continue
+                with self.subTest(dictionary=dictionary.name, line=number):
+                    self.assertIsNotNone(entry(line), line)
+
 
 def result(status: int, kept: int, log: str) -> tuple[str, str]:
     run = subprocess.run(["bash", str(SCRIPT), "--result", str(status), str(kept)], input=log,
