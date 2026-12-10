@@ -8,7 +8,7 @@
 //! 1024³ reads a disk 7% larger than it is. Here each unit has one size
 //! and one symbol, so a figure means one count whoever reads it:
 //!
-//! - [`write`] and [`Written`]: a count of bytes in the largest unit of a
+//! - [`write`](fn@write) and [`Written`]: a count of bytes in the largest unit of a
 //!   [`System`] it fills, `1.5 GB` or `1.4 GiB`, to as many [`Places`] as
 //!   asked, rounded to the nearest, a half up.
 //! - [`read`]: a number and a unit's symbol, `1.5 GB`, `512 KiB` or
