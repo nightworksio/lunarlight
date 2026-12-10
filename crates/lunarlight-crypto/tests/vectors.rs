@@ -67,7 +67,9 @@
 //!   has to verify by the key's public half. The errors are `wrong_key`,
 //!   `refused` and `unsupported`.
 //! - `verify/…`: `input` is `{ "algorithm", "key", "message", "signature" }`,
-//!   the key a public JWK or a shared one. `expect` is `{ "ok": true }`
+//!   the key a public JWK or a shared one, or where JWK writes none, as for
+//!   ML-DSA, `spki` in place of `key`: the base64 of its
+//!   `SubjectPublicKeyInfo`. `expect` is `{ "ok": true }`
 //!   where the signature holds and `{ "ok": false }` where it does not, and
 //!   the errors are those of `sign/`.
 //! - `seal/…`: `input` is `{ "under", "purpose", "bound", "plain", "nonce" }`:
@@ -437,16 +439,19 @@ mod runner {
     }
 
     fn verify(input: &Value) -> Result<Value, &'static str> {
-        let (algorithm, key) = (algorithm(&input["algorithm"]), jwk(&input["key"])?);
-        RustCrypto::verifying()
-            .verified(
-                algorithm,
-                key.verifying(),
-                &message(input),
-                &bytes(&input["signature"]),
-            )
-            .map(Value::Bool)
-            .map_err(|error| error.kind())
+        let algorithm = algorithm(&input["algorithm"]);
+        let (message, signature) = (message(input), bytes(&input["signature"]));
+        let verified = match input.get("spki") {
+            Some(written) => {
+                let key = PublicKey::from_spki(&bytes(written)).map_err(|error| error.kind())?;
+                RustCrypto::verifying().verified(algorithm, (&key).into(), &message, &signature)
+            }
+            None => {
+                let key = jwk(&input["key"])?;
+                RustCrypto::verifying().verified(algorithm, key.verifying(), &message, &signature)
+            }
+        };
+        verified.map(Value::Bool).map_err(|error| error.kind())
     }
 
     /// The message a vector signs: its bytes, or its text as it is.
