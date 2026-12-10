@@ -89,6 +89,8 @@ pub mod outbox;
 mod problem;
 mod read;
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 pub mod webfinger;
 mod write;

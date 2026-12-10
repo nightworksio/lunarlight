@@ -1,0 +1,18 @@
+//! The constants the twins in other languages hold themselves to, written
+//! into `tables.json` for their tests to read: the limits a document is
+//! read within where its caller sets none.
+
+use lunarlight_testkit::tables::Tables;
+use serde_json::json;
+
+use crate::Limits;
+
+#[test]
+fn the_tables_are_the_constants() {
+    let limits = Limits::new();
+    Tables::new(env!("CARGO_MANIFEST_DIR"))
+        .check(&json!({
+            "LIMITS": { "bytes": limits.most_bytes(), "depth": limits.most_depth() },
+        }))
+        .unwrap();
+}
