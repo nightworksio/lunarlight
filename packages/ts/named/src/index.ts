@@ -6,8 +6,8 @@
  * shared vectors of `vectors/named/` hold this package and the crate to one answer.
  *
  * - {@link nearest}, the known name fewest edits from a misspelt one within a {@link Budget}, each
- *   counted in characters, ASCII's letters alone compared without their case, the first of equals
- *   the one.
+ *   counted in characters, ASCII's letters alone compared without their case, of equals one the
+ *   misspelt name begins winning, and then the first listed.
  * - {@link edits}, the Levenshtein distance of two texts, in characters.
  */
 

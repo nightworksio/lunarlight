@@ -45,6 +45,17 @@ test('nothing is suggested where no known name is close', () => {
     }
 });
 
+test('of equally near names, one the name begins wins, and then the first', () => {
+    expect(nearest('Ki', ['kB', 'KiB'])).toBe('KiB');
+    expect(nearest('gi', ['GB', 'GiB', 'Gib'])).toBe('GiB');
+    expect(nearest('max', ['may', 'mix'])).toBe('may');
+    expect(nearest('abcdef', ['abcdefg', 'abcdxf'])).toBe('abcdefg');
+    expect(nearest('abcdef', ['abcdefgh', 'abcdxf'])).toBe('abcdxf');
+    expect(nearest('abcdef', ['abcdxf', 'abcdefgh', 'abcdefg'])).toBe('abcdefg');
+    expect(nearest('abcdef', ['abcdefg', 'abcdeg'])).toBe('abcdefg');
+    expect(nearest('ab', ['ab', 'abc'])).toBe('ab');
+});
+
 test('known names are read as they come, and the first of equals is the one', () => {
     function* known(): Generator<string> {
         yield 'mix';
