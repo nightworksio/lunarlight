@@ -23,7 +23,9 @@ final class Answer
     /** The body of `response`, where it was read and is UTF-8. */
     public static function body(#[SensitiveParameter] Response $response): ?string
     {
-        return $response->body !== null && Utf8::is($response->body) ? $response->body : null;
+        $body = $response->body();
+
+        return $body !== null && Utf8::is($body) ? $body : null;
     }
 
     /**
