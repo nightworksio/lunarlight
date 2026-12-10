@@ -117,9 +117,12 @@ fn text(object: &mut Map<String, Value>, name: &str) -> Option<String> {
     }
 }
 
-/// `text` without the `=` that pad base64 at its end.
+/// `text` without the one or two `=` that pad base64 at its end. Base64
+/// pads with no more, so a third is no padding, and is left for the key to
+/// be refused by.
 fn unpadded(text: &str) -> &str {
-    text.trim_end_matches('=')
+    let once = text.strip_suffix('=').unwrap_or(text);
+    once.strip_suffix('=').unwrap_or(once)
 }
 
 #[cfg(test)]

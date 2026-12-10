@@ -33,6 +33,15 @@ fn a_key_written_with_its_padding_is_the_same_key() {
     .unwrap();
     assert_eq!(padded.keys().public().to_base64url(), P256DH);
     assert_eq!(padded.keys().auth().name(), None);
+    // Base64 pads with two `=` at most: a third is no padding.
+    for (p256dh, secret) in [
+        (format!("{P256DH}==="), AUTH_SECRET.to_owned()),
+        (P256DH.to_owned(), format!("{AUTH_SECRET}===")),
+    ] {
+        let refused =
+            Subscription::from_base64url(ENDPOINT, &p256dh, &Secret::new(secret)).unwrap_err();
+        assert_eq!(refused.kind(), "keys");
+    }
 }
 
 #[test]
