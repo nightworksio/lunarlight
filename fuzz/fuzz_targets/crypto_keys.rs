@@ -8,12 +8,17 @@
 //! read and what is written agree, whatever the input. A COSE key is read
 //! from the start of the bytes, and the same key from those it says it
 //! took alone. A certificate that is read is read again from the bytes it
-//! says it was read from, to the same certificate.
+//! says it was read from, to the same certificate. A PEM block that is read
+//! is written again and read back to the same block, and each DER element
+//! in it the reader hands out is written by the writers to the bytes it was
+//! read from, as DER gives each value one spelling.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_crypto::der::{self, Reader};
 use lunarlight_crypto::jws::{Compact, JwsError};
+use lunarlight_crypto::pem::{self, PemError};
 use lunarlight_crypto::x509::Certificate;
 use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits, PrivateKey, PublicKey};
 use lunarlight_secret::Secret;
@@ -26,7 +31,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let text = String::from_utf8_lossy(bytes);
-    match choice % 12 {
+    match choice % 13 {
         0 => public(PublicKey::from_spki(bytes)),
         1 => public(PublicKey::from_pkcs1(bytes)),
         2 => public(PublicKey::from_pem(&text)),
@@ -38,9 +43,28 @@ fuzz_target!(|data: &[u8]| {
         8 => set(JwkSet::read_within(bytes, TIGHT)),
         9 => cose(bytes),
         10 => certificate(bytes),
+        11 => block(&text),
         _ => token(&text),
     }
 });
+
+/// A PEM block read, written again and read back, and each element of its
+/// DER written again to the bytes it was read from.
+fn block(text: &str) {
+    let read = match pem::unarmour(text) {
+        Ok(read) => read,
+        Err(error) => return drop((error.to_string(), PemError::kind(error))),
+    };
+    let written = pem::armour(read.label(), read.der()).unwrap();
+    assert_eq!(pem::unarmour(&written).as_ref(), Ok(&read));
+    let mut reader = Reader::new(read.der());
+    while let Some(element) = reader.any() {
+        assert_eq!(
+            der::write(element.tag(), &[element.content()]),
+            element.encoded()
+        );
+    }
+}
 
 /// A public key read, written back as each of its forms and read again.
 fn public(read: Result<PublicKey, lunarlight_crypto::KeyError>) {
