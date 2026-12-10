@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-aws"
-description = "AWS Signature Version 4 over any HTTP request, and where each AWS service is reached"
+description = "AWS Signature Version 4 over any HTTP request, where each AWS service is reached, and a secret read from Secrets Manager"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,12 +17,17 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # How a signature is written: lower-case hexadecimal.
 base16ct.workspace = true
+# A secret Secrets Manager holds as bytes is answered in base64.
+base64.workspace = true
 hmac.workspace = true
 # The instant a request is signed at, which its scope and its date name.
 jiff.workspace = true
 # The SHA-256 of a body and of a canonical request, in hexadecimal.
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
+# Secrets Manager's answers read within bounds, a member named twice
+# refused, and its requests written as compact JSON.
+lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # The hash an HMAC signs with.

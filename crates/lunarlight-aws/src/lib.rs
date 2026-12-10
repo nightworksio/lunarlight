@@ -21,9 +21,38 @@
 //!   the caller names, and [`configured`], which reads the variables the
 //!   SDKs read for one.
 //! - [`Error`], why a request cannot be signed or a service reached.
+//! - [`secrets`]: a secret asked for from Secrets Manager with
+//!   [`GetSecretValue`](secrets::GetSecretValue), and the answer read into
+//!   its value, or the named values it holds, each a `Secret`, the body it
+//!   came in wiped once it is read. A refusal is told by its status and its
+//!   error's type, and what Secrets Manager said is quoted withheld.
 //!
 //! Nothing here reads a clock, the environment or the network: the caller
-//! hands over the time, the variables and the client.
+//! hands over the time, the variables and the client. A secret is read as
+//! this, signed with the role's credentials and sent through any client:
+//!
+//! ```
+//! use lunarlight_aws::secrets::{self, GetSecretValue, SecretValue};
+//! use lunarlight_aws::{Credentials, Endpoint, Signer, configured};
+//! use lunarlight_http::{Headers, Response};
+//! use lunarlight_secret::Secret;
+//!
+//! let vars = |_: &str| None::<String>;
+//! let given = configured(secrets::SERVICE_ID, vars);
+//! let endpoint = Endpoint::resolved(secrets::SERVICE, "eu-west-1", given.as_deref())?;
+//! let keys = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("key"));
+//! let signer = Signer::new(keys, "eu-west-1", secrets::SERVICE)?;
+//! let asked = GetSecretValue::new("app").expect("a name AWS takes");
+//! let request = signer.sign(asked.request(&endpoint), "2026-12-10T12:00:00Z".parse()?)?;
+//! # let _ = request;
+//!
+//! // What the client answered:
+//! let answer = Response::new(200, Headers::new(), r#"{"Name":"app","SecretString":"{\"TOKEN\":\"t\"}"}"#);
+//! let values = SecretValue::read(answer).expect("a secret's value").values().expect("an object");
+//! assert_eq!(values["TOKEN"].expose(), "t");
+//! assert_eq!(format!("{:?}", values["TOKEN"]), "[REDACTED:TOKEN]");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 //!
 //! The answers are shared with any other implementation in `vectors/aws/`.
 
@@ -36,8 +65,10 @@ mod canonical;
 mod credentials;
 mod endpoint;
 mod error;
+mod json;
 #[cfg(feature = "problem")]
 mod problem;
+pub mod secrets;
 mod sign;
 
 pub use credentials::{ACCESS_KEY_ID, Credentials, SECRET_ACCESS_KEY, SESSION_TOKEN};

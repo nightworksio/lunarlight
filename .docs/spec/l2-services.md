@@ -22,10 +22,22 @@ whose work is another service's requests and answers; the others are in
   them by.
 - `Endpoint`: a service's URL in its region's partition, or at a URL the
   caller names. `configured` reads the variables the SDKs read for one.
+- `secrets`: Secrets Manager's `GetSecretValue` as a request value, a
+  `POST` of its JSON API that may be sent again, signed as any other; and
+  its answer read within `MOST_ANSWER_BYTES` into a `SecretValue`, whose
+  text or bytes are each a `Secret` and whose body is wiped once read.
+  `values()` reads the text as the console writes it, one JSON object of
+  names and their values, into a `Secret` named by each name: a string as
+  its text, a number, `true` and `false` as their JSON text, and `null`,
+  an array or an object refused by the member's name, never its value. A
+  member named twice is refused, as one reader takes the first and another
+  the last. A refusal is told by its status and its error's type, and what
+  Secrets Manager said is quoted withheld, cut to `MOST_SAID` characters.
 - Nothing reads a clock, the environment or the network: the caller hands
   over the time, the variables and the client.
-- Vectors: the test suite AWS publishes for the signature, and cases
-  written here for the rest. `store-dynamodb` signs with it.
+- Vectors: the test suite AWS publishes for the signature, the request and
+  the answer Secrets Manager's documentation gives, and cases written here
+  for the rest. `store-dynamodb` signs with it.
 
 ## L2 `lunarlight-oauth` (Rust + PHP + TS)
 
