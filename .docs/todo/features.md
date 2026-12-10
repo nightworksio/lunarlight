@@ -447,7 +447,13 @@ the architecture table lands with the crate.
       `lunarlight-native`, TLS always and the system resolver behind a
       feature that `store-postgres` leaves off; the native adapter is
       `lunarlight-egress-tokio`; and the Workers adapter is a crate of its
-      own beside it.
+      own beside it. Confirmed after the second batch: `native` is a host
+      crate whose feature `policy` holds the policy's reading and the
+      system resolver; `egress-tokio` takes a proxy under `Outward::Only`,
+      as its tunnel goes to the checked address, while `egress-reqwest`
+      still refuses it; a proxy is reached over TLS as well as in the
+      clear; and `egress-tokio` frames WebSocket messages with a codec of
+      its own that wipes what it held, so no secret stays in a buffer.
 - [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
       `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
       installation looked up, and its token asked for and read, sans-IO,
