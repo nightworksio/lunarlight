@@ -251,7 +251,12 @@ the architecture table lands with the crate.
       choice: two projects ask for it, so it is taken. The hard part:
       Packagist's `~dev` and `__unset` expansion, crates.io's required
       `User-Agent`, Docker Hub's token exchange, and answers of several
-      MiB.
+      MiB. Confirmed (2026-12-10), on the built crate: when two Docker
+      Hub tags of one release cannot be ordered, `highest()` takes the
+      one with no suffix; every crates.io API, mirrors and private
+      registries too, needs the caller's agent; Packagist's expansion
+      stays inside the crate; and `http` writes an HTTP Basic header
+      once, for `mail`, `oauth`, `oci` and `registry` alike.
 - [ ] **P9.16 `chat`: chat-post payloads.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new
       component with a PHP twin, at L3, as `activitypub` is, because it
