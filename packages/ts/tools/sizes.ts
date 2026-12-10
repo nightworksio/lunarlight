@@ -38,6 +38,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // before WebCrypto is asked; ECDH on P-256, and the records of the aes128gcm coding and of a
     // push message.
     'crypto-rustcrypto': 3_300,
+    // A file's bytes read as UTF-8, UTF-16 or Windows-1252, its rows cut and its delimiter found
+    // within its limits, and a row written with each cell guarded and quoted; where UTF-8 stops is
+    // `bytes`'.
+    csv: 2_700,
     doctor: 6_000,
     // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
     // their base64 and the several requests of GitHub's commit of several files, and a commit's

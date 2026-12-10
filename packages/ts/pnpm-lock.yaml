@@ -366,6 +366,12 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  csv:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   doctor:
     dependencies:
       '@nightworksio/lunarlight-bytes':

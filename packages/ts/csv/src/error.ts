@@ -1,0 +1,63 @@
+// Why a file is not read, by the name each reason has in every language, and the words the Rust
+// crate says it in.
+
+/** Why a file is not read. */
+export type Reason =
+    'too_large' | 'not_text' | 'unclosed' | 'too_many_rows' | 'row_too_long' | 'cell_too_long';
+
+/** Every reason, in the order the Rust crate declares them, with what it says. */
+export const KINDS: readonly (readonly [Reason, string])[] = [
+    ['too_large', 'the file is larger than is read'],
+    ['not_text', 'a byte is not text in an encoding that is read'],
+    ['unclosed', 'a quoted cell has no closing quote'],
+    ['too_many_rows', 'the file has more rows than are read'],
+    ['row_too_long', 'a row is longer than is read'],
+    ['cell_too_long', 'a cell is longer than is read'],
+];
+
+/** What `reason` says, without where or how much. */
+export function says(reason: Reason): string {
+    return KINDS.find(([kind]) => kind === reason)?.[1] ?? reason;
+}
+
+/** Where a refusal is, and the limit it passed. */
+export interface Place {
+    /** The line it is on, counted from one at `\n`, for what is about a row or a byte. */
+    readonly line?: number;
+    /** The byte of the file that is not text, its byte order mark counted. */
+    readonly at?: number;
+    /** The limit the file passed, for a reason that is one. */
+    readonly most?: number;
+}
+
+/**
+ * Why a file was refused, and where. It holds nothing of the file: a cell may be anything its
+ * author wrote, a credential included, and an error is the thing most often printed.
+ */
+export class CsvError extends Error {
+    override readonly name = 'CsvError';
+    /** The reason's name, the same in every language. */
+    readonly kind: Reason;
+    /** The line it is on, counted from one at `\n`, or nothing for what is about the whole file. */
+    readonly line: number | undefined;
+    /** The byte of the file that is not text, its byte order mark counted, or nothing. */
+    readonly at: number | undefined;
+    /** The limit the file passed, for a reason that is one. */
+    readonly most: number | undefined;
+
+    /** @internal */
+    constructor(kind: Reason, place: Place = {}) {
+        const { line, at, most } = place;
+        const unit = kind === 'too_many_rows' ? 'rows' : 'bytes';
+        super(
+            (line === undefined ? '' : `line ${String(line)}: `) +
+                says(kind) +
+                (at === undefined ? '' : `, at byte ${String(at)}`) +
+                (most === undefined ? '' : `, which is ${String(most)} ${unit}`),
+        );
+        this.kind = kind;
+        this.line = line;
+        this.at = at;
+        this.most = most;
+    }
+}

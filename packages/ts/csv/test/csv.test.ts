@@ -1,0 +1,295 @@
+import { inspect } from 'node:util';
+
+import { expect, test } from 'vitest';
+
+import { tables } from '../../tools/files.ts';
+import {
+    CsvError,
+    DELIMITERS,
+    KINDS,
+    Limits,
+    MARK,
+    MOST_BYTES,
+    MOST_CELL_BYTES,
+    MOST_ROW_BYTES,
+    MOST_ROWS,
+    Reading,
+    SIGNS,
+    Writer,
+    guarded,
+    says,
+    unguarded,
+} from '../src/index.ts';
+
+/** What `read` refuses, as its kind, line, byte and limit. */
+function refused(read: () => unknown): unknown {
+    try {
+        read();
+    } catch (error) {
+        if (error instanceof CsvError) {
+            return [error.kind, error.line, error.at, error.most];
+        }
+        throw error;
+    }
+    throw new Error('nothing was refused');
+}
+
+test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => {
+    const { KINDS: kinds, ...rest } = tables('csv');
+    expect(rest).toEqual({
+        DELIMITERS,
+        MARK,
+        MOST_BYTES,
+        MOST_CELL_BYTES,
+        MOST_ROWS,
+        MOST_ROW_BYTES,
+        SIGNS,
+    });
+    expect(kinds).toEqual(KINDS);
+    expect(says('unclosed')).toBe('a quoted cell has no closing quote');
+});
+
+test('each limit is set by its name and answered by most', () => {
+    const limits = new Limits().bytes(1).rows(2).rowBytes(3).cellBytes(4);
+    expect([
+        limits.mostBytes(),
+        limits.mostRows(),
+        limits.mostRowBytes(),
+        limits.mostCellBytes(),
+    ]).toEqual([1, 2, 3, 4]);
+    const defaults = new Limits();
+    expect([
+        defaults.mostBytes(),
+        defaults.mostRows(),
+        defaults.mostRowBytes(),
+        defaults.mostCellBytes(),
+    ]).toEqual([16 * 1024 * 1024, 100_000, 65_536, 16_384]);
+    expect(() => new Limits().rows(-1)).toThrow(new RangeError('a limit is a count, not -1'));
+    expect(() => new Limits().cellBytes(1.5)).toThrow(RangeError);
+});
+
+test('a delimiter is one character', () => {
+    expect(new Reading().delimiter(';').text('a;b').delimiter()).toBe(';');
+    expect(new Reading().delimiter('X').text('aXb').rows()[0]?.cells()).toEqual(['a', 'b']);
+    for (const delimiter of ['', ';;']) {
+        expect(() => new Reading().delimiter(delimiter)).toThrow(
+            new RangeError('a delimiter is one character'),
+        );
+    }
+});
+
+test('each refusal says what, where and how much, without the file', () => {
+    const cases: [string, () => unknown][] = [
+        [
+            'the file is larger than is read, which is 1 bytes',
+            () => new Reading(new Limits().bytes(1)).read(Uint8Array.of(1, 2)),
+        ],
+        [
+            'line 2: a byte is not text in an encoding that is read, at byte 2',
+            () => new Reading().read(Uint8Array.of(0x61, 0x0a, 0xff)),
+        ],
+        ['line 3: a quoted cell has no closing quote', () => new Reading().text('a\nb\n"c')],
+        [
+            'the file has more rows than are read, which is 1 rows',
+            () => new Reading(new Limits().rows(1)).text('a\nb'),
+        ],
+        [
+            'line 1: a row is longer than is read, which is 2 bytes',
+            () => new Reading(new Limits().rowBytes(2)).text('abc'),
+        ],
+        [
+            'line 1: a cell is longer than is read, which is 2 bytes',
+            () => new Reading(new Limits().cellBytes(2)).text('abc'),
+        ],
+    ];
+    for (const [message, read] of cases) {
+        expect(read).toThrow(message);
+    }
+    const error = new CsvError('too_large', { most: 3 });
+    expect([error.name, error.kind, error.line, error.at, error.most]).toEqual([
+        'CsvError',
+        'too_large',
+        undefined,
+        undefined,
+        3,
+    ]);
+});
+
+test('a text with half of a surrogate pair is no text', () => {
+    expect(refused(() => new Reading().text('a\né\ud800'))).toEqual(['not_text', 2, 4, undefined]);
+    expect(refused(() => new Reading().text('\udc00'))).toEqual(['not_text', 1, 0, undefined]);
+    expect(new Reading().text('\u{1f469},ࠀ').rows()[0]?.cells()).toEqual(['\u{1f469}', 'ࠀ']);
+    expect(refused(() => new Reading(new Limits().bytes(6)).text('\u{1f469}ࠀ'))).toEqual([
+        'too_large',
+        undefined,
+        undefined,
+        6,
+    ]);
+});
+
+test('utf-16 is read in either byte order', () => {
+    const low = Uint8Array.of(
+        0xff,
+        0xfe,
+        0x61,
+        0,
+        9,
+        0,
+        0x62,
+        0,
+        0x0d,
+        0,
+        0x0a,
+        0,
+        0x3d,
+        0xd8,
+        0x69,
+        0xdc,
+        9,
+        0,
+        0x63,
+        0,
+    );
+    const high = Uint8Array.of(
+        0xfe,
+        0xff,
+        0,
+        0x61,
+        0,
+        9,
+        0,
+        0x62,
+        0,
+        0x0d,
+        0,
+        0x0a,
+        0xd8,
+        0x3d,
+        0xdc,
+        0x69,
+        0,
+        9,
+        0,
+        0x63,
+    );
+    for (const [bytes, encoding] of [
+        [low, 'utf-16le'],
+        [high, 'utf-16be'],
+    ] as const) {
+        const table = new Reading().read(bytes);
+        expect([table.encoding(), table.marked(), table.delimiter()]).toEqual([
+            encoding,
+            true,
+            '\t',
+        ]);
+        expect(table.rows()[1]?.cells()).toEqual(['\u{1f469}', 'c']);
+    }
+    expect(new Reading().read(Uint8Array.of(0xff, 0xfe)).rows()).toEqual([]);
+});
+
+test('half of a pair or of a unit is refused', () => {
+    const cases: [number[], number, number][] = [
+        [[0xff, 0xfe, 0, 0xdc], 1, 2],
+        [[0xff, 0xfe, 0, 0xd8, 0x61, 0], 1, 2],
+        [[0xff, 0xfe, 0x61, 0, 0x0a, 0, 0x0a, 0, 0, 0xd8], 3, 8],
+        [[0xff, 0xfe, 0x3d, 0xd8, 0x69, 0xdc, 0x69, 0xdc], 1, 6],
+        [[0xff, 0xfe, 0x61, 0, 0x62], 1, 4],
+        [[0xfe, 0xff, 0, 0x61, 0], 1, 4],
+    ];
+    for (const [bytes, line, at] of cases) {
+        expect(refused(() => new Reading().read(Uint8Array.from(bytes)))).toEqual([
+            'not_text',
+            line,
+            at,
+            undefined,
+        ]);
+    }
+});
+
+test('windows-1252 has a character for every byte', () => {
+    const high = Uint8Array.from({ length: 0x80 }, (_, at) => 0x80 + at);
+    const table = new Reading().windows1252().read(high);
+    expect(table.encoding()).toBe('windows-1252');
+    const read = table.rows()[0]?.cell(0) ?? '';
+    expect(read.slice(0, 33)).toBe('€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ ');
+    expect(read.endsWith('þÿ')).toBe(true);
+    expect(refused(() => new Reading().read(Uint8Array.of(0xef, 0xbb, 0xbf, 0x61, 0xe9)))).toEqual([
+        'not_text',
+        1,
+        4,
+        undefined,
+    ]);
+});
+
+test('a row answers its cells and whether it holds anything', () => {
+    const rows = new Reading().text(' ,　\nx,y').rows();
+    expect(rows[0]?.isBlank()).toBe(true);
+    expect(rows[1]?.isBlank()).toBe(false);
+    expect([rows[1]?.cell(0), rows[1]?.cell(1), rows[1]?.cell(2), rows[1]?.line()]).toEqual([
+        'x',
+        'y',
+        '',
+        2,
+    ]);
+});
+
+test('nothing shows a cell', () => {
+    const table = new Reading().text('﻿secret;word\n');
+    expect(table.marked()).toBe(true);
+    expect(inspect(table)).not.toContain('secret');
+    expect(inspect(table.rows())).not.toContain('secret');
+});
+
+test('the delimiter found is the one that cuts the first row into the most cells', () => {
+    const cases: [string, string][] = [
+        ['a;b;c\n1,5;2;3', ';'],
+        ['a\tb\tc,d', '\t'],
+        ['a|b|c;d', '|'],
+        ['a;b,c', ','],
+        ['a|b;c', ';'],
+        ['name\na;b', ','],
+        ['', ','],
+        ['"a;b;c",d', ','],
+    ];
+    for (const [text, delimiter] of cases) {
+        expect(new Reading().text(text).delimiter()).toBe(delimiter);
+    }
+    expect(refused(() => new Reading().text('"a;b'))).toEqual([
+        'unclosed',
+        1,
+        undefined,
+        undefined,
+    ]);
+    expect(new Reading(new Limits().rowBytes(4)).text('a;b\n').delimiter()).toBe(';');
+});
+
+test('a writer guards and quotes each cell', () => {
+    const writer = new Writer();
+    expect(writer.cell('Café')).toBe('Café');
+    expect(writer.cell('')).toBe('');
+    expect(writer.cell('\t=1')).toBe('"\'\t=1"');
+    expect(writer.delimiter(';').row(['a', 'b;c'])).toBe('a;"b;c"\r\n');
+    expect(writer.row([])).toBe('\r\n');
+    expect(writer.row(new Set(['a', 'b']))).toBe('a,b\r\n');
+});
+
+test('every cell reads back as it was written', () => {
+    const pieces = ['', "'", '=', ' ', '\t', '\r', '\n', 'a', '-', '＠', 'x'];
+    for (const first of pieces) {
+        for (const second of pieces) {
+            for (const third of pieces) {
+                const cell = first + second + third;
+                expect(unguarded(guarded(cell))).toBe(cell);
+            }
+        }
+    }
+    const cells = ['=1', 'a,b;c\t|d', '"', '\r\n', "'tis", '-5', ' @x', ''];
+    for (const delimiter of DELIMITERS as readonly (',' | ';' | '\t' | '|')[]) {
+        const writer = new Writer(delimiter);
+        const file =
+            MARK + writer.row(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8']) + writer.row(cells);
+        const table = new Reading().text(file);
+        expect(table.delimiter()).toBe(delimiter);
+        expect(table.rows()[1]?.cells().map(unguarded)).toEqual(cells);
+    }
+});
