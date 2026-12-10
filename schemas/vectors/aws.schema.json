@@ -32,6 +32,21 @@
           "required": [
             "configured"
           ]
+        },
+        {
+          "required": [
+            "secret_request"
+          ]
+        },
+        {
+          "required": [
+            "secret_answer"
+          ]
+        },
+        {
+          "required": [
+            "secret_values"
+          ]
         }
       ],
       "type": "object"

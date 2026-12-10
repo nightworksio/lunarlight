@@ -6,17 +6,20 @@
 mod runner {
     use std::collections::BTreeMap;
 
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use lunarlight_aws::secrets::{GetSecretValue, SecretValue};
     use lunarlight_aws::{
         Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
         TokenPlace, configured,
     };
-    use lunarlight_http::{Method, Request};
+    use lunarlight_http::{Headers, Method, Request, Response};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector asks: one of four things.
+    /// What a vector asks: one of seven things.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Input {
@@ -24,6 +27,28 @@ mod runner {
         Presign(Box<Presigning>),
         Endpoint(Reached),
         Configured(Named),
+        SecretRequest(Box<AskedSecret>),
+        SecretAnswer(Answered),
+        SecretValues(Answered),
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct AskedSecret {
+        secret_id: String,
+        version_id: Option<String>,
+        version_stage: Option<String>,
+        region: String,
+        given: Option<String>,
+        credentials: Keys,
+        now: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Answered {
+        status: u16,
+        body: String,
     }
 
     #[derive(Deserialize)]
@@ -212,23 +237,99 @@ mod runner {
         }))
     }
 
+    fn secret_request(asked: &AskedSecret) -> Result<Json, &'static str> {
+        let mut request = GetSecretValue::new(&asked.secret_id).map_err(|e| e.kind())?;
+        if let Some(id) = &asked.version_id {
+            request = request.with_version_id(id).map_err(|e| e.kind())?;
+        }
+        if let Some(stage) = &asked.version_stage {
+            request = request.with_version_stage(stage).map_err(|e| e.kind())?;
+        }
+        let ruled = Ruled {
+            path: "normalized".to_owned(),
+            escaping: "twice".to_owned(),
+            payload: "signed".to_owned(),
+            session: "signed".to_owned(),
+        };
+        let service = lunarlight_aws::secrets::SERVICE;
+        let signer =
+            signer(&asked.credentials, &asked.region, service, &ruled).map_err(Error::kind)?;
+        let endpoint = Endpoint::resolved(service, &asked.region, asked.given.as_deref())
+            .map_err(Error::kind)?;
+        let request = request.request(&endpoint);
+        let now = asked.now.parse().unwrap();
+        let signature = signer.signature(&request, now).map_err(Error::kind)?;
+        let sent = signer.sign(request, now).map_err(Error::kind)?;
+        Ok(json!({
+            "method": sent.method.as_str(),
+            "url": sent.url.expose().as_str(),
+            "headers": exposed(&sent.headers),
+            "body": String::from_utf8(sent.body.clone()).unwrap(),
+            "canonical_request": signature.canonical_request().expose(),
+            "string_to_sign": signature.string_to_sign(),
+        }))
+    }
+
+    fn exposed(headers: &Headers) -> Vec<(String, String)> {
+        headers
+            .iter()
+            .map(|(name, value)| (name.clone(), value.expose().to_string()))
+            .collect()
+    }
+
+    fn secret_answer(answered: &Answered) -> Result<Json, &'static str> {
+        let response = Response::new(answered.status, Headers::new(), answered.body.as_str());
+        let value = SecretValue::read(response).map_err(|e| e.kind())?;
+        // Nothing the value holds is shown by its `Debug`.
+        let shown = format!("{value:?}");
+        if let Some(text) = value.text().filter(|text| !text.expose().is_empty()) {
+            assert!(!shown.contains(text.expose().as_str()), "{shown}");
+        }
+        Ok(json!({
+            "arn": value.arn(),
+            "name": value.name(),
+            "version_id": value.version_id(),
+            "version_stages": value.version_stages(),
+            "text": value.text().map(|text| text.expose().as_str()),
+            "binary_base64": value.binary().map(|bytes| STANDARD.encode(bytes.expose())),
+        }))
+    }
+
+    fn secret_values(answered: &Answered) -> Result<Json, &'static str> {
+        let response = Response::new(answered.status, Headers::new(), answered.body.as_str());
+        let value = SecretValue::read(response).map_err(|e| e.kind())?;
+        let values = value.values().map_err(|e| e.kind())?;
+        Ok(values
+            .iter()
+            .map(|(name, held)| {
+                assert_eq!(held.name(), Some(name.as_str()));
+                (name.clone(), json!(held.expose()))
+            })
+            .collect::<serde_json::Map<_, _>>()
+            .into())
+    }
+
     fn answer(input: &Input) -> Json {
         let answered = match input {
-            Input::Sign(signing) => signed(signing),
-            Input::Presign(asked) => presigned(asked),
+            Input::Sign(signing) => signed(signing).map_err(Error::kind),
+            Input::Presign(asked) => presigned(asked).map_err(Error::kind),
             Input::Endpoint(reached) => {
                 let given = reached.given.as_deref();
                 Endpoint::resolved(&reached.prefix, &reached.region, given)
                     .map(|endpoint| json!(endpoint.url()))
+                    .map_err(Error::kind)
             }
             Input::Configured(named) => {
                 let var = |name: &str| named.variables.get(name).cloned();
                 Ok(json!(configured(&named.service_id, var)))
             }
+            Input::SecretRequest(asked) => secret_request(asked),
+            Input::SecretAnswer(answered) => secret_answer(answered),
+            Input::SecretValues(answered) => secret_values(answered),
         };
         match answered {
             Ok(answer) => json!({ "ok": answer }),
-            Err(error) => json!({ "error": error.kind() }),
+            Err(kind) => json!({ "error": kind }),
         }
     }
 
