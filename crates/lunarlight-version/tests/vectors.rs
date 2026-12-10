@@ -89,7 +89,9 @@ mod runner {
     }
 
     fn version(read: &Read) -> Result<Version, Error> {
-        let limits = read.limit.map_or_else(Limits::default, Limits::new);
+        let limits = read
+            .limit
+            .map_or_else(Limits::default, |limit| Limits::default().length(limit));
         Version::read(scheme(&read.scheme), &read.text, &limits)
     }
 

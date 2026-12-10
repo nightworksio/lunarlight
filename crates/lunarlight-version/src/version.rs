@@ -44,10 +44,11 @@ impl Limits {
         Self { length }
     }
 
-    /// The most bytes a version may have.
+    /// The same limits, reading a version of at most `length` bytes.
     #[must_use]
-    pub const fn length(&self) -> usize {
-        self.length
+    pub const fn length(mut self, length: usize) -> Self {
+        self.length = length;
+        self
     }
 
     /// The most bytes a version may have.

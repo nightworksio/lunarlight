@@ -85,10 +85,10 @@ fn the_limit_is_on_the_bytes_read() {
         Scheme::Tag,
     ] {
         assert_eq!(
-            Version::read(scheme, "1.0.0", &Limits::new(4)),
+            Version::read(scheme, "1.0.0", &Limits::default().length(4)),
             Err(Error::TooLong { limit: 4 })
         );
-        assert!(Version::read(scheme, "1.0.0", &Limits::new(5)).is_ok());
+        assert!(Version::read(scheme, "1.0.0", &Limits::default().length(5)).is_ok());
         assert_eq!(
             Version::read(scheme, "", &Limits::default()),
             Err(Error::Empty)

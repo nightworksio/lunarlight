@@ -143,7 +143,7 @@ fn what_composer_does_not_read_is_refused() {
         "1.9223372036854775807.0.0"
     );
     assert_eq!(
-        Composer::read("1.0.0", &Limits::new(4)),
+        Composer::read("1.0.0", &Limits::default().length(4)),
         Err(Error::TooLong { limit: 4 })
     );
 }
