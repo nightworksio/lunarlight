@@ -299,7 +299,7 @@ answer is asked through its question loop.
 | Component | PHP | TypeScript | `ext-lunarlight` | wasm module | Why |
 |-----------|-----|------------|------------------|-------------|-----|
 | `redact` | package | package | yes | yes | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
-| `webhook` | package | package | yes, with `webhook-sign` | yes, with `webhook-sign` | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. |
+| `webhook` | package | package | yes, with `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. In the module the check of an ID token is one too, `webhook-id-token`, so a Worker that verifies vendors' deliveries carries no rules of a token; the extension carries the check with `webhook`. |
 | `statement` | package | package | yes | yes | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | package | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
 | `locale` | package | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
@@ -425,7 +425,11 @@ Each feature of the module has a size budget, gzipped, and
   attaches. A Worker builds the variant it uses, `just wasm redact`, which
   says where it wrote the module (budget: redact+webhook ≤ 445 000 bytes
   gzipped, checked in CI against the Workers script-size limit). Each build of one
-  engine is shown to the packages of the others, and each refuses it.
+  engine is shown to the packages of the others, and each refuses it. A part
+  of an engine is a feature of its own, which a Worker that does not call it
+  leaves out: `webhook-id-token`, the check of an ID token, and
+  `webhook-sign`, the signer. The build of redact and webhook carries
+  neither, and the package answers what a build leaves out with its own code.
 - `@nightworksio/lunarlight-<component>`: pure TS, WebCrypto-based for
   `webhook`. It uses the wasm build when it is passed in
   (`await useWasm(import('@nightworksio/lunarlight-wasm'))`) and its own code
