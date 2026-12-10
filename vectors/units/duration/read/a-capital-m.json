@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-capital-m",
+  "input": {
+    "text": "30M"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}

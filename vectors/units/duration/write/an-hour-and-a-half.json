@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/write/an-hour-and-a-half",
+  "input": {
+    "milliseconds": 5400000
+  },
+  "expect": {
+    "ok": {
+      "written": "90m"
+    }
+  }
+}

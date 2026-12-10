@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/write/the-most-whole-weeks",
+  "input": {
+    "milliseconds": 9007198704000000
+  },
+  "expect": {
+    "ok": {
+      "written": "14892855w"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/weeks-past-the-most",
+  "input": {
+    "text": "99999999999999999w"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

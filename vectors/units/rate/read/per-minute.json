@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "rate/read/per-minute",
+  "input": {
+    "text": "120/m"
+  },
+  "expect": {
+    "ok": {
+      "count": 120,
+      "per": "m",
+      "written": "120/m"
+    }
+  }
+}

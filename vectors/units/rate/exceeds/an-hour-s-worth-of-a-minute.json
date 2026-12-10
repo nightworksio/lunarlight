@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/exceeds/an-hour-s-worth-of-a-minute",
+  "input": {
+    "rate": "7200/h",
+    "other": "120/m"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-number-past-64-bits",
+  "input": {
+    "text": "99999999999999999999999s"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

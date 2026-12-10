@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/write/two-days",
+  "input": {
+    "milliseconds": 172800000
+  },
+  "expect": {
+    "ok": {
+      "written": "2d"
+    }
+  }
+}

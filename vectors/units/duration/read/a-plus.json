@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-plus",
+  "input": {
+    "text": "+5m"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

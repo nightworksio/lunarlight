@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "rate/read/none-with-zeros",
+  "input": {
+    "text": "00/s"
+  },
+  "expect": {
+    "error": "zero"
+  }
+}

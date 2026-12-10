@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "rate/read/per-second",
+  "input": {
+    "text": "5/s"
+  },
+  "expect": {
+    "ok": {
+      "count": 5,
+      "per": "s",
+      "written": "5/s"
+    }
+  }
+}

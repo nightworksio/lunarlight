@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/read/none-in-weeks",
+  "input": {
+    "text": "0w"
+  },
+  "expect": {
+    "ok": {
+      "milliseconds": 0
+    }
+  }
+}

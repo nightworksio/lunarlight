@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "rate/read/a-text-too-long",
+  "input": {
+    "text": "1/                                                                "
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

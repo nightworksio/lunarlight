@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/exceeds/one-less-in-an-hour",
+  "input": {
+    "rate": "120/m",
+    "other": "7199/h"
+  },
+  "expect": {
+    "ok": true
+  }
+}

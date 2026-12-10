@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/write/ninety-days",
+  "input": {
+    "milliseconds": 7776000000
+  },
+  "expect": {
+    "ok": {
+      "written": "90d"
+    }
+  }
+}

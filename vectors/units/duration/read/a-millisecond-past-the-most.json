@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-millisecond-past-the-most",
+  "input": {
+    "text": "9007199254740992ms"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

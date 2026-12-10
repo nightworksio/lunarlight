@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-number-past-64-bits-with-no-unit",
+  "input": {
+    "text": "99999999999999999999999"
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

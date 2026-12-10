@@ -18,10 +18,16 @@ use RuntimeException;
  * Every vector of `vectors/units/`, whose shapes are written at the head of
  * `crates/lunarlight-units/tests/vectors.rs`. A case's kind is told by its first directory, and a
  * count of bytes is a decimal text.
+ *
+ * Lengths of time and rates are passed over: PHP reaches them through the extension alone, and
+ * this package, which the extension replaces, does not answer them.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'units';
+
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = ['duration/', 'rate/'];
 
     #[Override]
     protected function answer(Input $input): array

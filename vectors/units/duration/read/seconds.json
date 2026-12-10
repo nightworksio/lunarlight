@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/read/seconds",
+  "input": {
+    "text": "45s"
+  },
+  "expect": {
+    "ok": {
+      "milliseconds": 45000
+    }
+  }
+}

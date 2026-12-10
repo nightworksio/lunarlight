@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/write/none-at-all",
+  "input": {
+    "milliseconds": 0
+  },
+  "expect": {
+    "ok": {
+      "written": "0s"
+    }
+  }
+}

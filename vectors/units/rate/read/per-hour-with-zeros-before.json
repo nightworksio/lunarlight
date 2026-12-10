@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "rate/read/per-hour-with-zeros-before",
+  "input": {
+    "text": "007/h"
+  },
+  "expect": {
+    "ok": {
+      "count": 7,
+      "per": "h",
+      "written": "7/h"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-capital-h",
+  "input": {
+    "text": "30H"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}

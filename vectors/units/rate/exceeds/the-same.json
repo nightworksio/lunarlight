@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/exceeds/the-same",
+  "input": {
+    "rate": "1/w",
+    "other": "1/w"
+  },
+  "expect": {
+    "ok": false
+  }
+}

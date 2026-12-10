@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/read/a-letter-twice",
+  "input": {
+    "text": "120/mm"
+  },
+  "expect": {
+    "error": "unit",
+    "meant": "m"
+  }
+}

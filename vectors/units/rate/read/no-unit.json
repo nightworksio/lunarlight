@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "rate/read/no-unit",
+  "input": {
+    "text": "120/"
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

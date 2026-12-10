@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-separator",
+  "input": {
+    "text": "1_000s"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

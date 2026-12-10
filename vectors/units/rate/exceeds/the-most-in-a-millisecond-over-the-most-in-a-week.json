@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/exceeds/the-most-in-a-millisecond-over-the-most-in-a-week",
+  "input": {
+    "rate": "4294967295/ms",
+    "other": "4294967295/w"
+  },
+  "expect": {
+    "ok": true
+  }
+}

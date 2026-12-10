@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/write/a-week-and-a-millisecond",
+  "input": {
+    "milliseconds": 604800001
+  },
+  "expect": {
+    "ok": {
+      "written": "604800001ms"
+    }
+  }
+}

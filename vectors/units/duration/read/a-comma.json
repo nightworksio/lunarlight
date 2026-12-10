@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-comma",
+  "input": {
+    "text": "1,5h"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

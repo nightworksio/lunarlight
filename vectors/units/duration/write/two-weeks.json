@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/write/two-weeks",
+  "input": {
+    "milliseconds": 1209600000
+  },
+  "expect": {
+    "ok": {
+      "written": "2w"
+    }
+  }
+}

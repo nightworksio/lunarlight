@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/exceeds/two-a-second-is-120-a-minute",
+  "input": {
+    "rate": "2/s",
+    "other": "120/m"
+  },
+  "expect": {
+    "ok": false
+  }
+}

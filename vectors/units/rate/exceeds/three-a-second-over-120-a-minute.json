@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/exceeds/three-a-second-over-120-a-minute",
+  "input": {
+    "rate": "3/s",
+    "other": "120/m"
+  },
+  "expect": {
+    "ok": true
+  }
+}

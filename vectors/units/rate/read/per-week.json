@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "rate/read/per-week",
+  "input": {
+    "text": "3/w"
+  },
+  "expect": {
+    "ok": {
+      "count": 3,
+      "per": "w",
+      "written": "3/w"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/read/the-most-milliseconds",
+  "input": {
+    "text": "9007199254740991ms"
+  },
+  "expect": {
+    "ok": {
+      "milliseconds": 9007199254740991
+    }
+  }
+}

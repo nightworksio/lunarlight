@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

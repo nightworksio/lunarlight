@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "rate/read/a-count-past-the-most",
+  "input": {
+    "text": "4294967296/s"
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

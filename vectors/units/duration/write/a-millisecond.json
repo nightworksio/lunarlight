@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/write/a-millisecond",
+  "input": {
+    "milliseconds": 1
+  },
+  "expect": {
+    "ok": {
+      "written": "1ms"
+    }
+  }
+}

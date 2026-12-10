@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "rate/read/per-day",
+  "input": {
+    "text": "10000/d"
+  },
+  "expect": {
+    "ok": {
+      "count": 10000,
+      "per": "d",
+      "written": "10000/d"
+    }
+  }
+}

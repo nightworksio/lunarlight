@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-text-too-long",
+  "input": {
+    "text": "0000000000000000000000000000000000000000000000000000000000000000s"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

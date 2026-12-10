@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/read/a-letter-twice",
+  "input": {
+    "text": "5hh"
+  },
+  "expect": {
+    "error": "unit",
+    "meant": "h"
+  }
+}

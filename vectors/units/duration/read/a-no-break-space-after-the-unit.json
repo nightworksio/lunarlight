@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/read/a-no-break-space-after-the-unit",
+  "input": {
+    "text": "5m "
+  },
+  "expect": {
+    "error": "unit",
+    "meant": "m"
+  }
+}

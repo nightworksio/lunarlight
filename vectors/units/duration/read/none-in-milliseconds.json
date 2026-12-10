@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/read/none-in-milliseconds",
+  "input": {
+    "text": "0ms"
+  },
+  "expect": {
+    "ok": {
+      "milliseconds": 0
+    }
+  }
+}

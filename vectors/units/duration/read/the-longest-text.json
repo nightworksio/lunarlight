@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/read/the-longest-text",
+  "input": {
+    "text": "000000000000000000000000000000000000000000000000000000000000000s"
+  },
+  "expect": {
+    "ok": {
+      "milliseconds": 0
+    }
+  }
+}

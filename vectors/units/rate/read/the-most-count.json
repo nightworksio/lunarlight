@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "rate/read/the-most-count",
+  "input": {
+    "text": "4294967295/s"
+  },
+  "expect": {
+    "ok": {
+      "count": 4294967295,
+      "per": "s",
+      "written": "4294967295/s"
+    }
+  }
+}

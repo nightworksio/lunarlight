@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/read/a-count-past-64-bits-with-a-slip",
+  "input": {
+    "text": "99999999999999999999999/x"
+  },
+  "expect": {
+    "error": "unit",
+    "meant": "s"
+  }
+}

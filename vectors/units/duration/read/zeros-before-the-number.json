@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "duration/read/zeros-before-the-number",
+  "input": {
+    "text": "007h"
+  },
+  "expect": {
+    "ok": {
+      "milliseconds": 25200000
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/exceeds/a-day-s-worth-of-a-minute",
+  "input": {
+    "rate": "172800/d",
+    "other": "120/m"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/months-in-words",
+  "input": {
+    "text": "5 months"
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

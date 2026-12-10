@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-sign",
+  "input": {
+    "text": "-1d"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

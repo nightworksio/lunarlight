@@ -15,6 +15,9 @@ use PHPUnit\Framework\TestCase;
 /** What is written in two languages is the same in both: the Rust crate's tables say what it is. */
 final class TablesTest extends TestCase
 {
+    /** The tables of lengths of time and rates, which PHP reaches through the extension alone. */
+    private const array PASSED_OVER = ['TIME' => true];
+
     public function testTheBoundsAreTheCrates(): void
     {
         self::assertSame(
@@ -25,8 +28,14 @@ final class TablesTest extends TestCase
                 'MOST_TEXT_BYTES' => Size::MOST_TEXT_BYTES,
                 'PLACES' => Places::one()->get(),
             ],
-            array_diff_key(Tables::of('units'), ['KINDS' => true, 'MEANT' => true, 'UNITS' => true]),
+            array_diff_key(Tables::of('units'), ['KINDS' => true, 'MEANT' => true, 'UNITS' => true, ...self::PASSED_OVER]),
         );
+    }
+
+    /** The lengths of time and rates, which this package passes over, are among the crate's tables. */
+    public function testTheTablesPassedOverAreTheCrates(): void
+    {
+        self::assertSame(self::PASSED_OVER, array_intersect_key(self::PASSED_OVER, Tables::of('units')));
     }
 
     public function testEachUnitHasTheCratesSymbolAndSize(): void

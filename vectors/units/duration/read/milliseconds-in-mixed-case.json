@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/milliseconds-in-mixed-case",
+  "input": {
+    "text": "30mS"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/read/a-year",
+  "input": {
+    "text": "1y"
+  },
+  "expect": {
+    "error": "unit",
+    "meant": "s"
+  }
+}

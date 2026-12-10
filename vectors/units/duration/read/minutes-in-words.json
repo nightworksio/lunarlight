@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/minutes-in-words",
+  "input": {
+    "text": "5min"
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

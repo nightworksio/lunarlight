@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "rate/exceeds/one-more-in-a-day",
+  "input": {
+    "rate": "172801/d",
+    "other": "120/m"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "duration/read/a-digit-of-another-script",
+  "input": {
+    "text": "٣s"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

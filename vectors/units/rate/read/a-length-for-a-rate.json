@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "rate/read/a-length-for-a-rate",
+  "input": {
+    "text": "120m"
+  },
+  "expect": {
+    "error": "rate"
+  }
+}

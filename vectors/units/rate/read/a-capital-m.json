@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "rate/read/a-capital-m",
+  "input": {
+    "text": "120/M"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}
