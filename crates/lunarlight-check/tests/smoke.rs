@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 mod smoke {
+    use std::ffi::OsString;
     use std::io::{self, Write};
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
@@ -422,6 +423,12 @@ mod smoke {
         }
     }
 
+    /// Where a run measured for coverage writes what it ran, which a run
+    /// with nothing else of this process's environment still has to be told.
+    fn profiled() -> impl Iterator<Item = (OsString, OsString)> {
+        std::env::vars_os().filter(|(name, _)| name == "LLVM_PROFILE_FILE")
+    }
+
     #[test]
     fn the_command_runs_over_its_own_arguments_environment_and_directory() {
         let project = Project::sound("command");
@@ -429,6 +436,7 @@ mod smoke {
             .args(["smoke", "--manifest", "tools.json"])
             .current_dir(&project.root)
             .env_clear()
+            .envs(profiled())
             .env("PATH", project.file("bin"))
             .output()
             .unwrap();
@@ -443,6 +451,7 @@ mod smoke {
         let ran = Command::new(env!("CARGO_BIN_EXE_lunarlight-check"))
             .current_dir(&project.root)
             .env_clear()
+            .envs(profiled())
             .output()
             .unwrap();
         assert_eq!(ran.status.code(), Some(i32::from(UNREAD)));
