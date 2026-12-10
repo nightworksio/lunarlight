@@ -36,12 +36,12 @@ const D: i64 = -4;
 const N: i64 = -1;
 const E: i64 = -2;
 const RSA_PRIVATE: std::ops::RangeInclusive<i64> = -12..=-3;
-/// The labels of an `AKP` key's public and private values, as IANA's
-/// registry has them for ML-DSA.
+/// The labels of an `AKP` key's public and private values, as RFC 9964
+/// registers them for ML-DSA.
 const PUBLIC: i64 = -1;
 const PRIVATE: i64 = -2;
 
-/// The key types read here.
+/// The key types read here; `AKP`, the key type of ML-DSA, is RFC 9964's.
 const OKP: i64 = 1;
 const EC2: i64 = 2;
 const RSA: i64 = 3;

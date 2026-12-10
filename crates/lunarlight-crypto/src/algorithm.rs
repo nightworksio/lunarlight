@@ -254,8 +254,8 @@ impl Algorithm {
     }
 
     /// The number COSE gives the algorithm in a key's `alg` and a
-    /// signature's header (RFC 9053, RFC 8812, and FIPS 204's in IANA's
-    /// registry), where it has one.
+    /// signature's header (RFC 9053, RFC 8812, and RFC 9964 for ML-DSA),
+    /// where it has one.
     ///
     /// ECDSA is named as a passkey names it, by the hash: `-7` on P-256 and
     /// `-35` on P-384, each of which a key on the other curve does not fit.
