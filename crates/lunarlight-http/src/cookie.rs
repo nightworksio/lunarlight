@@ -12,7 +12,7 @@ use jiff::Timestamp;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::date::http_date;
-use crate::field::tchar;
+use crate::field::is_token;
 
 /// The most bytes of one `Set-Cookie` that are read: its name, its value
 /// and its attributes together. RFC 6265 asks a user agent to hold 4096
@@ -397,7 +397,7 @@ const BLANK: [char; 2] = [' ', '\t'];
 
 /// Whether `name` is a cookie's name: a token (RFC 6265, section 4.1.1).
 fn is_name(name: &str) -> bool {
-    !name.is_empty() && name.chars().all(tchar)
+    is_token(name)
 }
 
 /// Whether `byte` may stand in a cookie's value as a server writes one

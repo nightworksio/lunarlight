@@ -64,6 +64,15 @@ pub(crate) fn parameter<'p, V>(parameters: &'p [(String, V)], name: &str) -> Opt
         .map(|(_, value)| value)
 }
 
+/// Whether `text` is a token (RFC 9110, section 5.6.2), whole: one character
+/// at least, each a letter, a digit or one of ``!#$%&'*+-.^_`|~``. It is what
+/// a method, a field name, a scheme, a parameter's name and a cookie's name
+/// are, so whatever writes one checks it here.
+#[must_use]
+pub fn is_token(text: &str) -> bool {
+    !text.is_empty() && text.chars().all(tchar)
+}
+
 /// Whether `c` may stand in a token.
 pub(crate) fn tchar(c: char) -> bool {
     c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c)

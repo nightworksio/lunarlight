@@ -10,7 +10,7 @@
 
 use std::fmt;
 
-use crate::field::{self, Reading, tchar};
+use crate::field::{self, Reading};
 
 /// The media type of a JSON body, asked for or answered.
 pub const JSON: &str = "application/json";
@@ -223,7 +223,7 @@ impl fmt::Display for MediaType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.essence)?;
         for (name, value) in &self.parameters {
-            if !value.is_empty() && value.chars().all(tchar) {
+            if field::is_token(value) {
                 write!(f, "; {name}={value}")?;
             } else {
                 let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");

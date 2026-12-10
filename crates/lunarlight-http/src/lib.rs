@@ -130,6 +130,7 @@ pub use challenge::{Challenge, ChallengeError};
 pub use cookie::{CookieError, CookieKind, SameSite, SetCookie, cookie_header, cookies};
 pub use date::http_date;
 pub use error::{HttpError, UnansweredKind};
+pub use field::is_token;
 pub use flow::{Flow, Step, run};
 pub use headers::Headers;
 pub use host::{HostName, HostNameError};
