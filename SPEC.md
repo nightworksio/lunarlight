@@ -293,6 +293,7 @@ answer is asked through its question loop.
 | `glob`, `codeowners` | package | no | no | no | A PHP application asks who owns the paths a change touches, as the forge asks it; a file is read once and is small, which crossing into a binding costs more than. No TypeScript application asks it. |
 | `ip` | package | package | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into a binding costs more than. |
 | `named` | package | package | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into a binding costs more than. The macro that finds a name in a closed set is Rust's alone. |
+| `cbor` | package | no | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into a binding costs more than. |
 | `csv` | package | package | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
 | `token` | package | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; each package signs and checks with its own language's `crypto`. |
 | `webpush` | package | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; each package signs and seals with its own language's `crypto-rustcrypto`, as the crate does through its ports. |
@@ -361,7 +362,7 @@ Each feature of the module has a size budget, gzipped, and
   `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
   `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`,
   `-codeowners`, `-codegen`, `-schedule`, `-config`, `-webpush`, `-ip`,
-  `-ci`, `-csv` and `-named`.
+  `-ci`, `-csv`, `-named` and `-cbor`.
   `-bytes` holds what the packages share, the check of the extension's
   version among it, and is no API of its own.
 - `-secret` holds the `Secret` no printer, dump or serialiser shows, the
@@ -445,7 +446,7 @@ lunarlight/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
-    lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/
+    lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a

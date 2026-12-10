@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-cbor",
+  "description": "CBOR read within bounds, in the one canonical form CTAP2 writes it, as the Rust crate reads it",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Cbor\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Cbor\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh cbor check",
+    "vectors": "../tools/run.sh cbor vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
