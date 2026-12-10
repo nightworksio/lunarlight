@@ -49,7 +49,8 @@ export {
     MOST_TRANSPORTS,
     MOST_USER_BYTES,
 } from './bounds.ts';
-export { type Begun, Ceremony, type Random, type User } from './ceremony.ts';
+export { type Begun, Ceremony, type User } from './ceremony.ts';
+export type { Random } from '@nightworksio/lunarlight-bytes';
 export type { Authenticated, Registered } from './check.ts';
 export { KINDS, type Kind, WebAuthnError, says } from './error.ts';
 export { RelyingParty } from './party.ts';

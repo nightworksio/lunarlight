@@ -6,7 +6,7 @@
 // whether it was taken or refused, so that one challenge is answered once. A ceremony kept where
 // the person can change it, such as in a cookie, is sealed first.
 
-import { jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonObject, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -22,9 +22,6 @@ import {
 import { WebAuthnError, refuse } from './error.ts';
 import type { CredentialRecord } from './record.ts';
 import type { Settings } from './settings.ts';
-
-/** Fills `bytes` with random ones, or throws where the host has none to give. */
-export type Random = (bytes: Uint8Array<ArrayBuffer>) => void;
 
 /** The host's own random bytes. */
 const HOST: Random = (bytes) => {

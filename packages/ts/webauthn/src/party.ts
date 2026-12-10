@@ -1,12 +1,12 @@
 // The relying party: who asks for passkeys, on which pages, and what it takes from them.
 
+import type { Random } from '@nightworksio/lunarlight-bytes';
 import type { Verify } from '@nightworksio/lunarlight-crypto';
 import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import {
     type Begun,
     type Ceremony,
-    type Random,
     type User,
     beginAuthentication,
     beginRegistration,
