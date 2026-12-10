@@ -121,6 +121,16 @@ whose work is another service's requests and answers; the others are in
   over a secured connection, `MAIL FROM`, `RCPT TO` and `DATA` with the
   message dot-stuffed, sent to every recipient or to none. `Replies` reads
   a server's replies within bounds.
+- `deliver` carries a `Dialogue` over a connection a `socket::Dialer`
+  makes: TLS from the first byte or turned on in place, nothing read ahead
+  of TLS, and no credential written before it unless the dialogue allows
+  cleartext, which the connection is held to as well. Each stage is waited
+  for as long as RFC 5321 §4.5.3.2 asks, by the caller's `Clock` and
+  `Timer`, and `Waits` sets each wait or lowers them together. `QUIT` is
+  said whatever the outcome. A connection that fails or a server that
+  falls silent is `Kind::Unanswered`, which says how far the connection
+  got and whether the message may have arrived. It is Rust's alone, and so
+  are its vectors under `vectors/mail/conversation/`.
 - A password, a token and every `AUTH` line are secrets. An error names
   its kind, the stage, the server's codes and a recipient's place, never
   the server's words. Vectors under `vectors/mail/`.

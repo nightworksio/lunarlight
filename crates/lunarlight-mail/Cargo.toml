@@ -24,6 +24,8 @@ vendors = ["dep:lunarlight-json"]
 base64.workspace = true
 # The instant a message is dated, written as RFC 5322 §3.3 writes a date.
 jiff.workspace = true
+# The caller's clock and timer, which `deliver` waits by.
+lunarlight-clock.workspace = true
 # A `cid:` URL and a name in RFC 2231's extended form are percent-encoded
 # by http's one encoder, each with the characters it keeps; and a
 # provider's request in `vendors` is one of its requests, read back as one
@@ -32,16 +34,22 @@ lunarlight-http.workspace = true
 # A provider's request written as compact JSON, its members in one order,
 # and its answer read within bounds, a member named twice refused.
 lunarlight-json = { workspace = true, optional = true }
+# A read raced against the wait for it.
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A password and an access token, and the `AUTH` lines that carry them.
 lunarlight-secret.workspace = true
+# The connection `deliver` carries a dialogue over, and the rule that
+# writes no secret over it before it is secured.
+lunarlight-socket.workspace = true
 # The bytes a credential is put together in before it is encoded, wiped
 # when they are dropped.
 zeroize.workspace = true
 
 [dev-dependencies]
-# The tables the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+# The tables the twins read, written, and the scripted connections and
+# fake time a conversation is held over.
+lunarlight-testkit = { workspace = true, features = ["socket", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

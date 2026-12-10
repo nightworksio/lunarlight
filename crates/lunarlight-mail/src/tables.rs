@@ -65,8 +65,11 @@ fn vendors() -> Value {
 
 #[test]
 fn the_tables_are_the_constants() {
+    // A connection's failure is `deliver`'s alone, which only this crate
+    // carries, so the twins have no sentence for it.
     let kinds: Map<String, Value> = KINDS
         .iter()
+        .filter(|&&(kind, _)| kind != crate::Kind::Unanswered)
         .map(|&(kind, _)| (Error::new(kind).kind().to_owned(), json!(kind.to_string())))
         .collect();
     Tables::new(env!("CARGO_MANIFEST_DIR"))

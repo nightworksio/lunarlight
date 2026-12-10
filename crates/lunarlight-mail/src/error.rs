@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use lunarlight_http::{HttpError, UnansweredKind};
+
 use crate::address::{MOST_ADDRESS, MOST_LABEL, MOST_LOCAL, MOST_NAME};
 use crate::attachment::{MOST_ATTACHMENTS, MOST_FILENAME, MOST_MEDIA_TYPE};
 use crate::message::{MOST_MESSAGE_ID, MOST_RECIPIENTS};
@@ -101,6 +103,11 @@ pub enum Kind {
     /// The dialogue was handed what it did not ask for: bytes while it
     /// waits for TLS, or after it ended, or a TLS it did not ask for.
     Unasked,
+    /// The connection to the server could not be made, broke off, or the
+    /// server said nothing within the wait for its reply, as
+    /// [`Error::unanswered`] says. Only [`deliver`](crate::deliver), which
+    /// carries a dialogue over a connection, fails so.
+    Unanswered,
 }
 
 impl Kind {
@@ -144,6 +151,7 @@ impl Kind {
             Self::Cleartext => "cleartext",
             Self::NoSmtpUtf8 => "no_smtputf8",
             Self::Unasked => "unasked",
+            Self::Unanswered => "unanswered",
         }
     }
 }
@@ -268,6 +276,10 @@ impl Kind {
                 "the SMTP server does not offer SMTPUTF8, which an address beyond ASCII needs \
                  (RFC 6531)",
             ),
+            Self::Unanswered => f.write_str(
+                "the connection to the SMTP server could not be made or broke off, or the server \
+                 said nothing in time",
+            ),
             _ => f.write_str("the dialogue was handed what it did not ask for"),
         }
     }
@@ -311,6 +323,20 @@ impl Stage {
         }
     }
 
+    /// What was waited for, as a sentence names it.
+    const fn awaited(self) -> &'static str {
+        match self {
+            Self::Greeting => "its greeting",
+            Self::Hello => "its answer to EHLO",
+            Self::StartTls => "its answer to STARTTLS, or TLS",
+            Self::Auth => "its answer to AUTH",
+            Self::Mail => "its answer to MAIL FROM",
+            Self::Recipient => "its answer to RCPT TO",
+            Self::Data => "its answer to DATA",
+            Self::Message => "the message to be written, or its answer to it",
+        }
+    }
+
     /// What was said, as a sentence names it.
     const fn said(self) -> &'static str {
         match self {
@@ -337,6 +363,9 @@ pub struct Error {
     enhanced: Option<String>,
     recipient: Option<usize>,
     sizes: Option<(usize, usize)>,
+    /// Boxed, so that every other error, which has none, stays small.
+    connection: Option<Box<HttpError>>,
+    written: bool,
 }
 
 impl Error {
@@ -349,6 +378,8 @@ impl Error {
             enhanced: None,
             recipient: None,
             sizes: None,
+            connection: None,
+            written: false,
         }
     }
 
@@ -382,6 +413,18 @@ impl Error {
         Self {
             sizes: Some((bytes, most)),
             ..Self::new(Kind::TooLarge)
+        }
+    }
+
+    /// An error of [`Kind::Unanswered`] at `stage`: the connection failed
+    /// as `connection` says, after the whole message was written where
+    /// `written` is true.
+    pub(crate) fn unanswered_at(stage: Option<Stage>, connection: HttpError, written: bool) -> Self {
+        Self {
+            stage,
+            connection: Some(Box::new(connection)),
+            written,
+            ..Self::new(Kind::Unanswered)
         }
     }
 
@@ -437,6 +480,31 @@ impl Error {
     pub const fn transient(&self) -> bool {
         matches!(self.kind, Kind::Transient)
     }
+
+    /// How far the connection got, where it failed: [`Kind::Unanswered`].
+    #[must_use]
+    pub fn unanswered(&self) -> Option<UnansweredKind> {
+        self.connection.as_deref().map(HttpError::unanswered)
+    }
+
+    /// The connection's own account of how it failed, where it did, its
+    /// place the server's host and port, and without any credential.
+    #[must_use]
+    pub fn connection(&self) -> Option<&HttpError> {
+        self.connection.as_deref()
+    }
+
+    /// Whether the message may have reached its recipients all the same:
+    /// the connection failed after the whole of it was written, its last
+    /// line among it, and before the server's answer to it was read.
+    ///
+    /// The server may have taken it and not said so, so a caller that sends
+    /// it again may deliver it twice. RFC 5321 §4.5.3.2.6 asks a client to
+    /// wait ten minutes for that answer for this reason.
+    #[must_use]
+    pub const fn perhaps_delivered(&self) -> bool {
+        self.written
+    }
 }
 
 /// What a refused recipient's place is said with: one refusal stops the
@@ -448,8 +516,10 @@ const NO_ONE: &str = "counted from 0, so the message went to no one";
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.kind, f)?;
-        if let Some(stage) = self.stage {
-            write!(f, " {}", stage.said())?;
+        match (self.stage, &self.connection) {
+            (Some(stage), Some(_)) => write!(f, ", waiting for {}", stage.awaited())?,
+            (Some(stage), None) => write!(f, " {}", stage.said())?,
+            (None, _) => {}
         }
         if let Some(index) = self.recipient {
             write!(f, ", for the envelope's recipient {index} {NO_ONE}")?;
@@ -462,6 +532,12 @@ impl fmt::Display for Error {
         }
         if let Some((bytes, most)) = self.sizes {
             write!(f, ": it is {bytes} bytes, and may be {most}")?;
+        }
+        if self.written {
+            f.write_str(", after the whole message was written, so it may have been delivered")?;
+        }
+        if let Some(connection) = &self.connection {
+            write!(f, ": {connection}")?;
         }
         Ok(())
     }

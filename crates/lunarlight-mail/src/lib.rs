@@ -51,6 +51,8 @@
 //!   caller performs, `AUTH` by [`Auth`] (`PLAIN`, `LOGIN` or `XOAUTH2`),
 //!   `MAIL FROM`, `RCPT TO` and `DATA` with its lines dot-stuffed
 //!   ([`stuffed`]). [`Replies`] reads a server's [`Reply`]s from its bytes.
+//! - [`deliver`], which carries a dialogue over a connection a dialer
+//!   makes, within the [`Waits`] of each stage.
 //!
 //! No text a message is handed adds a field, a recipient or a part: an
 //! address holds no space, comma, quote, bracket or control character, a
@@ -68,10 +70,18 @@
 //! where they are part of it, and never the server's words, which may
 //! repeat what the client said.
 //!
-//! Nothing here opens a connection. What carries a dialogue is a stream
-//! the caller opens to the server's host and port ([`Opening::port`]), TLS
-//! from the first byte or begun in place when the dialogue asks, with the
-//! server's certificate checked for its host.
+//! Nothing here opens a connection but [`deliver`], and it only through
+//! the `lunarlight_socket::Dialer` it is handed. It carries a dialogue to
+//! its end over a connection to the server's host and port
+//! ([`Opening::port`]), TLS from the first byte or begun in place when the
+//! dialogue asks, nothing read ahead of TLS and no credential written
+//! before it. It waits at each stage as long as RFC 5321 §4.5.3.2 asks,
+//! or as its [`Waits`] say, by the caller's clock and timer, so it runs on
+//! any runtime and in a test that moves time itself; a connection that
+//! fails or a server that falls silent is [`Kind::Unanswered`], and one
+//! that fell silent after the whole message was written says that the
+//! message may have arrived. A caller that holds its own stream drives a
+//! [`Dialogue`] itself.
 //!
 //! With the `vendors` feature, which is off by default, `vendors` hands a
 //! message to a mail provider's HTTP API, for a host that cannot open the
@@ -98,6 +108,7 @@ mod address;
 mod attachment;
 mod auth;
 mod body;
+mod deliver;
 mod dialogue;
 mod error;
 mod header;
@@ -117,6 +128,7 @@ pub use attachment::{
 };
 pub use auth::{Auth, Mechanism};
 pub use body::{MOST_QUOTED_LINE, quoted_printable};
+pub use deliver::{BLOCK, MOST_READ, Waits, deliver};
 pub use dialogue::{Dialogue, MOST_LINE, Opening, QUIT, Step, stuffed};
 pub use error::{Error, Kind, Stage};
 pub use header::{

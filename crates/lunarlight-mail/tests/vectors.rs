@@ -56,6 +56,27 @@
 //!   the last reply where it ended with what was asked done; and where it
 //!   did not, the error's kind, stage, the server's codes and the
 //!   recipient's place, each `null` where the error has none.
+//! - `conversation/…`: a dialogue carried by `deliver` over a scripted
+//!   connection, on fake time. `input` is a `dialogue/` case's, without
+//!   `server`, and `{ "host", "port", "server" }`, `server` the other side
+//!   of the connection as steps in order: `{ "says" }`, what one read is
+//!   answered with, at once or once `at_ms` milliseconds have passed since
+//!   the dial; `{ "hears" }`, the text written next, credentials as
+//!   themselves; `{ "upgrades": true }`, TLS begun; `{ "ahead" }`, bytes
+//!   received before TLS, which the connection refuses to secure over;
+//!   `{ "silent": true }`, nothing ever again; `{ "closes": true }`; and
+//!   `{ "breaks" }`, a read or write failing as the kind it names. It may
+//!   have `dial`, `unreached` or `silent`, where no connection is made;
+//!   and `waits`, `{ "greeting_ms", "command_ms", "mail_ms",
+//!   "recipient_ms", "data_ms", "block_ms", "end_ms", "quit_ms",
+//!   "at_most_ms" }`, each where it is set. `expect` is `{ "ok": {
+//!   "transcript", "ended_ms", "last", "error", "stage", "code",
+//!   "enhanced", "recipient", "unanswered", "perhaps_delivered",
+//!   "cleartext", "finished" } }`: the dial (`open host:port tls` or
+//!   `plain`), each text written (`C: …`, credentials redacted), `TLS` and
+//!   `CLOSE`; how long it took; the outcome as a `dialogue/` case's, and
+//!   how far the connection got where it failed; whether the dial allowed
+//!   cleartext; and whether the script was kept to.
 //!
 //! - `vendors/request/<provider>/…`: `input` is `{ "provider", "message"
 //!   }`, the provider `postmark`, `resend`, `mailgun`, `graph` or `ses` and
@@ -87,13 +108,19 @@ mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use jiff::Timestamp;
+    use std::time::Duration;
+
+    use lunarlight_clock::Clock as _;
+    use lunarlight_http::UnansweredKind;
     use lunarlight_mail::{
         Address, Attachment, Auth, Dialogue, Envelope, Error, Mailbox, Message, MessageId, Opening,
-        Recipients, Replies, Stage, Step, address_field, date, quoted_printable, stuffed,
-        unstructured_field,
+        Recipients, Replies, Stage, Step, Waits, address_field, date, deliver, quoted_printable,
+        stuffed, unstructured_field,
     };
     use lunarlight_secret::Secret;
+    use lunarlight_socket::Dial;
     use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedDialer, ScriptedStream};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -194,6 +221,54 @@ mod runner {
     struct Enveloped {
         from: String,
         to: Vec<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Conversation {
+        hello: String,
+        opening: String,
+        host: String,
+        port: u16,
+        auth: Option<Credentials>,
+        #[serde(default)]
+        cleartext: bool,
+        envelope: Option<Enveloped>,
+        message: Option<String>,
+        dial: Option<String>,
+        #[serde(default)]
+        waits: Timing,
+        server: Vec<Line>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(deny_unknown_fields)]
+    struct Timing {
+        greeting_ms: Option<u64>,
+        command_ms: Option<u64>,
+        mail_ms: Option<u64>,
+        recipient_ms: Option<u64>,
+        data_ms: Option<u64>,
+        block_ms: Option<u64>,
+        end_ms: Option<u64>,
+        quit_ms: Option<u64>,
+        at_most_ms: Option<u64>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Line {
+        says: Option<String>,
+        at_ms: Option<u64>,
+        hears: Option<String>,
+        ahead: Option<String>,
+        #[serde(default)]
+        upgrades: bool,
+        #[serde(default)]
+        silent: bool,
+        #[serde(default)]
+        closes: bool,
+        breaks: Option<String>,
     }
 
     type Answer = Result<Json, Error>;
@@ -381,10 +456,17 @@ mod runner {
         }
     }
 
-    fn dialogue(input: Json) -> Answer {
-        let input: Session = parsed(input);
-        let opening = opening(&input.opening);
-        let mut dialogue = match (input.envelope, input.message) {
+    /// The dialogue greeting as `hello` over a connection opened as
+    /// `opening`, sending `message` in `envelope` where it is given one,
+    /// signing in as `credentials` say and in the clear where `cleartext`.
+    fn session(
+        hello: &str,
+        opening: Opening,
+        errand: (Option<Enveloped>, Option<String>),
+        credentials: Option<Credentials>,
+        cleartext: bool,
+    ) -> Result<Dialogue, Error> {
+        let mut dialogue = match errand {
             (Some(envelope), Some(message)) => {
                 let to = envelope
                     .to
@@ -392,17 +474,25 @@ mod runner {
                     .map(|to| Address::parse_utf8(to))
                     .collect::<Result<_, _>>()?;
                 let envelope = Envelope::new(Address::parse_utf8(&envelope.from)?, to)?;
-                Dialogue::sending(&input.hello, opening, envelope, &message)?
+                Dialogue::sending(hello, opening, envelope, &message)?
             }
-            (None, None) => Dialogue::probing(&input.hello, opening)?,
+            (None, None) => Dialogue::probing(hello, opening)?,
             _ => panic!("a dialogue case has `envelope` and `message`, or neither"),
         };
-        if let Some(credentials) = input.auth {
+        if let Some(credentials) = credentials {
             dialogue = dialogue.signing_in(auth(credentials)?);
         }
-        if input.cleartext {
+        if cleartext {
             dialogue = dialogue.cleartext_allowed();
         }
+        Ok(dialogue)
+    }
+
+    fn dialogue(input: Json) -> Answer {
+        let input: Session = parsed(input);
+        let errand = (input.envelope, input.message);
+        let opening = opening(&input.opening);
+        let mut dialogue = session(&input.hello, opening, errand, input.auth, input.cleartext)?;
         let mut said = Vec::new();
         for piece in input.server {
             let mut step = match dialogue.receive(piece.as_bytes()) {
@@ -428,6 +518,103 @@ mod runner {
             }
         }
         panic!("the server closed the connection before the session ended: {said:?}");
+    }
+
+    fn unanswered(name: &str) -> UnansweredKind {
+        UnansweredKind::ALL
+            .into_iter()
+            .find(|kind| kind.name() == name)
+            .unwrap_or_else(|| panic!("no kind {name}"))
+    }
+
+    /// The other side of a connection, as `lines` script it, on `timer`.
+    fn script(lines: Vec<Line>, timer: &FakeTimer) -> ScriptedStream {
+        lines
+            .into_iter()
+            .fold(ScriptedStream::default(), |stream, line| match line {
+                Line {
+                    says: Some(says),
+                    at_ms: Some(at),
+                    ..
+                } => stream.answers_at(says, Duration::from_millis(at), timer),
+                Line {
+                    says: Some(says), ..
+                } => stream.answers(says),
+                Line {
+                    hears: Some(hears),
+                    ..
+                } => stream.expects(&hears),
+                Line {
+                    ahead: Some(ahead),
+                    ..
+                } => stream.ahead(ahead),
+                Line {
+                    breaks: Some(kind),
+                    ..
+                } => stream.breaks(unanswered(&kind)),
+                Line { upgrades: true, .. } => stream.upgrades(),
+                Line { silent: true, .. } => stream.silent(),
+                Line { closes: true, .. } => stream.closes(),
+                _ => panic!("a step of a server says, hears, upgrades, is ahead, silent, closes or breaks"),
+            })
+    }
+
+    fn waits(timing: Timing) -> Waits {
+        let set = |waits: Waits, ms: Option<u64>, by: fn(Waits, Duration) -> Waits| {
+            ms.map_or(waits, |ms| by(waits, Duration::from_millis(ms)))
+        };
+        let waits = set(Waits::new(), timing.greeting_ms, Waits::greeting);
+        let waits = set(waits, timing.command_ms, Waits::command);
+        let waits = set(waits, timing.mail_ms, Waits::mail);
+        let waits = set(waits, timing.recipient_ms, Waits::recipient);
+        let waits = set(waits, timing.data_ms, Waits::data);
+        let waits = set(waits, timing.block_ms, Waits::block);
+        let waits = set(waits, timing.end_ms, Waits::end);
+        let waits = set(waits, timing.quit_ms, Waits::quit);
+        set(waits, timing.at_most_ms, Waits::at_most)
+    }
+
+    fn conversation(input: Json) -> Answer {
+        let input: Conversation = parsed(input);
+        let errand = (input.envelope, input.message);
+        let opening = opening(&input.opening);
+        let dialogue = session(&input.hello, opening, errand, input.auth, input.cleartext)?;
+        let clock = FakeClock::default();
+        let timer = FakeTimer::new(&clock);
+        let dial = match opening {
+            Opening::Tls => Dial::tls(&input.host, input.port),
+            _ => Dial::plain(&input.host, input.port),
+        }
+        .unwrap();
+        let dialer = ScriptedDialer::default();
+        let dialer = match input.dial.as_deref() {
+            None => dialer.opening(&dial, script(input.server, &timer)),
+            Some("unreached") => dialer.unreached(&dial),
+            Some("silent") => dialer.silent(&dial),
+            Some(other) => panic!("no dial {other}"),
+        };
+        let waits = waits(input.waits);
+        let work = deliver(&dialer, &input.host, input.port, dialogue, waits, &clock, &timer);
+        let outcome = timer.ran(work).expect("a delivery ends");
+        let took = clock.now().duration_since(jiff::Timestamp::UNIX_EPOCH);
+        let (last, error) = match outcome {
+            Ok(reply) => (Some(reply.code()), None),
+            Err(error) => (None, Some(error)),
+        };
+        Ok(json!({
+            "transcript": dialer.transcript(),
+            "ended_ms": took.as_millis(),
+            "last": last,
+            "error": error.as_ref().map(Error::kind),
+            "stage": error.as_ref().and_then(Error::stage).map(Stage::name),
+            "code": error.as_ref().and_then(Error::code),
+            "enhanced": error.as_ref().and_then(Error::enhanced),
+            "recipient": error.as_ref().and_then(Error::recipient),
+            "unanswered": error.as_ref().and_then(Error::unanswered).map(UnansweredKind::name),
+            "perhaps_delivered": error.as_ref().is_some_and(Error::perhaps_delivered),
+            "cleartext": dialer.dialed().first().map(Dial::allows_cleartext),
+            "finished": dialer.finish().is_ok(),
+        }))
     }
 
     fn ended(said: &[String], how: &str, outcome: Result<u16, Error>) -> Json {
@@ -464,6 +651,7 @@ mod runner {
             Some("stuffing") => stuffing(input),
             Some("reply") => reply(input),
             Some("dialogue") => dialogue(input),
+            Some("conversation") => conversation(input),
             _ => panic!("{case}: no such kind of case"),
         };
         match answer {

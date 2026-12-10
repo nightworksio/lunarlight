@@ -1,0 +1,62 @@
+{
+  "component": "mail",
+  "case": "conversation/quit-unanswered",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "host": "smtp.example.org",
+    "port": 465,
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\nbody\r\n",
+    "server": [
+      {
+        "says": "220 smtp.example.org ESMTP\r\n"
+      },
+      {
+        "hears": "EHLO client.example.org\r\n"
+      },
+      {
+        "says": "250 smtp.example.org\r\n"
+      },
+      {
+        "hears": "MAIL FROM:<releases@example.org>\r\n"
+      },
+      {
+        "says": "421 4.3.2 busy\r\n"
+      },
+      {
+        "hears": "QUIT\r\n"
+      },
+      {
+        "silent": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "transcript": [
+        "open smtp.example.org:465 tls",
+        "C: EHLO client.example.org\r\n",
+        "C: MAIL FROM:<releases@example.org>\r\n",
+        "C: QUIT\r\n",
+        "CLOSE"
+      ],
+      "ended_ms": 60000,
+      "last": null,
+      "error": "transient",
+      "stage": "mail",
+      "code": 421,
+      "enhanced": "4.3.2",
+      "recipient": null,
+      "unanswered": null,
+      "perhaps_delivered": false,
+      "cleartext": false,
+      "finished": true
+    }
+  }
+}

@@ -62,6 +62,16 @@ impl Explain for Error {
                 UNDELIVERED,
                 "Reach the server on its TLS port, or check what stands between this host and it.",
             ),
+            Kind::Unanswered if self.perhaps_delivered() => (
+                "The mail server said nothing after the whole message was written.",
+                "The message may have reached its recipients.",
+                "Check whether it arrived before sending it again, so that no one receives it twice.",
+            ),
+            Kind::Unanswered => (
+                "The mail server could not be reached, or stopped answering.",
+                UNDELIVERED,
+                "Check that the host and port are a mail server's and reachable from here, then try again.",
+            ),
             Kind::NoMechanism | Kind::NoSmtpUtf8 => (
                 "The mail server does not offer what the message needs.",
                 UNDELIVERED,
@@ -170,6 +180,25 @@ mod tests {
             assert!(problem.what().starts_with(what), "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
+    }
+
+    #[test]
+    fn a_connection_that_failed_says_whether_the_message_may_have_arrived() {
+        use lunarlight_http::{HttpError, UnansweredKind};
+        use lunarlight_secret::SecretText;
+
+        let place = SecretText::plain("smtp.example.org:465");
+        let silent = HttpError::new(UnansweredKind::TimedOut, &place, "no reply");
+        let unsent = Error::unanswered_at(Some(Stage::Greeting), silent.clone(), false);
+        let problem = unsent.explain(MAIL);
+        assert!(problem.what().starts_with("The mail server could not be reached"));
+        assert_eq!(problem.means(), UNDELIVERED);
+        assert_eq!(problem.detail(), Some(unsent.to_string().as_str()));
+        let written = Error::unanswered_at(Some(Stage::Message), silent, true);
+        let problem = written.explain(MAIL);
+        assert!(problem.what().starts_with("The mail server said nothing after"));
+        assert_eq!(problem.means(), "The message may have reached its recipients.");
+        assert!(problem.todo().starts_with("Check whether it arrived"));
     }
 
     #[cfg(feature = "vendors")]

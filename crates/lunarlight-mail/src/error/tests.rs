@@ -36,6 +36,7 @@ pub(crate) const KINDS: &[(Kind, &str)] = &[
     (Kind::Cleartext, "cleartext"),
     (Kind::NoSmtpUtf8, "no_smtputf8"),
     (Kind::Unasked, "unasked"),
+    (Kind::Unanswered, "unanswered"),
 ];
 
 #[test]
@@ -111,4 +112,64 @@ fn a_refusal_names_its_stage_its_recipient_and_its_codes_and_a_size_its_lengths(
         large.to_string(),
         "the message is larger than it may be: it is 120 bytes, and may be 100"
     );
+}
+
+#[test]
+fn a_connection_that_failed_says_what_was_waited_for_and_how_it_failed() {
+    use lunarlight_http::{HttpError, UnansweredKind};
+    use lunarlight_secret::SecretText;
+
+    let place = SecretText::plain("smtp.example.org:587");
+    let silent = HttpError::new(UnansweredKind::TimedOut, &place, "no reply within 300 s");
+    let error = Error::unanswered_at(Some(Stage::Mail), silent.clone(), false);
+    assert_eq!(error.kind(), "unanswered");
+    assert_eq!(error.unanswered(), Some(UnansweredKind::TimedOut));
+    assert_eq!(error.connection(), Some(&silent));
+    assert!(!error.perhaps_delivered());
+    assert!(!error.transient());
+    assert_eq!(
+        error.to_string(),
+        "the connection to the SMTP server could not be made or broke off, or the server said \
+         nothing in time, waiting for its answer to MAIL FROM: smtp.example.org:587 did not \
+         answer in time: no reply within 300 s"
+    );
+    let written = Error::unanswered_at(Some(Stage::Message), silent, true);
+    assert!(written.perhaps_delivered());
+    assert!(written.to_string().contains(
+        ", waiting for the message to be written, or its answer to it, after the whole message \
+         was written, so it may have been delivered: smtp.example.org:587"
+    ));
+    let unreached = HttpError::new(UnansweredKind::Unconnected, &place, "refused");
+    let error = Error::unanswered_at(None, unreached, false);
+    assert_eq!(error.stage(), None);
+    assert!(error.to_string().ends_with(
+        "said nothing in time: smtp.example.org:587 could not be reached: refused"
+    ));
+    assert_eq!(Error::new(Kind::Refused).unanswered(), None);
+    assert_eq!(Error::new(Kind::Refused).connection(), None);
+}
+
+#[test]
+fn every_stage_names_what_was_waited_for() {
+    use lunarlight_http::{HttpError, UnansweredKind};
+    use lunarlight_secret::SecretText;
+
+    let place = SecretText::plain("smtp.example.org:25");
+    let broken = HttpError::new(UnansweredKind::Broken, &place, "reset");
+    for (stage, awaited) in [
+        (Stage::Greeting, "its greeting"),
+        (Stage::Hello, "its answer to EHLO"),
+        (Stage::StartTls, "its answer to STARTTLS, or TLS"),
+        (Stage::Auth, "its answer to AUTH"),
+        (Stage::Mail, "its answer to MAIL FROM"),
+        (Stage::Recipient, "its answer to RCPT TO"),
+        (Stage::Data, "its answer to DATA"),
+        (Stage::Message, "the message to be written, or its answer to it"),
+    ] {
+        let error = Error::unanswered_at(Some(stage), broken.clone(), false);
+        assert!(
+            error.to_string().contains(&format!(", waiting for {awaited}: ")),
+            "{stage:?}"
+        );
+    }
 }

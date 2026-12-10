@@ -252,6 +252,34 @@ impl Dialogue {
         Ok(self.ehlo())
     }
 
+    /// How the connection it is carried over opens.
+    pub(crate) const fn opening(&self) -> Opening {
+        self.opening
+    }
+
+    /// Whether it may send its credential over a connection that is not
+    /// secured.
+    pub(crate) const fn allows_cleartext(&self) -> bool {
+        self.cleartext
+    }
+
+    /// The stage whose reply it waits for, or whose TLS: none once it ended.
+    pub(crate) const fn awaiting(&self) -> Option<Stage> {
+        match self.at {
+            At::Waiting(Awaiting::Greeting) => Some(Stage::Greeting),
+            At::Waiting(Awaiting::Hello) => Some(Stage::Hello),
+            At::Waiting(Awaiting::StartingTls) | At::Upgrading => Some(Stage::StartTls),
+            At::Waiting(Awaiting::Authenticating | Awaiting::LoggingIn | Awaiting::Proving) => {
+                Some(Stage::Auth)
+            }
+            At::Waiting(Awaiting::Mail) => Some(Stage::Mail),
+            At::Waiting(Awaiting::Recipient(_)) => Some(Stage::Recipient),
+            At::Waiting(Awaiting::Data) => Some(Stage::Data),
+            At::Waiting(Awaiting::Sent) => Some(Stage::Message),
+            At::Ended => None,
+        }
+    }
+
     fn ended(&mut self, error: Error) -> Error {
         self.at = At::Ended;
         error

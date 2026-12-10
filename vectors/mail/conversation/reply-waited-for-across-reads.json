@@ -1,0 +1,60 @@
+{
+  "component": "mail",
+  "case": "conversation/reply-waited-for-across-reads",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "host": "smtp.example.org",
+    "port": 465,
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\nbody\r\n",
+    "server": [
+      {
+        "says": "220 smtp.example.org ESMTP\r\n"
+      },
+      {
+        "hears": "EHLO client.example.org\r\n"
+      },
+      {
+        "says": "250 smtp.example.org\r\n"
+      },
+      {
+        "hears": "MAIL FROM:<releases@example.org>\r\n"
+      },
+      {
+        "says": "250 2.1.0",
+        "at_ms": 180000
+      },
+      {
+        "says": " ok\r\n",
+        "at_ms": 360000
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "transcript": [
+        "open smtp.example.org:465 tls",
+        "C: EHLO client.example.org\r\n",
+        "C: MAIL FROM:<releases@example.org>\r\n",
+        "CLOSE"
+      ],
+      "ended_ms": 300000,
+      "last": null,
+      "error": "unanswered",
+      "stage": "mail",
+      "code": null,
+      "enhanced": null,
+      "recipient": null,
+      "unanswered": "timed_out",
+      "perhaps_delivered": false,
+      "cleartext": false,
+      "finished": false
+    }
+  }
+}

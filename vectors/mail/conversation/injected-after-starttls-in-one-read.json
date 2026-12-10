@@ -1,0 +1,55 @@
+{
+  "component": "mail",
+  "case": "conversation/injected-after-starttls-in-one-read",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "starttls",
+    "host": "smtp.example.org",
+    "port": 587,
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\nbody\r\n",
+    "server": [
+      {
+        "says": "220 smtp.example.org ESMTP\r\n"
+      },
+      {
+        "hears": "EHLO client.example.org\r\n"
+      },
+      {
+        "says": "250-smtp.example.org\r\n250 STARTTLS\r\n"
+      },
+      {
+        "hears": "STARTTLS\r\n"
+      },
+      {
+        "says": "220 go ahead\r\n250 injected\r\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "transcript": [
+        "open smtp.example.org:587 plain",
+        "C: EHLO client.example.org\r\n",
+        "C: STARTTLS\r\n",
+        "CLOSE"
+      ],
+      "ended_ms": 0,
+      "last": null,
+      "error": "injected",
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null,
+      "unanswered": null,
+      "perhaps_delivered": false,
+      "cleartext": false,
+      "finished": true
+    }
+  }
+}

@@ -2202,10 +2202,13 @@ version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
  "jiff",
+ "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",
+ "lunarlight-socket",
  "lunarlight-testkit",
  "serde",
  "serde_json",

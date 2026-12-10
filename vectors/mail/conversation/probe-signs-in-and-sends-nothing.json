@@ -1,0 +1,60 @@
+{
+  "component": "mail",
+  "case": "conversation/probe-signs-in-and-sends-nothing",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "host": "smtp.example.org",
+    "port": 465,
+    "auth": {
+      "mechanism": "plain",
+      "username": "sender",
+      "password": "secret"
+    },
+    "server": [
+      {
+        "says": "220 smtp.example.org ESMTP\r\n"
+      },
+      {
+        "hears": "EHLO client.example.org\r\n"
+      },
+      {
+        "says": "250-smtp.example.org\r\n250 AUTH PLAIN\r\n"
+      },
+      {
+        "hears": "AUTH PLAIN AHNlbmRlcgBzZWNyZXQ=\r\n"
+      },
+      {
+        "says": "235 2.7.0 ok\r\n"
+      },
+      {
+        "hears": "QUIT\r\n"
+      },
+      {
+        "says": "221 bye\r\n"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "transcript": [
+        "open smtp.example.org:465 tls",
+        "C: EHLO client.example.org\r\n",
+        "C: AUTH PLAIN [REDACTED:PASSWORD]\r\n",
+        "C: QUIT\r\n",
+        "CLOSE"
+      ],
+      "ended_ms": 0,
+      "last": 235,
+      "error": null,
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null,
+      "unanswered": null,
+      "perhaps_delivered": false,
+      "cleartext": false,
+      "finished": true
+    }
+  }
+}

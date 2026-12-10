@@ -1,0 +1,37 @@
+{
+  "component": "mail",
+  "case": "conversation/unreached",
+  "input": {
+    "hello": "client.example.org",
+    "opening": "tls",
+    "host": "smtp.example.org",
+    "port": 465,
+    "envelope": {
+      "from": "releases@example.org",
+      "to": [
+        "ops@example.org"
+      ]
+    },
+    "message": "Subject: hi\r\n\r\nbody\r\n",
+    "dial": "unreached",
+    "server": []
+  },
+  "expect": {
+    "ok": {
+      "transcript": [
+        "open smtp.example.org:465 tls"
+      ],
+      "ended_ms": 0,
+      "last": null,
+      "error": "unanswered",
+      "stage": null,
+      "code": null,
+      "enhanced": null,
+      "recipient": null,
+      "unanswered": "unconnected",
+      "perhaps_delivered": false,
+      "cleartext": false,
+      "finished": true
+    }
+  }
+}
