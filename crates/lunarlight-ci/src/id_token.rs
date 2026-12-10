@@ -342,6 +342,11 @@ impl Flow for Asking {
     fn answer(&mut self, response: Response) -> Result<Step<Secret<String>>, IdTokenError> {
         self.read(&response).map(Step::Done)
     }
+
+    /// Unreachable, naming the CI that was asked.
+    fn unanswered(&self, http: HttpError) -> IdTokenError {
+        IdTokenError::unreachable(http, Some(self.ci))
+    }
 }
 
 /// `token` as the run's ID token, where it is a JWT of at most
@@ -494,12 +499,21 @@ impl IdTokenError {
     }
 }
 
-impl From<HttpError> for IdTokenError {
-    fn from(http: HttpError) -> Self {
+impl IdTokenError {
+    /// Nothing answered the request to `ci`, as `http` says.
+    fn unreachable(http: HttpError, ci: Option<Ci>) -> Self {
         Self {
             answered: Answered::unanswered(http),
-            ..Self::new(IdTokenKind::Unreachable, None)
+            ..Self::new(IdTokenKind::Unreachable, ci)
         }
+    }
+}
+
+/// Unreachable, with no CI named: a client's error does not say which CI
+/// was asked. [`Asking`] names it, where `lunarlight_http::run` sends it.
+impl From<HttpError> for IdTokenError {
+    fn from(http: HttpError) -> Self {
+        Self::unreachable(http, None)
     }
 }
 

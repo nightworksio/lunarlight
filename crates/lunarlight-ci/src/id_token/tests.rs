@@ -232,6 +232,23 @@ fn nothing_answering_is_unreachable() {
     );
 }
 
+/// Sent by `run`, the CI asked is named where nothing answered it.
+#[test]
+fn nothing_answering_the_ci_asked_names_it() {
+    let asking = asked(&github(&[]), &Ask::new());
+    let error = lunarlight_testkit::answered(lunarlight_http::run(
+        asking,
+        &lunarlight_testkit::ScriptedHttp::default(),
+    ))
+    .unwrap()
+    .unwrap_err();
+    assert_eq!(
+        (error.reason(), error.ci()),
+        (IdTokenKind::Unreachable, Some(Ci::GithubActions))
+    );
+    assert!(error.http().is_some());
+}
+
 #[test]
 fn azure_is_asked_for_the_service_connection_with_the_access_token() {
     let found = azure(&[(AZURE_SERVICE_CONNECTION, "conn 1")]);
