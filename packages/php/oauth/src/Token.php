@@ -74,7 +74,7 @@ final readonly class Token
      *                 `access_token`, or one that cannot be sent in a header: empty, or with a byte
      *                 that is not printable ASCII
      */
-    public static function read(Response $response): self
+    public static function read(#[SensitiveParameter] Response $response): self
     {
         $root = Answer::object(Answer::body($response));
         $access = Answer::text($root, 'access_token');

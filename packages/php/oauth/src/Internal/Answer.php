@@ -41,7 +41,7 @@ final class Answer
      *                 error code where the body names one; and {@see Reason::TooLarge} where the
      *                 body of a success was dropped or is longer than {@see Token::MOST_ANSWER_BYTES}
      */
-    public static function body(Response $response): string
+    public static function body(#[SensitiveParameter] Response $response): string
     {
         if ($response->status === 429 || $response->status === 503) {
             throw new Failure(Reason::Busy, $response->status, retryAfter: $response->retryAfter());

@@ -72,7 +72,7 @@ final readonly class Metadata
      *                 lists of strings; {@see Reason::Issuer} where it names no issuer or another;
      *                 and {@see Reason::Url} where an endpoint is not one a credential may be sent to
      */
-    public static function read(Response $response, string $issuer): self
+    public static function read(#[SensitiveParameter] Response $response, string $issuer): self
     {
         return self::readOver($response, $issuer, false);
     }
@@ -89,7 +89,7 @@ final readonly class Metadata
      *
      * @throws Failure as {@see Metadata::read()} says, but for plain `http`
      */
-    public static function readAllowingHttp(Response $response, string $issuer): self
+    public static function readAllowingHttp(#[SensitiveParameter] Response $response, string $issuer): self
     {
         return self::readOver($response, $issuer, true);
     }
@@ -143,8 +143,13 @@ final readonly class Metadata
     }
 
     /** @throws Failure */
-    private static function readOver(Response $response, #[SensitiveParameter] string $issuer, bool $anywhere): self
-    {
+    private static function readOver(
+        #[SensitiveParameter]
+        Response $response,
+        #[SensitiveParameter]
+        string $issuer,
+        bool $anywhere,
+    ): self {
         $root = Answer::object(Answer::body($response));
         if (Answer::text($root, 'issuer') !== $issuer) {
             throw new Failure(Reason::Issuer);
