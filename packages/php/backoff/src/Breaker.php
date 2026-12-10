@@ -6,6 +6,7 @@ namespace Lunarlight\Backoff;
 
 use JsonSerializable;
 use Lunarlight\Backoff\Internal\Waits;
+use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
 use ValueError;
 
@@ -45,6 +46,9 @@ final readonly class Breaker implements JsonSerializable
 
     /** The most a count of a breaker is: what 32 bits hold. */
     public const int MOST_COUNT = 0xFFFF_FFFF;
+
+    /** The most characters of a kept text a refusal quotes. */
+    private const int SHOWN = 32;
 
     private function __construct(
         private int $failures,
@@ -277,12 +281,24 @@ final readonly class Breaker implements JsonSerializable
     ): ?int {
         $value = $kept[$key] ?? null;
         if ($value !== null && (!\is_int($value) || $value < 0 || $value > $most)) {
-            $shown = \is_scalar($value)
-                ? json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_INVALID_UTF8_SUBSTITUTE)
-                : get_debug_type($value);
+            $shown = \is_string($value) ? self::excerpt($value) : (\is_scalar($value)
+                ? json_encode($value, JSON_PRESERVE_ZERO_FRACTION)
+                : get_debug_type($value));
             throw new UnreadableBreaker("a kept breaker's {$key} is a number from 0 to {$most}, not {$shown}");
         }
 
         return $value;
+    }
+
+    /**
+     * A kept text as a refusal quotes it: by its first {@see Breaker::SHOWN} characters, so that no
+     * store's value makes the message long.
+     */
+    private static function excerpt(#[SensitiveParameter] string $value): string
+    {
+        $text = Utf8::lossy($value);
+        $cut = Utf8::first($text, self::SHOWN);
+
+        return json_encode($cut, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . ($cut === $text ? '' : '…');
     }
 }

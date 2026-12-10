@@ -162,6 +162,15 @@ final class BreakerTest extends TestCase
             'target is a number from 0 to 4294967295',
         ];
         yield 'a text for a count' => [['failures' => '1', 'trips' => 0], 'not "1"'];
+        yield 'a long text, by its first characters' => [
+            ['failures' => str_repeat('x', 40), 'trips' => 0],
+            'not "' . str_repeat('x', 32) . '"…',
+        ];
+        yield 'a text as long as is shown' => [
+            ['failures' => str_repeat('/', 32), 'trips' => 0],
+            'not "' . str_repeat('/', 32) . '"',
+        ];
+        yield 'a truth for a count' => [['failures' => true, 'trips' => 0], 'not true'];
         yield 'a list for a count' => [['failures' => [1], 'trips' => 0], 'not array'];
     }
 
