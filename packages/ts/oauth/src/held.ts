@@ -1,5 +1,6 @@
 // A token held in memory until shortly before it ends.
 
+import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
 
@@ -13,9 +14,6 @@ export const MARGIN = 300;
  * as most services let one last, so a lifetime a service wrote wrongly is not trusted for long.
  */
 export const LONGEST = 3600;
-
-/** The last millisecond Rust's timestamps hold, late in the year 9999: a token is held up to it. */
-const LAST = 253_402_207_200_999;
 
 /**
  * The access token the last request gave, and the instant it is let go at.
@@ -61,7 +59,7 @@ export class Held {
                 ? 0
                 : Math.min(token.expiresIn, this.#longest) - this.#margin;
         const now = clock.now().getTime();
-        const held = left > 0 && now + left * 1000 <= LAST;
+        const held = left > 0 && now + left * 1000 <= LATEST_TIMESTAMP_MILLIS;
         this.#token = held ? token.accessToken : undefined;
         this.#until = held ? now + left * 1000 : 0;
         return held;

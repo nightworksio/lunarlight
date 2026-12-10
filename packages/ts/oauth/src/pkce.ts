@@ -1,6 +1,6 @@
 // The secrets a client keeps while a browser is away: the PKCE verifier and the state.
 
-import { type Random, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
@@ -20,11 +20,6 @@ export const MOST_VERIFIER_CHARS = 128;
  * something carried through the browser, which belongs in the client's own session.
  */
 export const MOST_STATE_CHARS = 512;
-
-/** The host's source of random bytes. */
-const HOST: Random = (bytes) => {
-    crypto.getRandomValues(bytes);
-};
 
 /** {@link DRAWN_BYTES} drawn from `random`, or `unrandom` where it has none to give. */
 function drawn(random: Random): Uint8Array {
@@ -60,7 +55,7 @@ export class Verifier {
     }
 
     /** A verifier of {@link DRAWN_BYTES} drawn from `random`, the host's source where none is given. */
-    static drawn(random: Random = HOST): Verifier {
+    static drawn(random: Random = HOST_RANDOM): Verifier {
         return Verifier.fromBytes(drawn(random));
     }
 
@@ -112,7 +107,7 @@ export class State {
     }
 
     /** A state of {@link DRAWN_BYTES} drawn from `random`, the host's source where none is given, in base64url. */
-    static drawn(random: Random = HOST): State {
+    static drawn(random: Random = HOST_RANDOM): State {
         return State.fromBytes(drawn(random));
     }
 
