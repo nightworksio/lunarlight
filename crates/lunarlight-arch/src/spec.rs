@@ -12,9 +12,9 @@
 //!   every crate the table places in it and no other, an adapter in the
 //!   `(+ …)` after its component, and a name such as `store-<backend>`
 //!   standing for every crate of its layer that starts so and is not named;
-//! - each `## ` heading of a layer's file starts with the layer's word and
-//!   names crates of that layer alone, every core crate of the layer in one
-//!   of them, and an adapter only beside the crate it adapts. A heading
+//! - each `## ` heading of a layer's files starts with the layer's word
+//!   and names crates of that layer alone, every core crate of the layer in
+//!   one of them across its files, and an adapter only beside the crate it adapts. A heading
 //!   that ends in `(Rust only)` names crates no other language has a
 //!   package of, and one whose crates have none says so; one that ends in
 //!   `(Rust + PHP + TS, ext + wasm)` or a part of it says which languages
@@ -61,9 +61,10 @@ pub struct Part<L> {
     /// What its line of the diagram starts with, such as `L0 base`. The
     /// first word starts each heading of its file.
     pub label: &'static str,
-    /// The file that has a section for each of its components, from the
-    /// root, where it has one.
-    pub file: Option<&'static str>,
+    /// The files that have a section for each of its components, from the
+    /// root: none, one, or more where its sections together run past the
+    /// cap on a file's lines, each holding some of them.
+    pub files: &'static [&'static str],
 }
 
 /// A language a component may have a twin in.
@@ -211,13 +212,18 @@ pub fn findings<L: PartialEq>(
         &section(&text, spec.bindings),
         spec.bindings,
     ));
-    for (part, file) in spec
-        .parts
-        .iter()
-        .enumerate()
-        .filter_map(|(at, part)| Some((at, part.file?)))
-    {
-        found.extend(headings(&known, part, file, &read(&root.join(file))?));
+    for (at, part) in spec.parts.iter().enumerate() {
+        let mut texts = Vec::new();
+        for file in part.files {
+            texts.push((*file, read(&root.join(file))?));
+        }
+        let sources: Vec<(&str, &str)> = texts
+            .iter()
+            .map(|(file, text)| (*file, text.as_str()))
+            .collect();
+        if !sources.is_empty() {
+            found.extend(headings(&known, at, &sources));
+        }
     }
     Ok(found)
 }
@@ -521,20 +527,20 @@ fn bindings(known: &Known, file: &str, lines: &[(usize, &str)], heading: &str) -
     found
 }
 
-/// Every way the headings of the file of `part` differ from the crates the
-/// table places on it, or say otherwise than the tree which languages and
-/// bindings have each.
-fn headings(known: &Known, part: usize, file: &str, text: &str) -> Vec<String> {
+/// Every way the headings of the files of `part`, each `sources` as its
+/// name and its text, differ from the crates the table places on it, or say
+/// otherwise than the tree which languages and bindings have each.
+fn headings(known: &Known, part: usize, sources: &[(&str, &str)]) -> Vec<String> {
     let label = known.labels.get(part).copied().unwrap_or_default();
     let word = label.split_whitespace().next().unwrap_or_default();
     let mut found = Vec::new();
-    let mut seen: Vec<(&str, usize)> = Vec::new();
-    for (number, line) in text
-        .lines()
-        .enumerate()
-        .map(|(at, line)| (at + 1, line))
-        .filter(|(_, line)| line.starts_with("## "))
-    {
+    let mut seen: Vec<(&str, &str, usize)> = Vec::new();
+    for (file, number, line) in sources.iter().flat_map(|(file, text)| {
+        text.lines()
+            .enumerate()
+            .map(move |(at, line)| (*file, at + 1, line))
+            .filter(|(_, _, line)| line.starts_with("## "))
+    }) {
         let Some(rest) = line
             .strip_prefix("## ")
             .and_then(|rest| rest.strip_prefix(word))
@@ -561,12 +567,19 @@ fn headings(known: &Known, part: usize, file: &str, text: &str) -> Vec<String> {
                     found.push(format!(
                         "{file}:{number}: the heading names `{name}`, which the table does not place in {label}"
                     ));
-                } else if let Some((_, first)) = seen.iter().find(|(before, _)| *before == name) {
+                } else if let Some((_, there, first)) =
+                    seen.iter().find(|(before, _, _)| *before == name)
+                {
+                    let place = if *there == file {
+                        format!("line {first}")
+                    } else {
+                        format!("{there}:{first}")
+                    };
                     found.push(format!(
-                        "{file}:{number}: the heading names `{name}`, which line {first} names"
+                        "{file}:{number}: the heading names `{name}`, which {place} names"
                     ));
                 } else {
-                    seen.push((name, number));
+                    seen.push((name, file, number));
                 }
                 placed
             })
@@ -606,9 +619,11 @@ fn headings(known: &Known, part: usize, file: &str, text: &str) -> Vec<String> {
         .iter()
         .filter(|placed| placed.part == part && placed.role == Role::Core)
     {
-        if !seen.iter().any(|(name, _)| *name == placed.name) {
+        if !seen.iter().any(|(name, _, _)| *name == placed.name) {
+            let files: Vec<&str> = sources.iter().map(|(file, _)| *file).collect();
             found.push(format!(
-                "{file}: no heading names `{}`, which the table places in {label}",
+                "{}: no heading names `{}`, which the table places in {label}",
+                files.join(" or "),
                 placed.name
             ));
         }

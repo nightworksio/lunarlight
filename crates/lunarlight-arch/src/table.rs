@@ -393,47 +393,47 @@ pub const SPEC: Spec<Layer> = Spec {
         Part {
             layer: Layer::Base,
             label: "L0 base",
-            file: Some(".docs/spec/l0.md"),
+            files: &[".docs/spec/l0.md"],
         },
         Part {
             layer: Layer::Values,
             label: "L1 values",
-            file: Some(".docs/spec/l1.md"),
+            files: &[".docs/spec/l1.md"],
         },
         Part {
             layer: Layer::Engines,
             label: "L2 engines",
-            file: Some(".docs/spec/l2.md"),
+            files: &[".docs/spec/l2.md"],
         },
         Part {
             layer: Layer::Edges,
             label: "L3 edges",
-            file: Some(".docs/spec/l3.md"),
+            files: &[".docs/spec/l3.md"],
         },
         Part {
             layer: Layer::Proof,
             label: "L4 proof",
-            file: Some(".docs/spec/l4.md"),
+            files: &[".docs/spec/l4.md"],
         },
         Part {
             layer: Layer::Umbrella,
             label: "umbrella",
-            file: None,
+            files: &[],
         },
         Part {
             layer: Layer::Bindings,
             label: "bindings",
-            file: None,
+            files: &[],
         },
         Part {
             layer: Layer::Harnesses,
             label: "harnesses",
-            file: None,
+            files: &[],
         },
         Part {
             layer: Layer::Tools,
             label: "tools",
-            file: None,
+            files: &[],
         },
     ],
     languages: &[

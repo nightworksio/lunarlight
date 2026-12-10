@@ -294,12 +294,12 @@ const HEADINGS: &str =
 fn headings_that_name_each_core_crate_once_and_say_truly_what_it_has_are_kept() {
     let crates = crates();
     assert_eq!(
-        headings(&known(&crates), 0, "l0", HEADINGS),
+        headings(&known(&crates), 0, &[("l0", HEADINGS)]),
         Vec::<String>::new()
     );
     let top = "## L1 `pre-c` (+ `pre-c-x`) (Rust only)\n";
     assert_eq!(
-        headings(&known(&crates), 1, "l1", top),
+        headings(&known(&crates), 1, &[("l1", top)]),
         Vec::<String>::new()
     );
 }
@@ -309,7 +309,7 @@ fn a_heading_is_refused_for_each_crate_it_names_wrongly_or_says_wrongly_of() {
     let crates = crates();
     let text = "## L0 `pre-a` (Rust only)\n## L1 `pre-b`\n## L0 `pre-c`, `pre-a`\n## L0 nothing (an aside)\n## L0x `pre-b`\n## L0 `pre-b` (Rust + PHP + TS)\n";
     assert_eq!(
-        headings(&known(&crates), 0, "l0", text),
+        headings(&known(&crates), 0, &[("l0", text)]),
         [
             "l0:1: the heading says (Rust only) of `pre-a`, which is (Rust + PHP + TS, ext + wasm)",
             "l0:2: the heading is not of L0 base",
@@ -322,7 +322,7 @@ fn a_heading_is_refused_for_each_crate_it_names_wrongly_or_says_wrongly_of() {
     );
     let text = "## L1 `pre-c-x`\n## L1 `pre-c-one` (Rust only)\n";
     assert_eq!(
-        headings(&known(&crates), 1, "l1", text),
+        headings(&known(&crates), 1, &[("l1", text)]),
         [
             "l1:1: the heading names `pre-c-x` without `pre-c`, which it adapts",
             "l1:1: the heading says nothing of `pre-c-x`, which is (Rust only)",
@@ -334,9 +334,24 @@ fn a_heading_is_refused_for_each_crate_it_names_wrongly_or_says_wrongly_of() {
     let mut crates = crates;
     crates.push(placed("pre-z", 0, Role::Core, &[], &[]));
     assert_eq!(
-        headings(&known(&crates), 0, "l0", mixed),
+        headings(&known(&crates), 0, &[("l0", mixed)]),
         Vec::<String>::new(),
         "a heading of crates that differ says nothing, and an aside is no annotation"
+    );
+}
+
+#[test]
+fn a_layer_s_headings_may_run_across_its_files() {
+    let crates = crates();
+    let first = "## L0 `pre-a` (Rust + PHP + TS, ext + wasm)\n";
+    let second = "## L0 `pre-b`\n## L0 `pre-a`\n";
+    assert_eq!(
+        headings(&known(&crates), 0, &[("l0", first), ("l0-more", second)]),
+        ["l0-more:2: the heading names `pre-a`, which l0:1 names"]
+    );
+    assert_eq!(
+        headings(&known(&crates), 0, &[("l0", first), ("l0-more", "")]),
+        ["l0 or l0-more: no heading names `pre-b`, which the table places in L0 base"]
     );
 }
 
@@ -423,12 +438,12 @@ const SPEC: Spec<u8> = Spec {
         Part {
             layer: 0,
             label: "L0 base",
-            file: Some("l0.md"),
+            files: &["l0.md"],
         },
         Part {
             layer: 2,
             label: "bindings",
-            file: None,
+            files: &[],
         },
     ],
     languages: LANGUAGES,
