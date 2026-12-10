@@ -108,10 +108,7 @@ final class Cutter
                 [$this->quoted, $this->opened] = [true, true];
                 $this->step(1);
             } elseif ($byte === "\r" || $byte === '"') {
-                $this->cell .= $byte;
-                $this->step(1);
-                $this->ending = $byte === "\r";
-                $this->held();
+                $this->asides(strspn($this->text, "\r\"", $this->at));
             } else {
                 $this->run(max(1, strcspn($this->text, $stops, $this->at)));
             }
@@ -136,8 +133,8 @@ final class Cutter
     }
 
     /**
-     * Reads inside quotes: a run up to the next quote, a doubled quote as the one it says, or the
-     * quote that closes the cell.
+     * Reads inside quotes: a run up to the next quote, or a run of quotes, each pair of which is a
+     * doubled quote, the one it says, and an odd one last the quote that closes the cell.
      *
      * @throws CsvError
      */
@@ -149,18 +146,49 @@ final class Cutter
 
             return;
         }
-        if (($this->text[$this->at + 1] ?? '') === '"') {
-            // The second quote is taken with the first, and counts toward no row, as the Rust
-            // reader counts it.
-            $this->cell .= '"';
-            $this->length += 1;
-            $this->at += 2;
-            $this->held();
-
-            return;
+        $quotes = strspn($this->text, '"', $this->at);
+        // The second quote of a pair is taken with the first, and counts toward no row, as the Rust
+        // reader counts it.
+        $pairs = $quotes >> 1;
+        if ($pairs > 0) {
+            $this->take(str_repeat('"', $pairs), 2 * $pairs);
         }
-        $this->quoted = false;
-        $this->step(1);
+        if ($quotes % 2 === 1) {
+            $this->quoted = false;
+            $this->step(1);
+        }
+    }
+
+    /**
+     * Takes a run of `bytes` of `\r` and `"` outside quotes, none of which opens a cell, into it.
+     *
+     * Each is a character of the cell, but a `\r` is held aside until the next character comes,
+     * and is then counted with it, so the bounds are held a byte at a time where the run passes
+     * one. Where the whole run keeps within them, its last `\r` held aside, none of its bytes
+     * passes one, and the run is taken at once: only its last byte can be the row's line end.
+     *
+     * @throws CsvError
+     */
+    private function asides(int $bytes): void
+    {
+        // How much is taken at once changes how long the run takes, and not what it reads as: a
+        // byte at a time answers as the Rust reader does wherever a bound is passed, and the run at
+        // once where none is.
+        // @infection-ignore-all equivalent: the choice is seen in time alone
+        $aside = $this->text[$this->at + $bytes - 1] === "\r" ? 1 : 0;
+        $row = $this->length + $bytes - $aside <= $this->limits->mostRowBytes();
+        $cell = \strlen($this->cell) + $bytes - $aside <= $this->limits->mostCellBytes();
+        // @infection-ignore-all equivalent: the choice is seen in time alone
+        $within = $row && $cell;
+        $each = $within ? $bytes : 1;
+        // A byte at a time, the run is left at the byte that passes a bound, which is thrown at.
+        for ($left = $bytes; $left > 0; $left -= $each) {
+            $part = substr($this->text, $this->at, $each);
+            $this->cell .= $part;
+            $this->step($each, 0);
+            $this->ending = $part[-1] === "\r";
+            $this->held();
+        }
     }
 
     /**
@@ -198,10 +226,22 @@ final class Cutter
      */
     private function run(int $bytes): void
     {
-        $piece = substr($this->text, $this->at, $bytes);
+        $this->take(substr($this->text, $this->at, $bytes), $bytes);
+    }
+
+    /**
+     * Takes `piece`, whole characters, into the cell for the next `bytes` of the text, and holds the
+     * row and the cell to their bounds as the Rust reader does a character at a time.
+     *
+     * @throws CsvError
+     */
+    private function take(#[SensitiveParameter] string $piece, int $bytes): void
+    {
         [$row, $cell] = [$this->length, \strlen($this->cell)];
         $this->cell .= $piece;
-        $this->step($bytes, substr_count($piece, "\n"));
+        $this->at += $bytes;
+        $this->length += \strlen($piece);
+        $this->line += substr_count($piece, "\n");
         $this->ending = false;
         // A run adds no row and no cell, so where it leaves both within their bounds, nothing is
         // passed.

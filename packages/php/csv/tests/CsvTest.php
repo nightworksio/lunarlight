@@ -16,10 +16,51 @@ use Lunarlight\Csv\Reason;
 use Lunarlight\Csv\Row;
 use Lunarlight\Csv\Writer;
 use Lunarlight\Tools\Dumps;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class CsvTest extends TestCase
 {
+    /**
+     * Rows that a run fills to the bounds of a thousand bytes: carriage returns outside quotes, the
+     * last of each the row's line end, and stray quotes, exactly; doubled quotes in quotes, each
+     * pair once.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function runs(): iterable
+    {
+        yield 'carriage returns' => [str_repeat("\r", 1001) . "\n", str_repeat("\r", 1000)];
+        yield 'stray quotes' => ['a' . str_repeat('"', 999) . "\n", 'a' . str_repeat('"', 999)];
+        yield 'doubled quotes' => ['"' . str_repeat('""', 999) . "\"\n", str_repeat('"', 999)];
+    }
+
+    /**
+     * A run of carriage returns or quotes is read as fast as text is, as a run and not a byte at a
+     * time: the time it takes is held to that of text of as many bytes, the same machine timing
+     * both, and not to a clock.
+     */
+    #[DataProvider('runs')]
+    public function testARunIsReadAsFastAsText(string $row, string $cell): void
+    {
+        $limits = new Limits()->bytes(PHP_INT_MAX)->rows(PHP_INT_MAX)->rowBytes(1000)->cellBytes(1000);
+        $read = new Reading($limits);
+        $timed = static function (string $text) use ($read): float {
+            $best = PHP_FLOAT_MAX;
+            for ($try = 0; $try < 3; ++$try) {
+                $start = hrtime(true);
+                $read->text($text);
+                $best = min($best, hrtime(true) - $start);
+            }
+
+            return $best;
+        };
+        $rows = 1000;
+        self::assertSame([$cell], $read->text($row)->rows()[0]->cells());
+        $text = $timed(str_repeat(str_repeat('a', 1000) . "\n", $rows));
+        self::assertLessThan(20 * $text, $timed(str_repeat($row, $rows)));
+    }
+
     public function testEachLimitIsSetByItsNameAndAnsweredByMost(): void
     {
         $limits = new Limits()->bytes(1)->rows(2)->rowBytes(3)->cellBytes(4);
