@@ -27,7 +27,7 @@ pub enum Layer {
     /// and TypeScript, and `glob` in PHP.
     Base,
     /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
-    /// `sse`, `version`, `schedule`, `codegen`, and the adapter of
+    /// `sse`, `version`, `schedule`, `codegen`, `csv`, and the adapter of
     /// `crypto`. `http`, `problem`, `locale`, `json`, `yaml`, `sse`,
     /// `schedule`, `codegen` and `crypto` also exist in PHP and
     /// TypeScript, and so does the adapter, which signs and checks Ed25519,

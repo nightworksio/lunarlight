@@ -1560,6 +1560,7 @@ dependencies = [
  "lunarlight-config",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-csv",
  "lunarlight-doctor",
  "lunarlight-egress",
  "lunarlight-egress-fetch",
@@ -1827,6 +1828,17 @@ dependencies = [
  "sha2",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-csv"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

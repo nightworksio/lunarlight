@@ -52,6 +52,7 @@ base = [
 values = [
   "codegen",
   "crypto",
+  "csv",
   "http",
   "json",
   "locale",
@@ -114,6 +115,7 @@ codegen = ["dep:lunarlight-codegen"]
 codeowners = ["dep:lunarlight-codeowners"]
 config = ["dep:lunarlight-config"]
 crypto = ["dep:lunarlight-crypto"]
+csv = ["dep:lunarlight-csv"]
 crypto-rustcrypto = [
   "dep:lunarlight-crypto-rustcrypto",
   "lunarlight-crypto-rustcrypto/ecdh",
@@ -181,6 +183,7 @@ problem = [
   "lunarlight-codeowners?/problem",
   "lunarlight-config?/problem",
   "lunarlight-crypto?/problem",
+  "lunarlight-csv?/problem",
   "lunarlight-doctor?/problem",
   "lunarlight-egress?/problem",
   "lunarlight-egress-reqwest?/problem",
@@ -256,6 +259,7 @@ lunarlight-codegen = { workspace = true, optional = true }
 lunarlight-codeowners = { workspace = true, optional = true }
 lunarlight-config = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
+lunarlight-csv = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }

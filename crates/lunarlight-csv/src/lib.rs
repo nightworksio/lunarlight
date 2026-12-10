@@ -1,0 +1,104 @@
+//! Layer 1, values: CSV read from the bytes a person or a tool exports, and
+//! written so that a spreadsheet opens it as text.
+//!
+//! A CSV file comes from a spreadsheet, a bank or a script, and each writes
+//! its own dialect: a comma, a semicolon where the comma is the decimal
+//! sign, a tab from "Unicode text", a byte order mark, UTF-16, or
+//! Windows-1252 from an old export. A file written for a person is opened
+//! in a spreadsheet, which runs a cell that starts like a formula. Both
+//! sides are answered here once.
+//!
+//! - [`Reading`] reads bytes, or text already read, into a [`Table`] of
+//!   [`Row`]s, each with the line it starts on, within [`Limits`] that
+//!   bound the file, its rows, a row and a cell. It finds the delimiter
+//!   unless the caller names one.
+//! - [`Writer`] writes a row, each cell guarded and quoted as it must be,
+//!   ended with `\r\n` as RFC 4180 and every spreadsheet read it.
+//!   [`MARK`] is the byte order mark that makes Excel read UTF-8.
+//! - [`guarded`] and [`unguarded`] put the guard on a cell a spreadsheet
+//!   would run as a formula, and take it off again.
+//!
+//! # Reading
+//!
+//! The bytes are read through `lunarlight-lines`: UTF-8, its byte order
+//! mark left out; UTF-16 in the byte order its mark says, as Excel saves
+//! "Unicode text"; and, where the caller asks, bytes that are not UTF-8 as
+//! Windows-1252, for the exports of software that never moved on. The
+//! bound on the file counts its bytes before they are decoded.
+//!
+//! A cell may be wrapped in double quotes, and then holds the delimiter, a
+//! line break or a doubled quote as text. A quote opens a cell only at its
+//! very start: one further in is an inch mark or a typing error, and is
+//! kept as written. A row ends at `\n`, with the `\r` before it; a lone
+//! `\r` is a character of its cell. The last row needs no line end, and a
+//! line end after it adds no row.
+//!
+//! The delimiter, unless the caller names one, is the one of `,`, `;`, tab
+//! and `|` under which the first row has the most cells, cut as every row
+//! is; of two with as many, the first in that order, and `,` where none
+//! cuts the first row at all.
+//!
+//! Each limit is held as the file is read, so a file of one endless row is
+//! refused before anything is built from it. A refusal says which limit, and
+//! the line of the row it was met in.
+//!
+//! # Writing, and the formula guard
+//!
+//! A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@`, or with
+//! their full-width forms, which some locales read as the same, and a cell
+//! that starts with a tab or a carriage return, which some read as the
+//! start of another cell. It skips spaces, tabs and line ends before it
+//! looks, so a sign after them counts too. Such a cell is written with a
+//! `'` before it, as OWASP advises, and the spreadsheet shows it as text.
+//!
+//! The guard is one a reader can take off again: a cell that starts with
+//! `'`s before a formula is guarded too, so [`unguarded`] takes one `'` off
+//! exactly the cells [`guarded`] put one on, and every cell reads back as
+//! it was written. A cell is quoted where it holds a quote, a line end, or
+//! any delimiter a reader may cut at, so that it reads back whole whichever
+//! one the reader finds.
+//!
+//! # Credentials
+//!
+//! A cell may hold anything its author wrote, a credential included. The
+//! `Debug` of a [`Table`] and of a [`Row`] says how many rows and cells
+//! there are and never what they hold, and an [`Error`] holds numbers.
+//!
+//! With the `problem` feature, which is off by default, an [`Error`]
+//! explains itself as a `lunarlight_problem::Problem`.
+//!
+//! ```
+//! use lunarlight_csv::{Reading, Writer, unguarded};
+//!
+//! let written = Writer::new().row(["name", "=1+1", "a;b"]);
+//! assert_eq!(written, "name,'=1+1,\"a;b\"\r\n");
+//!
+//! let table = Reading::new().read(b"\xEF\xBB\xBFname;amount\r\nCaf\xC3\xA9;-5\r\n").unwrap();
+//! assert_eq!(table.delimiter(), ';');
+//! assert_eq!(table.rows()[1].cells(), ["Café", "-5"]);
+//! assert_eq!(unguarded("'=1+1"), "=1+1");
+//! ```
+
+#![forbid(unsafe_code)]
+// A reader of a stranger's file counts its bytes, rows and cells, and an
+// overflow there panics in a debug build and wraps in a release one. Every
+// count is of a text held in memory, so none reaches `usize::MAX`: each sum
+// saturates, which says so and cannot panic.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod error;
+mod guard;
+mod limits;
+#[cfg(feature = "problem")]
+mod problem;
+mod read;
+#[cfg(test)]
+mod tables;
+mod write;
+
+pub use error::{Error, Kind};
+pub use guard::{SIGNS, guarded, unguarded};
+pub use limits::Limits;
+pub use lunarlight_lines::Encoding;
+pub use read::{DELIMITERS, Reading, Row, Table};
+pub use write::{Delimiter, MARK, Writer};

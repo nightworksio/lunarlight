@@ -42,6 +42,7 @@ lunarlight-codeowners = { path = "crates/lunarlight-codeowners" }
 lunarlight-config = { path = "crates/lunarlight-config" }
 lunarlight-crypto = { path = "crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "crates/lunarlight-crypto-rustcrypto", default-features = false }
+lunarlight-csv = { path = "crates/lunarlight-csv" }
 lunarlight-doctor = { path = "crates/lunarlight-doctor" }
 lunarlight-egress = { path = "crates/lunarlight-egress" }
 lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch" }

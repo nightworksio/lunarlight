@@ -1,0 +1,49 @@
+{
+  "DELIMITERS": [
+    ",",
+    ";",
+    "\t",
+    "|"
+  ],
+  "KINDS": [
+    [
+      "too_large",
+      "the file is larger than is read"
+    ],
+    [
+      "not_text",
+      "a byte is not text in an encoding that is read"
+    ],
+    [
+      "unclosed",
+      "a quoted cell has no closing quote"
+    ],
+    [
+      "too_many_rows",
+      "the file has more rows than are read"
+    ],
+    [
+      "row_too_long",
+      "a row is longer than is read"
+    ],
+    [
+      "cell_too_long",
+      "a cell is longer than is read"
+    ]
+  ],
+  "MARK": "﻿",
+  "MOST_BYTES": 16777216,
+  "MOST_CELL_BYTES": 16384,
+  "MOST_ROWS": 100000,
+  "MOST_ROW_BYTES": 65536,
+  "SIGNS": [
+    "=",
+    "+",
+    "-",
+    "@",
+    "＝",
+    "＋",
+    "－",
+    "＠"
+  ]
+}
