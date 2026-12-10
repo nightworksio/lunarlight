@@ -1,6 +1,6 @@
 //! Layer 1, values: versions as four systems write them, read and ordered,
-//! with an answer for two that cannot be told apart, and the size of the
-//! step between two.
+//! with an answer for two that cannot be told apart, the size of the step
+//! between two, and the bump a dependency bot's title proposes.
 //!
 //! Which of two versions is the later is a question asked of a package
 //! registry, a container registry and a program's own build, and each writes
@@ -41,6 +41,16 @@
 //! puts the work that does not. It is read as written; whether `0.1` to
 //! `0.2` breaks things, as a project before 1.0 may treat it, is the
 //! caller's to decide.
+//!
+//! # A bot's title
+//!
+//! [`Bump::read`] reads what a dependency bot's pull request proposes from
+//! its title: the package, the version it goes from where the title says,
+//! and the one it goes to, from Dependabot's `Bump serde from 1.0.1 to
+//! 1.0.2`, Renovate's `Update dependency left-pad to v2.0.1` and the forms
+//! of the bots beside them. A title that is no bot's is `None`, never an
+//! error, and [`Bump::step`] reads the two versions in a scheme the caller
+//! names, for the size of the step.
 //!
 //! # Bounds
 //!
@@ -85,6 +95,7 @@ mod problem;
 mod semver;
 mod standing;
 mod tag;
+mod title;
 mod version;
 
 pub use composer::Composer;
@@ -93,4 +104,8 @@ pub use pep440::Pep440;
 pub use semver::SemVer;
 pub use standing::{Standing, Step};
 pub use tag::Tag;
+pub use title::{Bump, MOST_TITLE_BYTES};
 pub use version::{Limits, Scheme, Version};
+
+#[cfg(test)]
+mod tables;

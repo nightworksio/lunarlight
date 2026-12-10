@@ -24,6 +24,13 @@
 //! - `mixed/…`: `input` is `{ "a", "b" }`, each `{ "scheme", "text" }`, and
 //!   `expect` is `{ "ok": { "standing", "step" } }`, of `a` against `b`.
 //!
+//! - `bump/…`: `input` is `{ "title" }`, a pull request's title. `expect`
+//!   is `{ "ok": { "package", "from", "to" } }`, what a dependency bot's
+//!   title proposes, `from` `null` where the title says none, or
+//!   `{ "ok": null }` for a title that is no bot's or is longer than 1024
+//!   bytes. A version is as the title writes it, but for a `v` before a
+//!   digit, which is left off.
+//!
 //! An error is its kind: `empty`, `too_long`, `syntax`, `leading_zero` or
 //! `too_large`.
 //!
@@ -52,7 +59,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_version::{Error, Limits, Scheme, Version};
+    use lunarlight_version::{Bump, Error, Limits, Scheme, Version};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -182,8 +189,24 @@ mod runner {
         }
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Title {
+        title: String,
+    }
+
+    fn bumped(input: Json) -> Json {
+        let Title { title } = serde_json::from_value(input).unwrap();
+        json!({ "ok": Bump::read(&title).map(|bump| json!({
+            "package": bump.package,
+            "from": bump.from,
+            "to": bump.to,
+        })) })
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
+            Some("bump") => bumped(input),
             Some("read") => read(input),
             Some("compare") => compare(input, case),
             Some("mixed") => mixed(input),
