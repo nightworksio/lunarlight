@@ -34,8 +34,11 @@
 //!   answering the handshake is refused, with its status.
 //! - **The policy's proxy.** A policy that names one reaches every host
 //!   through it, as a tunnel HTTP's `CONNECT` asks for, to the checked
-//!   address where there is one. A proxy reaches what it is asked to, so
-//!   such a policy has to allow internal addresses.
+//!   address where there is one. Where the policy checks names, there
+//!   always is: the proxy is asked for an address and looks no name up, so
+//!   it reaches what the policy checked and nothing else, and such a
+//!   policy may keep connections out of internal addresses. Where it
+//!   allows them, a dial held to no address asks the proxy for its name.
 //! - **One wait.** The dial, the proxy, TLS and a WebSocket's handshake
 //!   are within the policy's `connect`, together. A read waits as long as
 //!   its caller does: every read is cancel-safe, and a protocol races it

@@ -27,7 +27,9 @@ fn a_policy_that_cannot_be_kept_builds_no_client() {
         proxy: Proxy::At(SecretText::plain("http://proxy.example:3128")),
         ..Policy::STANDARD
     };
-    assert_eq!(client(proxied.clone()).err(), Some(BuildError::Proxied));
+    // Its tunnel goes to the address the policy checked, so a proxy keeps
+    // connections out of internal addresses as well as no proxy does.
+    assert!(client(proxied.clone()).is_ok());
     assert!(client(proxied.internal_allowed()).is_ok());
     let unreadable = Policy {
         proxy: Proxy::At(SecretText::plain("https://proxy.example")),
@@ -153,6 +155,40 @@ fn through(port: u16) -> Policy {
         proxy: Proxy::At(SecretText::plain(url)),
         ..internal()
     }
+}
+
+#[tokio::test]
+async fn a_proxy_under_a_policy_that_checks_names_is_asked_for_the_checked_address_alone() {
+    let (port, asked) = proxy("200 Connection established").await;
+    let only = Policy {
+        outward: Outward::Only,
+        ..through(port)
+    };
+    let native = Native::new(&only).unwrap();
+    let refused = native
+        .dial(Dial::plain(HOST, 587).unwrap())
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert!(
+        refused.to_string().contains("were not checked"),
+        "{refused}"
+    );
+    let mut dial = Dial::plain(HOST, 587).unwrap();
+    dial.addresses = Some(vec![IpAddr::V4(Ipv4Addr::new(192, 0, 2, 7))]);
+    let mut stream = native.dial(dial).await.unwrap();
+    let mut greeting = [0; 15];
+    let mut read = 0;
+    while read < greeting.len() {
+        read += stream.read(&mut greeting[read..]).await.unwrap();
+    }
+    assert_eq!(&greeting, b"220 tunnelled\r\n");
+    let asked = asked.await.unwrap();
+    assert!(
+        asked.starts_with("CONNECT 192.0.2.7:587 HTTP/1.1\r\n"),
+        "no name is sent to the proxy: {asked}"
+    );
 }
 
 #[tokio::test]

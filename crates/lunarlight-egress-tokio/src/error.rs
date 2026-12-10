@@ -12,10 +12,6 @@ pub enum BuildError {
     /// The policy leaves names unchecked, which is for a host that cannot
     /// check them. This one can.
     Unchecked,
-    /// The policy names a proxy and keeps connections out of internal
-    /// addresses. A proxy connects where it is asked to, so nothing here
-    /// could keep that.
-    Proxied,
     /// The certificate authorities the policy adds cannot be read.
     Roots {
         /// Where they were read from.
@@ -47,7 +43,6 @@ impl BuildError {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Unchecked => "unchecked",
-            Self::Proxied => "proxied",
             Self::Roots { .. } => "roots",
             Self::Identity { .. } => "identity",
             Self::Proxy { .. } => "proxy",
@@ -59,14 +54,14 @@ impl BuildError {
 impl fmt::Display for BuildError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unchecked => f.write_str(
-                "names can be checked here, so a policy may not leave them unchecked",
-            ),
-            Self::Proxied => f.write_str(
-                "a proxy connects where it is asked to, so a policy that names one has to allow internal addresses",
-            ),
+            Self::Unchecked => {
+                f.write_str("names can be checked here, so a policy may not leave them unchecked")
+            }
             Self::Roots { origin, reason } => {
-                write!(f, "the certificate authorities in {origin} could not be read: {reason}")
+                write!(
+                    f,
+                    "the certificate authorities in {origin} could not be read: {reason}"
+                )
             }
             Self::Identity { reason } => {
                 write!(f, "the client's certificate could not be read: {reason}")
@@ -103,11 +98,6 @@ mod tests {
                 BuildError::Unchecked,
                 "unchecked",
                 "names can be checked here, so a policy may not leave them unchecked",
-            ),
-            (
-                BuildError::Proxied,
-                "proxied",
-                "a proxy connects where it is asked to, so a policy that names one has to allow internal addresses",
             ),
             (
                 BuildError::Roots {

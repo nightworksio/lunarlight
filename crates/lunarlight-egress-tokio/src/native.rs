@@ -39,10 +39,17 @@ impl Native {
     /// Connections as `policy` says, its proxy taken from the environment
     /// where it says so.
     ///
+    /// A proxy is taken whatever the policy says of internal addresses.
+    /// Where it checks names, every dial is held to the addresses it was
+    /// checked for, and the tunnel is asked for one of those addresses,
+    /// never a name: the proxy looks nothing up, so it reaches what the
+    /// policy checked and nothing else, as a connection made without it
+    /// does. A dial held to no address is refused there before the proxy
+    /// is asked anything.
+    ///
     /// # Errors
     ///
-    /// When the policy leaves names unchecked, when it names a proxy and
-    /// keeps connections out of internal addresses, or when its roots, its
+    /// When the policy leaves names unchecked, or when its roots, its
     /// identity or its proxy cannot be read.
     pub fn new(policy: &Policy) -> Result<Self, BuildError> {
         Self::made(policy, |name| {
@@ -59,9 +66,6 @@ impl Native {
             return Err(BuildError::Unchecked);
         }
         let via = via(policy.through(), environment)?;
-        if via.is_some() && policy.outward == Outward::Only {
-            return Err(BuildError::Proxied);
-        }
         let tls = lunarlight_native::client(&Accepting::of(policy))?;
         Ok(Self {
             connect: policy.connect,

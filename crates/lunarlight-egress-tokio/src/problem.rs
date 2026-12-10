@@ -14,10 +14,6 @@ impl Explain for BuildError {
                 "The policy leaves names unchecked, and they can be checked here.",
                 "Use the standard policy, or allow internal addresses if this is for your own services.",
             ),
-            Self::Proxied => (
-                "The proxy cannot be used while connections are kept out of internal addresses.",
-                "Take the proxy out, or allow internal addresses and have the proxy refuse them.",
-            ),
             Self::Roots { .. } => (
                 "The certificate authorities could not be read.",
                 "Check that the file holds certificates in PEM.",
@@ -53,7 +49,6 @@ mod tests {
         let reason = || "it is empty".to_owned();
         for error in [
             BuildError::Unchecked,
-            BuildError::Proxied,
             BuildError::Roots {
                 origin: "ca.pem".to_owned(),
                 reason: reason(),
