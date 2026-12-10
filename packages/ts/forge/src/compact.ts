@@ -39,8 +39,7 @@ export function compact(node: Node): string {
 function object(node: Node): string {
     const found = new Map<string, Node>();
     for (const member of node.children) {
-        // The reader gives every member of an object its key.
-        found.set(String(member.key?.name), member);
+        found.set(member.name(), member);
     }
     const written = [...found]
         .sort(([one], [other]) => byBytes(one, other))
