@@ -111,7 +111,7 @@ export function pointed(document: Document, pointer: Pointer): Node | undefined 
     for (const token of pointer.tokens()) {
         node =
             node?.kind === 'object'
-                ? node.children.findLast((member) => member.key?.name === token)
+                ? node.children.findLast((member) => member.name() === token)
                 : node?.kind === 'array' && /^(?:0|[1-9]\d*)$/.test(token)
                   ? node.children[Number(token)]
                   : undefined;

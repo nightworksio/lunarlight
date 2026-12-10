@@ -227,5 +227,11 @@ describe('nothing a document holds', () => {
             'hunter3',
             '4545',
         ]);
+        // A member is named by what its key says, and the root or an item by nothing.
+        expect([keyed?.name(), root.name(), keyed?.children[0]?.name()]).toEqual([
+            'hunter3',
+            '',
+            '',
+        ]);
     });
 });

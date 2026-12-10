@@ -103,6 +103,11 @@ export interface Node {
     readonly children: readonly Node[];
     /** Whether a later member of its object has the same key, and hides it. */
     readonly shadowed: boolean;
+    /**
+     * What its key says, where it is the value of a member of an object, and nothing for an item
+     * of an array or the document's own value: the name a member is looked up by.
+     */
+    name(): string;
 }
 
 /**
@@ -119,7 +124,7 @@ export class ReadNode implements Node {
     readonly shadowed: boolean;
 
     /** @internal */
-    constructor(node: Node) {
+    constructor(node: Omit<Node, 'name'>) {
         this.kind = node.kind;
         this.span = node.span;
         this.path = node.path;
@@ -127,6 +132,10 @@ export class ReadNode implements Node {
         this.said = node.said;
         this.children = node.children;
         this.shadowed = node.shadowed;
+    }
+
+    name(): string {
+        return this.key?.name ?? '';
     }
 
     /** Its kind and its span. */
@@ -193,9 +202,8 @@ export function valueOf(node: Node): Json {
         case 'array':
             return node.children.map(valueOf);
         case 'object':
-            // The reader gives every member of an object its key.
             return new JsonObject(
-                new Map(node.children.map((member) => [String(member.key?.name), valueOf(member)])),
+                new Map(node.children.map((member) => [member.name(), valueOf(member)])),
             );
         case 'number':
             return new JsonNumber(node.said as string);
