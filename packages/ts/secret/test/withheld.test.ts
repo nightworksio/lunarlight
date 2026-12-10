@@ -151,6 +151,12 @@ test('an excerpt is withheld before it is cut, and the cut again', () => {
     expect(excerpt('\u{1F600}\u{1F600}', 1)).toBe('\u{1F600}');
     expect(excerpt('abc', Number.MAX_SAFE_INTEGER)).toBe('abc');
     expect(excerpt('token: a b', 8)).toBe('token: [REDACTED]');
+    // Half a character is read as its UTF-8 reads it, and a count is a whole number, not negative.
+    expect(excerpt('a\ud800b', 2)).toBe('a\ufffd');
+    expect(excerpt('\udc00', 1)).toBe('\ufffd');
+    for (const wrong of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => excerpt('abc', wrong), String(wrong)).toThrow(RangeError);
+    }
     expect(Withholder.of('(set, not shown)')?.excerpt(said, 100)).toBe(
         'refused https://(set, not shown)@host.example',
     );
