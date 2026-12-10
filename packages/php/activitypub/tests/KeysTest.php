@@ -267,7 +267,8 @@ final class KeysTest extends TestCase
 
     public function testAnMlDsaKeyIsReadAndNoDeliveryIsCheckedWithIt(): void
     {
-        $key = PublicKey::fromPem((string) file_get_contents(__DIR__ . '/../../../../crates/lunarlight-crypto/fixtures/ml-dsa-44-spki.pem'));
+        $pem = __DIR__ . '/../../../../crates/lunarlight-crypto/fixtures/ml-dsa-44-spki.pem';
+        $key = PublicKey::fromPem((string) file_get_contents($pem));
         self::assertSame('ml_dsa_44', $key->kind());
         try {
             $key->verifies('m', str_repeat("\0", 2420));
