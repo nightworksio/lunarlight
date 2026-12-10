@@ -507,10 +507,11 @@ lunarlight/
 - Work reaches `main` green. A batch is pushed to `next`, where the gate
   runs: `ci`, `php`, `security`, and `kit` where the push changes its
   paths. `promote` moves `main` to the newest commit on `next` that holds
-  it and that each of them passed, a fast-forward pushed with
-  `PROMOTE_TOKEN` and never forced; a `next` behind `main` or apart from
+  it and that each of them passed, a fast-forward pushed with the deploy
+  key whose private half is `PROMOTE_KEY`, the one actor `main`'s ruleset
+  lets update it, and never forced; a `next` behind `main` or apart from
   it moves nothing, and the `ci-red` issue says so until a person sets it
-  right. A push to `main` runs only what reads `main` itself (CodeQL,
+  right. Dependabot's updates are made against `next` too. A push to `main` runs only what reads `main` itself (CodeQL,
   SonarCloud, the Scorecard and the fuzz targets a change reaches), and
   the nightly runs are on `main`.
 - Line coverage: 100% of lines, over every crate, the architecture tooling
