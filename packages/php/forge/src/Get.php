@@ -12,6 +12,7 @@ use Lunarlight\Http\Flows;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Step;
+use SensitiveParameter;
 
 /**
  * The flow that reads one item: it, or null where the forge has none, or shows none to the token.
@@ -37,7 +38,7 @@ final readonly class Get implements Flow
     }
 
     /** @throws ForgeError where the forge refuses, or answers what is too long or not the item */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         if ($response->status === 404) {
             return new Done(null);

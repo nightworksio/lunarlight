@@ -94,7 +94,7 @@ final class Requiring implements Flow
      * @throws ForgeError where the forge refuses, or answers what is too long or not a branch, a
      *                    project or a listing of rules
      */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         $forge = $this->repository->forge();
         $stage = $this->stage;

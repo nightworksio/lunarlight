@@ -27,7 +27,7 @@ final class Answer
      * @throws ForgeError the refusal it is, or {@see Kind::TooLong} where the body was longer than
      *                    the request reads
      */
-    public static function checked(Forge $forge, Response $response): string
+    public static function checked(Forge $forge, #[SensitiveParameter] Response $response): string
     {
         if (!$response->succeeded()) {
             throw self::refused($forge, $response);
@@ -49,7 +49,7 @@ final class Answer
      * @throws ForgeError {@see Kind::Conflict} and {@see Kind::Missing} as above, and as
      *                    {@see Answer::checked()} throws otherwise
      */
-    public static function written(Forge $forge, Response $response): string
+    public static function written(Forge $forge, #[SensitiveParameter] Response $response): string
     {
         $status = $response->status;
         $kind = match (true) {
@@ -70,7 +70,7 @@ final class Answer
      * it resets where the forge said, by its `Retry-After` or else its reset; a token missing or
      * refused; one without the permission; or any other status. Each keeps what the forge said.
      */
-    private static function refused(Forge $forge, Response $response): ForgeError
+    private static function refused(Forge $forge, #[SensitiveParameter] Response $response): ForgeError
     {
         $said = self::said($response);
         if (self::limited($forge, $response, $said)) {
@@ -92,8 +92,13 @@ final class Answer
      * their primary and secondary limits. A `403` that says none of these is a token without the
      * permission.
      */
-    private static function limited(Forge $forge, Response $response, #[SensitiveParameter] ?string $said): bool
-    {
+    private static function limited(
+        Forge $forge,
+        #[SensitiveParameter]
+        Response $response,
+        #[SensitiveParameter]
+        ?string $said,
+    ): bool {
         $told = $forge === Forge::GitHub && $response->status === 403 && $said !== null
             && str_contains(strtolower($said), 'rate limit');
 
@@ -106,7 +111,7 @@ final class Answer
      * fields and what is wrong with each, written as its JSON. At most {@see Answer::MOST_SAID}
      * characters of it are kept, withheld before they are cut.
      */
-    private static function said(Response $response): ?string
+    private static function said(#[SensitiveParameter] Response $response): ?string
     {
         if ($response->body === null) {
             return null;

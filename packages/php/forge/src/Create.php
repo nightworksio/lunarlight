@@ -12,6 +12,7 @@ use Lunarlight\Http\Flows;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Step;
+use SensitiveParameter;
 
 /**
  * The flow that opens an item, a comment or a release, and reads what the forge made of it.
@@ -51,7 +52,7 @@ final readonly class Create implements Flow
      *                    with what the branch holds is refused as a {@see Kind::Conflict} or a
      *                    {@see Kind::Missing} by the forge's statuses.
      */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         $body = $this->compared
             ? Answer::written($this->forge, $response)

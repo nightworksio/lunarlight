@@ -61,7 +61,7 @@ final class ReadFile implements Flow
      *                    Forgejo answers none of the bytes of a file past its operator's
      *                    `[api] DEFAULT_MAX_BLOB_SIZE`, which is {@see Kind::TooLong}.
      */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         $forge = $this->repository->forge();
         if ($this->blob !== null) {

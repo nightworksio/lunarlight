@@ -102,7 +102,7 @@ final class Committing implements Flow
      *                    repository or the branch is not there; and as the forge refuses, or
      *                    answers what is not what it made
      */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         $forge = $this->repository->forge();
         $stage = $this->stage;
@@ -272,7 +272,7 @@ final class Committing implements Flow
      * Whether `response` shows the file of index `at` as the change expects it at the branch's
      * head: there at the revision it names, or not there where it names none.
      */
-    private function holds(int $at, Response $response): bool
+    private function holds(int $at, #[SensitiveParameter] Response $response): bool
     {
         $forge = $this->repository->forge();
         $expected = $this->change->files()[$at][3] ?? null;

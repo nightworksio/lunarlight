@@ -138,7 +138,7 @@ final class Listing implements Flow
      * @throws ForgeError where the forge refuses a page, answers one that is too long or not a
      *                    listing, or names a next page that cannot be read or is outside its API
      */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         $step = $this->step($response);
 
@@ -155,7 +155,7 @@ final class Listing implements Flow
      *
      * @internal
      */
-    public function step(Response $response): Request|Listed|null
+    public function step(#[SensitiveParameter] Response $response): Request|Listed|null
     {
         if ($this->pages === 1 && $response->status === 404) {
             return null;
@@ -204,7 +204,7 @@ final class Listing implements Flow
     }
 
     /** The page after the one `response` answered, which listed `listed` items in all. */
-    private function next(Response $response, int $listed): ?string
+    private function next(#[SensitiveParameter] Response $response, int $listed): ?string
     {
         try {
             $links = $response->links();

@@ -11,6 +11,7 @@ use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Send;
 use Lunarlight\Http\Step;
+use SensitiveParameter;
 
 /**
  * The flow that reads every check of a commit: on GitHub its check runs and then its statuses, each
@@ -50,7 +51,7 @@ final class Checking implements Flow
      *                    that is too long or not a listing, or names a next page that cannot be
      *                    read or is outside its API
      */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         $list = $this->onRuns && $this->runs !== null ? $this->runs : $this->statuses;
         $listed = $list->step($response);
