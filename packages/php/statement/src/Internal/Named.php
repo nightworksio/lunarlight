@@ -108,7 +108,7 @@ final readonly class Named
     /** Whether `header` is the header of an export of this profile. */
     public function recognises(Row $header): bool
     {
-        $columns = new NamedColumns(array_map(NamedColumns::normal(...), $header->cells));
+        $columns = new NamedColumns(array_map(NamedColumns::normal(...), $header->cells()));
 
         return $this->signature !== []
             && array_all($this->signature, static fn(string $name): bool => $columns->find($name) !== null);
@@ -128,18 +128,18 @@ final readonly class Named
         );
         // Taking the header off numbers the rows left from 0, as their count is read below.
         $header = array_shift($found) ?? throw Refused::notThisFormat();
-        $columns = new NamedColumns(array_map(NamedColumns::normal(...), $header->cells));
+        $columns = new NamedColumns(array_map(NamedColumns::normal(...), $header->cells()));
         if (!array_all($this->signature, static fn(string $name): bool => $columns->find($name) !== null)) {
             throw Refused::notThisFormat();
         }
         if ($columns->doubled()) {
             throw Refused::duplicateColumn();
         }
-        $layout = new NamedLayout($this, $header->cells, $columns);
+        $layout = new NamedLayout($this, $header->cells(), $columns);
         $filed = new Filed();
         foreach ($found as $count => $row) {
             $limits->admitEntries($count + 1);
-            if (\count($row->cells) !== \count($header->cells)) {
+            if (\count($row->cells()) !== \count($header->cells())) {
                 throw Refused::raggedRow($row->line);
             }
             [$own, $entry] = $layout->entry($row);

@@ -77,7 +77,7 @@ final readonly class Positional
     {
         $day = Day::patterned($this->datePattern, Text::trim($first->cell($this->booked)));
         $figure = Amount::exact($first->cell($this->amount), $this->decimal, $this->fallback);
-        $row = \in_array(\count($first->cells), $this->widths, true) && !$day instanceof Flaw
+        $row = \in_array(\count($first->cells()), $this->widths, true) && !$day instanceof Flaw
             && !$figure instanceof Flaw;
 
         return $this->headed($first) || $row;
@@ -99,14 +99,14 @@ final readonly class Positional
         );
         $headed = $found !== [] && $this->headed($found[0]);
         $body = $headed ? \array_slice($found, 1) : $found;
-        $wide = $body !== [] && \in_array(\count($body[0]->cells), $this->widths, true);
+        $wide = $body !== [] && \in_array(\count($body[0]->cells()), $this->widths, true);
         if (!$wide && (!$headed || $body !== [])) {
             throw Refused::notThisFormat();
         }
         $filed = new Filed();
         foreach ($body as $count => $row) {
             $limits->admitEntries($count + 1);
-            if (!\in_array(\count($row->cells), $this->widths, true)) {
+            if (!\in_array(\count($row->cells()), $this->widths, true)) {
                 throw Refused::raggedRow($row->line);
             }
             [$own, $entry] = $this->booked($row);
@@ -128,7 +128,7 @@ final readonly class Positional
 
     private function headed(Row $row): bool
     {
-        if ($this->header === [] || \count($row->cells) < \count($this->header)) {
+        if ($this->header === [] || \count($row->cells()) < \count($this->header)) {
             return false;
         }
         foreach ($this->header as $at => $name) {
@@ -167,7 +167,7 @@ final readonly class Positional
         }
         $made->remittance = Text::stated(implode(' / ', $described));
         $made->bankReference = $told($this->reference);
-        foreach ($row->cells as $at => $written) {
+        foreach ($row->cells() as $at => $written) {
             $made->note(\sprintf('column_%02d', $at), $written);
         }
 

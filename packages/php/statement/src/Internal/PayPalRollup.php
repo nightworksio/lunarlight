@@ -245,8 +245,8 @@ final class PayPalRollup
         $made->bankReference = $line->id;
         $made->counterparty = Entry::party($told($language->name), $told($language->account), null);
         foreach ($this->columns->headers as $at => $header) {
-            if (isset($line->row->cells[$at])) {
-                $made->note($header, $line->row->cells[$at]);
+            if (isset($line->row->cells()[$at])) {
+                $made->note($header, $line->row->cells()[$at]);
             }
         }
         $ids = Lists::filter(

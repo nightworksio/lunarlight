@@ -118,8 +118,8 @@ final readonly class NamedLayout
         $made->bankReference = $told($this->reference);
         $made->kind = $told($this->kind);
         foreach ($this->headers as $at => $header) {
-            if (isset($row->cells[$at])) {
-                $made->note(Text::trim($header), $row->cells[$at]);
+            if (isset($row->cells()[$at])) {
+                $made->note(Text::trim($header), $row->cells()[$at]);
             }
         }
 

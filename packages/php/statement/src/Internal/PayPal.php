@@ -39,7 +39,7 @@ final class PayPal
     /** Whether `header` is the header of a PayPal export in a language there is a profile of. */
     public static function speaks(Row $header): bool
     {
-        return PayPalLanguage::of(array_map(Text::trim(...), $header->cells)) !== null;
+        return PayPalLanguage::of(array_map(Text::trim(...), $header->cells())) !== null;
     }
 
     /**
@@ -57,7 +57,7 @@ final class PayPal
         // Taking the header off numbers the rows left from 0, as their count is read below.
         $header = array_shift($found) ?? throw Refused::notThisFormat();
         // PayPal pads some headers with a space, and not the same ones in every export.
-        $headers = array_map(Text::trim(...), $header->cells);
+        $headers = array_map(Text::trim(...), $header->cells());
         $spoken = PayPalLanguage::of($headers);
         if ($spoken === null) {
             $paypal = \in_array(PayPalLanguage::REFERENCE, $headers, true);
@@ -68,7 +68,7 @@ final class PayPal
         $held = 0;
         foreach ($found as $count => $row) {
             $limits->admitEntries($count + 1);
-            if (\count($row->cells) !== \count($header->cells)) {
+            if (\count($row->cells()) !== \count($header->cells())) {
                 throw Refused::raggedRow($row->line);
             }
             $event = $columns->told($row, $spoken->event);
