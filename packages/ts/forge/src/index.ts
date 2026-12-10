@@ -102,8 +102,8 @@ export {
     PushedCommit,
     type ReleaseAction,
     ReleaseEvent,
-    WorkflowRun,
 } from './event.ts';
+export { WorkflowRun } from './run.ts';
 export {
     AGENT,
     CODEBERG_API,

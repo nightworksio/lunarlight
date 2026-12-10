@@ -186,3 +186,13 @@ export function hookAt(written: string): Moment {
 export function hookAtAny(written: string | undefined): Moment | undefined {
     return written === undefined ? undefined : hookAt(written);
 }
+
+/** The full path of the repository GitHub, Forgejo and Gitea name as `repository`. */
+export function hubRepository(found: Members): string {
+    return text(members(needed(found, 'repository'), ['full_name']), 'full_name');
+}
+
+/** The full path of the project GitLab names as `project`. */
+export function labProject(found: Members): string {
+    return text(members(needed(found, 'project'), ['path_with_namespace']), 'path_with_namespace');
+}
