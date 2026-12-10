@@ -1,7 +1,7 @@
 // A provider's API at its base, and the request it writes for one message, as the Rust crate's
 // `vendors` module writes it.
 
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Base,
     type HttpRequest,
@@ -220,7 +220,7 @@ export class Api {
         } catch {
             throw new VendorError('bad_url', this.#settings.provider);
         }
-        return new Api({ ...this.#settings, base: unslashed(read.asStr()) });
+        return new Api({ ...this.#settings, base: trimmedEnd(read.asStr(), '/') });
     }
 
     /** The same, each request saying it is sent by `agent` in its `User-Agent`. */
@@ -316,18 +316,6 @@ export class Api {
 }
 
 inspectedAs(Api, 'Api', (one) => one.toJSON());
-
-/**
- * `text` without the `/`s at its end, read a character at a time from the end: a pattern anchored
- * at the end would read a long run of them again from each of its characters.
- */
-function unslashed(text: string): string {
-    let end = text.length;
-    while (text.charAt(end - 1) === '/') {
-        end -= 1;
-    }
-    return text.slice(0, end);
-}
 
 /** Whether every option `settings` holds and every extra is one its provider takes. */
 function unsupported(settings: Settings, extras: Extras): void {
