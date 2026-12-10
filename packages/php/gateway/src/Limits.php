@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Gateway;
 
 use InvalidArgumentException;
-use Lunarlight\Bytes\Bounds;
+use Lunarlight\Bytes\Limits as BytesLimits;
 
 /**
  * The most a session reads of one frame it receives: how many bytes, and how deep.
@@ -18,49 +18,21 @@ use Lunarlight\Bytes\Bounds;
  *
  * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
-final readonly class Limits
+final readonly class Limits extends BytesLimits
 {
+    /** 4 MiB, the most bytes of a frame read by default, in UTF-8. */
+    public const int BYTES = 4 * 1024 * 1024;
+
+    /** The most arrays and objects inside each other read by default. */
+    public const int DEPTH = 128;
+
     /**
-     * At most `bytes` bytes, in UTF-8, at most `depth` arrays and objects inside each other.
+     * At most `bytes` bytes, at most `depth` deep.
      *
      * @throws InvalidArgumentException where either is negative
      */
-    public function __construct(
-        private int $bytes = 4 * 1024 * 1024,
-        private int $depth = 128,
-    ) {
-        Bounds::counts($bytes, $depth);
-    }
-
-    /**
-     * The same limits, reading at most `bytes` bytes of a frame, in UTF-8.
-     *
-     * @throws InvalidArgumentException where it is negative
-     */
-    public function bytes(int $bytes): self
+    public function __construct(int $bytes = self::BYTES, int $depth = self::DEPTH)
     {
-        return new self($bytes, $this->depth);
-    }
-
-    /**
-     * The same limits, reading at most `depth` arrays and objects inside each other.
-     *
-     * @throws InvalidArgumentException where it is negative
-     */
-    public function depth(int $depth): self
-    {
-        return new self($this->bytes, $depth);
-    }
-
-    /** The most bytes of a frame read, in UTF-8. */
-    public function mostBytes(): int
-    {
-        return $this->bytes;
-    }
-
-    /** The most arrays and objects inside each other read. */
-    public function mostDepth(): int
-    {
-        return $this->depth;
+        parent::__construct($bytes, $depth);
     }
 }

@@ -76,6 +76,11 @@ final class TablesTest extends TestCase
             Tables::of('gateway')['LIMITS'] ?? null,
             ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth()],
         );
+        self::assertSame(
+            Tables::of('gateway')['LIMITS'] ?? null,
+            ['bytes' => Limits::BYTES, 'depth' => Limits::DEPTH],
+            'the default limits are named',
+        );
     }
 
     /** The constant `name` of the Rust crate's module of `platform`. */
