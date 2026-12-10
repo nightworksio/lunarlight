@@ -301,6 +301,28 @@ fn a_row_of_more_cells_than_are_read_is_refused_on_its_line() {
 }
 
 #[test]
+fn a_file_of_more_cells_than_are_read_is_refused_whole() {
+    let five = Reading::new()
+        .delimiter(Delimiter::Comma)
+        .limits(Limits::new().file_cells(5));
+    assert_eq!(
+        five.text("a,b\nc,d\ne").map(|table| table.rows().len()),
+        Ok(3)
+    );
+    let whole = Err(Error::whole(Kind::TooManyFileCells { most: 5 }));
+    assert_eq!(five.text("a,b\nc,d\ne,f"), whole);
+    assert_eq!(five.text("a,b\nc,d\n\n,"), whole);
+    // A row past its own cells is named first, on its line.
+    let both = Reading::new()
+        .delimiter(Delimiter::Comma)
+        .limits(Limits::new().cells(2).file_cells(2));
+    assert_eq!(
+        both.text("a,b,c"),
+        Err(Error::on(Kind::TooManyCells { most: 2 }, 1))
+    );
+}
+
+#[test]
 fn nothing_shows_a_cell() {
     let table = Reading::new().text("secret,word\n").unwrap();
     assert_eq!(

@@ -163,6 +163,7 @@ impl Reading {
             .rows(usize::MAX)
             .row_bytes(self.limits.most_row_bytes())
             .cells(usize::MAX)
+            .file_cells(usize::MAX)
             .cell_bytes(usize::MAX);
         let cells = |delimiter: Delimiter| {
             cut(text, delimiter.char(), first, true)
@@ -204,6 +205,9 @@ fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<R
     // `\n` would make the row's line end.
     let (mut quoted, mut opened, mut ending) = (false, false, false);
     let (mut line, mut length) = (1usize, 0usize);
+    // The cells of the rows read before this one, which the file is held to
+    // with this one's.
+    let mut done = 0usize;
     let mut characters = text.chars().peekable();
     while let Some(found) = characters.next() {
         // Both count what the text holds, which is less than `usize::MAX`.
@@ -230,7 +234,9 @@ fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<R
                 // The line end counts toward no row: the row it ends is held
                 // to its cells, and the next starts with none of its bytes.
                 length = 0;
-                held(&rows, &row, length, "", limits, false)?;
+                held(&rows, &row, length, "", limits, false, done)?;
+                // No more cells than the text's bytes, which a `usize` holds.
+                done = done.saturating_add(row.cells.len());
                 rows.push(std::mem::replace(&mut row, Row::starting(line)));
                 if first {
                     return Ok(rows);
@@ -240,16 +246,16 @@ fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<R
             cell.push(found);
             ending = found == '\r';
         }
-        held(&rows, &row, length, &cell, limits, ending)?;
+        held(&rows, &row, length, &cell, limits, ending, done)?;
     }
     if quoted {
         return Err(Error::on(Kind::Unclosed, row.line));
     }
     // A `\r` that ends the text is a character of its cell.
-    held(&rows, &row, length, &cell, limits, false)?;
+    held(&rows, &row, length, &cell, limits, false, done)?;
     if !cell.is_empty() || !row.cells.is_empty() || opened {
         row.cells.push(cell);
-        held(&rows, &row, length, "", limits, false)?;
+        held(&rows, &row, length, "", limits, false, done)?;
         rows.push(row);
     }
     if rows.len() > limits.most_rows() {
@@ -261,8 +267,10 @@ fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<R
 }
 
 /// Refuses what is read so far where it passes a limit: the rows, the
-/// bytes of the row, `length`, and of the cell, the cells of the row, in
-/// that order. A `\r` held aside, where `ending` says so, is not counted.
+/// bytes of the row, `length`, and of the cell, the cells of the row, and
+/// the cells of the file, `done` of the rows before it and the row's own,
+/// in that order. A `\r` held aside, where `ending` says so, is not
+/// counted.
 fn held(
     rows: &[Row],
     row: &Row,
@@ -270,6 +278,7 @@ fn held(
     cell: &str,
     limits: Limits,
     ending: bool,
+    done: usize,
 ) -> Result<(), Error> {
     let aside = usize::from(ending);
     if rows.len() > limits.most_rows() {
@@ -288,6 +297,10 @@ fn held(
     if row.cells.len() > limits.most_cells() {
         let most = limits.most_cells();
         return Err(Error::on(Kind::TooManyCells { most }, row.line));
+    }
+    if done.saturating_add(row.cells.len()) > limits.most_file_cells() {
+        let most = limits.most_file_cells();
+        return Err(Error::whole(Kind::TooManyFileCells { most }));
     }
     Ok(())
 }

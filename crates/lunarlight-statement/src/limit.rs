@@ -36,6 +36,11 @@ pub struct Limits {
     /// many times larger read than written; an export has a few dozen
     /// columns, and a spreadsheet holds 16,384.
     cells: usize,
+    /// The most cells a CSV may have, all its rows together: a file of
+    /// delimiters alone is a string for each byte, so the default, a
+    /// spreadsheet's rows, holds even such a file in a few tens of
+    /// megabytes.
+    file_cells: usize,
     /// The most entries a file may hold. A busy account books about 2,700 a
     /// year, so the default is seven years of one.
     entries: usize,
@@ -53,8 +58,8 @@ impl Default for Limits {
 
 impl Limits {
     /// The reader's own limits: 16 MiB, lines of 64 KiB, 100,000 lines,
-    /// fields of 16 KiB, rows of 16,384 cells, 20,000 entries and XML 64
-    /// deep.
+    /// fields of 16 KiB, rows of 16,384 cells and files of 1,048,576,
+    /// 20,000 entries and XML 64 deep.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -63,6 +68,7 @@ impl Limits {
             lines: 100_000,
             field: 16_384,
             cells: 16_384,
+            file_cells: 1_048_576,
             entries: 20_000,
             depth: 64,
         }
@@ -103,6 +109,13 @@ impl Limits {
     #[must_use]
     pub const fn cells(mut self, cells: usize) -> Self {
         self.cells = cells;
+        self
+    }
+
+    /// The same limits, reading a CSV of at most `file_cells` cells.
+    #[must_use]
+    pub const fn file_cells(mut self, file_cells: usize) -> Self {
+        self.file_cells = file_cells;
         self
     }
 
@@ -151,6 +164,12 @@ impl Limits {
         self.cells
     }
 
+    /// The most cells a CSV may have, all its rows together.
+    #[must_use]
+    pub const fn most_file_cells(self) -> usize {
+        self.file_cells
+    }
+
     /// The most entries a file may hold.
     #[must_use]
     pub const fn most_entries(self) -> usize {
@@ -164,8 +183,8 @@ impl Limits {
     }
 
     /// Lowers or raises the limit called `name` to `most`: `bytes`,
-    /// `line`, `lines`, `field`, `cells`, `entries` or `depth`, as the
-    /// fields are called.
+    /// `line`, `lines`, `field`, `cells`, `file_cells`, `entries` or
+    /// `depth`, as the fields are called.
     ///
     /// This is how a caller that is handed limits by name, such as a
     /// binding to another language, sets them, so that a name there is not
@@ -173,7 +192,7 @@ impl Limits {
     ///
     /// # Errors
     ///
-    /// [`NoSuchLimit`] when `name` is none of the seven, and the limits
+    /// [`NoSuchLimit`] when `name` is none of the eight, and the limits
     /// are then as they were.
     pub fn set(&mut self, name: &str, most: usize) -> Result<(), NoSuchLimit> {
         let slot = match name {
@@ -182,6 +201,7 @@ impl Limits {
             "lines" => &mut self.lines,
             "field" => &mut self.field,
             "cells" => &mut self.cells,
+            "file_cells" => &mut self.file_cells,
             "entries" => &mut self.entries,
             "depth" => &mut self.depth,
             _ => {
@@ -431,6 +451,7 @@ mod tests {
         assert_eq!(limits.most_lines(), 100_000);
         assert_eq!(limits.most_field(), 16_384);
         assert_eq!(limits.most_cells(), 16_384);
+        assert_eq!(limits.most_file_cells(), 1_048_576);
         assert_eq!(limits.most_entries(), 20_000);
         assert_eq!(limits.most_depth(), 64);
         assert_eq!(Options::in_year(2026), Options { limits, year: 2026 });
@@ -445,7 +466,8 @@ mod tests {
             .field(4)
             .entries(5)
             .depth(6)
-            .cells(7);
+            .cells(7)
+            .file_cells(8);
         assert_eq!(
             [
                 set.most_bytes(),
@@ -454,9 +476,10 @@ mod tests {
                 set.most_field(),
                 set.most_entries(),
                 set.most_depth(),
-                set.most_cells()
+                set.most_cells(),
+                set.most_file_cells()
             ],
-            [1, 2, 3, 4, 5, 6, 7]
+            [1, 2, 3, 4, 5, 6, 7, 8]
         );
     }
 
@@ -464,7 +487,14 @@ mod tests {
     fn a_limit_is_set_by_its_name_and_a_name_there_is_not_is_refused_quoted() {
         let mut limits = Limits::default();
         for (at, name) in [
-            "bytes", "line", "lines", "field", "entries", "depth", "cells",
+            "bytes",
+            "line",
+            "lines",
+            "field",
+            "entries",
+            "depth",
+            "cells",
+            "file_cells",
         ]
         .into_iter()
         .enumerate()
@@ -478,7 +508,8 @@ mod tests {
             .field(3)
             .entries(4)
             .depth(5)
-            .cells(6);
+            .cells(6)
+            .file_cells(7);
         assert_eq!(limits, expected);
         for (name, said) in [
             ("pages", r#"there is no limit "pages""#),

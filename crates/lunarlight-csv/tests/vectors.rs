@@ -8,8 +8,8 @@
 //!   `hex`, its bytes, and may hold `delimiter`, the one character every row
 //!   is cut at, where none is found; `windows_1252`, `true` for bytes that
 //!   are not UTF-8 read as Windows-1252; and `limits`, any of `bytes`,
-//!   `rows`, `row_bytes`, `cells` and `cell_bytes`, each the most read, the
-//!   rest their defaults. `expect` is `{ "ok": { "delimiter", "encoding",
+//!   `rows`, `row_bytes`, `cells`, `file_cells` and `cell_bytes`, each the
+//!   most read, the rest their defaults. `expect` is `{ "ok": { "delimiter", "encoding",
 //!   "marked", "rows" } }`: the delimiter cut at, the encoding read in as
 //!   WHATWG names it (`utf-8`, `utf-16le`, `utf-16be` or `windows-1252`),
 //!   whether a byte order mark was left out, and every row as `{ "line",
@@ -23,8 +23,9 @@
 //!   also takes the guard off what it guarded and finds the cell again.
 //!
 //! An error is its kind: `too_large`, `not_text`, `unclosed`,
-//! `too_many_rows`, `row_too_long`, `too_many_cells` or `cell_too_long`. Each but
-//! `too_large` and `too_many_rows` names `line` beside it, the line its row
+//! `too_many_rows`, `row_too_long`, `too_many_cells`, `too_many_file_cells`
+//! or `cell_too_long`. Each but `too_large`, `too_many_rows` and
+//! `too_many_file_cells` names `line` beside it, the line its row
 //! starts on or its byte is on, and `not_text` names `at` too, the byte of
 //! the file, its byte order mark counted.
 
@@ -57,6 +58,7 @@ mod runner {
         rows: Option<usize>,
         row_bytes: Option<usize>,
         cells: Option<usize>,
+        file_cells: Option<usize>,
         cell_bytes: Option<usize>,
     }
 
@@ -74,6 +76,9 @@ mod runner {
             }
             if let Some(cells) = self.cells {
                 limits = limits.cells(cells);
+            }
+            if let Some(cells) = self.file_cells {
+                limits = limits.file_cells(cells);
             }
             if let Some(bytes) = self.cell_bytes {
                 limits = limits.cell_bytes(bytes);

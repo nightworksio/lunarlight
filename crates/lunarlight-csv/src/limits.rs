@@ -1,7 +1,7 @@
 //! How much of a file is read.
 
 /// How much of a CSV file is read: its bytes, its rows, one row, the cells
-/// of one row and one cell.
+/// of one row and of the whole file, and one cell.
 ///
 /// A cap on a file is a cap on the file, not on what it is read into: one
 /// row of two million cells, or a hundred thousand rows of one, fits under
@@ -14,6 +14,7 @@ pub struct Limits {
     rows: usize,
     row_bytes: usize,
     cells: usize,
+    file_cells: usize,
     cell_bytes: usize,
 }
 
@@ -28,6 +29,9 @@ impl Limits {
     /// - 16 384 cells of one row, the most columns a spreadsheet holds: an
     ///   empty cell is a byte of the file and a string in memory, so a row
     ///   of delimiters alone is many times larger read than written;
+    /// - 1 048 576 cells of the whole file, a spreadsheet's rows: an empty
+    ///   cell is held as a string of a few dozen bytes, so a file of
+    ///   delimiters alone is held in a few tens of megabytes at most;
     /// - 16 KiB of one cell.
     #[must_use]
     pub const fn new() -> Self {
@@ -36,6 +40,7 @@ impl Limits {
             rows: 100_000,
             row_bytes: 64 * 1024,
             cells: 16 * 1024,
+            file_cells: 1024 * 1024,
             cell_bytes: 16 * 1024,
         }
     }
@@ -72,6 +77,13 @@ impl Limits {
         self
     }
 
+    /// The same limits, reading at most `cells` cells of the whole file.
+    #[must_use]
+    pub const fn file_cells(mut self, cells: usize) -> Self {
+        self.file_cells = cells;
+        self
+    }
+
     /// The same limits, reading at most `bytes` of one cell, its quotes
     /// left out.
     #[must_use]
@@ -104,6 +116,12 @@ impl Limits {
         self.cells
     }
 
+    /// The most cells of the whole file that are read.
+    #[must_use]
+    pub const fn most_file_cells(self) -> usize {
+        self.file_cells
+    }
+
     /// The most bytes of one cell that are read.
     #[must_use]
     pub const fn most_cell_bytes(self) -> usize {
@@ -129,7 +147,9 @@ mod tests {
             .rows(2)
             .row_bytes(3)
             .cells(5)
+            .file_cells(6)
             .cell_bytes(4);
+        assert_eq!(limits.most_file_cells(), 6);
         assert_eq!(
             (
                 limits.most_bytes(),
@@ -142,6 +162,7 @@ mod tests {
         );
         let default = Limits::default();
         assert_eq!(default, Limits::new());
+        assert_eq!(default.most_file_cells(), 1_048_576);
         assert_eq!(
             (
                 default.most_bytes(),

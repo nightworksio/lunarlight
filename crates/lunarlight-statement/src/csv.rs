@@ -55,6 +55,7 @@ pub(crate) fn rows(text: &str, delimiter: Delimiter, limits: &Limits) -> Result<
         .rows(limits.most_lines())
         .row_bytes(limits.most_line())
         .cells(limits.most_cells())
+        .file_cells(limits.most_file_cells())
         .cell_bytes(limits.most_field());
     let reading = Reading::new().delimiter(delimiter).limits(held);
     Ok(reading.text(text).map_err(refused)?.into_rows())
@@ -70,6 +71,7 @@ fn refused(error: lunarlight_csv::Error) -> Error {
         Kind::TooManyRows { most } => Error::TooManyLines { limit: most },
         Kind::CellTooLong { most } => Error::FieldTooLong { line, limit: most },
         Kind::TooManyCells { most } => Error::TooManyCells { line, limit: most },
+        Kind::TooManyFileCells { most } => Error::TooManyFileCells { limit: most },
         Kind::TooLarge { most } => Error::TooLarge { limit: most },
         _ => Error::NotText,
     }
@@ -170,6 +172,14 @@ mod tests {
         assert_eq!(
             rows("a,b,c\nd,e,f,g", Delimiter::Comma, &cells),
             Err(Error::TooManyCells { line: 2, limit: 3 })
+        );
+        assert_eq!(
+            rows(
+                "a,b\nc,d",
+                Delimiter::Comma,
+                &Limits::default().file_cells(3)
+            ),
+            Err(Error::TooManyFileCells { limit: 3 })
         );
         // What a text already read cannot be refused for is named all the
         // same.

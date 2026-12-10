@@ -39,6 +39,11 @@ pub enum Kind {
         /// The most cells of a row read.
         most: usize,
     },
+    /// The file has more cells than are read, all its rows together.
+    TooManyFileCells {
+        /// The most cells of the file read.
+        most: usize,
+    },
     /// A cell is longer than is read.
     CellTooLong {
         /// The most bytes of a cell read.
@@ -58,6 +63,7 @@ impl Kind {
             Self::TooManyRows { .. } => "too_many_rows",
             Self::RowTooLong { .. } => "row_too_long",
             Self::TooManyCells { .. } => "too_many_cells",
+            Self::TooManyFileCells { .. } => "too_many_file_cells",
             Self::CellTooLong { .. } => "cell_too_long",
         }
     }
@@ -69,6 +75,7 @@ impl Kind {
             | Self::TooManyRows { most }
             | Self::RowTooLong { most }
             | Self::TooManyCells { most }
+            | Self::TooManyFileCells { most }
             | Self::CellTooLong { most } => Some(most),
             Self::NotText | Self::Unclosed => None,
         }
@@ -86,6 +93,7 @@ impl fmt::Display for Kind {
             Self::TooManyRows { .. } => "the file has more rows than are read",
             Self::RowTooLong { .. } => "a row is longer than is read",
             Self::TooManyCells { .. } => "a row has more cells than are read",
+            Self::TooManyFileCells { .. } => "the file has more cells than are read",
             Self::CellTooLong { .. } => "a cell is longer than is read",
         })
     }
@@ -174,7 +182,12 @@ impl fmt::Display for Error {
             Some(most) if matches!(self.kind, Kind::TooManyRows { .. }) => {
                 write!(f, ", which is {most} rows")
             }
-            Some(most) if matches!(self.kind, Kind::TooManyCells { .. }) => {
+            Some(most)
+                if matches!(
+                    self.kind,
+                    Kind::TooManyCells { .. } | Kind::TooManyFileCells { .. }
+                ) =>
+            {
                 write!(f, ", which is {most} cells")
             }
             Some(most) => write!(f, ", which is {most} bytes"),
@@ -237,6 +250,11 @@ mod tests {
                 Error::on(Kind::TooManyCells { most: 3 }, 4),
                 "too_many_cells",
                 "line 4: a row has more cells than are read, which is 3 cells",
+            ),
+            (
+                Error::whole(Kind::TooManyFileCells { most: 7 }),
+                "too_many_file_cells",
+                "the file has more cells than are read, which is 7 cells",
             ),
             (
                 Error::on(Kind::CellTooLong { most: 5 }, 1),

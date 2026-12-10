@@ -31,6 +31,10 @@
       "a row has more cells than are read"
     ],
     [
+      "too_many_file_cells",
+      "the file has more cells than are read"
+    ],
+    [
       "cell_too_long",
       "a cell is longer than is read"
     ]
@@ -39,6 +43,7 @@
   "MOST_BYTES": 16777216,
   "MOST_CELLS": 16384,
   "MOST_CELL_BYTES": 16384,
+  "MOST_FILE_CELLS": 1048576,
   "MOST_ROWS": 100000,
   "MOST_ROW_BYTES": 65536,
   "SIGNS": [

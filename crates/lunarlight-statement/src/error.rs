@@ -53,6 +53,13 @@ pub enum Error {
         /// The limit, in cells.
         limit: usize,
     },
+    /// A CSV has more cells than
+    /// [`Limits::file_cells`](crate::Limits::file_cells), all its rows
+    /// together.
+    TooManyFileCells {
+        /// The limit, in cells.
+        limit: usize,
+    },
     /// The file holds more entries than
     /// [`Limits::entries`](crate::Limits::entries).
     TooManyEntries {
@@ -172,6 +179,7 @@ impl Error {
             Self::TooManyLines { .. } => "too_many_lines",
             Self::FieldTooLong { .. } => "field_too_long",
             Self::TooManyCells { .. } => "too_many_cells",
+            Self::TooManyFileCells { .. } => "too_many_file_cells",
             Self::TooManyEntries { .. } => "too_many_entries",
             Self::TooDeep { .. } => "too_deep",
             Self::Unreadable(_) => "unreadable",
@@ -214,6 +222,9 @@ impl fmt::Display for Error {
             }
             Self::TooManyCells { line, limit } => {
                 write!(f, "the row on line {line} has more than {limit} cells")
+            }
+            Self::TooManyFileCells { limit } => {
+                write!(f, "the file has more than {limit} cells")
             }
             Self::TooManyEntries { limit } => {
                 write!(f, "the file holds more than {limit} entries")
@@ -341,6 +352,11 @@ mod tests {
                 Error::TooManyCells { line: 3, limit: 9 },
                 "too_many_cells",
                 "the row on line 3 has more than 9 cells",
+            ),
+            (
+                Error::TooManyFileCells { limit: 9 },
+                "too_many_file_cells",
+                "the file has more than 9 cells",
             ),
             (
                 Error::TooManyEntries { limit: 9 },

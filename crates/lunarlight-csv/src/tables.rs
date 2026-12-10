@@ -16,6 +16,7 @@ fn the_tables_are_the_constants() {
         Kind::TooManyRows { most: 0 },
         Kind::RowTooLong { most: 0 },
         Kind::TooManyCells { most: 0 },
+        Kind::TooManyFileCells { most: 0 },
         Kind::CellTooLong { most: 0 },
     ]
     .map(|kind| json!([kind.name(), kind.to_string()]));
@@ -28,6 +29,7 @@ fn the_tables_are_the_constants() {
             "MOST_BYTES": limits.most_bytes(),
             "MOST_CELL_BYTES": limits.most_cell_bytes(),
             "MOST_CELLS": limits.most_cells(),
+            "MOST_FILE_CELLS": limits.most_file_cells(),
             "MOST_ROW_BYTES": limits.most_row_bytes(),
             "MOST_ROWS": limits.most_rows(),
             "SIGNS": SIGNS.map(String::from),
