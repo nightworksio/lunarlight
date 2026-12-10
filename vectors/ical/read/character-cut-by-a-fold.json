@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "read/character-cut-by-a-fold",
+  "input": {
+    "base64": "QkVHSU46VkNBTEVOREFSDQpTVU1NQVJZOmNhZsMNCiCpIGF1IGxhaXQNCkVORDpWQ0FMRU5EQVINCg=="
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "SUMMARY",
+            "value": "café au lait"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

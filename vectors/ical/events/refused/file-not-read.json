@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "events/refused/file-not-read",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "line": 2
+  }
+}

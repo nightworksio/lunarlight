@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "fold/short",
+  "input": {
+    "line": "SUMMARY:kort"
+  },
+  "expect": {
+    "ok": "SUMMARY:kort"
+  }
+}

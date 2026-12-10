@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/unicode-kept",
+  "input": {
+    "text": "Café ÿ 日本 😀"
+  },
+  "expect": {
+    "ok": "Café ÿ 日本 😀"
+  }
+}

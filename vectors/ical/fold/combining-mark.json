@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "fold/combining-mark",
+  "input": {
+    "line": "SUMMARY:éééééééééééééééééééééééééééééééééééééééé"
+  },
+  "expect": {
+    "ok": "SUMMARY:éééééééééééééééééééééée\r\n ́ééééééééééééééééé"
+  }
+}

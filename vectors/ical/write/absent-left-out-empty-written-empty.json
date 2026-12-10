@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "write/absent-left-out-empty-written-empty",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "utc": "2026-12-03T10:00:00Z"
+        },
+        "summary": "t",
+        "description": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTAMP:20261203T100000Z\r\nDTSTART:20261203T100000Z\r\nSUMMARY:t\r\nDESCRIPTION:\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

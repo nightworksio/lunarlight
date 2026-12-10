@@ -1,0 +1,33 @@
+{
+  "component": "ical",
+  "case": "write/other-components",
+  "input": {
+    "product": "p",
+    "components": [
+      {
+        "name": "VTODO",
+        "properties": [
+          {
+            "name": "UID",
+            "text": "t"
+          },
+          {
+            "name": "SUMMARY",
+            "text": "Do it"
+          }
+        ]
+      },
+      {
+        "name": "x-thing",
+        "components": [
+          {
+            "name": "X-INNER"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nBEGIN:VTODO\r\nUID:t\r\nSUMMARY:Do it\r\nEND:VTODO\r\nBEGIN:X-THING\r\nBEGIN:X-INNER\r\nEND:X-INNER\r\nEND:X-THING\r\nEND:VCALENDAR\r\n"
+  }
+}

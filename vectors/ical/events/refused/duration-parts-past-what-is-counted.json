@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "events/refused/duration-parts-past-what-is-counted",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDURATION:PT1193046H60M\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "value",
+    "line": 6
+  }
+}

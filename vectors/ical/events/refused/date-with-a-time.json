@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "events/refused/date-with-a-time",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;VALUE=DATE:20261224T080000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "value",
+    "line": 6
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "events/no-events",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTODO\r\nUID:1\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": []
+  }
+}

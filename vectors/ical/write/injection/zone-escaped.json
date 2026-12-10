@@ -1,0 +1,20 @@
+{
+  "component": "ical",
+  "case": "write/injection/zone-escaped",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "zoned": "2026-12-24T09:00:00",
+          "zone": "A\r\nX-EVIL:1"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTAMP:20261203T100000Z\r\nDTSTART;TZID=\"A^nX-EVIL:1\":20261224T090000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "component": "ical",
+  "case": "events/typed-that-cannot-be-read-is-kept",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nUID:2\r\nSTATUS:MAYBE\r\nTRANSP:OPEN\r\nSEQUENCE:-1\r\nDTSTAMP:20261203T100000\r\nSUMMARY:a\r\nSUMMARY:b\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "1",
+        "summary": "a",
+        "extra": [
+          {
+            "name": "UID",
+            "value": "2"
+          },
+          {
+            "name": "STATUS",
+            "value": "MAYBE"
+          },
+          {
+            "name": "TRANSP",
+            "value": "OPEN"
+          },
+          {
+            "name": "SEQUENCE",
+            "value": "-1"
+          },
+          {
+            "name": "DTSTAMP",
+            "value": "20261203T100000"
+          },
+          {
+            "name": "SUMMARY",
+            "value": "b"
+          }
+        ]
+      }
+    ]
+  }
+}

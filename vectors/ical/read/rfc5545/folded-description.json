@@ -1,0 +1,36 @@
+{
+  "component": "ical",
+  "case": "read/rfc5545/folded-description",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nDESCRIPTION:This is a lo\r\n ng description\r\n  that exists on a long line.\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "PRODID",
+            "value": "-//Example//Test//EN"
+          }
+        ],
+        "components": [
+          {
+            "name": "VEVENT",
+            "properties": [
+              {
+                "name": "DESCRIPTION",
+                "value": "This is a long description that exists on a long line."
+              }
+            ],
+            "components": []
+          }
+        ]
+      }
+    ]
+  }
+}

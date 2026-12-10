@@ -1,0 +1,55 @@
+{
+  "component": "ical",
+  "case": "read/alarm-in-an-event",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nBEGIN:VALARM\r\nTRIGGER:-PT10M\r\nACTION:DISPLAY\r\nDESCRIPTION:x\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "PRODID",
+            "value": "-//Example//Test//EN"
+          }
+        ],
+        "components": [
+          {
+            "name": "VEVENT",
+            "properties": [
+              {
+                "name": "UID",
+                "value": "1"
+              }
+            ],
+            "components": [
+              {
+                "name": "VALARM",
+                "properties": [
+                  {
+                    "name": "TRIGGER",
+                    "value": "-PT10M"
+                  },
+                  {
+                    "name": "ACTION",
+                    "value": "DISPLAY"
+                  },
+                  {
+                    "name": "DESCRIPTION",
+                    "value": "x"
+                  }
+                ],
+                "components": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

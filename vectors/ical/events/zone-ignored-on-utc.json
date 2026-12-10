@@ -1,0 +1,17 @@
+{
+  "component": "ical",
+  "case": "events/zone-ignored-on-utc",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;TZID=Europe/Amsterdam:20261224T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "1",
+        "start": {
+          "utc": "2026-12-24T08:00:00Z"
+        }
+      }
+    ]
+  }
+}

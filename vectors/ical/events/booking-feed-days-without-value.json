@@ -1,0 +1,33 @@
+{
+  "component": "ical",
+  "case": "events/booking-feed-days-without-value",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nDTEND:20270709\r\nDTSTART:20270704\r\nUID:1418fb94e984-0a5ab5f0a@example.com\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTAMP:20261203T100000Z\r\nDTSTART;VALUE=DATE:20270712\r\nDTEND;VALUE=DATE:20270714\r\nUID:2\r\nSUMMARY:Not available\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "1418fb94e984-0a5ab5f0a@example.com",
+        "start": {
+          "date": "2027-07-04"
+        },
+        "end": {
+          "date": "2027-07-09"
+        },
+        "summary": "Reserved"
+      },
+      {
+        "uid": "2",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "date": "2027-07-12"
+        },
+        "end": {
+          "date": "2027-07-14"
+        },
+        "summary": "Not available",
+        "status": "cancelled"
+      }
+    ]
+  }
+}

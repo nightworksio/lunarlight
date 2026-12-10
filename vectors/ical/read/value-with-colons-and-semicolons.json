@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "read/value-with-colons-and-semicolons",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nX-URL:https://example.com/a?b=c;d:e\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "X-URL",
+            "value": "https://example.com/a?b=c;d:e"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

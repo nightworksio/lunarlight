@@ -1,0 +1,14 @@
+{
+  "component": "ical",
+  "case": "read/limits/refused/folded-line-past",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nX:abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\nEND:VCALENDAR\r\n",
+    "limits": {
+      "line_bytes": 101
+    }
+  },
+  "expect": {
+    "error": "line_too_long",
+    "line": 2
+  }
+}

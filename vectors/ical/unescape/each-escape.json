@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "unescape/each-escape",
+  "input": {
+    "value": "a\\;b\\,c\\\\d\\ne"
+  },
+  "expect": {
+    "ok": "a;b,c\\d\ne"
+  }
+}

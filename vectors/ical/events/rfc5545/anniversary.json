@@ -1,0 +1,34 @@
+{
+  "component": "ical",
+  "case": "events/rfc5545/anniversary",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:19970901T130000Z-123403@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART;VALUE=DATE:19971102\r\nSUMMARY:Our Blissful Anniversary\r\nTRANSP:TRANSPARENT\r\nCLASS:CONFIDENTIAL\r\nCATEGORIES:ANNIVERSARY,PERSONAL,SPECIAL OCCASION\r\nRRULE:FREQ=YEARLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "19970901T130000Z-123403@example.com",
+        "stamp": "1997-09-01T13:00:00Z",
+        "start": {
+          "date": "1997-11-02"
+        },
+        "summary": "Our Blissful Anniversary",
+        "transparency": "transparent",
+        "extra": [
+          {
+            "name": "CLASS",
+            "value": "CONFIDENTIAL"
+          },
+          {
+            "name": "CATEGORIES",
+            "value": "ANNIVERSARY,PERSONAL,SPECIAL OCCASION"
+          },
+          {
+            "name": "RRULE",
+            "value": "FREQ=YEARLY"
+          }
+        ]
+      }
+    ]
+  }
+}

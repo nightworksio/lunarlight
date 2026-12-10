@@ -1,0 +1,18 @@
+{
+  "component": "ical",
+  "case": "write/folded-at-75-octets",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "summary": "Bezichtiging éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "description": "日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語😀😀😀😀😀😀😀😀😀😀"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTAMP:20261203T100000Z\r\nSUMMARY:Bezichtiging ééééééééééééééééééééééééééé\r\n ééééééééééééééééééééééééééééééééé\r\nDESCRIPTION:日本語日本語日本語日本語日本語日本語日本語\r\n 日本語日本語日本語日本語日本語日本語日本語日本語\r\n 日本語日本語日本語日本語日本語日本語日本語日本語\r\n 日本語日本語日本語日本語日本語日本語日本語😀😀\r\n 😀😀😀😀😀😀😀😀\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

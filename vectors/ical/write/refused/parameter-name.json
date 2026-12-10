@@ -1,0 +1,24 @@
+{
+  "component": "ical",
+  "case": "write/refused/parameter-name",
+  "input": {
+    "product": "p",
+    "properties": [
+      {
+        "name": "X",
+        "params": [
+          {
+            "name": "A=B",
+            "values": [
+              "c"
+            ]
+          }
+        ],
+        "raw": "a"
+      }
+    ]
+  },
+  "expect": {
+    "error": "name"
+  }
+}

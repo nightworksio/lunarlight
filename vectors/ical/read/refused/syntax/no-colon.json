@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/syntax/no-colon",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nX\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 4
+  }
+}

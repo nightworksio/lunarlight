@@ -1,0 +1,25 @@
+{
+  "component": "ical",
+  "case": "read/lf-line-ends",
+  "input": {
+    "text": "BEGIN:VCALENDAR\nVERSION:2.0\nSUMMARY:a\n b\nEND:VCALENDAR\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "SUMMARY",
+            "value": "ab"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

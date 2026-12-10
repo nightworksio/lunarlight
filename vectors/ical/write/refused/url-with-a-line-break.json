@@ -1,0 +1,17 @@
+{
+  "component": "ical",
+  "case": "write/refused/url-with-a-line-break",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "url": "https://example.com\r\nX-EVIL:3"
+      }
+    ]
+  },
+  "expect": {
+    "error": "control"
+  }
+}

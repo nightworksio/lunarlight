@@ -1,0 +1,16 @@
+{
+  "component": "ical",
+  "case": "read/component-name-with-blanks",
+  "input": {
+    "text": "BEGIN: VCALENDAR \r\nEND:VCALENDAR\t\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [],
+        "components": []
+      }
+    ]
+  }
+}

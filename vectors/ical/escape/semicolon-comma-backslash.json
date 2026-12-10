@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/semicolon-comma-backslash",
+  "input": {
+    "text": "Kerkstraat 1; Utrecht, NL\\x"
+  },
+  "expect": {
+    "ok": "Kerkstraat 1\\; Utrecht\\, NL\\\\x"
+  }
+}

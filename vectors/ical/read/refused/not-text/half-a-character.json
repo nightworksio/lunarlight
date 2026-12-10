@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/not-text/half-a-character",
+  "input": {
+    "base64": "QkVHSU46VkNBTEVOREFSDQpTVU1NQVJZOmNhZsMNCkVORDpWQ0FMRU5EQVINCg=="
+  },
+  "expect": {
+    "error": "not_text",
+    "line": 2
+  }
+}

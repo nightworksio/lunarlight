@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/syntax/parameter-without-name",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nX;=a:v\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 4
+  }
+}

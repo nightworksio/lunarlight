@@ -1,0 +1,37 @@
+{
+  "component": "ical",
+  "case": "write/document",
+  "input": {
+    "product": "-//Voorbeeld//Website//NL",
+    "properties": [
+      {
+        "name": "METHOD",
+        "raw": "PUBLISH"
+      },
+      {
+        "name": "X-WR-CALNAME",
+        "text": "Agenda"
+      }
+    ],
+    "events": [
+      {
+        "uid": "a@voorbeeld.nl",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "utc": "2026-12-24T09:00:00Z"
+        },
+        "end": {
+          "utc": "2026-12-24T10:00:00Z"
+        },
+        "summary": "Kerst; borrel",
+        "description": "Regel 1\n\nRegel 2",
+        "location": "Zaal, boven",
+        "url": "https://voorbeeld.nl/x",
+        "status": "confirmed"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Voorbeeld//Website//NL\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Agenda\r\nBEGIN:VEVENT\r\nUID:a@voorbeeld.nl\r\nDTSTAMP:20261203T100000Z\r\nDTSTART:20261224T090000Z\r\nDTEND:20261224T100000Z\r\nSUMMARY:Kerst\\; borrel\r\nDESCRIPTION:Regel 1\\n\\nRegel 2\r\nLOCATION:Zaal\\, boven\r\nURL:https://voorbeeld.nl/x\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

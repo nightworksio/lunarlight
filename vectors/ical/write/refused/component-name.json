@@ -1,0 +1,15 @@
+{
+  "component": "ical",
+  "case": "write/refused/component-name",
+  "input": {
+    "product": "p",
+    "components": [
+      {
+        "name": "V EVENT"
+      }
+    ]
+  },
+  "expect": {
+    "error": "name"
+  }
+}

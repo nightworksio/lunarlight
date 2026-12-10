@@ -1,0 +1,19 @@
+{
+  "component": "ical",
+  "case": "events/floating",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261224T080000\r\nDURATION:PT10M\r\nSUMMARY:Pill\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "1",
+        "start": {
+          "floating": "2026-12-24T08:00:00"
+        },
+        "duration": "PT10M",
+        "summary": "Pill"
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "ical",
+  "case": "write/refused/property-name",
+  "input": {
+    "product": "p",
+    "properties": [
+      {
+        "name": "X-EVIL:1\r\nX",
+        "raw": "a"
+      }
+    ]
+  },
+  "expect": {
+    "error": "name"
+  }
+}

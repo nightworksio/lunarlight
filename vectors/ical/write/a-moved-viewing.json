@@ -1,0 +1,33 @@
+{
+  "component": "ical",
+  "case": "write/a-moved-viewing",
+  "input": {
+    "product": "-//Voorbeeld Makelaars//Bezichtigingen//NL",
+    "properties": [
+      {
+        "name": "METHOD",
+        "raw": "PUBLISH"
+      }
+    ],
+    "events": [
+      {
+        "uid": "booking-1@www.voorbeeldmakelaar.nl",
+        "stamp": "2027-03-01T09:00:00Z",
+        "sequence": 1,
+        "start": {
+          "utc": "2027-03-06T12:15:00Z"
+        },
+        "end": {
+          "utc": "2027-03-06T12:30:00Z"
+        },
+        "summary": "Bezichtiging Voorbeeldstraat 12, Voorbeeldstad",
+        "location": "Voorbeeldstraat 12, Voorbeeldstad",
+        "description": "Bezichtiging bij Voorbeeld Makelaars.",
+        "status": "confirmed"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Voorbeeld Makelaars//Bezichtigingen//NL\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:booking-1@www.voorbeeldmakelaar.nl\r\nSEQUENCE:1\r\nDTSTAMP:20270301T090000Z\r\nDTSTART:20270306T121500Z\r\nDTEND:20270306T123000Z\r\nSUMMARY:Bezichtiging Voorbeeldstraat 12\\, Voorbeeldstad\r\nDESCRIPTION:Bezichtiging bij Voorbeeld Makelaars.\r\nLOCATION:Voorbeeldstraat 12\\, Voorbeeldstad\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

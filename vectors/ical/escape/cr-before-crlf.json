@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/cr-before-crlf",
+  "input": {
+    "text": "a\r\r\nb"
+  },
+  "expect": {
+    "ok": "a\\n\\nb"
+  }
+}

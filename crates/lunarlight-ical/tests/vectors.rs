@@ -1,0 +1,527 @@
+//! The shared vectors of `vectors/ical/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! A calendar file is a JSON string, its line ends as they are, or under
+//! `base64` where it is not UTF-8. A time is written as the vectors write
+//! one in each of its four forms:
+//!
+//! - `{ "date": "2026-12-24" }`, a whole day;
+//! - `{ "floating": "2026-12-24T09:00:00" }`, a wall-clock time in no zone;
+//! - `{ "utc": "2026-12-24T08:00:00Z" }`, a moment;
+//! - `{ "zoned": "2026-12-24T09:00:00", "zone": "Europe/Amsterdam" }`, a
+//!   wall-clock time in the zone its `TZID` names.
+//!
+//! A length is its one spelling, such as `"PT1H30M"` or `"-P1W"`. A
+//! component is `{ "name", "properties", "components" }`, and a property
+//! `{ "name", "value" }`, its value as it is written, with `"params"`, a
+//! list of `{ "name", "values" }`, where it has any. Names are in upper
+//! case.
+//!
+//! - `fold/…`: `input` is `{ "line" }`, and `expect` is `{ "ok": <the line
+//!   folded> }`.
+//! - `escape/…`: `input` is `{ "text" }`, and `expect` is `{ "ok": <the
+//!   text escaped> }`.
+//! - `unescape/…`: `input` is `{ "value" }`, and `expect` is `{ "ok": <the
+//!   text the value says> }`.
+//! - `read/…`: `input` is `{ "text" }` or `{ "base64" }`, with `"limits"`,
+//!   any of `bytes`, `line_bytes`, `components`, `properties`, `params`
+//!   and `depth`, where it sets its own. `expect` is `{ "ok": [ … ] }`,
+//!   every calendar the file holds as a component.
+//! - `events/…`: `input` is as for `read/`, and `expect` is
+//!   `{ "ok": [ … ] }`, every event of every calendar, in order, each an
+//!   object of the parts it has: `uid`, `stamp` (a time in UTC), `sequence`,
+//!   `start`, `end`, `duration`, `summary`, `description`, `location`,
+//!   `url`, `status` (`tentative`, `confirmed` or `cancelled`),
+//!   `transparency` (`opaque` or `transparent`), `extra`, its other
+//!   properties, and `components`, the components it holds.
+//! - `write/…`: `input` is `{ "product", "properties", "events",
+//!   "components" }`, the last three lists that may be left out: the
+//!   calendar's own properties after `VERSION` and `PRODID`, its events, and
+//!   its other components. A property to write is `{ "name", "params" }`
+//!   with one of `"text"` (escaped), `"texts"` (a list, each escaped) or
+//!   `"raw"` (written as it is); `params` may be left out. An event to
+//!   write is as `events/` writes one, `uid` and `stamp` required, its
+//!   `extra` and `components` written as properties and components to
+//!   write are. `expect` is `{ "ok": <the file> }`.
+//!
+//! An error is its kind, with the line it is on where it is on one:
+//! `{ "error": "syntax", "line": 3 }`. The kinds are `too_large`,
+//! `line_too_long`, `too_many_components`, `too_many_properties`,
+//! `too_many_params`, `too_deep`, `not_text`, `syntax`, `unclosed`,
+//! `mismatched`, `outside`, `empty`, `not_calendar`, `value` and
+//! `end_and_duration` for a file read, and `year`, `name` and `control` for
+//! a calendar written.
+//!
+//! # Where the cases come from
+//!
+//! The files are RFC 5545's own examples, files as calendar applications
+//! export them, and hostile ones. Every escaped text, every fold and every
+//! file written was worked out by hand from RFC 5545 and RFC 6868. Every
+//! event's texts and times were read again with Python's `icalendar`, which
+//! answers alike but where these read a lower-case `t` or `z` in a time and
+//! pass over a `TZID` on a time in UTC.
+
+#[cfg(test)]
+mod runner {
+    use jiff::Timestamp;
+    use jiff::civil::{Date, DateTime};
+    use lunarlight_ical::{
+        Calendar, Component, Duration, Error, Event, Limits, Property, Status, Transparency, When,
+        escaped, fold, unescaped,
+    };
+    use lunarlight_testkit::vectors::Vector;
+    use serde::Deserialize;
+    use serde_json::{Map, Value as Json, json};
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Folded {
+        line: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Escaped {
+        text: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Unescaped {
+        value: String,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(deny_unknown_fields)]
+    struct Bounds {
+        bytes: Option<usize>,
+        line_bytes: Option<usize>,
+        components: Option<usize>,
+        properties: Option<usize>,
+        params: Option<usize>,
+        depth: Option<usize>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct File {
+        text: Option<String>,
+        base64: Option<String>,
+        #[serde(default)]
+        limits: Bounds,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Param {
+        name: String,
+        values: Vec<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Written {
+        name: String,
+        #[serde(default)]
+        params: Vec<Param>,
+        text: Option<String>,
+        texts: Option<Vec<String>>,
+        raw: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Part {
+        name: String,
+        #[serde(default)]
+        properties: Vec<Written>,
+        #[serde(default)]
+        components: Vec<Part>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Time {
+        date: Option<String>,
+        floating: Option<String>,
+        utc: Option<String>,
+        zoned: Option<String>,
+        zone: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Happening {
+        uid: String,
+        stamp: String,
+        sequence: Option<u32>,
+        start: Option<Time>,
+        end: Option<Time>,
+        duration: Option<String>,
+        summary: Option<String>,
+        description: Option<String>,
+        location: Option<String>,
+        url: Option<String>,
+        status: Option<String>,
+        transparency: Option<String>,
+        #[serde(default)]
+        extra: Vec<Written>,
+        #[serde(default)]
+        components: Vec<Part>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Write {
+        product: String,
+        #[serde(default)]
+        properties: Vec<Written>,
+        #[serde(default)]
+        events: Vec<Happening>,
+        #[serde(default)]
+        components: Vec<Part>,
+    }
+
+    /// A refusal as a vector expects it: its kind, and its line where it
+    /// is on one.
+    fn refused(error: Error) -> Json {
+        match error.line() {
+            Some(line) => json!({ "error": error.kind(), "line": line }),
+            None => json!({ "error": error.kind() }),
+        }
+    }
+
+    /// The bytes of a file, from its text or its base64.
+    fn bytes(file: &File) -> Vec<u8> {
+        match (&file.text, &file.base64) {
+            (Some(text), None) => text.as_bytes().to_vec(),
+            (None, Some(base64)) => decode(base64),
+            _ => panic!("a file is a text or base64, one of them"),
+        }
+    }
+
+    /// The bytes standard base64 with padding writes.
+    fn decode(text: &str) -> Vec<u8> {
+        const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut bits = 0_u32;
+        let mut held = 0;
+        let mut out = Vec::new();
+        for byte in text.bytes().filter(|byte| *byte != b'=') {
+            let value = ALPHABET.iter().position(|each| *each == byte).unwrap();
+            bits = (bits << 6) | u32::try_from(value).unwrap();
+            held += 6;
+            if held >= 8 {
+                held -= 8;
+                out.push(u8::try_from((bits >> held) & 0xFF).unwrap());
+            }
+        }
+        out
+    }
+
+    fn limits(bounds: &Bounds) -> Limits {
+        let mut limits = Limits::new();
+        if let Some(bytes) = bounds.bytes {
+            limits = limits.bytes(bytes);
+        }
+        if let Some(bytes) = bounds.line_bytes {
+            limits = limits.line_bytes(bytes);
+        }
+        if let Some(components) = bounds.components {
+            limits = limits.components(components);
+        }
+        if let Some(properties) = bounds.properties {
+            limits = limits.properties(properties);
+        }
+        if let Some(params) = bounds.params {
+            limits = limits.params(params);
+        }
+        if let Some(depth) = bounds.depth {
+            limits = limits.depth(depth);
+        }
+        limits
+    }
+
+    fn property_json(property: &Property) -> Json {
+        let mut answer = Map::new();
+        answer.insert("name".to_owned(), json!(property.name()));
+        if !property.params().is_empty() {
+            let params: Vec<Json> = property
+                .params()
+                .iter()
+                .map(|param| json!({ "name": param.name(), "values": param.values() }))
+                .collect();
+            answer.insert("params".to_owned(), json!(params));
+        }
+        answer.insert("value".to_owned(), json!(property.value()));
+        Json::Object(answer)
+    }
+
+    fn component_json(component: &Component) -> Json {
+        json!({
+            "name": component.name(),
+            "properties": component.properties().iter().map(property_json).collect::<Vec<_>>(),
+            "components": component.components().iter().map(component_json).collect::<Vec<_>>(),
+        })
+    }
+
+    fn time_json(when: &When) -> Json {
+        match when {
+            When::Date(day) => json!({ "date": day.to_string() }),
+            When::Floating(wall) => json!({ "floating": wall.to_string() }),
+            When::Utc(moment) => json!({ "utc": moment.to_string() }),
+            When::Zoned { wall, zone } => json!({ "zoned": wall.to_string(), "zone": zone }),
+        }
+    }
+
+    fn event_json(event: &Event) -> Json {
+        let mut answer = Map::new();
+        let mut put = |key: &str, value: Option<Json>| {
+            if let Some(value) = value {
+                answer.insert(key.to_owned(), value);
+            }
+        };
+        put("uid", event.uid().map(|uid| json!(uid)));
+        put("stamp", event.stamp().map(|stamp| json!(stamp.to_string())));
+        put("sequence", event.sequence().map(|sequence| json!(sequence)));
+        put("start", event.start().map(time_json));
+        put("end", event.end().map(time_json));
+        put(
+            "duration",
+            event.duration().map(|duration| json!(duration.to_string())),
+        );
+        put("summary", event.summary().map(|text| json!(text)));
+        put("description", event.description().map(|text| json!(text)));
+        put("location", event.location().map(|text| json!(text)));
+        put("url", event.url().map(|url| json!(url)));
+        put(
+            "status",
+            event
+                .status()
+                .map(|status| json!(status.word().to_lowercase())),
+        );
+        put(
+            "transparency",
+            event
+                .transparency()
+                .map(|transparency| json!(transparency.word().to_lowercase())),
+        );
+        put(
+            "extra",
+            (!event.extra().is_empty())
+                .then(|| json!(event.extra().iter().map(property_json).collect::<Vec<_>>())),
+        );
+        put(
+            "components",
+            (!event.components().is_empty()).then(|| {
+                json!(
+                    event
+                        .components()
+                        .iter()
+                        .map(component_json)
+                        .collect::<Vec<_>>()
+                )
+            }),
+        );
+        Json::Object(answer)
+    }
+
+    fn time(time: &Time) -> When {
+        match time {
+            Time {
+                date: Some(day),
+                floating: None,
+                utc: None,
+                zoned: None,
+                zone: None,
+            } => When::Date(day.parse::<Date>().unwrap()),
+            Time {
+                date: None,
+                floating: Some(wall),
+                utc: None,
+                zoned: None,
+                zone: None,
+            } => When::Floating(wall.parse::<DateTime>().unwrap()),
+            Time {
+                date: None,
+                floating: None,
+                utc: Some(moment),
+                zoned: None,
+                zone: None,
+            } => When::Utc(moment.parse::<Timestamp>().unwrap()),
+            Time {
+                date: None,
+                floating: None,
+                utc: None,
+                zoned: Some(wall),
+                zone: Some(zone),
+            } => When::Zoned {
+                wall: wall.parse::<DateTime>().unwrap(),
+                zone: zone.clone(),
+            },
+            _ => panic!("a time is in one of its four forms"),
+        }
+    }
+
+    fn property(written: &Written) -> Property {
+        let made = match (&written.text, &written.texts, &written.raw) {
+            (Some(text), None, None) => Property::text(&written.name, text),
+            (None, Some(texts), None) => {
+                Property::texts(&written.name, texts.iter().map(String::as_str))
+            }
+            (None, None, Some(raw)) => Property::raw(&written.name, raw),
+            _ => panic!("a property to write has one of text, texts and raw"),
+        };
+        written.params.iter().fold(made, |made, param| {
+            made.with_param(&param.name, param.values.iter().map(String::as_str))
+        })
+    }
+
+    fn component(part: &Part) -> Component {
+        let made = part
+            .properties
+            .iter()
+            .fold(Component::new(&part.name), |made, written| {
+                made.with_property(property(written))
+            });
+        part.components
+            .iter()
+            .fold(made, |made, inner| made.with_component(component(inner)))
+    }
+
+    fn event(happening: &Happening) -> Event {
+        let mut made = Event::new(&happening.uid, happening.stamp.parse().unwrap());
+        if let Some(sequence) = happening.sequence {
+            made = made.with_sequence(sequence);
+        }
+        if let Some(start) = &happening.start {
+            made = made.with_start(time(start));
+        }
+        if let Some(end) = &happening.end {
+            made = made.with_end(time(end));
+        }
+        if let Some(duration) = &happening.duration {
+            made = made.with_duration(Duration::parse(duration).unwrap());
+        }
+        if let Some(text) = &happening.summary {
+            made = made.with_summary(text);
+        }
+        if let Some(text) = &happening.description {
+            made = made.with_description(text);
+        }
+        if let Some(text) = &happening.location {
+            made = made.with_location(text);
+        }
+        if let Some(url) = &happening.url {
+            made = made.with_url(url);
+        }
+        if let Some(status) = &happening.status {
+            let status = Status::ALL
+                .into_iter()
+                .find(|each| each.word().eq_ignore_ascii_case(status))
+                .unwrap();
+            made = made.with_status(status);
+        }
+        if let Some(transparency) = &happening.transparency {
+            let transparency = Transparency::ALL
+                .into_iter()
+                .find(|each| each.word().eq_ignore_ascii_case(transparency))
+                .unwrap();
+            made = made.with_transparency(transparency);
+        }
+        let made = happening
+            .extra
+            .iter()
+            .fold(made, |made, written| made.with_property(property(written)));
+        happening
+            .components
+            .iter()
+            .fold(made, |made, part| made.with_component(component(part)))
+    }
+
+    fn read(input: Json) -> Json {
+        let file: File = serde_json::from_value(input).unwrap();
+        match Calendar::read_all(&bytes(&file), limits(&file.limits)) {
+            Ok(calendars) => json!({
+                "ok": calendars.iter().map(|calendar| component_json(calendar.component())).collect::<Vec<_>>()
+            }),
+            Err(error) => refused(error),
+        }
+    }
+
+    fn events(input: Json) -> Json {
+        let file: File = serde_json::from_value(input).unwrap();
+        let answer =
+            Calendar::read_all(&bytes(&file), limits(&file.limits)).and_then(|calendars| {
+                let mut all = Vec::new();
+                for calendar in &calendars {
+                    all.extend(calendar.events()?.iter().map(event_json));
+                }
+                Ok(all)
+            });
+        match answer {
+            Ok(all) => json!({ "ok": all }),
+            Err(error) => refused(error),
+        }
+    }
+
+    fn write(input: Json) -> Json {
+        let input: Write = serde_json::from_value(input).unwrap();
+        let calendar = input
+            .properties
+            .iter()
+            .fold(Calendar::new(&input.product), |calendar, written| {
+                calendar.with_property(property(written))
+            });
+        let written = input
+            .events
+            .iter()
+            .try_fold(calendar, |calendar, happening| {
+                calendar.with_event(&event(happening))
+            })
+            .map(|calendar| {
+                input.components.iter().fold(calendar, |calendar, part| {
+                    calendar.with_component(component(part))
+                })
+            })
+            .and_then(|calendar| calendar.write());
+        match written {
+            Ok(text) => json!({ "ok": text }),
+            Err(error) => refused(error),
+        }
+    }
+
+    fn answer(case: &str, input: Json) -> Json {
+        match case.split('/').next() {
+            Some("fold") => {
+                let input: Folded = serde_json::from_value(input).unwrap();
+                json!({ "ok": fold(&input.line) })
+            }
+            Some("escape") => {
+                let input: Escaped = serde_json::from_value(input).unwrap();
+                json!({ "ok": escaped(&input.text) })
+            }
+            Some("unescape") => {
+                let input: Unescaped = serde_json::from_value(input).unwrap();
+                json!({ "ok": unescaped(&input.value) })
+            }
+            Some("read") => read(input),
+            Some("events") => events(input),
+            Some("write") => write(input),
+            _ => panic!("{case}: no such kind of case"),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/ical"),
+            "ical",
+            |vector: Vector| {
+                let answer = answer(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
+        .unwrap();
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "ical",
+  "case": "read/mixed-line-ends",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nA:1\nB:2\rC:3\r\nEND:VCALENDAR"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "A",
+            "value": "1"
+          },
+          {
+            "name": "B",
+            "value": "2"
+          },
+          {
+            "name": "C",
+            "value": "3"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

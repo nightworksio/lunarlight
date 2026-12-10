@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "events/rfc5545/zoned",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:19970901T130000Z-123404@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART;TZID=America/New_York:19970903T163000\r\nDURATION:PT1H\r\nSUMMARY:Checkup\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "19970901T130000Z-123404@example.com",
+        "stamp": "1997-09-01T13:00:00Z",
+        "start": {
+          "zoned": "1997-09-03T16:30:00",
+          "zone": "America/New_York"
+        },
+        "duration": "PT1H",
+        "summary": "Checkup"
+      }
+    ]
+  }
+}

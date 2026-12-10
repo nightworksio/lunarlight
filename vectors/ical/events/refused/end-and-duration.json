@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "events/refused/end-and-duration",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261224T080000Z\r\nDURATION:PT1H\r\nX:1\r\nDTEND:20261224T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "end_and_duration",
+    "line": 9
+  }
+}

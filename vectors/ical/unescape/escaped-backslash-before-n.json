@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "unescape/escaped-backslash-before-n",
+  "input": {
+    "value": "a\\\\nb"
+  },
+  "expect": {
+    "ok": "a\\nb"
+  }
+}

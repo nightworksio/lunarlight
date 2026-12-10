@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/lf",
+  "input": {
+    "text": "Regel 1\nRegel 2"
+  },
+  "expect": {
+    "ok": "Regel 1\\nRegel 2"
+  }
+}

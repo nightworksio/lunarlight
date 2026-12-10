@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/not-calendar/vcard",
+  "input": {
+    "text": "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jane Doe\r\nEND:VCARD\r\n"
+  },
+  "expect": {
+    "error": "not_calendar",
+    "line": 1
+  }
+}

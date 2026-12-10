@@ -1,0 +1,44 @@
+{
+  "component": "ical",
+  "case": "write/a-reminder-with-an-alarm",
+  "input": {
+    "product": "-//Example//Call workflow//EN",
+    "events": [
+      {
+        "uid": "call-42@example.com",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "utc": "2026-12-04T13:00:00Z"
+        },
+        "end": {
+          "utc": "2026-12-04T13:15:00Z"
+        },
+        "summary": "Call Example, Inc.",
+        "description": "Ask about the offer;\nthen send the quote.",
+        "url": "https://example.com/leads/42",
+        "components": [
+          {
+            "name": "VALARM",
+            "properties": [
+              {
+                "name": "TRIGGER",
+                "raw": "-PT10M"
+              },
+              {
+                "name": "ACTION",
+                "raw": "DISPLAY"
+              },
+              {
+                "name": "DESCRIPTION",
+                "text": "Call Example, Inc."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Call workflow//EN\r\nBEGIN:VEVENT\r\nUID:call-42@example.com\r\nDTSTAMP:20261203T100000Z\r\nDTSTART:20261204T130000Z\r\nDTEND:20261204T131500Z\r\nSUMMARY:Call Example\\, Inc.\r\nDESCRIPTION:Ask about the offer\\;\\nthen send the quote.\r\nURL:https://example.com/leads/42\r\nBEGIN:VALARM\r\nTRIGGER:-PT10M\r\nACTION:DISPLAY\r\nDESCRIPTION:Call Example\\, Inc.\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

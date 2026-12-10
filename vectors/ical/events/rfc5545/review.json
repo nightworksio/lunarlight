@@ -1,0 +1,32 @@
+{
+  "component": "ical",
+  "case": "events/rfc5545/review",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:19970901T130000Z-123401@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART:19970903T163000Z\r\nDTEND:19970903T190000Z\r\nSUMMARY:Annual Employee Review\r\nCLASS:PRIVATE\r\nCATEGORIES:BUSINESS,HUMAN RESOURCES\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "19970901T130000Z-123401@example.com",
+        "stamp": "1997-09-01T13:00:00Z",
+        "start": {
+          "utc": "1997-09-03T16:30:00Z"
+        },
+        "end": {
+          "utc": "1997-09-03T19:00:00Z"
+        },
+        "summary": "Annual Employee Review",
+        "extra": [
+          {
+            "name": "CLASS",
+            "value": "PRIVATE"
+          },
+          {
+            "name": "CATEGORIES",
+            "value": "BUSINESS,HUMAN RESOURCES"
+          }
+        ]
+      }
+    ]
+  }
+}

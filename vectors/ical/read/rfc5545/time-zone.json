@@ -1,0 +1,93 @@
+{
+  "component": "ical",
+  "case": "read/rfc5545/time-zone",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:America/New_York\r\nLAST-MODIFIED:20050809T050000Z\r\nBEGIN:DAYLIGHT\r\nDTSTART:20070311T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\r\nTZOFFSETFROM:-0500\r\nTZOFFSETTO:-0400\r\nTZNAME:EDT\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nDTSTART:20071104T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\r\nTZOFFSETFROM:-0400\r\nTZOFFSETTO:-0500\r\nTZNAME:EST\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "PRODID",
+            "value": "-//Example//Test//EN"
+          }
+        ],
+        "components": [
+          {
+            "name": "VTIMEZONE",
+            "properties": [
+              {
+                "name": "TZID",
+                "value": "America/New_York"
+              },
+              {
+                "name": "LAST-MODIFIED",
+                "value": "20050809T050000Z"
+              }
+            ],
+            "components": [
+              {
+                "name": "DAYLIGHT",
+                "properties": [
+                  {
+                    "name": "DTSTART",
+                    "value": "20070311T020000"
+                  },
+                  {
+                    "name": "RRULE",
+                    "value": "FREQ=YEARLY;BYMONTH=3;BYDAY=2SU"
+                  },
+                  {
+                    "name": "TZOFFSETFROM",
+                    "value": "-0500"
+                  },
+                  {
+                    "name": "TZOFFSETTO",
+                    "value": "-0400"
+                  },
+                  {
+                    "name": "TZNAME",
+                    "value": "EDT"
+                  }
+                ],
+                "components": []
+              },
+              {
+                "name": "STANDARD",
+                "properties": [
+                  {
+                    "name": "DTSTART",
+                    "value": "20071104T020000"
+                  },
+                  {
+                    "name": "RRULE",
+                    "value": "FREQ=YEARLY;BYMONTH=11;BYDAY=1SU"
+                  },
+                  {
+                    "name": "TZOFFSETFROM",
+                    "value": "-0400"
+                  },
+                  {
+                    "name": "TZOFFSETTO",
+                    "value": "-0500"
+                  },
+                  {
+                    "name": "TZNAME",
+                    "value": "EST"
+                  }
+                ],
+                "components": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

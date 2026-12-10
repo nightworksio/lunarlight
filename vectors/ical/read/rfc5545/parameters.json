@@ -1,0 +1,130 @@
+{
+  "component": "ical",
+  "case": "read/rfc5545/parameters",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nATTENDEE;DELEGATED-TO=\"mailto:jdoe@example.com\",\"mailto:jqpublic@example.com\":mailto:jsmith@example.com\r\nATTENDEE;RSVP=TRUE;ROLE=REQ-PARTICIPANT;CUTYPE=GROUP:mailto:employee-A@example.com\r\nORGANIZER;CN=\"John Smith\":mailto:jsmith@example.com\r\nATTACH;FMTTYPE=text/plain;ENCODING=BASE64;VALUE=BINARY:VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4\r\nGEO;X-ADDRESS=Pittsburgh Pirates^n115 Federal St^nPittsburgh, PA 15212:40.446816;-80.00366\r\nX-SAID;X-TEXT=^'quoted^' and ^^caret^x:1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "PRODID",
+            "value": "-//Example//Test//EN"
+          }
+        ],
+        "components": [
+          {
+            "name": "VEVENT",
+            "properties": [
+              {
+                "name": "ATTENDEE",
+                "params": [
+                  {
+                    "name": "DELEGATED-TO",
+                    "values": [
+                      "mailto:jdoe@example.com",
+                      "mailto:jqpublic@example.com"
+                    ]
+                  }
+                ],
+                "value": "mailto:jsmith@example.com"
+              },
+              {
+                "name": "ATTENDEE",
+                "params": [
+                  {
+                    "name": "RSVP",
+                    "values": [
+                      "TRUE"
+                    ]
+                  },
+                  {
+                    "name": "ROLE",
+                    "values": [
+                      "REQ-PARTICIPANT"
+                    ]
+                  },
+                  {
+                    "name": "CUTYPE",
+                    "values": [
+                      "GROUP"
+                    ]
+                  }
+                ],
+                "value": "mailto:employee-A@example.com"
+              },
+              {
+                "name": "ORGANIZER",
+                "params": [
+                  {
+                    "name": "CN",
+                    "values": [
+                      "John Smith"
+                    ]
+                  }
+                ],
+                "value": "mailto:jsmith@example.com"
+              },
+              {
+                "name": "ATTACH",
+                "params": [
+                  {
+                    "name": "FMTTYPE",
+                    "values": [
+                      "text/plain"
+                    ]
+                  },
+                  {
+                    "name": "ENCODING",
+                    "values": [
+                      "BASE64"
+                    ]
+                  },
+                  {
+                    "name": "VALUE",
+                    "values": [
+                      "BINARY"
+                    ]
+                  }
+                ],
+                "value": "VGhlIHF1aWNrIGJyb3duIGZveCBqdW1wcyBvdmVyIHRoZSBsYXp5IGRvZy4"
+              },
+              {
+                "name": "GEO",
+                "params": [
+                  {
+                    "name": "X-ADDRESS",
+                    "values": [
+                      "Pittsburgh Pirates\n115 Federal St\nPittsburgh",
+                      " PA 15212"
+                    ]
+                  }
+                ],
+                "value": "40.446816;-80.00366"
+              },
+              {
+                "name": "X-SAID",
+                "params": [
+                  {
+                    "name": "X-TEXT",
+                    "values": [
+                      "\"quoted\" and ^caret^x"
+                    ]
+                  }
+                ],
+                "value": "1"
+              }
+            ],
+            "components": []
+          }
+        ]
+      }
+    ]
+  }
+}

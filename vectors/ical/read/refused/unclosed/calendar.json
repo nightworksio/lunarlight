@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/unclosed/calendar",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "line": 1
+  }
+}

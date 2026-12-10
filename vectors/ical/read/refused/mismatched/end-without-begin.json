@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/mismatched/end-without-begin",
+  "input": {
+    "text": "END:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "mismatched",
+    "line": 1
+  }
+}

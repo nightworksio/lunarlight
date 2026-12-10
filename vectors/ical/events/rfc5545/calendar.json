@@ -1,0 +1,34 @@
+{
+  "component": "ical",
+  "case": "events/rfc5545/calendar",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nPRODID:-//xyz Corp//NONSGML PDA Calendar Version 1.0//EN\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTAMP:19960704T120000Z\r\nUID:uid1@example.com\r\nORGANIZER:mailto:jsmith@example.com\r\nDTSTART:19960918T143000Z\r\nDTEND:19960920T220000Z\r\nSTATUS:CONFIRMED\r\nCATEGORIES:CONFERENCE\r\nSUMMARY:Networld+Interop Conference\r\nDESCRIPTION:Networld+Interop Conference\r\n  and Exhibit\\nAtlanta World Congress Center\\n\r\n Atlanta\\, Georgia\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "uid1@example.com",
+        "stamp": "1996-07-04T12:00:00Z",
+        "start": {
+          "utc": "1996-09-18T14:30:00Z"
+        },
+        "end": {
+          "utc": "1996-09-20T22:00:00Z"
+        },
+        "summary": "Networld+Interop Conference",
+        "description": "Networld+Interop Conference and Exhibit\nAtlanta World Congress Center\nAtlanta, Georgia",
+        "status": "confirmed",
+        "extra": [
+          {
+            "name": "ORGANIZER",
+            "value": "mailto:jsmith@example.com"
+          },
+          {
+            "name": "CATEGORIES",
+            "value": "CONFERENCE"
+          }
+        ]
+      }
+    ]
+  }
+}

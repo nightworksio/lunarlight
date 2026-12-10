@@ -1,0 +1,36 @@
+{
+  "component": "ical",
+  "case": "read/hostile/escaped-break-stays-in-its-value",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nSUMMARY:a\\nATTENDEE:mailto:x@example.com\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "PRODID",
+            "value": "-//Example//Test//EN"
+          }
+        ],
+        "components": [
+          {
+            "name": "VEVENT",
+            "properties": [
+              {
+                "name": "SUMMARY",
+                "value": "a\\nATTENDEE:mailto:x@example.com"
+              }
+            ],
+            "components": []
+          }
+        ]
+      }
+    ]
+  }
+}

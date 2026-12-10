@@ -1,0 +1,33 @@
+{
+  "component": "ical",
+  "case": "events/rfc5545/transparent",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:19970901T130000Z-123402@example.com\r\nDTSTAMP:19970901T130000Z\r\nDTSTART:19970401T163000Z\r\nDTEND:19970402T010000Z\r\nSUMMARY:Laurel is in sensitivity awareness class.\r\nCLASS:PUBLIC\r\nCATEGORIES:BUSINESS,HUMAN RESOURCES\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "19970901T130000Z-123402@example.com",
+        "stamp": "1997-09-01T13:00:00Z",
+        "start": {
+          "utc": "1997-04-01T16:30:00Z"
+        },
+        "end": {
+          "utc": "1997-04-02T01:00:00Z"
+        },
+        "summary": "Laurel is in sensitivity awareness class.",
+        "transparency": "transparent",
+        "extra": [
+          {
+            "name": "CLASS",
+            "value": "PUBLIC"
+          },
+          {
+            "name": "CATEGORIES",
+            "value": "BUSINESS,HUMAN RESOURCES"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "ical",
+  "case": "events/rfc5545/several-days",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:20070423T123432Z-541111@example.com\r\nDTSTAMP:20070423T123432Z\r\nDTSTART;VALUE=DATE:20070628\r\nDTEND;VALUE=DATE:20070709\r\nSUMMARY:Festival International de Jazz de Montreal\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "20070423T123432Z-541111@example.com",
+        "stamp": "2007-04-23T12:34:32Z",
+        "start": {
+          "date": "2007-06-28"
+        },
+        "end": {
+          "date": "2007-07-09"
+        },
+        "summary": "Festival International de Jazz de Montreal",
+        "transparency": "transparent"
+      }
+    ]
+  }
+}

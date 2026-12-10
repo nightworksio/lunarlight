@@ -1,0 +1,16 @@
+{
+  "component": "ical",
+  "case": "write/refused/raw-with-a-control-character",
+  "input": {
+    "product": "p",
+    "properties": [
+      {
+        "name": "METHOD",
+        "raw": "PUBLISH\u0000"
+      }
+    ]
+  },
+  "expect": {
+    "error": "control"
+  }
+}

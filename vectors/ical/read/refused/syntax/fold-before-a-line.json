@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/syntax/fold-before-a-line",
+  "input": {
+    "text": " X:1\r\nBEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "syntax",
+    "line": 1
+  }
+}

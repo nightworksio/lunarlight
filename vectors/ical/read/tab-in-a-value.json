@@ -1,0 +1,29 @@
+{
+  "component": "ical",
+  "case": "read/tab-in-a-value",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nX;P=\"a\tb\":c\td\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "X",
+            "params": [
+              {
+                "name": "P",
+                "values": [
+                  "a\tb"
+                ]
+              }
+            ],
+            "value": "c\td"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

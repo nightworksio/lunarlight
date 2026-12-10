@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "read/blank-lines-passed-over",
+  "input": {
+    "text": "\r\nBEGIN:VCALENDAR\r\n\r\nVERSION:2.0\r\n \r\nEND:VCALENDAR\r\n\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

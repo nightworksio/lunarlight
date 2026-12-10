@@ -1,0 +1,18 @@
+{
+  "component": "ical",
+  "case": "events/texts-unescaped",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:a\\,b@example.com\r\nSUMMARY:Kerst\\; borrel\\, boven\r\nDESCRIPTION:Regel 1\\nRegel 2\\NRegel 3\\\\n\r\nLOCATION:Zaal\\:1\r\nURL:https://example.com/?a=1\\,2\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "a,b@example.com",
+        "summary": "Kerst; borrel, boven",
+        "description": "Regel 1\nRegel 2\nRegel 3\\n",
+        "location": "Zaal:1",
+        "url": "https://example.com/?a=1\\,2"
+      }
+    ]
+  }
+}

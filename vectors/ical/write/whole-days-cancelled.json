@@ -1,0 +1,36 @@
+{
+  "component": "ical",
+  "case": "write/whole-days-cancelled",
+  "input": {
+    "product": "p",
+    "properties": [
+      {
+        "name": "CALSCALE",
+        "raw": "GREGORIAN"
+      },
+      {
+        "name": "METHOD",
+        "raw": "CANCEL"
+      }
+    ],
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "sequence": 2,
+        "start": {
+          "date": "2026-12-31"
+        },
+        "end": {
+          "date": "2027-01-01"
+        },
+        "summary": "a\n\nb",
+        "status": "cancelled",
+        "transparency": "opaque"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nCALSCALE:GREGORIAN\r\nMETHOD:CANCEL\r\nBEGIN:VEVENT\r\nUID:u\r\nSEQUENCE:2\r\nDTSTAMP:20261203T100000Z\r\nDTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\nSUMMARY:a\\n\\nb\r\nSTATUS:CANCELLED\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

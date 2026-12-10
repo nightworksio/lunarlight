@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "read/cr-line-ends",
+  "input": {
+    "text": "BEGIN:VCALENDAR\rVERSION:2.0\rEND:VCALENDAR\r"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

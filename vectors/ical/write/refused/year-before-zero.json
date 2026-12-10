@@ -1,0 +1,19 @@
+{
+  "component": "ical",
+  "case": "write/refused/year-before-zero",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "date": "-000001-12-31"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "error": "year"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "component": "ical",
+  "case": "events/durations",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261224T080000Z\r\nDURATION:P7D\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2\r\nDTSTART:20261224T080000Z\r\nDURATION:PT90M\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:3\r\nDTSTART:20261224T080000Z\r\nDURATION:P15DT5H0M20S\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:4\r\nDTSTART:20261224T080000Z\r\nDURATION:PT0S\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:5\r\nDTSTART:20261224T080000Z\r\nDURATION:+PT36H\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:6\r\nDTSTART:20261224T080000Z\r\nDURATION:P000000000000000000001D\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "1",
+        "start": {
+          "utc": "2026-12-24T08:00:00Z"
+        },
+        "duration": "P1W"
+      },
+      {
+        "uid": "2",
+        "start": {
+          "utc": "2026-12-24T08:00:00Z"
+        },
+        "duration": "PT1H30M"
+      },
+      {
+        "uid": "3",
+        "start": {
+          "utc": "2026-12-24T08:00:00Z"
+        },
+        "duration": "P15DT5H20S"
+      },
+      {
+        "uid": "4",
+        "start": {
+          "utc": "2026-12-24T08:00:00Z"
+        },
+        "duration": "PT0S"
+      },
+      {
+        "uid": "5",
+        "start": {
+          "utc": "2026-12-24T08:00:00Z"
+        },
+        "duration": "PT36H"
+      },
+      {
+        "uid": "6",
+        "start": {
+          "utc": "2026-12-24T08:00:00Z"
+        },
+        "duration": "P1D"
+      }
+    ]
+  }
+}

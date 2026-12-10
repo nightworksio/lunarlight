@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/injection",
+  "input": {
+    "text": "x\r\nATTENDEE:mailto:someone@example.com"
+  },
+  "expect": {
+    "ok": "x\\nATTENDEE:mailto:someone@example.com"
+  }
+}

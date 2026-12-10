@@ -1,0 +1,42 @@
+{
+  "component": "ical",
+  "case": "read/quoted-parameter-with-separators",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nX;A=\"a;b:c,d\";B=,;C=\"\":v\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "X",
+            "params": [
+              {
+                "name": "A",
+                "values": [
+                  "a;b:c,d"
+                ]
+              },
+              {
+                "name": "B",
+                "values": [
+                  "",
+                  ""
+                ]
+              },
+              {
+                "name": "C",
+                "values": [
+                  ""
+                ]
+              }
+            ],
+            "value": "v"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/outside/before",
+  "input": {
+    "text": "VERSION:2.0\r\nBEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "outside",
+    "line": 1
+  }
+}

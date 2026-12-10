@@ -1,0 +1,30 @@
+{
+  "component": "ical",
+  "case": "events/windows-zone-name",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nDTSTART;TZID=\"W. Europe Standard Time\":20261224T090000\r\nDTEND;TZID=\"W. Europe Standard Time\":20261224T093000\r\nUID:040000008200E00074C5B7101A82E008\r\nDTSTAMP:20261203T100000Z\r\nSUMMARY;LANGUAGE=nl-NL:Overleg\r\nX-MICROSOFT-CDO-BUSYSTATUS:BUSY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "040000008200E00074C5B7101A82E008",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "zoned": "2026-12-24T09:00:00",
+          "zone": "W. Europe Standard Time"
+        },
+        "end": {
+          "zoned": "2026-12-24T09:30:00",
+          "zone": "W. Europe Standard Time"
+        },
+        "summary": "Overleg",
+        "extra": [
+          {
+            "name": "X-MICROSOFT-CDO-BUSYSTATUS",
+            "value": "BUSY"
+          }
+        ]
+      }
+    ]
+  }
+}

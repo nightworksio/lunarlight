@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "unescape/trailing-backslash-kept",
+  "input": {
+    "value": "end\\"
+  },
+  "expect": {
+    "ok": "end\\"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "component": "ical",
+  "case": "read/limits/params-at",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nATTENDEE;MEMBER=a,b;CN=c:mailto:x@example.com\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "limits": {
+      "params": 3
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "PRODID",
+            "value": "-//Example//Test//EN"
+          }
+        ],
+        "components": [
+          {
+            "name": "VEVENT",
+            "properties": [
+              {
+                "name": "ATTENDEE",
+                "params": [
+                  {
+                    "name": "MEMBER",
+                    "values": [
+                      "a",
+                      "b"
+                    ]
+                  },
+                  {
+                    "name": "CN",
+                    "values": [
+                      "c"
+                    ]
+                  }
+                ],
+                "value": "mailto:x@example.com"
+              }
+            ],
+            "components": [
+              {
+                "name": "VALARM",
+                "properties": [
+                  {
+                    "name": "ACTION",
+                    "value": "DISPLAY"
+                  }
+                ],
+                "components": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

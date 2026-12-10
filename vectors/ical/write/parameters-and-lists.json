@@ -1,0 +1,68 @@
+{
+  "component": "ical",
+  "case": "write/parameters-and-lists",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "extra": [
+          {
+            "name": "categories",
+            "texts": [
+              "Work, office",
+              "Travel"
+            ]
+          },
+          {
+            "name": "ORGANIZER",
+            "params": [
+              {
+                "name": "CN",
+                "values": [
+                  "Doe, Jane"
+                ]
+              }
+            ],
+            "raw": "mailto:jane@example.com"
+          },
+          {
+            "name": "ATTENDEE",
+            "params": [
+              {
+                "name": "MEMBER",
+                "values": [
+                  "mailto:a@example.com",
+                  "mailto:b@example.com"
+                ]
+              },
+              {
+                "name": "x-said",
+                "values": [
+                  "\"hi\" ^ there\r\nbye"
+                ]
+              }
+            ],
+            "raw": "mailto:c@example.com"
+          },
+          {
+            "name": "X-EMPTY",
+            "params": [
+              {
+                "name": "X-NONE",
+                "values": [
+                  ""
+                ]
+              }
+            ],
+            "text": ""
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTAMP:20261203T100000Z\r\nCATEGORIES:Work\\, office,Travel\r\nORGANIZER;CN=\"Doe, Jane\":mailto:jane@example.com\r\nATTENDEE;MEMBER=\"mailto:a@example.com\",\"mailto:b@example.com\";X-SAID=^'hi^'\r\n  ^^ there^nbye:mailto:c@example.com\r\nX-EMPTY;X-NONE=:\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

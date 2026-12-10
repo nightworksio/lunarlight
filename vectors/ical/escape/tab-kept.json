@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/tab-kept",
+  "input": {
+    "text": "a\tb"
+  },
+  "expect": {
+    "ok": "a\tb"
+  }
+}

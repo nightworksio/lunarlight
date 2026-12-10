@@ -1,0 +1,25 @@
+{
+  "component": "ical",
+  "case": "events/sequence-past-what-is-counted",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nSEQUENCE:4294967296\r\nSEQUENCE:99999999999999999999\r\nSEQUENCE:0004294967295\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "1",
+        "sequence": 4294967295,
+        "extra": [
+          {
+            "name": "SEQUENCE",
+            "value": "4294967296"
+          },
+          {
+            "name": "SEQUENCE",
+            "value": "99999999999999999999"
+          }
+        ]
+      }
+    ]
+  }
+}

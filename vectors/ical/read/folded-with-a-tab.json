@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "read/folded-with-a-tab",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nX:a\r\n\tb\r\n \tc\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "X",
+            "value": "ab\tc"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

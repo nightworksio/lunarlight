@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "unescape/upper-n",
+  "input": {
+    "value": "a\\Nb"
+  },
+  "expect": {
+    "ok": "a\nb"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "ical",
+  "case": "read/lower-case-names",
+  "input": {
+    "text": "begin:vcalendar\r\nversion:2.0\r\nx-wr-calname;language=nl:Agenda\r\nend:vcalendar\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "X-WR-CALNAME",
+            "params": [
+              {
+                "name": "LANGUAGE",
+                "values": [
+                  "nl"
+                ]
+              }
+            ],
+            "value": "Agenda"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

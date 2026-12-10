@@ -1,0 +1,31 @@
+{
+  "component": "ical",
+  "case": "read/stream-of-two",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nX:1\r\nEND:VCALENDAR\r\nBEGIN:VCALENDAR\r\nX:2\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "X",
+            "value": "1"
+          }
+        ],
+        "components": []
+      },
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "X",
+            "value": "2"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

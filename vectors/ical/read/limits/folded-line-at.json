@@ -1,0 +1,24 @@
+{
+  "component": "ical",
+  "case": "read/limits/folded-line-at",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nX:abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\n abcdefghij\r\nEND:VCALENDAR\r\n",
+    "limits": {
+      "line_bytes": 102
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "X",
+            "value": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

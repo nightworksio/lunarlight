@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "read/refused/not-text/latin-1",
+  "input": {
+    "base64": "QkVHSU46VkNBTEVOREFSDQpTVU1NQVJZOmNhZukNCkVORDpWQ0FMRU5EQVINCg=="
+  },
+  "expect": {
+    "error": "not_text",
+    "line": 2
+  }
+}

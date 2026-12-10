@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/unicode-line-separators-kept",
+  "input": {
+    "text": "ab c d"
+  },
+  "expect": {
+    "ok": "ab c d"
+  }
+}

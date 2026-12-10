@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "read/empty-value",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nX-EMPTY:\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "X-EMPTY",
+            "value": ""
+          }
+        ],
+        "components": []
+      }
+    ]
+  }
+}

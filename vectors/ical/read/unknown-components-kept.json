@@ -1,0 +1,47 @@
+{
+  "component": "ical",
+  "case": "read/unknown-components-kept",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTODO\r\nSUMMARY:a\r\nBEGIN:X-PART\r\nX-A:1\r\nEND:X-PART\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "name": "VCALENDAR",
+        "properties": [
+          {
+            "name": "VERSION",
+            "value": "2.0"
+          },
+          {
+            "name": "PRODID",
+            "value": "-//Example//Test//EN"
+          }
+        ],
+        "components": [
+          {
+            "name": "VTODO",
+            "properties": [
+              {
+                "name": "SUMMARY",
+                "value": "a"
+              }
+            ],
+            "components": [
+              {
+                "name": "X-PART",
+                "properties": [
+                  {
+                    "name": "X-A",
+                    "value": "1"
+                  }
+                ],
+                "components": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

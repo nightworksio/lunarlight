@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "unescape/plain",
+  "input": {
+    "value": "Kerst borrel"
+  },
+  "expect": {
+    "ok": "Kerst borrel"
+  }
+}

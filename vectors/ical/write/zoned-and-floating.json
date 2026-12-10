@@ -1,0 +1,41 @@
+{
+  "component": "ical",
+  "case": "write/zoned-and-floating",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "1",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "zoned": "2026-12-24T09:00:00",
+          "zone": "Europe/Amsterdam"
+        },
+        "duration": "PT1H30M"
+      },
+      {
+        "uid": "2",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "zoned": "2026-12-24T09:00:00",
+          "zone": "(UTC+01:00) Amsterdam, Berlin"
+        },
+        "end": {
+          "zoned": "2026-12-24T10:00:00",
+          "zone": "(UTC+01:00) Amsterdam, Berlin"
+        }
+      },
+      {
+        "uid": "3",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "floating": "2026-12-24T08:00:00"
+        },
+        "duration": "-P1W"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTAMP:20261203T100000Z\r\nDTSTART;TZID=Europe/Amsterdam:20261224T090000\r\nDURATION:PT1H30M\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2\r\nDTSTAMP:20261203T100000Z\r\nDTSTART;TZID=\"(UTC+01:00) Amsterdam, Berlin\":20261224T090000\r\nDTEND;TZID=\"(UTC+01:00) Amsterdam, Berlin\":20261224T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:3\r\nDTSTAMP:20261203T100000Z\r\nDTSTART:20261224T080000\r\nDURATION:-P1W\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

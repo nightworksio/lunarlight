@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "unescape/empty",
+  "input": {
+    "value": ""
+  },
+  "expect": {
+    "ok": ""
+  }
+}

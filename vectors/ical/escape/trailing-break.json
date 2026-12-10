@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/trailing-break",
+  "input": {
+    "text": "end\n"
+  },
+  "expect": {
+    "ok": "end\\n"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "unescape/unescaped-separators-kept",
+  "input": {
+    "value": "a;b,c"
+  },
+  "expect": {
+    "ok": "a;b,c"
+  }
+}

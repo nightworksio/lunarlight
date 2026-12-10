@@ -1,0 +1,28 @@
+{
+  "component": "ical",
+  "case": "write/injection/texts-escaped",
+  "input": {
+    "product": "p\r\nX-EVIL:1",
+    "properties": [
+      {
+        "name": "X-WR-CALNAME",
+        "text": "n\r\nX-EVIL:2"
+      }
+    ],
+    "events": [
+      {
+        "uid": "u\r\nATTENDEE:x",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "utc": "2026-12-03T10:00:00Z"
+        },
+        "summary": "t\r\nATTENDEE:mailto:x@example.com",
+        "location": "Naam\rMETHOD:REQUEST",
+        "description": "a\u0000b\u0007c\u001bd"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\\nX-EVIL:1\r\nX-WR-CALNAME:n\\nX-EVIL:2\r\nBEGIN:VEVENT\r\nUID:u\\nATTENDEE:x\r\nDTSTAMP:20261203T100000Z\r\nDTSTART:20261203T100000Z\r\nSUMMARY:t\\nATTENDEE:mailto:x@example.com\r\nDESCRIPTION:abcd\r\nLOCATION:Naam\\nMETHOD:REQUEST\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

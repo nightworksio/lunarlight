@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "events/refused/start-second-past-59",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261231T235960Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "value",
+    "line": 6
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "read/refused/empty/nothing",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

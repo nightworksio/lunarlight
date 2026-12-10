@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/colon-kept",
+  "input": {
+    "text": "mailto:someone@example.com"
+  },
+  "expect": {
+    "ok": "mailto:someone@example.com"
+  }
+}

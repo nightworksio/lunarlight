@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "unescape/unknown-escape-kept",
+  "input": {
+    "value": "a\\:b\\tc"
+  },
+  "expect": {
+    "ok": "a:b\\tc"
+  }
+}

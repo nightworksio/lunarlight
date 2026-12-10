@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "read/refused/empty/blank-lines",
+  "input": {
+    "text": "\r\n\r\n \r\n"
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/every-break-kept",
+  "input": {
+    "text": "a\r\n\r\nb\n\nc"
+  },
+  "expect": {
+    "ok": "a\\n\\nb\\n\\nc"
+  }
+}
