@@ -15,6 +15,11 @@
 //!   the night the clocks go from three back to two, a job set for half past
 //!   two runs once, at the first half past two, rather than twice.
 //!
+//! The conversion is public as [`instant`], for a caller that places its own
+//! times on a wall clock: it takes a [`Gap`], which is either the jump above
+//! or RFC 5545's reading of a skipped time, moved on by the gap's length,
+//! which a calendar's events keep their length by.
+//!
 //! What is here:
 //!
 //! - [`Cron`]: a five-field expression, or `@hourly`, `@daily`, `@weekly`
@@ -58,3 +63,4 @@ pub use cron::{Cron, MOST_BYTES, SHORTCUTS};
 pub use error::{Error, Field};
 pub use quiet::{Quiet, Stretch};
 pub use schedule::{Fires, Schedule};
+pub use zone::{Gap, instant};

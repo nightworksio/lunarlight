@@ -17,6 +17,11 @@
 //!   of instants. `expect` is `{ "ok": [ { "holds", "start", "end" }, … ] }`:
 //!   for each instant, whether the window holds it, and the stretch of the
 //!   window it is inside or comes before.
+//! - `instant/…`: `input` is `{ "zone", "wall", "gap" }`, a wall-clock time
+//!   written `YYYY-MM-DDTHH:MM:SS` and `jump` or `shift`, the directory
+//!   below `instant/` named for it. `expect` is `{ "ok": … }`, the instant
+//!   the time stands for in the zone, or `null` past the last instant
+//!   `jiff` holds, 22:00 UTC on 30 December 9999.
 //!
 //! An error is its kind: `too_long`, `fields`, `shortcut`, `name`,
 //! `special`, `value`, `out_of_bounds`, `backwards`, `step` and `never` for
@@ -34,13 +39,17 @@
 //! those whose clocks change in each way: `Europe/Amsterdam` and
 //! `America/New_York` by an hour, at different times of night,
 //! `Australia/Lord_Howe` by half an hour, and `Pacific/Apia`, which skipped
-//! the whole of 30 December 2011.
+//! the whole of 30 December 2011. An `instant/` case was answered by
+//! reading the time with `zoneinfo`'s two folds: the first of a time the
+//! clocks repeat, the offset from before a gap for `shift`, and for `jump`
+//! the first second whose offset is the one after.
 
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
+    use jiff::civil::DateTime;
     use jiff::tz::TimeZone;
-    use lunarlight_schedule::{Cron, Error, Field, Quiet, Schedule};
+    use lunarlight_schedule::{Cron, Error, Field, Gap, Quiet, Schedule, instant as placed};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -66,6 +75,14 @@ mod runner {
         window: String,
         zone: String,
         at: Vec<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Placed {
+        zone: String,
+        wall: String,
+        gap: String,
     }
 
     /// A refusal as a vector expects it: its kind, and the field it is
@@ -140,11 +157,24 @@ mod runner {
         }
     }
 
+    fn wall(input: Json) -> Json {
+        let input: Placed = serde_json::from_value(input).unwrap();
+        let gap = match input.gap.as_str() {
+            "jump" => Gap::Jump,
+            "shift" => Gap::Shift,
+            other => panic!("{other}: no such gap"),
+        };
+        let wall: DateTime = input.wall.parse().unwrap();
+        let at = placed(&zone(&input.zone), wall, gap);
+        json!({ "ok": at.map(|at| at.to_string()) })
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("cron") => cron(input),
             Some("fires") => fires(input),
             Some("quiet") => quiet(input),
+            Some("instant") => wall(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

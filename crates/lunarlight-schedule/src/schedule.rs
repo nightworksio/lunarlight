@@ -7,7 +7,7 @@ use jiff::{Timestamp, ToSpan as _};
 use lunarlight_clock::Clock;
 
 use crate::cron::Cron;
-use crate::zone::instant;
+use crate::zone::{Gap, instant};
 
 /// A [`Cron`] read in a zone: the instants it fires at.
 ///
@@ -53,7 +53,7 @@ impl Schedule {
         let mut from = self.zone.to_datetime(after);
         loop {
             let wall = self.cron.next_wall(from)?;
-            let at = instant(&self.zone, wall)?;
+            let at = instant(&self.zone, wall, Gap::Jump)?;
             // A minute reached no later than `after` is passed over: the one
             // `after` falls in, and a minute the clocks repeat, which is
             // reached first before `after` where `after` is in its second

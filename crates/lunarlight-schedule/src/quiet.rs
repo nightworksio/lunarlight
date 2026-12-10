@@ -19,7 +19,7 @@ use lunarlight_clock::Clock;
 
 use crate::cron::MOST_BYTES;
 use crate::error::Error;
-use crate::zone::instant;
+use crate::zone::{Gap, instant};
 
 /// The minutes in a day.
 const DAY: u16 = 1440;
@@ -182,8 +182,8 @@ impl Quiet {
         let start = at(day, self.from)?;
         let end = start.checked_add(i64::from(length).minutes()).ok()?;
         Some(Stretch {
-            start: instant(&self.zone, start)?,
-            end: instant(&self.zone, end)?,
+            start: instant(&self.zone, start, Gap::Jump)?,
+            end: instant(&self.zone, end, Gap::Jump)?,
         })
     }
 }
