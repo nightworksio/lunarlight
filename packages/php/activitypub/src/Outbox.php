@@ -105,7 +105,7 @@ final class Outbox
      * gone, a timeout, a rate limit or a server's fault to be tried again, and any other status
      * refused.
      */
-    public static function outcome(Response $response): Outcome
+    public static function outcome(#[SensitiveParameter] Response $response): Outcome
     {
         $status = $response->status;
 

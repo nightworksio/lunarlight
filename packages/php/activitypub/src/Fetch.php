@@ -47,7 +47,7 @@ final class Fetch
      * media type, and `too_large` where it is longer than the request read. Its `Content-Type` is
      * read as `rules` say.
      */
-    public static function answered(Response $response, Rules $rules = new Rules()): string
+    public static function answered(#[SensitiveParameter] Response $response, Rules $rules = new Rules()): string
     {
         if (!$response->succeeded()) {
             throw new ActivityPubError('status', $response->status);
