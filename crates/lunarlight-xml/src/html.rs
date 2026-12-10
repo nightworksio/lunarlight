@@ -7,9 +7,9 @@
 //! spaces and the slash in a tag. Every byte of the text is in exactly one
 //! event.
 //!
-//! The tokens are found as WHATWG's tokenizer finds them ([`lex`]). Where
+//! The tokens are found as WHATWG's tokenizer finds them (`lex`). Where
 //! an element ends is decided as its tree construction decides it
-//! ([`rules`]), from the elements open, with the rules that end an element
+//! (`rules`), from the elements open, with the rules that end an element
 //! without reordering any: those for void elements, for end tags left out,
 //! and for end tags that close more than one element. What only a tree
 //! could do, moving a part or making one up, is left to whoever builds
