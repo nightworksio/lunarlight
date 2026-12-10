@@ -21,7 +21,7 @@ final readonly class Digest implements Stringable
     /** One more than the largest 32-bit word. */
     private const int WORDS = 0x1_0000_0000;
 
-    private function __construct(public string $bytes) {}
+    private function __construct(#[SensitiveParameter] public string $bytes) {}
 
     /**
      * The SHA-256 of `bytes` as they are, with no tag and no framing: the digest of one whole text
@@ -33,7 +33,7 @@ final readonly class Digest implements Stringable
     }
 
     /** The digest whose 32 bytes are `bytes`, such as one kept as bytes. */
-    public static function fromBytes(string $bytes): self
+    public static function fromBytes(#[SensitiveParameter] string $bytes): self
     {
         if (\strlen($bytes) !== self::LENGTH) {
             throw new ValueError('a digest is 32 bytes, not ' . \strlen($bytes));

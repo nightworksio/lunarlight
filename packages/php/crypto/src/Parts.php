@@ -25,7 +25,7 @@ final class Parts
      * A digest under `tag`, which names what is digested and the version of how, such as
      * `app/fingerprint/1`; under none where it is null, as {@see untagged} is.
      */
-    public function __construct(private readonly Framing $framing, ?string $tag)
+    public function __construct(private readonly Framing $framing, #[SensitiveParameter] ?string $tag)
     {
         $this->hash = hash_init('sha256');
         if ($tag !== null) {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto;
 
+use SensitiveParameter;
+
 /**
  * How each part of a {@see Parts}, the tag first, is written before it is hashed, by the name the
  * Rust crate gives it.
@@ -25,7 +27,7 @@ enum Framing: string
     case BigEndian = 'big_endian';
 
     /** `part` with its length before it, as this framing writes one. */
-    public function framed(string $part): string
+    public function framed(#[SensitiveParameter] string $part): string
     {
         $length = \strlen($part);
 

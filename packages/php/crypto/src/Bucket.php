@@ -25,8 +25,13 @@ final class Bucket
     private const string ROLLOUT_TAG = 'lunarlight-crypto/rollout/1';
 
     /** The bucket of `subject` in `experiment`, from 0 to `count` - 1, `count` from 1 to 2^32 - 1. */
-    public static function of(string $experiment, #[SensitiveParameter] string $subject, int $count): int
-    {
+    public static function of(
+        #[SensitiveParameter]
+        string $experiment,
+        #[SensitiveParameter]
+        string $subject,
+        int $count,
+    ): int {
         return new Parts(Framing::BigEndian, self::BUCKET_TAG)
             ->part($experiment)
             ->part($subject)
