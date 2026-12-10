@@ -81,7 +81,8 @@ export function optional(value: unknown): string | undefined {
 /**
  * `vectors`, each with the kind of case its place says it is in its input, as `kind`, which its
  * component's answer reads: the first directory of its place, or the first `depth` of them where
- * the component's kinds are told by more, as `depth` says of each place.
+ * the component's kinds are told by more, as `depth` says of each place. A vector whose input has
+ * a `kind` of its own is refused, since its place would silently take that one's place.
  */
 export function kinded(
     vectors: readonly Vector[],
@@ -90,6 +91,9 @@ export function kinded(
     return vectors.map((vector) => {
         const deep = typeof depth === 'number' ? depth : depth(vector.path);
         const kind = vector.path.split('/').slice(0, deep).join('/');
+        if (Object.hasOwn(vector.input, 'kind')) {
+            throw new Error(`${vector.path} has a kind of its own, which its place would replace`);
+        }
         return { ...vector, input: { ...vector.input, kind } };
     });
 }

@@ -164,4 +164,7 @@ test('a vector is told its kind by the first directories of its place', () => {
     const deep = kinded(vectors, (path) => (path.startsWith('edit/') ? 2 : 1));
     expect(deep.map(({ input }) => input['kind'])).toEqual(['edit/set', 'read']);
     expect(deep[0]?.path).toBe('edit/set/one.json');
+    expect(() =>
+        kinded([{ path: 'read/one.json', input: { kind: 'other' }, expect: null }]),
+    ).toThrow('read/one.json has a kind of its own, which its place would replace');
 });
