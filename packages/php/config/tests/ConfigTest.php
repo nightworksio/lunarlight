@@ -50,14 +50,14 @@ final class ConfigTest extends TestCase
         $plain = $set->yaml(new YamlOptions());
         self::assertSame([3, 2], [$plain->mostBytes(), $plain->mostLines()]);
         self::assertSame($yaml, $set->bytes(4)->lines(5)->yamlOptions());
-        $this->expectException(InvalidArgumentException::class);
-        $limits->lines(-1);
-    }
-
-    public function testANegativeByteBoundIsRefusedToo(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        new Limits()->bytes(-1);
+        try {
+            $limits->bytes(-1);
+            self::fail('a negative bound is refused');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame('a limit is a count, not -1', $error->getMessage());
+        }
+        $this->expectExceptionObject(new InvalidArgumentException('a limit is a count, not -2'));
+        $limits->lines(-2);
     }
 
     public function testAnErrorSaysWhereTheFileIsTheReasonAndNothingWhereItIsNot(): void

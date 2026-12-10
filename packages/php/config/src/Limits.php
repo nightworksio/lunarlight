@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Config;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 use Lunarlight\Yaml\Options as YamlOptions;
 
 /**
@@ -32,9 +33,7 @@ final readonly class Limits
         private int $lines = self::LINES,
         private YamlOptions $yaml = new YamlOptions(),
     ) {
-        if ($bytes < 0 || $lines < 0) {
-            throw new InvalidArgumentException('limits are not negative');
-        }
+        Bounds::counts($bytes, $lines);
     }
 
     /**
