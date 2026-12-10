@@ -181,15 +181,29 @@ class Workflow(unittest.TestCase):
         self.assertEqual(re.search(r"workflows: \[(.*)\]", self.TEXT).group(1).split(", "),
                          promote.GATE + promote.PATHS)
         self.assertIn(f"branches: [{promote.NEXT}]", self.TEXT)
-        self.assertIn('if [ -z "$TOKEN" ]', self.TEXT)
+        self.assertIn('if [ -z "$KEY" ]', self.TEXT)
         self.assertIn("  workflow_dispatch:\n", self.TEXT)
 
     def test_the_move_is_a_fast_forward_of_main_and_never_forced(self):
         pushes = re.findall(r"git push .*", self.TEXT)
-        self.assertEqual(pushes, ['git push "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" '
-                                  '"${TARGET}:refs/heads/main"'])
+        self.assertEqual(pushes, ['git push "git@github.com:${REPOSITORY}.git" "${TARGET}:refs/heads/main"'])
         code = "\n".join(line for line in self.TEXT.splitlines() if not line.lstrip().startswith("#"))
         self.assertNotRegex(code, r"--force|\+\$\{TARGET\}|\s-f\b")
+
+    def test_the_move_is_pushed_with_the_deploy_key_to_the_pinned_github_com_alone(self):
+        self.assertIn("KEY: ${{ secrets.PROMOTE_KEY }}", self.TEXT)
+        self.assertNotIn("PROMOTE_TOKEN", self.TEXT)
+        self.assertNotIn("x-access-token", self.TEXT)
+        # github.com's ed25519 key as https://api.github.com/meta publishes it.
+        self.assertIn('echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" '
+                      '> "${ssh}/known_hosts"', self.TEXT)
+        command = re.search(r'GIT_SSH_COMMAND="(.*)"', self.TEXT).group(1).split()
+        for option in ["-F none", "-o IdentitiesOnly=yes", "-o StrictHostKeyChecking=yes",
+                       "-o UserKnownHostsFile=${ssh}/known_hosts", "-o HostKeyAlgorithms=ssh-ed25519"]:
+            with self.subTest(option=option):
+                self.assertIn(option, " ".join(command))
+        self.assertIn('install -m 600 /dev/null "${ssh}/key"', self.TEXT)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", self.TEXT)
 
     def test_every_dependabot_update_is_made_against_next(self):
         text = (ROOT / ".github/dependabot.yml").read_text()

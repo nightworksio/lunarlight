@@ -4,12 +4,16 @@
 # a gate workflow ends on next, and by hand. A next behind main or apart
 # from it is reported, the run red, and left for a person to set right.
 #
-# The move is pushed with PROMOTE_TOKEN, a token the owner adds with
-# `contents: write`, since a push made with the workflow's own token starts
-# no workflow on main, and main's own workflows (codeql, sonar, scorecard,
-# fuzz) run on what it takes. The push names no `+` and no `--force`, so git
-# and GitHub refuse it where main moved meanwhile to a commit the target
-# does not hold. Until the token is there, the job says so and moves nothing.
+# The move is pushed over SSH with PROMOTE_KEY, the private half of a
+# deploy key with write access, which main's ruleset lets alone update main:
+# a push made with the workflow's own token would start no workflow on main,
+# and main's own workflows (codeql, sonar, scorecard, fuzz) run on what it
+# takes. github.com's host key is pinned here, as GitHub publishes it at
+# https://api.github.com/meta, and nothing else is offered or trusted. The
+# push names no `+` and no `--force`, so git and GitHub refuse it where main
+# moved meanwhile to a commit the target does not hold. The API is read with
+# the workflow's own token. Until the key is there, the job says so and
+# moves nothing.
 name: promote
 
 on:
@@ -37,23 +41,23 @@ jobs:
       contents: read
       actions: read
     steps:
-      - id: token
+      - id: key
         env:
-          TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+          KEY: ${{ secrets.PROMOTE_KEY }}
         run: |
-          if [ -z "$TOKEN" ]; then
-            echo "promote: PROMOTE_TOKEN is not set, so main is not moved"
+          if [ -z "$KEY" ]; then
+            echo "promote: PROMOTE_KEY is not set, so main is not moved"
             echo "set=no" >> "$GITHUB_OUTPUT"
           else
             echo "set=yes" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.token.outputs.set == 'yes'
+      - if: steps.key.outputs.set == 'yes'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - if: steps.token.outputs.set == 'yes'
+      - if: steps.key.outputs.set == 'yes'
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,10 +67,17 @@ jobs:
           python3 .github/scripts/promote.py
       - if: steps.plan.outputs.target != ''
         env:
-          TOKEN: ${{ secrets.PROMOTE_TOKEN }}
+          KEY: ${{ secrets.PROMOTE_KEY }}
           TARGET: ${{ steps.plan.outputs.target }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          git push "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" "${TARGET}:refs/heads/main"
+          ssh="${RUNNER_TEMP}/promote-ssh"
+          trap 'rm -rf "$ssh"' EXIT
+          install -d -m 700 "$ssh"
+          install -m 600 /dev/null "${ssh}/key"
+          printf '%s\n' "$KEY" > "${ssh}/key"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "${ssh}/known_hosts"
+          export GIT_SSH_COMMAND="ssh -F none -i ${ssh}/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${ssh}/known_hosts -o HostKeyAlgorithms=ssh-ed25519"
+          git push "git@github.com:${REPOSITORY}.git" "${TARGET}:refs/heads/main"
           echo "promote: main is ${TARGET}" | tee -a "$GITHUB_STEP_SUMMARY"
