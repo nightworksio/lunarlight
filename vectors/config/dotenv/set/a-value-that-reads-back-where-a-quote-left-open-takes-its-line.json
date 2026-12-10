@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-value-that-reads-back-where-a-quote-left-open-takes-its-line",
+  "input": {
+    "text": "K=\"a'\"\nA='x\nK=1\n",
+    "key": "K",
+    "value": "a'"
+  },
+  "expect": {
+    "ok": {
+      "at": 7,
+      "error": "unclosed",
+      "line": 2
+    }
+  }
+}
