@@ -187,6 +187,24 @@ test('utf-16 is read in either byte order', () => {
     expect(new Reading().read(Uint8Array.of(0xff, 0xfe)).rows()).toEqual([]);
 });
 
+test('the text of bytes is what a reading reads them as', () => {
+    expect(new Reading().decode(Uint8Array.of(0xfe, 0xff, 0, 0x61, 0, 0x0a, 0, 0x62))).toBe('a\nb');
+    expect(new Reading().decode(Uint8Array.of(0xef, 0xbb, 0xbf, 0x61, 0x62))).toBe('ab');
+    expect(new Reading().windows1252().decode(Uint8Array.of(0xe9))).toBe('\u00e9');
+    expect(refused(() => new Reading().decode(Uint8Array.of(0x61, 0x0a, 0xe9)))).toEqual([
+        'not_text',
+        2,
+        2,
+        undefined,
+    ]);
+    expect(refused(() => new Reading(new Limits().bytes(1)).decode(Uint8Array.of(1, 2)))).toEqual([
+        'too_large',
+        undefined,
+        undefined,
+        1,
+    ]);
+});
+
 test('half of a pair or of a unit is refused', () => {
     const cases: [number[], number, number][] = [
         [[0xff, 0xfe, 0, 0xdc], 1, 2],

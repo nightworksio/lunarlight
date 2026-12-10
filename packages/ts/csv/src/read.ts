@@ -170,6 +170,17 @@ export class Reading {
     }
 
     /**
+     * The text the file `bytes` hold is read as, before it is cut into rows, its byte order mark
+     * left out: for a reader that looks at the text itself, as one that tells a file's format by
+     * how it starts.
+     *
+     * @throws {CsvError} for more bytes than are read, or bytes that are not text
+     */
+    decode(bytes: Uint8Array): string {
+        return decoded(bytes, this.#limits.mostBytes(), this.#windows1252)[0];
+    }
+
+    /**
      * The rows of `text`, read already, its byte order mark left out.
      *
      * @throws {CsvError} for a text of more bytes of UTF-8 than are read or that holds half of a

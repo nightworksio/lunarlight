@@ -26,7 +26,8 @@ unguarded("'=1+1"); // '=1+1'
   the byte order its mark says, and with `windows1252()` bytes that are not
   UTF-8 as Windows-1252, as WHATWG's encoding standard reads it.
   `Reading.text` takes text read already, its mark left out too; half of a
-  surrogate pair in it is refused as `not_text`.
+  surrogate pair in it is refused as `not_text`. `Reading.decode` gives the
+  text of bytes alone, before it is cut.
 - A cell may be quoted, and then holds the delimiter, a line end or a
   doubled quote; a quote opens a cell only at its very start. A row ends at
   `\n`, with the `\r` before it.
