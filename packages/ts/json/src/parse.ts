@@ -1,6 +1,6 @@
 // The reader: a text, as the bytes of its UTF-8, read into a document as the Rust crate reads it.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import {
     Document,
@@ -37,9 +37,7 @@ export class Limits {
      * @throws {RangeError} where either is not a whole number, or is negative
      */
     constructor(bytes: number = BYTES, depth: number = DEPTH) {
-        if (![bytes, depth].every((bound) => Number.isSafeInteger(bound) && bound >= 0)) {
-            throw new RangeError('limits are whole numbers, not negative');
-        }
+        counts(bytes, depth);
         this.#bytes = bytes;
         this.#depth = depth;
     }

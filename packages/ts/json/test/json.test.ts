@@ -164,7 +164,7 @@ describe('the limits', () => {
         expect(error('1', none).kind).toBe('too_large');
         for (const wrong of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
             expect(() => limits.bytes(wrong)).toThrow(
-                new RangeError('limits are whole numbers, not negative'),
+                new RangeError(`a limit is a count, not ${String(wrong)}`),
             );
             expect(() => limits.depth(wrong)).toThrow(RangeError);
         }
