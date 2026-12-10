@@ -70,6 +70,7 @@ lunarlight-token = { path = "../crates/lunarlight-token" }
 lunarlight-units = { path = "../crates/lunarlight-units" }
 lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
+lunarlight-webauthn = { path = "../crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "../crates/lunarlight-webpush" }
 lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 # The time a delivery is received, which `webhook::verify` is handed.
@@ -212,6 +213,16 @@ bench = false
 [[bin]]
 name = "token_read"
 path = "fuzz_targets/token_read.rs"
+test = false
+doc = false
+bench = false
+
+# `webauthn`'s readers of any authenticator data, attestation object,
+# response, ceremony, record and configuration, and any registration and
+# sign-in checked against a verifier that takes every signature.
+[[bin]]
+name = "webauthn_read"
+path = "fuzz_targets/webauthn_read.rs"
 test = false
 doc = false
 bench = false

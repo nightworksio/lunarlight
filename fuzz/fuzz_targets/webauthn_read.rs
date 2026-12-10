@@ -1,0 +1,139 @@
+//! `lunarlight_webauthn` reads any authenticator data, attestation object,
+//! client data, response, ceremony, record and configuration, and checks
+//! any registration and sign-in made of them, without ever stopping the
+//! process.
+//!
+//! The verifier takes every signature, so a check goes as far as the bytes
+//! let it. Authenticator data that reads holds what its flags say and
+//! nothing after it; a record and a ceremony read back are written again as
+//! themselves; a registration taken answers the passkey its data attests,
+//! and a sign-in taken never lets the counter go down.
+
+#![no_main]
+
+use std::future::{Future, ready};
+use std::task::Poll;
+
+use jiff::Timestamp;
+use libfuzzer_sys::arbitrary::{self, Arbitrary};
+use libfuzzer_sys::fuzz_target;
+use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
+use lunarlight_port::poll_once;
+use lunarlight_webauthn::{
+    AuthenticationResponse, AuthenticatorData, Ceremony, CredentialRecord, MOST_ID_BYTES,
+    RegistrationResponse, RelyingParty,
+};
+
+/// Section 16.2's passkey of Web Authentication Level 3, which is no
+/// credential: a record of it, and the ceremonies of its examples.
+const RECORD: &str = r#"{"aaguid":"8446ccb9-ab1d-b374-750b-2367ff6f3a1f","algorithm":-7,"attestation":"none","backup_eligible":true,"backup_state":true,"discoverable":null,"format":"none","id":"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q","key":"pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA","sign_count":0,"transports":[],"user":"dXNlcg","uv_initialized":false}"#;
+const SIGNING_IN: &str = r#"{"allowed":[],"challenge":"OcDnUhQXulTUPo3JUXT0I97pvzzYBP9tZchXyav01Ag","issued":1800000000,"type":"authentication"}"#;
+const REGISTERING: &str = r#"{"challenge":"AMMPt4UxxGTStncdq417YDwBFi8vpIa-pw8oOuVW4TA","issued":1800000000,"type":"registration","user":"dXNlcg"}"#;
+const PARTY: &str = r#"{"id":"example.org","name":"Example","origins":["https://example.org"],"user_verification":"discouraged","formats":["none","packed"]}"#;
+const CREATE: &str = r#"{"type":"webauthn.create","challenge":"AMMPt4UxxGTStncdq417YDwBFi8vpIa-pw8oOuVW4TA","origin":"https://example.org"}"#;
+const GET: &str = r#"{"type":"webauthn.get","challenge":"OcDnUhQXulTUPo3JUXT0I97pvzzYBP9tZchXyav01Ag","origin":"https://example.org"}"#;
+
+/// A verifier that takes every signature.
+struct Yes;
+
+impl Verifier for Yes {
+    fn verify(
+        &self,
+        _: Algorithm,
+        _: VerifyingKey<'_>,
+        _: &[u8],
+        _: &[u8],
+    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
+        ready(Ok(true))
+    }
+}
+
+/// What `future` answers, which it does the first time it is polled.
+fn answered<F: Future>(future: F) -> F::Output {
+    match poll_once(future) {
+        Poll::Ready(answer) => answer,
+        Poll::Pending => panic!("nothing here waits"),
+    }
+}
+
+#[derive(Debug, Arbitrary)]
+struct Case {
+    data: Vec<u8>,
+    json: Vec<u8>,
+    signature: Vec<u8>,
+    handle: Option<Vec<u8>>,
+    client: bool,
+}
+
+fuzz_target!(|case: Case| {
+    let read = AuthenticatorData::read(&case.data);
+    if let Ok(data) = &read {
+        assert!(case.data.len() >= 37);
+        assert_eq!(data.rp_id_hash().len(), 32);
+        if let Some(attested) = data.attested() {
+            assert!(!attested.key().is_empty());
+            assert!(attested.id().len() <= usize::from(u16::MAX));
+        }
+        if let Some(extensions) = data.extensions() {
+            assert!(case.data.ends_with(extensions));
+        }
+    }
+
+    let _ = RelyingParty::from_json(&case.json);
+    let _ = RegistrationResponse::from_json(&case.json);
+    let _ = AuthenticationResponse::from_json(&case.json);
+    if let Ok(record) = CredentialRecord::from_json(&case.json) {
+        let again = CredentialRecord::from_json(record.to_json().as_bytes());
+        assert_eq!(again.as_ref(), Ok(&record));
+    }
+    if let Ok(ceremony) = Ceremony::from_json(&case.json) {
+        let again = Ceremony::from_json(ceremony.to_json().as_bytes());
+        assert_eq!(again.as_ref(), Ok(&ceremony));
+    }
+
+    let party = RelyingParty::from_json(PARTY.as_bytes()).expect("the party of the examples");
+    let now = Timestamp::from_second(1_800_000_000).expect("a moment");
+    // The fuzzer's bytes as an attestation object, and as the client data
+    // where it asks, the id the one its data attests where it attests one.
+    let id = read
+        .ok()
+        .and_then(|data| data.attested().map(|attested| attested.id().to_vec()))
+        .unwrap_or_else(|| vec![1]);
+    let client = if case.client {
+        &case.json
+    } else {
+        CREATE.as_bytes()
+    };
+    let registering = Ceremony::from_json(REGISTERING.as_bytes()).expect("a ceremony");
+    let response = RegistrationResponse::new(&id, client, &case.data);
+    match answered(party.register(&Yes, &registering, &response, now)) {
+        Ok(registered) => {
+            assert!(registered.record().id().len() <= MOST_ID_BYTES);
+            let written = registered.record().to_json();
+            let again = CredentialRecord::from_json(written.as_bytes());
+            assert_eq!(again.as_ref(), Ok(registered.record()));
+        }
+        Err(error) => assert!(!error.kind().is_empty()),
+    }
+
+    let record = CredentialRecord::from_json(RECORD.as_bytes()).expect("the record of 16.2");
+    let signing_in = Ceremony::from_json(SIGNING_IN.as_bytes()).expect("a ceremony");
+    let client = if case.client {
+        &case.json
+    } else {
+        GET.as_bytes()
+    };
+    let response = AuthenticationResponse::new(
+        record.id(),
+        client,
+        &case.data,
+        &case.signature,
+        case.handle.as_deref(),
+    );
+    if let Ok(signed_in) = answered(party.authenticate(&Yes, &signing_in, &response, &record, now))
+    {
+        assert!(signed_in.record().sign_count() >= record.sign_count());
+        assert_eq!(signed_in.record().id(), record.id());
+        assert_eq!(signed_in.record().key(), record.key());
+    }
+});

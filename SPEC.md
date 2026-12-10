@@ -613,7 +613,11 @@ lunarlight/
   sign with, and a token minted from any purpose, life, subject, nonce and
   time read back as the same claims and hash), `webpush_read` (any
   endpoint, subscription and push service's answer, and the request of any
-  message, held to what a push service takes) and `ci_read` (any workflow,
+  message, held to what a push service takes), `webauthn_read` (any
+  authenticator data, attestation object, response, ceremony, record and
+  configuration read within bounds, and any registration and sign-in made
+  of them checked against a verifier that takes every signature, a counter
+  never going down) and `ci_read` (any workflow,
   action file, `uses:`, ID token held or answered, and answer of GitHub Actions' results
   service, a token never shown by a refusal).
   The `fuzz` workflow runs each of them every night, from the inputs the
