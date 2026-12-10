@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/jump/bounds/the-last-wall-clock-tokyo-has",
+  "input": {
+    "zone": "Asia/Tokyo",
+    "wall": "9999-12-31T07:00:00",
+    "gap": "jump"
+  },
+  "expect": {
+    "ok": "9999-12-30T22:00:00Z"
+  }
+}

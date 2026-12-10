@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/shift/new-york/spring/after-the-gap",
+  "input": {
+    "zone": "America/New_York",
+    "wall": "2026-03-08T03:00:00",
+    "gap": "shift"
+  },
+  "expect": {
+    "ok": "2026-03-08T07:00:00Z"
+  }
+}

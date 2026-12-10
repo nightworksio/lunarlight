@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/jump/new-york/spring/inside-the-gap",
+  "input": {
+    "zone": "America/New_York",
+    "wall": "2026-03-08T02:30:00",
+    "gap": "jump"
+  },
+  "expect": {
+    "ok": "2026-03-08T07:00:00Z"
+  }
+}

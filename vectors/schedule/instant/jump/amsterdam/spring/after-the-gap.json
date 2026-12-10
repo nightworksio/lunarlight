@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/jump/amsterdam/spring/after-the-gap",
+  "input": {
+    "zone": "Europe/Amsterdam",
+    "wall": "2026-03-29T03:00:00",
+    "gap": "jump"
+  },
+  "expect": {
+    "ok": "2026-03-29T01:00:00Z"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/shift/amsterdam/summer-to-the-second",
+  "input": {
+    "zone": "Europe/Amsterdam",
+    "wall": "2026-06-01T12:34:56",
+    "gap": "shift"
+  },
+  "expect": {
+    "ok": "2026-06-01T10:34:56Z"
+  }
+}

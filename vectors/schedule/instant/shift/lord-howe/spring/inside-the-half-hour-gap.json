@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/shift/lord-howe/spring/inside-the-half-hour-gap",
+  "input": {
+    "zone": "Australia/Lord_Howe",
+    "wall": "2025-10-05T02:15:00",
+    "gap": "shift"
+  },
+  "expect": {
+    "ok": "2025-10-04T15:45:00Z"
+  }
+}

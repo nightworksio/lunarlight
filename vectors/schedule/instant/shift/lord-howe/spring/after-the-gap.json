@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/shift/lord-howe/spring/after-the-gap",
+  "input": {
+    "zone": "Australia/Lord_Howe",
+    "wall": "2025-10-05T02:30:00",
+    "gap": "shift"
+  },
+  "expect": {
+    "ok": "2025-10-04T15:30:00Z"
+  }
+}

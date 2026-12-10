@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/shift/apia/the-day-before-the-skipped-day",
+  "input": {
+    "zone": "Pacific/Apia",
+    "wall": "2011-12-29T23:59:59",
+    "gap": "shift"
+  },
+  "expect": {
+    "ok": "2011-12-30T09:59:59Z"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/shift/amsterdam/autumn/inside-the-fold",
+  "input": {
+    "zone": "Europe/Amsterdam",
+    "wall": "2026-10-25T02:30:00",
+    "gap": "shift"
+  },
+  "expect": {
+    "ok": "2026-10-25T00:30:00Z"
+  }
+}

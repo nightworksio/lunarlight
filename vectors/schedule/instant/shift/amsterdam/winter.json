@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/shift/amsterdam/winter",
+  "input": {
+    "zone": "Europe/Amsterdam",
+    "wall": "2026-01-15T04:00:00",
+    "gap": "shift"
+  },
+  "expect": {
+    "ok": "2026-01-15T03:00:00Z"
+  }
+}

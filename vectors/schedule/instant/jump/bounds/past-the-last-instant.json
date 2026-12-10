@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/jump/bounds/past-the-last-instant",
+  "input": {
+    "zone": "UTC",
+    "wall": "9999-12-31T07:00:00",
+    "gap": "jump"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/shift/amsterdam/spring/inside-the-gap",
+  "input": {
+    "zone": "Europe/Amsterdam",
+    "wall": "2026-03-29T02:30:00",
+    "gap": "shift"
+  },
+  "expect": {
+    "ok": "2026-03-29T01:30:00Z"
+  }
+}

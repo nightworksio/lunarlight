@@ -1,0 +1,12 @@
+{
+  "component": "schedule",
+  "case": "instant/jump/apia/the-skipped-day-s-last-second",
+  "input": {
+    "zone": "Pacific/Apia",
+    "wall": "2011-12-30T23:59:59",
+    "gap": "jump"
+  },
+  "expect": {
+    "ok": "2011-12-30T10:00:00Z"
+  }
+}
