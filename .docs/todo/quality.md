@@ -422,8 +422,8 @@ Every **(owner)** item below is decided; take it as written here.
 - [ ] **Q5.4 SPEC promises PHP cassette replay for Guzzle and Symfony
       HttpClient, and there is none.** **(owner)** (agent:
       `lunarlight-bindings`, M) `SPEC.md:603`, `packages/php/cassette/src`.
-      The package has its own `Http`, `Sent` and `Received` and no adapter to
-      either client. Question: add PSR-18 and Symfony `HttpClientInterface`
+      The package has its own `Http` and `Sent`, answered with the http
+      package's `Response`, and no adapter to either client. Question: add PSR-18 and Symfony `HttpClientInterface`
       adapters as optional parts (suggested, not required), or reword SPEC?
       Recommended: PSR-18 (which Guzzle implements) and Symfony, each in its
       own namespace with its dependency under `suggest`.
