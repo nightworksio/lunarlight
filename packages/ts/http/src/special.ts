@@ -24,10 +24,11 @@ const CUSTOMARY = ['customary'];
  * The special-use name `name` is or is under, by IANA's registry and `internal`, in lower case, or
  * `undefined` where it is neither.
  *
- * `name` is any text a host is written as, compared without regard to ASCII case and with any one
- * dot of the root left out; a name is under a listed one where it ends in a dot and that name. A
- * host that is no host name, such as one with an underscore, is answered all the same, so that a
- * check before a request is sent misses no host for being written oddly.
+ * `name` is any text a host is written as, compared without regard to ASCII case and with any dots
+ * after its last label left out: a name has one dot of the root at most, and a resolver asked for
+ * `localhost..` may read it as `localhost`. A name is under a listed one where it ends in a dot and
+ * that name. A host that is no host name, such as one with an underscore, is answered all the
+ * same, so that a check before a request is sent misses no host for being written oddly.
  */
 export function specialUse(name: string): string | undefined {
     return listed(name, SPECIAL);
@@ -44,7 +45,7 @@ export function customary(name: string): string | undefined {
 
 /** The longest name of the sets `sets` that `name` is or is under. */
 function listed(name: string, sets: readonly string[]): string | undefined {
-    const unrooted = lower(name.endsWith('.') ? name.slice(0, -1) : name);
+    const unrooted = lower(name.replace(/\.+$/u, ''));
     let found: string | undefined;
     for (const line of SPECIAL_USE.trimEnd().split('\n')) {
         const [set = '', ...names] = line.split(' ');
