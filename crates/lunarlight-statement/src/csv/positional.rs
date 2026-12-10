@@ -130,12 +130,13 @@ impl Positional<'_> {
     ///
     /// [`Error::NotThisFormat`] when the first row is neither the header
     /// nor of a width the export has, [`Error::RaggedRow`] for a later row
-    /// of another width, an error of a limit when the file passes one,
-    /// and otherwise the error of the cell that could not be read, with
-    /// its line.
+    /// of another width, [`Error::NotText`] for UTF-16 with half of a
+    /// surrogate pair or of a code unit in it, an error of a limit when the
+    /// file passes one, and otherwise the error of the cell that could not
+    /// be read, with its line.
     pub fn read(&self, bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
         options.limits.admit(bytes)?;
-        let text = decode(bytes);
+        let text = decode(bytes)?;
         let rows = rows(&text, self.delimiter, &options.limits)?;
         let mut rows = rows.iter().filter(|row| !row.is_blank()).peekable();
         let headed = rows.next_if(|first| self.headed(first));

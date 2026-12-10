@@ -392,10 +392,12 @@ pub(crate) fn speaks(header: &Row) -> bool {
 /// [`Error::UnsupportedLanguage`] when it is PayPal's in a language this
 /// crate has no profile for, [`Error::UnknownEvent`] for a row of an event
 /// the profile does not know, [`Error::RaggedRow`] for a row that is not as
-/// wide as the header, and an error of a limit when the file passes one.
+/// wide as the header, [`Error::NotText`] for UTF-16 with half of a
+/// surrogate pair or of a code unit in it, and an error of a limit when the
+/// file passes one.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     options.limits.admit(bytes)?;
-    let text = decode(bytes);
+    let text = decode(bytes)?;
     let rows = rows(&text, ',', &options.limits)?;
     let mut rows = rows.iter().filter(|row| !row.is_blank());
     let header = rows.next().ok_or(Error::NotThisFormat)?;

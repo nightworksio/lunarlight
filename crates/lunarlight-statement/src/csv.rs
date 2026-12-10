@@ -11,7 +11,9 @@
 //! accounts becomes one statement per account, in the order they first
 //! appear.
 //!
-//! A file that is not UTF-8 is read as Windows-1252.
+//! A file is read as `lunarlight-csv` reads it: UTF-16 in the byte order
+//! its mark says, as a spreadsheet saves "Unicode text", UTF-8, or else
+//! Windows-1252.
 //!
 //! # What an entry's `raw` holds
 //!

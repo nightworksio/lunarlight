@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use lunarlight_csv::{Limits as CsvLimits, Reading};
 use lunarlight_lines::{Decoded, Decoding, Ends};
 
 use crate::error::Error;
@@ -17,24 +18,29 @@ pub(crate) fn utf8(bytes: &[u8]) -> Result<Cow<'_, str>, Error> {
         .map_err(|_| Error::NotText)
 }
 
-/// The text of a line-based export.
+/// The text of a line-based export, as `lunarlight-csv` reads a file.
 ///
-/// A file that is valid UTF-8 is UTF-8, without its byte order mark. One
-/// that is not was written by a bank still on Windows-1252, and is read as
-/// that: every byte has a character there, so the name of a counterparty
-/// stays a name instead of becoming replacement marks, and every language
-/// decodes it to the same text. The five bytes Windows-1252 leaves
-/// undefined keep the control character, as browsers read them.
+/// A file that opens with a byte order mark of UTF-16 is UTF-16, as a
+/// spreadsheet saves "Unicode text". One that is valid UTF-8 is UTF-8,
+/// without its byte order mark. One that is neither was written by a bank
+/// still on Windows-1252, and is read as that: every byte has a character
+/// there, so the name of a counterparty stays a name instead of becoming
+/// replacement marks, and every language decodes it to the same text. The
+/// five bytes Windows-1252 leaves undefined keep the control character, as
+/// browsers read them.
 ///
-/// No bound is set here, since every reader admits its file to its limits
-/// first, and every byte is a character of Windows-1252, so nothing is
-/// refused.
-pub(crate) fn decode(bytes: &[u8]) -> Cow<'_, str> {
-    Decoding::new(usize::MAX)
+/// No bound is set here: every reader admits its file to its limits first.
+///
+/// # Errors
+///
+/// [`Error::NotText`] for UTF-16 with half of a surrogate pair, or half of
+/// a code unit, in it: nothing is replaced.
+pub(crate) fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, Error> {
+    Reading::new()
         .windows_1252()
+        .limits(CsvLimits::new().bytes(usize::MAX))
         .decode(bytes)
-        .map(Decoded::into_text)
-        .unwrap_or_default()
+        .map_err(|_| Error::NotText)
 }
 
 /// `text` with every run of whitespace made one space, and none at either
@@ -76,21 +82,36 @@ mod tests {
 
     #[test]
     fn utf8_is_read_as_utf8_without_its_byte_order_mark() {
-        assert_eq!(decode("Café Plein".as_bytes()), "Café Plein");
-        assert_eq!(decode(b"\xEF\xBB\xBFDatum"), "Datum");
+        assert_eq!(decode("Café Plein".as_bytes()).as_deref(), Ok("Café Plein"));
+        assert_eq!(decode(b"\xEF\xBB\xBFDatum").as_deref(), Ok("Datum"));
         assert_eq!(utf8(b"\xEF\xBB\xBFDatum"), Ok(Cow::Borrowed("Datum")));
         assert_eq!(utf8(b"Caf\xE9"), Err(Error::NotText));
     }
 
     #[test]
     fn a_file_that_is_not_utf8_is_read_as_windows_1252() {
-        assert_eq!(decode(b"Caf\xE9 Plein"), "Café Plein");
-        assert_eq!(decode(b"\x80 5,00 \x96 \x93ok\x94 \xFF"), "€ 5,00 – “ok” ÿ");
-        assert_eq!(decode(b"\x81\x9F\x7F\xA0"), "\u{0081}Ÿ\u{007F}\u{00A0}");
+        assert_eq!(decode(b"Caf\xE9 Plein").as_deref(), Ok("Café Plein"));
+        assert_eq!(
+            decode(b"\x80 5,00 \x96 \x93ok\x94 \xFF").as_deref(),
+            Ok("€ 5,00 – “ok” ÿ")
+        );
+        assert_eq!(
+            decode(b"\x81\x9F\x7F\xA0").as_deref(),
+            Ok("\u{0081}Ÿ\u{007F}\u{00A0}")
+        );
         // A mark of UTF-8 before bytes that are not UTF-8 is three bytes of
-        // Windows-1252, and a mark of UTF-16 two.
-        assert_eq!(decode(b"\xEF\xBB\xBF\xE9"), "ï»¿é");
-        assert_eq!(decode(b"\xFF\xFEa\x00"), "ÿþa\u{0}");
+        // Windows-1252.
+        assert_eq!(decode(b"\xEF\xBB\xBF\xE9").as_deref(), Ok("ï»¿é"));
+    }
+
+    #[test]
+    fn a_file_that_opens_with_a_mark_of_utf16_is_utf16() {
+        assert_eq!(decode(b"\xFF\xFEa\x00\xE9\x00").as_deref(), Ok("aé"));
+        assert_eq!(decode(b"\xFE\xFF\x00a\x00\xE9").as_deref(), Ok("aé"));
+        // Half of a pair, or of a code unit, is no text, and nothing is
+        // replaced.
+        assert_eq!(decode(b"\xFF\xFE\x00\xD8"), Err(Error::NotText));
+        assert_eq!(decode(b"\xFF\xFEa"), Err(Error::NotText));
     }
 
     #[test]

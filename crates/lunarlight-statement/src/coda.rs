@@ -470,11 +470,12 @@ impl Reading<'_> {
 /// statement without its trailer, and a part or a detail whose movement is
 /// not before it. [`Error::BadTotal`] when a statement disagrees with its
 /// trailer. [`Error::NoAccount`] for a record before the account is
-/// stated, an error of a limit when the file passes one, and otherwise
-/// the error of the field that could not be read, with its line.
+/// stated, [`Error::NotText`] for UTF-16 with half of a surrogate pair or
+/// of a code unit in it, an error of a limit when the file passes one, and
+/// otherwise the error of the field that could not be read, with its line.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     options.limits.admit(bytes)?;
-    let text = decode(bytes);
+    let text = decode(bytes)?;
     let mut reading = Reading {
         options,
         headed: None,

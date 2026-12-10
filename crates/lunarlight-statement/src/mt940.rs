@@ -291,12 +291,13 @@ fn entry(line: Line, told: &Narrative, narrative: Option<&str>) -> Entry {
 ///
 /// # Errors
 ///
-/// [`Error::NotThisFormat`] when the file has no `:20:` field, an error of
-/// a limit when it passes one, and the error of the line that could not
-/// be read otherwise.
+/// [`Error::NotThisFormat`] when the file has no `:20:` field,
+/// [`Error::NotText`] for UTF-16 with half of a surrogate pair or of a
+/// code unit in it, an error of a limit when it passes one, and the error
+/// of the line that could not be read otherwise.
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     options.limits.admit(bytes)?;
-    let text = decode(bytes);
+    let text = decode(bytes)?;
     let fields = lexer::fields(&text, &options.limits)?;
     if !fields.iter().any(|field| field.tag == "20") {
         return Err(Error::NotThisFormat);

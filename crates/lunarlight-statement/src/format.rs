@@ -203,7 +203,15 @@ fn csv(first: &Row) -> Option<Format> {
 #[must_use]
 pub fn detect(bytes: &[u8]) -> Option<Format> {
     let cut = bytes.len() > HEAD;
-    let head = decode(bytes.get(..HEAD).unwrap_or(bytes));
+    let head = bytes.get(..HEAD).unwrap_or(bytes);
+    // A cut through UTF-16 may part a surrogate pair, whose first half is
+    // then alone at the end: the head without that unit is read instead.
+    let head = decode(head)
+        .or_else(|refused| {
+            let shorter = head.get(..HEAD.saturating_sub(2)).filter(|_| cut);
+            shorter.map_or(Err(refused), decode)
+        })
+        .ok()?;
     // What was cut off mid-line is not a line to judge by.
     let whole = head
         .rfind('\n')

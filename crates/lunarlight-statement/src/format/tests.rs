@@ -238,3 +238,28 @@ fn bytes_of_no_format_never_panic() {
         let _ = read(&bytes, &Options::in_year(2026));
     }
 }
+
+/// `text` as UTF-16 with the low byte first, after its byte order mark.
+fn utf16(text: &str) -> Vec<u8> {
+    let units = text.encode_utf16().flat_map(u16::to_le_bytes);
+    [0xFF, 0xFE].into_iter().chain(units).collect()
+}
+
+#[test]
+fn an_export_in_utf16_is_told_by_its_header() {
+    let header = "\"Datum\",\"Naam / Omschrijving\",\"Rekening\",\"Tegenrekening\",\"Code\",\"Af Bij\",\"Bedrag (EUR)\",\"Mutatiesoort\",\"Mededelingen\"\r\n";
+    assert_eq!(detect(&utf16(header)), Some(Format::IngNlCsv));
+    // A head cut through a surrogate pair is read without its first half.
+    // The mark and the units before the pair fill the head but its last unit.
+    let before = (HEAD - 4) / 2 - header.len();
+    let long = format!("{header}{}\u{1F469}\r\n", "a".repeat(before));
+    let bytes = utf16(&long);
+    assert_eq!(bytes.get(HEAD - 2..HEAD), Some(&[0x3D, 0xD8][..]));
+    assert_eq!(detect(&bytes), Some(Format::IngNlCsv));
+    // UTF-16 that is not text is no format, cut or not.
+    assert_eq!(detect(b"\xFF\xFE\x00\xD8"), None);
+    let mut broken = utf16(&long);
+    broken.truncate(HEAD + 1);
+    broken.splice(4..6, [0x00, 0xDC]);
+    assert_eq!(detect(&broken), None);
+}
