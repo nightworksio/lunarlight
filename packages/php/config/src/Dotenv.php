@@ -117,7 +117,9 @@ final class Dotenv
         $read = new self($text, $this->limits);
         // A quote an earlier setting leaves open, which Compose refuses, would close at a quote the
         // value is written in: that setting would read otherwise, and so would every one after it.
-        if ($read->others($key) !== $this->others($key)) {
+        // Where the earlier setting is of the same key, it takes the value's line into its own, and
+        // the value does not read back.
+        if ($read->get($key)?->text() !== $value || $read->others($key) !== $this->others($key)) {
             $at = 0;
             foreach ($this->entries as $held) {
                 if (preg_match('/^["\']/', $held['value']->text()) === 1) {
@@ -132,15 +134,23 @@ final class Dotenv
     }
 
     /**
-     * Every setting but those of `key`, in order, each its key, its value and whether it refers.
+     * Every setting but the last of `key`, the one {@see Dotenv::set()} writes, in order, each its
+     * key, its value and whether it refers: one of `key` before it is another setting, which stays
+     * as it is.
      *
      * @return list<array{string, string, bool}>
      */
     private function others(#[SensitiveParameter] string $key): array
     {
+        $last = null;
+        foreach ($this->entries as $at => $entry) {
+            if ($entry['key'] === $key) {
+                $last = $at;
+            }
+        }
         $others = [];
-        foreach ($this->entries as $entry) {
-            if ($entry['key'] !== $key) {
+        foreach ($this->entries as $at => $entry) {
+            if ($at !== $last) {
                 $others[] = [$entry['key'], $entry['value']->text(), $entry['value']->refers];
             }
         }
