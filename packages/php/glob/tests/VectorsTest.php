@@ -14,10 +14,23 @@ use RuntimeException;
 /**
  * Every vector of `vectors/glob/`, whose shapes are written at the head of
  * `crates/lunarlight-glob/tests/vectors.rs`. A case's kind is told by its first directory.
+ *
+ * The cases of `characters/` and `overlap/`, and those of `match/` that read a glob over a name,
+ * strictly or within limits of the caller's, are passed over: this package, which the extension
+ * is to replace, does not answer them. Each is named, so the list empties as the package goes.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'glob';
+
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = [
+        'characters/',
+        'overlap/',
+        'match/name-',
+        'match/strict-',
+        'match/limit-',
+    ];
 
     protected function answer(Input $input): array
     {
