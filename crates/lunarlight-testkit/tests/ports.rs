@@ -43,14 +43,16 @@ mod ports {
             .collect()
     }
 
-    /// The ports `source` declares, without the twin each has as a trait object.
+    /// The ports `source` declares, services (`: Sync`) and connections
+    /// (`: Send`) alike, without the twin each has as a trait object.
     fn ports(source: &str) -> Vec<&str> {
         source
             .lines()
             .filter_map(|line| {
-                line.trim_start()
-                    .strip_prefix("pub trait ")?
+                let declared = line.trim_start().strip_prefix("pub trait ")?;
+                declared
                     .split_once(": Sync")
+                    .or_else(|| declared.split_once(": Send"))
             })
             .map(|(name, _)| name)
             .filter(|name| !name.starts_with("Dyn"))
@@ -96,11 +98,12 @@ mod ports {
     }
 
     #[test]
-    fn a_port_is_a_public_trait_that_asks_for_sync() {
+    fn a_port_is_a_public_trait_that_asks_for_sync_or_send() {
         let source = "pub trait Clock: Sync {\npub trait DynClock: Sync {\npub trait Explain {\n\
                       trait Own: Sync {\npub trait Timer: Sync + Debug {\n\
-                      port! {\n    pub trait Secrets: Sync {\n    pub trait DynSecrets;";
-        assert_eq!(ports(source), ["Clock", "Timer", "Secrets"]);
+                      port! {\n    pub trait Secrets: Sync {\n    pub trait DynSecrets;\n\
+                      pub trait Stream: Send {\npub trait DynStream: Send {";
+        assert_eq!(ports(source), ["Clock", "Timer", "Secrets", "Stream"]);
         assert!(faked("Clock", "\nimpl Clock for FakeClock {"));
         assert!(!faked("Clock", "\nimpl Clock for Stopped {"));
     }

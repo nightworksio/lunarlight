@@ -156,6 +156,19 @@ impl Wake for Woken {
     }
 }
 
+impl FakeTimer {
+    /// Waits until the clock has run `at` since it began, at once where it
+    /// has. A wait given up on and asked again waits only what is left, as
+    /// what arrives at a time does.
+    #[cfg(feature = "socket")]
+    pub(crate) async fn until(&self, at: Duration) {
+        let passed = self.0.0.lock().passed;
+        if let Some(left) = at.checked_sub(passed).filter(|left| !left.is_zero()) {
+            self.sleep(left).await;
+        }
+    }
+}
+
 impl Timer for FakeTimer {
     fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
         let mut time = self.0.0.lock();

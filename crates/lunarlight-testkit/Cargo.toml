@@ -26,6 +26,7 @@ default = [
     "pace",
     "rand",
     "secret",
+    "socket",
     "store",
     "store-spin",
     "tables",
@@ -48,6 +49,9 @@ lease = ["clock", "store", "lunarlight-store/lease"]
 pace = ["dep:jiff", "dep:lunarlight-pace"]
 rand = ["dep:lunarlight-rand"]
 secret = ["dep:lunarlight-secret"]
+# A connection's answers can be late, on the fake clock's timer, and a
+# connection fails as a request goes unanswered.
+socket = ["clock", "http", "dep:lunarlight-socket"]
 store = ["dep:lunarlight-secret", "dep:lunarlight-store"]
 # A store over the fake bucket draws its versionstamps, so its test needs randomness.
 store-spin = ["dep:lunarlight-store-spin", "rand", "store"]
@@ -73,6 +77,7 @@ lunarlight-pace = { workspace = true, optional = true }
 lunarlight-port.workspace = true
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
+lunarlight-socket = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }
 lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }

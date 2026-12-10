@@ -67,6 +67,16 @@ pub struct Strayed {
 }
 
 impl Strayed {
+    /// What strayed in a conversation: what was asked and not scripted, and
+    /// what was scripted and not asked, or nothing where both are empty.
+    #[cfg(feature = "socket")]
+    pub(crate) fn of(unexpected: Vec<String>, unused: Vec<String>) -> Result<(), Self> {
+        if unexpected.is_empty() && unused.is_empty() {
+            return Ok(());
+        }
+        Err(Self { unexpected, unused })
+    }
+
     /// The kind of the error, in `snake_case`: the name it has in every
     /// language, whatever its message is worded as. It has one.
     #[must_use]

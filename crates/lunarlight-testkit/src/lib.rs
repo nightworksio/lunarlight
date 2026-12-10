@@ -21,6 +21,11 @@
 //!   differed. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
 //!   [`FakeTimer`], or never, and [`ScriptedHttp`] can be a host that is never
 //!   reached: what a caller's deadline is tested against.
+//!   [`ScriptedDialer`] and [`ScriptedWebSockets`] make connections that
+//!   speak as a test scripted, in order, [`ScriptedStream`] and
+//!   [`ScriptedWebSocket`]: each answers late, never, or breaks off where
+//!   it is told to, refuses TLS while bytes wait unread, and keeps a
+//!   transcript of what was done over it with its secrets redacted.
 //! - [`conformance`], which declares a suite and runs it, with the suites of the
 //!   ports that have one.
 //! - [`golden`], which reads every file of a directory with a format's reader,
@@ -57,9 +62,10 @@
 //!
 //! # A new port
 //!
-//! A port is a public trait that asks for `Sync` (ADR-0002). One that is added to
-//! the layers below comes with its fake here, called `Fake…` or `Scripted…`:
-//! `tests/ports.rs` fails for each that has none.
+//! A port is a public trait that asks for `Sync`, or for `Send` where it is a
+//! connection (ADR-0002). One that is added to the layers below comes with
+//! its fake here, called `Fake…` or `Scripted…`: `tests/ports.rs` fails for
+//! each that has none.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -72,6 +78,7 @@
     feature = "files",
     feature = "http",
     feature = "pace",
+    feature = "socket",
     feature = "store",
     feature = "webhook"
 ))]
@@ -81,6 +88,8 @@ mod bucket;
 pub mod conformance;
 #[cfg(feature = "crypto")]
 mod crypto;
+#[cfg(feature = "socket")]
+mod dialer;
 mod difference;
 #[cfg(feature = "http")]
 pub mod exchange;
@@ -95,6 +104,7 @@ pub mod golden;
     feature = "http",
     feature = "pace",
     feature = "rand",
+    feature = "socket",
     feature = "store"
 ))]
 mod held;
@@ -123,9 +133,13 @@ mod seen;
 mod sql;
 #[cfg(feature = "tables")]
 pub mod tables;
+#[cfg(feature = "socket")]
+mod talk;
 #[cfg(feature = "clock")]
 mod time;
 pub mod vectors;
+#[cfg(feature = "socket")]
+mod websocket;
 #[cfg(any(feature = "egress", feature = "http"))]
 mod when;
 
@@ -136,6 +150,8 @@ mod testing;
 pub use bucket::FakeBucket;
 #[cfg(feature = "crypto")]
 pub use crypto::FakeCrypto;
+#[cfg(feature = "socket")]
+pub use dialer::{ScriptedDialer, ScriptedStream};
 #[cfg(feature = "files")]
 pub use files::FakeFiles;
 #[cfg(feature = "http")]
@@ -161,3 +177,5 @@ pub use seen::FakeSeen;
 pub use sql::ScriptedSql;
 #[cfg(feature = "clock")]
 pub use time::{FakeClock, FakeTimer};
+#[cfg(feature = "socket")]
+pub use websocket::{ScriptedWebSocket, ScriptedWebSockets};
