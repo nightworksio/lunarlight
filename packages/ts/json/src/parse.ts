@@ -1,6 +1,6 @@
 // The reader: a text, as the bytes of its UTF-8, read into a document as the Rust crate reads it.
 
-import { counts, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { Limits as BytesLimits, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import {
     Document,
@@ -27,45 +27,14 @@ export const DEPTH = 128;
  * `new Limits()` gives {@link BYTES} and {@link DEPTH}, and each method that sets a bound answers
  * new limits.
  */
-export class Limits {
-    readonly #bytes: number;
-    readonly #depth: number;
-
+export class Limits extends BytesLimits {
     /**
      * At most `bytes` bytes of UTF-8, at most `depth` arrays and objects open at once.
      *
      * @throws {RangeError} where either is not a whole number, or is negative
      */
     constructor(bytes: number = BYTES, depth: number = DEPTH) {
-        [this.#bytes, this.#depth] = counts(bytes, depth);
-    }
-
-    /**
-     * The same limits, reading at most `bytes` bytes of UTF-8.
-     *
-     * @throws {RangeError} where it is not a whole number, or is negative
-     */
-    bytes(bytes: number): Limits {
-        return new Limits(bytes, this.#depth);
-    }
-
-    /**
-     * The same limits, reading at most `depth` arrays and objects open at once.
-     *
-     * @throws {RangeError} where it is not a whole number, or is negative
-     */
-    depth(depth: number): Limits {
-        return new Limits(this.#bytes, depth);
-    }
-
-    /** The most bytes of UTF-8 read. */
-    mostBytes(): number {
-        return this.#bytes;
-    }
-
-    /** The most arrays and objects open at once. */
-    mostDepth(): number {
-        return this.#depth;
+        super(bytes, depth);
     }
 }
 
