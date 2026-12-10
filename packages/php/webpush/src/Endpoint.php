@@ -7,7 +7,6 @@ namespace Lunarlight\WebPush;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
 use Lunarlight\Http\Plain;
-use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 
@@ -82,12 +81,7 @@ final readonly class Endpoint
      */
     public function url(): SecretText
     {
-        $text = $this->expose();
-        $origin = $this->origin();
-
-        return str_starts_with($text, $origin)
-            ? SecretText::of($origin)->thenSecret(Secret::of(substr($text, \strlen($origin))))
-            : SecretText::of(Secret::of($text));
+        return Base::led($this->expose());
     }
 
     /** @return array{origin: string, path: string} */
