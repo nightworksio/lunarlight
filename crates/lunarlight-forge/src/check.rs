@@ -1,5 +1,7 @@
 //! What a commit's checks came to, and what a branch requires of them.
 
+use std::collections::BTreeSet;
+
 use lunarlight_http::{Flow, Request, Response, Step, status};
 use serde::Deserialize;
 use serde_json::Value;
@@ -457,13 +459,17 @@ pub struct Requiring {
     rules: List<String>,
     stage: Asking,
     required: Required,
+    /// The names in `required`, so that a name is looked up in time that
+    /// does not grow with how many a forge lists.
+    seen: BTreeSet<String>,
 }
 
 impl Requiring {
-    /// `names` added to what is required, each that is not there yet.
+    /// `names` added to what is required, each that is not there yet, in
+    /// the order the forge named them.
     fn add(&mut self, names: impl IntoIterator<Item = String>) {
         for name in names {
-            if !self.required.checks.contains(&name) {
+            if self.seen.insert(name.clone()) {
                 self.required.checks.push(name);
             }
         }
@@ -482,6 +488,7 @@ impl Flow for Requiring {
     fn start(&mut self) -> Request {
         self.stage = Asking::Branch;
         self.required = Required::default();
+        self.seen.clear();
         self.branch.clone()
     }
 
@@ -608,6 +615,7 @@ impl Repository {
             ),
             stage: Asking::Branch,
             required: Required::default(),
+            seen: BTreeSet::new(),
         })
     }
 }

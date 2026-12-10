@@ -243,6 +243,47 @@ fn github_requires_what_its_protection_and_its_rules_require() {
 }
 
 #[test]
+fn many_required_checks_are_read_in_time_linear_in_their_count() {
+    let names = (0..50_000)
+        .map(|n| format!("\"c{n}\""))
+        .collect::<Vec<_>>()
+        .join(",");
+    let body =
+        format!(r#"{{"enable_status_check":true,"status_check_contexts":[{names},{names}]}}"#);
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    let (_, found) = asked(forgejo.required_checks("main").unwrap(), &[(200, &body)]);
+    let checks = found.unwrap().unwrap();
+    assert_eq!(checks.checks().len(), 50_000);
+    assert_eq!(
+        (
+            checks.checks()[0].as_str(),
+            checks.checks()[49_999].as_str()
+        ),
+        ("c0", "c49999")
+    );
+}
+
+#[test]
+fn a_flow_of_required_checks_starts_over() {
+    let mut flow = Api::codeberg()
+        .repository("a/b")
+        .unwrap()
+        .required_checks("main")
+        .unwrap();
+    let on = r#"{"enable_status_check":true,"status_check_contexts":["ci"]}"#;
+    for _ in 0..2 {
+        flow.start();
+        let step = flow
+            .answer(lunarlight_testkit::exchange::response(200, &[], on))
+            .unwrap();
+        let lunarlight_http::Step::Done(Some(required)) = step else {
+            panic!("done")
+        };
+        assert_eq!(required.checks(), ["ci"]);
+    }
+}
+
+#[test]
 fn gitlab_requires_a_pipeline_and_forgejo_its_contexts() {
     let gitlab = Api::gitlab().repository("a/b").unwrap();
     let (urls, found) = asked(
