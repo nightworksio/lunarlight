@@ -4,6 +4,7 @@ import datetime
 import pathlib
 import re
 import unittest
+from unittest import mock
 
 import report
 import trend
@@ -54,6 +55,19 @@ class Trend(unittest.TestCase):
     def test_the_table_has_a_row_to_each_workflow(self):
         text = trend.table([{"workflow": "ci", "runs": 3, "failed": 1, "minutes": 60, "median": 20}])
         self.assertIn("| ci | 3 | 1 | 60 | 20 |", text)
+        self.assertIn("## The last 7 days on next and main", text)
+
+    def test_the_runs_of_next_and_main_are_read(self):
+        asked = []
+
+        def branch_runs(token, repository, since, branch):
+            asked.append(branch)
+            return [run("ci", "success", "2026-12-09T10:00:00Z", "2026-12-09T10:30:00Z") | {"head_branch": branch}]
+
+        with mock.patch.object(trend, "branch_runs", branch_runs):
+            found = trend.runs("t", "o/r", NOW)
+        self.assertEqual(asked, ["next", "main"])
+        self.assertEqual([item["head_branch"] for item in found], ["next", "main"])
 
 
 if __name__ == "__main__":
