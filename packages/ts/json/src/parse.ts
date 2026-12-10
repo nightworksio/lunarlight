@@ -37,9 +37,7 @@ export class Limits {
      * @throws {RangeError} where either is not a whole number, or is negative
      */
     constructor(bytes: number = BYTES, depth: number = DEPTH) {
-        counts(bytes, depth);
-        this.#bytes = bytes;
-        this.#depth = depth;
+        [this.#bytes, this.#depth] = counts(bytes, depth);
     }
 
     /**
