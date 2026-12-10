@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/text-after-an-item-in-its-list-is-a-paragraph-of-the-item",
+  "input": {
+    "text": "<ul><li>a</li>b<li>c</li><br>d</ul>"
+  },
+  "expect": {
+    "ok": "- a\n\n  b\n- c\n\n  d"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/two-breaks-keep-one-paragraph",
+  "input": {
+    "text": "a<br><br>b<ul><li>c<br><br>d</ul>e<br><br>"
+  },
+  "expect": {
+    "ok": "a  \n\\\nb\n- c  \n  \\\n  d\n\ne"
+  }
+}

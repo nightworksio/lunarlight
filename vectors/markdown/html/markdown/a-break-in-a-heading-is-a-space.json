@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-break-in-a-heading-is-a-space",
+  "input": {
+    "text": "<h2>a<br>b</h2>"
+  },
+  "expect": {
+    "ok": "## a b"
+  }
+}
