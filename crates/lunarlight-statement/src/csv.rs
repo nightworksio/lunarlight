@@ -27,6 +27,9 @@ mod profiles;
 
 use lunarlight_csv::{Kind, Reading};
 
+/// What separates the cells of a profile's export: one a spreadsheet writes
+/// and `lunarlight-csv` reads.
+pub use lunarlight_csv::Delimiter;
 pub(crate) use lunarlight_csv::Row;
 
 use crate::error::Error;
@@ -46,11 +49,12 @@ pub use positional::Positional;
 ///
 /// The error of the limit the text passes, and [`Error::Malformed`] for a
 /// quoted cell that never closes, each on the line its row starts.
-pub(crate) fn rows(text: &str, delimiter: char, limits: &Limits) -> Result<Vec<Row>, Error> {
+pub(crate) fn rows(text: &str, delimiter: Delimiter, limits: &Limits) -> Result<Vec<Row>, Error> {
     let held = lunarlight_csv::Limits::new()
         .bytes(usize::MAX)
         .rows(limits.most_lines())
         .row_bytes(limits.most_line())
+        .cells(limits.most_cells())
         .cell_bytes(limits.most_field());
     let reading = Reading::new().delimiter(delimiter).limits(held);
     Ok(reading.text(text).map_err(refused)?.into_rows())
@@ -65,6 +69,7 @@ fn refused(error: lunarlight_csv::Error) -> Error {
         Kind::RowTooLong { most } => Error::LineTooLong { line, limit: most },
         Kind::TooManyRows { most } => Error::TooManyLines { limit: most },
         Kind::CellTooLong { most } => Error::FieldTooLong { line, limit: most },
+        Kind::TooManyCells { most } => Error::TooManyCells { line, limit: most },
         Kind::TooLarge { most } => Error::TooLarge { limit: most },
         _ => Error::NotText,
     }
@@ -130,33 +135,41 @@ mod tests {
 
     #[test]
     fn a_file_is_cut_as_csv_cuts_it_within_the_statement_s_limits() {
-        let read = rows("a,b\n\nc,\"d\ne\"\nf", ',', &Limits::default()).unwrap();
+        let read = rows("a,b\n\nc,\"d\ne\"\nf", Delimiter::Comma, &Limits::default()).unwrap();
         let lines: Vec<usize> = read.iter().map(Row::line).collect();
         assert_eq!(lines, [1, 2, 3, 5]);
         assert_eq!(read[2].cells(), ["c", "d\ne"]);
         // A text is not held to the file's bytes again.
         let small = Limits::default().bytes(1);
-        assert_eq!(rows("ab,cd", ',', &small).map(|rows| rows.len()), Ok(1));
+        assert_eq!(
+            rows("ab,cd", Delimiter::Comma, &small).map(|rows| rows.len()),
+            Ok(1)
+        );
     }
 
     #[test]
     fn each_refusal_of_csv_is_the_kind_this_crate_names_it() {
         let limits = Limits::default().line(4).lines(2).field(2);
         assert_eq!(
-            rows("a\nb,\"c\nd\n", ',', &Limits::default()),
+            rows("a\nb,\"c\nd\n", Delimiter::Comma, &Limits::default()),
             Err(Error::Malformed { line: 2 })
         );
         assert_eq!(
-            rows("a\nb\nc", ',', &limits),
+            rows("a\nb\nc", Delimiter::Comma, &limits),
             Err(Error::TooManyLines { limit: 2 })
         );
         assert_eq!(
-            rows("ab\nab,cde", ',', &limits.field(9)),
+            rows("ab\nab,cde", Delimiter::Comma, &limits.field(9)),
             Err(Error::LineTooLong { line: 2, limit: 4 })
         );
         assert_eq!(
-            rows("ab\nab,cde", ',', &limits.line(9)),
+            rows("ab\nab,cde", Delimiter::Comma, &limits.line(9)),
             Err(Error::FieldTooLong { line: 2, limit: 2 })
+        );
+        let cells = Limits::default().cells(3);
+        assert_eq!(
+            rows("a,b,c\nd,e,f,g", Delimiter::Comma, &cells),
+            Err(Error::TooManyCells { line: 2, limit: 3 })
         );
         // What a text already read cannot be refused for is named all the
         // same.

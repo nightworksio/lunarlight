@@ -10,7 +10,7 @@
 //!
 //! - [`Reading`] reads bytes, or text already read, into a [`Table`] of
 //!   [`Row`]s, each with the line it starts on, within [`Limits`] that
-//!   bound the file, its rows, a row and a cell. It finds the delimiter
+//!   bound the file, its rows, a row, the cells of a row and a cell. It finds the delimiter
 //!   unless the caller names one, and gives the text alone where a caller
 //!   looks at it before it is cut.
 //! - [`Writer`] writes a row, each cell guarded and quoted as it must be,
@@ -30,8 +30,9 @@
 //! A cell may be wrapped in double quotes, and then holds the delimiter, a
 //! line break or a doubled quote as text. A quote opens a cell only at its
 //! very start: one further in is an inch mark or a typing error, and is
-//! kept as written. A row ends at `\n`, with the `\r` before it; a lone
-//! `\r` is a character of its cell. The last row needs no line end, and a
+//! kept as written. A row ends at `\n`, with the `\r` before it outside
+//! quotes, and its line end counts toward no limit; a `\r` inside quotes,
+//! and one that no `\n` follows, is a character of its cell. The last row needs no line end, and a
 //! line end after it adds no row.
 //!
 //! The delimiter, unless the caller names one, is the one of `,`, `;`, tab
@@ -74,13 +75,13 @@
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
 //! ```
-//! use lunarlight_csv::{Reading, Writer, unguarded};
+//! use lunarlight_csv::{Delimiter, Reading, Writer, unguarded};
 //!
 //! let written = Writer::new().row(["name", "=1+1", "a;b"]);
 //! assert_eq!(written, "name,'=1+1,\"a;b\"\r\n");
 //!
 //! let table = Reading::new().read(b"\xEF\xBB\xBFname;amount\r\nCaf\xC3\xA9;-5\r\n").unwrap();
-//! assert_eq!(table.delimiter(), ';');
+//! assert_eq!(table.delimiter(), Delimiter::Semicolon);
 //! assert_eq!(table.rows()[1].cells(), ["Café", "-5"]);
 //! assert_eq!(unguarded("'=1+1"), "=1+1");
 //! ```

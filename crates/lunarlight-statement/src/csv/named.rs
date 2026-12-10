@@ -1,7 +1,7 @@
 //! Reading a CSV whose first row names its columns.
 
 use super::Filed;
-use super::{Row, rows};
+use super::{Delimiter, Row, rows};
 use crate::amount;
 use crate::date;
 use crate::error::Error;
@@ -49,7 +49,7 @@ pub enum Denomination<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Named<'a> {
     /// What separates the cells.
-    pub delimiter: char,
+    pub delimiter: Delimiter,
     /// The columns that tell this export from every other.
     pub signature: &'a [&'a str],
     /// The column of the day a row was booked.

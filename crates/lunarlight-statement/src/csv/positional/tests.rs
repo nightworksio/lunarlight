@@ -5,7 +5,7 @@ use crate::limit::Limits;
 use crate::money::Money;
 
 const PROFILE: Positional<'static> = Positional {
-    delimiter: ';',
+    delimiter: Delimiter::Semicolon,
     header: &["Day", "Own"],
     widths: &[8, 9],
     date_pattern: "DD-MM-YYYY",

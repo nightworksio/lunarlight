@@ -7,6 +7,7 @@ use lunarlight_lines::{Decoded, Decoding, Encoding, Ends};
 
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
+use crate::write::Delimiter;
 
 /// The delimiters a reading finds, in the order it prefers them: the comma
 /// of RFC 4180, the semicolon of a spreadsheet whose decimal sign is the
@@ -21,9 +22,9 @@ const MARK: char = '\u{FEFF}';
 /// are not UTF-8 are read as Windows-1252.
 ///
 /// ```
-/// use lunarlight_csv::{Limits, Reading};
+/// use lunarlight_csv::{Delimiter, Limits, Reading};
 ///
-/// let reading = Reading::new().delimiter(';').limits(Limits::new().rows(10));
+/// let reading = Reading::new().delimiter(Delimiter::Semicolon).limits(Limits::new().rows(10));
 /// let table = reading.read(b"a;b\n\"c;d\";e\n").unwrap();
 /// assert_eq!(table.rows()[1].cells(), ["c;d", "e"]);
 /// assert_eq!(table.rows()[1].line(), 2);
@@ -31,7 +32,7 @@ const MARK: char = '\u{FEFF}';
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Reading {
     limits: Limits,
-    delimiter: Option<char>,
+    delimiter: Option<Delimiter>,
     windows_1252: bool,
 }
 
@@ -56,9 +57,11 @@ impl Reading {
 
     /// The same reading, cutting every row at `delimiter` rather than at
     /// the one found. A format that names its delimiter is read by it, so
-    /// that a file of one column is not cut at a comma in its text.
+    /// that a file of one column is not cut at a comma in its text. It is
+    /// one of the four a reading finds: a quote or a line end cuts nothing
+    /// a reader can tell from a cell.
     #[must_use]
-    pub const fn delimiter(mut self, delimiter: char) -> Self {
+    pub const fn delimiter(mut self, delimiter: Delimiter) -> Self {
         self.delimiter = Some(delimiter);
         self
     }
@@ -143,9 +146,9 @@ impl Reading {
     }
 
     /// The rows of `text`, and the delimiter they were cut at.
-    fn cut(&self, text: &str) -> Result<(Vec<Row>, char), Error> {
+    fn cut(&self, text: &str) -> Result<(Vec<Row>, Delimiter), Error> {
         let delimiter = self.delimiter.unwrap_or_else(|| self.found(text));
-        Ok((cut(text, delimiter, self.limits, false)?, delimiter))
+        Ok((cut(text, delimiter.char(), self.limits, false)?, delimiter))
     }
 
     /// The delimiter under which the first row of `text` has the most
@@ -155,19 +158,20 @@ impl Reading {
     /// The first row is cut as every row is, within the limit of a row and
     /// no other, and a first row that is refused under a delimiter is no
     /// row under it.
-    fn found(&self, text: &str) -> char {
+    fn found(&self, text: &str) -> Delimiter {
         let first = Limits::new()
             .rows(usize::MAX)
             .row_bytes(self.limits.most_row_bytes())
+            .cells(usize::MAX)
             .cell_bytes(usize::MAX);
-        let cells = |delimiter: char| {
-            cut(text, delimiter, first, true)
+        let cells = |delimiter: Delimiter| {
+            cut(text, delimiter.char(), first, true)
                 .ok()
                 .and_then(|rows| rows.first().map(|row| row.cells.len()))
                 .unwrap_or_default()
         };
-        let mut best = (',', 1);
-        for delimiter in DELIMITERS {
+        let mut best = (Delimiter::Comma, 1);
+        for delimiter in Delimiter::ALL {
             let count = cells(delimiter);
             if count > best.1 {
                 best = (delimiter, count);
@@ -186,13 +190,19 @@ impl Default for Reading {
 
 /// Every row of `text`, cut at `delimiter` within `limits`, or the first
 /// alone where `first` says so.
+///
+/// A `\r` outside quotes that a `\n` follows is the row's line end, so it
+/// is no character of the cell and counts toward neither bound; until the
+/// `\n` comes it is held aside, and a `\r` that no `\n` follows is a
+/// character of its cell after all. A `\r` inside quotes is always one.
 fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<Row>, Error> {
     let mut rows = Vec::new();
     let mut row = Row::starting(1);
     let mut cell = String::new();
-    // Whether the reader is inside quotes, and whether this cell opened
-    // with one.
-    let (mut quoted, mut opened) = (false, false);
+    // Whether the reader is inside quotes, whether this cell opened with
+    // one, and whether the cell ends in a `\r` outside quotes, which a
+    // `\n` would make the row's line end.
+    let (mut quoted, mut opened, mut ending) = (false, false, false);
     let (mut line, mut length) = (1usize, 0usize);
     let mut characters = text.chars().peekable();
     while let Some(found) = characters.next() {
@@ -207,43 +217,39 @@ fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<R
                 '"' => quoted = false,
                 _ => cell.push(found),
             }
+            ending = false;
         } else if found == '"' && cell.is_empty() && !opened {
             (quoted, opened) = (true, true);
         } else if found == delimiter || found == '\n' {
-            if found == '\n' && cell.ends_with('\r') {
+            if found == '\n' && ending {
                 cell.pop();
             }
             row.cells.push(std::mem::take(&mut cell));
-            opened = false;
+            (opened, ending) = (false, false);
             if found == '\n' {
+                // The line end counts toward no row: the row it ends is held
+                // to its cells, and the next starts with none of its bytes.
+                length = 0;
+                held(&rows, &row, length, "", limits, false)?;
                 rows.push(std::mem::replace(&mut row, Row::starting(line)));
                 if first {
                     return Ok(rows);
                 }
-                length = 0;
             }
         } else {
             cell.push(found);
+            ending = found == '\r';
         }
-        if rows.len() > limits.most_rows() {
-            return Err(Error::whole(Kind::TooManyRows {
-                most: limits.most_rows(),
-            }));
-        }
-        if length > limits.most_row_bytes() {
-            let most = limits.most_row_bytes();
-            return Err(Error::on(Kind::RowTooLong { most }, row.line));
-        }
-        if cell.len() > limits.most_cell_bytes() {
-            let most = limits.most_cell_bytes();
-            return Err(Error::on(Kind::CellTooLong { most }, row.line));
-        }
+        held(&rows, &row, length, &cell, limits, ending)?;
     }
     if quoted {
         return Err(Error::on(Kind::Unclosed, row.line));
     }
+    // A `\r` that ends the text is a character of its cell.
+    held(&rows, &row, length, &cell, limits, false)?;
     if !cell.is_empty() || !row.cells.is_empty() || opened {
         row.cells.push(cell);
+        held(&rows, &row, length, "", limits, false)?;
         rows.push(row);
     }
     if rows.len() > limits.most_rows() {
@@ -254,12 +260,44 @@ fn cut(text: &str, delimiter: char, limits: Limits, first: bool) -> Result<Vec<R
     Ok(rows)
 }
 
+/// Refuses what is read so far where it passes a limit: the rows, the
+/// bytes of the row, `length`, and of the cell, the cells of the row, in
+/// that order. A `\r` held aside, where `ending` says so, is not counted.
+fn held(
+    rows: &[Row],
+    row: &Row,
+    length: usize,
+    cell: &str,
+    limits: Limits,
+    ending: bool,
+) -> Result<(), Error> {
+    let aside = usize::from(ending);
+    if rows.len() > limits.most_rows() {
+        return Err(Error::whole(Kind::TooManyRows {
+            most: limits.most_rows(),
+        }));
+    }
+    if length.saturating_sub(aside) > limits.most_row_bytes() {
+        let most = limits.most_row_bytes();
+        return Err(Error::on(Kind::RowTooLong { most }, row.line));
+    }
+    if cell.len().saturating_sub(aside) > limits.most_cell_bytes() {
+        let most = limits.most_cell_bytes();
+        return Err(Error::on(Kind::CellTooLong { most }, row.line));
+    }
+    if row.cells.len() > limits.most_cells() {
+        let most = limits.most_cells();
+        return Err(Error::on(Kind::TooManyCells { most }, row.line));
+    }
+    Ok(())
+}
+
 /// The rows of a file, with the delimiter they were cut at and the
 /// encoding they were read in.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Table {
     rows: Vec<Row>,
-    delimiter: char,
+    delimiter: Delimiter,
     encoding: Encoding,
     marked: bool,
 }
@@ -279,7 +317,7 @@ impl Table {
 
     /// The delimiter its rows were cut at: the one named, or the one found.
     #[must_use]
-    pub const fn delimiter(&self) -> char {
+    pub const fn delimiter(&self) -> Delimiter {
         self.delimiter
     }
 

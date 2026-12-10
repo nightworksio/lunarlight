@@ -8,8 +8,8 @@
 //!   `hex`, its bytes, and may hold `delimiter`, the one character every row
 //!   is cut at, where none is found; `windows_1252`, `true` for bytes that
 //!   are not UTF-8 read as Windows-1252; and `limits`, any of `bytes`,
-//!   `rows`, `row_bytes` and `cell_bytes`, each the most read, the rest
-//!   their defaults. `expect` is `{ "ok": { "delimiter", "encoding",
+//!   `rows`, `row_bytes`, `cells` and `cell_bytes`, each the most read, the
+//!   rest their defaults. `expect` is `{ "ok": { "delimiter", "encoding",
 //!   "marked", "rows" } }`: the delimiter cut at, the encoding read in as
 //!   WHATWG names it (`utf-8`, `utf-16le`, `utf-16be` or `windows-1252`),
 //!   whether a byte order mark was left out, and every row as `{ "line",
@@ -23,7 +23,7 @@
 //!   also takes the guard off what it guarded and finds the cell again.
 //!
 //! An error is its kind: `too_large`, `not_text`, `unclosed`,
-//! `too_many_rows`, `row_too_long` or `cell_too_long`. Each but
+//! `too_many_rows`, `row_too_long`, `too_many_cells` or `cell_too_long`. Each but
 //! `too_large` and `too_many_rows` names `line` beside it, the line its row
 //! starts on or its byte is on, and `not_text` names `at` too, the byte of
 //! the file, its byte order mark counted.
@@ -56,6 +56,7 @@ mod runner {
         bytes: Option<usize>,
         rows: Option<usize>,
         row_bytes: Option<usize>,
+        cells: Option<usize>,
         cell_bytes: Option<usize>,
     }
 
@@ -70,6 +71,9 @@ mod runner {
             }
             if let Some(bytes) = self.row_bytes {
                 limits = limits.row_bytes(bytes);
+            }
+            if let Some(cells) = self.cells {
+                limits = limits.cells(cells);
             }
             if let Some(bytes) = self.cell_bytes {
                 limits = limits.cell_bytes(bytes);
@@ -95,7 +99,7 @@ mod runner {
     fn read(input: &Input) -> Json {
         let mut reading = Reading::new();
         if let Some(delimiter) = input.delimiter {
-            reading = reading.delimiter(delimiter);
+            reading = reading.delimiter(delimiter_of(delimiter));
         }
         if input.windows_1252 {
             reading = reading.windows_1252();
@@ -115,7 +119,7 @@ mod runner {
                     .iter()
                     .map(|row| json!({ "line": row.line(), "cells": row.cells() }));
                 json!({ "ok": {
-                    "delimiter": table.delimiter().to_string(),
+                    "delimiter": table.delimiter().char().to_string(),
                     "encoding": table.encoding().name(),
                     "marked": table.marked(),
                     "rows": rows.collect::<Vec<_>>(),
@@ -136,17 +140,19 @@ mod runner {
 
     /// The vector's rows, written.
     fn write(input: &Input) -> Json {
-        let delimiter = match input.delimiter {
-            None | Some(',') => Delimiter::Comma,
-            Some(';') => Delimiter::Semicolon,
-            Some('\t') => Delimiter::Tab,
-            Some('|') => Delimiter::Pipe,
-            Some(other) => panic!("{other:?} is no delimiter a writer writes"),
-        };
-        let writer = Writer::new().delimiter(delimiter);
+        let writer =
+            Writer::new().delimiter(input.delimiter.map_or(Delimiter::Comma, delimiter_of));
         let rows = input.rows.as_ref().expect("the vector names its rows");
         let written: String = rows.iter().map(|row| writer.row(row)).collect();
         json!({ "ok": written })
+    }
+
+    /// The delimiter `character` is.
+    fn delimiter_of(character: char) -> Delimiter {
+        Delimiter::ALL
+            .into_iter()
+            .find(|delimiter| delimiter.char() == character)
+            .unwrap_or_else(|| panic!("{character:?} is no delimiter"))
     }
 
     /// The vector's cell guarded, and unguarded as a reader finds it.

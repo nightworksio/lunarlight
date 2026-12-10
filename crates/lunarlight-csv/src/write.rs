@@ -25,6 +25,10 @@ pub enum Delimiter {
 }
 
 impl Delimiter {
+    /// Every delimiter, in the order a reading prefers them where two cut a
+    /// first row alike.
+    pub const ALL: [Self; 4] = [Self::Comma, Self::Semicolon, Self::Tab, Self::Pipe];
+
     /// The character it is.
     #[must_use]
     pub const fn char(self) -> char {
@@ -168,6 +172,7 @@ mod tests {
             assert_eq!(Writer::new().delimiter(delimiter).row(["a", "b"]), written);
             assert!(DELIMITERS.contains(&delimiter.char()));
         }
+        assert_eq!(Delimiter::ALL.map(Delimiter::char), DELIMITERS);
         assert_eq!(Delimiter::default(), Delimiter::Comma);
     }
 
@@ -179,11 +184,17 @@ mod tests {
         // The bytes a fuzzer found: UTF-16 whose first character after its
         // mark is a second mark, which is text.
         let bytes = b"\xFE\xFF\xFE\xFF\xD1\xD5\xEF\xBB\xBF\xBB";
-        let table = Reading::new().delimiter('\t').read(bytes).unwrap();
+        let table = Reading::new()
+            .delimiter(Delimiter::Tab)
+            .read(bytes)
+            .unwrap();
         let first = table.rows()[0].cells();
         assert_eq!(first, ["\u{FEFF}\u{D1D5}\u{EFBB}\u{BFBB}"]);
         let written = writer.row(first);
-        let again = Reading::new().delimiter(',').text(&written).unwrap();
+        let again = Reading::new()
+            .delimiter(Delimiter::Comma)
+            .text(&written)
+            .unwrap();
         assert!(!again.marked());
         assert_eq!(again.rows()[0].cells(), first);
     }
@@ -204,7 +215,7 @@ mod tests {
                 writer.row(cells)
             );
             let table = Reading::new().text(&file).unwrap();
-            assert_eq!(table.delimiter(), delimiter.char());
+            assert_eq!(table.delimiter(), delimiter);
             assert!(table.marked());
             let back: Vec<&str> = table.rows()[1]
                 .cells()

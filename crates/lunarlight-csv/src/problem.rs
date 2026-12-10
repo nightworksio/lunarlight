@@ -15,6 +15,7 @@ impl Explain for Error {
             Kind::TooLarge { .. }
             | Kind::TooManyRows { .. }
             | Kind::RowTooLong { .. }
+            | Kind::TooManyCells { .. }
             | Kind::CellTooLong { .. } => (LARGER, SPLIT),
             Kind::Unclosed => (UNREAD, REPAIR),
         };

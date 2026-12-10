@@ -1,13 +1,16 @@
 use super::*;
 
 fn cells(text: &str) -> Vec<Vec<String>> {
-    let table = Reading::new().delimiter(',').text(text).unwrap();
+    let table = Reading::new()
+        .delimiter(Delimiter::Comma)
+        .text(text)
+        .unwrap();
     table.into_rows().into_iter().map(Row::into_cells).collect()
 }
 
 fn refusal(text: &str, limits: Limits) -> Error {
     Reading::new()
-        .delimiter(',')
+        .delimiter(Delimiter::Comma)
         .limits(limits)
         .text(text)
         .unwrap_err()
@@ -54,9 +57,12 @@ fn a_quote_inside_a_cell_is_text() {
 
 #[test]
 fn another_delimiter_cuts_the_same_way() {
-    let table = Reading::new().delimiter(';').text("a;b,c;\"d;e\"").unwrap();
+    let table = Reading::new()
+        .delimiter(Delimiter::Semicolon)
+        .text("a;b,c;\"d;e\"")
+        .unwrap();
     assert_eq!(table.rows()[0].cells(), ["a", "b,c", "d;e"]);
-    assert_eq!(table.delimiter(), ';');
+    assert_eq!(table.delimiter(), Delimiter::Semicolon);
 }
 
 #[test]
@@ -70,7 +76,7 @@ fn a_row_says_whether_it_holds_anything_and_gives_no_cell_past_its_end() {
 
 #[test]
 fn the_delimiter_is_the_one_that_cuts_the_first_row_into_the_most_cells() {
-    let found = |text: &str| Reading::new().text(text).unwrap().delimiter();
+    let found = |text: &str| Reading::new().text(text).unwrap().delimiter().char();
     assert_eq!(found("a;b;c\n1,5;2;3"), ';');
     assert_eq!(found("a\tb\tc,d"), '\t');
     assert_eq!(found("a|b|c;d"), '|');
@@ -86,7 +92,10 @@ fn the_delimiter_is_the_one_that_cuts_the_first_row_into_the_most_cells() {
     // A first row a delimiter cannot cut within the row's limit counts for
     // none.
     let short = Reading::new().limits(Limits::new().row_bytes(4));
-    assert_eq!(short.text("a;b\n").map(|table| table.delimiter()), Ok(';'));
+    assert_eq!(
+        short.text("a;b\n").map(|table| table.delimiter()),
+        Ok(Delimiter::Semicolon)
+    );
     assert_eq!(
         short.text("a;b;c;d\n").map(|table| table.delimiter()),
         Err(Error::on(Kind::RowTooLong { most: 4 }, 1))
@@ -110,7 +119,7 @@ fn bytes_are_read_as_utf8_or_utf16_after_their_mark() {
     let wide = read(&utf16);
     assert_eq!(
         (wide.encoding(), wide.marked(), wide.delimiter()),
-        (Encoding::Utf16Le, true, '\t')
+        (Encoding::Utf16Le, true, Delimiter::Tab)
     );
     assert_eq!(wide.rows()[1].cells(), ["b", "c"]);
 }
@@ -195,7 +204,7 @@ fn a_quote_that_never_closes_is_unclosed_on_the_line_its_row_starts() {
 fn the_limits_are_held() {
     let rows = |text: &str, limits: Limits| {
         Reading::new()
-            .delimiter(',')
+            .delimiter(Delimiter::Comma)
             .limits(limits)
             .text(text)
             .map(|table| table.rows().len())
@@ -211,12 +220,12 @@ fn the_limits_are_held() {
     let long = Error::on(Kind::RowTooLong { most: 4 }, 2);
     assert_eq!(refusal("abc\nab,cd", line), long);
     assert_eq!(refusal("abc\n\"b\nc\"", line), long);
-    // A doubled quote counts as the one it says, and the `\r` of a row's
-    // line end counts where its `\n` does not.
+    // A doubled quote counts as the one it says, and a row's line end
+    // counts nothing, `\r\n` as `\n`.
     assert_eq!(rows("\"a\"\"\"\n", line), Ok(1));
-    assert_eq!(rows("abc\r\n", line), Ok(1));
+    assert_eq!(rows("abcd\r\n", line), Ok(1));
     assert_eq!(
-        refusal("abcd\r\n", line),
+        refusal("abcde\r\n", line),
         Error::on(Kind::RowTooLong { most: 4 }, 1)
     );
     let field = Limits::new().cell_bytes(2);
@@ -228,11 +237,75 @@ fn the_limits_are_held() {
 }
 
 #[test]
+fn a_quoted_carriage_return_before_the_line_end_is_a_character_of_its_cell() {
+    assert_eq!(cells("\"a\r\"\nb"), [vec!["a\r"], vec!["b"]]);
+    assert_eq!(cells("\"a\r\"\r\nb"), [vec!["a\r"], vec!["b"]]);
+    assert_eq!(cells("a\r\nb"), [vec!["a"], vec!["b"]]);
+    // A carriage return that no line feed follows stays where it is.
+    assert_eq!(cells("a\r"), [["a\r"]]);
+    assert_eq!(cells("a\r,b"), [["a\r", "b"]]);
+}
+
+#[test]
+fn a_line_end_counts_toward_no_bound_whether_it_is_crlf_or_lf() {
+    let row = Limits::new().row_bytes(2);
+    let cell = Limits::new().cell_bytes(2);
+    for limits in [row, cell] {
+        let rows = |text: &str| {
+            Reading::new()
+                .delimiter(Delimiter::Comma)
+                .limits(limits)
+                .text(text)
+                .map(|table| table.rows().len())
+        };
+        assert_eq!(rows("ab\n"), Ok(1));
+        assert_eq!(rows("ab\r\n"), Ok(1));
+        assert_eq!(rows("ab\r\ncd"), Ok(2));
+        // A carriage return that is a character of its cell counts.
+        assert!(rows("ab\r").is_err());
+        assert!(rows("ab\rc").is_err());
+        assert!(rows("\"ab\r\"\n").is_err());
+    }
+}
+
+#[test]
+fn a_row_of_more_cells_than_are_read_is_refused_on_its_line() {
+    let three = Reading::new()
+        .delimiter(Delimiter::Comma)
+        .limits(Limits::new().cells(3));
+    assert_eq!(
+        three.text("a,b,c\nd,e,f").map(|table| table.rows().len()),
+        Ok(2)
+    );
+    assert_eq!(
+        three.text("a\nb,c,d,e"),
+        Err(Error::on(Kind::TooManyCells { most: 3 }, 2))
+    );
+    assert_eq!(
+        three.text("a,b,c,\nd"),
+        Err(Error::on(Kind::TooManyCells { most: 3 }, 1))
+    );
+    // A delimiter alone makes a cell: a row of commas is many cells.
+    assert_eq!(
+        three.text(",,,"),
+        Err(Error::on(Kind::TooManyCells { most: 3 }, 1))
+    );
+    // A row of as many bytes as cells is refused for its bytes first.
+    let both = Reading::new()
+        .delimiter(Delimiter::Comma)
+        .limits(Limits::new().cells(3).row_bytes(3));
+    assert_eq!(
+        both.text("a,b,c"),
+        Err(Error::on(Kind::RowTooLong { most: 3 }, 1))
+    );
+}
+
+#[test]
 fn nothing_shows_a_cell() {
     let table = Reading::new().text("secret,word\n").unwrap();
     assert_eq!(
         format!("{table:?}"),
-        "Table { rows: 1, delimiter: ',', encoding: Utf8, marked: false }"
+        "Table { rows: 1, delimiter: Comma, encoding: Utf8, marked: false }"
     );
     assert_eq!(
         format!("{:?}", table.rows()[0]),

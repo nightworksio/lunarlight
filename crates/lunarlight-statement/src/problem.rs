@@ -29,6 +29,7 @@ impl Explain for Error {
             | Self::LineTooLong { .. }
             | Self::TooManyLines { .. }
             | Self::FieldTooLong { .. }
+            | Self::TooManyCells { .. }
             | Self::TooManyEntries { .. }
             | Self::TooDeep { .. } => SHORTER,
             Self::Unreadable(_) => "Try again, and check where the file is kept if it fails again.",
@@ -152,6 +153,7 @@ mod tests {
             (Error::LineTooLong { line, limit }, SHORTER),
             (Error::TooManyLines { limit }, SHORTER),
             (Error::FieldTooLong { line, limit }, SHORTER),
+            (Error::TooManyCells { line, limit }, SHORTER),
             (Error::TooManyEntries { limit }, SHORTER),
             (Error::TooDeep { limit }, SHORTER),
             (Error::Unreadable(io::ErrorKind::TimedOut), "Try again, and"),

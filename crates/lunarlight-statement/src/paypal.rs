@@ -47,7 +47,7 @@
 use jiff::civil::Date;
 
 use crate::amount;
-use crate::csv::{Row, rows};
+use crate::csv::{Delimiter, Row, rows};
 use crate::date;
 use crate::error::Error;
 use crate::limit::Options;
@@ -398,7 +398,7 @@ pub(crate) fn speaks(header: &Row) -> bool {
 pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     options.limits.admit(bytes)?;
     let text = decode(bytes)?;
-    let rows = rows(&text, ',', &options.limits)?;
+    let rows = rows(&text, Delimiter::Comma, &options.limits)?;
     let mut rows = rows.iter().filter(|row| !row.is_blank());
     let header = rows.next().ok_or(Error::NotThisFormat)?;
     // PayPal pads some headers with a space, and not the same ones in

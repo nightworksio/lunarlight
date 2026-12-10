@@ -45,6 +45,14 @@ pub enum Error {
         /// The limit, in bytes.
         limit: usize,
     },
+    /// A row of a CSV has more cells than
+    /// [`Limits::cells`](crate::Limits::cells).
+    TooManyCells {
+        /// The line the row starts on.
+        line: usize,
+        /// The limit, in cells.
+        limit: usize,
+    },
     /// The file holds more entries than
     /// [`Limits::entries`](crate::Limits::entries).
     TooManyEntries {
@@ -163,6 +171,7 @@ impl Error {
             Self::LineTooLong { .. } => "line_too_long",
             Self::TooManyLines { .. } => "too_many_lines",
             Self::FieldTooLong { .. } => "field_too_long",
+            Self::TooManyCells { .. } => "too_many_cells",
             Self::TooManyEntries { .. } => "too_many_entries",
             Self::TooDeep { .. } => "too_deep",
             Self::Unreadable(_) => "unreadable",
@@ -202,6 +211,9 @@ impl fmt::Display for Error {
                     f,
                     "the field ending on line {line} is longer than {limit} bytes"
                 )
+            }
+            Self::TooManyCells { line, limit } => {
+                write!(f, "the row on line {line} has more than {limit} cells")
             }
             Self::TooManyEntries { limit } => {
                 write!(f, "the file holds more than {limit} entries")
@@ -324,6 +336,11 @@ mod tests {
                 Error::FieldTooLong { line: 3, limit: 9 },
                 "field_too_long",
                 "the field ending on line 3 is longer than 9 bytes",
+            ),
+            (
+                Error::TooManyCells { line: 3, limit: 9 },
+                "too_many_cells",
+                "the row on line 3 has more than 9 cells",
             ),
             (
                 Error::TooManyEntries { limit: 9 },

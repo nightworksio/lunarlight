@@ -10,8 +10,8 @@ use std::str::FromStr;
 
 use serde::{Serialize, Serializer};
 
+use crate::csv::{Delimiter, Row, rows};
 use crate::csv::{Named, Positional};
-use crate::csv::{Row, rows};
 use crate::error::Error;
 use crate::limit::Options;
 use crate::model::Statement;
@@ -231,7 +231,7 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
     if coda::heads(first) {
         return Some(Format::Coda);
     }
-    let rows = rows(head, ',', &Options::in_year(0).limits).ok()?;
+    let rows = rows(head, Delimiter::Comma, &Options::in_year(0).limits).ok()?;
     csv(rows.iter().find(|row| !row.is_blank())?)
 }
 

@@ -1,6 +1,6 @@
 //! The profiles of the exports this crate knows.
 
-use super::{Amounts, Denomination, Named, Positional};
+use super::{Amounts, Delimiter, Denomination, Named, Positional};
 use crate::money::Currency;
 
 impl Named<'static> {
@@ -8,7 +8,7 @@ impl Named<'static> {
     /// in euros with a period, and days as `2026-04-01`. A profile is this
     /// with the columns of its export filled in.
     pub const PLAIN: Self = Self {
-        delimiter: ',',
+        delimiter: Delimiter::Comma,
         signature: &[],
         date: "Date",
         date_pattern: "YYYY-MM-DD",
@@ -86,7 +86,7 @@ impl Positional<'static> {
     /// The export of ASN Bank: nineteen or twenty cells a row, with or
     /// without a header row, and descriptions wrapped in apostrophes.
     pub const ASN: Self = Self {
-        delimiter: ',',
+        delimiter: Delimiter::Comma,
         header: &["Datum", "Je rekening"],
         widths: &[19, 20],
         date_pattern: "DD-MM-YYYY",

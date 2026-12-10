@@ -34,6 +34,11 @@ pub enum Kind {
         /// The most bytes of a row read.
         most: usize,
     },
+    /// A row has more cells than are read.
+    TooManyCells {
+        /// The most cells of a row read.
+        most: usize,
+    },
     /// A cell is longer than is read.
     CellTooLong {
         /// The most bytes of a cell read.
@@ -52,6 +57,7 @@ impl Kind {
             Self::Unclosed => "unclosed",
             Self::TooManyRows { .. } => "too_many_rows",
             Self::RowTooLong { .. } => "row_too_long",
+            Self::TooManyCells { .. } => "too_many_cells",
             Self::CellTooLong { .. } => "cell_too_long",
         }
     }
@@ -62,6 +68,7 @@ impl Kind {
             Self::TooLarge { most }
             | Self::TooManyRows { most }
             | Self::RowTooLong { most }
+            | Self::TooManyCells { most }
             | Self::CellTooLong { most } => Some(most),
             Self::NotText | Self::Unclosed => None,
         }
@@ -78,6 +85,7 @@ impl fmt::Display for Kind {
             Self::Unclosed => "a quoted cell has no closing quote",
             Self::TooManyRows { .. } => "the file has more rows than are read",
             Self::RowTooLong { .. } => "a row is longer than is read",
+            Self::TooManyCells { .. } => "a row has more cells than are read",
             Self::CellTooLong { .. } => "a cell is longer than is read",
         })
     }
@@ -166,6 +174,9 @@ impl fmt::Display for Error {
             Some(most) if matches!(self.kind, Kind::TooManyRows { .. }) => {
                 write!(f, ", which is {most} rows")
             }
+            Some(most) if matches!(self.kind, Kind::TooManyCells { .. }) => {
+                write!(f, ", which is {most} cells")
+            }
             Some(most) => write!(f, ", which is {most} bytes"),
             None => Ok(()),
         }
@@ -221,6 +232,11 @@ mod tests {
                 Error::on(Kind::RowTooLong { most: 4 }, 2),
                 "row_too_long",
                 "line 2: a row is longer than is read, which is 4 bytes",
+            ),
+            (
+                Error::on(Kind::TooManyCells { most: 3 }, 4),
+                "too_many_cells",
+                "line 4: a row has more cells than are read, which is 3 cells",
             ),
             (
                 Error::on(Kind::CellTooLong { most: 5 }, 1),

@@ -1,7 +1,7 @@
 //! Reading a CSV that names no columns, by where each fact stands.
 
 use super::Filed;
-use super::{Row, rows};
+use super::{Delimiter, Row, rows};
 use crate::amount;
 use crate::date;
 use crate::error::Error;
@@ -20,7 +20,7 @@ use crate::text::{collapse, decode, stated};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Positional<'a> {
     /// What separates the cells.
-    pub delimiter: char,
+    pub delimiter: Delimiter,
     /// The first cells of the header row some versions of the export open
     /// with. A first row that starts with these is stepped over.
     pub header: &'a [&'a str],
