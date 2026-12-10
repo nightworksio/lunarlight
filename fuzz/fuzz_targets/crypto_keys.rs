@@ -15,10 +15,7 @@ use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits, PrivateKey, PublicKey};
 use lunarlight_secret::Secret;
 
 /// Limits a short input reaches.
-const TIGHT: Limits = Limits {
-    bytes: 4096,
-    keys: 3,
-};
+const TIGHT: Limits = Limits::new().bytes(4096).keys(3);
 
 fuzz_target!(|data: &[u8]| {
     let Some((&choice, bytes)) = data.split_first() else {
