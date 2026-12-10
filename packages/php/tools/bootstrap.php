@@ -16,3 +16,7 @@ foreach (Lunarlight\Tools\Package::all() as $package) {
         $loader->addPsr4($namespace, $directory);
     }
 }
+
+// PHPUnit compares an object by what a cast to an array shows, which is nothing of a
+// SensitiveParameterValue: every package's tests compare what one holds instead.
+SebastianBergmann\Comparator\Factory::getInstance()->register(new Lunarlight\Tools\HeldComparator());
