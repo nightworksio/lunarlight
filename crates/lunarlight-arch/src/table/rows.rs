@@ -281,11 +281,15 @@ pub(super) const ROWS: &[Component] = &[
     // A branch on GitHub, GitLab or Forgejo, written through `forge`'s
     // requests, each file stamped so its compare-and-set holds.
     adapter("lunarlight-store-forge", Layer::Edges, "lunarlight-store"),
-    adapter(
-        "lunarlight-store-postgres",
-        Layer::Edges,
-        "lunarlight-store",
-    ),
+    // Its TLS is `native`'s, which every native adapter shares.
+    Component {
+        siblings: &["lunarlight-native"],
+        ..adapter(
+            "lunarlight-store-postgres",
+            Layer::Edges,
+            "lunarlight-store",
+        )
+    },
     adapter("lunarlight-store-spin", Layer::Edges, "lunarlight-store"),
     adapter("lunarlight-store-sqlite", Layer::Edges, "lunarlight-store"),
     // A workspace of its own, `standalone/lunarlight-store-fastly-kv`:
