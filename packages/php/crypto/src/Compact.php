@@ -71,8 +71,12 @@ final readonly class Compact
      */
     public static function read(#[SensitiveParameter] string $token, int $most = self::MOST_COMPACT_BYTES): self
     {
+        // The length is asked first, so a token of millions of dots is never cut into its parts.
+        if (\strlen($token) > $most) {
+            throw new JwsError(JwsReason::Malformed);
+        }
         $parts = explode('.', $token);
-        if (\strlen($token) > $most || \count($parts) !== 3) {
+        if (\count($parts) !== 3) {
             throw new JwsError(JwsReason::Malformed);
         }
         // A plain loop, so that no frame of a callback holds a part where a stack trace shows it.

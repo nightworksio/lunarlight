@@ -274,6 +274,12 @@ final class JwsTest extends TestCase
         self::assertSame('malformed', self::why(static fn(): Compact => Compact::read($good, \strlen($good) - 1)));
         $long = self::token('{"alg":"HS256"}', str_repeat('7', Compact::MOST_COMPACT_BYTES), '');
         self::assertSame('malformed', self::why(static fn(): Compact => Compact::read($long)));
+        // A token of millions of dots is refused by its length, before it is cut into parts.
+        $dots = str_repeat('.', 20 * 1024 * 1024);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        self::assertSame('malformed', self::why(static fn(): Compact => Compact::read($dots)));
+        self::assertLessThan($before + 1024 * 1024, memory_get_peak_usage());
     }
 
     public function testTheAlgorithmIsOneThatIsAcceptedAndNothingIsCritical(): void
