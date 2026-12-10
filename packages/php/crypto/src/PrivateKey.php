@@ -6,7 +6,6 @@ namespace Lunarlight\Crypto;
 
 use JsonSerializable;
 use Lunarlight\Bytes\Lists;
-use Lunarlight\Crypto\Internal\Der;
 use Lunarlight\Crypto\Internal\Pem;
 use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Secret\Secret;

@@ -6,7 +6,7 @@ namespace Lunarlight\Crypto\Tests;
 
 use Lunarlight\Crypto\Base64Url;
 use Lunarlight\Crypto\Curve;
-use Lunarlight\Crypto\Internal\Der;
+use Lunarlight\Crypto\Der;
 use Lunarlight\Crypto\Internal\Pem;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\KeyError;

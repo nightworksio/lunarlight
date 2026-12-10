@@ -9,6 +9,7 @@ use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Bucket;
 use Lunarlight\Crypto\Compact;
 use Lunarlight\Crypto\Curve;
+use Lunarlight\Crypto\Der;
 use Lunarlight\Crypto\Digest;
 use Lunarlight\Crypto\Framing;
 use Lunarlight\Crypto\Jwk;
@@ -33,7 +34,7 @@ use RuntimeException;
 use stdClass;
 
 /**
- * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `claims/`,
+ * Each vector of `vectors/crypto/algorithm/`, `der/`, `cose-key/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `claims/`,
  * `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`, answered as the Rust crate's
  * `tests/vectors.rs` describes them. Signing, sealing and every check of a signature are the
  * ports': the Ed25519 cases of `verify/`, the agreement, the push messages, the coding and VAPID's
@@ -66,6 +67,8 @@ final class VectorsTest extends VectorsTestCase
     public static function ours(string $case): bool
     {
         return str_starts_with($case, 'algorithm/')
+            || str_starts_with($case, 'der/')
+            || str_starts_with($case, 'cose-key/')
             || str_starts_with($case, 'key/')
             || str_starts_with($case, 'ecdsa/')
             || str_starts_with($case, 'jwk-set/')
@@ -91,7 +94,7 @@ final class VectorsTest extends VectorsTestCase
     {
         $cases = array_keys(self::vectors());
         foreach ([
-            'algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
+            'algorithm/jws/', 'algorithm/http/', 'algorithm/cose/', 'der/', 'cose-key/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
             'ecdsa/to-der/', 'jwk-set/', 'jws/', 'claims/', 'vapid/key/', 'vapid/subject/', 'parts/', 'digest/',
             'bucket/', 'rollout/',
         ] as $part) {
@@ -108,6 +111,8 @@ final class VectorsTest extends VectorsTestCase
         try {
             return ['ok' => match (true) {
                 str_starts_with($this->case, 'algorithm/') => self::named($input),
+                str_starts_with($this->case, 'der/') => self::der((string) hex2bin($input->text('hex'))),
+                str_starts_with($this->case, 'cose-key/') => self::cose((string) hex2bin($input->text('hex'))),
                 str_starts_with($this->case, 'key/public/') => self::public($input),
                 str_starts_with($this->case, 'key/private/') => self::private($input),
                 str_starts_with($this->case, 'key/takes/') => PublicKey::rsa(
@@ -223,7 +228,7 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return [
-            'algorithm' => $algorithm->jws(),
+            'algorithm' => $algorithm->name(),
             'key' => self::described($key),
             'payload' => base64_encode($token->payload()),
         ];
@@ -253,16 +258,64 @@ final class VectorsTest extends VectorsTestCase
         return ['id' => $key->id(), 'kind' => $key->kind()->name()];
     }
 
-    /** @return ?array{jws: string, http: ?string, key: string} */
+    /** @return ?array{jws: ?string, http: ?string, cose: ?int, key: string, signs: bool} */
     private static function named(Input $input): ?array
     {
-        $found = $input->has('jws')
-            ? Algorithm::fromJws($input->text('jws'))
-            : Algorithm::fromHttp($input->text('http'));
+        $found = match (true) {
+            $input->has('jws') => Algorithm::fromJws($input->text('jws')),
+            $input->has('http') => Algorithm::fromHttp($input->text('http')),
+            default => Algorithm::fromCose($input->number('cose')),
+        };
 
-        return $found === null
-            ? null
-            : ['jws' => $found->jws(), 'http' => $found->http(), 'key' => $found->key()->name()];
+        return $found === null ? null : [
+            'jws' => $found->jws(),
+            'http' => $found->http(),
+            'cose' => $found->cose(),
+            'key' => $found->key()->name(),
+            'signs' => $found->signs(),
+        ];
+    }
+
+    /**
+     * What `der/` answers: the elements the reader hands out one after another, and what it left.
+     *
+     * @return array{elements: list<array{class: string, constructed: bool, number: int, content: string}>, rest: string}
+     */
+    private static function der(string $bytes): array
+    {
+        $reader = new Der($bytes);
+        $elements = [];
+        for ($element = $reader->any(); $element !== null; $element = $reader->any()) {
+            $elements[] = [
+                'class' => Der::tagClass($element->tag)->value,
+                'constructed' => Der::tagConstructed($element->tag),
+                'number' => Der::tagNumber($element->tag),
+                'content' => bin2hex($element->content),
+            ];
+        }
+
+        return ['elements' => $elements, 'rest' => bin2hex($reader->rest())];
+    }
+
+    /**
+     * What `cose-key/` answers: the key, its algorithm's number, and the bytes it took.
+     *
+     * @return array{cose: ?int, kind: string, length: int, spki: string}
+     */
+    private static function cose(string $bytes): array
+    {
+        $read = PublicKey::fromCose($bytes);
+        // The bytes it took hold the same key alone.
+        $alone = PublicKey::fromCose(substr($bytes, 0, $read->length));
+        self::assertTrue($alone->key->equals($read->key));
+        self::assertSame($read->algorithm, $alone->algorithm);
+
+        return [
+            'cose' => $read->algorithm->cose(),
+            'kind' => $read->key->kind()->name(),
+            'length' => $read->length,
+            'spki' => base64_encode($read->key->toSpki()),
+        ];
     }
 
     /** @return array<string, mixed> */
@@ -280,7 +333,10 @@ final class VectorsTest extends VectorsTestCase
         // is written in.
         self::assertTrue(PublicKey::fromSpki($key->toSpki())->equals($key));
         self::assertTrue(PublicKey::fromPem($key->toPem())->equals($key));
-        self::assertTrue((Jwk::read($key->toJwk())->public() ?? throw new RuntimeException('no key'))->equals($key));
+        $jwk = $key->toJwk();
+        if ($jwk !== null) {
+            self::assertTrue((Jwk::read($jwk)->public() ?? throw new RuntimeException('no key'))->equals($key));
+        }
         $pkcs1 = $key->toPkcs1();
         if ($pkcs1 !== null) {
             self::assertTrue(PublicKey::fromPkcs1($pkcs1)->equals($key));
@@ -289,7 +345,7 @@ final class VectorsTest extends VectorsTestCase
         return [
             'kind' => $key->kind()->name(),
             'bits' => $key->bits(),
-            'jwk' => $key->toJwk(),
+            'jwk' => $jwk,
             'spki' => base64_encode($key->toSpki()),
         ];
     }
@@ -301,7 +357,9 @@ final class VectorsTest extends VectorsTestCase
         // The key is the same key once it is written in its armour and read again.
         self::assertTrue(PrivateKey::fromPem($key->toPem())->exposePkcs8()->sameAs($key->exposePkcs8()));
 
-        return ['kind' => $key->kind()->name(), 'public' => self::half($key)->toJwk()];
+        $public = self::half($key)->toJwk() ?? throw new RuntimeException('a private key has a JWK');
+
+        return ['kind' => $key->kind()->name(), 'public' => $public];
     }
 
     /** The application server key a vector writes, as its `applicationServerKey`. */

@@ -63,6 +63,8 @@ final readonly class PublicKey
                 return $this->checked($message, $signature, OPENSSL_ALGO_SHA256);
             case 'ed25519':
                 return Ed25519::verifies($this->key, $message, $signature);
+            case 'ml_dsa':
+                throw ActivityPubError::signature('algorithm', 'the key is of a kind no delivery is signed with');
             default:
                 $curve = $material['curve'];
                 $fixed = $curve->signatureFromDer($signature);

@@ -4,22 +4,45 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto;
 
-use Lunarlight\Crypto\Internal\Der;
+use Lunarlight\Cbor\CborError;
+use Lunarlight\Cbor\Document;
+use Lunarlight\Cbor\Entries;
+use Lunarlight\Cbor\Limits;
+use Lunarlight\Cbor\Reason as CborReason;
 use Lunarlight\Crypto\Internal\Pem;
 use SensitiveParameter;
 
 /**
  * A public key: what checks a signature, and what is published so that others can.
  *
- * It is read from a `SubjectPublicKeyInfo`, an RSA key's PKCS#1, either of those in PEM, or a JWK
- * ({@see Jwk}), and it is written back as each of them. Two keys are equal where they are the same
- * key, however each was written. Its numbers are the key's to publish, so a dump shows its kind
+ * It is read from a `SubjectPublicKeyInfo`, an RSA key's PKCS#1, either of those in PEM, a JWK
+ * ({@see Jwk}) or a COSE key ({@see PublicKey::fromCose()}), and it is written back as each of them
+ * but the last. Two keys are equal where they are the same key, however each was written. An
+ * ML-DSA key has no JWK here, as JWS names no algorithm of it. Its numbers are the key's to publish, so a dump shows its kind
  * and its size and nothing more only because they say nothing to a reader.
  */
 final readonly class PublicKey
 {
     /** The bytes of an Ed25519 public key. */
     public const int ED25519_LENGTH = 32;
+
+    /** The bytes of an ML-DSA-44 public key (FIPS 204, section 4). */
+    public const int ML_DSA_44_LENGTH = 1312;
+
+    /** The bytes of an ML-DSA-65 public key. */
+    public const int ML_DSA_65_LENGTH = 1952;
+
+    /** The bytes of an ML-DSA-87 public key. */
+    public const int ML_DSA_87_LENGTH = 2592;
+
+    /** The content of the object identifier of each kind of ML-DSA key (RFC 9881). */
+    private const array ML_DSA = ['ml_dsa_44' => Der::ML_DSA_44, 'ml_dsa_65' => Der::ML_DSA_65, 'ml_dsa_87' => Der::ML_DSA_87];
+
+    /** How deep a COSE key is read: a map, and an array in it, its `key_ops`. */
+    private const int COSE_DEPTH = 2;
+
+    /** The most items a COSE key is read with: every label of an RSA private key, and room for more. */
+    private const int COSE_ITEMS = 64;
 
     /**
      * The most bytes an RSA modulus is read with: 16384 bits, twice what any library signs with.
@@ -61,9 +84,152 @@ final readonly class PublicKey
 
     /**
      * @param list<non-empty-string> $numbers an Ed25519 key's bytes; an RSA key's modulus and
-     *                                        exponent; an EC key's point
+     *                                        exponent; an EC key's point; an ML-DSA key's bytes
      */
     private function __construct(private KeyKind $kind, #[SensitiveParameter] private array $numbers) {}
+
+    /**
+     * The ML-DSA key of the kind `kind` that FIPS 204 encodes as `key`.
+     *
+     * @throws KeyError as `unsupported` where `kind` is not one of ML-DSA's, and as `invalid` where
+     *                  `key` is not as long as a key of it
+     */
+    public static function mlDsa(KeyKind $kind, #[SensitiveParameter] string $key): self
+    {
+        $length = $kind->mlDsaLength() ?? throw new KeyError(Reason::Unsupported);
+
+        return \strlen($key) === $length && $key !== '' ? new self($kind, [$key]) : throw new KeyError(Reason::Invalid);
+    }
+
+    /**
+     * The key of the `COSE_Key` (RFC 9052, section 7) that `bytes` start with, in CTAP2's canonical
+     * CBOR, with the algorithm its `alg` names and how many bytes it takes: what follows it, such as
+     * an authenticator's extensions, is the caller's.
+     *
+     * The keys read are `EC2` on P-256 and P-384, `OKP` on Ed25519, `RSA` and `AKP` for ML-DSA, each
+     * with an `alg` that fits it, required here: a signature is checked under the algorithm the key
+     * names. Every coordinate is as long as its curve's, a point with one coordinate is
+     * unsupported, and a key with a private part invalid; a label not read here is passed over. The
+     * bytes are read within the CBOR reader's own limits, the key nested at most two deep and in at
+     * most 64 items.
+     *
+     * @throws KeyError as `too_large` past those bounds; `encoding` where the bytes are not
+     *                  canonical CBOR, or not a map with a `kty`, an `alg` and each member its type
+     *                  needs, each of its type; `unsupported` for a type, a curve or an algorithm not
+     *                  read here; and `invalid` where the algorithm does not fit the key or a value
+     *                  is not as long as the key's are
+     */
+    public static function fromCose(#[SensitiveParameter] string $bytes): CoseKey
+    {
+        try {
+            $document = Document::readPrefix($bytes, new Limits()->depth(self::COSE_DEPTH)->items(self::COSE_ITEMS));
+        } catch (CborError $error) {
+            $large = \in_array($error->reason(), [CborReason::TooLong, CborReason::Depth, CborReason::Items], true);
+
+            throw new KeyError($large ? Reason::TooLarge : Reason::Encoding);
+        }
+        $members = $document->root()->map() ?? throw new KeyError(Reason::Encoding);
+        $kty = self::coseNumber($members, 1);
+        $algorithm = Algorithm::fromCose(self::coseNumber($members, 3)) ?? throw new KeyError(Reason::Unsupported);
+        $key = match ($kty) {
+            2 => self::coseEc2($members),
+            1 => self::coseOkp($members),
+            3 => self::coseRsa($members),
+            7 => self::coseAkp($members, $algorithm),
+            default => throw new KeyError(Reason::Unsupported),
+        };
+        if (!$algorithm->fits($key->kind)) {
+            throw new KeyError(Reason::Invalid);
+        }
+
+        return new CoseKey($key, $algorithm, $document->length());
+    }
+
+    /**
+     * The integer of the label `label`, which must be there. One that is text names something not
+     * registered, which is not read here, and so is one past what an integer holds.
+     */
+    private static function coseNumber(Entries $members, int $label): int
+    {
+        $value = $members->integer($label) ?? throw new KeyError(Reason::Encoding);
+        $integer = $value->integer();
+        if ($integer === null) {
+            throw new KeyError($value->text() === null ? Reason::Encoding : Reason::Unsupported);
+        }
+
+        return $integer->toInt() ?? throw new KeyError(Reason::Unsupported);
+    }
+
+    /** The bytes of the label `label`, which must be there. */
+    private static function coseBytes(Entries $members, int $label): string
+    {
+        return $members->integer($label)?->bytes() ?? throw new KeyError(Reason::Encoding);
+    }
+
+    /** Refused as `invalid` where the key carries its private value under `label`. */
+    private static function publicAlone(Entries $members, int $label): void
+    {
+        if ($members->integer($label) !== null) {
+            throw new KeyError(Reason::Invalid);
+        }
+    }
+
+    /** An `EC2` key: a point on P-256 or P-384 with both its coordinates. */
+    private static function coseEc2(Entries $members): self
+    {
+        $curve = match (self::coseNumber($members, -1)) {
+            1 => Curve::P256,
+            2 => Curve::P384,
+            default => throw new KeyError(Reason::Unsupported),
+        };
+        self::publicAlone($members, -4);
+        $x = self::coseBytes($members, -2);
+        $y = $members->integer(-3) ?? throw new KeyError(Reason::Encoding);
+        // `y` as a boolean is its sign alone: the point is compressed.
+        if ($y->boolean() !== null) {
+            throw new KeyError(Reason::Unsupported);
+        }
+        $yBytes = $y->bytes() ?? throw new KeyError(Reason::Encoding);
+        if (\strlen($x) !== $curve->length() || \strlen($yBytes) !== $curve->length()) {
+            throw new KeyError(Reason::Invalid);
+        }
+
+        return self::ec($curve, self::UNCOMPRESSED . $x . $yBytes);
+    }
+
+    /** An `OKP` key: Ed25519's 32 bytes. */
+    private static function coseOkp(Entries $members): self
+    {
+        if (self::coseNumber($members, -1) !== 6) {
+            throw new KeyError(Reason::Unsupported);
+        }
+        self::publicAlone($members, -4);
+
+        return self::ed25519(self::coseBytes($members, -2));
+    }
+
+    /** An `RSA` key: its modulus and public exponent, and no private part. */
+    private static function coseRsa(Entries $members): self
+    {
+        foreach (range(-3, -12) as $label) {
+            self::publicAlone($members, $label);
+        }
+
+        return self::rsa(self::coseBytes($members, -1), self::coseBytes($members, -2));
+    }
+
+    /** An `AKP` key of ML-DSA: its public value, of the parameter set the algorithm names. */
+    private static function coseAkp(Entries $members, Algorithm $algorithm): self
+    {
+        self::publicAlone($members, -2);
+        $key = self::coseBytes($members, -1);
+        $kind = $algorithm->key();
+        if ($kind->mlDsaLength() === null) {
+            throw new KeyError(Reason::Invalid);
+        }
+
+        return self::mlDsa($kind, $key);
+    }
 
     /**
      * The Ed25519 key whose 32 bytes are `key`.
@@ -167,8 +333,16 @@ final readonly class PublicKey
 
             return self::ed25519($key);
         }
+        $kind = array_search($oid, self::ML_DSA, true);
+        if ($kind === false) {
+            throw new KeyError(Reason::Unsupported);
+        }
+        // RFC 9881 writes no parameters.
+        if (!$algorithm->empty()) {
+            throw $encoding;
+        }
 
-        throw new KeyError(Reason::Unsupported);
+        return self::mlDsa(KeyKind::from($kind), $key);
     }
 
     /**
@@ -228,6 +402,8 @@ final readonly class PublicKey
         return match ($this->kind) {
             KeyKind::Rsa => 8 * \strlen($this->numbers[0]) - 8 + \strlen(decbin(\ord($this->numbers[0][0]))),
             KeyKind::EcP384 => 384,
+            // The size OpenSSL gives an ML-DSA key: its bytes, as bits.
+            KeyKind::MlDsa44, KeyKind::MlDsa65, KeyKind::MlDsa87 => 8 * \strlen($this->numbers[0]),
             default => 256,
         };
     }
@@ -269,14 +445,18 @@ final readonly class PublicKey
     /**
      * The numbers the key is, for the implementation that checks signatures with it: an Ed25519
      * key's 32 bytes; an RSA key's modulus and public exponent, each big-endian without leading
-     * zeros; or an elliptic curve key's point, `0x04` and then `x` and `y` at the full length of
-     * the curve.
+     * zeros; an elliptic curve key's point, `0x04` and then `x` and `y` at the full length of
+     * the curve; or an ML-DSA key as FIPS 204 encodes it, of the parameter set its kind names.
      *
      * @return array{kind: 'ed25519', key: non-empty-string}|array{
      *     kind: 'rsa',
      *     modulus: non-empty-string,
      *     exponent: non-empty-string,
-     * }|array{kind: 'ec', curve: Curve, point: non-empty-string}
+     * }|array{kind: 'ec', curve: Curve, point: non-empty-string}|array{
+     *     kind: 'ml_dsa',
+     *     parameters: KeyKind,
+     *     key: non-empty-string,
+     * }
      */
     public function material(): array
     {
@@ -289,6 +469,11 @@ final readonly class PublicKey
                 'exponent' => $this->numbers[1],
             ],
             $curve !== null => ['kind' => 'ec', 'curve' => $curve, 'point' => $this->numbers[0]],
+            $this->kind->mlDsaLength() !== null => [
+                'kind' => 'ml_dsa',
+                'parameters' => $this->kind,
+                'key' => $this->numbers[0],
+            ],
             default => ['kind' => 'ed25519', 'key' => $this->numbers[0]],
         };
     }
@@ -309,6 +494,7 @@ final readonly class PublicKey
                 $this->toPkcs1() ?? '',
             ],
             $curve !== null => [Der::oid(Der::EC_PUBLIC_KEY) . Der::oid($curve->oid()), $this->numbers[0]],
+            $this->kind->mlDsaLength() !== null => [Der::oid(self::ML_DSA[$this->kind->value] ?? ''), $this->numbers[0]],
             default => [Der::oid(Der::ED25519), $this->numbers[0]],
         };
 
@@ -338,10 +524,13 @@ final readonly class PublicKey
      *
      * That is the text RFC 7638 hashes for the key's thumbprint, so the SHA-256 of this text, in
      * base64url, is the key's JWK thumbprint, the same however the key was written. A `kid`, `alg`
-     * or `use` is the caller's to add.
+     * or `use` is the caller's to add. An ML-DSA key has none, which JWS gives no form.
      */
-    public function toJwk(): string
+    public function toJwk(): ?string
     {
+        if ($this->kind->mlDsaLength() !== null) {
+            return null;
+        }
         $first = Base64Url::encoded($this->numbers[0]);
         $curve = $this->kind->curve();
         if ($this->kind === KeyKind::Rsa) {

@@ -177,9 +177,20 @@ final class VectorsTest extends VectorsTestCase
     }
 
     /** What an ECDSA case of `sign/` answers: nothing, once its signature holds by its key's public half. */
+    /**
+     * The algorithm JWS names `name`, or where it names none, the one of that name in the Rust
+     * crate, which this package names it by too.
+     */
+    private static function algorithm(string $name): Algorithm
+    {
+        return Algorithm::fromJws($name)
+            ?? array_find(Algorithm::cases(), static fn(Algorithm $algorithm): bool => $algorithm->name === $name)
+            ?? throw new RuntimeException('no algorithm');
+    }
+
     private static function ecdsa(Input $input): null
     {
-        $algorithm = Algorithm::fromJws($input->text('algorithm')) ?? throw new RuntimeException('no algorithm');
+        $algorithm = self::algorithm($input->text('algorithm'));
         $json = json_encode($input->any('key'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $key = Jwk::readSecret(Secret::of($json));
         $private = $key->private() ?? throw new RuntimeException('no private key');
@@ -232,7 +243,7 @@ final class VectorsTest extends VectorsTestCase
     /** Whether an Ed25519 signature holds, as the port answers it where the key is of the kind the algorithm takes. */
     private static function verify(Input $input): bool
     {
-        $algorithm = Algorithm::fromJws($input->text('algorithm')) ?? throw new RuntimeException('no algorithm');
+        $algorithm = self::algorithm($input->text('algorithm'));
         $key = Jwk::read(json_encode($input->any('key'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
         $message = $input->has('text') ? $input->text('text') : self::bytes($input->text('message'));
         $signature = self::bytes($input->text('signature'));

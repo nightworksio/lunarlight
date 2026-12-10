@@ -23,9 +23,9 @@ use SensitiveParameter;
 final class Ecdsa
 {
     /**
-     * The signature of `message` by `key` under `algorithm`, ES256 or ES384, at the fixed length
-     * JWS writes, and nothing where the key is not on the algorithm's curve or the algorithm is not
-     * ECDSA's. A signature is random, so no two are the same.
+     * The signature of `message` by `key` under `algorithm`, ECDSA on P-256 or P-384 over SHA-256 or
+     * SHA-384, at the fixed length JWS writes, and nothing where the key is not on the algorithm's
+     * curve or the algorithm is not ECDSA's. A signature is random, so no two are the same.
      *
      * @throws CryptoError as `refused`, naming the key's secret, where OpenSSL cannot read the key,
      *                     or its public point is not its private value's

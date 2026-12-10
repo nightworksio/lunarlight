@@ -35,7 +35,7 @@ final class Unsigned extends RuntimeException
     /** That the key is not one `algorithm` signs with. */
     public static function wrongKey(Algorithm $algorithm): self
     {
-        return new self(self::WRONG_KEY, "the key is not a key {$algorithm->jws()} signs with");
+        return new self(self::WRONG_KEY, "the key is not a key {$algorithm->name()} signs with");
     }
 
     /** That the key is refused. */
@@ -50,6 +50,6 @@ final class Unsigned extends RuntimeException
     /** That no signature of `algorithm` is made. */
     public static function unsupported(Algorithm $algorithm): self
     {
-        return new self(self::UNSUPPORTED, "no signature of {$algorithm->jws()} is made here");
+        return new self(self::UNSUPPORTED, "no signature of {$algorithm->name()} is made here");
     }
 }

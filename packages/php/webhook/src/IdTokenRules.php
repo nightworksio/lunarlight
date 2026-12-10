@@ -137,7 +137,7 @@ final readonly class IdTokenRules
                 $this->audiences,
                 $party,
                 $nonce,
-                array_map(static fn(Algorithm $algorithm): string => $algorithm->jws(), $this->algorithms),
+                array_map(static fn(Algorithm $algorithm): string => $algorithm->name(), $this->algorithms),
                 ['leeway' => $leeway, 'maxAge' => $maxAge, 'lifetime' => $lifetime],
                 $claims,
             )

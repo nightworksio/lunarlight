@@ -134,21 +134,23 @@ final readonly class Assertion
      * @throws Failure {@see Reason::Setting} where the issuer, the subject or the audience is empty,
      *                 a text is not UTF-8, a claim it adds is named as one it writes itself or as
      *                 another it adds, or its lifetime is negative or ends past the last second a
-     *                 moment may be
+     *                 moment may be, or JWS gives the algorithm no name
      */
     public function signingInput(Algorithm $algorithm): string
     {
         $texts = [$this->issuer, $this->subject, $this->audience, $this->id ?? '', $this->keyId ?? ''];
         $named = array_column($this->claims, 0);
         $ends = $this->issued + $this->lasts;
-        if (\in_array('', [$this->issuer, $this->subject, $this->audience], true)
+        $alg = $algorithm->jws();
+        if ($alg === null
+            || \in_array('', [$this->issuer, $this->subject, $this->audience], true)
             || array_intersect($named, self::REGISTERED) !== []
             || \count(array_unique($named)) !== \count($named)
             || !array_all([...$texts, ...array_merge(...$this->claims)], Utf8::is(...))
             || $this->lasts < 0 || $ends < self::FIRST || $ends > self::LAST) {
             throw new Failure(Reason::Setting);
         }
-        $header = [['alg', $algorithm->jws()], ['typ', 'JWT']];
+        $header = [['alg', $alg], ['typ', 'JWT']];
         if ($this->keyId !== null) {
             $header[] = ['kid', $this->keyId];
         }

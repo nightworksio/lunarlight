@@ -8,7 +8,7 @@ use LogicException;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Base64Url;
 use Lunarlight\Crypto\Curve;
-use Lunarlight\Crypto\Internal\Der;
+use Lunarlight\Crypto\Der;
 use Lunarlight\Crypto\Internal\Pem;
 use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\KeyError;
@@ -54,7 +54,10 @@ final class KeyTest extends TestCase
         self::assertSame(Algorithm::Ed25519, Algorithm::fromJws('Ed25519'));
         self::assertSame(Algorithm::Ed25519, Algorithm::fromJws('EdDSA'));
         self::assertNull(Algorithm::fromJws('eddsa'));
-        $jws = array_map(static fn(Algorithm $algorithm): string => $algorithm->jws(), Algorithm::cases());
+        $jws = array_values(array_filter(
+            array_map(static fn(Algorithm $algorithm): ?string => $algorithm->jws(), Algorithm::cases()),
+            static fn(?string $name): bool => $name !== null,
+        ));
         self::assertSame(
             [
                 'HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384',
@@ -63,7 +66,17 @@ final class KeyTest extends TestCase
             $jws,
         );
         foreach (Algorithm::cases() as $algorithm) {
-            self::assertSame($algorithm, Algorithm::fromJws($algorithm->jws()));
+            $name = $algorithm->jws();
+            self::assertSame($name === null ? null : $algorithm, $name === null ? null : Algorithm::fromJws($name));
+            self::assertSame($name ?? $algorithm->name(), $algorithm->name());
+        }
+        $unnamed = array_map(
+            static fn(Algorithm $algorithm): string => $algorithm->name(),
+            array_values(array_filter(Algorithm::cases(), static fn(Algorithm $algorithm): bool => $algorithm->jws() === null)),
+        );
+        self::assertSame(['RS1', 'ES384 on P-256', 'ES256 on P-384', 'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'], $unnamed);
+        foreach ($unnamed as $name) {
+            self::assertNull(Algorithm::fromJws($name));
         }
         $named = [];
         foreach (Algorithm::cases() as $algorithm) {
@@ -80,21 +93,54 @@ final class KeyTest extends TestCase
         self::assertNull(Algorithm::fromHttp('rsa-pss-sha256'));
     }
 
+    public function testAnAlgorithmCoseRegistersIsNumberedAsItNumbersIt(): void
+    {
+        $numbered = [];
+        foreach (Algorithm::cases() as $algorithm) {
+            $number = $algorithm->cose();
+            if ($number !== null) {
+                self::assertSame($algorithm, Algorithm::fromCose($number));
+                $numbered[] = $number;
+            }
+        }
+        self::assertSame([5, 6, 7, -257, -258, -259, -65535, -37, -38, -39, -7, -35, -8, -48, -49, -50], $numbered);
+        self::assertSame(
+            [Algorithm::EcdsaP256Sha256, Algorithm::EcdsaP384Sha384, Algorithm::Ed25519],
+            [Algorithm::fromCose(-9), Algorithm::fromCose(-51), Algorithm::fromCose(-19)],
+        );
+        foreach ([0, -1, -36, -47, -52, -260, -65534, 1, 4, 8] as $number) {
+            self::assertNull(Algorithm::fromCose($number));
+        }
+        self::assertSame(
+            [Algorithm::RsaPkcs1Sha1, Algorithm::MlDsa44, Algorithm::MlDsa65, Algorithm::MlDsa87],
+            array_values(array_filter(Algorithm::cases(), static fn(Algorithm $algorithm): bool => !$algorithm->signs())),
+        );
+    }
+
     public function testAnAlgorithmTakesOneKindOfKeyAndHashesWithOneHash(): void
     {
         $kinds = array_map(static fn(Algorithm $algorithm): string => $algorithm->key()->name(), Algorithm::cases());
         self::assertSame(
-            ['shared', 'shared', 'shared', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'ec_p256', 'ec_p384', 'ed25519'],
+            [
+                'shared', 'shared', 'shared', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'rsa', 'ec_p256', 'ec_p256',
+                'ec_p384', 'ec_p384', 'ed25519', 'ml_dsa_44', 'ml_dsa_65', 'ml_dsa_87',
+            ],
             $kinds,
         );
         $hashes = array_map(static fn(Algorithm $algorithm): string => $algorithm->hash(), Algorithm::cases());
         self::assertSame(
             [
-                'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha256',
-                'sha384', 'sha512',
+                'sha256', 'sha384', 'sha512', 'sha256', 'sha384', 'sha512', 'sha1', 'sha256', 'sha384', 'sha512',
+                'sha256', 'sha384', 'sha256', 'sha384', 'sha512', 'shake256', 'shake256', 'shake256',
             ],
             $hashes,
         );
+        self::assertTrue(Algorithm::EcdsaP384Sha256->fits(KeyKind::EcP384));
+        self::assertFalse(Algorithm::MlDsa44->fits(KeyKind::MlDsa65));
+        self::assertSame([1312, 1952, 2592, null], array_map(
+            static fn(KeyKind $kind): ?int => $kind->mlDsaLength(),
+            [KeyKind::MlDsa44, KeyKind::MlDsa65, KeyKind::MlDsa87, KeyKind::Ed25519],
+        ));
         self::assertTrue(Algorithm::EcdsaP384Sha384->fits(KeyKind::EcP384));
         self::assertFalse(Algorithm::EcdsaP384Sha384->fits(KeyKind::EcP256));
     }
@@ -108,7 +154,10 @@ final class KeyTest extends TestCase
         self::assertNull(KeyKind::Rsa->curve());
         $described = array_map(static fn(KeyKind $kind): string => $kind->described(), KeyKind::cases());
         self::assertSame(
-            ['a shared secret', 'an RSA key', 'an EC key on P-256', 'an EC key on P-384', 'an Ed25519 key'],
+            [
+                'a shared secret', 'an RSA key', 'an EC key on P-256', 'an EC key on P-384', 'an Ed25519 key',
+                'an ML-DSA-44 key', 'an ML-DSA-65 key', 'an ML-DSA-87 key',
+            ],
             $described,
         );
         self::assertSame('P-384', Curve::P384->jwk());
@@ -523,7 +572,7 @@ final class KeyTest extends TestCase
             "\u{2003}\n-----BEGIN PUBLIC KEY-----\r\n "
                 . "MCowBQYDK2VwAyEA11qYAYKxCrfV\tS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\f\n-----END PUBLIC KEY-----\u{2003}",
         );
-        self::assertStringContainsString(self::X, $key->toJwk());
+        self::assertStringContainsString(self::X, $key->toJwk() ?? '');
         self::assertSame(
             'encoding',
             self::refused(
@@ -655,10 +704,10 @@ final class KeyTest extends TestCase
         $algorithm = "\x30\x05\x06\x03\x2B\x65\x70";
         $seed = "\x04\x22\x04\x20" . str_repeat("\1", 32);
         foreach (["\x81\x02\x00\x01", "\xA1\x02\x03\x00", "\xA0\x00\x81\x02\x00\x01", "\xA0\x00", ''] as $more) {
-            $der = Der::write(0x30, "\x02\x01\x01{$algorithm}{$seed}{$more}");
+            $der = Der::write(Der::SEQUENCE, "\x02\x01\x01{$algorithm}{$seed}{$more}");
             self::assertSame(KeyKind::Ed25519, PrivateKey::fromPkcs8(Secret::of($der))->kind(), bin2hex($more));
         }
-        $der = Der::write(0x30, "\x02\x01\x00{$algorithm}{$seed}\xA0\x00");
+        $der = Der::write(Der::SEQUENCE, "\x02\x01\x00{$algorithm}{$seed}\xA0\x00");
         self::assertSame(KeyKind::Ed25519, PrivateKey::fromPkcs8(Secret::of($der))->kind());
         try {
             PrivateKey::fromPkcs8(Secret::named('KEY', 'no key'));
@@ -680,7 +729,7 @@ final class KeyTest extends TestCase
             static fn(string $name): string => $rsa[$name],
             ['n', 'e', 'd', 'p', 'q', 'dmp1', 'dmq1', 'iqmp'],
         );
-        $pkcs1 = Der::write(0x30, "\x02\x01\x00" . implode('', array_map(Der::integer(...), $numbers)));
+        $pkcs1 = Der::write(Der::SEQUENCE, "\x02\x01\x00" . implode('', array_map(Der::integer(...), $numbers)));
         $key = PrivateKey::fromPkcs1(Secret::named('RSA', $pkcs1));
         self::assertSame(KeyKind::Rsa, $key->kind());
         self::assertSame('RSA', $key->name());
@@ -693,9 +742,9 @@ final class KeyTest extends TestCase
 
         $integers = implode('', array_map(Der::integer(...), $numbers));
         $refused = [
-            'version 1' => ['unsupported', Der::write(0x30, "\x02\x01\x01{$integers}")],
-            'version 2' => ['encoding', Der::write(0x30, "\x02\x01\x02{$integers}")],
-            'no version' => ['encoding', Der::write(0x30, $integers)],
+            'version 1' => ['unsupported', Der::write(Der::SEQUENCE, "\x02\x01\x01{$integers}")],
+            'version 2' => ['encoding', Der::write(Der::SEQUENCE, "\x02\x01\x02{$integers}")],
+            'no version' => ['encoding', Der::write(Der::SEQUENCE, $integers)],
             'a number short' => [
                 'encoding',
                 Der::write(
@@ -703,14 +752,14 @@ final class KeyTest extends TestCase
                     "\x02\x01\x00" . implode('', array_map(Der::integer(...), \array_slice($numbers, 0, 7))),
                 ),
             ],
-            'a number more' => ['encoding', Der::write(0x30, "\x02\x01\x00{$integers}\x02\x01\x01")],
-            'no modulus' => ['encoding', Der::write(0x30, "\x02\x01\x00\x05\x00")],
-            'no exponent' => ['encoding', Der::write(0x30, "\x02\x01\x00\x02\x01\x01")],
+            'a number more' => ['encoding', Der::write(Der::SEQUENCE, "\x02\x01\x00{$integers}\x02\x01\x01")],
+            'no modulus' => ['encoding', Der::write(Der::SEQUENCE, "\x02\x01\x00\x05\x00")],
+            'no exponent' => ['encoding', Der::write(Der::SEQUENCE, "\x02\x01\x00\x02\x01\x01")],
             'a modulus too long' => [
                 'too_large',
-                Der::write(0x30, "\x02\x01\x00" . Der::integer(str_repeat("\1", 2049)) . str_repeat("\x02\x01\x01", 7)),
+                Der::write(Der::SEQUENCE, "\x02\x01\x00" . Der::integer(str_repeat("\1", 2049)) . str_repeat("\x02\x01\x01", 7)),
             ],
-            'a zero modulus' => ['invalid', Der::write(0x30, "\x02\x01\x00" . str_repeat("\x02\x01\x00", 8))],
+            'a zero modulus' => ['invalid', Der::write(Der::SEQUENCE, "\x02\x01\x00" . str_repeat("\x02\x01\x00", 8))],
             'too large' => ['too_large', str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1)],
             'no sequence' => ['encoding', "\x05\x00"],
         ];
@@ -746,9 +795,9 @@ final class KeyTest extends TestCase
             $length = $kind->curve()?->length() ?? 0;
             $point = "\x04" . str_pad($ec['x'], $length, "\0", STR_PAD_LEFT)
                 . str_pad($ec['y'], $length, "\0", STR_PAD_LEFT);
-            $sec1 = Der::write(0x30, "\x02\x01\x01" . Der::write(0x04, str_pad($ec['d'], $length, "\0", STR_PAD_LEFT))
-                . Der::write(0xA0, Der::oid($kind->curve()?->oid() ?? ''))
-                . Der::write(0xA1, Der::write(0x03, "\0{$point}")));
+            $sec1 = Der::write(Der::SEQUENCE, "\x02\x01\x01" . Der::write(Der::OCTET_STRING, str_pad($ec['d'], $length, "\0", STR_PAD_LEFT))
+                . Der::write(Der::CONTEXT_0, Der::oid($kind->curve()?->oid() ?? ''))
+                . Der::write(Der::CONTEXT_1, Der::write(Der::BIT_STRING, "\0{$point}")));
             self::assertSame($kind, PrivateKey::fromSec1(Secret::of($sec1))->kind());
             self::assertSame($kind, PrivateKey::fromPem(Secret::of(Pem::armour($sec1, 'EC PRIVATE KEY')))->kind());
         }

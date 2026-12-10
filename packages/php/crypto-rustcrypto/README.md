@@ -26,12 +26,14 @@ Ed25519::verifies($public, $message, $signature);
   them, and each lets one signature fit more than one message.
 - `Ed25519::signed` signs with the seed the key exposes, and wipes the copy
   it signed with.
-- `Ecdsa::signed` signs with ES256 or ES384 at the fixed length JWS
-  writes, and answers nothing for a key off the algorithm's curve. OpenSSL
-  signs with a private value whatever point is written beside it, so each
-  signature is checked by that point before it is handed out, and a key
-  whose point is not its own is `refused`, as the Rust adapter refuses it
-  when it reads the key. A VAPID token is signed with it.
+- `Ecdsa::signed` signs with ECDSA on P-256 or P-384 over SHA-256 or
+  SHA-384 (ES256, ES384, or the hash of the other curve) at the fixed
+  length JWS writes, and answers nothing for a key off the algorithm's
+  curve. OpenSSL signs with a private value whatever point is written
+  beside it, so each signature is checked by that point before it is
+  handed out, and a key whose point is not its own is `refused`, as the
+  Rust adapter refuses it when it reads the key. A VAPID token is signed
+  with it.
 - `Agreement::agreed` is ECDH on P-256, the `x` coordinate of the point two
   keys make, and `Agreement::agreementPublic` a scalar's point; a point off
   the curve and a scalar that is zero or not below its order are

@@ -196,23 +196,25 @@ final class SignerTest extends TestCase
         [$rsa, $rsaKey] = self::rsa(2048);
         [$p256, $p384] = [self::ec('P-256'), self::ec('P-384')];
         [$ed, $edSecret] = self::ed25519();
-        foreach (Algorithm::cases() as $algorithm) {
-            $kind = substr($algorithm->jws(), 0, 2);
+        // An algorithm JWS does not name signs no token.
+        $named = array_filter(Algorithm::cases(), static fn(Algorithm $algorithm): bool => $algorithm->jws() !== null);
+        foreach ($named as $algorithm) {
+            $kind = substr($algorithm->name(), 0, 2);
             $hash = $algorithm->hash();
             if ($kind === 'HS') {
                 $signature = self::signer(['kty' => 'oct', 'k' => self::b64($secret)])->sign($algorithm, self::INPUT);
                 self::assertSame(hash_hmac($hash, self::INPUT, $secret, true), $signature);
             } elseif ($kind === 'RS') {
                 $signature = self::signer($rsa)->sign($algorithm, self::INPUT);
-                self::assertSame(1, openssl_verify(self::INPUT, $signature, $rsaKey, $hash), $algorithm->jws());
+                self::assertSame(1, openssl_verify(self::INPUT, $signature, $rsaKey, $hash), $algorithm->name());
             } elseif ($kind === 'PS') {
                 $signature = self::signer($rsa)->sign($algorithm, self::INPUT);
-                self::assertTrue(self::pss($rsaKey, $hash, self::INPUT, $signature), $algorithm->jws());
+                self::assertTrue(self::pss($rsaKey, $hash, self::INPUT, $signature), $algorithm->name());
             } elseif ($kind === 'ES') {
                 [$jwk, $key] = $algorithm === Algorithm::EcdsaP256Sha256 ? $p256 : $p384;
                 $signature = self::signer($jwk)->sign($algorithm, self::INPUT);
                 self::assertSame($algorithm === Algorithm::EcdsaP256Sha256 ? 64 : 96, \strlen($signature));
-                self::assertSame(1, openssl_verify(self::INPUT, self::der($signature), $key, $hash), $algorithm->jws());
+                self::assertSame(1, openssl_verify(self::INPUT, self::der($signature), $key, $hash), $algorithm->name());
             } else {
                 $signature = self::signer($ed)->sign($algorithm, self::INPUT);
                 // Ed25519 signs one way alone, so the signature is the one sodium makes with the key.

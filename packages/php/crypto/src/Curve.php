@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto;
 
-use Lunarlight\Crypto\Internal\Der;
 use SensitiveParameter;
 
 /**
