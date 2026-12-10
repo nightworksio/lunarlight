@@ -5,6 +5,7 @@ import {
     base64,
     counts,
     debugQuoted,
+    decoderOf,
     first,
     fromBase64,
     fromLenientBase64,
@@ -322,4 +323,13 @@ test('limits default to the reader’s own, and each setter answers new limits o
     expect([limits.mostBytes(), limits.mostDepth()]).toEqual([1024, 16]);
     expect(() => limits.bytes(-1)).toThrow(new RangeError('a limit is a count, not -1'));
     expect(() => limits.depth(0.5)).toThrow(new RangeError('a limit is a count, not 0.5'));
+});
+
+test('a strict decoder keeps a mark in front, refuses what is no text, and is nothing where there is none', () => {
+    const utf16 = decoderOf('utf-16le');
+    expect(utf16?.decode(Uint8Array.of(0xff, 0xfe, 0x61, 0))).toBe('\ufeffa');
+    expect(() => utf16?.decode(Uint8Array.of(0, 0xd8))).toThrow(TypeError);
+    expect(decoderOf('utf-16le')).toBe(utf16);
+    expect(decoderOf('no-such-encoding')).toBeUndefined();
+    expect(decoderOf('no-such-encoding')).toBeUndefined();
 });

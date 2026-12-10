@@ -15,6 +15,7 @@ export { hex, Sha256, sha256 } from './sha256.ts';
 export {
     type Bytes,
     debugQuoted,
+    decoderOf,
     first,
     joined,
     longerThan,

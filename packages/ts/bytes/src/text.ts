@@ -9,6 +9,27 @@ const ENCODER = new TextEncoder();
 const STRICT = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const LOSSY = new TextDecoder('utf-8', { ignoreBOM: true });
 
+/** The strict decoders made, by their encoding, or `null` for one the runtime does not have. */
+const DECODERS = new Map<string, TextDecoder | null>();
+
+/**
+ * The runtime's decoder of `encoding`, as WHATWG names it, that refuses what is not text in it and
+ * keeps a byte order mark in front as the character it is, or nothing where the runtime has none,
+ * so that a package walks the bytes itself there.
+ */
+export function decoderOf(encoding: string): TextDecoder | undefined {
+    if (!DECODERS.has(encoding)) {
+        let made: TextDecoder | null = null;
+        try {
+            made = new TextDecoder(encoding, { fatal: true, ignoreBOM: true });
+        } catch {
+            // This runtime reads no such encoding.
+        }
+        DECODERS.set(encoding, made);
+    }
+    return DECODERS.get(encoding) ?? undefined;
+}
+
 /** `text` as UTF-8. Half a character is written as U+FFFD, which is what a string of Rust holds. */
 export function utf8(text: string): Bytes {
     return ENCODER.encode(text);
