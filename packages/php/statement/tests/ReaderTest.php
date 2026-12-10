@@ -27,6 +27,7 @@ final class ReaderTest extends TestCase
                 'entries' => 20_000,
                 'depth' => 7,
                 'cells' => 16_384,
+                'file_cells' => 1_048_576,
             ],
             new Options(2026, ['depth' => 7])->limits,
         );

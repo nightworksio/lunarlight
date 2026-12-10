@@ -33,6 +33,7 @@ final class RowsTest extends TestCase
             ['line_too_long', "ab\nab,cde", new Limits(line: 4, field: 9)],
             ['field_too_long', "ab\nab,cde", new Limits(line: 9, field: 2)],
             ['too_many_cells', "a,b,c\nd,e,f,g", new Limits(cells: 3)],
+            ['too_many_file_cells', "a,b\nc,d", new Limits(file_cells: 3)],
         ] as [$kind, $text, $set]) {
             try {
                 Rows::all($text, ',', $set);

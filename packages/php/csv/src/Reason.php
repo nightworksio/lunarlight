@@ -23,6 +23,8 @@ enum Reason: string
     case RowTooLong = 'row_too_long';
     /** A row has more cells than are read. */
     case TooManyCells = 'too_many_cells';
+    /** The file has more cells than are read, all its rows together. */
+    case TooManyFileCells = 'too_many_file_cells';
     /** A cell is longer than is read. */
     case CellTooLong = 'cell_too_long';
 
@@ -36,6 +38,7 @@ enum Reason: string
             self::TooManyRows => 'the file has more rows than are read',
             self::RowTooLong => 'a row is longer than is read',
             self::TooManyCells => 'a row has more cells than are read',
+            self::TooManyFileCells => 'the file has more cells than are read',
             self::CellTooLong => 'a cell is longer than is read',
         };
     }

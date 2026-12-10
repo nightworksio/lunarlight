@@ -42,6 +42,9 @@ final class Cutter
     /** @var list<Row> The rows read so far. */
     private array $found = [];
 
+    /** The cells of the rows read before this one, which the file is held to with this one's. */
+    private int $done = 0;
+
     /** @var list<string> The cells of the row so far. */
     private array $cells = [];
 
@@ -178,6 +181,7 @@ final class Cutter
             // The line end counts toward no row: the row it ends is held to its cells.
             $this->length = 0;
             $this->held();
+            $this->done += \count($this->cells);
             $this->found[] = new Row($this->start, $this->cells);
             [$this->start, $this->cells] = [$this->line, []];
         }
@@ -244,7 +248,7 @@ final class Cutter
 
     /**
      * Throws where what is read so far passes a limit: the rows, the bytes of the row and of the
-     * cell, and the cells of the row, in that order. A `\r` held aside is not counted.
+     * cell, the cells of the row and of the file, in that order. A `\r` held aside is not counted.
      *
      * @throws CsvError
      */
@@ -262,6 +266,9 @@ final class Cutter
         }
         if (\count($this->cells) > $this->limits->mostCells()) {
             throw new CsvError(Reason::TooManyCells, $this->start, limit: $this->limits->mostCells());
+        }
+        if ($this->done + \count($this->cells) > $this->limits->mostFileCells()) {
+            throw new CsvError(Reason::TooManyFileCells, limit: $this->limits->mostFileCells());
         }
     }
 }

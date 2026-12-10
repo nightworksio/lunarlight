@@ -24,6 +24,7 @@ final class TablesTest extends TestCase
                 'MOST_BYTES' => Limits::MOST_BYTES,
                 'MOST_CELLS' => Limits::MOST_CELLS,
                 'MOST_CELL_BYTES' => Limits::MOST_CELL_BYTES,
+                'MOST_FILE_CELLS' => Limits::MOST_FILE_CELLS,
                 'MOST_ROWS' => Limits::MOST_ROWS,
                 'MOST_ROW_BYTES' => Limits::MOST_ROW_BYTES,
                 'SIGNS' => Guard::SIGNS,

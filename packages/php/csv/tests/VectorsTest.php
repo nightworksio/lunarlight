@@ -89,6 +89,9 @@ final class VectorsTest extends VectorsTestCase
         if ($set->has('cells')) {
             $limits = $limits->cells($set->number('cells'));
         }
+        if ($set->has('file_cells')) {
+            $limits = $limits->fileCells($set->number('file_cells'));
+        }
         if ($set->has('cell_bytes')) {
             $limits = $limits->cellBytes($set->number('cell_bytes'));
         }

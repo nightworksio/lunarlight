@@ -120,7 +120,8 @@ final readonly class Reading
      */
     private function found(#[SensitiveParameter] string $text): Delimiter
     {
-        $first = new Limits(PHP_INT_MAX, PHP_INT_MAX, $this->limits->mostRowBytes(), PHP_INT_MAX, PHP_INT_MAX);
+        $all = PHP_INT_MAX;
+        $first = new Limits($all, $all, $this->limits->mostRowBytes(), $all, $all, $all);
         [$best, $most] = [Delimiter::Comma, 1];
         foreach (Delimiter::cases() as $delimiter) {
             try {

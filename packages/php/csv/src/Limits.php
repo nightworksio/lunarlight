@@ -8,7 +8,8 @@ use InvalidArgumentException;
 use Lunarlight\Bytes\Bounds;
 
 /**
- * How much of a CSV file is read: its bytes, its rows, one row, the cells of one row and one cell.
+ * How much of a CSV file is read: its bytes, its rows, one row, the cells of one row and of the whole
+ * file, and one cell.
  *
  * A cap on a file is a cap on the file, not on what it is read into: one row of two million
  * cells, or a hundred thousand rows of one, fits under a few megabytes and is many times that in
@@ -39,6 +40,12 @@ final readonly class Limits
      */
     public const int MOST_CELLS = 16_384;
 
+    /**
+     * 1 048 576 cells of the whole file, a spreadsheet's rows: an empty cell is held as a string of
+     * a few dozen bytes, so a file of delimiters alone is held in a few tens of megabytes at most.
+     */
+    public const int MOST_FILE_CELLS = 1_048_576;
+
     /** @throws InvalidArgumentException where a bound is negative */
     public function __construct(
         private int $bytes = self::MOST_BYTES,
@@ -46,8 +53,9 @@ final readonly class Limits
         private int $rowBytes = self::MOST_ROW_BYTES,
         private int $cellBytes = self::MOST_CELL_BYTES,
         private int $cells = self::MOST_CELLS,
+        private int $fileCells = self::MOST_FILE_CELLS,
     ) {
-        Bounds::counts($bytes, $rows, $rowBytes, $cellBytes, $cells);
+        Bounds::counts($bytes, $rows, $rowBytes, $cellBytes, $cells, $fileCells);
     }
 
     /**
@@ -57,7 +65,7 @@ final readonly class Limits
      */
     public function bytes(int $bytes): self
     {
-        return new self($bytes, $this->rows, $this->rowBytes, $this->cellBytes, $this->cells);
+        return new self($bytes, $this->rows, $this->rowBytes, $this->cellBytes, $this->cells, $this->fileCells);
     }
 
     /**
@@ -67,7 +75,7 @@ final readonly class Limits
      */
     public function rows(int $rows): self
     {
-        return new self($this->bytes, $rows, $this->rowBytes, $this->cellBytes, $this->cells);
+        return new self($this->bytes, $rows, $this->rowBytes, $this->cellBytes, $this->cells, $this->fileCells);
     }
 
     /**
@@ -79,7 +87,7 @@ final readonly class Limits
      */
     public function rowBytes(int $bytes): self
     {
-        return new self($this->bytes, $this->rows, $bytes, $this->cellBytes, $this->cells);
+        return new self($this->bytes, $this->rows, $bytes, $this->cellBytes, $this->cells, $this->fileCells);
     }
 
     /**
@@ -89,7 +97,7 @@ final readonly class Limits
      */
     public function cellBytes(int $bytes): self
     {
-        return new self($this->bytes, $this->rows, $this->rowBytes, $bytes, $this->cells);
+        return new self($this->bytes, $this->rows, $this->rowBytes, $bytes, $this->cells, $this->fileCells);
     }
 
     /**
@@ -99,7 +107,17 @@ final readonly class Limits
      */
     public function cells(int $cells): self
     {
-        return new self($this->bytes, $this->rows, $this->rowBytes, $this->cellBytes, $cells);
+        return new self($this->bytes, $this->rows, $this->rowBytes, $this->cellBytes, $cells, $this->fileCells);
+    }
+
+    /**
+     * The same limits, reading at most `cells` cells of the whole file.
+     *
+     * @throws InvalidArgumentException where it is negative
+     */
+    public function fileCells(int $cells): self
+    {
+        return new self($this->bytes, $this->rows, $this->rowBytes, $this->cellBytes, $this->cells, $cells);
     }
 
     /** The most bytes of a file that are read. */
@@ -124,6 +142,12 @@ final readonly class Limits
     public function mostCells(): int
     {
         return $this->cells;
+    }
+
+    /** The most cells of the whole file that are read. */
+    public function mostFileCells(): int
+    {
+        return $this->fileCells;
     }
 
     /** The most bytes of one cell that are read. */

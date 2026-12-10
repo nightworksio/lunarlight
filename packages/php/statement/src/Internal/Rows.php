@@ -33,7 +33,14 @@ final class Rows
      */
     public static function all(#[SensitiveParameter] string $text, string $delimiter, Limits $limits): array
     {
-        $held = new CsvLimits(PHP_INT_MAX, $limits->lines, $limits->line, $limits->field, $limits->cells);
+        $held = new CsvLimits(
+            PHP_INT_MAX,
+            $limits->lines,
+            $limits->line,
+            $limits->field,
+            $limits->cells,
+            $limits->file_cells,
+        );
 
         try {
             return new Reading($held, Delimiter::from($delimiter))->text($text)->rows();
@@ -54,6 +61,7 @@ final class Rows
             Reason::TooManyRows => Refused::tooManyLines($most),
             Reason::CellTooLong => Refused::fieldTooLong($line, $most),
             Reason::TooManyCells => Refused::tooManyCells($line, $most),
+            Reason::TooManyFileCells => Refused::tooManyFileCells($most),
             Reason::TooLarge => Refused::tooLarge($most),
             Reason::NotText => Refused::notText(),
         };

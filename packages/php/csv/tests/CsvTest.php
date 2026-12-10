@@ -201,6 +201,22 @@ final class CsvTest extends TestCase
         self::assertSame(16_384, new Limits()->mostCells());
     }
 
+    public function testAFileOfMoreCellsThanAreReadIsRefusedWhole(): void
+    {
+        $five = new Reading(new Limits()->fileCells(5), Delimiter::Comma);
+        self::assertCount(3, $five->text("a,b\nc,d\ne")->rows());
+        foreach (["a,b\nc,d\ne,f", "a,b\nc,d\n\n,"] as $text) {
+            $refused = self::refused(static fn() => $five->text($text));
+            $found = [$refused->reason(), $refused->line(), $refused->most()];
+            self::assertSame([Reason::TooManyFileCells, null, 5], $found);
+        }
+        $both = new Reading(new Limits()->cells(2)->fileCells(2), Delimiter::Comma);
+        self::assertSame(Reason::TooManyCells, self::refused(static fn() => $both->text('a,b,c'))->reason());
+        self::assertSame(1_048_576, new Limits()->mostFileCells());
+        $said = new CsvError(Reason::TooManyFileCells, limit: 7)->getMessage();
+        self::assertSame('the file has more cells than are read, which is 7 cells', $said);
+    }
+
     public function testTheBoundsAreHeldWhereACharacterStarts(): void
     {
         // Each bound is passed at the end of a character, and the row's first where both are.
