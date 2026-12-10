@@ -1,11 +1,11 @@
 """Names every hand pin with a newer release. Dependabot moves none of them:
 the tools .github/tools.json pins for install-tool.sh, the tools a workflow downloads by a
 `<NAME>_VERSION` of its own, the images a workflow pins by digest, and the
-data a crate is built from: the IANA language subtag registry and the
-Unicode CLDR, each named on the first line of the file made from it. A
-release counts once it is a week old, the cooldown dependabot.yml gives
-every ecosystem. The registry has no releases, only the date of its last
-change, which counts at once. It exits 1 while any pin is behind."""
+data a crate is built from: IANA's registries and the Unicode CLDR, each
+named on the first lines of the file made from it. A release counts once it
+is a week old, the cooldown dependabot.yml gives every ecosystem. A
+registry has no releases, only the date of its last change, which counts at
+once. It exits 1 while any pin is behind."""
 import json
 import pathlib
 import re
@@ -22,12 +22,33 @@ TAGGED = r"(\d+(?:\.\d+)*(?:\.[a-z])?)"
 VERSIONED = re.compile(r'^\s*(\w+)_VERSION: "([^"]+)"', re.M)
 DIGESTED = re.compile(r"([\w./-]+(?::[\w.-]+)?)@(sha256:[0-9a-f]{64})")
 COOLDOWN_SECONDS = 7 * 24 * 60 * 60
-REGISTRY = "https://www.iana.org/assignments/language-subtag-registry/language-subtag-registry"
 CLDR = "unicode-org/cldr-json"
-# What a data file's first line is: the date of the registry it was made
-# from, or the release of CLDR.
-DATED = re.compile(r"date (\d{4}-\d{2}-\d{2})")
+# What a data file's first lines are: each registry it was made from, by the
+# name IANA gives it, and that registry's date, a registry to a line; or the
+# release of CLDR.
+REGISTERED = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*) (\d{4}-\d{2}-\d{2})")
 RELEASED = re.compile(r"cldr[ ;](\d+(?:\.\d+)*)")
+IANA = "https://www.iana.org/assignments/{0}/{0}"
+
+
+class Registry(NamedTuple):
+    """Where a registry's current date is read: the file IANA publishes it
+    as, and what in that file is the date."""
+    url: str
+    dated: re.Pattern
+
+
+# The language subtag registry is a text file whose first line is its
+# File-Date. The others are XML, whose first `updated` is the registry's
+# own, the date the crates' regenerate.py scripts write.
+FILE_DATE = re.compile(r"\AFile-Date: (\d{4}-\d{2}-\d{2})\s")
+UPDATED = re.compile(r"<updated>(\d{4}-\d{2}-\d{2})</updated>")
+REGISTRIES = {
+    "language-subtag-registry": Registry(IANA.format("language-subtag-registry"), FILE_DATE),
+    "iana-ipv4-special-registry": Registry(IANA.format("iana-ipv4-special-registry") + ".xml", UPDATED),
+    "iana-ipv6-special-registry": Registry(IANA.format("iana-ipv6-special-registry") + ".xml", UPDATED),
+    "special-use-domain-names": Registry(IANA.format("special-use-domain-names") + ".xml", UPDATED),
+}
 
 
 class Pin(NamedTuple):
@@ -79,8 +100,8 @@ def images(texts: list[str]) -> set[tuple[str, str]]:
 
 
 class Data(NamedTuple):
-    """A data file, what it was made from (`registry` or `cldr`), and the
-    date or the release its first line names."""
+    """A data file, what it was made from (a registry of REGISTRIES, or
+    `cldr`), and the date or the release its first lines name."""
     path: str
     source: str
     version: str
@@ -88,47 +109,58 @@ class Data(NamedTuple):
 
 def data(root: pathlib.Path) -> list[Data]:
     """Every file of a crate's `data/` that holds data, with what its first
-    line says it was made from. A file is read whether or not anything here
-    knows its name, and one whose first line names neither source is refused
-    rather than passed over: its age could not be told. The scripts that
-    write the files, and the words beside them, hold no data."""
+    lines say it was made from: a line for each registry, or one for CLDR.
+    A file is read whether or not anything here knows its name. One whose
+    first line names neither, or that names a registry REGISTRIES does not
+    hold, is refused rather than passed over: its age could not be told. The
+    scripts that write the files, and the words beside them, hold no data."""
     found = []
     for path in sorted(root.glob("crates/*/data/*.txt")):
         if path.name == "LICENSE.txt":
             continue
-        with path.open() as file:
-            first = file.readline().rstrip("\n")
         name = path.relative_to(root).as_posix()
-        if match := DATED.fullmatch(first):
-            found.append(Data(name, "registry", match.group(1)))
-        elif match := RELEASED.fullmatch(first):
-            found.append(Data(name, "cldr", match.group(1)))
-        else:
-            raise ValueError(f"{name} begins with neither `date` nor `cldr`, so pins.py cannot tell its age")
+        named = []
+        with path.open() as file:
+            line = file.readline().rstrip("\n")
+            if match := RELEASED.fullmatch(line):
+                found.append(Data(name, "cldr", match.group(1)))
+                continue
+            while match := REGISTERED.fullmatch(line):
+                named.append(match.groups())
+                line = file.readline().rstrip("\n")
+        if not named:
+            raise ValueError(f"{name} begins with neither a registry and its date nor `cldr`,"
+                             " so pins.py cannot tell its age")
+        for registry, date in named:
+            if registry not in REGISTRIES:
+                raise ValueError(f"{name} is of {registry}, whose date pins.py does not know where to read")
+            found.append(Data(name, registry, date))
     return found
 
 
-def file_date(registry: str) -> str:
-    """The date the registry was last changed, which is its first line."""
-    match = re.match(r"File-Date: (\d{4}-\d{2}-\d{2})\s", registry)
+def dated(name: str, text: str) -> str:
+    """The date the registry `name` was last changed, from `text`, the file
+    REGISTRIES reads it from."""
+    match = REGISTRIES[name].dated.search(text)
     if not match:
-        raise ValueError("the registry does not begin with its File-Date")
+        raise ValueError(f"{name} does not say its date where pins.py reads it")
     return match.group(1)
 
 
-def stale(found: list[Data], registry: str, releases: list[str]) -> list[str]:
-    """Each data file made from an older registry than the one of `registry`'s
-    date, or from an older CLDR than the newest of `releases`. A file names
-    CLDR by as many numbers as it chooses, and a release is newer where it
-    is greater in those: a file that says 49 is current under 49.1."""
+def stale(found: list[Data], dates: dict[str, str], releases: list[str]) -> list[str]:
+    """Each data file made from an older registry than the one of its date in
+    `dates`, or from an older CLDR than the newest of `releases`. A file
+    names CLDR by as many numbers as it chooses, and a release is newer where
+    it is greater in those: a file that says 49 is current under 49.1."""
     plain = [tag for tag in releases if re.fullmatch(NUMBER, tag)]
     newest = max(plain, key=numbers, default=None)
     lines = []
     for item in found:
-        if item.source == "registry":
+        if item.source != "cldr":
             # ISO dates sort as text.
-            if registry > item.version:
-                lines.append(f"{item.path} is of the registry of {item.version}, which has changed on {registry}")
+            if dates[item.source] > item.version:
+                lines.append(f"{item.path} is of {item.source} of {item.version},"
+                             f" which has changed on {dates[item.source]}")
         elif newest and numbers(newest)[:len(numbers(item.version))] > numbers(item.version):
             lines.append(f"{item.path} is of CLDR {item.version}, which has {newest}")
     return lines
@@ -174,8 +206,11 @@ def behind() -> list[str]:
                       "--format", "{{json .Manifest.Digest}}").strip().strip('"')
         if current != digest:
             found.append(f"{image} {digest} has {current}")
-    registry = file_date(run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3", REGISTRY))
-    return found + stale(data(ROOT), registry, releases(CLDR))
+    held = data(ROOT)
+    dates = {name: dated(name, run("curl", "-sSfL", "--proto", "=https", "--tlsv1.2", "--retry", "3",
+                                   REGISTRIES[name].url))
+             for name in sorted({item.source for item in held} - {"cldr"})}
+    return found + stale(held, dates, releases(CLDR))
 
 
 if __name__ == "__main__":
