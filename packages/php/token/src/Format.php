@@ -70,6 +70,4 @@ final class Format
      * 64-bit integer.
      */
     public const int MOST_SECOND = 99_999_999_999;
-
-    private function __construct() {}
 }

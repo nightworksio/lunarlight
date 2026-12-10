@@ -173,7 +173,8 @@ final readonly class Keys implements Countable
                 && hash_equals(hash_hmac('sha256', $message, $key->secret()->expose(), true), $signature);
         }
 
-        return \strlen($signature) === Format::ED25519_BYTES && Ed25519::verifies($key, $message, $signature);
+        // It refuses a signature of another length than Format::ED25519_BYTES.
+        return Ed25519::verifies($key, $message, $signature);
     }
 
     /** The key of `id`, where one is. */

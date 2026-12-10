@@ -19,6 +19,8 @@ use Lunarlight\Token\Signing;
 use Lunarlight\Token\Token;
 use Lunarlight\Token\TokenError;
 use PHPUnit\Framework\TestCase;
+use Random\Engine;
+use Random\Randomizer;
 
 /** What the vectors cannot hold: that nothing prints a token or a key, and how a refusal explains itself. */
 final class TokenTest extends TestCase
@@ -105,6 +107,8 @@ final class TokenTest extends TestCase
         self::assertSame(-1, new Expect('invite')->leeway(-1)->leeway);
         $none = new Expect('invite')->leeway(-60);
         $this->refused(Kind::Expired, static fn() => $keys->read(self::clock($late), $token, $none));
+        $last = $keys->read(self::clock($late - 1), $token, $none)->spend->until;
+        self::assertSame($late, $last->getTimestamp(), 'less than none is none');
         $until = $keys->read(self::clock($late), $token, new Expect('invite')->leeway(PHP_INT_MAX))->spend->until;
         self::assertSame(self::NOW + 86_400 + 34_560_000, $until->getTimestamp());
     }
@@ -157,10 +161,33 @@ final class TokenTest extends TestCase
         self::assertSame($what(Kind::Malformed), $what(Kind::BadSignature));
         self::assertSame($what(Kind::UnknownKey), $what(Kind::UnknownVersion));
         self::assertNotSame($what(Kind::Expired), $what(Kind::AlreadyUsed));
+        $todo = static fn(Kind $kind): string => new TokenError($kind)->explain($code)->todo;
+        self::assertSame(
+            'Name each key by 1 to 64 letters, digits, `-` and `_`, once, and give a shared key of 32 random bytes '
+                . 'or more, or an Ed25519 key.',
+            $todo(Kind::BadKeyId),
+        );
+        self::assertSame(
+            'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and '
+                . 'keep a subject from 1 to 128 bytes.',
+            $todo(Kind::BadPurpose),
+        );
         $unrandom = new TokenError(Kind::Unrandom, 'none left');
         self::assertSame('no random bytes could be drawn: none left', $unrandom->getMessage());
         self::assertSame('unrandom', new TokenError(Kind::Unrandom)->kind());
         self::assertSame(Kind::Unrandom, new TokenError(Kind::Unrandom)->reason());
+    }
+
+    public function testASourceThatBreaksIsUnrandomToo(): void
+    {
+        // An engine that gives no bytes is one PHP's Randomizer calls broken.
+        $broken = new Randomizer(new class implements Engine {
+            public function generate(): string
+            {
+                return '';
+            }
+        });
+        $this->refused(Kind::Unrandom, static fn() => Token::random($broken));
     }
 
     /** @param callable(): mixed $act */

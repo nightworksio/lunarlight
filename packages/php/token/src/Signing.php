@@ -111,6 +111,8 @@ final readonly class Signing
             return hash_hmac('sha256', $message, $this->key->secret()->expose(), true);
         }
 
+        // Signing::ed25519 takes an Ed25519 key alone, and each holds its seed.
+        // @infection-ignore-all equivalent: an Ed25519 key always holds its seed
         return Ed25519::signed($this->key, $message)
             ?? throw new TokenError(Kind::Crypto, 'the key has no Ed25519 seed to sign with');
     }
