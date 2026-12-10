@@ -457,9 +457,9 @@ fn a_named_tag_is_letters_digits_underscores_and_dashes_each_name_once() {
 /// The fields of a form, by name and value, and the message it carries.
 fn form(text: &str) -> (Vec<(String, String)>, String) {
     let parts: Vec<&str> = text
-        .strip_suffix("\r\n--=_form--\r\n")
+        .strip_suffix("\r\n--=_form:--\r\n")
         .unwrap()
-        .split("--=_form\r\n")
+        .split("--=_form:\r\n")
         .skip(1)
         .collect();
     let (last, fields) = parts.split_last().unwrap();
@@ -509,7 +509,7 @@ fn mailgun_is_sent_the_message_whole_with_every_recipient_beside_it() {
     );
     assert_eq!(
         header(&request, "Content-Type").as_deref(),
-        Some("multipart/form-data; boundary=\"=_form\"")
+        Some("multipart/form-data; boundary=\"=_form:\"")
     );
     let (fields, mime) = form(&text(&request));
     let named = |name: &str, value: &str| (name.to_owned(), value.to_owned());
@@ -564,7 +564,7 @@ fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixte
         &Extras::new()
             .tag("-release")
             .tag("a--b")
-            .tag("=_for")
+            .tag("=_form")
             .metadata("k", "-")
             .metadata("j", "x--y")
     ));
@@ -580,13 +580,13 @@ fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixte
         Extras::new().metadata("k", "a\r\nb"),
         Extras::new().metadata("k", "1").metadata("k", "2"),
         Extras::new().metadata("k", &"v".repeat(16 * 1024 - 2)),
-        Extras::new().tag("--=_form--"),
+        Extras::new().tag("--=_form:--"),
         Extras::new().tag("--"),
         Extras::new().tag("--release"),
-        Extras::new().tag("a=_form"),
-        Extras::new().metadata("k", "--=_form--"),
+        Extras::new().tag("a=_form:"),
+        Extras::new().metadata("k", "--=_form:--"),
         Extras::new().metadata("k", "--"),
-        Extras::new().metadata("k", "x =_form y"),
+        Extras::new().metadata("k", "x =_form: y"),
     ] {
         let error = api.request(&message(), &extras).unwrap_err();
         assert_eq!(
@@ -595,6 +595,25 @@ fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixte
             "{extras:?}"
         );
     }
+}
+
+/// No address starts a line of the form with its delimiter, which holds a
+/// `:` that no address holds, however much of it an address spells.
+#[test]
+fn no_recipient_s_line_is_read_as_the_form_s_delimiter() {
+    let api = Api::mailgun("mg.example.org", key()).unwrap();
+    let to = ["--=_form--@example.org", "--=_form.x@example.org"];
+    let request = api.request(&letter(&to, &[], &[]), &Extras::new()).unwrap();
+    let text = text(&request);
+    let delimiters = text
+        .split("\r\n")
+        .filter(|line| line.starts_with("--=_form:"))
+        .count();
+    // One before each address, one before the message, and the last.
+    assert_eq!(delimiters, 4, "{text}");
+    let (fields, _) = form(&text);
+    let named: Vec<&str> = fields.iter().map(|(_, value)| value.as_str()).collect();
+    assert_eq!(named, to);
 }
 
 #[test]

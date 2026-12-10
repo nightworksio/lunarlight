@@ -59,7 +59,7 @@
   "QUIT": "QUIT\r\n",
   "RELATED_BOUNDARY": "=_related",
   "VENDORS": {
-    "FORM_BOUNDARY": "=_form",
+    "FORM_BOUNDARY": "=_form:",
     "KINDS": {
       "ascii_only": "the provider takes addresses of ASCII alone",
       "auth_failed": "the provider did not take the credential, or it may not send",

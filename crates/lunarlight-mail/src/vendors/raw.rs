@@ -14,14 +14,17 @@ use super::{
 };
 use crate::message::{Message, Written};
 
-/// The delimiter of the form a message is sent to Mailgun in. It holds
-/// `=_`, which no quoted-printable body and no base64 holds, and no line
-/// of a message starts with `--` but a boundary of its own, none of which
-/// starts with this one, so no line of the message is read as it. Each tag
-/// and each metadata value is written at the start of a line of the form,
-/// so one that starts with `--` or holds this is refused, and no line of
-/// either is read as it either.
-pub const FORM_BOUNDARY: &str = "=_form";
+/// The delimiter of the form a message is sent to Mailgun in.
+///
+/// Every field of the form starts a line, and no line may be read as the
+/// delimiter. It holds `=_`, which no quoted-printable body and no base64
+/// holds, and no line of a message starts with `--` but a boundary of its
+/// own, none of which starts with this one. It holds `:`, which no address
+/// holds: an [`Address`](crate::Address)'s local part is a dot-atom of RFC
+/// 5322's `atext`, never the quoted form, so no recipient's line starts
+/// with `--` and this either. A tag or a metadata value may hold anything printable, so one
+/// that starts with `--` or holds this is refused.
+pub const FORM_BOUNDARY: &str = "=_form:";
 /// `message` written within `api`'s bound, refused where it would be
 /// larger: the only way [`Message::written`] fails once the inline parts
 /// are known to be shown.
