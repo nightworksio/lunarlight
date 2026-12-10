@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/jwt-with-the-shortest-header",
+  "input": {
+    "text": "refused ey<>JhbGciOiIifQ.ey<>JzdWIiOiJ4In0.c2ln and ey<>JhbGciOiIif.ey<>JzdWIiOiJ4In0.c2ln"
+  },
+  "expect": {
+    "ok": {
+      "text": "refused [REDACTED] and ey<>JhbGciOiIif.ey<>JzdWIiOiJ4In0.c2ln",
+      "report": {
+        "shape:jwt": 1
+      }
+    }
+  }
+}

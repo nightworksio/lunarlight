@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/jwt-whose-payload-is-no-json-object",
+  "input": {
+    "text": "signed ey<>JhbGciOiJIUzI1NiJ9.c29tZSBjb250ZW50.c2lnbmF0dXJlLWZvci1u here"
+  },
+  "expect": {
+    "ok": {
+      "text": "signed ey<>JhbGciOiJIUzI1NiJ9.c29tZSBjb250ZW50.c2lnbmF0dXJlLWZvci1u here",
+      "report": {}
+    }
+  }
+}

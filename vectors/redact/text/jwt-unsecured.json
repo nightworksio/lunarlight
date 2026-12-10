@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/jwt-unsecured",
+  "input": {
+    "text": "refused ey<>JhbGciOiJub25lIn0.ey<>JzdWIiOiJub2JvZHkifQ. here"
+  },
+  "expect": {
+    "ok": {
+      "text": "refused [REDACTED] here",
+      "report": {
+        "shape:jwt": 1
+      }
+    }
+  }
+}
