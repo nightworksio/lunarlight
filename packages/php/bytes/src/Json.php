@@ -25,10 +25,8 @@ final class Json
     /** One more than the most lists and objects one may be within, as `json_decode` counts them. */
     private const int DEPTH = 128;
 
-    /** The first and the last of the noncharacters that may stand for U+0000 in a name. */
-    private const int FIRST_STAND = 0xFDD0;
-
-    private const int LAST_STAND = 0xFDEF;
+    /** The noncharacter that starts the two characters that stand for U+0000 in a name. */
+    private const string STAND = "\u{FDD0}";
 
     /** What JSON writes between its values and around them. */
     private const string SPACE = " \t\n\r";
@@ -56,10 +54,10 @@ final class Json
      * array, so the two stay apart as they do in the text; or null where it is not JSON as the Rust
      * crates read it, as {@see Json::object()} reads it.
      *
-     * A name that starts with U+0000, which `json_decode` takes into no object, is read with a
-     * noncharacter the text does not hold standing for each U+0000, and each is put back once the
-     * text is read: into a value's string, and into an object's name, which PHP holds where it is
-     * not made by `json_decode`.
+     * A name that starts with U+0000, which `json_decode` takes into no object, is read with two
+     * characters that no string or name of the text holds side by side standing for each U+0000,
+     * and each is put back once the text is read: into a value's string, and into an object's name,
+     * which PHP holds where it is not made by `json_decode`.
      *
      * @return ?array{mixed}
      */
@@ -100,22 +98,99 @@ final class Json
     }
 
     /**
-     * The value of `json`, which has a name starting with U+0000 in it, each U+0000 read as a
-     * noncharacter that the text holds neither as itself nor escaped, and put back.
+     * The value of `json`, which has a name starting with U+0000 in it, each U+0000 read as two
+     * characters that no string or name of the text holds side by side, and put back.
+     *
+     * The two are U+FDD0, a noncharacter, and the first character that follows it nowhere in the
+     * text's strings and names, which are read first into arrays, where a name may start with
+     * U+0000. Two different characters cannot overlap themselves, nor make the pair with a
+     * character beside them, so each pair the value holds is one that stood for U+0000. Only a text
+     * whose U+FDD0 is followed by every character there is, some million of them, has no such pair,
+     * and is not read.
      *
      * @return ?array{mixed}
      */
     private static function withNul(#[SensitiveParameter] string $json): ?array
     {
-        for ($code = self::FIRST_STAND; $code <= self::LAST_STAND; ++$code) {
-            $escape = \sprintf('\\u%04x', $code);
-            // Every one of them is three bytes of UTF-8 that differ in the last.
-            $stand = "\u{FDD0}";
-            $stand[2] = \chr(0x90 + $code - self::FIRST_STAND);
-            if (!str_contains($json, $stand) && stripos($json, $escape) === false) {
-                $read = self::tree(self::nulsAs($json, $escape));
+        $plain = json_decode($json, true, self::DEPTH);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            return null;
+        }
+        $after = self::following(self::texts($plain));
+        $code = self::firstNotIn($after);
+        if ($code === null) {
+            return null;
+        }
+        // A character past U+FFFF is escaped as its two surrogates.
+        $past = $code - 0x10000;
+        $escape = '\\ufdd0' . ($past < 0
+            ? \sprintf('\\u%04x', $code)
+            : \sprintf('\\u%04x\\u%04x', 0xD800 + ($past >> 10), 0xDC00 + ($past & 0x3FF)));
+        $read = self::tree(self::nulsAs($json, $escape));
 
-                return $read === null ? null : [self::restored($read[0], $stand)];
+        return $read === null ? null : [self::restored($read[0], self::STAND . Utf8::chr($code))];
+    }
+
+    /**
+     * Every string and name `value` holds, each after a U+0000, which no pair holds. The values
+     * are walked with a list of their own, so that no depth reaches the stack.
+     */
+    private static function texts(#[SensitiveParameter] mixed $value): string
+    {
+        $texts = '';
+        $left = [$value];
+        while ($left !== []) {
+            $next = array_pop($left);
+            if (\is_string($next)) {
+                $texts .= "\0{$next}";
+            } elseif (\is_array($next)) {
+                foreach ($next as $name => $inner) {
+                    $texts .= "\0{$name}";
+                    $left[] = $inner;
+                }
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
+     * Each character that follows a U+FDD0 in `texts`, as a key.
+     *
+     * @return array<string, true>
+     */
+    private static function following(#[SensitiveParameter] string $texts): array
+    {
+        $after = [];
+        $at = 0;
+        while (($found = strpos($texts, self::STAND, $at)) !== false) {
+            $at = $found + \strlen(self::STAND);
+            $lead = \ord($texts[$at] ?? "\0");
+            $length = match (true) {
+                $lead >= 0xF0 => 4,
+                $lead >= 0xE0 => 3,
+                $lead >= 0xC0 => 2,
+                default => 1,
+            };
+            $after[substr($texts, $at, $length)] = true;
+        }
+
+        return $after;
+    }
+
+    /**
+     * The first character, from U+FDD1 on and then from U+0001, that is neither U+FDD0, a
+     * surrogate, nor one of `taken`; only `taken` and one more are looked at.
+     *
+     * @param array<string, true> $taken
+     */
+    private static function firstNotIn(array $taken): ?int
+    {
+        foreach ([[0xFDD1, 0x10FFFF], [0x1, 0xFDCF]] as [$from, $to]) {
+            for ($code = $from; $code <= $to; ++$code) {
+                if (($code < 0xD800 || $code > 0xDFFF) && !isset($taken[Utf8::chr($code)])) {
+                    return $code;
+                }
             }
         }
 

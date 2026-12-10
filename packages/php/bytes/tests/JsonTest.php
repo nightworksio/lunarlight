@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Bytes\Tests;
 
 use Lunarlight\Bytes\Json;
+use Lunarlight\Bytes\Utf8;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
@@ -82,19 +83,32 @@ final class JsonTest extends TestCase
     }
 
     /**
-     * A noncharacter the text holds neither as itself nor escaped stands for U+0000 while it is
-     * read; where it holds every one, the text is not read.
+     * U+FDD0 and a character that follows it nowhere in the text stand for U+0000 while it is read,
+     * so a text that holds every noncharacter, or U+FDD0 followed by many characters, is read.
      */
-    public function testEachNoncharacterTheTextHoldsIsPassedOver(): void
+    public function testAPairTheTextHoldsNowhereStandsForNul(): void
     {
         $every = '';
         for ($code = 0xFDD0; $code <= 0xFDEF; ++$code) {
-            $every .= (string) json_decode(\sprintf('"\\u%04x"', $code));
+            $every .= Utf8::chr($code) . Utf8::chr(0xFDD0);
         }
-        self::assertNull(Json::tree("{\"\\u0000\":\"{$every}\"}"));
-        $last = Json::tree("{\"\\u0000\":\"" . substr($every, 0, -3) . '"}');
-        self::assertEquals([(object) ["\0" => substr($every, 0, -3)]], $last);
+        self::assertEquals([(object) ["\0" => $every]], Json::tree("{\"\\u0000\":\"{$every}\"}"));
+        self::assertEquals(
+            [(object) ["\0" => "\u{FDD0}\0", "\0\u{FDD1}" => "\u{FDD0}\u{FDD1}"]],
+            Json::tree('{"\u0000":"\ufdd0\u0000","\u0000\ufdd1":"\ufdd0\ufdd1"}'),
+        );
+        // U+FDD0 followed by every character to U+FFFF, so the pair is of one past it.
+        $followed = '';
+        for ($code = 0xFDD1; $code <= 0xFFFF; ++$code) {
+            $followed .= Utf8::chr(0xFDD0) . Utf8::chr($code);
+        }
+        self::assertEquals(
+            [(object) ["\0" => 1, 'a' => $followed, "\0\0" => ["\0"]]],
+            Json::tree("{\"\\u0000\":1,\"a\":\"{$followed}\",\"\\u0000\\u0000\":[\"\\u0000\"]}"),
+        );
         self::assertEquals([(object) ["\0" => 1, "\u{FDEF}" => 2]], Json::tree("{\"\\u0000\":1,\"\\uFDEF\":2}"));
+        // A text that is no JSON is not read, as one without U+0000 is not.
+        self::assertNull(Json::tree('{"\u0000":1,"a":"\ud800x"'));
     }
 
     /**
