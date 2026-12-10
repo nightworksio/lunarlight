@@ -37,16 +37,24 @@
 //!   one spelling), `rdates` (each a time, or `{ "period": { "start" } }`
 //!   with `"end"` or `"duration"`), `exdates`, `recurrence_id` with
 //!   `"range": "this_and_future"` where it says so, `extra`, its other
-//!   properties, and `components`, the components it holds.
+//!   properties, `alarms`, and `components`, the other components it
+//!   holds. An alarm is an object of the parts it has: `action` (the word
+//!   RFC 5545 writes, in lower case, such as `display`), `trigger`
+//!   (`{ "offset" }`, a length, with `"related": "end"` where it is set from
+//!   the end, or `{ "at" }`, an instant), `repeat` and `duration`,
+//!   `summary`, `description`, `extra` and `components`.
 //! - `write/…`: `input` is `{ "product", "properties", "events",
 //!   "components" }`, the last three lists that may be left out: the
 //!   calendar's own properties after `VERSION` and `PRODID`, its events, and
-//!   its other components. A property to write is `{ "name", "params" }`
+//!   its other components, and `"free_busy"`, its free/busy answers, as
+//!   `freebusy/` reads one, `uid` and `stamp` required, written after its
+//!   events. A property to write is `{ "name", "params" }`
 //!   with one of `"text"` (escaped), `"texts"` (a list, each escaped) or
 //!   `"raw"` (written as it is); `params` may be left out. An event to
 //!   write is as `events/` writes one, `uid` and `stamp` required, its
 //!   `extra` and `components` written as properties and components to
-//!   write are. With `"zones"`, a list of names, the calendar is given a
+//!   write are, and its `alarms` as `events/` reads them. With `"zones"`, a
+//!   list of names, the calendar is given a
 //!   `VTIMEZONE` for each zone its events name, from a database that knows
 //!   those names alone. `expect` is `{ "ok": <the file> }`.
 //! - `rule/…`: `input` is `{ "text" }`, an `RRULE`'s value, and `expect` is
@@ -59,6 +67,21 @@
 //!   `{ "start", "end", "recurrence_id", "summary" }`, the last two where it
 //!   has them; with `"tally": true` in `input`, `{ "ok": { "count",
 //!   "first", "last", "cut_short" } }` instead.
+//! - `freebusy/…`: `input` is as for `read/`, and `expect` is
+//!   `{ "ok": [ … ] }`, every free/busy answer of every calendar, in order,
+//!   each an object of the parts it has: `uid`, `stamp`, `start` and `end`
+//!   (each an instant), `periods`, each `{ "type", "from", "until" }` with
+//!   the type the word RFC 5545 writes, in lower case, such as
+//!   `busy-tentative`, `extra` and `components`.
+//! - `alarm/…`: `input` is as for `expand/`, and `expect` is
+//!   `{ "ok": { "fired", "cut_short" } }`, each firing `{ "at", "alarm",
+//!   "repeat", "start", "summary" }`: the instant, which of its event's
+//!   alarms it is and which repeat, the start of the time it is set from
+//!   where it is set from one, and its event's summary where it has one;
+//!   with `"tally": true` as for `expand/`.
+//! - `busy/…`: `input` is as for `expand/`, and `expect` is
+//!   `{ "ok": { "periods", "cut_short" } }`, each period as `freebusy/`
+//!   writes one.
 //! - `vtimezone/…`: `input` is `{ "zone", "years" }`, a zone of the IANA
 //!   database and the first and last year, and `expect` is `{ "ok": <a
 //!   calendar of the product -//Example//Test//EN holding the zone's
@@ -81,8 +104,11 @@
 //! answers alike but where these read a lower-case `t` or `z` in a time and
 //! pass over a `TZID` on a time in UTC.
 //!
-//! Every rule read, every expansion and every zone written was worked out
-//! by a model of its own in Python, its zones read through `zoneinfo`.
+//! Every rule read, every expansion and every zone written, every alarm and
+//! every free/busy answer read, written and fired, and every busy time, was
+//! worked out by a model of its own in Python, its zones read through
+//! `zoneinfo`. Every example of RFC 5545's alarms and free/busy answers is
+//! among them.
 //! Every example of RFC 5545's section 3.8.5.3 is among the expansions, and
 //! each of them, as every other case of a rule alone, was expanded again
 //! with `python-dateutil`, which answers alike but where a start the rule
@@ -94,8 +120,9 @@ mod runner {
     use jiff::civil::{Date, DateTime};
     use jiff::tz::TimeZone;
     use lunarlight_ical::{
-        Calendar, Component, Duration, Error, Event, Limits, Period, Property, Range, Rdate, Rule,
-        Status, Transparency, When, Window, escaped, fold, time_zone, unescaped,
+        Action, Alarm, BusyPeriod, BusyType, Calendar, Component, Duration, Error, Event, Firing,
+        FreeBusy, Limits, Period, Property, Range, Rdate, Related, Rule, Status, Transparency,
+        Trigger, When, Window, escaped, fold, time_zone, unescaped,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -203,7 +230,55 @@ mod runner {
         #[serde(default)]
         extra: Vec<Written>,
         #[serde(default)]
+        alarms: Vec<Alarmed>,
+        #[serde(default)]
         components: Vec<Part>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Alarmed {
+        action: String,
+        trigger: Triggered,
+        repeat: Option<u32>,
+        duration: Option<String>,
+        summary: Option<String>,
+        description: Option<String>,
+        #[serde(default)]
+        extra: Vec<Written>,
+        #[serde(default)]
+        components: Vec<Part>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Triggered {
+        offset: Option<String>,
+        related: Option<String>,
+        at: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Answered {
+        uid: String,
+        stamp: String,
+        start: Option<String>,
+        end: Option<String>,
+        #[serde(default)]
+        periods: Vec<Stretched>,
+        #[serde(default)]
+        extra: Vec<Written>,
+        #[serde(default)]
+        components: Vec<Part>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Stretched {
+        r#type: String,
+        from: String,
+        until: String,
     }
 
     #[derive(Deserialize)]
@@ -255,6 +330,8 @@ mod runner {
         properties: Vec<Written>,
         #[serde(default)]
         events: Vec<Happening>,
+        #[serde(default)]
+        free_busy: Vec<Answered>,
         #[serde(default)]
         components: Vec<Part>,
     }
@@ -433,6 +510,11 @@ mod runner {
                 .then(|| json!(event.extra().iter().map(property_json).collect::<Vec<_>>())),
         );
         put(
+            "alarms",
+            (!event.alarms().is_empty())
+                .then(|| json!(event.alarms().iter().map(alarm_json).collect::<Vec<_>>())),
+        );
+        put(
             "components",
             (!event.components().is_empty()).then(|| {
                 json!(
@@ -445,6 +527,93 @@ mod runner {
             }),
         );
         Json::Object(answer)
+    }
+
+    fn alarm_json(alarm: &Alarm) -> Json {
+        let mut answer = Map::new();
+        answer.insert(
+            "action".to_owned(),
+            json!(alarm.action().word().to_ascii_lowercase()),
+        );
+        let trigger = match alarm.trigger() {
+            Trigger::Relative {
+                offset,
+                related: Related::Start,
+            } => json!({ "offset": offset.to_string() }),
+            Trigger::Relative {
+                offset,
+                related: Related::End,
+            } => json!({ "offset": offset.to_string(), "related": "end" }),
+            Trigger::At(at) => json!({ "at": at.to_string() }),
+        };
+        answer.insert("trigger".to_owned(), trigger);
+        if let Some((count, every)) = alarm.repeat() {
+            answer.insert("repeat".to_owned(), json!(count));
+            answer.insert("duration".to_owned(), json!(every.to_string()));
+        }
+        if let Some(text) = alarm.summary() {
+            answer.insert("summary".to_owned(), json!(text));
+        }
+        if let Some(text) = alarm.description() {
+            answer.insert("description".to_owned(), json!(text));
+        }
+        if !alarm.extra().is_empty() {
+            let extra: Vec<Json> = alarm.extra().iter().map(property_json).collect();
+            answer.insert("extra".to_owned(), json!(extra));
+        }
+        if !alarm.components().is_empty() {
+            let held: Vec<Json> = alarm.components().iter().map(component_json).collect();
+            answer.insert("components".to_owned(), json!(held));
+        }
+        Json::Object(answer)
+    }
+
+    fn period_json(period: &BusyPeriod) -> Json {
+        json!({
+            "type": period.kind().word().to_ascii_lowercase(),
+            "from": period.from().to_string(),
+            "until": period.until().to_string(),
+        })
+    }
+
+    fn free_busy_json(answer: &FreeBusy) -> Json {
+        let mut out = Map::new();
+        let mut put = |key: &str, value: Option<Json>| {
+            if let Some(value) = value {
+                out.insert(key.to_owned(), value);
+            }
+        };
+        put("uid", answer.uid().map(|uid| json!(uid)));
+        for (key, at) in [
+            ("stamp", answer.stamp()),
+            ("start", answer.start()),
+            ("end", answer.end()),
+        ] {
+            put(key, at.map(|at| json!(at.to_string())));
+        }
+        put(
+            "periods",
+            (!answer.periods().is_empty())
+                .then(|| json!(answer.periods().iter().map(period_json).collect::<Vec<_>>())),
+        );
+        put(
+            "extra",
+            (!answer.extra().is_empty())
+                .then(|| json!(answer.extra().iter().map(property_json).collect::<Vec<_>>())),
+        );
+        put(
+            "components",
+            (!answer.components().is_empty()).then(|| {
+                json!(
+                    answer
+                        .components()
+                        .iter()
+                        .map(component_json)
+                        .collect::<Vec<_>>()
+                )
+            }),
+        );
+        Json::Object(out)
     }
 
     fn time(time: &Time) -> When {
@@ -580,7 +749,85 @@ mod runner {
             .extra
             .iter()
             .fold(made, |made, written| made.with_property(property(written)));
+        let made = happening
+            .alarms
+            .iter()
+            .fold(made, |made, alarmed| made.with_alarm(alarm(alarmed)));
         happening
+            .components
+            .iter()
+            .fold(made, |made, part| made.with_component(component(part)))
+    }
+
+    fn alarm(alarmed: &Alarmed) -> Alarm {
+        let trigger = match &alarmed.trigger {
+            Triggered {
+                offset: Some(offset),
+                related,
+                at: None,
+            } => Trigger::Relative {
+                offset: Duration::parse(offset).unwrap(),
+                related: match related.as_deref() {
+                    None => Related::Start,
+                    Some("end") => Related::End,
+                    Some(other) => panic!("{other}: no such end"),
+                },
+            },
+            Triggered {
+                offset: None,
+                related: None,
+                at: Some(at),
+            } => Trigger::At(at.parse().unwrap()),
+            _ => panic!("a trigger is an offset or an instant"),
+        };
+        let mut made = Alarm::new(Action::from_word(&alarmed.action), trigger);
+        match (alarmed.repeat, &alarmed.duration) {
+            (Some(count), Some(every)) => {
+                made = made.with_repeat(count, Duration::parse(every).unwrap());
+            }
+            (None, None) => {}
+            _ => panic!("an alarm repeats with a count and a length, or not"),
+        }
+        if let Some(text) = &alarmed.summary {
+            made = made.with_summary(text);
+        }
+        if let Some(text) = &alarmed.description {
+            made = made.with_description(text);
+        }
+        let made = alarmed
+            .extra
+            .iter()
+            .fold(made, |made, written| made.with_property(property(written)));
+        alarmed
+            .components
+            .iter()
+            .fold(made, |made, part| made.with_component(component(part)))
+    }
+
+    fn answered(answered: &Answered) -> FreeBusy {
+        let mut made = FreeBusy::new(&answered.uid, answered.stamp.parse().unwrap());
+        if let Some(start) = &answered.start {
+            made = made.with_start(start.parse().unwrap());
+        }
+        if let Some(end) = &answered.end {
+            made = made.with_end(end.parse().unwrap());
+        }
+        for stretched in &answered.periods {
+            let kind = BusyType::ALL
+                .into_iter()
+                .find(|kind| kind.word().eq_ignore_ascii_case(&stretched.r#type))
+                .unwrap();
+            made = made.with_period(BusyPeriod::new(
+                kind,
+                stretched.from.parse().unwrap(),
+                stretched.until.parse().unwrap(),
+            ));
+        }
+        let made = answered
+            .extra
+            .iter()
+            .fold(made, |made, written| made.with_property(property(written)));
+        answered
             .components
             .iter()
             .fold(made, |made, part| made.with_component(component(part)))
@@ -625,6 +872,11 @@ mod runner {
             .iter()
             .try_fold(calendar, |calendar, happening| {
                 calendar.with_event(&event(happening))
+            })
+            .and_then(|calendar| {
+                input.free_busy.iter().try_fold(calendar, |calendar, each| {
+                    calendar.with_free_busy(&answered(each))
+                })
             })
             .map(|calendar| {
                 input.components.iter().fold(calendar, |calendar, part| {
@@ -676,12 +928,9 @@ mod runner {
 
     fn expand(input: Json) -> Json {
         let input: Expand = serde_json::from_value(input).unwrap();
-        let mut window = Window::new(input.from.parse().unwrap(), input.until.parse().unwrap());
-        if let Some(zone) = &input.floating {
-            window = window.floating(TimeZone::get(zone).unwrap());
-        }
-        let answer = Calendar::read(input.text.as_bytes(), Limits::new())
-            .and_then(|calendar| calendar.occurrences(&window, known(&input.zones)));
+        let (window, calendar) = asked(&input);
+        let answer =
+            calendar.and_then(|calendar| calendar.occurrences(&window, known(&input.zones)));
         match answer {
             Ok(expansion) if input.tally => {
                 let found = expansion.occurrences();
@@ -696,6 +945,80 @@ mod runner {
                 "occurrences": expansion.occurrences().iter().map(occurrence_json).collect::<Vec<_>>(),
                 "cut_short": expansion.cut_short(),
             }}),
+            Err(error) => refused(error),
+        }
+    }
+
+    /// The window an `expand/`, `alarm/` or `busy/` case asks about, and
+    /// the calendar it reads.
+    fn asked(input: &Expand) -> (Window, Result<Calendar, Error>) {
+        let mut window = Window::new(input.from.parse().unwrap(), input.until.parse().unwrap());
+        if let Some(zone) = &input.floating {
+            window = window.floating(TimeZone::get(zone).unwrap());
+        }
+        (window, Calendar::read(input.text.as_bytes(), Limits::new()))
+    }
+
+    fn firing_json(firing: &Firing) -> Json {
+        let mut answer = Map::new();
+        answer.insert("at".to_owned(), json!(firing.at().to_string()));
+        answer.insert("alarm".to_owned(), json!(firing.index()));
+        answer.insert("repeat".to_owned(), json!(firing.repeat()));
+        if let Some(occurrence) = firing.occurrence() {
+            answer.insert("start".to_owned(), time_json(occurrence.start()));
+        }
+        if let Some(summary) = firing.event().summary() {
+            answer.insert("summary".to_owned(), json!(summary));
+        }
+        Json::Object(answer)
+    }
+
+    fn alarm_fired(input: Json) -> Json {
+        let input: Expand = serde_json::from_value(input).unwrap();
+        let (window, calendar) = asked(&input);
+        match calendar.and_then(|calendar| calendar.alarms(&window, known(&input.zones))) {
+            Ok(alarms) if input.tally => {
+                let fired = alarms.fired();
+                json!({ "ok": {
+                    "count": fired.len(),
+                    "first": firing_json(fired.first().unwrap()),
+                    "last": firing_json(fired.last().unwrap()),
+                    "cut_short": alarms.cut_short(),
+                }})
+            }
+            Ok(alarms) => json!({ "ok": {
+                "fired": alarms.fired().iter().map(firing_json).collect::<Vec<_>>(),
+                "cut_short": alarms.cut_short(),
+            }}),
+            Err(error) => refused(error),
+        }
+    }
+
+    fn busy(input: Json) -> Json {
+        let input: Expand = serde_json::from_value(input).unwrap();
+        assert!(!input.tally, "a busy case lists its periods");
+        let (window, calendar) = asked(&input);
+        match calendar.and_then(|calendar| calendar.busy(&window, known(&input.zones))) {
+            Ok(busy) => json!({ "ok": {
+                "periods": busy.periods().iter().map(period_json).collect::<Vec<_>>(),
+                "cut_short": busy.cut_short(),
+            }}),
+            Err(error) => refused(error),
+        }
+    }
+
+    fn free_busy(input: Json) -> Json {
+        let file: File = serde_json::from_value(input).unwrap();
+        let answer =
+            Calendar::read_all(&bytes(&file), limits(&file.limits)).and_then(|calendars| {
+                let mut all = Vec::new();
+                for calendar in &calendars {
+                    all.extend(calendar.free_busy()?.iter().map(free_busy_json));
+                }
+                Ok(all)
+            });
+        match answer {
+            Ok(all) => json!({ "ok": all }),
             Err(error) => refused(error),
         }
     }
@@ -732,6 +1055,9 @@ mod runner {
             Some("rule") => rule(input),
             Some("expand") => expand(input),
             Some("vtimezone") => vtimezone(input),
+            Some("alarm") => alarm_fired(input),
+            Some("freebusy") => free_busy(input),
+            Some("busy") => busy(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

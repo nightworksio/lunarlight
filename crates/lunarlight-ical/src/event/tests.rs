@@ -17,7 +17,8 @@ fn an_event_is_read_into_its_parts() {
         "DTSTART;TZID=Europe/Amsterdam:20261224T090000\r\nDTEND;TZID=Europe/Amsterdam:20261224T100000\r\n",
         "SUMMARY:Kerst\\; borrel\r\nDESCRIPTION:Regel 1\\nRegel 2\r\nLOCATION:Zaal\\, boven\r\n",
         "URL:https://example.com/x\r\nSTATUS:confirmed\r\nTRANSP:TRANSPARENT\r\nX-OTHER:1\r\n",
-        "BEGIN:VALARM\r\nEND:VALARM\r\nEND:VEVENT",
+        "BEGIN:X-NOTE\r\nEND:X-NOTE\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\n",
+        "END:VALARM\r\nEND:VEVENT",
     ))
     .unwrap();
     let event = &events[0];
@@ -41,7 +42,10 @@ fn an_event_is_read_into_its_parts() {
     assert_eq!(event.transparency(), Some(Transparency::Transparent));
     assert_eq!(event.extra().len(), 1);
     assert_eq!(event.extra()[0].name(), "X-OTHER");
-    assert_eq!(event.components()[0].name(), "VALARM");
+    assert_eq!(event.components().len(), 1);
+    assert_eq!(event.components()[0].name(), "X-NOTE");
+    assert_eq!(event.alarms().len(), 1);
+    assert_eq!(event.alarms()[0].line(), Some(17));
     assert_eq!(event.line(), Some(2));
 }
 
@@ -107,7 +111,11 @@ fn an_event_is_written_in_one_order_its_typed_parts_first() {
         .with_status(Status::Cancelled)
         .with_transparency(Transparency::Opaque)
         .with_property(Property::raw("X-A", "1"))
-        .with_component(Component::new("VALARM"));
+        .with_component(Component::new("X-NOTE"))
+        .with_alarm(Alarm::new(
+            crate::Action::Display,
+            crate::Trigger::At(Timestamp::UNIX_EPOCH),
+        ));
     let component = event.to_component().unwrap();
     let names: Vec<&str> = component.properties().iter().map(Property::name).collect();
     assert_eq!(
@@ -129,7 +137,8 @@ fn an_event_is_written_in_one_order_its_typed_parts_first() {
     );
     assert_eq!(component.find("DESCRIPTION").unwrap().value(), "");
     assert_eq!(component.find("STATUS").unwrap().value(), "CANCELLED");
-    assert_eq!(component.components()[0].name(), "VALARM");
+    let held: Vec<&str> = component.components().iter().map(Component::name).collect();
+    assert_eq!(held, ["VALARM", "X-NOTE"]);
     let ended = Event::new("u", stamp)
         .with_end(When::Date(date(2026, 1, 2)))
         .with_duration(Duration::parse("P1D").unwrap());
@@ -156,6 +165,10 @@ fn a_time_past_four_digits_of_years_is_refused_when_written() {
         Event::new("u", Timestamp::MIN),
         Event::new("u", stamp).with_start(When::Date(date(-1, 1, 1))),
         Event::new("u", stamp).with_end(When::Date(date(-1, 1, 1))),
+        Event::new("u", stamp).with_alarm(Alarm::new(
+            crate::Action::Audio,
+            crate::Trigger::At(Timestamp::MIN),
+        )),
     ] {
         assert_eq!(event.to_component().unwrap_err().kind(), "year");
     }
@@ -182,7 +195,7 @@ fn nothing_an_event_says_is_shown() {
     let event = Event::new("secret-uid", Timestamp::UNIX_EPOCH).with_summary("password hunter2");
     assert_eq!(
         format!("{event:?}"),
-        "Event { start: false, end: false, duration: false, rules: 0, rdates: 0, exdates: 0, recurrence_id: false, extra: 0, components: 0, line: None, .. }"
+        "Event { start: false, end: false, duration: false, rules: 0, rdates: 0, exdates: 0, recurrence_id: false, extra: 0, alarms: 0, components: 0, line: None, .. }"
     );
 }
 
@@ -216,4 +229,16 @@ fn the_times_an_event_recurs_by_are_typed_and_written_back() {
         When::Date(jiff::civil::date(10_000 - 1, 1, 1)),
     )));
     assert!(far.to_component().is_ok());
+}
+
+#[test]
+fn an_alarm_that_cannot_be_read_refuses_its_event_after_the_event_s_own_times() {
+    let alarm = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:x\r\nEND:VALARM";
+    let error = events(&format!("BEGIN:VEVENT\r\n{alarm}\r\nEND:VEVENT")).unwrap_err();
+    assert_eq!((error.kind(), error.line()), ("value", Some(5)));
+    let error = events(&format!(
+        "BEGIN:VEVENT\r\n{alarm}\r\nDTSTART:x\r\nEND:VEVENT"
+    ))
+    .unwrap_err();
+    assert_eq!((error.kind(), error.line()), ("value", Some(7)));
 }

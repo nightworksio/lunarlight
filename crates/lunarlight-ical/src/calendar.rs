@@ -4,9 +4,12 @@ use std::fmt;
 
 use jiff::tz::TimeZone;
 
+use crate::alarm::{Alarms, fired};
+use crate::busy::{Busy, busy};
 use crate::error::{Error, Kind};
 use crate::event::{EVENT, Event};
 use crate::expand::{Expansion, Window, expand};
+use crate::freebusy::{FREE_BUSY, FreeBusy};
 use crate::limits::Limits;
 use crate::read::{CALENDAR, components};
 use crate::tree::{Component, Property};
@@ -90,6 +93,15 @@ impl Calendar {
         Ok(self.with_component(event.to_component()?))
     }
 
+    /// The same calendar holding `free_busy` after the components it holds.
+    ///
+    /// # Errors
+    ///
+    /// As [`FreeBusy::to_component`].
+    pub fn with_free_busy(self, free_busy: &FreeBusy) -> Result<Self, Error> {
+        Ok(self.with_component(free_busy.to_component()?))
+    }
+
     /// The component it is, its properties and all it holds.
     #[must_use]
     pub const fn component(&self) -> &Component {
@@ -107,6 +119,20 @@ impl Calendar {
             .iter()
             .filter(|component| component.name() == EVENT)
             .map(Event::read)
+            .collect()
+    }
+
+    /// Each free/busy answer it holds, `VFREEBUSY`, in order.
+    ///
+    /// # Errors
+    ///
+    /// As [`FreeBusy::read`], for the first that cannot be read.
+    pub fn free_busy(&self) -> Result<Vec<FreeBusy>, Error> {
+        self.component
+            .components()
+            .iter()
+            .filter(|component| component.name() == FREE_BUSY)
+            .map(FreeBusy::read)
             .collect()
     }
 
@@ -168,6 +194,47 @@ impl Calendar {
         lookup: impl Fn(&str) -> Option<TimeZone>,
     ) -> Result<Expansion, Error> {
         expand(&self.component, window, &lookup)
+    }
+
+    /// The instants its events' alarms fire at within `window`, in order:
+    /// an alarm set from a time for each time the event happens, as
+    /// [`occurrences`](Self::occurrences) expands them with `lookup`, and
+    /// one set at a moment once; each with its repeats. An alarm may fire
+    /// in the window for a time outside it, a day before an event just
+    /// after it, and is answered all the same. A cancelled event's alarms
+    /// do not fire, as it does not happen.
+    ///
+    /// The work is bounded whatever the file says: see
+    /// [`Alarms::cut_short`].
+    ///
+    /// # Errors
+    ///
+    /// As [`occurrences`](Self::occurrences).
+    pub fn alarms(
+        &self,
+        window: &Window,
+        lookup: impl Fn(&str) -> Option<TimeZone>,
+    ) -> Result<Alarms, Error> {
+        fired(&self.component, window, &lookup)
+    }
+
+    /// The stretches its events take within `window`, as
+    /// [`occurrences`](Self::occurrences) expands them with `lookup`: of
+    /// each event that is not `TRANSPARENT` and not `CANCELLED`, each time
+    /// cut to the window, `BUSY-TENTATIVE` where it is `TENTATIVE` and
+    /// `BUSY` otherwise, those of one type that overlap or touch merged into
+    /// one. What a booking page leaves out of the times it offers, and what
+    /// a `VFREEBUSY` answer says.
+    ///
+    /// # Errors
+    ///
+    /// As [`occurrences`](Self::occurrences).
+    pub fn busy(
+        &self,
+        window: &Window,
+        lookup: impl Fn(&str) -> Option<TimeZone>,
+    ) -> Result<Busy, Error> {
+        busy(&self.component, window, &lookup)
     }
 
     /// The file it is written as: content lines folded at 75 octets of

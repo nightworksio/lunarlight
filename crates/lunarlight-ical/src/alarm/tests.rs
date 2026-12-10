@@ -1,0 +1,578 @@
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+
+use super::*;
+use crate::{Calendar, Limits};
+
+fn at(text: &str) -> Timestamp {
+    text.parse().unwrap()
+}
+
+fn length(text: &str) -> Duration {
+    Duration::parse(text).unwrap()
+}
+
+/// The calendar `lines` hold.
+fn calendar(lines: &[&str]) -> Calendar {
+    let text = [&["BEGIN:VCALENDAR"], lines, &["END:VCALENDAR", ""]]
+        .concat()
+        .join("\r\n");
+    Calendar::read(text.as_bytes(), Limits::new()).unwrap()
+}
+
+/// A calendar of one event starting at `start` in UTC with the alarm
+/// whose properties are `lines`.
+fn alarmed(start: &str, lines: &[&str]) -> Calendar {
+    let mut all = vec!["BEGIN:VEVENT", "UID:a", start, "BEGIN:VALARM"];
+    all.extend_from_slice(lines);
+    all.extend(["END:VALARM", "END:VEVENT"]);
+    calendar(&all)
+}
+
+/// The alarm `lines` hold, or why it is refused, on which line.
+fn read(lines: &[&str]) -> Result<Alarm, (&'static str, Option<usize>)> {
+    let mut component = Component::new(ALARM);
+    for line in lines {
+        let (name, value) = line.split_once(':').unwrap();
+        let mut parts = name.split(';');
+        let mut property = Property::raw(parts.next().unwrap(), value);
+        for param in parts {
+            let (key, value) = param.split_once('=').unwrap();
+            property = property.with_param(key, [value]);
+        }
+        component = component.with_property(property);
+    }
+    Alarm::read(&component).map_err(|error| (error.kind(), error.line()))
+}
+
+/// The instants `calendar`'s alarms fire at from `from` up to `until`.
+fn fired_at(calendar: &Calendar, from: &str, until: &str) -> (Vec<String>, bool) {
+    let alarms = calendar
+        .alarms(&Window::new(at(from), at(until)), |name| {
+            TimeZone::get(name).ok()
+        })
+        .unwrap();
+    let fired = alarms
+        .fired()
+        .iter()
+        .map(|firing| firing.at().to_string())
+        .collect();
+    (fired, alarms.cut_short())
+}
+
+#[test]
+fn an_action_is_read_in_any_case_and_another_word_kept_in_upper_case() {
+    for (word, action) in [
+        ("audio", Action::Audio),
+        ("Display", Action::Display),
+        ("EMAIL", Action::Email),
+        ("x-sms", Action::Other("X-SMS".to_owned())),
+    ] {
+        assert_eq!(Action::from_word(word), action);
+        assert_eq!(action.word(), word.to_ascii_uppercase());
+    }
+    let shown: Vec<String> = [
+        Action::Audio,
+        Action::Display,
+        Action::Email,
+        Action::Other("SECRET".to_owned()),
+    ]
+    .iter()
+    .map(|action| format!("{action:?}"))
+    .collect();
+    assert_eq!(shown, ["Audio", "Display", "Email", "Other(..)"]);
+}
+
+#[test]
+fn a_trigger_is_a_length_from_either_end_or_a_moment_in_utc() {
+    let relative = |offset: &str, related| Trigger::Relative {
+        offset: length(offset),
+        related,
+    };
+    for (lines, trigger) in [
+        (vec!["TRIGGER:-PT15M"], relative("-PT15M", Related::Start)),
+        (
+            vec!["TRIGGER;RELATED=start:-PT15M"],
+            relative("-PT15M", Related::Start),
+        ),
+        (
+            vec!["TRIGGER;RELATED=End:PT5M"],
+            relative("PT5M", Related::End),
+        ),
+        (
+            vec!["TRIGGER;VALUE=duration:P1D"],
+            relative("P1D", Related::Start),
+        ),
+        (
+            vec!["TRIGGER;VALUE=date-time:19980101T050000Z"],
+            Trigger::At(at("1998-01-01T05:00:00Z")),
+        ),
+    ] {
+        let mut all = vec!["ACTION:DISPLAY"];
+        all.extend(lines);
+        assert_eq!(read(&all).unwrap().trigger(), &trigger);
+    }
+}
+
+#[test]
+fn a_trigger_that_cannot_be_read_is_refused_on_its_line() {
+    for trigger in [
+        "TRIGGER:15 minutes",
+        "TRIGGER:19980101T050000Z",
+        "TRIGGER;RELATED=MIDDLE:-PT5M",
+        "TRIGGER;VALUE=DATE-TIME:19980101T050000",
+        "TRIGGER;VALUE=DATE-TIME:x",
+        "TRIGGER;VALUE=DATE:19980101",
+    ] {
+        let line = Component::new(ALARM).with_property(Property::read(
+            "ACTION".to_owned(),
+            Vec::new(),
+            "AUDIO".to_owned(),
+            1,
+        ));
+        let (name, rest) = trigger.split_once(':').unwrap();
+        let mut parts = name.split(';');
+        parts.next();
+        let params = parts
+            .map(|param| {
+                let (key, value) = param.split_once('=').unwrap();
+                Param::new(key, vec![value.to_owned()])
+            })
+            .collect();
+        let component = line.with_property(Property::read(
+            "TRIGGER".to_owned(),
+            params,
+            rest.to_owned(),
+            2,
+        ));
+        let error = Alarm::read(&component).unwrap_err();
+        assert_eq!(
+            (error.kind(), error.line()),
+            ("value", Some(2)),
+            "{trigger}"
+        );
+    }
+}
+
+#[test]
+fn an_alarm_must_say_what_it_does_and_when_once_each() {
+    let begun = Component::begun(ALARM.to_owned(), 7);
+    let error = Alarm::read(&begun).unwrap_err();
+    assert_eq!((error.kind(), error.line()), ("value", Some(7)));
+    assert_eq!(read(&["TRIGGER:-PT5M"]), Err(("value", None)));
+    assert_eq!(read(&["ACTION:AUDIO"]), Err(("value", None)));
+    let twice = |name: &str, value: &str| {
+        let property = |line| Property::read(name.to_owned(), Vec::new(), value.to_owned(), line);
+        let component = Component::new(ALARM)
+            .with_property(property(1))
+            .with_property(property(2));
+        let error = Alarm::read(&component).unwrap_err();
+        (error.kind(), error.line())
+    };
+    for (name, value) in [
+        ("ACTION", "AUDIO"),
+        ("TRIGGER", "-PT5M"),
+        ("REPEAT", "1"),
+        ("DURATION", "PT5M"),
+    ] {
+        assert_eq!(twice(name, value), ("value", Some(2)), "{name}");
+    }
+}
+
+#[test]
+fn a_repeat_is_a_count_and_a_length_forward_given_together() {
+    let alarm = read(&[
+        "ACTION:AUDIO",
+        "TRIGGER:-PT5M",
+        "REPEAT:4",
+        "DURATION:PT15M",
+    ])
+    .unwrap();
+    assert_eq!(alarm.repeat(), Some((4, length("PT15M"))));
+    let line = |name: &str, value: &str| {
+        let component = Component::new(ALARM)
+            .with_property(Property::read(
+                "ACTION".to_owned(),
+                Vec::new(),
+                "A".to_owned(),
+                1,
+            ))
+            .with_property(Property::read(
+                "TRIGGER".to_owned(),
+                Vec::new(),
+                "PT0S".to_owned(),
+                2,
+            ))
+            .with_property(Property::read(
+                name.to_owned(),
+                Vec::new(),
+                value.to_owned(),
+                3,
+            ));
+        let error = Alarm::read(&component).unwrap_err();
+        (error.kind(), error.line())
+    };
+    for (name, value) in [
+        ("REPEAT", "2"),
+        ("DURATION", "PT5M"),
+        ("REPEAT", "-1"),
+        ("REPEAT", "4294967296"),
+        ("DURATION", "-PT5M"),
+        ("DURATION", "5M"),
+    ] {
+        assert_eq!(line(name, value), ("value", Some(3)), "{name}:{value}");
+    }
+    let backward = Alarm::new(Action::Audio, Trigger::At(Timestamp::UNIX_EPOCH))
+        .with_repeat(2, length("-PT5M"));
+    assert_eq!(backward.repeat(), Some((2, length("PT5M"))));
+}
+
+#[test]
+fn an_alarm_keeps_what_it_is_not_typed_by() {
+    let alarm = read(&[
+        "ACTION:EMAIL",
+        "TRIGGER:-PT5M",
+        "SUMMARY:a\\, b",
+        "SUMMARY:c",
+        "DESCRIPTION:d\\ne",
+        "DESCRIPTION:f",
+        "ATTENDEE:mailto:a@example.com",
+    ])
+    .unwrap();
+    assert_eq!(alarm.action(), &Action::Email);
+    assert_eq!(alarm.summary(), Some("a, b"));
+    assert_eq!(alarm.description(), Some("d\ne"));
+    let kept: Vec<&str> = alarm.extra().iter().map(Property::name).collect();
+    assert_eq!(kept, ["SUMMARY", "DESCRIPTION", "ATTENDEE"]);
+    assert_eq!(alarm.components(), []);
+    assert_eq!(alarm.line(), None);
+    let held = Alarm::read(
+        &Component::new(ALARM)
+            .with_property(Property::raw("ACTION", "AUDIO"))
+            .with_property(Property::raw("TRIGGER", "PT0S"))
+            .with_component(Component::new("X-NOTE")),
+    )
+    .unwrap();
+    assert_eq!(held.components()[0].name(), "X-NOTE");
+}
+
+#[test]
+fn an_alarm_is_written_in_one_order_its_typed_parts_first() {
+    let alarm = Alarm::new(
+        Action::Email,
+        Trigger::Relative {
+            offset: length("-P2D"),
+            related: Related::End,
+        },
+    )
+    .with_property(Property::raw("ATTENDEE", "mailto:a@example.com"))
+    .with_description("d")
+    .with_summary("s; t")
+    .with_repeat(1, length("PT1H"))
+    .with_component(Component::new("X-NOTE"));
+    let component = alarm.to_component().unwrap();
+    let written: Vec<String> = component
+        .properties()
+        .iter()
+        .map(|property| {
+            let params: Vec<String> = property
+                .params()
+                .iter()
+                .map(|param| format!(";{}={}", param.name(), param.value()))
+                .collect();
+            format!(
+                "{}{}:{}",
+                property.name(),
+                params.concat(),
+                property.value()
+            )
+        })
+        .collect();
+    assert_eq!(
+        written,
+        [
+            "ACTION:EMAIL",
+            "TRIGGER;RELATED=END:-P2D",
+            "REPEAT:1",
+            "DURATION:PT1H",
+            "SUMMARY:s\\; t",
+            "DESCRIPTION:d",
+            "ATTENDEE:mailto:a@example.com",
+        ]
+    );
+    assert_eq!(component.components()[0].name(), "X-NOTE");
+    let start = Alarm::new(
+        Action::Audio,
+        Trigger::Relative {
+            offset: length("-PT5M"),
+            related: Related::Start,
+        },
+    );
+    let trigger = start.to_component().unwrap();
+    assert_eq!(trigger.find("TRIGGER").unwrap().params(), []);
+    let moment = Alarm::new(Action::Audio, Trigger::At(at("1998-01-01T05:00:00Z")));
+    let written = moment.to_component().unwrap();
+    let trigger = written.find("TRIGGER").unwrap();
+    assert_eq!(trigger.value(), "19980101T050000Z");
+    assert_eq!(trigger.find_param("VALUE").unwrap().value(), "DATE-TIME");
+    let error = Alarm::new(Action::Audio, Trigger::At(Timestamp::MIN))
+        .to_component()
+        .unwrap_err();
+    assert_eq!(error.kind(), "year");
+}
+
+#[test]
+fn nothing_an_alarm_says_is_shown() {
+    let alarm = Alarm::new(
+        Action::Other("SECRET".to_owned()),
+        Trigger::At(Timestamp::UNIX_EPOCH),
+    )
+    .with_summary("hunter2")
+    .with_description("hunter2")
+    .with_property(Property::raw("X", "hunter2"));
+    let shown = format!("{alarm:?}");
+    assert!(
+        !shown.contains("hunter2") && !shown.contains("SECRET"),
+        "{shown}"
+    );
+    assert_eq!(
+        shown,
+        "Alarm { action: Other(..), trigger: At(1970-01-01T00:00:00Z), repeat: None, summary: true, description: true, extra: 1, components: 0, line: None }"
+    );
+}
+
+#[test]
+fn an_alarm_fires_before_the_start_or_after_the_end_and_repeats() {
+    let calendar = alarmed(
+        "DTSTART:20261224T090000Z\r\nDTEND:20261224T100000Z",
+        &[
+            "ACTION:AUDIO",
+            "TRIGGER;RELATED=END:PT5M",
+            "REPEAT:2",
+            "DURATION:PT10M",
+        ],
+    );
+    let (fired, cut_short) = fired_at(&calendar, "2026-12-24T00:00:00Z", "2026-12-25T00:00:00Z");
+    assert_eq!(
+        fired,
+        [
+            "2026-12-24T10:05:00Z",
+            "2026-12-24T10:15:00Z",
+            "2026-12-24T10:25:00Z"
+        ]
+    );
+    assert!(!cut_short);
+    let alarms = calendar
+        .alarms(
+            &Window::new(at("2026-12-24T10:10:00Z"), at("2026-12-24T10:25:00Z")),
+            |_| None,
+        )
+        .unwrap();
+    let firing = &alarms.fired()[0];
+    assert_eq!(alarms.fired().len(), 1);
+    assert_eq!(firing.at(), at("2026-12-24T10:15:00Z"));
+    assert_eq!(firing.repeat(), 1);
+    assert_eq!(firing.index(), 0);
+    assert_eq!(firing.alarm().action(), &Action::Audio);
+    assert_eq!(firing.event().uid(), Some("a"));
+    assert_eq!(
+        firing.occurrence().unwrap().starts(),
+        at("2026-12-24T09:00:00Z")
+    );
+}
+
+#[test]
+fn a_day_before_is_a_day_on_the_event_s_clock() {
+    let calendar = alarmed(
+        "DTSTART;TZID=Europe/Amsterdam:20260329T090000",
+        &["ACTION:DISPLAY", "TRIGGER:-P1D", "REPEAT:1", "DURATION:P1D"],
+    );
+    let (fired, _) = fired_at(&calendar, "2026-03-27T00:00:00Z", "2026-03-31T00:00:00Z");
+    assert_eq!(fired, ["2026-03-28T08:00:00Z", "2026-03-29T07:00:00Z"]);
+    let hours = alarmed(
+        "DTSTART;TZID=Europe/Amsterdam:20260329T090000",
+        &["ACTION:DISPLAY", "TRIGGER:-PT24H"],
+    );
+    let (fired, _) = fired_at(&hours, "2026-03-27T00:00:00Z", "2026-03-31T00:00:00Z");
+    assert_eq!(fired, ["2026-03-28T07:00:00Z"]);
+}
+
+#[test]
+fn repeats_before_the_window_are_counted_past() {
+    let seconds = alarmed(
+        "DTSTART:20261224T090000Z",
+        &[
+            "ACTION:AUDIO",
+            "TRIGGER:-P100D",
+            "REPEAT:4294967295",
+            "DURATION:PT1S",
+        ],
+    );
+    let alarms = seconds
+        .alarms(
+            &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-24T00:00:02Z")),
+            |_| None,
+        )
+        .unwrap();
+    let repeats: Vec<u32> = alarms.fired().iter().map(Firing::repeat).collect();
+    assert_eq!(repeats, [8_607_600, 8_607_601]);
+    let weeks = alarmed(
+        "DTSTART:20261224T090000Z",
+        &[
+            "ACTION:AUDIO",
+            "TRIGGER:-P20000W",
+            "REPEAT:4294967295",
+            "DURATION:P1W",
+        ],
+    );
+    let (fired, _) = fired_at(&weeks, "2026-12-01T00:00:00Z", "2026-12-15T00:00:00Z");
+    assert_eq!(fired, ["2026-12-03T09:00:00Z", "2026-12-10T09:00:00Z"]);
+    // Two centuries of seconds are more repeats than a count holds.
+    let long_ago = alarmed(
+        "DTSTART:20261224T090000Z",
+        &[
+            "ACTION:AUDIO",
+            "TRIGGER;VALUE=DATE-TIME:18000101T000000Z",
+            "REPEAT:4294967295",
+            "DURATION:PT1S",
+        ],
+    );
+    let (fired, _) = fired_at(&long_ago, "2026-12-01T00:00:00Z", "2026-12-15T00:00:00Z");
+    assert_eq!(fired, Vec::<String>::new());
+}
+
+#[test]
+fn repeats_at_once_fire_at_once_and_none_before_the_window() {
+    let calendar = alarmed(
+        "DTSTART:20261224T090000Z",
+        &["ACTION:AUDIO", "TRIGGER:-PT5M", "REPEAT:2", "DURATION:PT0S"],
+    );
+    let (fired, _) = fired_at(&calendar, "2026-12-24T00:00:00Z", "2026-12-25T00:00:00Z");
+    assert_eq!(fired, ["2026-12-24T08:55:00Z"; 3]);
+    let (fired, _) = fired_at(&calendar, "2026-12-24T08:56:00Z", "2026-12-25T00:00:00Z");
+    assert_eq!(fired, Vec::<String>::new());
+}
+
+#[test]
+fn a_moment_fires_once_for_every_time_and_a_cancelled_event_never() {
+    let calendar = calendar(&[
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:20261224T090000Z",
+        "RRULE:FREQ=DAILY;COUNT=3",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER;VALUE=DATE-TIME:20261224T080000Z",
+        "END:VALARM",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:b",
+        "STATUS:CANCELLED",
+        "DTSTART:20261224T090000Z",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER:-PT5M",
+        "END:VALARM",
+        "BEGIN:VALARM",
+        "ACTION:AUDIO",
+        "TRIGGER;VALUE=DATE-TIME:20261224T080000Z",
+        "END:VALARM",
+        "END:VEVENT",
+    ]);
+    let alarms = calendar
+        .alarms(
+            &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-28T00:00:00Z")),
+            |_| None,
+        )
+        .unwrap();
+    assert_eq!(alarms.fired().len(), 1);
+    assert_eq!(alarms.fired()[0].at(), at("2026-12-24T08:00:00Z"));
+    assert!(alarms.fired()[0].occurrence().is_none());
+}
+
+#[test]
+fn an_alarm_beyond_the_instants_there_are_does_not_fire() {
+    let calendar = alarmed(
+        "DTSTART:20261224T090000Z",
+        &["ACTION:AUDIO", "TRIGGER:-P4294967295D"],
+    );
+    let (fired, cut_short) = fired_at(&calendar, "2026-12-24T00:00:00Z", "2026-12-25T00:00:00Z");
+    assert_eq!(fired, Vec::<String>::new());
+    assert!(!cut_short);
+    let zone = Zone::Database(TimeZone::UTC);
+    assert_eq!(
+        shifted(&zone, Timestamp::MAX, length("PT1S"), 1),
+        None,
+        "past the last instant"
+    );
+    assert_eq!(
+        shifted(&zone, Timestamp::UNIX_EPOCH, length("P1D"), 1),
+        Some(at("1970-01-02T00:00:00Z"))
+    );
+    assert_eq!(shifted(&zone, Timestamp::MIN, length("-P1D"), 1), None);
+    assert_eq!(seconds_of(length("-P1DT1S")), -86_401);
+}
+
+#[test]
+fn past_the_most_firings_the_first_are_answered_and_it_says_so() {
+    let calendar = alarmed(
+        "DTSTART:20261224T090000Z",
+        &[
+            "ACTION:AUDIO",
+            "TRIGGER:-PT5M",
+            "REPEAT:4294967295",
+            "DURATION:PT0S",
+        ],
+    );
+    let alarms = calendar
+        .alarms(
+            &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
+            |_| None,
+        )
+        .unwrap();
+    assert_eq!(alarms.fired().len(), MOST_FIRINGS);
+    assert!(alarms.cut_short());
+    assert_eq!(alarms.fired().last().unwrap().repeat(), 9_999);
+    let exactly = alarmed(
+        "DTSTART:20261224T090000Z",
+        &[
+            "ACTION:AUDIO",
+            "TRIGGER:-PT5M",
+            "REPEAT:9999",
+            "DURATION:PT0S",
+        ],
+    );
+    let alarms = exactly
+        .alarms(
+            &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
+            |_| None,
+        )
+        .unwrap();
+    assert_eq!(alarms.fired().len(), MOST_FIRINGS);
+    assert!(!alarms.cut_short());
+    assert_eq!(Alarms::default().fired(), []);
+}
+
+#[test]
+fn an_expansion_cut_short_cuts_the_alarms_short() {
+    let calendar = alarmed(
+        "DTSTART:20260101T000000Z\r\nRRULE:FREQ=MINUTELY",
+        &["ACTION:AUDIO", "TRIGGER:PT0S"],
+    );
+    let (fired, cut_short) = fired_at(&calendar, "2026-01-01T00:00:00Z", "2027-01-01T00:00:00Z");
+    // As many as the expansion answers, none past the most of their own.
+    assert!(cut_short);
+    assert_eq!(fired.len(), MOST_FIRINGS);
+}
+
+#[test]
+fn a_calendar_whose_events_cannot_be_read_has_no_alarms() {
+    let calendar = alarmed("DTSTART:20261224T090000Z", &["ACTION:AUDIO"]);
+    let error = calendar
+        .alarms(
+            &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
+            |_| None,
+        )
+        .unwrap_err();
+    assert_eq!(error.kind(), "value");
+}

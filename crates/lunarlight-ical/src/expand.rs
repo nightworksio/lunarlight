@@ -67,6 +67,23 @@ impl Window {
     pub(crate) fn holds(&self, start: Timestamp, end: Timestamp) -> bool {
         start < self.until && (end > self.from || end == start && start >= self.from)
     }
+
+    /// The same window starting `back` seconds earlier and ending `ahead`
+    /// seconds later, each no further than the instants there are.
+    pub(crate) fn widened(&self, back: i64, ahead: i64) -> Self {
+        let moved = |at: Timestamp, by: i64| {
+            let seconds = at
+                .as_second()
+                .saturating_add(by)
+                .clamp(Timestamp::MIN.as_second(), Timestamp::MAX.as_second());
+            Timestamp::from_second(seconds).unwrap_or(at)
+        };
+        Self {
+            from: moved(self.from, back.saturating_neg()),
+            until: moved(self.until, ahead),
+            floating: self.floating.clone(),
+        }
+    }
 }
 
 /// A time an event happens: when it starts and ends, in the form of the
@@ -79,6 +96,7 @@ pub struct Occurrence {
     starts: Timestamp,
     ends: Timestamp,
     recurrence_id: Option<When>,
+    zone: Zone,
 }
 
 impl Occurrence {
@@ -119,6 +137,17 @@ impl Occurrence {
     #[must_use]
     pub const fn recurrence_id(&self) -> Option<&When> {
         self.recurrence_id.as_ref()
+    }
+
+    /// The event it is of, shared.
+    pub(crate) const fn shared(&self) -> &Arc<Event> {
+        &self.event
+    }
+
+    /// The zone its times are read in, whose clock a length of days is
+    /// counted on.
+    pub(crate) const fn zone(&self) -> &Zone {
+        &self.zone
     }
 }
 
@@ -417,6 +446,7 @@ impl Expanding<'_> {
             starts,
             ends,
             recurrence_id,
+            zone: frame.zone.clone(),
         })
     }
 

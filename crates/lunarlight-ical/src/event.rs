@@ -5,6 +5,7 @@ use std::fmt;
 
 use jiff::Timestamp;
 
+use crate::alarm::{ALARM, Alarm};
 use crate::error::{Error, Kind};
 use crate::rule::Rule;
 use crate::tree::{Component, Param, Property};
@@ -95,7 +96,11 @@ pub enum Range {
 }
 
 /// The one of `all` whose word `value` is, in any case.
-fn worded<T: Copy>(all: &[T], word: impl Fn(T) -> &'static str, value: &str) -> Option<T> {
+pub(crate) fn worded<T: Copy>(
+    all: &[T],
+    word: impl Fn(T) -> &'static str,
+    value: &str,
+) -> Option<T> {
     all.iter()
         .copied()
         .find(|each| word(*each).eq_ignore_ascii_case(value))
@@ -105,12 +110,13 @@ fn worded<T: Copy>(all: &[T], word: impl Fn(T) -> &'static str, value: &str) -> 
 /// holds.
 ///
 /// The properties an event is typed by are read into its parts, and every
-/// other one is kept in [`extra`](Self::extra) as it is written, in order,
-/// with every component it holds, such as an alarm, in
-/// [`components`](Self::components). A typed property that cannot be read,
-/// a `STATUS` of a word RFC 5545 does not name or a second `SUMMARY`, is
-/// kept there too, as written, rather than lost; only the times an event is
-/// placed by are refused where they cannot be read.
+/// other one is kept in [`extra`](Self::extra) as it is written, in order.
+/// Its alarms are read into [`alarms`](Self::alarms), and every other
+/// component it holds is kept in [`components`](Self::components). A typed
+/// property that cannot be read, a `STATUS` of a word RFC 5545 does not
+/// name or a second `SUMMARY`, is kept as written rather than lost; only
+/// the times an event is placed by, and when its alarms fire, are refused
+/// where they cannot be read.
 #[derive(Clone, PartialEq, Eq, Default)]
 pub struct Event {
     uid: Option<String>,
@@ -130,6 +136,7 @@ pub struct Event {
     exdates: Vec<When>,
     recurrence_id: Option<(When, Range)>,
     extra: Vec<Property>,
+    alarms: Vec<Alarm>,
     components: Vec<Component>,
     line: Option<usize>,
 }
@@ -264,7 +271,15 @@ impl Event {
         self
     }
 
-    /// The same event holding `component`, such as an alarm.
+    /// The same event with `alarm` after the alarms it has.
+    #[must_use]
+    pub fn with_alarm(mut self, alarm: Alarm) -> Self {
+        self.alarms.push(alarm);
+        self
+    }
+
+    /// The same event holding `component` after the components it holds:
+    /// one it is not typed by, as its alarms are.
     #[must_use]
     pub fn with_component(mut self, component: Component) -> Self {
         self.components.push(component);
@@ -277,11 +292,11 @@ impl Event {
     ///
     /// [`Kind::Value`] where a `DTSTART`, a `DTEND` or a `DURATION` cannot
     /// be read or is given twice, and [`Kind::EndAndDuration`] where it has
-    /// both of the last two, each on the line of the property.
+    /// both of the last two, each on the line of the property; after those,
+    /// as [`Alarm::read`] for the first alarm that cannot be read.
     pub fn read(component: &Component) -> Result<Self, Error> {
         let mut event = Self {
             line: component.line(),
-            components: component.components().to_vec(),
             ..Self::default()
         };
         for property in component.properties() {
@@ -297,6 +312,13 @@ impl Event {
                 .filter_map(Property::line)
                 .max();
             return Err(Error::at(Kind::EndAndDuration, line));
+        }
+        for held in component.components() {
+            if held.name() == ALARM {
+                event.alarms.push(Alarm::read(held)?);
+            } else {
+                event.components.push(held.clone());
+            }
         }
         Ok(event)
     }
@@ -426,12 +448,13 @@ impl Event {
     }
 
     /// The component that writes it: its identity, its times and what it
-    /// says first, in that order, then every other property and every
-    /// component it holds.
+    /// says first, in that order, then every other property, its alarms,
+    /// and every other component it holds.
     ///
     /// # Errors
     ///
-    /// [`Kind::Year`] where a time is outside the years 0 to 9999.
+    /// [`Kind::Year`] where a time, its alarms' among them, is outside the
+    /// years 0 to 9999.
     pub fn to_component(&self) -> Result<Component, Error> {
         let refused = || Error::whole(Kind::Year);
         let mut component = Component::new(EVENT);
@@ -493,6 +516,9 @@ impl Event {
             .map(|transparency| Property::raw("TRANSP", transparency.word())));
         for property in &self.extra {
             add(Some(property.clone()));
+        }
+        for alarm in &self.alarms {
+            component.push_component(alarm.to_component()?);
         }
         for held in &self.components {
             component.push_component(held.clone());
@@ -607,7 +633,13 @@ impl Event {
         &self.extra
     }
 
-    /// The components it holds, such as its alarms, in order.
+    /// Its alarms, `VALARM`, in order.
+    #[must_use]
+    pub fn alarms(&self) -> &[Alarm] {
+        &self.alarms
+    }
+
+    /// The components it holds but its alarms, in order.
     #[must_use]
     pub fn components(&self) -> &[Component] {
         &self.components
@@ -632,7 +664,7 @@ fn period_property(period: &Period) -> Option<Property> {
 
 /// Fills `slot` with what `read` answers, where it is empty and `read`
 /// answers, and says whether it did.
-fn fill<T>(slot: &mut Option<T>, read: impl FnOnce() -> Option<T>) -> bool {
+pub(crate) fn fill<T>(slot: &mut Option<T>, read: impl FnOnce() -> Option<T>) -> bool {
     if slot.is_some() {
         return false;
     }
@@ -652,6 +684,7 @@ impl fmt::Debug for Event {
             .field("exdates", &self.exdates.len())
             .field("recurrence_id", &self.recurrence_id.is_some())
             .field("extra", &self.extra.len())
+            .field("alarms", &self.alarms.len())
             .field("components", &self.components.len())
             .field("line", &self.line)
             .finish_non_exhaustive()

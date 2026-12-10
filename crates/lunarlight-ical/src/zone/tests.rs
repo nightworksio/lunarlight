@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
@@ -15,7 +17,7 @@ fn summer() -> Zone {
     let first = at("2025-01-01T00:00:00Z").as_second();
     let spring = at("2026-03-29T01:00:00Z").as_second();
     let autumn = at("2026-10-25T01:00:00Z").as_second();
-    Zone::Defined(vec![
+    Zone::Defined(Arc::from(vec![
         Transition {
             at: first,
             from: 3600,
@@ -31,7 +33,7 @@ fn summer() -> Zone {
             from: 7200,
             to: 3600,
         },
-    ])
+    ]))
 }
 
 #[test]

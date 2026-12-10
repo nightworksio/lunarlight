@@ -10,6 +10,7 @@
 //! hour wrong for half of every year.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use jiff::Timestamp;
 use jiff::civil::DateTime;
@@ -31,13 +32,17 @@ const TWO_DAYS: u64 = 172_800;
 pub(crate) const TIME_ZONE: &str = "VTIMEZONE";
 
 /// A zone a time is read in.
-#[derive(Debug, Clone)]
+///
+/// Each occurrence holds the zone its times are read in, so that an alarm
+/// set a day before it is a day on that zone's clock; a defined zone's
+/// changes are shared rather than copied for each.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Zone {
     /// One of the caller's database, or UTC.
     Database(TimeZone),
     /// One a `VTIMEZONE` defines: each instant its offset changes at, with
     /// the offsets before and after.
-    Defined(Vec<Transition>),
+    Defined(Arc<[Transition]>),
 }
 
 /// An instant a defined zone's offset changes at, in seconds from 1970,
@@ -186,7 +191,7 @@ impl<'a> Zones<'a> {
                 Some(component) => {
                     let (transitions, cut_short) = defined(component, self.days)?;
                     self.cut_short |= cut_short;
-                    Zone::Defined(transitions)
+                    Zone::Defined(transitions.into())
                 }
                 None => match (self.lookup)(name) {
                     Some(zone) => Zone::Database(zone),

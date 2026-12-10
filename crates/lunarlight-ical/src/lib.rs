@@ -17,15 +17,22 @@
 //!   unfolded, the components, the properties, the parameters of one
 //!   property, and how deep components nest.
 //! - [`Calendar::events`] reads each `VEVENT` into an [`Event`], its times
-//!   as [`When`]s and its length as a [`Duration`].
-//! - [`Calendar::new`], [`Component`], [`Property`] and [`Event`] build a
-//!   calendar, and [`Calendar::write`] writes it: each line folded by
-//!   [`fold`], each text escaped by [`escaped`], ended with `\r\n`.
+//!   as [`When`]s, its length as a [`Duration`] and its alarms as
+//!   [`Alarm`]s; [`Calendar::free_busy`] reads each `VFREEBUSY` into a
+//!   [`FreeBusy`].
+//! - [`Calendar::new`], [`Component`], [`Property`], [`Event`] and
+//!   [`FreeBusy`] build a calendar, and [`Calendar::write`] writes it: each
+//!   line folded by [`fold`], each text escaped by [`escaped`], ended with
+//!   `\r\n`.
 //! - [`Calendar::occurrences`] expands each event's recurrence within a
 //!   [`Window`] into [`Occurrence`]s, its [`Rule`]s, [`Rdate`]s, `EXDATE`s
 //!   and overrides applied, within a bound of work an [`Expansion`] says it
 //!   met; [`Calendar::with_time_zones`] and [`time_zone`] write a
 //!   `VTIMEZONE` from the zone database.
+//! - [`Calendar::alarms`] lists the instants its events' alarms fire at
+//!   within a [`Window`], as [`Firing`]s, and [`Calendar::busy`] the
+//!   stretches its events take, as [`BusyPeriod`]s, each within a bound of
+//!   work it says it met.
 //!
 //! # Reading
 //!
@@ -79,6 +86,40 @@
 //! [`MOST_OCCURRENCES`]. A bound met cuts the answer short rather than
 //! failing it, and [`Expansion::cut_short`] says so.
 //!
+//! # Alarms
+//!
+//! An alarm is read strictly where it says when it fires, as a reminder at
+//! a guessed time is one too early or too late: it has an `ACTION` and a
+//! `TRIGGER`, once each, a `REPEAT` and a `DURATION` together or neither,
+//! and one that cannot be read refuses its event, on its line. A trigger is
+//! a length before or after its event's start or end, or a moment in UTC.
+//!
+//! A length's days are days on the clock the event's times are read by, as
+//! an event's own length is, so an alarm a day before a meeting at nine is
+//! at nine the day before across a change of the clocks; its hours are
+//! exact. An alarm set from a time fires for each time the event happens,
+//! the override's own for a time an override replaces, and one set at a
+//! moment fires once; each fires again as its `REPEAT` says. A cancelled
+//! event's alarms do not fire, as it does not happen. An alarm may fire in
+//! a window for a time outside it, so the events are expanded in the window
+//! widened by the furthest any alarm reaches, and each firing is then kept
+//! where it is in the window. The repeats before the window are counted
+//! past rather than walked, and at most [`MOST_FIRINGS`] are answered,
+//! those that fire first, [`Alarms::cut_short`] saying where a bound cut
+//! the answer short.
+//!
+//! # Free and busy
+//!
+//! A `VFREEBUSY`'s times are moments in UTC, as RFC 5545 asks, and one
+//! that is not is refused; a `FBTYPE` it does not know is `BUSY`, as RFC
+//! 5545 asks a reader to take it. Its stretches are held sorted, those of
+//! one type that overlap or touch merged into one, and written one
+//! `FREEBUSY` for each type. [`Calendar::busy`] takes each time an event
+//! happens within a window, but of an event that is `TRANSPARENT` or
+//! `CANCELLED`: `BUSY-TENTATIVE` where it is `TENTATIVE` and `BUSY`
+//! otherwise, cut to the window, those of one type that overlap or touch
+//! merged, so that a day of meetings back to back is one stretch.
+//!
 //! # Zones
 //!
 //! A `TZID` names the calendar's own `VTIMEZONE` where it defines the
@@ -109,9 +150,10 @@
 //!
 //! A calendar holds whatever its author wrote: a meeting's link with its
 //! password, a phone number, a private note. The `Debug` of a
-//! [`Calendar`], a [`Component`], a [`Property`] and an [`Event`] says what
-//! they are named and how many things they hold, never what a value says,
-//! and an [`Error`] holds a kind and a line.
+//! [`Calendar`], a [`Component`], a [`Property`], an [`Event`], an
+//! [`Alarm`] and a [`FreeBusy`] says what they are named and how many
+//! things they hold, never what a value says, and an [`Error`] holds a kind
+//! and a line.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`. Vectors under
@@ -146,11 +188,14 @@
 // `usize::MAX`: each sum saturates or is checked, and says why.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod alarm;
+mod busy;
 mod calendar;
 mod days;
 mod error;
 mod event;
 mod expand;
+mod freebusy;
 mod limits;
 mod line;
 #[cfg(feature = "problem")]
@@ -167,10 +212,13 @@ mod walk;
 mod write;
 mod zone;
 
+pub use alarm::{Action, Alarm, Alarms, Firing, MOST_FIRINGS, Related, Trigger};
+pub use busy::{Busy, BusyPeriod, BusyType};
 pub use calendar::Calendar;
 pub use error::{Error, Kind};
 pub use event::{Event, Range, Rdate, Status, Transparency};
 pub use expand::{Expansion, MOST_OCCURRENCES, Occurrence, Window};
+pub use freebusy::FreeBusy;
 pub use limits::Limits;
 pub use line::{MOST_LINE_OCTETS, fold};
 pub use rule::{ByDay, Frequency, Rule};
