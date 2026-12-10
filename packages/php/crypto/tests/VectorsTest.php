@@ -44,6 +44,8 @@ use stdClass;
  *
  * The cases of `x509/read/`, `x509/chain/` and `x5c/` are passed over: PHP reaches certificates
  * through the extension alone, and this package, which the extension replaces, does not read them.
+ * So are `der-write/` and `pem/`, the writers and the armour the crate makes public, and the
+ * tokens of `jws/` whose header marks a member as critical, which the crate refuses as `critical`.
  *
  * Where a private key is read, its public half is worked out by OpenSSL, as the Rust runner has
  * the implementation of the ports work it out, and is written as this package writes a public key.
@@ -51,6 +53,9 @@ use stdClass;
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'crypto';
+
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = ['jws/critical-'];
 
     /** The vector that is answered, whose place says what is asked of its input. */
     private string $case = '';
@@ -60,7 +65,7 @@ final class VectorsTest extends VectorsTestCase
     public static function vectors(): array
     {
         return array_filter(
-            Vector::paths(self::COMPONENT),
+            parent::vectors(),
             self::ours(...),
             ARRAY_FILTER_USE_KEY,
         );
