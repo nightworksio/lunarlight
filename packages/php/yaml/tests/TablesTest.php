@@ -19,6 +19,11 @@ final class TablesTest extends TestCase
             Tables::of('yaml')['LIMITS'] ?? null,
             ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth()],
         );
+        self::assertSame(
+            Tables::of('yaml')['LIMITS'] ?? null,
+            ['bytes' => Limits::BYTES, 'depth' => Limits::DEPTH],
+            'the default limits are named',
+        );
         self::assertSame(Tables::of('yaml')['VALUES'] ?? null, new Options()->values);
     }
 }

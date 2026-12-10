@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Yaml;
 
 use InvalidArgumentException;
-use Lunarlight\Bytes\Bounds;
+use Lunarlight\Bytes\Limits as BytesLimits;
 
 /**
  * The most a reader takes on: how many bytes, and how deep; the Rust crate's and the TypeScript
@@ -22,7 +22,7 @@ use Lunarlight\Bytes\Bounds;
  * is some tens of kilobytes, and nothing written by a person nests 64 deep. `new Limits()` gives
  * those, and each method that sets a bound answers new limits.
  */
-final readonly class Limits
+final readonly class Limits extends BytesLimits
 {
     /** A mebibyte, the most bytes a text has by default. */
     public const int BYTES = 1024 * 1024;
@@ -30,41 +30,13 @@ final readonly class Limits
     /** The deepest a text nests by default. */
     public const int DEPTH = 64;
 
-    /** @throws InvalidArgumentException where either is negative */
-    public function __construct(private int $bytes = self::BYTES, private int $depth = self::DEPTH)
-    {
-        Bounds::counts($bytes, $depth);
-    }
-
     /**
-     * The same limits, reading at most `bytes` bytes.
+     * At most `bytes` bytes, at most `depth` deep.
      *
-     * @throws InvalidArgumentException where it is negative
+     * @throws InvalidArgumentException where either is negative
      */
-    public function bytes(int $bytes): self
+    public function __construct(int $bytes = self::BYTES, int $depth = self::DEPTH)
     {
-        return new self($bytes, $this->depth);
-    }
-
-    /**
-     * The same limits, reading sequences and mappings at most `depth` within each other.
-     *
-     * @throws InvalidArgumentException where it is negative
-     */
-    public function depth(int $depth): self
-    {
-        return new self($this->bytes, $depth);
-    }
-
-    /** The most bytes read. */
-    public function mostBytes(): int
-    {
-        return $this->bytes;
-    }
-
-    /** The deepest read. */
-    public function mostDepth(): int
-    {
-        return $this->depth;
+        parent::__construct($bytes, $depth);
     }
 }
