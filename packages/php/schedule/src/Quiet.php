@@ -7,8 +7,6 @@ namespace Lunarlight\Schedule;
 use DateTimeImmutable;
 use DateTimeZone;
 use Lunarlight\Clock\Clock;
-use Lunarlight\Schedule\Internal\Wall;
-use Lunarlight\Schedule\Internal\Zone;
 use SensitiveParameter;
 use Stringable;
 
@@ -75,16 +73,16 @@ final readonly class Quiet implements Stringable
     public function stretch(DateTimeImmutable $after): ?Stretch
     {
         $seconds = $after->getTimestamp();
-        $today = Wall::of($this->zone, $after)->at(0);
+        $today = Wall::of($this->zone, $after)?->at(0);
         // The window is as long on the wall clock every day: from its start to its end, past
         // midnight where the end is before the start.
         $length = ($this->to + self::DAY - $this->from) % self::DAY;
         for ($days = -1; $days <= self::DAYS_AHEAD; ++$days) {
-            $day = $today->plusDays($days);
+            $day = $today?->plusDays($days);
             $begins = $day === null ? null : $day->at($this->from);
             $ends = $begins === null ? null : Wall::fromSeconds($begins->seconds() + $length * 60);
-            $start = $begins === null ? null : Zone::instant($this->zone, $begins);
-            $finish = $ends === null ? null : Zone::instant($this->zone, $ends);
+            $start = $begins === null ? null : Zone::instant($this->zone, $begins, Gap::Jump);
+            $finish = $ends === null ? null : Zone::instant($this->zone, $ends, Gap::Jump);
             if ($start !== null && $finish !== null && $finish > $seconds && $start < $finish) {
                 return new Stretch(new DateTimeImmutable("@{$start}"), new DateTimeImmutable("@{$finish}"));
             }

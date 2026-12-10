@@ -43,3 +43,11 @@ narrowed. Names, `L`, `W`, `#`, `?`, other shortcuts, a sixth field and an
 expression that names only days its months never have are each refused with
 their own kind. The zone is a `DateTimeZone`, read from the database PHP
 carries. The package answers `vectors/schedule/`.
+
+The arithmetic beneath is public for a caller that places its own times:
+`Zone::instant` turns a `Wall`, a date and a time of day to the second, into
+the instant it stands for in a zone, a skipped time read as a `Gap` says:
+`Gap::Jump`, as above, or `Gap::Shift`, RFC 5545's reading with the offset
+from before the gap, so half past two on the night the clocks go from two to
+three is half past three. `Calendar` counts days from 1970 both ways and
+names a day's weekday and a month's length.

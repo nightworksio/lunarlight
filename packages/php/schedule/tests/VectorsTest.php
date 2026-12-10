@@ -9,9 +9,12 @@ use DateTimeZone;
 use LogicException;
 use Lunarlight\Schedule\Cron;
 use Lunarlight\Schedule\Field;
+use Lunarlight\Schedule\Gap;
 use Lunarlight\Schedule\Quiet;
 use Lunarlight\Schedule\Schedule;
 use Lunarlight\Schedule\ScheduleError;
+use Lunarlight\Schedule\Wall;
+use Lunarlight\Schedule\Zone;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
@@ -23,15 +26,16 @@ use RuntimeException;
 /**
  * Each vector of `vectors/schedule/`, answered as the Rust crate's `tests/vectors.rs` describes
  * them, each zone read from the time zone database PHP carries. A case's kind is the directory
- * its path begins with, `cron/`, `fires/` or `quiet/`, and a case of any other is refused rather
- * than answered as one it resembles. A refusal about a field names it beside its kind.
+ * its path begins with, `cron/`, `fires/`, `quiet/` or `instant/`, and a case of any other is
+ * refused rather than answered as one it resembles. A refusal about a field names it beside its
+ * kind.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'schedule';
 
     /** The kinds of case, each by the directory its path begins with. */
-    private const array KINDS = ['cron', 'fires', 'quiet'];
+    private const array KINDS = ['cron', 'fires', 'quiet', 'instant'];
 
     /** The kind of the case that is answered. */
     private string $kind = '';
@@ -71,6 +75,7 @@ final class VectorsTest extends VectorsTestCase
                 'cron' => self::read($input->text('text')),
                 'fires' => self::fired($input),
                 'quiet' => self::windowed($input),
+                'instant' => self::placed($input),
                 default => throw new LogicException("{$this->kind}/ is no kind of case this runner knows"),
             }];
         } catch (ScheduleError $error) {
@@ -127,6 +132,19 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return $answers;
+    }
+
+    /** The instant a wall clock stands for in a zone, or nothing past what `jiff` holds. */
+    private static function placed(Input $input): ?string
+    {
+        $zone = new DateTimeZone($input->text('zone'));
+        $pattern = '/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)$/D';
+        self::assertSame(1, preg_match($pattern, $input->text('wall'), $part));
+        [, $year, $month, $day, $hour, $minute, $second] = $part;
+        $wall = new Wall((int) $year, (int) $month, (int) $day, (int) $hour, (int) $minute, (int) $second);
+        $at = Zone::instant($zone, $wall, Gap::from($input->text('gap')));
+
+        return $at === null ? null : self::written(new DateTimeImmutable("@{$at}"));
     }
 
     private static function instant(string $written): DateTimeImmutable

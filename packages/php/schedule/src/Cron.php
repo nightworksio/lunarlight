@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Schedule;
 
-use Lunarlight\Schedule\Internal\Calendar;
-use Lunarlight\Schedule\Internal\Wall;
 use SensitiveParameter;
 
 /**

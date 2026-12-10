@@ -7,24 +7,32 @@ namespace Lunarlight\Schedule\Tests;
 use DateTimeImmutable;
 use DateTimeZone;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Schedule\Calendar;
 use Lunarlight\Schedule\Cron;
 use Lunarlight\Schedule\Field;
-use Lunarlight\Schedule\Internal\Calendar;
-use Lunarlight\Schedule\Internal\Wall;
-use Lunarlight\Schedule\Internal\Zone;
+use Lunarlight\Schedule\Gap;
 use Lunarlight\Schedule\Quiet;
 use Lunarlight\Schedule\Reason;
 use Lunarlight\Schedule\Schedule;
 use Lunarlight\Schedule\ScheduleError;
 use Lunarlight\Schedule\Stretch;
+use Lunarlight\Schedule\Wall;
+use Lunarlight\Schedule\Zone;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ValueError;
 
 final class ScheduleTest extends TestCase
 {
     private static function utc(string $written): DateTimeImmutable
     {
         return new DateTimeImmutable($written);
+    }
+
+    /** `written` in seconds from 1970. */
+    private static function at(string $written): int
+    {
+        return self::utc($written)->getTimestamp();
     }
 
     private static function zone(string $name): DateTimeZone
@@ -185,8 +193,53 @@ final class ScheduleTest extends TestCase
     {
         self::assertNull(new Wall(9999, 12, 31, 23, 59)->nextMinute());
         self::assertNull(new Wall(-9999, 1, 1)->plusDays(-1));
-        self::assertEquals(new Wall(2026, 3, 1, 4, 5), new Wall(2026, 2, 28, 4, 5)->plusDays(1));
-        self::assertNull(Zone::instant(self::zone('UTC'), new Wall(-9999, 1, 1)));
-        self::assertSame(-377_705_023_200, Zone::instant(self::zone('UTC'), new Wall(-9999, 1, 2, 2, 0)));
+        self::assertEquals(new Wall(2026, 3, 1, 4, 5, 6), new Wall(2026, 2, 28, 4, 5, 6)->plusDays(1));
+        self::assertEquals(new Wall(2026, 2, 28, 4, 6), new Wall(2026, 2, 28, 4, 5, 6)->nextMinute());
+        self::assertNull(Zone::instant(self::zone('UTC'), new Wall(-9999, 1, 2, 1, 59, 58), Gap::Jump));
+        self::assertSame(
+            -377_705_023_201,
+            Zone::instant(self::zone('UTC'), new Wall(-9999, 1, 2, 1, 59, 59), Gap::Shift),
+        );
+        self::assertNull(Wall::of(self::zone('UTC'), self::utc('@253402300800')));
+        $window = Quiet::parse('22:00-07:00', self::zone('UTC'));
+        self::assertNull($window->stretch(self::utc('@253402300800')));
+    }
+
+    public function testAWallClockIsATimeTheCalendarHas(): void
+    {
+        $summer = Wall::of(self::zone('Europe/Amsterdam'), self::utc('2026-06-01T12:34:56.9Z'));
+        self::assertEquals(new Wall(2026, 6, 1, 14, 34, 56), $summer);
+        $refused = [
+            [-10_000, 1, 1, 0, 0, 0], [10_000, 1, 1, 0, 0, 0], [2026, 0, 1, 0, 0, 0], [2026, 13, 1, 0, 0, 0],
+            [2026, 1, 0, 0, 0, 0], [2026, 2, 29, 0, 0, 0], [2026, 1, 1, -1, 0, 0], [2026, 1, 1, 24, 0, 0],
+            [2026, 1, 1, 0, -1, 0], [2026, 1, 1, 0, 60, 0], [2026, 1, 1, 0, 0, -1], [2026, 1, 1, 0, 0, 60],
+        ];
+        foreach ($refused as $parts) {
+            try {
+                new Wall(...$parts);
+                self::fail(implode(' ', $parts) . ' was taken');
+            } catch (ValueError $error) {
+                $written = vsprintf('%d-%d-%d %d:%d:%d', $parts);
+                self::assertSame("{$written} is no time on a wall clock", $error->getMessage());
+            }
+        }
+        self::assertSame(9999, new Wall(9999, 12, 31, 23, 59, 59)->year);
+        self::assertSame(-9999, new Wall(-9999, 1, 1)->year);
+        self::assertSame(29, new Wall(2028, 2, 29)->day);
+    }
+
+    /** RFC 5545 reads a skipped time with the offset from before the gap: half past two is half past three. */
+    public function testATimeTheClocksSkipShiftsByTheGapOrHappensAtTheJump(): void
+    {
+        $amsterdam = self::zone('Europe/Amsterdam');
+        $skipped = new Wall(2026, 3, 29, 2, 30, 15);
+        self::assertSame(self::at('2026-03-29T01:30:15Z'), Zone::instant($amsterdam, $skipped, Gap::Shift));
+        self::assertSame(self::at('2026-03-29T01:00:00Z'), Zone::instant($amsterdam, $skipped, Gap::Jump));
+        $repeated = new Wall(2026, 10, 25, 2, 30);
+        self::assertSame(self::at('2026-10-25T00:30:00Z'), Zone::instant($amsterdam, $repeated, Gap::Shift));
+        self::assertSame(self::at('2026-10-25T00:30:00Z'), Zone::instant($amsterdam, $repeated, Gap::Jump));
+        $offset = self::zone('+05:30');
+        $morning = new Wall(2026, 1, 16, 4);
+        self::assertSame(self::at('2026-01-15T22:30:00Z'), Zone::instant($offset, $morning, Gap::Shift));
     }
 }

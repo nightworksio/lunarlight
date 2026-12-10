@@ -8,8 +8,6 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Generator;
 use Lunarlight\Clock\Clock;
-use Lunarlight\Schedule\Internal\Wall;
-use Lunarlight\Schedule\Internal\Zone;
 
 /**
  * A {@see Cron} read in a zone: the instants it fires at.
@@ -30,7 +28,7 @@ final readonly class Schedule
         // Each way of reaching no instant, the last minute that is read among them, ends the loop.
         for ($from = Wall::of($this->zone, $after); $from !== null; $from = $wall->nextMinute()) {
             $wall = $this->cron->nextWall($from);
-            $at = $wall === null ? null : Zone::instant($this->zone, $wall);
+            $at = $wall === null ? null : Zone::instant($this->zone, $wall, Gap::Jump);
             if ($wall === null || $at === null) {
                 break;
             }

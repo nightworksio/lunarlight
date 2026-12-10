@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Lunarlight\Schedule\Internal;
+namespace Lunarlight\Schedule;
 
 /**
  * The proleptic Gregorian calendar as numbers: the days of a month, a day's weekday, and a date
- * as days from 1970 and back, by Howard Hinnant's algorithms.
- *
- * @internal
+ * as days from 1970 and back, by Howard Hinnant's algorithms. Each takes any year and works in
+ * whole numbers, so a date far from 1970 is counted as exactly as one near it.
  */
 final class Calendar
 {
