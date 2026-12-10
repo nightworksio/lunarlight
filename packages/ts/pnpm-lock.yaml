@@ -573,6 +573,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-csv':
+        specifier: workspace:^
+        version: link:../csv
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff

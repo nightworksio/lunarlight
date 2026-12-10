@@ -8,7 +8,9 @@ import { currency as named } from '../money.ts';
 import { badCurrency, noDate, notThisFormat, ok, raggedRow, sure } from '../refused.ts';
 import { collapse, decode, stated, trim } from '../text.ts';
 import { Filed } from './filed.ts';
-import { type Row, blank, cell, rows } from './rows.ts';
+import type { Row } from '@nightworksio/lunarlight-csv';
+
+import { rows } from './rows.ts';
 
 /** A profile of a CSV by the places of its columns, counted from zero. */
 export interface Positional {
@@ -48,27 +50,27 @@ function unwrapped(profile: Positional, written: string): string {
 function headed(profile: Positional, row: Row): boolean {
     return (
         profile.header.length > 0 &&
-        row.cells.length >= profile.header.length &&
-        profile.header.every((name, at) => trim(cell(row, at)) === name)
+        row.cells().length >= profile.header.length &&
+        profile.header.every((name, at) => trim(row.cell(at)) === name)
     );
 }
 
 /** Whether `first` is the first row of an export of `profile`. */
 export function recognises(profile: Positional, first: Row): boolean {
-    const day = date.patterned(profile.datePattern, trim(cell(first, profile.booked)));
-    const figure = amount.exact(cell(first, profile.amount), profile.decimal, profile.fallback);
+    const day = date.patterned(profile.datePattern, trim(first.cell(profile.booked)));
+    const figure = amount.exact(first.cell(profile.amount), profile.decimal, profile.fallback);
     const row =
-        profile.widths.includes(first.cells.length) &&
+        profile.widths.includes(first.cells().length) &&
         ok(day) !== undefined &&
         ok(figure) !== undefined;
     return headed(profile, first) || row;
 }
 
 function booked(profile: Positional, row: Row): [string | undefined, Building] {
-    const { line } = row;
-    const told = (column: number) => stated(cell(row, column));
+    const line = row.line();
+    const told = (column: number) => stated(row.cell(column));
     const day = (column: number) => {
-        const written = stated(cell(row, column));
+        const written = stated(row.cell(column));
         return written === undefined
             ? undefined
             : sure(date.patterned(profile.datePattern, written), line);
@@ -84,16 +86,16 @@ function booked(profile: Positional, row: Row): [string | undefined, Building] {
     }
     const made = entry(
         on,
-        sure(amount.exact(cell(row, profile.amount), profile.decimal, currency), line),
+        sure(amount.exact(row.cell(profile.amount), profile.decimal, currency), line),
     );
     made.value_date = day(profile.valueDate) ?? null;
     made.counterparty = party(told(profile.name), told(profile.account), undefined);
     const described = profile.description
-        .map((column) => collapse(unwrapped(profile, cell(row, column))))
+        .map((column) => collapse(unwrapped(profile, row.cell(column))))
         .filter((part) => part !== '');
     made.remittance = stated(described.join(' / ')) ?? null;
     made.bank_reference = told(profile.reference) ?? null;
-    for (const [at, written] of row.cells.entries()) {
+    for (const [at, written] of row.cells().entries()) {
         note(made, `column_${String(at).padStart(2, '0')}`, written);
     }
     return [told(profile.ownAccount), made];
@@ -102,19 +104,19 @@ function booked(profile: Positional, row: Row): [string | undefined, Building] {
 /** Every statement of the CSV `bytes`, read by `profile`. */
 export function read(profile: Positional, bytes: Uint8Array, { limits }: Told): Open[] {
     admit(limits, bytes);
-    const found = rows(decode(bytes), profile.delimiter, limits).filter((row) => !blank(row));
+    const found = rows(decode(bytes), profile.delimiter, limits).filter((row) => !row.isBlank());
     const [first] = found;
     const body = first !== undefined && headed(profile, first) ? found.slice(1) : found;
     const opening = body[0];
-    const wide = opening !== undefined && profile.widths.includes(opening.cells.length);
+    const wide = opening !== undefined && profile.widths.includes(opening.cells().length);
     if (!wide && (body === found || body.length > 0)) {
         throw notThisFormat();
     }
     const filed = new Filed();
     for (const [count, row] of body.entries()) {
         admitEntries(limits, count + 1);
-        if (!profile.widths.includes(row.cells.length)) {
-            throw raggedRow(row.line);
+        if (!profile.widths.includes(row.cells().length)) {
+            throw raggedRow(row.line());
         }
         filed.file(...booked(profile, row));
     }

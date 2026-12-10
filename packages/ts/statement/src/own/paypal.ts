@@ -29,7 +29,9 @@ import { type Building, type Open, entry, note, party, statement } from './model
 import { currency as named, directed, money } from './money.ts';
 import { notThisFormat, ok, raggedRow, unknownEvent, unsupportedLanguage } from './refused.ts';
 import { decode, stated, trim } from './text.ts';
-import { type Row, blank, cell, rows } from './csv/rows.ts';
+import type { Row } from '@nightworksio/lunarlight-csv';
+
+import { rows } from './csv/rows.ts';
 
 const REFERENCE = 'Reference Txn ID';
 
@@ -97,7 +99,7 @@ class Columns {
 
     told(row: Row, header: string): string | undefined {
         const at = this.headers.indexOf(header);
-        return at < 0 ? undefined : stated(cell(row, at));
+        return at < 0 ? undefined : stated(row.cell(at));
     }
 
     /** The figure under `header`, nothing where the cell is blank, and `null` where it is no figure. */
@@ -232,7 +234,7 @@ class Rollup {
         for (const leg of conversions) {
             const read = this.columns.gross(leg.row);
             if (read === undefined) {
-                lost.push(leg.row.line);
+                lost.push(leg.row.line());
             } else {
                 legs.push(read);
             }
@@ -291,7 +293,7 @@ class Rollup {
         made.counterparty = party(told(language.name), told(language.account), undefined);
         // A row has a cell under each header, as its width was checked.
         for (const [at, header] of this.columns.headers.entries()) {
-            note(made, header, String(line.row.cells[at]));
+            note(made, header, String(line.row.cells()[at]));
         }
         const ids = conversions.flatMap((leg) => (leg.id === undefined ? [] : [leg.id]));
         note(made, 'conversion_ids', ids.join(' '));
@@ -305,7 +307,7 @@ class Rollup {
         }
         this.unreadable.push(...lost);
         if (converted && made.settled === null) {
-            this.unsettled.push(line.row.line);
+            this.unsettled.push(line.row.line());
         }
         return booking;
     }
@@ -320,7 +322,7 @@ class Rollup {
             }
             const entries = this.entries(index, line, wallet);
             if (entries === undefined) {
-                this.unreadable.push(line.row.line);
+                this.unreadable.push(line.row.line());
             } else {
                 orphans += line.conversion ? 1 : 0;
                 read.entries.push(...entries);
@@ -351,19 +353,19 @@ function language(headers: readonly string[]): Language | undefined {
 
 /** Whether `header` is the header of a PayPal export in a language there is a profile of. */
 export function speaks(header: Row): boolean {
-    return language(header.cells.map(trim)) !== undefined;
+    return language(header.cells().map(trim)) !== undefined;
 }
 
 /** The one statement of the PayPal export `bytes`. */
 export function read(bytes: Uint8Array, { limits }: Told): Open[] {
     admit(limits, bytes);
-    const found = rows(decode(bytes), ',', limits).filter((row) => !blank(row));
+    const found = rows(decode(bytes), ',', limits).filter((row) => !row.isBlank());
     const [header, ...body] = found;
     if (header === undefined) {
         throw notThisFormat();
     }
     // PayPal pads some headers with a space, and not the same ones in every export.
-    const headers = header.cells.map(trim);
+    const headers = header.cells().map(trim);
     const spoken = language(headers);
     if (spoken === undefined) {
         throw headers.includes(REFERENCE) ? unsupportedLanguage() : notThisFormat();
@@ -373,8 +375,8 @@ export function read(bytes: Uint8Array, { limits }: Told): Open[] {
     let held = 0;
     for (const [count, row] of body.entries()) {
         admitEntries(limits, count + 1);
-        if (row.cells.length !== header.cells.length) {
-            throw raggedRow(row.line);
+        if (row.cells().length !== header.cells().length) {
+            throw raggedRow(row.line());
         }
         const event = columns.told(row, spoken.event);
         if (event === undefined) {
@@ -386,7 +388,7 @@ export function read(bytes: Uint8Array, { limits }: Told): Open[] {
         }
         const conversion = spoken.conversions.includes(event);
         if (!conversion && !spoken.payments.includes(event)) {
-            throw unknownEvent(row.line);
+            throw unknownEvent(row.line());
         }
         lines.push({
             row,

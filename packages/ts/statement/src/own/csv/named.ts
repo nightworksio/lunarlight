@@ -19,7 +19,9 @@ import {
 } from '../refused.ts';
 import { collapse, decode, stated, trim, words } from '../text.ts';
 import { Filed } from './filed.ts';
-import { type Row, blank, cell, rows } from './rows.ts';
+import type { Row } from '@nightworksio/lunarlight-csv';
+
+import { rows } from './rows.ts';
 
 /** Where the amounts of a row stand. */
 export type Amounts =
@@ -150,14 +152,14 @@ class Layout {
     }
 
     amount(row: Row, currency: string): Money {
-        const { line } = row;
+        const line = row.line();
         const figure = (column: number) =>
-            sure(amount.loose(cell(row, column), this.profile.decimal, currency), line);
+            sure(amount.loose(row.cell(column), this.profile.decimal, currency), line);
         const { figures } = this;
         if ('signed' in figures) {
             return figure(figures.signed);
         }
-        const says = trim(cell(row, figures.indicator)).toLowerCase();
+        const says = trim(row.cell(figures.indicator)).toLowerCase();
         const out = says === figures.out;
         if (!out && figures.into !== undefined && says !== figures.into) {
             throw badDirection(line);
@@ -166,9 +168,9 @@ class Layout {
     }
 
     entry(row: Row): [string | undefined, Building | undefined] {
-        const { line } = row;
+        const line = row.line();
         const told = (column: number | undefined) =>
-            column === undefined ? undefined : stated(cell(row, column));
+            column === undefined ? undefined : stated(row.cell(column));
         const own = told(this.ownAccount);
         const state = told(this.state);
         if (
@@ -179,7 +181,7 @@ class Layout {
             return [own, undefined];
         }
         const day = (column: number) => {
-            const written = stated(cell(row, column));
+            const written = stated(row.cell(column));
             return written === undefined
                 ? undefined
                 : sure(date.patterned(this.profile.datePattern, written), line);
@@ -216,7 +218,7 @@ class Layout {
         made.kind = told(this.kind) ?? null;
         // A row has a cell under each header, as its width was checked.
         for (const [at, header] of this.headers.entries()) {
-            note(made, trim(header), String(row.cells[at]));
+            note(made, trim(header), String(row.cells()[at]));
         }
         return [own, made];
     }
@@ -224,31 +226,31 @@ class Layout {
 
 /** Whether `header` is the header of an export of `profile`. */
 export function recognises(profile: Named, header: Row): boolean {
-    const columns = new Columns(header.cells.map(normal));
+    const columns = new Columns(header.cells().map(normal));
     return profile.signature.length > 0 && profile.signature.every((name) => columns.has(name));
 }
 
 /** Every statement of the CSV `bytes`, read by `profile`. */
 export function read(profile: Named, bytes: Uint8Array, { limits }: Told): Open[] {
     admit(limits, bytes);
-    const found = rows(decode(bytes), profile.delimiter, limits).filter((row) => !blank(row));
+    const found = rows(decode(bytes), profile.delimiter, limits).filter((row) => !row.isBlank());
     const [header, ...body] = found;
     if (header === undefined) {
         throw notThisFormat();
     }
-    const columns = new Columns(header.cells.map(normal));
+    const columns = new Columns(header.cells().map(normal));
     if (!profile.signature.every((name) => columns.has(name))) {
         throw notThisFormat();
     }
     if (columns.doubled()) {
         throw duplicateColumn();
     }
-    const layout = new Layout(profile, header.cells, columns);
+    const layout = new Layout(profile, header.cells(), columns);
     const filed = new Filed();
     for (const [count, row] of body.entries()) {
         admitEntries(limits, count + 1);
-        if (row.cells.length !== header.cells.length) {
-            throw raggedRow(row.line);
+        if (row.cells().length !== header.cells().length) {
+            throw raggedRow(row.line());
         }
         filed.file(...layout.entry(row));
     }

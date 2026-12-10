@@ -11,7 +11,9 @@ import * as coda from './coda/index.ts';
 import * as named from './csv/named.ts';
 import * as positional from './csv/positional.ts';
 import { ASN, ING_NL, N26, REVOLUT } from './csv/profiles.ts';
-import { type Row, blank, rows } from './csv/rows.ts';
+import type { Row } from '@nightworksio/lunarlight-csv';
+
+import { rows } from './csv/rows.ts';
 import type { Open } from './model.ts';
 import * as mt940 from './mt940/index.ts';
 import * as paypal from './paypal.ts';
@@ -51,7 +53,7 @@ function csvOf(first: Row): Format | null {
 }
 
 /** The rows of `head`, or nothing where they cannot be read as CSV. */
-function rowsOf(head: string): Row[] | undefined {
+function rowsOf(head: string): readonly Row[] | undefined {
     try {
         return rows(head, ',', DEFAULTS);
     } catch {
@@ -80,7 +82,7 @@ export function detect(bytes: Uint8Array): Format | null {
     if (coda.heads(all[0] ?? '')) {
         return 'coda';
     }
-    const first = rowsOf(head)?.find((row) => !blank(row));
+    const first = rowsOf(head)?.find((row) => !row.isBlank());
     return first === undefined ? null : csvOf(first);
 }
 

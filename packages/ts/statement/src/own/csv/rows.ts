@@ -1,140 +1,47 @@
-// Cutting a delimited file into rows of cells. A cell may be wrapped in double quotes, and then holds
-// the delimiter, a line break or a doubled quote as text. A quote opens a cell only at its very
-// start: one further in is an inch mark or a typing error, and is kept as written.
+// A bank's delimited file cut into rows of cells, as the csv package cuts it, within the
+// statement's limits of a line, the lines and a field.
+
+import { CsvError, Limits, Reading, type Row } from '@nightworksio/lunarlight-csv';
 
 import type { Held } from '../limit.ts';
-import { fieldTooLong, lineTooLong, malformed, tooManyLines } from '../refused.ts';
-import { bytesOf, trim } from '../text.ts';
+import {
+    fieldTooLong,
+    lineTooLong,
+    malformed,
+    notText,
+    tooLarge,
+    tooManyLines,
+} from '../refused.ts';
+import type { StatementError } from '../../error.ts';
 
-/** A row: the line it starts on, and its cells. */
-export interface Row {
-    readonly line: number;
-    readonly cells: string[];
+/**
+ * The rows of `text`, its cells cut at `delimiter`. The file was held to its bytes before it was
+ * decoded, so the text is not held to them again: Windows-1252 decodes into more bytes than it was.
+ */
+export function rows(text: string, delimiter: string, limits: Held): readonly Row[] {
+    const held = new Limits(Number.MAX_SAFE_INTEGER, limits.lines, limits.line, limits.field);
+    try {
+        return new Reading(held, delimiter).text(text).rows();
+    } catch (error) {
+        throw error instanceof CsvError ? refused(error) : error;
+    }
 }
 
-/** Whether every cell of `row` is blank. */
-export function blank(row: Row): boolean {
-    return row.cells.every((cell) => trim(cell) === '');
-}
-
-/** The cell at `index`, or the empty text where the row is shorter. */
-export function cell(row: Row, index: number): string {
-    return row.cells[index] ?? '';
-}
-
-/** The rows of `text`, its cells cut at `delimiter`, held to the limits. */
-export function rows(text: string, delimiter: string, limits: Held): Row[] {
-    const cutter = new Cutter(delimiter, limits);
-    const glyphs = Array.from(text);
-    let at = 0;
-    while (at < glyphs.length) {
-        // A doubled quote inside quotes is read at once, both of its glyphs.
-        at += cutter.read(String(glyphs[at]), glyphs[at + 1]) ? 2 : 1;
-        cutter.held();
-    }
-    return cutter.ended();
-}
-
-/** What reads a delimited text a glyph at a time, into rows of cells. */
-class Cutter {
-    readonly #delimiter: string;
-    readonly #limits: Held;
-    readonly #found: Row[] = [];
-    #row: Row = { line: 1, cells: [] };
-    #cell = '';
-    /** Whether the reader is inside quotes. */
-    #quoted = false;
-    /** Whether this cell opened with a quote. */
-    #opened = false;
-    #line = 1;
-    /** The bytes of the line so far. */
-    #length = 0;
-    /** The bytes of the cell so far. */
-    #held = 0;
-
-    constructor(delimiter: string, limits: Held) {
-        this.#delimiter = delimiter;
-        this.#limits = limits;
-    }
-
-    /** Reads `glyph`, which `next` follows, and says whether `next` was read with it. */
-    read(glyph: string, next: string | undefined): boolean {
-        this.#length += bytesOf(glyph);
-        if (glyph === '\n') {
-            this.#line++;
-        }
-        if (this.#quoted) {
-            return this.#inQuotes(glyph, next);
-        }
-        if (glyph === '"' && this.#cell === '' && !this.#opened) {
-            [this.#quoted, this.#opened] = [true, true];
-        } else if (glyph === this.#delimiter || glyph === '\n') {
-            this.#cut(glyph === '\n');
-        } else {
-            this.#add(glyph);
-        }
-        return false;
-    }
-
-    /** Throws where what is read so far passes a limit. */
-    held(): void {
-        if (this.#found.length > this.#limits.lines) {
-            throw tooManyLines(this.#limits.lines);
-        }
-        if (this.#length > this.#limits.line) {
-            throw lineTooLong(this.#row.line, this.#limits.line);
-        }
-        if (this.#held > this.#limits.field) {
-            throw fieldTooLong(this.#row.line, this.#limits.field);
-        }
-    }
-
-    /** The rows, once the text has ended: a quote left open is malformed. */
-    ended(): Row[] {
-        if (this.#quoted) {
-            throw malformed(this.#row.line);
-        }
-        if (this.#cell !== '' || this.#row.cells.length > 0 || this.#opened) {
-            this.#row.cells.push(this.#cell);
-            this.#found.push(this.#row);
-        }
-        if (this.#found.length > this.#limits.lines) {
-            throw tooManyLines(this.#limits.lines);
-        }
-        return this.#found;
-    }
-
-    /** Reads `glyph` inside quotes, and says whether `next` was read with it, as a doubled quote. */
-    #inQuotes(glyph: string, next: string | undefined): boolean {
-        if (glyph === '"' && next === '"') {
-            this.#cell += '"';
-            this.#held++;
-            return true;
-        }
-        if (glyph === '"') {
-            this.#quoted = false;
-        } else {
-            this.#add(glyph);
-        }
-        return false;
-    }
-
-    #add(glyph: string): void {
-        this.#cell += glyph;
-        this.#held += bytesOf(glyph);
-    }
-
-    /** Ends the cell, and the row with it where the line `ends`. */
-    #cut(ends: boolean): void {
-        if (ends && this.#cell.endsWith('\r')) {
-            this.#cell = this.#cell.slice(0, -1);
-        }
-        this.#row.cells.push(this.#cell);
-        [this.#cell, this.#held, this.#opened] = ['', 0, false];
-        if (ends) {
-            this.#found.push(this.#row);
-            this.#row = { line: this.#line, cells: [] };
-            this.#length = 0;
-        }
+/** `error` as the kind this package names it: a line, the lines and a field are a row, the rows and a cell. */
+export function refused(error: CsvError): StatementError {
+    const [line, most] = [error.line ?? 0, error.most ?? 0];
+    switch (error.kind) {
+        case 'unclosed':
+            return malformed(line);
+        case 'row_too_long':
+            return lineTooLong(line, most);
+        case 'too_many_rows':
+            return tooManyLines(most);
+        case 'cell_too_long':
+            return fieldTooLong(line, most);
+        case 'too_large':
+            return tooLarge(most);
+        case 'not_text':
+            return notText();
     }
 }
