@@ -748,34 +748,38 @@ impl Writer {
             .rev()
             .map(|open| open.name.as_str())
             .find(|name| matches!(*name, "ul" | "ol" | "li"));
-        let alone = !matches!(around, Some("ul" | "ol"))
-            || self.lists.last().is_none_or(|list| list.quotes != quotes);
-        if alone {
-            self.lists.push(List {
+        let joined = matches!(around, Some("ul" | "ol"))
+            && self.lists.last().is_some_and(|list| list.quotes == quotes);
+        // Beside the marker of the item it is in, an item is indented by
+        // that marker already. Otherwise it is indented by the markers of
+        // the lists around its own, which a list of its own is not yet
+        // among.
+        let beside = self.beside();
+        let indent = if beside {
+            0
+        } else {
+            self.depth(usize::from(joined))
+        };
+        let list = match self.lists.last_mut() {
+            Some(list) if joined => list,
+            _ => self.lists.push_mut(List {
                 next: None,
                 last: None,
                 quotes,
-            });
-        }
-        // Beside the marker of the item it is in, an item is indented by
-        // that marker already.
-        let beside = self.beside();
-        let indent = if beside { 0 } else { self.depth(1) };
+            }),
+        };
         let mut marker = "- ".to_owned();
-        let mut before = None;
         let mut interrupts = false;
-        if let Some(list) = self.lists.last_mut() {
-            if let Some(next) = list.next.as_mut() {
-                let number = (*next).min(LARGEST);
-                marker = format!("{number}. ");
-                // Only a list numbered from 1 may start on the line after
-                // a paragraph's: any other number reads as more of it.
-                interrupts = number != 1 && list.last.is_none();
-                *next = next.saturating_add(1);
-            }
-            before = list.last;
-            list.last = Some(marker.len());
+        if let Some(next) = list.next.as_mut() {
+            let number = (*next).min(LARGEST);
+            marker = format!("{number}. ");
+            // Only a list numbered from 1 may start on the line after a
+            // paragraph's: any other number reads as more of it.
+            interrupts = number != 1 && list.last.is_none();
+            *next = next.saturating_add(1);
         }
+        let before = list.last;
+        list.last = Some(marker.len());
         if interrupts
             && !beside
             && self.form == Form::Markdown
@@ -789,7 +793,7 @@ impl Writer {
         Item {
             start,
             body: self.out.len(),
-            alone,
+            alone: !joined,
             before,
         }
     }
