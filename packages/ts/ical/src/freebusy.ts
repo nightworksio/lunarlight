@@ -1,10 +1,12 @@
 // A `VFREEBUSY`: the stretches someone is busy or free in, as one calendar answers another that asks
 // when to meet, read and written as the Rust crate reads and writes it.
 
+import { LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+
 import { type BusyPeriod, BUSY_TYPES, busyTypeOf, merged } from './busy.ts';
 import { IcalError } from './error.ts';
 import { Component, Property } from './tree.ts';
-import { LAST_INSTANT, Period, readWhen, writtenUtc } from './value.ts';
+import { Period, readWhen, writtenUtc } from './value.ts';
 import { DAY } from './walk.ts';
 
 /** The name of a free/busy component. */
@@ -42,7 +44,7 @@ function periodOf(kind: BusyPeriod['kind'], value: string): BusyPeriod | undefin
     if (length !== undefined) {
         // A day is 24 hours in UTC, whose clock never changes.
         const seconds = from.getTime() / 1000 + length.days * DAY + length.seconds;
-        until = seconds > LAST_INSTANT ? undefined : seconds * 1000;
+        until = seconds > LATEST_TIMESTAMP ? undefined : seconds * 1000;
     }
     return until === undefined || until < from.getTime()
         ? undefined

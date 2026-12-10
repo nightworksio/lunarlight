@@ -1,11 +1,13 @@
 // The instants a calendar's alarms fire at within a window, as the Rust crate fires them. Instants
 // are seconds from 1970 here, and wall clocks the same as if they were UTC's.
 
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+
 import type { Alarm } from './alarm.ts';
 import type { Event } from './event.ts';
 import { type Occurrence, Window, expand } from './expand.ts';
 import type { Component } from './tree.ts';
-import { Duration, FIRST_INSTANT, LAST_INSTANT } from './value.ts';
+import { Duration } from './value.ts';
 import { DAY } from './walk.ts';
 import { UTC, type Zone } from './zone.ts';
 
@@ -55,7 +57,7 @@ function shifted(zone: Zone, base: number, length: Duration, times: number): num
     // A wall clock a zone has none for is no number, and no instant is read from it.
     const moved = days === 0 ? base : zone.instant(Number(zone.wall(base)) + days * DAY);
     const at = moved === undefined ? Number.NaN : moved + length.seconds * times * sign;
-    return at >= FIRST_INSTANT && at <= LAST_INSTANT ? at : undefined;
+    return at >= EARLIEST_TIMESTAMP && at <= LATEST_TIMESTAMP ? at : undefined;
 }
 
 /** The firings found so far, at most one past {@link MOST_FIRINGS}. */
@@ -131,8 +133,8 @@ export function fired(
     }
     const [from, until] = [window.from.getTime() / 1000, window.until.getTime() / 1000];
     const widened = new Window(
-        new Date(Math.max(from - back - SLACK, FIRST_INSTANT) * 1000),
-        new Date(Math.min(until + ahead + SLACK, LAST_INSTANT) * 1000),
+        new Date(Math.max(from - back - SLACK, EARLIEST_TIMESTAMP) * 1000),
+        new Date(Math.min(until + ahead + SLACK, LATEST_TIMESTAMP) * 1000),
         window.floating,
     );
     const expansion = expand(calendar, widened, lookup);

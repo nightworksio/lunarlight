@@ -7,7 +7,7 @@
 // `Intl` answers offsets and not the instants they change at, so each change is found by reading
 // the offset every six hours and halving the stretch it changed in down to the second.
 
-import { days } from '@nightworksio/lunarlight-bytes';
+import { days, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
 import { seconds, wallOf } from '@nightworksio/lunarlight-schedule';
 
 import { IcalError } from './error.ts';
@@ -19,9 +19,6 @@ import { TIME_ZONE } from './zone.ts';
 
 /** How far apart the offsets are read: closer than any two changes of a zone. */
 const STEP = 6 * 3600;
-
-/** The last instant `jiff` holds, in seconds from 1970. */
-const LAST = 253_402_207_200;
 
 /** The offset of the zone `zone` names at the second `at`. */
 function offsetAt(zone: string, at: number): number {
@@ -76,7 +73,7 @@ export function timeZone(name: string, zone: string, first: number, last: number
     }
     const [from, to] = [Math.min(first, last), Math.max(first, last)];
     const begins = days(from, 1, 1) * DAY;
-    const ends = to === 9999 ? LAST : days(to + 1, 1, 1) * DAY;
+    const ends = to === 9999 ? LATEST_TIMESTAMP : days(to + 1, 1, 1) * DAY;
     const initial = offsetAt(zone, begins);
     const changes = new Map<string, [number, number, number[]]>();
     let [at, offset] = [begins, initial];

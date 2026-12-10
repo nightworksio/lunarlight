@@ -2,12 +2,6 @@
 
 import { Property } from './tree.ts';
 
-/** The first instant the Rust crate's `jiff` holds, in seconds from 1970. */
-export const FIRST_INSTANT = -377_705_023_201;
-
-/** The last instant the Rust crate's `jiff` holds, in seconds from 1970. */
-export const LAST_INSTANT = 253_402_207_200;
-
 /** Which of the four forms RFC 5545 writes a time in, by the name the vectors give it. */
 export type Form = 'date' | 'floating' | 'utc' | 'zoned';
 
