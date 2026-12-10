@@ -66,6 +66,15 @@ final readonly class Limits
         return $this->page ?? $forge->page();
     }
 
+    /**
+     * The most items a page of a listing asks for, where it is set; null for each forge's own
+     * number, which {@see Limits::pageOn()} answers.
+     */
+    public function mostPage(): ?int
+    {
+        return $this->page;
+    }
+
     /** The most items of a listing read. */
     public function mostItems(): int
     {

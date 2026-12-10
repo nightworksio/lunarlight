@@ -78,6 +78,7 @@ final class ApiTest extends TestCase
             [$set->pageOn(Forge::Forgejo), $set->mostItems(), $set->mostPages(), $set->mostAnswer()],
         );
         self::assertSame(1, $limits->page(0)->pageOn(Forge::GitLab));
+        self::assertSame([null, 100, 30], [$limits->mostPage(), $set->mostPage(), $limits->page(30)->mostPage()]);
         self::assertSame(0, $limits->answer(-1)->mostAnswer());
         self::assertSame($set, Api::github()->limits($set)->readWithin());
     }
