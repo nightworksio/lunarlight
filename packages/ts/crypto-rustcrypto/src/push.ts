@@ -1,7 +1,7 @@
 // Bodies sealed in RFC 8188's `aes128gcm` content coding, and Web Push's messages in it as RFC 8291
 // has them, with WebCrypto, byte for byte as the Rust implementation of the ports writes them.
 
-import { type Bytes, joined, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, HOST_RANDOM, joined, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type AgreementPrivateKey,
     AGREEMENT_PUBLIC_LENGTH,
@@ -24,11 +24,6 @@ const TAG = 16;
 
 /** How many times a scalar is drawn before the source is taken to give none. */
 const SCALAR_DRAWS = 4;
-
-/** The host's source of random bytes. */
-const HOST: Random = (bytes) => {
-    crypto.getRandomValues(bytes);
-};
 
 /** `count` bytes from `random`, or nothing where it gives none. */
 function drawn(random: Random, count: number): Bytes | undefined {
@@ -209,7 +204,7 @@ export async function sealPush(
     to: Subscription,
     plain: Uint8Array,
     padding = 0,
-    random: Random = HOST,
+    random: Random = HOST_RANDOM,
 ): Promise<Bytes> {
     if (!Number.isSafeInteger(padding) || padding < 0 || plain.length > MOST_PUSH_BYTES - padding) {
         throw new CryptoError('too_long');
@@ -275,7 +270,7 @@ export async function sealCoded(
     recordSize: number,
     keyId: Bytes,
     plain: Uint8Array,
-    random: Random = HOST,
+    random: Random = HOST_RANDOM,
 ): Promise<Bytes> {
     if (
         !Number.isInteger(recordSize) ||
