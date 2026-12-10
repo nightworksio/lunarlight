@@ -1,7 +1,7 @@
 // A frame read as one JSON object, as the Rust crate reads one through `lunarlight-json`, and the
 // JSON a frame is written in.
 
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Document,
     JsonError,
@@ -31,11 +31,7 @@ export class Limits {
 
     /** At most `bytes` bytes, at most `depth` deep: a `RangeError` where either is no count. */
     constructor(bytes: number = 4 * 1024 * 1024, depth = 128) {
-        for (const bound of [bytes, depth]) {
-            if (!Number.isSafeInteger(bound) || bound < 0) {
-                throw new RangeError(`a limit is a count, not ${bound}`);
-            }
-        }
+        counts(bytes, depth);
         this.#bytes = bytes;
         this.#depth = depth;
     }
