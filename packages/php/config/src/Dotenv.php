@@ -24,22 +24,24 @@ use SensitiveParameterValue;
  */
 final class Dotenv
 {
-    private SensitiveParameterValue $text;
-
-    /** @var list<Entry> */
-    private array $entries = [];
+    /**
+     * The file's text and each setting, out of every dump's reach: a dump shows the settings by
+     * their count alone, and a file is not serialised.
+     */
+    private SensitiveParameterValue $held;
 
     private function __construct(#[SensitiveParameter] string $text, private readonly Limits $limits)
     {
-        $this->text = new SensitiveParameterValue($text);
         $lines = Lines::of($text, $limits);
+        $entries = [];
         for ($next = 0; $next < \count($lines);) {
             $line = $lines[$next++];
             $entry = self::entry($text, $lines, $line, $next);
             if ($entry !== null) {
-                $this->entries[] = $entry;
+                $entries[] = $entry;
             }
         }
+        $this->held = new SensitiveParameterValue([$text, $entries]);
     }
 
     /**
@@ -56,8 +58,7 @@ final class Dotenv
     /** The file as it is: as it was read, with every change made since. */
     public function text(): string
     {
-        /** @var string */
-        return $this->text->getValue();
+        return $this->held()[0];
     }
 
     /** The value of `key`, where the file sets it last, as Compose reads it. */
@@ -73,7 +74,7 @@ final class Dotenv
      */
     public function keys(): array
     {
-        return Lists::map(static fn(#[SensitiveParameter] array $entry): string => $entry['key'], $this->entries);
+        return Lists::map(static fn(#[SensitiveParameter] array $entry): string => $entry['key'], $this->entries());
     }
 
     /**
@@ -86,7 +87,7 @@ final class Dotenv
         return Lists::map(static fn(
             #[SensitiveParameter]
             array $entry,
-        ): array => [$entry['key'], $entry['value']], $this->entries);
+        ): array => [$entry['key'], $entry['value']], $this->entries());
     }
 
     /**
@@ -121,7 +122,7 @@ final class Dotenv
         // the value does not read back.
         if ($read->get($key)?->text() !== $value || $read->others($key) !== $this->others($key)) {
             $at = 0;
-            foreach ($this->entries as $held) {
+            foreach ($this->entries() as $held) {
                 if (preg_match('/^["\']/', $held['value']->text()) === 1) {
                     $at = $held['start'];
                     break;
@@ -129,8 +130,7 @@ final class Dotenv
             }
             throw new ConfigError(Reason::Unclosed, $this->text(), $at);
         }
-        $this->text = $read->text;
-        $this->entries = $read->entries;
+        $this->held = $read->held;
     }
 
     /**
@@ -143,13 +143,13 @@ final class Dotenv
     private function others(#[SensitiveParameter] string $key): array
     {
         $last = null;
-        foreach ($this->entries as $at => $entry) {
+        foreach ($this->entries() as $at => $entry) {
             if ($entry['key'] === $key) {
                 $last = $at;
             }
         }
         $others = [];
-        foreach ($this->entries as $at => $entry) {
+        foreach ($this->entries() as $at => $entry) {
             if ($at !== $last) {
                 $others[] = [$entry['key'], $entry['value']->text(), $entry['value']->refers];
             }
@@ -168,8 +168,7 @@ final class Dotenv
         $text = $this->text();
         $start = Lines::removedFrom($text, $entry['start'], $entry['end']);
         $read = new self(substr($text, 0, $start) . substr($text, $entry['end']), $this->limits);
-        $this->text = $read->text;
-        $this->entries = $read->entries;
+        $this->held = $read->held;
 
         return true;
     }
@@ -177,14 +176,35 @@ final class Dotenv
     /** @return array{settings: int} */
     public function __debugInfo(): array
     {
-        return ['settings' => \count($this->entries)];
+        return ['settings' => \count($this->entries())];
+    }
+
+    /**
+     * What {@see Dotenv::$held} keeps: the text and each setting.
+     *
+     * @return array{string, list<Entry>}
+     */
+    private function held(): array
+    {
+        /** @var array{string, list<Entry>} */
+        return $this->held->getValue();
+    }
+
+    /**
+     * Each setting, in the order of the file.
+     *
+     * @return list<Entry>
+     */
+    private function entries(): array
+    {
+        return $this->held()[1];
     }
 
     /** @return Entry|null */
     private function last(#[SensitiveParameter] string $key): ?array
     {
         $found = null;
-        foreach ($this->entries as $entry) {
+        foreach ($this->entries() as $entry) {
             if ($entry['key'] === $key) {
                 $found = $entry;
             }

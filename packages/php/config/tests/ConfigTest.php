@@ -16,6 +16,7 @@ use Lunarlight\Config\Marker;
 use Lunarlight\Config\Path;
 use Lunarlight\Config\Reason;
 use Lunarlight\Config\Regions;
+use Lunarlight\Tools\Dumps;
 use Lunarlight\Yaml\Options as YamlOptions;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -103,10 +104,11 @@ final class ConfigTest extends TestCase
         self::assertNull($file->get('C'));
         self::assertSame(['settings' => 3], $file->__debugInfo());
         self::assertSame(['bytes' => 3, 'refers' => false], $file->get('B')?->__debugInfo());
-        self::assertStringNotContainsString('two', print_r($file, true));
-        $ini = Ini::read("[a]\nk=secret\n");
+        self::assertStringNotContainsString('two', print_r($file, true) . Dumps::of($file));
+        $ini = Ini::read("[hidden]\nk=secret\n");
         self::assertSame(['sections' => 1, 'settings' => 1], $ini->__debugInfo());
-        self::assertStringNotContainsString('secret', print_r($ini, true));
+        self::assertSame(['hidden'], $ini->sections());
+        self::assertSame(0, preg_match('/secret|hidden/', print_r($ini, true) . Dumps::of($ini)));
     }
 
     /**
@@ -138,6 +140,8 @@ final class ConfigTest extends TestCase
         self::assertSame(['bytes', 'hunter2'], [$bytes?->kind, $bytes?->said()]);
         self::assertSame(['kind' => 'bytes'], $bytes?->__debugInfo());
         self::assertStringNotContainsString('hunter2', print_r($bytes, true));
+        $items = IniValue::list([IniValue::text('hunter2')]);
+        self::assertStringNotContainsString('hunter2', Dumps::of($items) . Dumps::of($bytes));
         self::assertSame([[3, 4], [5, 6]], [IniValue::size(3, 4)->numbers(), IniValue::point(5, 6)->numbers()]);
         self::assertSame([null, []], [IniValue::invalid()->said(), IniValue::invalid()->items()]);
     }

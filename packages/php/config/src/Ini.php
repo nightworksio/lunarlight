@@ -31,37 +31,36 @@ final class Ini
     /** What Qt trims from a key and a section's name. */
     private const string BLANK = " \t\n\x0B\x0C\r";
 
-    private SensitiveParameterValue $text;
-
-    /** @var list<array{name: ?string, end: int}> */
-    private array $headers = [];
-
-    /** @var list<Entry> */
-    private array $entries = [];
+    /**
+     * The file's text, each section's header and each setting, out of every dump's reach: a dump
+     * shows them by their count alone, and a file is not serialised.
+     */
+    private SensitiveParameterValue $held;
 
     private function __construct(#[SensitiveParameter] string $text, private readonly Limits $limits)
     {
         Lines::of($text, $limits);
         Lines::utf8($text, true);
-        $this->text = new SensitiveParameterValue($text);
+        [$headers, $entries] = [[], []];
         for ($at = 0; ($line = self::logical($text, $at)) !== null;) {
             [$start, $at, $equals] = $line;
             $body = substr($text, $start, $at - $start);
             if (str_starts_with($body, '[')) {
                 $close = strpos($body, ']');
                 $name = $close === false ? substr($body, 1) : substr($body, 1, $close - 1);
-                $this->headers[] = [
+                $headers[] = [
                     'name' => self::section(trim($name, self::BLANK)),
                     'end' => self::afterLine($text, $at),
                 ];
                 continue;
             }
-            $header = $this->headers === [] ? null : \count($this->headers) - 1;
+            $header = $headers === [] ? null : \count($headers) - 1;
             $entry = $equals === null ? null : self::entry($text, $start, $at, $equals, $header);
             if ($entry !== null) {
-                $this->entries[] = $entry;
+                $entries[] = $entry;
             }
         }
+        $this->held = new SensitiveParameterValue([$text, $headers, $entries]);
     }
 
     /**
@@ -79,8 +78,7 @@ final class Ini
     /** The file as it is: as it was read, with every change made since. */
     public function text(): string
     {
-        /** @var string */
-        return $this->text->getValue();
+        return $this->held()[0];
     }
 
     /**
@@ -100,7 +98,7 @@ final class Ini
      */
     public function sections(): array
     {
-        return Lists::map(static fn(#[SensitiveParameter] array $header): ?string => $header['name'], $this->headers);
+        return Lists::map(static fn(#[SensitiveParameter] array $header): ?string => $header['name'], $this->headers());
     }
 
     /**
@@ -112,7 +110,7 @@ final class Ini
     {
         return Lists::map(
             fn(#[SensitiveParameter] array $entry): array => [$this->sectionOf($entry), $entry['key'], $entry['value']],
-            $this->entries,
+            $this->entries(),
         );
     }
 
@@ -174,7 +172,7 @@ final class Ini
         if ($back === null || Qt::escaped($back) !== Qt::escaped(Qt::unescaped($written))) {
             throw new ConfigError(Reason::Unclosed, $text, $this->taking($at));
         }
-        [$this->text, $this->headers, $this->entries] = [$read->text, $read->headers, $read->entries];
+        $this->held = $read->held;
     }
 
     /** Where the line that would take in what is written at byte `at` starts: the last before it. */
@@ -215,7 +213,7 @@ final class Ini
         $text = $this->text();
         $start = Lines::removedFrom($text, $entry['start'], $entry['end']);
         $read = new self(substr($text, 0, $start) . substr($text, $entry['end']), $this->limits);
-        [$this->text, $this->headers, $this->entries] = [$read->text, $read->headers, $read->entries];
+        $this->held = $read->held;
 
         return true;
     }
@@ -223,7 +221,39 @@ final class Ini
     /** @return array{sections: int, settings: int} */
     public function __debugInfo(): array
     {
-        return ['sections' => \count($this->headers), 'settings' => \count($this->entries)];
+        return ['sections' => \count($this->headers()), 'settings' => \count($this->entries())];
+    }
+
+    /**
+     * What {@see Ini::$held} keeps: the text, each section's header and each setting.
+     *
+     * @return array{string, list<array{name: ?string, end: int}>, list<Entry>}
+     */
+    private function held(): array
+    {
+        /** @var array{string, list<array{name: ?string, end: int}>, list<Entry>} */
+        return $this->held->getValue();
+    }
+
+    /**
+     * Each section's header, in the order of the file: its name, null for `General`, and the byte
+     * after its line.
+     *
+     * @return list<array{name: ?string, end: int}>
+     */
+    private function headers(): array
+    {
+        return $this->held()[1];
+    }
+
+    /**
+     * Each setting, in the order of the file.
+     *
+     * @return list<Entry>
+     */
+    private function entries(): array
+    {
+        return $this->held()[2];
     }
 
     /**
@@ -244,7 +274,7 @@ final class Ini
         $end = Lines::end($text);
         $line = $key . $this->between($section) . $written . $end;
         $header = null;
-        foreach ($this->headers as $index => $held) {
+        foreach ($this->headers() as $index => $held) {
             if ($section !== null && $held['name'] === $section) {
                 $header = $index;
             }
@@ -259,15 +289,15 @@ final class Ini
             $at = \strlen($text);
             $line = "{$gap}[{$name}]{$end}{$line}";
         } elseif ($section !== null) {
-            $at = $this->headers[$header]['end'] ?? 0;
-            foreach ($this->entries as $entry) {
+            $at = $this->headers()[$header]['end'] ?? 0;
+            foreach ($this->entries() as $entry) {
                 if ($entry['header'] === $header) {
                     $at = max($at, $entry['end']);
                 }
             }
         } else {
             $at = null;
-            foreach ($this->entries as $entry) {
+            foreach ($this->entries() as $entry) {
                 if ($this->sectionOf($entry) === null) {
                     $at = $entry['end'];
                 }
@@ -282,7 +312,7 @@ final class Ini
     /** Where the first section's header line starts, where the file has one. */
     private function firstHeaderStart(): ?int
     {
-        $first = $this->headers[0] ?? null;
+        $first = $this->headers()[0] ?? null;
         if ($first === null) {
             return null;
         }
@@ -299,12 +329,12 @@ final class Ini
     private function between(#[SensitiveParameter] ?string $section): string
     {
         $chosen = null;
-        foreach ($this->entries as $entry) {
+        foreach ($this->entries() as $entry) {
             if ($this->sectionOf($entry) === $section) {
                 $chosen = $entry;
             }
         }
-        $chosen ??= $this->entries[\count($this->entries) - 1] ?? null;
+        $chosen ??= $this->entries()[\count($this->entries()) - 1] ?? null;
 
         $between = $chosen === null
             ? '='
@@ -317,14 +347,14 @@ final class Ini
     /** @param Entry $entry */
     private function sectionOf(#[SensitiveParameter] array $entry): ?string
     {
-        return $entry['header'] === null ? null : $this->headers[$entry['header']]['name'] ?? null;
+        return $entry['header'] === null ? null : $this->headers()[$entry['header']]['name'] ?? null;
     }
 
     /** @return Entry|null */
     private function last(#[SensitiveParameter] ?string $section, #[SensitiveParameter] string $key): ?array
     {
         $found = null;
-        foreach ($this->entries as $entry) {
+        foreach ($this->entries() as $entry) {
             if ($entry['key'] === $key && $this->sectionOf($entry) === $section) {
                 $found = $entry;
             }

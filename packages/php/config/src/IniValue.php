@@ -16,13 +16,13 @@ use SensitiveParameterValue;
  */
 final readonly class IniValue
 {
+    /** What it holds and a list's items, out of every dump's reach; a value is not serialised. */
     private SensitiveParameterValue $held;
 
     /**
      * @param 'text'|'list'|'bytes'|'rect'|'size'|'point'|'invalid'|'kept' $kind
      * @param string|list<int>|null $held
-     * @param list<IniValue> $items a list's items, each of which keeps what it holds out of a dump
-     *                              itself, so they are held as they are
+     * @param list<IniValue> $items a list's items
      */
     private function __construct(
         /** `text`, `list`, `bytes`, `rect`, `size`, `point`, `invalid` or `kept`. */
@@ -30,9 +30,9 @@ final readonly class IniValue
         #[SensitiveParameter]
         string|array|null $held = null,
         #[SensitiveParameter]
-        private array $items = [],
+        array $items = [],
     ) {
-        $this->held = new SensitiveParameterValue($held);
+        $this->held = new SensitiveParameterValue([$held, $items]);
     }
 
     /** Text. */
@@ -120,7 +120,7 @@ final readonly class IniValue
     /** The text of a `text` or a `kept` value, or the bytes of a `bytes` one; null for any other. */
     public function said(): ?string
     {
-        $held = $this->held->getValue();
+        $held = $this->holding()[0];
 
         return \is_string($held) ? $held : null;
     }
@@ -132,7 +132,7 @@ final readonly class IniValue
      */
     public function items(): array
     {
-        return $this->items;
+        return $this->holding()[1];
     }
 
     /**
@@ -142,7 +142,7 @@ final readonly class IniValue
      */
     public function numbers(): array
     {
-        $held = $this->held->getValue();
+        $held = $this->holding()[0];
 
         $geometry = \in_array($this->kind, ['rect', 'size', 'point'], true);
 
@@ -153,5 +153,16 @@ final readonly class IniValue
     public function __debugInfo(): array
     {
         return ['kind' => $this->kind];
+    }
+
+    /**
+     * What {@see IniValue::$held} keeps: what it holds, and a list's items.
+     *
+     * @return array{string|list<int>|null, list<IniValue>}
+     */
+    private function holding(): array
+    {
+        /** @var array{string|list<int>|null, list<IniValue>} */
+        return $this->held->getValue();
     }
 }
