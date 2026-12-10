@@ -799,6 +799,8 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "jiff",
+ "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-named",

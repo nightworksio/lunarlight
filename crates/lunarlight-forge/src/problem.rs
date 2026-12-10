@@ -23,7 +23,7 @@ impl Explain for Error {
             | Kind::TooMany => (
                 "The forge, the repository or what was asked of it is not written as the forge reads it.",
                 UNASKED,
-                "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag and message, and each file by its path, once.",
+                "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once.",
             ),
             Kind::Conflict => (
                 "The branch holds other than the write expected.",
@@ -65,6 +65,11 @@ impl Explain for Error {
                 "Nothing of the delivery was read.",
                 "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
             ),
+            Kind::Unsigned => (
+                "The app's JWT could not be signed.",
+                UNASKED,
+                "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now.",
+            ),
             Kind::Unanswered(_) => (
                 "The forge did not answer.",
                 "The request may or may not have reached it.",
@@ -103,6 +108,7 @@ mod tests {
             (Kind::NotAFile, "What is at the path"),
             (Kind::Missing, "The repository, the branch or the commit"),
             (Kind::NotAnEvent, "The delivery's headers name no event"),
+            (Kind::Unsigned, "The app's JWT could not be signed"),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
                 "The forge did not answer",

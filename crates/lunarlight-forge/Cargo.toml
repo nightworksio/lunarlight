@@ -17,6 +17,10 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # A file's content, which every forge reads and writes as base64.
 base64.workspace = true
+# The whole second an app's JWT is signed at, as every JWT here counts it.
+lunarlight-clock.workspace = true
+# An app's JWT, signed through the port and written as JWS writes it.
+lunarlight-crypto.workspace = true
 # A forge found by the name it is written as.
 lunarlight-named.workspace = true
 # The times a forge writes when an issue, a pull request, a commit or a
@@ -39,8 +43,11 @@ url.workspace = true
 [dev-dependencies]
 # The flows, held to recorded conversations with each forge.
 lunarlight-cassette.workspace = true
-# The answers a flow is handed, and the step it takes.
-lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
+# The app's JWT signed in the tests, with the published key of the vectors.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["rsa"] }
+# The answers a flow is handed, the step it takes, and the random bytes the
+# signer is made with, which an RSA signature never draws from.
+lunarlight-testkit = { workspace = true, features = ["http", "rand", "vectors"] }
 
 [lints]
 workspace = true

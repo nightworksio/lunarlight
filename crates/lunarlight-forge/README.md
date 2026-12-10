@@ -63,6 +63,16 @@ What is here:
   says nothing of the rest, may; a `ReleaseEvent`; a `PullEvent`; or
   a `WorkflowRun`, each action read into one `ReleaseAction` or
   `PullAction` with the forge's own word kept beside it.
+- A GitHub App's installation tokens: `App` signs the JWT the app
+  asserts itself with, through `lunarlight-crypto`'s
+  `Signer`, RS256 and back-dated
+  `APP_JWT_BACKDATED` for clocks that drift, lasting at most
+  `MOST_APP_JWT`; with it as the API's token, `Finding` looks the
+  app's `Installation` up where it is `Installed`, and
+  `Api::installation_token` asks for an `InstallationToken`,
+  `Narrowing` it to some repositories and permissions, which
+  `InstallationToken::within` holds GitHub's answer to; and
+  `Revoking` revokes the token with itself once it is done with.
 - The answers, read into one shape whichever forge wrote them: an
   issue's or a pull request's `State`, its `Account`s, a commit's
   `Person`s. A forge that has no word for something says nothing of
@@ -112,7 +122,10 @@ assert!(matches!(&event, Event::Push(push) if push.tag() == Some("v1.0.0") && pu
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
 
-The answers are shared with any other implementation in `vectors/forge/`.
+The answers are shared with any other implementation in `vectors/forge/`,
+where a token or a JWT has a seam in it, `<>`, which a runner removes
+before it reads the case, so that a secret scanner does not read an
+invented credential as a real one.
 
 ## Lunarlight
 

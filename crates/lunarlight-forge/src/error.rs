@@ -3,6 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_crypto::CryptoError;
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
@@ -29,8 +30,8 @@ pub enum Kind {
     /// `.` or `..` name or a NUL, or is longer than
     /// [`MOST_FILE_PATH`](crate::MOST_FILE_PATH).
     BadPath,
-    /// A title, a comment, a commit's message, a pull request's branch or
-    /// a change of files is empty.
+    /// A title, a comment, a commit's message, a pull request's branch, a
+    /// change of files or an app's issuer is empty.
     Empty,
     /// A change names more files than
     /// [`MOST_CHANGED`](crate::MOST_CHANGED), or names one twice.
@@ -71,6 +72,10 @@ pub enum Kind {
     /// `X-GitHub-Event`, `X-Gitlab-Event`, `X-Forgejo-Event` and
     /// `X-Gitea-Event`, or not the one of the forge it was read as.
     NotAnEvent,
+    /// An app's JWT could not be signed: the signer refused its key, as
+    /// [`Error::crypto`] says, or the time it was signed at is too near the
+    /// first or the last a timestamp holds for the JWT to begin and end.
+    Unsigned,
     /// The forge answered with a status this does not read as an answer.
     Answered,
     /// Nothing answered, as the client's [`UnansweredKind`] says.
@@ -101,6 +106,7 @@ impl Kind {
             Self::Conflict => "conflict",
             Self::Missing => "missing",
             Self::NotAnEvent => "not_an_event",
+            Self::Unsigned => "unsigned",
             Self::Answered => "answered",
             Self::Unanswered(_) => "unanswered",
         }
@@ -120,7 +126,9 @@ impl fmt::Display for Kind {
                 "the tag, branch, commit, marker or number names nothing a forge is asked for"
             }
             Self::BadPath => "the file's path is not names joined by `/`, none of them empty",
-            Self::Empty => "the title, the comment, the message, the branch or the change is empty",
+            Self::Empty => {
+                "the title, the comment, the message, the branch, the change or the app's issuer is empty"
+            }
             Self::TooMany => "the change names more files than one commit takes, or one twice",
             Self::Unsupported => "the forge's API cannot do what was asked",
             Self::Malformed => "the forge's answer is not the JSON it should be",
@@ -134,6 +142,7 @@ impl fmt::Display for Kind {
             Self::Conflict => "the branch holds other than the write expected",
             Self::Missing => "the repository, the branch or the commit the write names is not there",
             Self::NotAnEvent => "the delivery's headers name no forge's event",
+            Self::Unsigned => "the app's JWT could not be signed",
             Self::Answered => "the forge answered with a status that is no answer to what was asked",
             Self::Unanswered(_) => "nothing answered",
         })
@@ -150,6 +159,7 @@ pub struct Error {
     wait: Option<Duration>,
     said: Option<Box<Quoted>>,
     unanswered: Option<Box<HttpError>>,
+    crypto: Option<Box<CryptoError>>,
 }
 
 impl Error {
@@ -162,6 +172,7 @@ impl Error {
             wait: None,
             said: None,
             unanswered: None,
+            crypto: None,
         }
     }
 
@@ -195,6 +206,14 @@ impl Error {
         Self {
             unanswered: Some(Box::new(error)),
             ..Self::new(kind)
+        }
+    }
+
+    /// The signer's refusal of an app's key: [`Kind::Unsigned`].
+    pub(crate) fn unsigned(error: CryptoError) -> Self {
+        Self {
+            crypto: Some(Box::new(error)),
+            ..Self::new(Kind::Unsigned)
         }
     }
 
@@ -245,6 +264,13 @@ impl Error {
     pub fn unanswered_by(&self) -> Option<&HttpError> {
         self.unanswered.as_deref()
     }
+
+    /// The signer's account of why an app's JWT was not signed, where it
+    /// refused the key.
+    #[must_use]
+    pub fn crypto(&self) -> Option<&CryptoError> {
+        self.crypto.as_deref()
+    }
 }
 
 /// The reason, then the status, the origin, the wait and what the forge
@@ -260,6 +286,9 @@ impl From<HttpError> for Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(error) = &self.unanswered {
+            return write!(f, "{}: {error}", self.kind);
+        }
+        if let Some(error) = &self.crypto {
             return write!(f, "{}: {error}", self.kind);
         }
         fmt::Display::fmt(&self.kind, f)?;
@@ -307,6 +336,7 @@ mod tests {
             (Kind::Conflict, "conflict"),
             (Kind::Missing, "missing"),
             (Kind::NotAnEvent, "not_an_event"),
+            (Kind::Unsigned, "unsigned"),
             (Kind::Answered, "answered"),
             (Kind::Unanswered(UnansweredKind::TimedOut), "unanswered"),
         ];
@@ -346,7 +376,7 @@ mod tests {
         let bare = Error::new(Kind::Empty);
         assert_eq!(
             bare.to_string(),
-            "the title, the comment, the message, the branch or the change is empty"
+            "the title, the comment, the message, the branch, the change or the app's issuer is empty"
         );
         assert_eq!(
             (bare.status(), bare.origin(), bare.wait(), bare.said()),

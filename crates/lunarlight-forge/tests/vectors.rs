@@ -100,6 +100,36 @@
 //!   "workflow", "event", "reference", "sha", "state", "said", "url",
 //!   "title" }`.
 //!
+//! `app/…` is a GitHub App's, in three kinds, each told by its second
+//! directory:
+//!
+//! - `app/jwt/…`: `input` is `{ "issuer", "at", "lasts", "key" }`, the
+//!   time RFC 3339, `lasts` the seconds its JWT lasts, which may be left
+//!   out, and `key` `{ "pkcs1" }`, the app's private key as the base64 of
+//!   its PKCS#1 DER, what GitHub's PEM holds. `expect` is `{ "ok": {
+//!   "signing_input", "jwt" } }`. The key is that of RFC 7515's appendix
+//!   A.2, and each signature a vector expects was made by OpenSSL.
+//! - `app/request/…` and `app/flow/…`: as `request/…` and `flow/…`, with
+//!   one of the calls below. A token is found as `{ "token", "expires",
+//!   "permissions", "selection", "repositories", "within" }`, `permissions`
+//!   an object of each level by its name, each repository `{ "id", "name",
+//!   "full_name" }`, or `null` where the answer names none, and `within`
+//!   whether it reaches no more than the call asked for. An installation is
+//!   found as `{ "id", "app", "account", "target", "selection",
+//!   "permissions", "suspended" }`, or `null` where it is not there.
+//!   Revoking a token finds `null`.
+//!
+//! The calls of an app are `installation`, an object of one key: `id`, a
+//! number, `repository`, a path, `organization`, `user` or `owner`, a login;
+//! `installation_token` `{ "installation", "repositories",
+//! "repository_ids", "permissions" }`, the last a list of `[name, level]`
+//! pairs, each but the first left out where it names none; and
+//! `revoke_installation_token` `{}`.
+//!
+//! A token a secret scanner would read as a credential, and every JWT, has
+//! a seam in it, `<>`, which is removed from every string before the case
+//! is run.
+//!
 //! A number, of a `call` or a `project`, is a whole number of none or more,
 //! as this crate takes one, and one past `MOST_NUMBER`, 2^53 − 1, is
 //! refused. The PHP and TypeScript packages also refuse a number less than
@@ -113,16 +143,19 @@ mod runner {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use jiff::Timestamp;
+    use lunarlight_crypto::{PrivateKey, SigningKey};
+    use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_forge::{
-        Account, Api, Branch, Change, Check, Checking, Comment, Commit, Committed, Committing,
-        Create, Delivery, Entry, Error, Event, EventLimits, File, Flow, Forge, Get, Issue, Keeping,
-        Kept, Limits, List, Listed, NewIssue, NewPull, NewRelease, On, Person, PullRequest, Push,
-        ReadFile, Release, Repository, Required, Requiring, Revision, Step, Token, Which,
-        WorkflowRun,
+        Account, Api, App, Branch, Change, Check, Checking, Comment, Commit, Committed, Committing,
+        Create, Delivery, Entry, Error, Event, EventLimits, File, Finding, Flow, Forge, Get,
+        Installation, InstallationToken, Installed, Issue, Keeping, Kept, Limits, List, Listed,
+        Narrowing, NewIssue, NewPull, NewRelease, On, Person, PullRequest, Push, ReadFile, Release,
+        Repository, Required, Requiring, Revision, Revoking, Step, Token, Which, WorkflowRun,
     };
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::FakeRandom;
+    use lunarlight_testkit::vectors::{Vector, without_seams};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -150,6 +183,38 @@ mod runner {
         bytes: Option<usize>,
         commits: Option<usize>,
         github_pushed: Option<usize>,
+        issuer: Option<String>,
+        at: Option<String>,
+        lasts: Option<u64>,
+        key: Option<Keyed>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Keyed {
+        pkcs1: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields, rename_all = "snake_case")]
+    enum Installing {
+        Id(u64),
+        Repository(String),
+        Organization(String),
+        User(String),
+        Owner(String),
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Minting {
+        installation: u64,
+        #[serde(default)]
+        repositories: Vec<String>,
+        #[serde(default)]
+        repository_ids: Vec<u64>,
+        #[serde(default)]
+        permissions: Vec<(String, String)>,
     }
 
     #[derive(Deserialize)]
@@ -292,6 +357,9 @@ mod runner {
         Checks(String),
         RequiredChecks(String),
         KeepComment(Keep),
+        Installation(Installing),
+        InstallationToken(Minting),
+        RevokeInstallationToken {},
     }
 
     /// A flow of any call.
@@ -316,6 +384,9 @@ mod runner {
         Checks(Checking),
         Required(Requiring),
         Kept(Keeping),
+        Installation(Finding),
+        Minted(Create<InstallationToken>, Narrowing),
+        Revoked(Revoking),
     }
 
     fn text(text: Option<&String>) -> &str {
@@ -421,7 +492,88 @@ mod runner {
             Call::Checks(sha) => Flowing::Checks(repository.checks(&sha)?),
             Call::RequiredChecks(name) => Flowing::Required(repository.required_checks(&name)?),
             Call::KeepComment(keep) => Flowing::Kept(keeping(repository, &keep)?),
+            app => app_flow(repository.api(), app)?,
         })
+    }
+
+    /// A flow of a GitHub App's call.
+    fn app_flow(api: &Api, call: Call) -> Result<Flowing, Error> {
+        Ok(match call {
+            Call::Installation(installing) => {
+                let installed = match &installing {
+                    Installing::Id(id) => Installed::Id(*id),
+                    Installing::Repository(path) => Installed::Repository(path),
+                    Installing::Organization(login) => Installed::Organization(login),
+                    Installing::User(login) => Installed::User(login),
+                    Installing::Owner(login) => Installed::Owner(login),
+                };
+                Flowing::Installation(api.installation(installed)?)
+            }
+            Call::InstallationToken(minting) => {
+                let mut narrowing = Narrowing::new();
+                for name in &minting.repositories {
+                    narrowing = narrowing.repository(name);
+                }
+                for id in &minting.repository_ids {
+                    narrowing = narrowing.repository_id(*id);
+                }
+                for (name, level) in &minting.permissions {
+                    narrowing = narrowing.permission(name, level);
+                }
+                let flow = api.installation_token(minting.installation, &narrowing)?;
+                Flowing::Minted(flow, narrowing)
+            }
+            Call::RevokeInstallationToken {} => Flowing::Revoked(api.revoke_installation_token()?),
+            _ => panic!("a call of a repository is not an app's"),
+        })
+    }
+
+    /// Each permission by its name, as a vector writes them.
+    fn levels(permissions: &[(String, String)]) -> Json {
+        Json::Object(
+            permissions
+                .iter()
+                .map(|(name, level)| (name.clone(), json!(level)))
+                .collect(),
+        )
+    }
+
+    fn installation(found: &Installation) -> Json {
+        json!({
+            "id": found.id(), "app": found.app(), "account": account(found.account()),
+            "target": found.target(), "selection": found.selection(),
+            "permissions": levels(found.permissions()), "suspended": time(found.suspended()),
+        })
+    }
+
+    fn token(found: &InstallationToken, narrowing: &Narrowing) -> Json {
+        let repositories = found.repositories().map(|reached| {
+            reached
+                .iter()
+                .map(|one| json!({ "id": one.id(), "name": one.name(), "full_name": one.full_name() }))
+                .collect::<Vec<_>>()
+        });
+        json!({
+            "token": found.token().expose().as_str(), "expires": found.expires().to_string(),
+            "permissions": levels(found.permissions()), "selection": found.selection(),
+            "repositories": repositories, "within": found.within(narrowing),
+        })
+    }
+
+    /// An app's JWT, as `app/jwt/…` writes it.
+    fn jwt(input: Input) -> Result<Json, Error> {
+        let mut app = App::new(&input.issuer.unwrap());
+        if let Some(lasts) = input.lasts {
+            app = app.lasting(std::time::Duration::from_secs(lasts));
+        }
+        let at: Timestamp = input.at.unwrap().parse().unwrap();
+        let der = STANDARD.decode(input.key.unwrap().pkcs1).unwrap();
+        let key = PrivateKey::from_pkcs1(&Secret::new(der)).unwrap();
+        let signer = RustCrypto::new(FakeRandom::seeded(7));
+        let signing_input = app.signing_input(at)?;
+        let jwt = lunarlight_testkit::answered(app.sign(&signer, SigningKey::Private(&key), at))
+            .unwrap()?;
+        Ok(json!({ "signing_input": signing_input, "jwt": jwt.expose().as_str() }))
     }
 
     fn keeping(repository: &Repository, keep: &Keep) -> Result<Keeping, Error> {
@@ -599,6 +751,9 @@ mod runner {
                 Self::Checks(flow) => flow.start(),
                 Self::Required(flow) => flow.start(),
                 Self::Kept(flow) => flow.start(),
+                Self::Installation(flow) => flow.start(),
+                Self::Minted(flow, _) => flow.start(),
+                Self::Revoked(flow) => flow.start(),
             }
         }
 
@@ -626,6 +781,11 @@ mod runner {
                 Self::Checks(flow) => driven(flow, answers, listed(check)),
                 Self::Required(flow) => driven(flow, answers, one(required)),
                 Self::Kept(flow) => driven(flow, answers, one(kept)),
+                Self::Installation(flow) => driven(flow, answers, one(installation)),
+                Self::Minted(flow, narrowing) => {
+                    driven(flow, answers, move |found| token(&found, &narrowing))
+                }
+                Self::Revoked(flow) => driven(flow, answers, |()| Json::Null),
             }
         }
     }
@@ -670,7 +830,17 @@ mod runner {
     }
 
     fn answer(case: &str, input: Input) -> Result<Json, Error> {
-        match case.split('/').next() {
+        let mut kinds = case.split('/');
+        let kind = match kinds.next() {
+            // A GitHub App's cases are told by their second directory.
+            Some("app") => match kinds.next() {
+                Some("jwt") => return jwt(input),
+                Some(kind @ ("request" | "flow")) => Some(kind),
+                _ => panic!("{case}: no such kind of case"),
+            },
+            kind => kind,
+        };
+        match kind {
             Some("repository") => {
                 let repository = match input.project {
                     Some(id) => api(&input)?.project(id)?,
@@ -817,9 +987,10 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        lunarlight_testkit::vectors::answer_vectors(
+        lunarlight_testkit::vectors::answer_vectors_with(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/forge"),
             "forge",
+            |_, text| Some(without_seams(&text)),
             |vector: Vector| {
                 let input: Input = serde_json::from_value(vector.input).unwrap();
                 let answer = match answer(&vector.case, input) {
