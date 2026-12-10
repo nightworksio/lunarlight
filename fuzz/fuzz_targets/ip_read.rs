@@ -5,11 +5,14 @@
 //! text, is written in a form that reads back as itself, and is held by the
 //! range of every prefix around it, by its key and by every block of the
 //! registries said to hold it; around an IPv4-mapped address, a prefix
-//! shorter than the 96 bits before the host it maps is refused. A range it
-//! reads has no bit set past its prefix, is written in a form that reads
-//! back as itself, and holds its first and its last address and nothing
-//! just outside them. A text it refuses is refused by the kind its text
-//! calls for.
+//! shorter than the 96 bits before the host it maps is refused. An address
+//! that carries nothing is public only where no block that holds it says it
+//! is not globally reachable; one that carries an IPv4 address is public
+//! just where that one is, a Teredo address never and an ISATAP one only
+//! where its IPv4 address is. A range it reads has no bit set past its
+//! prefix, is written in a form that reads back as itself, and holds its
+//! first and its last address and nothing just outside them. A text it
+//! refuses is refused by the kind its text calls for.
 
 #![no_main]
 
@@ -17,7 +20,7 @@ use std::net::IpAddr;
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_ip::{
-    Carried, Error, MOST_ADDRESS_BYTES, MOST_RANGE_BYTES, Range, key, read, special,
+    Carried, Error, MOST_ADDRESS_BYTES, MOST_RANGE_BYTES, Range, key, public, read, special,
 };
 
 fuzz_target!(|data: &[u8]| {
@@ -67,12 +70,28 @@ fn address_read(text: &str, address: IpAddr) {
             block.range
         );
     }
+    let carries = match address {
+        IpAddr::V6(six) => Carried::of(six).is_some(),
+        IpAddr::V4(_) => false,
+    };
+    if public(address) && !carries {
+        assert!(
+            special(address).all(|block| block.globally_reachable != Some(false)),
+            "{address} is public in a block that is not globally reachable"
+        );
+    }
     if let IpAddr::V6(six) = address
         && let Some(carried) = Carried::of(six)
     {
         assert!(!carried.name().is_empty());
         if let Carried::Mapped(four) = carried {
             assert_eq!(key(address), key(IpAddr::V4(four)));
+        }
+        let four = IpAddr::V4(carried.ipv4());
+        match carried {
+            Carried::Teredo { .. } => assert!(!public(address), "{address} is Teredo"),
+            Carried::Isatap(_) => assert!(!public(address) || public(four)),
+            _ => assert_eq!(public(address), public(four), "{address} and {four}"),
         }
     }
 }

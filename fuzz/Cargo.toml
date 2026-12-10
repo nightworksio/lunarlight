@@ -297,7 +297,7 @@ doc = false
 bench = false
 
 # `ip`'s reader of an address and of a range, each written back and read
-# again, and every range around an address holding it.
+# again, every range around an address holding it, and whether it is public.
 [[bin]]
 name = "ip_read"
 path = "fuzz_targets/ip_read.rs"
