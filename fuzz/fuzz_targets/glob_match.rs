@@ -3,13 +3,18 @@
 //! is worked out from the definition where both are small enough to ask.
 //!
 //! The first byte says how the glob is read: whether `**` crosses
-//! directories, whether it is kept below its root, and whether it reads
-//! classes and escapes. The first line after it is the glob, and each line
-//! after that a path. A glob that is read is no longer than it says; a path
-//! it matches is below its base and has as many segments as its depth says;
-//! a literal glob matches the path its characters spell, its base, and
-//! nothing else; and a confined glob matches no path that leaves its root.
-//! Without classes and escapes it agrees with the slow matcher.
+//! directories, whether it is kept below its root, whether it reads classes
+//! and escapes, whether it is read over a name rather than a path, and
+//! whether a class written wrongly is refused. The first line after it is
+//! the glob, and each line after that a path. A glob that is read is no
+//! longer than it says; a path it matches is below its base, or starts with
+//! it over a name, has as many segments as its depth says, and holds at
+//! least its literal characters; a literal glob matches the path its
+//! characters spell, its base, and nothing else; and a confined glob
+//! matches no path that leaves its root. Without classes and escapes it
+//! agrees with the slow matcher. The first path, read as a glob with the
+//! same options, overlaps the glob wherever a path matches both, and the
+//! two overlap or not either way round.
 
 #![no_main]
 
@@ -29,6 +34,7 @@ fuzz_target!(|data: &[u8]| {
     };
     let (deep, confined) = (flags & 1 == 1, flags & 2 == 2);
     let (classes, escapes) = (flags & 4 == 4, flags & 8 == 8);
+    let (segments, strict) = (flags & 16 == 0, flags & 32 == 32);
     let plain = !classes && !escapes;
     let mut lines = text.split('\n');
     let written = lines.next().unwrap_or_default();
@@ -36,7 +42,9 @@ fuzz_target!(|data: &[u8]| {
         .deep(deep)
         .confined(confined)
         .classes(classes)
-        .escapes(escapes);
+        .escapes(escapes)
+        .segments(segments)
+        .strict(strict);
     let glob = match Glob::with(written, options) {
         Ok(glob) => glob,
         Err(error) => {
@@ -53,46 +61,68 @@ fuzz_target!(|data: &[u8]| {
     if glob.is_literal() {
         assert!(glob.matches(glob.base()));
     }
-    for path in lines {
+    let paths: Vec<&str> = lines.collect();
+    let other = paths
+        .first()
+        .and_then(|first| Glob::with(first, options).ok());
+    if let Some(other) = &other {
+        assert_eq!(glob.overlaps(other), other.overlaps(&glob));
+    }
+    for path in paths {
         let matched = glob.matches(path);
+        if let Some(other) = other.as_ref().filter(|other| matched && other.matches(path)) {
+            assert!(glob.overlaps(other), "{written:?} {other:?} {path:?}");
+        }
         if glob.is_literal() {
             assert_eq!(matched, path == glob.base(), "{written:?} {path:?}");
         }
+        let small = plain && written.len() <= SMALL && path.len() <= SMALL;
         if !matched {
-            if plain && written.len() <= SMALL && path.len() <= SMALL {
+            if small {
                 let kept = !confined || stays_below(path).is_ok();
                 assert!(
-                    !(kept && reference(written, path, deep)),
+                    !(kept && reference(written, path, deep, segments)),
                     "{written:?} {path:?}"
                 );
             }
             continue;
         }
         assert!(!confined || stays_below(path).is_ok());
+        assert!(glob.literal_characters() <= path.chars().count());
         let base = glob.base();
-        assert!(
-            base.is_empty() || path == base || path.starts_with(&format!("{base}/")),
-            "{written:?} {path:?}"
-        );
+        let below = if segments {
+            base.is_empty() || path == base || path.starts_with(&format!("{base}/"))
+        } else {
+            path.starts_with(base)
+        };
+        assert!(below, "{written:?} {path:?}");
         if let Some(depth) = glob.depth() {
             assert_eq!(path.split('/').count(), depth, "{written:?} {path:?}");
         }
-        if plain && written.len() <= SMALL && path.len() <= SMALL {
-            assert!(reference(written, path, deep), "{written:?} {path:?}");
+        if small {
+            assert!(reference(written, path, deep, segments), "{written:?} {path:?}");
         }
     }
 });
 
+/// Whether `text` matches `glob` as one segment, or one name, by trying
+/// every split.
+fn segment(glob: &[char], text: &[char]) -> bool {
+    match glob.split_first() {
+        None => text.is_empty(),
+        Some(('*', rest)) => (0..=text.len()).any(|at| segment(rest, &text[at..])),
+        Some(('?', rest)) => !text.is_empty() && segment(rest, &text[1..]),
+        Some((wanted, rest)) => text.first() == Some(wanted) && segment(rest, &text[1..]),
+    }
+}
+
 /// Whether `path` matches `glob`, worked out from the definition one
-/// segment at a time and by trying every split.
-fn reference(glob: &str, path: &str, deep: bool) -> bool {
-    fn segment(glob: &[char], text: &[char]) -> bool {
-        match glob.split_first() {
-            None => text.is_empty(),
-            Some(('*', rest)) => (0..=text.len()).any(|at| segment(rest, &text[at..])),
-            Some(('?', rest)) => !text.is_empty() && segment(rest, &text[1..]),
-            Some((wanted, rest)) => text.first() == Some(wanted) && segment(rest, &text[1..]),
-        }
+/// segment at a time and by trying every split, or over a name as one.
+fn reference(glob: &str, path: &str, deep: bool, segments: bool) -> bool {
+    if !segments {
+        let glob: Vec<char> = glob.chars().collect();
+        let text: Vec<char> = path.chars().collect();
+        return segment(&glob, &text);
     }
     fn walk(globs: &[&str], paths: &[&str], deep: bool) -> bool {
         match globs.split_first() {
