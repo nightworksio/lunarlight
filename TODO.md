@@ -753,7 +753,14 @@ the architecture table lands with the crate.
       cell a spreadsheet would run as a formula. The owner's choice: a
       cell whose formula sign comes after leading spaces, tabs or line
       ends is guarded too, since a spreadsheet skips them before it reads
-      a formula, as OWASP advises. The hard part: every sign a
+      a formula, as OWASP advises; a cell that is wholly a plain decimal
+      number (an optional sign, digits, and optionally a `.` and digits,
+      no exponent, no space) is not guarded, so `-5` and `+5.5` stay
+      numbers and `-5e3`, `- 5` and `-5+1` are guarded; the full-width
+      signs `＝`, `＋`, `－` and `＠` are guarded too; `statement` reads
+      UTF-16 by its byte order mark in every line-based format, through
+      `csv`; and neither Excel's `sep=` line nor the refusal of a zipped
+      spreadsheet is read. The hard part: every sign a
       spreadsheet starts a formula with, and a guard that a reader of the
       file can take off again.
 - [ ] **P9.14 A digest of parts, and buckets.** (agent:
