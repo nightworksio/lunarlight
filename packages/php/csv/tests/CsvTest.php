@@ -14,6 +14,7 @@ use Lunarlight\Csv\Limits;
 use Lunarlight\Csv\Reading;
 use Lunarlight\Csv\Reason;
 use Lunarlight\Csv\Writer;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\TestCase;
 
 final class CsvTest extends TestCase
@@ -176,6 +177,8 @@ final class CsvTest extends TestCase
             $table->__debugInfo(),
         );
         self::assertStringNotContainsString('secret', print_r($table, true));
+        self::assertStringNotContainsString('secret', Dumps::of($table) . Dumps::of($table->rows()[0]));
+        self::assertSame(['secret', 'word'], $table->rows()[0]->cells());
     }
 
     public function testTheDelimiterFoundIsTheOneThatCutsTheFirstRowIntoTheMostCells(): void

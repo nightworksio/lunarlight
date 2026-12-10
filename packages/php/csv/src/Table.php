@@ -5,10 +5,20 @@ declare(strict_types=1);
 namespace Lunarlight\Csv;
 
 use SensitiveParameter;
+use SensitiveParameterValue;
 
-/** The rows of a file, with the delimiter they were cut at and the encoding they were read in. */
+/**
+ * The rows of a file, with the delimiter they were cut at and the encoding they were read in.
+ *
+ * A dump shows its rows by their count alone: they are held in a `SensitiveParameterValue`, so
+ * neither `var_export`, a cast to an array nor `json_encode` reads them, and a table is not
+ * serialised.
+ */
 final readonly class Table
 {
+    /** Its rows, out of every dump's reach. */
+    private SensitiveParameterValue $rows;
+
     /**
      * @param list<Row> $rows
      *
@@ -16,16 +26,19 @@ final readonly class Table
      */
     public function __construct(
         #[SensitiveParameter]
-        private array $rows,
+        array $rows,
         private string $delimiter,
         private Encoding $encoding,
         private bool $marked,
-    ) {}
+    ) {
+        $this->rows = new SensitiveParameterValue($rows);
+    }
 
     /** @return list<Row> Its rows, in the order of the file. */
     public function rows(): array
     {
-        return $this->rows;
+        /** @var list<Row> */
+        return $this->rows->getValue();
     }
 
     /** The delimiter its rows were cut at: the one named, or the one found. */
@@ -54,7 +67,7 @@ final readonly class Table
     public function __debugInfo(): array
     {
         return [
-            'rows' => \count($this->rows),
+            'rows' => \count($this->rows()),
             'delimiter' => $this->delimiter,
             'encoding' => $this->encoding->value,
             'marked' => $this->marked,
