@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Units\Tests;
+
+use Lunarlight\Tools\Tables;
+use Lunarlight\Units\Places;
+use Lunarlight\Units\Reason;
+use Lunarlight\Units\Size;
+use Lunarlight\Units\Unit;
+use PHPUnit\Framework\TestCase;
+
+/** What is written in two languages is the same in both: the Rust crate's tables say what it is. */
+final class TablesTest extends TestCase
+{
+    public function testTheBoundsAreTheCrates(): void
+    {
+        self::assertSame(
+            [
+                'MOST_BYTES' => (string) Size::MOST_BYTES,
+                'MOST_FRACTION_DIGITS' => Size::MOST_FRACTION_DIGITS,
+                'MOST_PLACES' => Places::MOST,
+                'MOST_TEXT_BYTES' => Size::MOST_TEXT_BYTES,
+                'PLACES' => Places::one()->get(),
+            ],
+            array_diff_key(Tables::of('units'), ['KINDS' => true, 'UNITS' => true]),
+        );
+    }
+
+    public function testEachUnitHasTheCratesSymbolAndSize(): void
+    {
+        self::assertSame(
+            Tables::of('units')['UNITS'] ?? null,
+            array_map(static fn(Unit $unit): array => [$unit->value, (string) $unit->bytes()], Unit::cases()),
+        );
+    }
+
+    public function testEachReasonHasTheCratesNameAndWords(): void
+    {
+        self::assertSame(
+            Tables::of('units')['KINDS'] ?? null,
+            array_map(static fn(Reason $reason): array => [$reason->value, $reason->says()], Reason::cases()),
+        );
+    }
+}

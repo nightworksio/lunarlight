@@ -1,0 +1,26 @@
+{
+  "name": "nightworksio/lunarlight-units",
+  "description": "Sizes in bytes, read and written in decimal and binary units, each by its own symbol, rounded as the Rust crate rounds them",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Units\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Units\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh units check",
+    "vectors": "../tools/run.sh units vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
