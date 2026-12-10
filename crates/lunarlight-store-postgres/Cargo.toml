@@ -11,13 +11,14 @@ publish.workspace = true
 
 [dependencies]
 bytes.workspace = true
+# The TLS every native adapter speaks.
+lunarlight-native.workspace = true
 lunarlight-secret.workspace = true
 lunarlight-store.workspace = true
 rustls.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tokio-postgres.workspace = true
 tokio-rustls.workspace = true
-webpki-roots.workspace = true
 
 [dev-dependencies]
 lunarlight-testkit.workspace = true

@@ -4,7 +4,8 @@ Layer 3, edges, runtime adapter: the SQL port over Postgres, for native hosts.
 
 `Postgres` is a `Sql` over one connection. This is where a runtime is
 allowed: the connection is read on a task of tokio's. TLS is rustls, never
-OpenSSL, so a static musl build keeps working.
+OpenSSL, so a static musl build keeps working, and which certificates it
+accepts is `lunarlight-native`'s, which every native adapter shares.
 
 ## Lunarlight
 

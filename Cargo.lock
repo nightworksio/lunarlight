@@ -2568,6 +2568,7 @@ name = "lunarlight-store-postgres"
 version = "0.0.0"
 dependencies = [
  "bytes",
+ "lunarlight-native",
  "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
@@ -2576,7 +2577,6 @@ dependencies = [
  "tokio",
  "tokio-postgres",
  "tokio-rustls",
- "webpki-roots",
 ]
 
 [[package]]

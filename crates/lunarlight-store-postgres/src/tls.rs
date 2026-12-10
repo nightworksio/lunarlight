@@ -6,10 +6,9 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
+use lunarlight_native::{Accepting, Roots, TlsError};
 use lunarlight_store::StoreError;
-use rustls::pki_types::pem::PemObject as _;
-use rustls::pki_types::{CertificateDer, InvalidDnsNameError, ServerName};
-use rustls::{ClientConfig, RootCertStore};
+use rustls::pki_types::{InvalidDnsNameError, ServerName};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio_postgres::tls::{ChannelBinding, MakeTlsConnect, TlsConnect, TlsStream};
 use tokio_rustls::TlsConnector;
@@ -20,31 +19,29 @@ pub(crate) struct Tls(TlsConnector);
 
 impl Tls {
     /// TLS to a server whose certificate Mozilla's authorities signed, or those in
-    /// the PEM text `roots`.
+    /// the PEM text `roots`, as `lunarlight-native` makes it for every native
+    /// adapter.
     pub(crate) fn trusting(roots: Option<&str>) -> Result<Self, StoreError> {
-        let unread = |why: &str| {
-            StoreError::refused(format_args!(
-                "the certificate authorities cannot be read: {why}"
-            ))
+        let accepting = Accepting {
+            roots: roots.map(|pem| Roots {
+                origin: "the options",
+                pem,
+            }),
+            ..Accepting::PUBLIC
         };
-        let mut trusted: RootCertStore = webpki_roots::TLS_SERVER_ROOTS.iter().cloned().collect();
-        let held = trusted.len();
-        for certificate in CertificateDer::pem_slice_iter(roots.unwrap_or_default().as_bytes()) {
-            let certificate = certificate.map_err(|error| unread(&error.to_string()))?;
-            trusted
-                .add(certificate)
-                .map_err(|error| unread(&error.to_string()))?;
-        }
-        if roots.is_some() && trusted.len() == held {
-            return Err(unread("there is no certificate in them"));
-        }
-        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let config = ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .map_err(StoreError::refused)?
-            .with_root_certificates(trusted)
-            .with_no_client_auth();
+        let config = lunarlight_native::client(&accepting).map_err(unmade)?;
         Ok(Self(TlsConnector::from(Arc::new(config))))
+    }
+}
+
+/// Why no TLS could be made, as a store says it: the roots are the options'
+/// own, so they are named as the options name them.
+fn unmade(error: TlsError) -> StoreError {
+    match error {
+        TlsError::Roots { reason, .. } => StoreError::refused(format_args!(
+            "the certificate authorities cannot be read: {reason}"
+        )),
+        other => StoreError::refused(other),
     }
 }
 
@@ -117,5 +114,29 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Encrypted<S> {
 
     fn poll_shutdown(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.0).poll_shutdown(context)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_store::FailedKind;
+
+    use super::*;
+
+    #[test]
+    fn tls_that_cannot_be_made_is_refused_in_the_store_s_words() {
+        let reason = "it is empty".to_owned();
+        let roots = unmade(TlsError::Roots {
+            origin: "the options".to_owned(),
+            reason: reason.clone(),
+        });
+        assert_eq!(roots.failed(), FailedKind::Refused);
+        assert_eq!(
+            roots.reason(),
+            "the certificate authorities cannot be read: it is empty"
+        );
+        let other = unmade(TlsError::Unmade { reason });
+        assert_eq!(other.failed(), FailedKind::Refused);
+        assert_eq!(other.reason(), "TLS could not be set up: it is empty");
     }
 }
