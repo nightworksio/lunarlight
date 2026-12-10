@@ -8,6 +8,7 @@ use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Http\HttpDate;
 use Lunarlight\Http\Response;
+use SensitiveParameter;
 
 /**
  * What the answer to a request for a connection says beside its body.
@@ -20,7 +21,7 @@ final class Answer
     private const float LONGEST = 18_446_744_073_709_551_616.0;
 
     /** The body of `response`, where it was read and is UTF-8. */
-    public static function body(Response $response): ?string
+    public static function body(#[SensitiveParameter] Response $response): ?string
     {
         return $response->body !== null && Utf8::is($response->body) ? $response->body : null;
     }
@@ -33,7 +34,7 @@ final class Answer
      * No sign, exponent or word is read as a number, so every language that reads the field reads
      * the same wait. The wait is the service's own word and has no ceiling but the last instant.
      */
-    public static function retryAfter(Response $response): ?int
+    public static function retryAfter(#[SensitiveParameter] Response $response): ?int
     {
         $after = $response->header('retry-after');
         if ($after === null || !Utf8::is($after)) {
