@@ -43,9 +43,10 @@
 //! [`NotAnOrigin`] each explain themselves as a
 //! `lunarlight_problem::Problem`.
 //!
-//! This crate decides and sends nothing. A runtime adapter
-//! (`lunarlight-egress-reqwest`, `-fetch`, `-spin`) sends, so this crate
-//! still builds for wasm32.
+//! This crate decides, and neither sends nor connects. A runtime adapter
+//! does: `lunarlight-egress-reqwest`, `-fetch` and `-spin` send, and
+//! `lunarlight-egress-tokio` connects, so this crate still builds for
+//! wasm32.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
