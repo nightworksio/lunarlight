@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/an-item-that-holds-nothing-is-left-out",
+  "input": {
+    "text": "a<ul><li></li><li>b<li><ul><li></ul><li></ul><ol><li></li><li>c</li></ol><l<li><li>i><<AA><X><li><li><lii><li>"
+  },
+  "expect": {
+    "ok": "a\n- b\n\n2. c\n\n- i\\>\\<"
+  }
+}
