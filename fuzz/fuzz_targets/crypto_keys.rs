@@ -7,12 +7,14 @@
 //! each form it has and read again, which must give the same key: what is
 //! read and what is written agree, whatever the input. A COSE key is read
 //! from the start of the bytes, and the same key from those it says it
-//! took alone.
+//! took alone. A certificate that is read is read again from the bytes it
+//! says it was read from, to the same certificate.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::jws::{Compact, JwsError};
+use lunarlight_crypto::x509::Certificate;
 use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits, PrivateKey, PublicKey};
 use lunarlight_secret::Secret;
 
@@ -24,7 +26,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let text = String::from_utf8_lossy(bytes);
-    match choice % 11 {
+    match choice % 12 {
         0 => public(PublicKey::from_spki(bytes)),
         1 => public(PublicKey::from_pkcs1(bytes)),
         2 => public(PublicKey::from_pem(&text)),
@@ -35,6 +37,7 @@ fuzz_target!(|data: &[u8]| {
         7 => set(JwkSet::read(bytes)),
         8 => set(JwkSet::read_within(bytes, TIGHT)),
         9 => cose(bytes),
+        10 => certificate(bytes),
         _ => token(&text),
     }
 });
@@ -130,5 +133,21 @@ fn token(text: &str) {
         let found = token.key(&none, algorithm).map(Jwk::id);
         assert_eq!(found, Err(JwsError::UnknownKey));
     }
+    drop(token.certificates().map_err(|error| error.to_string()));
     drop(format!("{token:?} {}", token.payload().len()));
+}
+
+fn certificate(bytes: &[u8]) {
+    let read = match Certificate::read(bytes) {
+        Ok(read) => read,
+        Err(error) => return drop(error.to_string()),
+    };
+    assert_eq!(read.der(), bytes);
+    assert_eq!(Certificate::read(read.der()).as_ref(), Ok(&read));
+    assert!(read.version() == 1 || read.version() == 3);
+    let signed = read.signed_with(read.key());
+    assert!(signed.is_none_or(|algorithm| algorithm.key() == read.key().kind()));
+    assert!(read.purposes().is_none_or(|named| !named.is_empty()));
+    let held = read.basic_constraints();
+    assert!(held.is_none_or(|held| held.authority() || held.longest_path().is_none()));
 }
