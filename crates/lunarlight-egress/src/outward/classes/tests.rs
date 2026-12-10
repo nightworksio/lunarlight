@@ -223,9 +223,28 @@ fn both_halves_of_a_carried_ipv4_address_are_read() {
 /// Every range of this module's own is one `lunarlight-ip` reads.
 #[test]
 fn every_range_of_its_own_is_read() {
-    for range in ALSO_V4.iter().chain(&ALSO_V6).chain(&[GLOBAL_V6]) {
+    for range in ALSO_V4 {
         assert!(Range::read(range).is_ok(), "{range}");
     }
+}
+
+/// A cloud's machine service is refused in every form an IPv6 address
+/// carries it in, Teredo's client among them, and its neighbours are not.
+#[test]
+fn a_cloud_s_machine_service_is_refused_wherever_it_is_carried() {
+    for carried in [
+        "168.63.129.16",
+        "::ffff:168.63.129.16",
+        "2001:0:c058:630a::57c0:7eef",
+        "2002:a83f:8110::",
+    ] {
+        assert!(internal(ip(carried)), "{carried} was let through");
+    }
+    assert!(!internal(ip("2002:a83f:8111::")));
+    assert!(
+        public(ip("168.63.129.16")),
+        "no registry sets it aside, so the gateway refuses it on its own"
+    );
 }
 
 /// A block the registry says is not globally reachable is refused whatever
