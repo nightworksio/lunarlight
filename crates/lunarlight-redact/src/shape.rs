@@ -74,9 +74,13 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>)] = &[
         r#"machine[ \t]+[^ \t]+[ \t]+login[ \t]+[^ \t]+[ \t]+password[ \t]+([^ \t"'\\]+)"#,
         None,
     ),
+    // A JWT: a header of JSON, so `eyJ`, and either a payload and a
+    // signature, or the four parts of an encrypted one, whose encrypted key is
+    // empty where the key was agreed beforehand. The longer is tried first, so
+    // that no part of an encrypted one is left showing.
     (
         "jwt",
-        r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})",
+        r"(?:^|[^A-Za-z0-9_-]|\\[nrt]|%[0-9A-Fa-f]{2})(eyJ[A-Za-z0-9_-]{10,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}))",
         None,
     ),
     (

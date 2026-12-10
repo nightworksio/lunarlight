@@ -129,6 +129,26 @@ fn a_login_goes_up_to_the_last_at_sign_of_the_authority() {
     }
 }
 
+/// An encrypted JWT is taken whole, its five parts, with its encrypted key
+/// empty where the key was agreed beforehand; an empty part elsewhere, or a
+/// part too few, is no token.
+#[test]
+fn an_encrypted_jwt_is_taken_by_its_five_parts() {
+    let jwt = standard("jwt");
+    let header = joined("ey<>JhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0");
+    let direct = format!("{header}..aXYtb2YtdHdlbHZl.Y2lwaGVy.dGFn");
+    let wrapped = format!("{header}.ZW5jcnlwdGVkLWtleQ.aXYtb2YtdHdlbHZl.Y2lwaGVy.dGFn");
+    assert_eq!(found(&jwt, &format!("refused {direct}.")), [direct]);
+    assert_eq!(found(&jwt, &format!("\"{wrapped}\"")), [wrapped]);
+    for near in [
+        format!("{header}..aXYtb2YtdHdlbHZl.Y2lwaGVy"),
+        format!("{header}.a2V5..Y2lwaGVy.dGFn"),
+        format!("{header}..aXY.Y2lwaGVy."),
+    ] {
+        assert_eq!(found(&jwt, &near), Vec::<String>::new(), "{near}");
+    }
+}
+
 #[test]
 fn a_shape_stops_where_its_value_does() {
     let aws = standard("aws");
