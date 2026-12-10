@@ -260,6 +260,14 @@ struct Writer {
     /// of its own beside an item, but the next item follows on the next
     /// line, or the list would read as loose.
     broken: Option<usize>,
+    /// Whether the line of a heading is being written, which a break would
+    /// end with the heading's text still to come.
+    heading: bool,
+    /// How many breaks came on a line that holds nothing yet, after a
+    /// break: each is a line of a backslash alone, written once text
+    /// follows in the paragraph, as a backslash that ends a paragraph is no
+    /// break but itself.
+    breaks: usize,
 }
 
 impl Writer {
@@ -279,6 +287,8 @@ impl Writer {
             spanned: false,
             fresh: true,
             broken: None,
+            heading: false,
+            breaks: 0,
         }
     }
 
@@ -408,7 +418,34 @@ impl Writer {
         if self.broken == Some(self.out.len()) {
             self.block();
         }
+        for _ in 0..std::mem::take(&mut self.breaks) {
+            self.lead();
+            self.out.push_str("\\\n");
+        }
         self.lead();
+    }
+
+    /// A line break. In Markdown it ends the line of text being written
+    /// with two spaces. On a line that holds nothing yet it is held until
+    /// text follows where a break ended the line above, and is nothing at
+    /// the start of a block, where Markdown has no break. Where a list item
+    /// or the start of a list ended a block, it starts one.
+    fn broke(&mut self) {
+        if self.form == Form::Markdown {
+            if self.broken == Some(self.out.len()) {
+                self.block();
+            }
+            self.trim_end();
+            if !self.out.is_empty() && !self.out.ends_with('\n') {
+                self.out.push_str("  \n");
+            } else if self.out.ends_with("  \n") || self.out.ends_with("\\\n") {
+                self.breaks = self.breaks.saturating_add(1);
+            }
+        } else {
+            self.trim_end();
+            self.out.push('\n');
+        }
+        self.fresh = true;
     }
 
     fn trim_end(&mut self) {
@@ -421,6 +458,8 @@ impl Writer {
             self.space();
             return;
         }
+        self.heading = false;
+        self.breaks = 0;
         if self.beside() {
             self.fresh = true;
             return;
@@ -440,6 +479,8 @@ impl Writer {
             self.space();
             return;
         }
+        self.heading = false;
+        self.breaks = 0;
         if self.beside() {
             self.fresh = true;
             return;
@@ -614,18 +655,12 @@ impl Writer {
         }
         match name {
             // A break beside a marker breaks nothing: the line holds no
-            // text yet, and the marker alone would be left on it.
+            // text yet, and the marker alone would be left on it. In a
+            // heading it is a space: a heading is one line of Markdown,
+            // and the text after a break would be a paragraph of its own.
             "br" if self.beside() => self.fresh = true,
-            "br" => {
-                self.trim_end();
-                let to = if self.form == Form::Markdown {
-                    "  \n"
-                } else {
-                    "\n"
-                };
-                self.out.push_str(to);
-                self.fresh = true;
-            }
+            "br" if self.heading => self.space(),
+            "br" => self.broke(),
             "hr" => {
                 self.block();
                 // Beside the markers of items, a rule of `-` would make the
@@ -643,6 +678,7 @@ impl Writer {
                     .unwrap_or(1);
                 self.lead();
                 self.mark(&format!("{} ", "#".repeat(level)));
+                self.heading = self.form == Form::Markdown;
             }
             "strong" | "b" => self.open_mark("**"),
             "em" | "i" => self.open_mark("*"),

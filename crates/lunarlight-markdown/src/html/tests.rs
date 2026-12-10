@@ -585,6 +585,36 @@ fn every_block_an_item_holds_stays_in_it() {
     }
 }
 
+/// A break ends a line of its paragraph, and a second one a line of a
+/// backslash alone, which keeps the paragraph going where a blank line
+/// would end it; it is written only once text follows, as a backslash
+/// that ends a paragraph is itself. A break at the start of a block shows
+/// nothing, and one in a heading is a space, as a heading is one line.
+#[test]
+fn a_break_keeps_its_paragraph_and_its_heading() {
+    for (html, written) in [
+        ("a<br><br>b<br><br>", "a  \n\\\nb"),
+        ("a<br><br><br><b>b</b>", "a  \n\\\n\\\n**b**"),
+        ("<ul><li>a<br><br>b</ul>", "- a  \n  \\\n  b"),
+        ("<blockquote>a<br><br>b</blockquote>", "> a  \n> \\\n> b"),
+        ("a<br><br><p>b", "a  \n\nb"),
+        ("a<p><br>b", "a\n\nb"),
+        ("<ul><li>a</li><br>b</ul>", "- a\n\n  b"),
+        ("a<ul><br>b<li>c</ul>", "a\n\nb\n- c"),
+        ("<h2>a<br>b</h2>", "## a b"),
+        ("<h2>a<p>b<br>c", "## a\n\nb  \nc"),
+    ] {
+        let markdown = md(html);
+        assert_eq!(markdown, written, "{html}");
+        assert_eq!(
+            normal(found(&markdown)),
+            normal(shown(&dom(html))),
+            "{html}"
+        );
+    }
+    assert_eq!(plain("a<br><br>b"), "a\n\nb");
+}
+
 /// A block as Markdown and HTML both have it: what the structural check
 /// compares, without the text.
 #[derive(Debug, Clone, PartialEq)]
@@ -786,7 +816,7 @@ fn normal(blocks: Vec<Block>) -> Vec<Block> {
 /// already tried, and is skipped.
 #[test]
 fn markdown_reads_back_into_the_blocks_the_html_shows() {
-    const PIECES: [&str; 15] = [
+    const PIECES: [&str; 16] = [
         "a",
         "1234567890. ",
         "<ul>",
@@ -800,6 +830,7 @@ fn markdown_reads_back_into_the_blocks_the_html_shows() {
         "<hr>",
         "<pre>",
         "<p>",
+        "<br>",
         "<h2>",
         "</h2>",
     ];
@@ -826,7 +857,7 @@ fn markdown_reads_back_into_the_blocks_the_html_shows() {
                 ));
             }
         }
-        // The next pick of pieces, counting in base fifteen, one longer
+        // The next pick of pieces, counting in base sixteen, one longer
         // once every pick of this length is done.
         match picks.iter().rposition(|&pick| pick + 1 < PIECES.len()) {
             Some(at) => {
