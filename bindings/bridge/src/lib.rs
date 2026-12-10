@@ -154,6 +154,8 @@ const CARRIED: &[&str] = &[
     "statement",
     #[cfg(feature = "webhook")]
     "webhook",
+    #[cfg(feature = "webhook-id-token")]
+    "webhook-id-token",
     #[cfg(feature = "webhook-sign")]
     "webhook-sign",
 ];
@@ -195,6 +197,7 @@ mod tests {
                 "redact": version,
                 "statement": version,
                 "webhook": version,
+                "webhook-id-token": version,
                 "webhook-sign": version,
             })
         );

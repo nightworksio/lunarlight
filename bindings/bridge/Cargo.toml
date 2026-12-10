@@ -22,6 +22,7 @@ default = [
   "messageformat-dates",
   "messageformat-lists",
   "messageformat-numbers",
+  "webhook-id-token",
   "webhook-sign",
 ]
 engines = ["messageformat", "redact", "statement", "webhook"]
@@ -59,6 +60,15 @@ webhook = [
   "dep:lunarlight-port",
   "dep:lunarlight-secret",
   "dep:lunarlight-webhook",
+]
+# The check of an ID token, or of a bearer token, against the rules a caller
+# states. A binding that verifies vendors' deliveries alone leaves it out,
+# and carries no rules, no claim patterns and no reader of them.
+webhook-id-token = [
+  "webhook",
+  # The instant a request names, as the check reads the time.
+  "dep:lunarlight-clock",
+  "lunarlight-webhook/id-token",
 ]
 # The sending side of webhook, so a sender signs with the engine as a
 # receiver verifies with it. A binding that only verifies leaves it out, and
