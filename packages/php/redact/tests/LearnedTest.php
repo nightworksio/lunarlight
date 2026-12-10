@@ -11,6 +11,7 @@ use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Learned;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\TestCase;
 use ValueError;
 
@@ -56,7 +57,7 @@ final class LearnedTest extends TestCase
     public function testNothingAboutItShowsAValue(): void
     {
         $clock = new StoppedClock(new DateTimeImmutable('@0'));
-        $learned = new Learned(8)->timed($clock);
+        $learned = new Learned(8, known: ['known value'])->timed($clock);
         $learned->keep(Secret::named('B', self::SECRET));
         $learned->keepUntil(Secret::of('another value'), new DateTimeImmutable('@1'));
         self::assertSame(
@@ -71,7 +72,8 @@ final class LearnedTest extends TestCase
             ],
             $learned->__debugInfo(),
         );
-        self::assertStringNotContainsString(self::SECRET, print_r($learned, true));
+        self::assertSame(0, preg_match('/' . self::SECRET . '|known/', print_r($learned, true) . Dumps::of($learned)));
+        self::assertSame('a [REDACTED]', $learned->redactor()->text('a known value'));
         try {
             serialize($learned);
             self::fail('it is serialised');

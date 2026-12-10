@@ -11,6 +11,7 @@ use Lunarlight\Clock\Clock;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
+use SensitiveParameterValue;
 use ValueError;
 
 /**
@@ -85,6 +86,12 @@ final class Learned
     private string $crowded = 'not';
 
     /**
+     * The shapes and the values known from the start, out of every dump's reach: a known value is
+     * often handed in as a bare text.
+     */
+    private readonly SensitiveParameterValue $rules;
+
+    /**
      * Values learned for a redactor of the rules a {@see Redactor} is made of, none of them yet,
      * each left alone where it is shorter than `shortest` characters: a short value stands for
      * every place its characters are.
@@ -102,11 +109,12 @@ final class Learned
         private readonly string $marker = Secret::REDACTED,
         private readonly ?Keys $keys = null,
         #[SensitiveParameter]
-        private readonly ?array $shapes = null,
+        ?array $shapes = null,
         #[SensitiveParameter]
-        private readonly array $known = [],
+        array $known = [],
     ) {
         self::counted($shortest, 'the shortest value');
+        $this->rules = new SensitiveParameterValue([$shapes, $known]);
     }
 
     /**
@@ -223,12 +231,11 @@ final class Learned
     {
         $this->prune();
 
-        return $this->built ??= new Redactor(
-            $this->marker,
-            $this->keys,
-            $this->shapes,
-            [...$this->known, ...$this->learned()],
-        );
+        /** @var array{?list<Shape>, array<string|Secret>} $rules */
+        $rules = $this->rules->getValue();
+        [$shapes, $known] = $rules;
+
+        return $this->built ??= new Redactor($this->marker, $this->keys, $shapes, [...$known, ...$this->learned()]);
     }
 
     /** A gate for every value held now of at least the shortest length. */
