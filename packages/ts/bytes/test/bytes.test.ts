@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { failures } from '../../tools/vectors.ts';
 import {
     base64,
+    counts,
     debugQuoted,
     fromBase64,
     fromLenientBase64,
@@ -186,4 +187,24 @@ test('the digest is SHA-256 across the edges of a block', () => {
 test('bytes are written in lower-case hexadecimal, two digits to a byte', () => {
     expect(hex(Uint8Array.of(0, 0x0f, 0xa0, 0xff))).toBe('000fa0ff');
     expect(hex(new Uint8Array())).toBe('');
+});
+
+test('a bound is a count: a whole number, and not negative', () => {
+    expect(() => {
+        counts();
+    }).not.toThrow();
+    expect(() => {
+        counts(0, 1, Number.MAX_SAFE_INTEGER);
+    }).not.toThrow();
+    for (const [bound, written] of [
+        [-1, '-1'],
+        [0.5, '0.5'],
+        [Number.NaN, 'NaN'],
+        [Number.POSITIVE_INFINITY, 'Infinity'],
+        [Number.MAX_SAFE_INTEGER + 1, '9007199254740992'],
+    ] as const) {
+        expect(() => {
+            counts(1, bound);
+        }).toThrow(new RangeError(`a limit is a count, not ${written}`));
+    }
 });
