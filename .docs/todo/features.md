@@ -380,7 +380,12 @@ the architecture table lands with the crate.
       default written out is still refused; a TPM statement signed with
       RS1 is taken wherever `tpm` is; a record says `certified` or
       `uncertified`; Apple's statement with an `alg` is refused; and TPM
-      manufacturer ids are not checked.
+      manufacturer ids are not checked. As built in phase 6, on the
+      recommendations: a relying party reads certificates leniently, with
+      no strict setting of its own; a serial number of zero is taken, and
+      refused only where reading is strict; every statement of a compound
+      attestation must hold, at most four of them; and its record keeps
+      only `compound` and the strongest attestation given.
 - [ ] **P9.23 `ip`: address ranges, and special-use names.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, S) A new L0
       component, `ip`, with PHP and TS twins and vectors every language
