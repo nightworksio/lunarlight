@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Gateway\Tests;
 
 use Lunarlight\Gateway\Discord;
+use Lunarlight\Gateway\Limits;
 use Lunarlight\Gateway\Slack;
 use Lunarlight\Tools\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -65,6 +66,15 @@ final class TablesTest extends TestCase
         self::assertSame(
             "/^[a-z_]{1,{$most}}$/D",
             new ReflectionClassConstant(Slack\Session::class, 'CODE')->getValue(),
+        );
+    }
+
+    public function testTheDefaultLimitsAreTheRustCrates(): void
+    {
+        $limits = new Limits();
+        self::assertSame(
+            Tables::of('gateway')['LIMITS'] ?? null,
+            ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth()],
         );
     }
 
