@@ -23,15 +23,19 @@ use Lunarlight\Ci\Workflow\WorkflowError;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Tools\Input;
-use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Lunarlight\Yaml\Options;
+use Override;
 use RuntimeException;
 
 /**
  * The vectors of `vectors/ci/` this package carries, whose shapes are written at the head of
  * `crates/lunarlight-ci/tests/vectors.rs`: `id-token/`, `uses/`, `workflow/` and `action/`. What a job's
  * variables say of its run, the log and the summary, and the results service are the crate's.
+ *
+ * The request for an ID token a caller makes of a URL and a token it holds itself,
+ * `id-token/held-by-the-caller/`, is passed over: this package, which the extension is to replace,
+ * does not make it.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -40,11 +44,15 @@ final class VectorsTest extends VectorsTestCase
     /** The directories this package answers. */
     private const array CARRIED = ['id-token/', 'uses/', 'workflow/', 'action/'];
 
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = ['id-token/held-by-the-caller/'];
+
     /** @return array<string, array{string}> */
+    #[Override]
     public static function vectors(): array
     {
         return array_filter(
-            Vector::paths(self::COMPONENT),
+            parent::vectors(),
             static fn(string $case): bool => array_any(
                 self::CARRIED,
                 static fn(string $carried): bool => str_starts_with($case, $carried),
