@@ -30,7 +30,14 @@
 //!   [`RustCrypto::takes`] says which of the two a key is before there is a
 //!   signature.
 //! - An ECDSA signature is made as RFC 6979 makes it, from the key and the
-//!   message alone, so the same two give the same signature.
+//!   message alone, so the same two give the same signature. Either curve
+//!   signs over SHA-256 or SHA-384, the hash cut to the curve's bits where
+//!   it is longer, and its nonce derived with that hash.
+//! - RSA over SHA-1 and ML-DSA are checked and never made: signing with
+//!   either is [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported).
+//!   An ML-DSA signature is checked with an empty context, as COSE and
+//!   X.509 make one; one of another length, or whose parts are out of
+//!   their bounds, signed nothing.
 //! - Ed25519 is checked strictly. A key or a signature's point of small
 //!   order, a key that is not written in the one canonical way, and a
 //!   signature whose point or scalar is not, are all a signature that does
@@ -52,14 +59,16 @@
 //!
 //! # Features
 //!
-//! Each family of algorithms is a feature, all on by default: `rsa`,
-//! `ecdsa`, `ed25519`, `seal` for sealing, `sealed-box` for libsodium's
-//! sealed box, `ecdh` for the key agreement and `push` for the content
-//! coding and Web Push, each of the last three a build without it does not
-//! carry out at all. A build that turns one off
-//! leaves its arithmetic out, and answers its algorithms as
+//! Each family of algorithms is a feature, all on by default but one:
+//! `rsa`, `ecdsa`, `ed25519`, `ml-dsa`, `seal` for sealing, `sealed-box`
+//! for libsodium's sealed box, `ecdh` for the key agreement and `push` for
+//! the content coding and Web Push, each of the last three a build without
+//! it does not carry out at all. A build that turns one off leaves its
+//! arithmetic out, and answers its algorithms as
 //! [`CryptoError::Unsupported`](lunarlight_crypto::CryptoError::Unsupported).
-//! HMAC is always there.
+//! HMAC is always there. `sha1`, which checks RSA over SHA-1, is off unless
+//! a build opts in: SHA-1's collisions are within reach, and what still
+//! needs it is a TPM's attestation.
 
 #![forbid(unsafe_code)]
 
@@ -71,6 +80,8 @@ mod ecdsa;
 mod ed25519;
 #[cfg(feature = "rsa")]
 mod keys;
+#[cfg(feature = "ml-dsa")]
+mod ml_dsa;
 #[cfg(feature = "push")]
 mod push;
 #[cfg(feature = "rsa")]

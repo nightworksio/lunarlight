@@ -226,6 +226,12 @@ ed25519-compact = { version = "2.6", default-features = false }
 # algorithm names and the reader of a PKCS#8 key.
 p256 = { version = "0.14", default-features = false, features = ["alloc", "ecdsa", "pkcs8"] }
 p384 = { version = "0.14", default-features = false, features = ["alloc", "ecdsa", "pkcs8"] }
+# The ECDSA beneath the two curves, for a signature over the hash of the
+# other curve, whose nonce RFC 6979 derives with that hash.
+ecdsa = { version = "0.17", default-features = false, features = ["algorithm"] }
+# ML-DSA (FIPS 204), whose signatures are checked and never made. Without its
+# default features it draws no random bytes and reads no PKCS#8.
+ml-dsa = { version = "0.1", default-features = false }
 # Ed25519, whose strict check refuses a signature that was altered and a key
 # or a point of small order.
 ed25519-dalek = { version = "3", default-features = false, features = ["pkcs8", "zeroize"] }

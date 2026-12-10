@@ -67,9 +67,9 @@ impl<R: Random> RustCrypto<R> {
                         crate::keys::signed((padding, hash), &key, &self.random, message)
                     }),
                     #[cfg(feature = "ecdsa")]
-                    Scheme::EcdsaP256 => crate::ecdsa::p256::signed(der, message),
+                    Scheme::EcdsaP256(hash) => crate::ecdsa::p256::signed(der, hash, message),
                     #[cfg(feature = "ecdsa")]
-                    Scheme::EcdsaP384 => crate::ecdsa::p384::signed(der, message),
+                    Scheme::EcdsaP384(hash) => crate::ecdsa::p384::signed(der, hash, message),
                     #[cfg(feature = "ed25519")]
                     Scheme::Ed25519 => ed25519(der).map(|key| {
                         use ed25519_dalek::Signer as _;
@@ -98,9 +98,13 @@ impl<R: Random> RustCrypto<R> {
             #[cfg(feature = "rsa")]
             Scheme::Rsa(..) => crate::keys::half(&*self.rsa.private(key)?),
             #[cfg(feature = "ecdsa")]
-            Scheme::EcdsaP256 => PublicKey::ec(Curve::P256, &crate::ecdsa::p256::half(der)?).ok(),
+            Scheme::EcdsaP256(_) => {
+                PublicKey::ec(Curve::P256, &crate::ecdsa::p256::half(der)?).ok()
+            }
             #[cfg(feature = "ecdsa")]
-            Scheme::EcdsaP384 => PublicKey::ec(Curve::P384, &crate::ecdsa::p384::half(der)?).ok(),
+            Scheme::EcdsaP384(_) => {
+                PublicKey::ec(Curve::P384, &crate::ecdsa::p384::half(der)?).ok()
+            }
             #[cfg(feature = "ed25519")]
             Scheme::Ed25519 => PublicKey::ed25519(ed25519(der)?.verifying_key().as_bytes()).ok(),
         });

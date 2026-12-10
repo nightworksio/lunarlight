@@ -128,6 +128,7 @@ pub fn private(name: &str, body: &str) -> lunarlight_crypto::PrivateKey {
 #[cfg(any(
     feature = "ecdsa",
     feature = "ed25519",
+    feature = "ml-dsa",
     feature = "seal",
     feature = "sealed-box"
 ))]

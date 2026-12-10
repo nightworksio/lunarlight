@@ -176,6 +176,14 @@ pub(crate) fn holds(
     with_hash!(hash, over(padding, key, message, signature))
 }
 
+/// Whether `signature` is the RSASSA-PKCS1-v1_5 signature over SHA-1 of
+/// `message` by `key`.
+#[cfg(feature = "sha1")]
+pub(crate) fn holds_sha1(key: &rsa::PublicKey, message: &[u8], signature: &[u8]) -> bool {
+    key.pkcs1v15_verify::<sha1::Sha1>(message, signature)
+        .is_ok()
+}
+
 /// The public half of the private key `key`.
 pub(crate) fn half(key: &rsa::PrivateKey) -> Option<PublicKey> {
     PublicKey::rsa(&key.n().to_be_bytes(), &key.e().to_be_bytes()).ok()

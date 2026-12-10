@@ -238,3 +238,124 @@ mod asymmetric {
         );
     }
 }
+
+/// RSA over SHA-1, which a build checks where it opts in, with every other
+/// family on for the keys it reads.
+#[cfg(all(feature = "sha1", feature = "ecdsa", feature = "ed25519"))]
+mod sha1 {
+    use super::*;
+    use crate::testing::{RFC7515_A2, base64};
+
+    /// OpenSSL's RSASSA-PKCS1-v1_5 signature over SHA-1, by RFC 7515's key
+    /// of appendix A.2, of [`MESSAGE`].
+    const SIGNATURE: &str = "dXDIwjz6ehCK2AFYSpENZYZS8IJLyrvLla/A5lkFy0QYtpd6II/jTrOCaKd1D+XkBYt+bVtM\
+        Y8M14OPs77W3ZzhJQqbdHS6G/qxOHPZ4ThxNWl9SgDGSkvI0Z3eKuCcHQUXGhu9GdMBPblV6isQMFX4AvIUJzfQC3B\
+        tuO3GisjqfjTrGgbpYbTf21bTPGRYgDmFtoMGCZHrt8Re40VRxknpgDSSNu5+YzYLcPE7k902BwzsAp9gWa6xzsEVv4\
+        OyGPprjx3Hj2rx3wM8wYbAcylwGOWSzNf9Di1KmbCtVp7u/zJ3KoHwT+HxkWQg28a31ts9KeqmIAw/PvSZTH1HjcA==";
+    const MESSAGE: &[u8] = b"the message every algorithm signs here";
+
+    #[test]
+    fn a_signature_over_sha_1_holds_where_it_is_one_and_is_never_made() {
+        let example = example(RFC7515_A2);
+        let key = example.key.verifying();
+        let signature = base64(SIGNATURE);
+        let sha1 = Algorithm::RsaPkcs1Sha1;
+        assert_eq!(verify(sha1, key, MESSAGE, &signature), Ok(true));
+        assert_eq!(verify(sha1, key, b"another", &signature), Ok(false));
+        assert_eq!(
+            verify(Algorithm::RsaPkcs1Sha256, key, MESSAGE, &signature),
+            Ok(false)
+        );
+        assert_eq!(
+            verify(sha1, key, &example.input, &example.signature),
+            Ok(false)
+        );
+        let short = lunarlight_crypto::PublicKey::rsa(&[0xc5; 128], &[1, 0, 1]).unwrap();
+        assert_eq!(
+            verify(sha1, (&short).into(), MESSAGE, &signature),
+            Err(CryptoError::Refused { name: None })
+        );
+        let private = example.key.private().unwrap();
+        assert_eq!(
+            crate::testing::pure().signed(sha1, private.into(), MESSAGE),
+            Err(CryptoError::Unsupported { algorithm: sha1 })
+        );
+    }
+}
+
+/// A build that does not opt in checks no signature over SHA-1.
+#[cfg(not(feature = "sha1"))]
+#[test]
+fn a_signature_over_sha_1_is_not_checked_unless_a_build_opts_in() {
+    let key = lunarlight_crypto::PublicKey::rsa(&[0xc5; 256], &[1, 0, 1]).unwrap();
+    assert_eq!(
+        verify(Algorithm::RsaPkcs1Sha1, (&key).into(), b"m", &[0; 256]),
+        Err(CryptoError::Unsupported {
+            algorithm: Algorithm::RsaPkcs1Sha1
+        })
+    );
+}
+
+/// ML-DSA, checked through the port as its own module checks it.
+#[cfg(feature = "ml-dsa")]
+mod ml_dsa {
+    use lunarlight_crypto::{KeyKind, PublicKey};
+    use serde_json::Value;
+
+    use super::*;
+    use crate::testing::unhex;
+
+    #[test]
+    fn a_signature_of_ml_dsa_holds_through_the_port_by_a_key_of_its_parameter_set() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../fixtures/ml-dsa.json")).unwrap();
+        let made = cases
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|case| case["from"] == "openssl");
+        let sets = [
+            (Algorithm::MlDsa44, KeyKind::MlDsa44),
+            (Algorithm::MlDsa65, KeyKind::MlDsa65),
+            (Algorithm::MlDsa87, KeyKind::MlDsa87),
+        ];
+        for (case, (algorithm, kind)) in made.zip(sets) {
+            let bytes = |name: &str| unhex(case[name].as_str().unwrap());
+            let key = PublicKey::ml_dsa(kind, &bytes("key")).unwrap();
+            let (message, signature) = (bytes("message"), bytes("signature"));
+            assert_eq!(
+                verify(algorithm, (&key).into(), &message, &signature),
+                Ok(true),
+                "{algorithm}"
+            );
+            assert_eq!(
+                verify(algorithm, (&key).into(), b"another", &signature),
+                Ok(false),
+                "{algorithm}"
+            );
+            let other = if algorithm == Algorithm::MlDsa44 {
+                Algorithm::MlDsa65
+            } else {
+                Algorithm::MlDsa44
+            };
+            assert!(matches!(
+                verify(other, (&key).into(), &message, &signature),
+                Err(CryptoError::WrongKey { .. })
+            ));
+        }
+    }
+}
+
+/// A build without ML-DSA checks none of its signatures.
+#[cfg(not(feature = "ml-dsa"))]
+#[test]
+fn a_signature_of_ml_dsa_is_not_checked_without_its_feature() {
+    let key = lunarlight_crypto::PublicKey::ml_dsa(lunarlight_crypto::KeyKind::MlDsa44, &[0; 1312])
+        .unwrap();
+    assert_eq!(
+        verify(Algorithm::MlDsa44, (&key).into(), b"m", &[0; 2420]),
+        Err(CryptoError::Unsupported {
+            algorithm: Algorithm::MlDsa44
+        })
+    );
+}

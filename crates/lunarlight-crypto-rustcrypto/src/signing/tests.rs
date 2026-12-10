@@ -92,6 +92,8 @@ mod asymmetric {
             (Algorithm::RsaPssSha384, rsa.private().unwrap()),
             (Algorithm::RsaPssSha512, rsa.private().unwrap()),
             (Algorithm::EcdsaP256Sha256, ec.private().unwrap()),
+            (Algorithm::EcdsaP256Sha384, ec.private().unwrap()),
+            (Algorithm::EcdsaP384Sha256, wide.private().unwrap()),
             (Algorithm::EcdsaP384Sha384, wide.private().unwrap()),
             (Algorithm::Ed25519, ed.private().unwrap()),
         ] {
@@ -105,13 +107,17 @@ mod asymmetric {
                 !verify(algorithm, &public, b"massage", &signature),
                 "{algorithm}"
             );
-            // Each algorithm's own hash and padding, and no other's.
+            // Each algorithm's own hash and padding, and no other's, of
+            // those this build checks.
             for other in Algorithm::ALL {
                 if other != algorithm && other.key() == algorithm.key() {
-                    assert!(
-                        !verify(other, &public, b"message", &signature),
-                        "{algorithm} as {other}"
+                    let checked = RustCrypto::verifying().verified(
+                        other,
+                        (&public).into(),
+                        b"message",
+                        &signature,
                     );
+                    assert_ne!(checked, Ok(true), "{algorithm} as {other}");
                 }
             }
         }

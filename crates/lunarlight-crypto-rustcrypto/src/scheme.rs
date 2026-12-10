@@ -7,9 +7,9 @@
 //! does not carry out, and says so.
 
 use lunarlight_crypto::Algorithm;
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "asymmetric", feature = "ml-dsa"))]
 use lunarlight_crypto::KeyKind;
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "asymmetric", feature = "ml-dsa", feature = "sha1"))]
 use lunarlight_crypto::{Material, PublicKey};
 
 /// A hash of the SHA-2 family.
@@ -18,6 +18,19 @@ pub(crate) enum Hash {
     Sha256,
     Sha384,
     Sha512,
+}
+
+impl Hash {
+    /// The digest of `message` under the hash.
+    #[cfg(feature = "ecdsa")]
+    pub(crate) fn digest(self, message: &[u8]) -> Vec<u8> {
+        use sha2::Digest as _;
+        match self {
+            Self::Sha256 => sha2::Sha256::digest(message).to_vec(),
+            Self::Sha384 => sha2::Sha384::digest(message).to_vec(),
+            Self::Sha512 => sha2::Sha512::digest(message).to_vec(),
+        }
+    }
 }
 
 /// How an RSA signature is padded.
@@ -38,11 +51,24 @@ pub(crate) enum Scheme {
     #[cfg(feature = "rsa")]
     Rsa(Padding, Hash),
     #[cfg(feature = "ecdsa")]
-    EcdsaP256,
+    EcdsaP256(Hash),
     #[cfg(feature = "ecdsa")]
-    EcdsaP384,
+    EcdsaP384(Hash),
     #[cfg(feature = "ed25519")]
     Ed25519,
+}
+
+/// How a signature of an algorithm that is checked and never made is
+/// checked.
+#[cfg(any(feature = "ml-dsa", feature = "sha1"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Check {
+    /// RSASSA-PKCS1-v1_5 over SHA-1.
+    #[cfg(feature = "sha1")]
+    RsaSha1,
+    /// ML-DSA, of the parameter set its key's kind names.
+    #[cfg(feature = "ml-dsa")]
+    MlDsa,
 }
 
 /// The hash of each HMAC.
@@ -87,12 +113,40 @@ const SCHEMES: &[(Algorithm, Scheme)] = &[
         Scheme::Rsa(Padding::Pss, Hash::Sha512),
     ),
     #[cfg(feature = "ecdsa")]
-    (Algorithm::EcdsaP256Sha256, Scheme::EcdsaP256),
+    (Algorithm::EcdsaP256Sha256, Scheme::EcdsaP256(Hash::Sha256)),
     #[cfg(feature = "ecdsa")]
-    (Algorithm::EcdsaP384Sha384, Scheme::EcdsaP384),
+    (Algorithm::EcdsaP256Sha384, Scheme::EcdsaP256(Hash::Sha384)),
+    #[cfg(feature = "ecdsa")]
+    (Algorithm::EcdsaP384Sha256, Scheme::EcdsaP384(Hash::Sha256)),
+    #[cfg(feature = "ecdsa")]
+    (Algorithm::EcdsaP384Sha384, Scheme::EcdsaP384(Hash::Sha384)),
     #[cfg(feature = "ed25519")]
     (Algorithm::Ed25519, Scheme::Ed25519),
 ];
+
+/// How each algorithm that is checked and never made is checked, of those
+/// whose feature is on.
+#[cfg(any(feature = "ml-dsa", feature = "sha1"))]
+const CHECKS: &[(Algorithm, Check)] = &[
+    #[cfg(feature = "sha1")]
+    (Algorithm::RsaPkcs1Sha1, Check::RsaSha1),
+    #[cfg(feature = "ml-dsa")]
+    (Algorithm::MlDsa44, Check::MlDsa),
+    #[cfg(feature = "ml-dsa")]
+    (Algorithm::MlDsa65, Check::MlDsa),
+    #[cfg(feature = "ml-dsa")]
+    (Algorithm::MlDsa87, Check::MlDsa),
+];
+
+/// How a signature of `algorithm` is checked, where it is one that is
+/// checked and never made.
+#[cfg(any(feature = "ml-dsa", feature = "sha1"))]
+pub(crate) fn check(algorithm: Algorithm) -> Option<Check> {
+    CHECKS
+        .iter()
+        .find(|(named, _)| *named == algorithm)
+        .map(|(_, check)| *check)
+}
 
 /// The hash of the HMAC `algorithm` is, where it is one.
 pub(crate) fn hmac(algorithm: Algorithm) -> Option<Hash> {
@@ -135,6 +189,16 @@ pub(crate) fn rsa_numbers(key: &PublicKey) -> Option<(&[u8], &[u8])> {
 pub(crate) fn point(key: &PublicKey) -> Option<&[u8]> {
     match key.material() {
         Material::Ec { point, .. } => Some(point),
+        _ => None,
+    }
+}
+
+/// The kind of an ML-DSA key, which names its parameter set, and its
+/// bytes.
+#[cfg(feature = "ml-dsa")]
+pub(crate) fn ml_dsa(key: &PublicKey) -> Option<(KeyKind, &[u8])> {
+    match key.material() {
+        Material::MlDsa { kind, key } => Some((kind, key)),
         _ => None,
     }
 }

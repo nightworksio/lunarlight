@@ -15,16 +15,22 @@ publish.workspace = true
 # big numbers each cost a module that must stay small more than it can
 # spare. HMAC is always there. An algorithm whose feature is off is
 # answered as one that is not carried out here.
-default = ["ecdh", "ecdsa", "ed25519", "push", "rsa", "seal", "sealed-box"]
+default = ["ecdh", "ecdsa", "ed25519", "ml-dsa", "push", "rsa", "seal", "sealed-box"]
 # Elliptic curve Diffie-Hellman on P-256, with the arithmetic its ECDSA is
 # made with.
 ecdh = ["dep:lunarlight-secret", "dep:p256", "dep:zeroize"]
-# ECDSA on P-256 and P-384.
-ecdsa = ["dep:p256", "dep:p384", "asymmetric"]
+# ECDSA on P-256 and P-384, over SHA-256 or SHA-384 on either.
+ecdsa = ["dep:ecdsa", "dep:p256", "dep:p384", "asymmetric"]
 # Ed25519.
 ed25519 = ["dep:ed25519-dalek", "asymmetric"]
+# ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS 204), checked and never made.
+ml-dsa = ["dep:ml-dsa"]
 # RSA, with PKCS#1 v1.5 and PSS padding.
 rsa = ["dep:rsa", "asymmetric"]
+# RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
+# build opts in: SHA-1's collisions are within reach, and what still needs
+# it is a TPM's attestation, which a passkey's server reads.
+sha1 = ["dep:sha1", "rsa"]
 # On with any of the three above, and not for a caller to name: there is an
 # algorithm that signs with a private key.
 asymmetric = []
@@ -49,12 +55,17 @@ sealed-box = [
 aes-gcm = { workspace = true, optional = true }
 # The nonce of a sealed box.
 blake2 = { workspace = true, optional = true }
+# A signature over the hash of the other curve, its nonce derived by RFC
+# 6979 with that hash.
+ecdsa = { workspace = true, optional = true }
 # The X25519 of a sealed box.
 curve25519-dalek = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 hkdf = { workspace = true, optional = true }
 hmac.workspace = true
 lunarlight-crypto.workspace = true
+# Its keys decoded and its signatures checked, with no random bytes drawn.
+ml-dsa = { workspace = true, optional = true }
 # Where a nonce, a salt and the blinding of an RSA signature are drawn from.
 lunarlight-rand.workspace = true
 # What is opened is answered as a secret.
@@ -70,6 +81,8 @@ rsa = { workspace = true, features = ["encoding"], optional = true }
 # when it is dropped.
 salsa20 = { workspace = true, features = ["zeroize"], optional = true }
 sha2 = { workspace = true, features = ["oid"] }
+# With its identifier too, for RSA PKCS#1 over SHA-1.
+sha1 = { workspace = true, features = ["oid"], optional = true }
 # A sealed box's tag compared in the same time whatever it holds.
 subtle = { workspace = true, optional = true }
 # Zeroing the buffer a value is sealed or opened in.

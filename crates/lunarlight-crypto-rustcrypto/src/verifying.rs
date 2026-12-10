@@ -3,9 +3,13 @@
 use std::future::{Future, ready};
 
 use hmac::{Hmac, KeyInit as _, Mac as _};
+#[cfg(feature = "asymmetric")]
+use lunarlight_crypto::PublicKey;
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 
 use crate::RustCrypto;
+#[cfg(any(feature = "ml-dsa", feature = "sha1"))]
+use crate::scheme::Check;
 #[cfg(feature = "asymmetric")]
 use crate::scheme::Scheme;
 use crate::scheme::{self, Hash};
@@ -48,37 +52,76 @@ impl<R> RustCrypto<R> {
                 let key = shared.secret().expose();
                 Ok(mac_holds(hash, key, message, signature))
             }
-            // A point that is not on its curve, and an Ed25519 key a strict
-            // check does not take, signed nothing; an RSA key the library
-            // does not take is refused.
-            #[cfg(feature = "asymmetric")]
-            VerifyingKey::Public(public) => match scheme::scheme(algorithm).ok_or(unsupported)? {
-                #[cfg(feature = "rsa")]
-                Scheme::Rsa(padding, hash) => {
-                    let key = self
-                        .rsa
-                        .public(public)
-                        .ok_or(CryptoError::Refused { name: None })?;
-                    Ok(crate::keys::holds(
-                        (padding, hash),
-                        &key,
-                        message,
-                        signature,
-                    ))
+            VerifyingKey::Public(public) => {
+                #[cfg(feature = "asymmetric")]
+                if let Some(scheme) = scheme::scheme(algorithm) {
+                    return self.made(scheme, public, message, signature);
                 }
-                #[cfg(feature = "ecdsa")]
-                Scheme::EcdsaP256 => Ok(scheme::point(public)
-                    .is_some_and(|point| crate::ecdsa::p256::holds(point, message, signature))),
-                #[cfg(feature = "ecdsa")]
-                Scheme::EcdsaP384 => Ok(scheme::point(public)
-                    .is_some_and(|point| crate::ecdsa::p384::holds(point, message, signature))),
-                #[cfg(feature = "ed25519")]
-                Scheme::Ed25519 => Ok(scheme::ed25519(public)
-                    .is_some_and(|key| crate::ed25519::holds(key, message, signature))),
-            },
-            #[cfg(not(feature = "asymmetric"))]
-            VerifyingKey::Public(_) => Err(unsupported),
+                // An algorithm that is checked and never made.
+                #[cfg(any(feature = "ml-dsa", feature = "sha1"))]
+                if let Some(check) = scheme::check(algorithm) {
+                    return match check {
+                        #[cfg(feature = "sha1")]
+                        Check::RsaSha1 => Ok(crate::keys::holds_sha1(
+                            &self.rsa_key(public)?,
+                            message,
+                            signature,
+                        )),
+                        #[cfg(feature = "ml-dsa")]
+                        Check::MlDsa => Ok(scheme::ml_dsa(public).is_some_and(|(kind, key)| {
+                            crate::ml_dsa::holds(kind, key, message, signature)
+                        })),
+                    };
+                }
+                let _ = (public, message, signature);
+                Err(unsupported)
+            }
         }
+    }
+
+    /// Whether `signature` is `key`'s of `message` as `scheme` makes one.
+    ///
+    /// A point that is not on its curve, and an Ed25519 key a strict check
+    /// does not take, signed nothing; an RSA key the library does not take
+    /// is refused.
+    #[cfg(feature = "asymmetric")]
+    fn made(
+        &self,
+        scheme: Scheme,
+        key: &PublicKey,
+        message: &[u8],
+        signature: &[u8],
+    ) -> Result<bool, CryptoError> {
+        match scheme {
+            #[cfg(feature = "rsa")]
+            Scheme::Rsa(padding, hash) => {
+                let key = self.rsa_key(key)?;
+                Ok(crate::keys::holds(
+                    (padding, hash),
+                    &key,
+                    message,
+                    signature,
+                ))
+            }
+            #[cfg(feature = "ecdsa")]
+            Scheme::EcdsaP256(hash) => Ok(scheme::point(key)
+                .is_some_and(|point| crate::ecdsa::p256::holds(point, hash, message, signature))),
+            #[cfg(feature = "ecdsa")]
+            Scheme::EcdsaP384(hash) => Ok(scheme::point(key)
+                .is_some_and(|point| crate::ecdsa::p384::holds(point, hash, message, signature))),
+            #[cfg(feature = "ed25519")]
+            Scheme::Ed25519 => Ok(scheme::ed25519(key)
+                .is_some_and(|key| crate::ed25519::holds(key, message, signature))),
+        }
+    }
+
+    /// The RSA key `key` is, where the library takes it, and its refusal
+    /// where it does not.
+    #[cfg(feature = "rsa")]
+    fn rsa_key(&self, key: &PublicKey) -> Result<rsa::PublicKey, CryptoError> {
+        self.rsa
+            .public(key)
+            .ok_or(CryptoError::Refused { name: None })
     }
 }
 
