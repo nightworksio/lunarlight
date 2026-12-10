@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Gateway;
 
-use ValueError;
+use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 
 /**
  * The most a session reads of one frame it receives: how many bytes, and how deep.
@@ -22,21 +23,19 @@ final readonly class Limits
     /**
      * At most `bytes` bytes, in UTF-8, at most `depth` arrays and objects inside each other.
      *
-     * @throws ValueError where either is below 0
+     * @throws InvalidArgumentException where either is negative
      */
     public function __construct(
         private int $bytes = 4 * 1024 * 1024,
         private int $depth = 128,
     ) {
-        if ($bytes < 0 || $depth < 0) {
-            throw new ValueError("a limit is a count, not {$bytes} or {$depth}");
-        }
+        Bounds::counts($bytes, $depth);
     }
 
     /**
      * The same limits, reading at most `bytes` bytes of a frame, in UTF-8.
      *
-     * @throws ValueError where it is below 0
+     * @throws InvalidArgumentException where it is negative
      */
     public function bytes(int $bytes): self
     {
@@ -46,7 +45,7 @@ final readonly class Limits
     /**
      * The same limits, reading at most `depth` arrays and objects inside each other.
      *
-     * @throws ValueError where it is below 0
+     * @throws InvalidArgumentException where it is negative
      */
     public function depth(int $depth): self
     {

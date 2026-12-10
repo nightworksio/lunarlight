@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Gateway\Tests;
 
 use Closure;
+use InvalidArgumentException;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Internal\Frame;
 use Lunarlight\Gateway\Kind;
@@ -13,7 +14,6 @@ use Lunarlight\Json\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
-use ValueError;
 
 final class FrameTest extends TestCase
 {
@@ -53,13 +53,13 @@ final class FrameTest extends TestCase
         self::assertSame(['too_deep', 0], self::refused(static fn() => self::read('{}', $small->depth(0))));
         self::assertSame([4 * 1024 * 1024, 128], [new Limits()->mostBytes(), new Limits()->mostDepth()]);
         self::assertSame([0, 9], self::read('{"op": 1}', new Limits()->bytes(9)->depth(1))->span);
-        $this->expectExceptionObject(new ValueError('a limit is a count, not -1 or 128'));
+        $this->expectExceptionObject(new InvalidArgumentException('a limit is a count, not -1'));
         new Limits()->bytes(-1);
     }
 
     public function testALimitOfDepthIsACount(): void
     {
-        $this->expectExceptionObject(new ValueError('a limit is a count, not 1 or -1'));
+        $this->expectExceptionObject(new InvalidArgumentException('a limit is a count, not -1'));
         new Limits()->bytes(1)->depth(-1);
     }
 
