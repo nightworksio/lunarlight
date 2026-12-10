@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/bytes/utf16-a-second-mark-is-text",
+  "input": {
+    "hex": "fefffeff0061"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-16be",
+      "marked": true,
+      "rows": [
+        { "line": 1, "cells": ["\ufeffa"] }
+      ]
+    }
+  }
+}

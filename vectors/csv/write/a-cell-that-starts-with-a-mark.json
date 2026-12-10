@@ -1,0 +1,19 @@
+{
+  "component": "csv",
+  "case": "write/a-cell-that-starts-with-a-mark",
+  "input": {
+    "rows": [
+      [
+        "\ufeffa",
+        "b"
+      ],
+      [
+        "c",
+        "\ufeffd"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "\"\ufeffa\",b\r\nc,\"\ufeffd\"\r\n"
+  }
+}

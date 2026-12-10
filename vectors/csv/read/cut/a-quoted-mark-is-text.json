@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-quoted-mark-is-text",
+  "input": {
+    "text": "\"\ufeffa\",b"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["\ufeffa", "b"] }
+      ]
+    }
+  }
+}
