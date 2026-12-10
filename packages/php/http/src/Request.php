@@ -119,6 +119,12 @@ final readonly class Request
         return $this->method === 'GET' || $this->method === 'HEAD' || $this->repeatable;
     }
 
+    /** The body, or null where it has none: a {@see Secret} where it carries a credential. */
+    public function body(): string|Secret|null
+    {
+        return $this->body;
+    }
+
     /**
      * The body as it is sent, a {@see Secret} exposed: for the client that sends the request, and
      * for nothing else.

@@ -19,7 +19,7 @@ final class CallTest extends TestCase
         $request = (new Request('POST', 'https://api.example/', [], null, 10))
             ->idempotent(IdempotencyKey::new('k'))
             ->json('{}');
-        self::assertSame(['{}', 10, true], [$request->body, $request->mostBytes, $request->repeatable]);
+        self::assertSame(['{}', 10, true], [$request->body(), $request->mostBytes, $request->repeatable]);
     }
 
     public function testARefusalQuotesItsBodyWithheldAndWithWhatIsNotUtf8Replaced(): void

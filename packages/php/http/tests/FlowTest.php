@@ -93,7 +93,7 @@ final class FlowTest extends TestCase
         $plain = new Request('GET', 'https://api.example');
         self::assertSame(
             [[], null, Request::MOST, 32 << 20],
-            [$plain->headers, $plain->body, $plain->mostBytes, Request::MOST],
+            [$plain->headers, $plain->body(), $plain->mostBytes, Request::MOST],
         );
         self::assertSame('none', $plain->__debugInfo()['body']);
         self::assertSame([null, '2 bytes'], [$plain->exposedBody(), $request->__debugInfo()['body']]);
@@ -108,7 +108,13 @@ final class FlowTest extends TestCase
         );
         self::assertSame(
             ['POST', 'https://api.example/a', '{}', 10, false],
-            [$replaced->method, $replaced->url->expose(), $replaced->body, $replaced->mostBytes, $replaced->repeatable],
+            [
+                $replaced->method,
+                $replaced->url->expose(),
+                $replaced->body(),
+                $replaced->mostBytes,
+                $replaced->repeatable,
+            ],
         );
         $keyed = $request->idempotent(IdempotencyKey::new('k'));
         self::assertTrue($keyed->replacing('X', SecretText::of('x'))->repeatable);

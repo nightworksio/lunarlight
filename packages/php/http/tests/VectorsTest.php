@@ -289,7 +289,7 @@ final class VectorsTest extends VectorsTestCase
                     static fn(array $header): array => [$header[0], $header[1]->expose()],
                     $request->headers,
                 ),
-                'body' => $request->body,
+                'body' => $request->body(),
             ]];
         }
         self::assertStringContainsString('/call/answer/', $this->case);
