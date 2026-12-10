@@ -8,6 +8,7 @@ use Lunarlight\Tools\HeldComparator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
+use SebastianBergmann\Comparator\ComparisonFailure;
 use SebastianBergmann\Comparator\Factory;
 use SensitiveParameterValue;
 
@@ -33,6 +34,26 @@ final class HeldComparatorTest extends TestCase
         self::assertEqualsCanonicalizing(self::holding(['b', 'a']), self::holding(['a', 'b']));
         self::assertEqualsIgnoringCase(self::holding('HUNTER2'), self::holding('hunter2'));
         self::assertNotEquals(self::holding('HUNTER2'), self::holding('hunter2'));
+        // Values of two types are compared as two of those types are, whichever comes first.
+        self::assertNotEquals(self::holding([1]), self::holding('1'));
+        self::assertNotEquals(self::holding('1'), self::holding([1]));
+    }
+
+    /** Asked as a comparator is, with nothing more, it compares exactly, in order and in case. */
+    public function testItComparesExactlyWhereNothingMoreIsAsked(): void
+    {
+        $comparator = Factory::getInstance()->getComparatorFor(
+            new SensitiveParameterValue(1),
+            new SensitiveParameterValue(1),
+        );
+        foreach ([[1.0, 1.05], [['b', 'a'], ['a', 'b']], ['HUNTER2', 'hunter2']] as [$one, $other]) {
+            try {
+                $comparator->assertEquals(new SensitiveParameterValue($one), new SensitiveParameterValue($other));
+                self::fail('two values that differ are equal');
+            } catch (ComparisonFailure $failure) {
+                self::assertStringContainsString('neither is shown', $failure->getMessage());
+            }
+        }
     }
 
     /** @return iterable<string, array{mixed, mixed, string}> */

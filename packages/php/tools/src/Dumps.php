@@ -30,6 +30,12 @@ final class Dumps
             $serialised = '';
         }
 
-        return var_export($value, true) . var_export((array) $value, true) . json_encode($value) . $serialised;
+        // Which comes first says nothing: a test asks what is in them, never where.
+        return implode('', [
+            var_export($value, true),
+            var_export((array) $value, true),
+            json_encode($value),
+            $serialised,
+        ]);
     }
 }
