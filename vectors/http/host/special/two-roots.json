@@ -6,7 +6,7 @@
   },
   "expect": {
     "ok": {
-      "special_use": null,
+      "special_use": "example",
       "customary": null
     }
   }

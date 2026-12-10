@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/localhost-two-roots",
+  "input": {
+    "name": "localhost.."
+  },
+  "expect": {
+    "ok": {
+      "special_use": "localhost",
+      "customary": null
+    }
+  }
+}

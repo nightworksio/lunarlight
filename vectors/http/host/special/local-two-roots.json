@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/local-two-roots",
+  "input": {
+    "name": "printer.local.."
+  },
+  "expect": {
+    "ok": {
+      "special_use": "local",
+      "customary": null
+    }
+  }
+}

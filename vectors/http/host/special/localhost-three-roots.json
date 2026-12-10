@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/localhost-three-roots",
+  "input": {
+    "name": "LOCALHOST..."
+  },
+  "expect": {
+    "ok": {
+      "special_use": "localhost",
+      "customary": null
+    }
+  }
+}

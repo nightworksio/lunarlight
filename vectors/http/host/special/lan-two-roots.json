@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "host/special/lan-two-roots",
+  "input": {
+    "name": "nas.lan.."
+  },
+  "expect": {
+    "ok": {
+      "special_use": null,
+      "customary": "lan"
+    }
+  }
+}
