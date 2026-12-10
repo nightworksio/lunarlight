@@ -1,0 +1,80 @@
+use std::collections::BTreeSet;
+
+use lunarlight_secret::SecretText;
+
+use super::*;
+
+#[test]
+fn every_kind_has_its_name_and_a_sentence_of_its_own() {
+    let kinds = [
+        (Kind::BadUrl, "bad_url"),
+        (Kind::BadName, "bad_name"),
+        (Kind::BadNamespace, "bad_namespace"),
+        (Kind::Unsupported, "unsupported"),
+        (Kind::NoAgent, "no_agent"),
+        (Kind::Malformed, "malformed"),
+        (Kind::TooLong, "too_long"),
+        (Kind::TooMany, "too_many"),
+        (Kind::UnknownFormat, "unknown_format"),
+        (Kind::Elsewhere, "elsewhere"),
+        (Kind::Outside, "outside"),
+        (Kind::NoToken, "no_token"),
+        (Kind::Unauthorized, "unauthorized"),
+        (Kind::Forbidden, "forbidden"),
+        (Kind::RateLimited, "rate_limited"),
+        (Kind::Answered, "answered"),
+        (Kind::Unanswered(UnansweredKind::TimedOut), "unanswered"),
+    ];
+    let mut sentences = BTreeSet::new();
+    for (kind, name) in kinds {
+        let error = Error::new(kind);
+        assert_eq!(error.kind(), name);
+        assert_eq!(error.reason(), kind);
+        assert!(
+            sentences.insert(kind.to_string()),
+            "{name} says what another says"
+        );
+    }
+}
+
+#[test]
+fn what_the_registry_answered_follows_the_reason() {
+    let error = Error::answered(Kind::RateLimited, 429, Some(Quoted::new("slow down")))
+        .waiting(Some(Duration::from_secs(30)));
+    assert_eq!(error.status(), Some(429));
+    assert_eq!(error.wait(), Some(Duration::from_secs(30)));
+    assert_eq!(error.said().map(Quoted::as_str), Some("slow down"));
+    assert_eq!(
+        error.to_string(),
+        "the registry's rate limit was reached (429); it resets in 30s: slow down"
+    );
+    let error = Error::at(Kind::Elsewhere, Some("https://other.example".to_owned()));
+    assert_eq!(error.origin(), Some("https://other.example"));
+    assert_eq!(
+        error.to_string(),
+        "the listing's next page is outside the API it was asked of at https://other.example"
+    );
+    let bare = Error::new(Kind::Malformed);
+    assert_eq!(
+        bare.to_string(),
+        "the registry's answer is not what it should be"
+    );
+    assert_eq!(
+        (bare.status(), bare.origin(), bare.wait(), bare.said()),
+        (None, None, None, None)
+    );
+}
+
+#[test]
+fn an_unanswered_request_keeps_the_client_s_account() {
+    let url = SecretText::plain("https://registry.npmjs.org/left-pad");
+    let http = HttpError::new(UnansweredKind::Unconnected, &url, "refused");
+    let error = Error::from(http.clone());
+    assert_eq!(
+        error.reason(),
+        Kind::Unanswered(UnansweredKind::Unconnected)
+    );
+    assert_eq!(error.unanswered_by(), Some(&http));
+    assert_eq!(error.to_string(), format!("nothing answered: {http}"));
+    assert_eq!(Error::new(Kind::Malformed).unanswered_by(), None);
+}

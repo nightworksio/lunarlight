@@ -1,0 +1,216 @@
+//! What a registry lists of a package: its versions, each read in the
+//! registry's scheme, with when it was published.
+
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
+
+use jiff::Timestamp;
+use lunarlight_version::{Limits as VersionLimits, Scheme, Standing, Version};
+
+use crate::answer::Validators;
+
+/// What a flow found: the thing asked for, or that the registry says it
+/// is unchanged since the validators it was asked with, or that it has no
+/// such package or namespace.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Answered<T> {
+    /// What the registry answered.
+    Found(T),
+    /// Nothing changed since the validators the request carried: the
+    /// registry answered `304 Not Modified`.
+    Unchanged,
+    /// The registry has no such package or namespace: it answered `404`.
+    /// A package that is still to be published is one, and so is one
+    /// removed.
+    Missing,
+}
+
+impl<T> Answered<T> {
+    /// What was found, where something was.
+    #[must_use]
+    pub fn found(self) -> Option<T> {
+        match self {
+            Self::Found(found) => Some(found),
+            Self::Unchanged | Self::Missing => None,
+        }
+    }
+}
+
+/// One version of a package, as its registry lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Release {
+    version: String,
+    parsed: Option<Version>,
+    published: Option<Timestamp>,
+}
+
+impl Release {
+    /// The version `version` of a package whose registry writes versions in
+    /// `scheme`, published at `published` where the registry says.
+    pub(crate) fn new(version: String, scheme: Scheme, published: Option<Timestamp>) -> Self {
+        let parsed = Version::read(scheme, &version, &VersionLimits::new()).ok();
+        Self {
+            version,
+            parsed,
+            published,
+        }
+    }
+
+    /// The version as the registry writes it.
+    #[must_use]
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
+    /// The version read in its registry's scheme, where it reads as one:
+    /// an npm or a crates.io version as Semantic Versioning's, a Packagist
+    /// one as Composer's, a Python one as PEP 440's, a Docker Hub tag as a
+    /// tag. A version its scheme does not read, such as a Python release
+    /// older than PEP 440, is nothing here, and is listed all the same.
+    #[must_use]
+    pub const fn parsed(&self) -> Option<&Version> {
+        self.parsed.as_ref()
+    }
+
+    /// When it was published, where the registry says: a Python index's
+    /// HTML page never does, and a package's metadata may leave a version
+    /// out.
+    #[must_use]
+    pub const fn published(&self) -> Option<Timestamp> {
+        self.published
+    }
+
+    /// Whether it is a pre-release, as its scheme reads one; never where
+    /// the scheme does not read it, or says nothing of it, as of a tag.
+    #[must_use]
+    pub fn is_pre_release(&self) -> bool {
+        self.parsed.as_ref().is_some_and(Version::is_pre_release)
+    }
+}
+
+/// A package's versions, as one reading of its registry found them, the
+/// most recently published first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Releases {
+    read: Vec<Release>,
+    whole: bool,
+    reached: bool,
+    validators: Validators,
+}
+
+impl Releases {
+    /// `releases` in the order they are given: the most recently published
+    /// first, those the registry gives no time last, and among versions of
+    /// one time the one written later first. A version listed twice, as
+    /// two pages of a listing that moved may, is kept where it was first
+    /// listed.
+    pub(crate) fn new(mut releases: Vec<Release>, read: Read) -> Self {
+        let mut seen = BTreeSet::new();
+        releases.retain(|release| seen.insert(release.version.clone()));
+        releases.sort_by(|one, two| {
+            let time = |release: &Release| release.published.map(Reverse);
+            match (time(one), time(two)) {
+                (Some(one), Some(two)) => one.cmp(&two),
+                (one, two) => two.is_some().cmp(&one.is_some()),
+            }
+            .then_with(|| two.version.cmp(&one.version))
+        });
+        Self {
+            read: releases,
+            whole: read.whole,
+            reached: read.reached,
+            validators: read.validators,
+        }
+    }
+
+    /// Every version read, the most recently published first.
+    #[must_use]
+    pub fn releases(&self) -> &[Release] {
+        &self.read
+    }
+
+    /// The most recently published version, where the registry says when
+    /// any was: of versions it gives no time, as a Python index's HTML
+    /// does, none is the newest.
+    #[must_use]
+    pub fn newest(&self) -> Option<&Release> {
+        self.read
+            .first()
+            .filter(|release| release.published.is_some())
+    }
+
+    /// The highest version read, as its scheme orders versions, and a
+    /// pre-release only where `pre_releases` says. A version its scheme
+    /// does not read or gives no order, a Composer branch or a tag that is
+    /// no version, such as `latest`, is passed over: being wrong about
+    /// which is later is what ordering is for. Of two that cannot be told
+    /// apart, as two builds of one release tagged `-ls123` and `-ls124`,
+    /// the one read first, the more recently published, is kept.
+    #[must_use]
+    pub fn highest(&self, pre_releases: bool) -> Option<&Release> {
+        let mut highest: Option<(&Release, &Version)> = None;
+        for release in &self.read {
+            let Some(version) = release.parsed.as_ref().filter(|version| ordered(version)) else {
+                continue;
+            };
+            if !pre_releases && version.is_pre_release() {
+                continue;
+            }
+            highest = match highest {
+                Some((_, best)) if version.against(best) != Standing::Later => highest,
+                _ => Some((release, version)),
+            };
+        }
+        highest.map(|(release, _)| release)
+    }
+
+    /// Whether every version the registry lists was read: it answered
+    /// them all at once, or the last page of its listing was read.
+    #[must_use]
+    pub const fn whole(&self) -> bool {
+        self.whole
+    }
+
+    /// Whether a version published at or before the moment the versions
+    /// were read back to was read, so that every version published since
+    /// it was. Never where none was given.
+    #[must_use]
+    pub const fn reached(&self) -> bool {
+        self.reached
+    }
+
+    /// The `ETag` the registry answered the first request with, which the
+    /// next reading asks with.
+    #[must_use]
+    pub fn etag(&self) -> Option<&str> {
+        self.validators.etag.as_deref()
+    }
+
+    /// The `Last-Modified` the registry answered the first request with,
+    /// which the next reading asks with.
+    #[must_use]
+    pub fn last_modified(&self) -> Option<&str> {
+        self.validators.last_modified.as_deref()
+    }
+}
+
+/// Whether `version` has a place in its scheme's order: a Composer branch
+/// moves, and a tag that is no version, such as `latest`, names none.
+fn ordered(version: &Version) -> bool {
+    match version {
+        Version::Composer(composer) => !composer.is_branch(),
+        Version::Tag(tag) => tag.release().is_some(),
+        _ => true,
+    }
+}
+
+/// What a reading says of itself, beside the versions it found.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Read {
+    pub(crate) whole: bool,
+    pub(crate) reached: bool,
+    pub(crate) validators: Validators,
+}
+
+#[cfg(test)]
+mod tests;

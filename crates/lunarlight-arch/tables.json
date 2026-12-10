@@ -57,6 +57,7 @@
     "problem": "Values",
     "rand": "Base",
     "redact": "Engines",
+    "registry": "Engines",
     "schedule": "Values",
     "secret": "Base",
     "shown": "Base",

@@ -87,7 +87,8 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-token",
             "lunarlight-webpush",
             "lunarlight-ical",
-            "lunarlight-webauthn"
+            "lunarlight-webauthn",
+            "lunarlight-registry"
         ]
     );
 }

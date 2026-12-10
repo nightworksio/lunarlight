@@ -84,6 +84,7 @@ engines = [
   "oauth",
   "oci",
   "redact",
+  "registry",
   "signature",
   "statement",
   "token",
@@ -224,6 +225,7 @@ problem = [
   "lunarlight-oci?/problem",
   "lunarlight-pace?/problem",
   "lunarlight-redact?/problem",
+  "lunarlight-registry?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-signature?/problem",
   "lunarlight-socket?/problem",
@@ -240,6 +242,7 @@ problem = [
 ]
 rand = ["dep:lunarlight-rand"]
 redact = ["dep:lunarlight-redact"]
+registry = ["dep:lunarlight-registry"]
 schedule = ["dep:lunarlight-schedule"]
 secret = ["dep:lunarlight-secret"]
 shown = ["dep:lunarlight-shown"]
@@ -318,6 +321,7 @@ lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
+lunarlight-registry = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }

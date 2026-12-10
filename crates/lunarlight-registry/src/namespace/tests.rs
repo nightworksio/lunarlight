@@ -1,0 +1,267 @@
+use lunarlight_testkit::exchange::{done, header, response, sent};
+use serde_json::json;
+
+use super::*;
+use crate::limits::Limits;
+
+fn api(registry: Registry) -> Api {
+    Api::public(registry).identified("bot")
+}
+
+fn names(found: Answered<Packages>) -> Vec<(String, Option<bool>)> {
+    found
+        .found()
+        .unwrap()
+        .packages()
+        .iter()
+        .map(|listed| (listed.name().to_owned(), listed.private()))
+        .collect()
+}
+
+fn plain(names: &[&str]) -> Vec<(String, Option<bool>)> {
+    names
+        .iter()
+        .map(|name| ((*name).to_owned(), None))
+        .collect()
+}
+
+fn org() -> String {
+    r#"{"@acme/a": "write", "@ACME/b": "read", "@other/c": "write", "plain": "write"}"#.to_owned()
+}
+
+#[test]
+fn an_npm_scope_lists_its_organization_s_scoped_packages_with_its_token() {
+    let api = api(Registry::Npm).token(Secret::new("t")).unwrap();
+    let mut flow = api
+        .namespace("@acme")
+        .unwrap()
+        .conditional(Some("\"e\""), None);
+    let first = flow.start();
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://registry.npmjs.org/-/org/acme/package"
+    );
+    assert_eq!(header(&first, "Authorization").as_deref(), Some("Bearer t"));
+    assert_eq!(header(&first, "If-None-Match").as_deref(), Some("\"e\""));
+    let answer = response(200, &[("ETag", "\"f\"")], org());
+    let found = done(flow.answer(answer).unwrap()).unwrap();
+    let packages = found.clone().found().unwrap();
+    assert_eq!(packages.etag(), Some("\"f\""));
+    assert_eq!(packages.last_modified(), None);
+    assert_eq!(names(found), plain(&["@acme/a", "@ACME/b"]));
+    let mut unscoped = api.namespace("@acme").unwrap().unscoped();
+    unscoped.start();
+    let found = done(unscoped.answer(response(200, &[], org())).unwrap()).unwrap();
+    assert_eq!(names(found), plain(&["@acme/a", "@ACME/b", "plain"]));
+    flow.start();
+    assert_eq!(
+        done(flow.answer(response(304, &[], "")).unwrap()),
+        Some(Answered::Unchanged)
+    );
+    flow.start();
+    assert_eq!(
+        done(flow.answer(response(404, &[], "{}")).unwrap()),
+        Some(Answered::Missing)
+    );
+    for (status, kind) in [(401, Kind::Unauthorized), (403, Kind::Forbidden)] {
+        flow.start();
+        assert_eq!(
+            flow.answer(response(status, &[], "{}"))
+                .unwrap_err()
+                .reason(),
+            kind
+        );
+    }
+}
+
+#[test]
+fn a_packagist_vendor_is_listed_by_packagist_org_without_the_token() {
+    let api = api(Registry::Packagist).token(Secret::new("t")).unwrap();
+    let mut flow = api.namespace("acme").unwrap();
+    let first = flow.start();
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://packagist.org/packages/list.json?vendor=acme"
+    );
+    assert_eq!(header(&first, "Authorization"), None);
+    let body = json!({"packageNames": ["acme/a", "ACME/b"]}).to_string();
+    let found = done(flow.answer(response(200, &[], body)).unwrap()).unwrap();
+    assert_eq!(names(found), plain(&["acme/a", "ACME/b"]));
+    flow.start();
+    let foreign = json!({"packageNames": ["acme/a", "evil/b"]}).to_string();
+    assert_eq!(
+        flow.answer(response(200, &[], foreign))
+            .unwrap_err()
+            .reason(),
+        Kind::Outside
+    );
+}
+
+#[test]
+fn a_composer_repository_lists_a_vendor_s_available_packages_with_its_token() {
+    let api = Api::at(Registry::Packagist, "https://repo.packagist.com/acme")
+        .unwrap()
+        .token(Secret::new("t"))
+        .unwrap();
+    let mut flow = api.namespace("acme").unwrap();
+    let first = flow.start();
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://repo.packagist.com/acme/packages.json"
+    );
+    assert!(header(&first, "Authorization").is_some());
+    let body = json!({"available-packages": ["Acme/A", "other/b"]}).to_string();
+    let found = done(flow.answer(response(200, &[], body)).unwrap()).unwrap();
+    assert_eq!(names(found), plain(&["Acme/A"]));
+    flow.start();
+    assert_eq!(
+        flow.answer(response(200, &[], r#"{"packages": {}}"#))
+            .unwrap_err()
+            .reason(),
+        Kind::Unsupported
+    );
+}
+
+#[test]
+fn a_crates_io_owner_is_found_then_its_crates_listed_page_by_page() {
+    let mut flow = api(Registry::CratesIo)
+        .namespace("user:BurntSushi")
+        .unwrap();
+    assert_eq!(
+        flow.start().url.expose().as_str(),
+        "https://crates.io/api/v1/users/BurntSushi"
+    );
+    let owner = response(200, &[], r#"{"user": {"id": 189}}"#);
+    let listed = sent(flow.answer(owner).unwrap()).unwrap();
+    assert_eq!(
+        listed.url.expose().as_str(),
+        "https://crates.io/api/v1/crates?user_id=189&per_page=100"
+    );
+    let page = json!({"crates": [{"name": "jiff"}], "meta": {"next_page": "?user_id=189&page=2"}});
+    let next = sent(flow.answer(response(200, &[], page.to_string())).unwrap()).unwrap();
+    assert_eq!(
+        next.url.expose().as_str(),
+        "https://crates.io/api/v1/crates?user_id=189&page=2"
+    );
+    let last =
+        json!({"crates": [{"name": "regex"}, {"name": "jiff"}], "meta": {"next_page": null}});
+    let found = done(flow.answer(response(200, &[], last.to_string())).unwrap()).unwrap();
+    assert_eq!(names(found), plain(&["jiff", "regex"]));
+
+    let mut team = api(Registry::CratesIo)
+        .namespace("team:github:serde-rs:publish")
+        .unwrap();
+    assert_eq!(
+        team.start().url.expose().as_str(),
+        "https://crates.io/api/v1/teams/github%3Aserde-rs%3Apublish"
+    );
+    let listed = sent(
+        team.answer(response(200, &[], r#"{"team": {"id": 11}}"#))
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(listed.url.expose().contains("team_id=11"));
+    let empty = json!({"crates": [], "meta": {"next_page": "?page=9"}});
+    assert_eq!(
+        names(done(team.answer(response(200, &[], empty.to_string())).unwrap()).unwrap()),
+        Vec::new()
+    );
+    team.start();
+    assert_eq!(
+        done(team.answer(response(404, &[], "{}")).unwrap()),
+        Some(Answered::Missing)
+    );
+    team.start();
+    assert_eq!(
+        team.answer(response(200, &[], "{}")).unwrap_err().reason(),
+        Kind::Malformed
+    );
+}
+
+fn repositories(names: &[(&str, bool)], next: Option<&str>) -> String {
+    let results: Vec<_> = names
+        .iter()
+        .map(|(name, private)| {
+            let (namespace, name) = name.split_once('/').unwrap();
+            json!({"name": name, "namespace": namespace, "is_private": private})
+        })
+        .collect();
+    json!({"results": results, "next": next}).to_string()
+}
+
+#[test]
+fn a_docker_hub_namespace_is_listed_with_its_exchanged_token_and_whether_each_is_private() {
+    let api = Api::public(Registry::DockerHub)
+        .account("ci", Secret::new("dckr_pat_1"))
+        .unwrap()
+        .limits(Limits::new().page(2));
+    let mut flow = api.namespace("acme").unwrap();
+    assert_eq!(flow.start().method, lunarlight_http::Method::Post);
+    let first = sent(
+        flow.answer(response(200, &[], r#"{"access_token":"short"}"#))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://hub.docker.com/v2/namespaces/acme/repositories?page_size=2"
+    );
+    assert_eq!(
+        header(&first, "Authorization").as_deref(),
+        Some("Bearer short")
+    );
+    let second = "https://hub.docker.com/v2/namespaces/acme/repositories?page=2&page_size=2";
+    let page = repositories(&[("acme/api", false), ("acme/web", true)], Some(second));
+    let next = sent(flow.answer(response(200, &[], page)).unwrap()).unwrap();
+    assert_eq!(next.url.expose().as_str(), second);
+    assert_eq!(
+        header(&next, "Authorization").as_deref(),
+        Some("Bearer short")
+    );
+    let page = repositories(&[("acme/db", false)], None);
+    let found = done(flow.answer(response(200, &[], page)).unwrap()).unwrap();
+    assert_eq!(
+        names(found),
+        [
+            ("acme/api".to_owned(), Some(false)),
+            ("acme/web".to_owned(), Some(true)),
+            ("acme/db".to_owned(), Some(false)),
+        ]
+    );
+}
+
+#[test]
+fn a_listing_outside_its_namespace_or_its_api_or_past_its_bound_is_refused() {
+    let mut flow = api(Registry::DockerHub).namespace("acme").unwrap();
+    flow.start();
+    let foreign = repositories(&[("evil/b", false)], None);
+    assert_eq!(
+        flow.answer(response(200, &[], foreign))
+            .unwrap_err()
+            .reason(),
+        Kind::Outside
+    );
+    flow.start();
+    let elsewhere = repositories(&[("acme/a", false)], Some("https://evil.example/v2/x"));
+    let refused = flow.answer(response(200, &[], elsewhere)).unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.origin()),
+        (Kind::Elsewhere, Some("https://evil.example"))
+    );
+    flow.start();
+    let unnamed = json!({"results": [{"name": "../x", "namespace": "acme"}], "next": null});
+    assert_eq!(
+        flow.answer(response(200, &[], unnamed.to_string()))
+            .unwrap_err()
+            .reason(),
+        Kind::Outside
+    );
+    let bounded = api(Registry::DockerHub).limits(Limits::new().listed(1));
+    let mut flow = bounded.namespace("acme").unwrap();
+    flow.start();
+    let two = repositories(&[("acme/a", false), ("acme/b", false)], None);
+    assert_eq!(
+        flow.answer(response(200, &[], two)).unwrap_err().reason(),
+        Kind::TooMany
+    );
+}

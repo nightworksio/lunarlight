@@ -1,0 +1,100 @@
+use super::*;
+
+#[test]
+fn an_official_image_is_in_library_and_shown_under_its_own_name() {
+    assert_eq!(
+        path("library/caddy", 30),
+        "/namespaces/library/repositories/caddy/tags?page_size=30&ordering=last_updated"
+    );
+    assert_eq!(
+        page("library/caddy", "2.11.7"),
+        "https://hub.docker.com/_/caddy/tags?name=2.11.7"
+    );
+    assert_eq!(
+        page("acme/app", "0.1.0"),
+        "https://hub.docker.com/r/acme/app/tags?name=0.1.0"
+    );
+    assert_eq!(
+        repositories_path("caddy", 100),
+        "/namespaces/caddy/repositories?page_size=100"
+    );
+}
+
+#[test]
+fn a_tag_was_published_when_it_was_last_pushed_or_else_updated() {
+    let body = br#"{"count": 3, "next": "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2",
+        "results": [
+            {"name": "0.1.0", "tag_last_pushed": "2026-10-01T00:00:00Z", "last_updated": "2026-10-02T00:00:00Z"},
+            {"name": "0.0.9", "last_updated": "2026-09-01T00:00:00Z"},
+            {"name": "untimed", "tag_last_pushed": null}
+        ]}"#;
+    let (found, next) = found(body).unwrap();
+    let read: Vec<(&str, Option<String>)> = found
+        .iter()
+        .map(|release| {
+            (
+                release.version(),
+                release.published().map(|at| at.to_string()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("0.1.0", Some("2026-10-01T00:00:00Z".to_owned())),
+            ("0.0.9", Some("2026-09-01T00:00:00Z".to_owned())),
+            ("untimed", None),
+        ]
+    );
+    assert_eq!(
+        next.as_deref(),
+        Some("https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2")
+    );
+    assert_eq!(
+        crate::hub::found(br#"{"results": [{"name": "a", "last_updated": "soon"}]}"#)
+            .unwrap_err()
+            .reason(),
+        Kind::Malformed
+    );
+}
+
+#[test]
+fn an_exchange_answers_a_token_or_none() {
+    assert_eq!(
+        exchanged(br#"{"access_token": "jwt-1"}"#),
+        Ok("jwt-1".to_owned())
+    );
+    for body in ["{}", r#"{"access_token": ""}"#, r#"{"access_token": null}"#] {
+        assert_eq!(
+            exchanged(body.as_bytes()).unwrap_err().reason(),
+            Kind::NoToken,
+            "{body}"
+        );
+    }
+    assert_eq!(exchanged(b"[]").unwrap_err().reason(), Kind::Malformed);
+}
+
+#[test]
+fn a_namespace_lists_its_repositories_with_whether_each_is_private() {
+    let body = br#"{"count": 2, "next": null, "results": [
+        {"name": "caddy", "namespace": "caddy", "is_private": false},
+        {"name": "secret", "namespace": "caddy", "is_private": true},
+        {"name": "older", "namespace": "caddy"}
+    ]}"#;
+    let (named, next) = repositories(body).unwrap();
+    assert_eq!(
+        named,
+        [
+            ("caddy/caddy".to_owned(), Some(false)),
+            ("caddy/secret".to_owned(), Some(true)),
+            ("caddy/older".to_owned(), None),
+        ]
+    );
+    assert_eq!(next, None);
+    assert_eq!(
+        repositories(br#"{"results": [{"name": "a"}]}"#)
+            .unwrap_err()
+            .reason(),
+        Kind::Malformed
+    );
+}

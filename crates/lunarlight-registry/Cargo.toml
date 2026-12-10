@@ -1,0 +1,47 @@
+[package]
+name = "lunarlight-registry"
+description = "Package registries as requests and answers: npm, crates.io, Packagist, PyPI's simple API and Docker Hub, each answer read within bounds into the newest versions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# HTTP Basic credentials, which Private Packagist and a private Python index
+# take.
+base64.workspace = true
+# When each version was published, as every registry writes it.
+jiff.workspace = true
+lunarlight-http.workspace = true
+# Every answer but a Python index's HTML read through serde, each struct
+# from an object alone, as every other language's reader asks for one.
+lunarlight-json = { workspace = true, features = ["serde"] }
+# A registry found by the name it is written as.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+# Each version read in its registry's scheme, which tells a pre-release and
+# orders two versions.
+lunarlight-version.workspace = true
+# A Python index's project page as PEP 503 writes it, read as WHATWG's
+# tokenizer reads HTML.
+lunarlight-xml = { workspace = true, features = ["html"] }
+# What a registry's answer is read into, and Docker Hub's exchange is
+# written as.
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+# The answers a flow is handed, and the step it takes, and the vectors.
+lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
+
+[lints]
+workspace = true

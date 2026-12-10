@@ -176,6 +176,9 @@ pub use lunarlight_oci as oci;
 #[cfg(feature = "redact")]
 pub use lunarlight_redact as redact;
 
+#[cfg(feature = "registry")]
+pub use lunarlight_registry as registry;
+
 #[cfg(feature = "signature")]
 pub use lunarlight_signature as signature;
 

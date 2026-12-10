@@ -1,0 +1,336 @@
+//! A registry's API, as its client reaches it: which registry it is, where
+//! it answers, with what credential, who asks, and how much of each answer
+//! is read.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use lunarlight_http::{Base, Method, Plain, Request, Response, media};
+use lunarlight_secret::{Secret, SecretText};
+
+use crate::answer::checked;
+use crate::error::{Error, Kind};
+use crate::hub;
+use crate::limits::{Limits, MOST_TOKEN_BYTES};
+use crate::name::{self, Namespace};
+use crate::registry::Registry;
+
+/// Who asks, where the caller names no one. crates.io refuses it: its
+/// crawler policy asks each request to name the program that sends it and
+/// how to reach whoever runs it, which only the caller knows.
+pub const AGENT: &str = "lunarlight-registry";
+
+/// The credential a request carries to the registry.
+///
+/// Each holds a [`Secret`], so its `Debug` shows none.
+#[derive(Debug, Clone)]
+enum Access {
+    /// A token: npm's, sent as a bearer token, or Private Packagist's,
+    /// sent as HTTP Basic with the user `token`.
+    Token(Secret<String>),
+    /// A token of an account: a private Python index's, sent as HTTP Basic
+    /// with the username, or a Docker Hub personal access token, exchanged
+    /// with the username for a token of Docker Hub's own.
+    Account {
+        username: String,
+        token: Secret<String>,
+    },
+}
+
+/// A registry's API: which registry, where it answers, the credential its
+/// requests carry, who they say asks, and what of each answer is read.
+///
+/// Its `Debug` shows no credential.
+#[derive(Debug, Clone)]
+pub struct Api {
+    registry: Registry,
+    base: String,
+    access: Option<Access>,
+    agent: Option<String>,
+    limits: Limits,
+}
+
+impl Api {
+    /// The API of `registry`'s public instance.
+    #[must_use]
+    pub fn public(registry: Registry) -> Self {
+        Self {
+            registry,
+            base: registry.public_api().to_owned(),
+            access: None,
+            agent: None,
+            limits: Limits::new(),
+        }
+    }
+
+    /// The API of `registry` at `base`: a mirror, or a private registry
+    /// that answers as the public one does, such as Verdaccio for npm,
+    /// Private Packagist for Packagist, or `https://<host>/simple` for a
+    /// Python index.
+    ///
+    /// The base is kept as written, but for a `/` at its end.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is not an `https` URL of a host, or has
+    /// a login, a query or a fragment, as `http`'s [`Base`] reads one: a
+    /// credential goes with every request, and over plain HTTP anyone
+    /// between would read it.
+    pub fn at(registry: Registry, base: &str) -> Result<Self, Error> {
+        Self::reached(registry, base, Plain::Refused)
+    }
+
+    /// The API of `registry` at `base`, which may be plain `http` to any
+    /// host: for a mirror reached over a network the caller trusts that
+    /// serves no TLS, such as one a test starts. Its credential crosses
+    /// that network as it was given.
+    ///
+    /// # Errors
+    ///
+    /// As [`at`](Self::at) refuses, but for plain `http`.
+    pub fn at_allowing_http(registry: Registry, base: &str) -> Result<Self, Error> {
+        Self::reached(registry, base, Plain::Allowed)
+    }
+
+    fn reached(registry: Registry, base: &str, plain: Plain) -> Result<Self, Error> {
+        let base = Base::new(base, plain).map_err(|_| Error::new(Kind::BadUrl))?;
+        Ok(Self {
+            base: base.as_str().trim_end_matches('/').to_owned(),
+            ..Self::public(registry)
+        })
+    }
+
+    /// The same API, each request carrying `token` as the registry takes
+    /// one: npm's as a bearer token, and Private Packagist's as HTTP Basic
+    /// with the user `token`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] on crates.io, which is read with none, and on
+    /// `PyPI` and Docker Hub, which take a token with its account's username,
+    /// through [`account`](Self::account).
+    pub fn token(self, token: Secret<String>) -> Result<Self, Error> {
+        match self.registry {
+            Registry::Npm | Registry::Packagist => Ok(Self {
+                access: Some(Access::Token(token)),
+                ..self
+            }),
+            Registry::CratesIo | Registry::PyPi | Registry::DockerHub => {
+                Err(Error::new(Kind::Unsupported))
+            }
+        }
+    }
+
+    /// The same API, each request carrying `token` of the account
+    /// `username` as the registry takes one: a private Python index's as
+    /// HTTP Basic, and a Docker Hub personal access token exchanged with
+    /// the username for a token of Docker Hub's own before the first
+    /// request, which then carries that.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] on npm, crates.io and Packagist, which take no
+    /// username, and [`Kind::BadName`] where `username` is empty or holds a
+    /// `:` or a control character, which HTTP Basic cannot carry.
+    pub fn account(self, username: &str, token: Secret<String>) -> Result<Self, Error> {
+        if !matches!(self.registry, Registry::PyPi | Registry::DockerHub) {
+            return Err(Error::new(Kind::Unsupported));
+        }
+        let carried = !username.is_empty() && !username.chars().any(|c| c == ':' || c.is_control());
+        if !carried {
+            return Err(Error::new(Kind::BadName));
+        }
+        Ok(Self {
+            access: Some(Access::Account {
+                username: username.to_owned(),
+                token,
+            }),
+            ..self
+        })
+    }
+
+    /// The same API, each request saying it is sent by `agent`, in place of
+    /// [`AGENT`]: the program's name, and how to reach whoever runs it,
+    /// such as `my-bot (help@my-bot.example)`.
+    #[must_use]
+    pub fn identified(mut self, agent: &str) -> Self {
+        self.agent = Some(agent.to_owned());
+        self
+    }
+
+    /// The same API, read within `limits`.
+    #[must_use]
+    pub const fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// The registry.
+    #[must_use]
+    pub const fn registry(&self) -> Registry {
+        self.registry
+    }
+
+    /// Where it answers, with no `/` at the end: every request but a
+    /// Packagist vendor's listing goes below it.
+    #[must_use]
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
+    /// Whether it is the registry's public instance, whose pages a
+    /// version's link names.
+    #[must_use]
+    pub fn is_public(&self) -> bool {
+        self.base == self.registry.public_api()
+    }
+
+    /// The limits it is read within.
+    #[must_use]
+    pub const fn read_within(&self) -> &Limits {
+        &self.limits
+    }
+
+    /// The package `name` on it, as the registry names one: `vendor/name`
+    /// on Packagist, a crate's name, an npm package's `name` or
+    /// `@scope/name`, a Python project's name, or a Docker Hub repository,
+    /// `namespace/name`, or an official image's name alone, which is read
+    /// as `library/name`.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `name` is not written as the registry names
+    /// a package, and [`Kind::NoAgent`] on crates.io where the API says
+    /// nobody asks, as [`identified`](Self::identified) names who does.
+    pub fn package(&self, name: &str) -> Result<crate::Package, Error> {
+        self.ready()?;
+        let name = name::package(self.registry, name)?;
+        Ok(crate::Package::new(self.clone(), name))
+    }
+
+    /// The namespace `namespace` on it, whose packages are listed: an npm
+    /// scope, `@scope`; a Packagist vendor; a crates.io owner,
+    /// `user:<login>` or `team:github:<org>:<team>`; or a Docker Hub
+    /// namespace.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Unsupported`] on `PyPI`, which lists no namespace,
+    /// [`Kind::BadNamespace`] where `namespace` is not written as the
+    /// registry writes one, and [`Kind::NoAgent`] as
+    /// [`package`](Self::package) says.
+    pub fn namespace(&self, namespace: &str) -> Result<crate::Namespace, Error> {
+        self.ready()?;
+        let namespace = Namespace::read(self.registry, namespace)?;
+        Ok(crate::Namespace::new(self.clone(), namespace))
+    }
+
+    /// Whether a request may be written: crates.io refuses one that does
+    /// not say who sends it, wherever its API is.
+    fn ready(&self) -> Result<(), Error> {
+        if self.registry == Registry::CratesIo && self.agent.is_none() {
+            return Err(Error::new(Kind::NoAgent));
+        }
+        Ok(())
+    }
+
+    /// The most bytes of an answer read.
+    pub(crate) const fn most_answer(&self) -> usize {
+        self.limits.answer_on(self.registry)
+    }
+
+    /// A `GET` of `url`, accepting `accepted`, with the agent and the
+    /// credential where `url` is below the base, as the registry takes it:
+    /// `exchanged`, Docker Hub's own token, in place of the account's.
+    pub(crate) fn get(
+        &self,
+        url: &str,
+        accepted: &str,
+        exchanged: Option<&Secret<String>>,
+    ) -> Request {
+        let request = Request::new(Method::Get, SecretText::plain(url))
+            .at_most(self.most_answer())
+            .accepting(accepted)
+            .identified(self.agent.as_deref().unwrap_or(AGENT));
+        if !self.holds(url) {
+            return request;
+        }
+        let authorization = match (&self.access, self.registry) {
+            (_, Registry::DockerHub) => exchanged.map(|token| bearer(token.clone())),
+            (Some(Access::Token(token)), Registry::Packagist) => Some(basic("token", token)),
+            (Some(Access::Token(token)), _) => Some(bearer(token.clone())),
+            (Some(Access::Account { username, token }), _) => Some(basic(username, token)),
+            (None, _) => None,
+        };
+        match authorization {
+            Some(value) => request.header("Authorization", value),
+            None => request,
+        }
+    }
+
+    /// The request that exchanges the account's token for one of Docker
+    /// Hub's own, where the API holds an account on Docker Hub: a `POST` of
+    /// the username and the token as JSON, sent as a sealed body, so that
+    /// no `Debug` of the request shows the token.
+    pub(crate) fn exchange(&self) -> Option<Request> {
+        let Some(Access::Account { username, token }) = &self.access else {
+            return None;
+        };
+        if self.registry != Registry::DockerHub {
+            return None;
+        }
+        let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
+        let url = format!("{}/auth/token", self.base);
+        let request = Request::new(Method::Post, SecretText::plain(url))
+            .at_most(MOST_TOKEN_BYTES)
+            .accepting(media::JSON)
+            .header("Content-Type", SecretText::plain(media::JSON))
+            .identified(self.agent.as_deref().unwrap_or(AGENT))
+            .sealed_body(body.to_string());
+        Some(request)
+    }
+
+    /// Whether `url` is below the base, where the credential may go. A base
+    /// was read as one when the API was made, so it reads as one again.
+    pub(crate) fn holds(&self, url: &str) -> bool {
+        Base::new(&self.base, Plain::Allowed).is_ok_and(|base| base.holds(url))
+    }
+
+    /// The token Docker Hub answered `response`, the answer to the
+    /// [`exchange`](Self::exchange), with: held as a secret, and shown by the
+    /// name of the account's token it was exchanged for.
+    ///
+    /// # Errors
+    ///
+    /// As the registry refuses the exchange, and [`Kind::NoToken`] where it
+    /// answered no token.
+    pub(crate) fn exchanged(&self, response: &Response) -> Result<Secret<String>, Error> {
+        let token = hub::exchanged(checked(response)?)?;
+        let named = match &self.access {
+            Some(Access::Account { token, .. } | Access::Token(token)) => token.name(),
+            None => None,
+        };
+        Ok(match named {
+            Some(name) => Secret::named(name, token),
+            None => Secret::new(token),
+        })
+    }
+}
+
+/// `token` as a bearer token's `Authorization`.
+fn bearer(token: Secret<String>) -> SecretText {
+    SecretText::plain("Bearer ").then_secret(token)
+}
+
+/// `user` and `password` as HTTP Basic's `Authorization` (RFC 7617), the
+/// encoded pair held as a secret.
+fn basic(user: &str, password: &Secret<String>) -> SecretText {
+    let encoded = STANDARD.encode(format!("{user}:{}", password.expose()));
+    let held = match password.name() {
+        Some(name) => Secret::named(name, encoded),
+        None => Secret::new(encoded),
+    };
+    SecretText::plain("Basic ").then_secret(held)
+}
+
+#[cfg(test)]
+mod tests;
