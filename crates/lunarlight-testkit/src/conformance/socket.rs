@@ -25,7 +25,8 @@ pub enum Said {
     Sends(Vec<u8>),
     /// It reads exactly as many bytes as these, and fails where they differ.
     Hears(Vec<u8>),
-    /// It turns the connection to TLS, as the server.
+    /// It turns a connection that opened plain to TLS, as the server. A
+    /// connection served with TLS from its first byte is TLS already.
     Tls,
     /// It waits a while, long enough that a read begun before is still
     /// waiting when it is given up on.
@@ -120,7 +121,6 @@ async fn tls_from_the_first_byte_is_said_and_turns_no_more<P: StreamPeer>(
     peer: &P,
 ) -> Result<(), Failure> {
     let script = vec![
-        Said::Tls,
         Said::Sends(bytes("secured\r\n")),
         Said::Hears(bytes("thanks\r\n")),
         Said::Closes,
