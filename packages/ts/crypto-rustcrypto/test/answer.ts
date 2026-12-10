@@ -11,6 +11,7 @@ import {
     Claims,
     Compact,
     Jwk,
+    PublicKey,
     SharedKey,
     Subject,
     Subscription,
@@ -177,12 +178,18 @@ async function vapid(input: Fields): Promise<unknown> {
     return { header: decoded, claims: new TextDecoder().decode(read.payload()) };
 }
 
-/** What this package answers for a case of `verify/`: whether the signature holds. */
+/**
+ * What this package answers for a case of `verify/`: whether the signature holds. The key is a
+ * JWK, or where JWK writes none, as for ML-DSA, the `SubjectPublicKeyInfo` in `spki`.
+ */
 async function verified(input: Fields): Promise<unknown> {
-    fields(input, ['case', 'algorithm', 'key', 'message', 'text', 'signature']);
+    fields(input, ['case', 'algorithm', 'key', 'spki', 'message', 'text', 'signature']);
     const algorithm = algorithmOf(text(input['algorithm']));
-    const key = Jwk.read(JSON.stringify(input['key']));
-    return verify(algorithm, key.verifying(), messageOf(input), bytes(input['signature']));
+    const key =
+        'spki' in input
+            ? PublicKey.fromSpki(bytes(input['spki']))
+            : Jwk.read(JSON.stringify(input['key'])).verifying();
+    return verify(algorithm, key, messageOf(input), bytes(input['signature']));
 }
 
 /** The message a vector signs: its bytes, or its text as it is. */
