@@ -107,9 +107,10 @@ pub struct Update {
 pub struct Bumps {
     /// The group the subject names, `cargo` for `Bump the cargo group …`.
     pub group: Option<String>,
-    /// The number of updates the subject says there are, where it says: a
-    /// message cut short, or past [`MOST_UPDATES`], holds fewer.
-    pub declared: Option<usize>,
+    /// The number of updates the subject says there are, where it says, and
+    /// it is no more than `u32::MAX`: a message cut short, or past
+    /// [`MOST_UPDATES`], holds fewer.
+    pub declared: Option<u32>,
     /// The packages, in the order the text names them, then those only the
     /// metadata block names.
     pub updates: Vec<Update>,
@@ -131,7 +132,7 @@ enum Subject {
     /// A title [`Bump::read`] reads.
     Single(Bump),
     /// `Bump the x group …`.
-    Group(String, Option<usize>),
+    Group(String, Option<u32>),
     /// `Bump a, b and c`, the packages the body names.
     List,
 }

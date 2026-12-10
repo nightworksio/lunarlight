@@ -217,3 +217,17 @@ fn a_long_name_or_line_is_not_read() {
     let message = format!("Bump the x group with 1 update\n\nUpdates `a` from {versions} to 2\n");
     assert_eq!(Bumps::read(&message), None);
 }
+
+#[test]
+fn a_count_is_a_number_that_fits_a_u32() {
+    for (count, declared) in [
+        ("4294967295", Some(u32::MAX)),
+        ("4294967296", None),
+        ("+3", Some(3)),
+        ("-3", None),
+        ("x", None),
+    ] {
+        let message = format!("Bump the x group with {count} updates\n\nUpdates `a` from 1 to 2\n");
+        assert_eq!(read(&message).declared, declared, "{count}");
+    }
+}
