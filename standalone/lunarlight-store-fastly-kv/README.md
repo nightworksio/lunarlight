@@ -27,7 +27,8 @@ Where a lost write would cost money or access, choose another store.
 ## What is here
 
 `FastlyKv` is the store, over anything that has `Items`. `Fastly`, which exists
-only where a Compute service runs (`wasm32-wasip1`), is a store of Fastly's:
+only where a Compute service runs (`wasm32-wasip1`), is a store of Fastly's, here
+with the host's generator, which `lunarlight-rand` has with its `system` feature:
 
 ```rust
 let store = Fastly::open("sessions")?;
