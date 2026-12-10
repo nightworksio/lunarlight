@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Csv\Row;
 use SensitiveParameter;
 
 /**

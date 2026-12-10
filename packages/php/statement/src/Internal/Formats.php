@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Statement\Internal;
 
 use Lunarlight\Bytes\Lists;
+use Lunarlight\Csv\Row;
 use Lunarlight\Statement\Unreadable;
 use SensitiveParameter;
 
@@ -51,11 +52,11 @@ final class Formats
             return 'coda';
         }
         try {
-            $rows = Row::all($head, ',', new Limits());
+            $rows = Rows::all($head, ',', new Limits());
         } catch (Unreadable) {
             return null;
         }
-        $first = array_find($rows, static fn(Row $row): bool => !$row->blank());
+        $first = array_find($rows, static fn(Row $row): bool => !$row->isBlank());
 
         return $first === null ? null : self::csv($first);
     }

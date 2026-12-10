@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Statement\Internal;
 
 use Lunarlight\Bytes\Lists;
+use Lunarlight\Csv\Row;
 use SensitiveParameter;
 
 /**
@@ -122,8 +123,8 @@ final readonly class Named
     {
         $limits->admit($bytes);
         $found = Lists::filter(
-            Row::all(Text::decode($bytes), $this->delimiter, $limits),
-            static fn(Row $row): bool => !$row->blank(),
+            Rows::all(Text::decode($bytes), $this->delimiter, $limits),
+            static fn(Row $row): bool => !$row->isBlank(),
         );
         // Taking the header off numbers the rows left from 0, as their count is read below.
         $header = array_shift($found) ?? throw Refused::notThisFormat();
