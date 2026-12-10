@@ -57,6 +57,8 @@ mod files;
 mod kv;
 #[cfg(feature = "lease")]
 mod lease;
+#[cfg(feature = "socket")]
+mod socket;
 #[cfg(feature = "store")]
 mod sql;
 
@@ -73,6 +75,8 @@ pub use files::files_conformance;
 pub use kv::kv_conformance;
 #[cfg(feature = "lease")]
 pub use lease::lease_conformance;
+#[cfg(feature = "socket")]
+pub use socket::{Acts, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance};
 #[cfg(feature = "store")]
 pub use sql::{Spread, sql_conformance};
 
