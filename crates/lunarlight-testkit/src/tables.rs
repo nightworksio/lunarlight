@@ -151,7 +151,7 @@ macro_rules! limits_tables {
 }
 
 /// The tables of a crate whose constants are its default limits of
-/// `bytes` and of `depth` alone, as [`limits_tables`](crate::limits_tables)
+/// `bytes` and of `depth` alone, as [`limits_tables`]
 /// checks them.
 #[must_use]
 pub fn limits(bytes: usize, depth: usize) -> Value {
