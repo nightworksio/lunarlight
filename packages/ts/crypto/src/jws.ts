@@ -136,8 +136,12 @@ export class Compact {
      * that is not a JSON object or whose `kid` is there and not text.
      */
     static read(token: string, most: number = MOST_COMPACT_BYTES): Compact {
+        // The length is asked first, so a token of millions of dots is never cut into its parts.
+        if (longerThan(token, most)) {
+            malformed();
+        }
         const parts = token.split('.');
-        if (longerThan(token, most) || parts.length !== 3) {
+        if (parts.length !== 3) {
             malformed();
         }
         // A token is three parts, each of them read.

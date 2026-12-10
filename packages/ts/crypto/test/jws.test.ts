@@ -1,5 +1,5 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
     type Algorithm,
@@ -207,6 +207,14 @@ describe('a token', () => {
         expect(() => Compact.read(good, good.length - 1)).toThrow(JwsError);
         const long = token('{"alg":"HS256"}', '7'.repeat(MOST_COMPACT_BYTES), new Uint8Array());
         expect(() => Compact.read(long)).toThrow(JwsError);
+        // A token of millions of dots is refused by its length, before it is cut into parts.
+        const split = vi.spyOn(String.prototype, 'split');
+        try {
+            expect(() => Compact.read('.'.repeat(20 * 1024 * 1024))).toThrow(JwsError);
+            expect(split).not.toHaveBeenCalled();
+        } finally {
+            split.mockRestore();
+        }
     });
 
     test('names an algorithm that is accepted and nothing critical', () => {
