@@ -15,7 +15,7 @@
   },
   "expect": {
     "ok": {
-      "body": "**Release _1\\.0_**\n\nHi **@\u200beveryone**\\, see the notes ([https://example.org/n](https://example.org/n)) and \\<b\\>this\\<\\/b\\>\\.\n\n- \u2611 done\n- \u2610 todo\n\n> quoted code\n\nfn main\\(\\) \\{\\}\n\n\u2500\u2500\u2500\n\nlogo ([https://example.org/l.png](https://example.org/l.png)) old x",
+      "body": "**Release _1\\.0_**\n\nHi **@\u200beveryone**\\, see the notes ([https\\:\\/\\/example\\.org\\/n](https://example.org/n)) and \\<b\\>this\\<\\/b\\>\\.\n\n- \u2611 done\n- \u2610 todo\n\n> quoted code\n\nfn main\\(\\) \\{\\}\n\n\u2500\u2500\u2500\n\nlogo ([https\\:\\/\\/example\\.org\\/l\\.png](https://example.org/l.png)) old x",
       "html": null
     }
   }

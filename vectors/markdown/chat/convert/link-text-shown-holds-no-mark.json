@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/link-text-shown-holds-no-mark",
+  "input": {
+    "text": "[a](https://x.example/*b*/_c_/~~d~~?e=1&f) <https://x.example/@g#h>\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "shown"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "a ([https\\:\\/\\/x\\.example\\/\\*b\\*\\/\\_c\\_\\/\\~\\~d\\~\\~\\?e\\=1\\&f](https://x.example/*b*/_c_/~~d~~?e=1&f)) [https\\:\\/\\/x\\.example\\/@g\\#h](https://x.example/@g#h)",
+      "html": null
+    }
+  }
+}

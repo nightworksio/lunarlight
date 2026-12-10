@@ -10,7 +10,7 @@
   },
   "expect": {
     "ok": {
-      "body": "a ([https://x.example/?q=1\\&lt;b=2&c=3](https://x.example/?q=1\\&lt;b=2&c=3))",
+      "body": "a ([https\\:\\/\\/x\\.example\\/\\?q\\=1\\&lt\\;b\\=2\\&c\\=3](https://x.example/?q=1\\&lt;b=2&c=3))",
       "html": null
     }
   }
