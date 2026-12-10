@@ -33,6 +33,15 @@ export { type KeyKind, PublicKey, type Signing, signing, signingJwk } from './ke
 export * as media from './media.ts';
 export * as nodeinfo from './nodeinfo.ts';
 export * as outbox from './outbox.ts';
-export { type Body, type Context, Limits, MOST_COUNT, type Rules, rules } from './read.ts';
+export {
+    type Body,
+    BYTES,
+    type Context,
+    DEPTH,
+    Limits,
+    MOST_COUNT,
+    type Rules,
+    rules,
+} from './read.ts';
 export type { Headers, HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 export * as webfinger from './webfinger.ts';

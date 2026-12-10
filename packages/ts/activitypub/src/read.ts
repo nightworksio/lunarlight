@@ -10,7 +10,7 @@
 // keep a different one.
 
 import type { MediaReading } from '@nightworksio/lunarlight-http';
-import { type Bytes, counts, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, Limits as BytesLimits, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Json,
     type JsonError,
@@ -27,6 +27,12 @@ import { STREAMS, STREAMS_HTTP } from './media.ts';
 /** A body as it was received: bytes, or text that is written as UTF-8. */
 export type Body = Uint8Array | string;
 
+/** 256 KiB, the most bytes of a document read by default. */
+export const BYTES: number = 256 * 1024;
+
+/** The deepest arrays and objects nest in a document read by default. */
+export const DEPTH = 32;
+
 /**
  * How much of a document is read: its bytes, and how deep its arrays and objects nest. By default
  * 256 KiB, 32 deep: far past any actor's document, and small enough that a request naming a
@@ -34,45 +40,14 @@ export type Body = Uint8Array | string;
  *
  * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
-export class Limits {
-    readonly #bytes: number;
-    readonly #depth: number;
-
+export class Limits extends BytesLimits {
     /**
-     * At most `bytes` bytes of a document, its arrays and objects nested at most `depth` deep.
+     * At most `bytes` bytes of a document, at most `depth` deep.
      *
      * @throws {RangeError} where either is not a whole number, or is negative
      */
-    constructor(bytes: number = 256 * 1024, depth = 32) {
-        [this.#bytes, this.#depth] = counts(bytes, depth);
-    }
-
-    /**
-     * The same limits, reading at most `bytes` bytes of a document.
-     *
-     * @throws {RangeError} where it is not a whole number, or is negative
-     */
-    bytes(bytes: number): Limits {
-        return new Limits(bytes, this.#depth);
-    }
-
-    /**
-     * The same limits, reading arrays and objects nested at most `depth` deep.
-     *
-     * @throws {RangeError} where it is not a whole number, or is negative
-     */
-    depth(depth: number): Limits {
-        return new Limits(this.#bytes, depth);
-    }
-
-    /** The most bytes of a document read. */
-    mostBytes(): number {
-        return this.#bytes;
-    }
-
-    /** The deepest arrays and objects nest in a document read. */
-    mostDepth(): number {
-        return this.#depth;
+    constructor(bytes: number = BYTES, depth: number = DEPTH) {
+        super(bytes, depth);
     }
 }
 
