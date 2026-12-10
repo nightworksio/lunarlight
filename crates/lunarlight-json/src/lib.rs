@@ -43,6 +43,12 @@
 //! with a list of what is open, walked and let go of without a call for
 //! each level, so no text overflows the stack.
 //!
+//! - With the `serde` feature, which is off by default, [`strict`] reads
+//!   JSON through serde into a caller's types as `serde_json` does, but a
+//!   struct, at any depth, from an object alone: serde would read one from
+//!   an array as well, item by item, where every other language's reader
+//!   asks for an object.
+//!
 //! An [`Error`] says what is wrong, where, and on which line, and never
 //! quotes the document. With the `problem` feature, which is off by
 //! default, it explains itself as a `lunarlight_problem::Problem`.
@@ -88,6 +94,8 @@ mod pointer;
 #[cfg(feature = "problem")]
 mod problem;
 mod scan;
+#[cfg(feature = "serde")]
+pub mod strict;
 mod style;
 #[cfg(test)]
 mod tables;

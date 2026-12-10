@@ -13,11 +13,17 @@ publish.workspace = true
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
+# `strict`, which reads JSON through serde into a caller's types, a struct
+# from an object alone. Off by default, so that taking this crate never
+# brings in serde.
+serde = ["dep:serde", "dep:serde_json"]
 
 [dependencies]
 # The line an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
