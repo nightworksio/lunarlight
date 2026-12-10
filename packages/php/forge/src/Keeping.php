@@ -24,8 +24,8 @@ use SensitiveParameter;
  *
  * The marker is written at the end of the text, on a line of its own, as an HTML comment, which the
  * forges show nothing of. Anyone who may comment may write it too, so only a comment of the account
- * the flow is told writes it is taken for it: a marker in anyone else's is passed over, and their
- * comment is never edited.
+ * the flow is told writes it, its login in any ASCII case, is taken for it: a marker in anyone
+ * else's is passed over, and their comment is never edited.
  *
  * @implements Flow<?Kept>
  */
@@ -117,10 +117,18 @@ final class Keeping implements Flow
         return Flows::run($this, $send);
     }
 
-    /** Whether `comment` is the one kept. */
+    /**
+     * Whether `comment` is the one kept. A login is compared in any ASCII case: each forge reads it
+     * so, and may answer it in a case other than the caller wrote, which would have a comment made
+     * anew on every run.
+     */
     private function holds(Comment $comment): bool
     {
-        return $comment->author()?->login() === $this->author && str_contains($comment->body(), $this->marker);
+        $login = $comment->author()?->login();
+
+        return $login !== null
+            && strcasecmp($login, $this->author) === 0
+            && str_contains($comment->body(), $this->marker);
     }
 
     /**
