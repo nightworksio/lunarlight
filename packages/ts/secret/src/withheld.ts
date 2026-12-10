@@ -298,19 +298,22 @@ function lines(text: string): string[] {
 }
 
 /**
- * A signed JWT, withheld by its shape: a header and a payload in base64url, each a JSON object
- * opening `{"`, as every JOSE library writes one, and so starting `eyJ`, where no base64url stands
- * before it, joined by dots to every base64url and dot after them, the signature and anything a
- * token of more parts carries past it. A service that refuses a bearer token says so with the token
- * in its sentence, with no name in front of it.
+ * A JWT, withheld by its shape, where no base64url stands before it. A signed one is a header and
+ * a payload in base64url, each a JSON object opening `{"`, as every JOSE library writes one, and so
+ * starting `eyJ`, joined by dots to the signature after them. An encrypted one is such a header and
+ * four parts after it, each after a dot: the encrypted key, which is empty where the key is agreed
+ * beforehand (`dir`), the initialization vector, the ciphertext and the tag, none of which has a
+ * shape of its own, so five parts are what tell it. Every base64url and dot after them is withheld
+ * with them, so that nothing a token carries past them is left showing. A service that refuses a
+ * bearer token says so with the token in its sentence, with no name in front of it.
  *
- * An encrypted JWT is not matched: its second part is the encrypted key, random bytes, or nothing
- * at all where the key is agreed beforehand (`dir`), so only its header has a shape. Nor is a
- * header or payload whose JSON opens with white space, as `{ "` does, which encodes as `eyAi`: no
- * JOSE library writes one, and a start widened to every encoding of `{` would take in words of
- * prose.
+ * A header or payload whose JSON opens with white space, as `{ "` does, which encodes as `eyAi`, is
+ * not matched: no JOSE library writes one, and a start widened to every encoding of `{` would take
+ * in words of prose. Each start is read for at most five parts, so the time stays linear in the
+ * text.
  */
-const JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_.-]*/g;
+const JWT =
+    /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]*\.(?:eyJ[A-Za-z0-9_-]*\.|[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-])[A-Za-z0-9_.-]*/g;
 
 const standard = Withholder.of();
 
