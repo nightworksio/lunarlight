@@ -268,3 +268,139 @@ fn a_future_is_polled_once() {
     });
     assert_eq!(poll_once(turn), Poll::Pending, "one poll, and no more");
 }
+
+port! {
+    /// A connection with every kind of method a connection has.
+    pub trait Line: Send {
+        /// Whether it is open, answered at once.
+        fn open(&self) -> bool => open_erased;
+
+        /// How many bytes were taken in all, a method that changes it at once.
+        fn taken(&mut self) -> usize => taken_erased;
+
+        /// How much it would read into a buffer of `size`: a method the port
+        /// provides.
+        fn room(&self, size: usize) -> usize => room_erased {
+            if self.open() { size } else { 0 }
+        }
+
+        /// Reads into `buffer`, and answers how much it read.
+        fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = usize> + Send => read_boxed;
+
+        /// Takes `bytes`, waiting for the other side, unless it is closed.
+        ///
+        /// # Errors
+        ///
+        /// Where it is closed.
+        fn write(&mut self, bytes: Vec<u8>, seal: Seal<'_>)
+            -> impl Future<Output = Result<(), Refused>> + Send => write_boxed;
+    }
+
+    /// [`Line`] as a trait object: every `Line` is one.
+    pub trait DynLine;
+}
+
+/// A line that hands out a count of reads, and keeps what it took.
+#[derive(Default)]
+struct Wire {
+    reads: u8,
+    took: Vec<String>,
+    closed: bool,
+}
+
+impl Line for Wire {
+    fn open(&self) -> bool {
+        !self.closed
+    }
+
+    fn taken(&mut self) -> usize {
+        self.took.len()
+    }
+
+    fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = usize> + Send {
+        self.reads = self.reads.saturating_add(1);
+        buffer.fill(self.reads);
+        ready(buffer.len())
+    }
+
+    fn write(
+        &mut self,
+        bytes: Vec<u8>,
+        seal: Seal<'_>,
+    ) -> impl Future<Output = Result<(), Refused>> + Send {
+        if self.closed {
+            return ready(Err(Refused));
+        }
+        self.took.push(format!("{}:{}", bytes.len(), seal.purpose));
+        ready(Ok(()))
+    }
+}
+
+/// A connection used as a component uses one: generic over the port, every
+/// method asked, each future moved across a `Send` bound.
+fn spoken(line: &mut impl Line) -> (bool, usize, [u8; 2], usize) {
+    let purpose = String::from("hello");
+    let written = polled(sendable(
+        line.write(vec![1, 2, 3], Seal { purpose: &purpose }),
+    ));
+    assert_eq!(written, Ok(()));
+    let mut buffer = [0; 2];
+    let read = polled(sendable(line.read(&mut buffer)));
+    assert_eq!(read, 2);
+    (line.open(), line.room(5), buffer, line.taken())
+}
+
+/// [`spoken`], over a connection the caller hands over whole.
+fn held(mut line: impl Line) -> (bool, usize, [u8; 2], usize) {
+    spoken(&mut line)
+}
+
+#[test]
+fn a_connection_is_asked_through_every_owner_of_it() {
+    let mut wire = Wire::default();
+    assert_eq!(spoken(&mut wire), (true, 5, [1, 1], 1));
+    assert_eq!(held(&mut wire), (true, 5, [2, 2], 2));
+    assert_eq!(held(Box::new(&mut wire)), (true, 5, [3, 3], 3));
+    assert_eq!(wire.took, ["3:hello", "3:hello", "3:hello"]);
+    wire.closed = true;
+    let refused = polled(wire.write(Vec::new(), Seal { purpose: "late" }));
+    assert_eq!(refused, Err(Refused));
+    assert_eq!(wire.room(5), 0);
+}
+
+#[test]
+fn a_connection_s_twin_is_the_connection_again() {
+    let mut boxed: Box<dyn DynLine> = Box::new(Wire::default());
+    assert_eq!(spoken(&mut boxed), (true, 5, [1, 1], 1));
+    let mut shared: Box<dyn DynLine + Sync> = Box::new(Wire::default());
+    assert_eq!(spoken(&mut shared), (true, 5, [1, 1], 1));
+    let erased: &mut dyn DynLine = &mut *boxed;
+    assert!(erased.open_erased());
+    assert_eq!(erased.room_erased(4), 4);
+    assert_eq!(erased.taken_erased(), 1);
+    let mut buffer = [0; 3];
+    let boxed_read: Boxed<'_, usize> = erased.read_boxed(&mut buffer);
+    assert_eq!(polled(boxed_read), 3);
+    let write = erased.write_boxed(vec![9], Seal { purpose: "again" });
+    assert_eq!(polled(write), Ok(()));
+    let owned = sendable(async move { boxed.read(&mut [0; 4]).await });
+    assert_eq!(polled(owned), 4);
+}
+
+#[test]
+fn the_first_of_two_futures_done_is_the_answer() {
+    use crate::{Raced, first};
+
+    let both = first(ready(1), ready("two"));
+    assert_eq!(
+        poll_once(both),
+        Poll::Ready(Raced::One(1)),
+        "one is asked first"
+    );
+    let other = first(std::future::pending::<u8>(), ready("two"));
+    assert_eq!(poll_once(other), Poll::Ready(Raced::Other("two")));
+    let neither = first(std::future::pending::<u8>(), std::future::pending::<()>());
+    assert_eq!(poll_once(neither), Poll::Pending);
+    let sent = sendable(first(ready(1_u8), ready(2_u8)));
+    assert_eq!(polled(sent), Raced::One(1));
+}

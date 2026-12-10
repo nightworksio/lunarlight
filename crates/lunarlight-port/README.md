@@ -37,6 +37,38 @@ let chosen: Box<dyn DynTimer> = Box::new(Now);
 let _wait = chosen.sleep(Duration::from_secs(1));
 ```
 
+A connection is a port too: one stream or socket, held by one task at a
+time, whose waiting methods take `&mut self`. It is written with `Send`
+where a service is written with `Sync`, and gets the forwards that fit
+it, for `&mut` and `Box`:
+
+```rust
+use std::future::Future;
+
+lunarlight_port::port! {
+    /// Bytes that arrive in turn.
+    pub trait Source: Send {
+        /// The next bytes into `buffer`, and how many.
+        fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = usize> + Send => read_boxed;
+    }
+    /// [`Source`] as a trait object: every `Source` is one.
+    pub trait DynSource;
+}
+
+struct Sevens;
+
+impl Source for Sevens {
+    async fn read(&mut self, buffer: &mut [u8]) -> usize {
+        buffer.fill(7);
+        buffer.len()
+    }
+}
+
+let mut chosen: Box<dyn DynSource> = Box::new(Sevens);
+let mut buffer = [0; 2];
+let _read = chosen.read(&mut buffer);
+```
+
 `Boxed` is the future a twin's methods return. The macro is declarative
 and the crate has no dependencies, so it costs a port's crate nothing to
 build, on any target.
@@ -46,9 +78,18 @@ that answers before its call returns, a fuzz target or a test, each with
 an implementation that answers at once. It polls the future a single
 time, with a waker that does nothing, so no runtime is brought in.
 
+`first` waits for whichever of two futures is done first, which is how a
+read is given up on at a deadline the caller's own timer keeps: the
+connection's read is cancelled where it stands, and a connection whose
+reads lose nothing when they are can be read again.
+
 ```rust
 use std::task::Poll;
 
+use lunarlight_port::{Raced, first};
+
+let raced = first(std::future::pending::<u8>(), async { "late" });
+assert_eq!(lunarlight_port::poll_once(raced), Poll::Ready(Raced::Other("late")));
 assert_eq!(lunarlight_port::poll_once(async { 7 }), Poll::Ready(7));
 assert_eq!(
     lunarlight_port::poll_once(std::future::pending::<u8>()),

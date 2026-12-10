@@ -35,6 +35,38 @@
 //! let _wait = chosen.sleep(Duration::from_secs(1));
 //! ```
 //!
+//! A connection is a port too: one stream or socket, held by one task at a
+//! time, whose waiting methods take `&mut self`. It is written with `Send`
+//! where a service is written with `Sync`, and gets the forwards that fit
+//! it, for `&mut` and `Box`:
+//!
+//! ```
+//! use std::future::Future;
+//!
+//! lunarlight_port::port! {
+//!     /// Bytes that arrive in turn.
+//!     pub trait Source: Send {
+//!         /// The next bytes into `buffer`, and how many.
+//!         fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = usize> + Send => read_boxed;
+//!     }
+//!     /// [`Source`] as a trait object: every `Source` is one.
+//!     pub trait DynSource;
+//! }
+//!
+//! struct Sevens;
+//!
+//! impl Source for Sevens {
+//!     async fn read(&mut self, buffer: &mut [u8]) -> usize {
+//!         buffer.fill(7);
+//!         buffer.len()
+//!     }
+//! }
+//!
+//! let mut chosen: Box<dyn DynSource> = Box::new(Sevens);
+//! let mut buffer = [0; 2];
+//! let _read = chosen.read(&mut buffer);
+//! ```
+//!
 //! [`Boxed`] is the future a twin's methods return. The macro is declarative
 //! and the crate has no dependencies, so it costs a port's crate nothing to
 //! build, on any target.
@@ -44,9 +76,18 @@
 //! an implementation that answers at once. It polls the future a single
 //! time, with a waker that does nothing, so no runtime is brought in.
 //!
+//! [`first`] waits for whichever of two futures is done first, which is how a
+//! read is given up on at a deadline the caller's own timer keeps: the
+//! connection's read is cancelled where it stands, and a connection whose
+//! reads lose nothing when they are can be read again.
+//!
 //! ```
 //! use std::task::Poll;
 //!
+//! use lunarlight_port::{Raced, first};
+//!
+//! let raced = first(std::future::pending::<u8>(), async { "late" });
+//! assert_eq!(lunarlight_port::poll_once(raced), Poll::Ready(Raced::Other("late")));
 //! assert_eq!(lunarlight_port::poll_once(async { 7 }), Poll::Ready(7));
 //! assert_eq!(
 //!     lunarlight_port::poll_once(std::future::pending::<u8>()),
@@ -80,15 +121,58 @@ pub fn poll_once<F: Future>(future: F) -> Poll<F::Output> {
     pin!(future).poll(&mut Context::from_waker(Waker::noop()))
 }
 
-/// Writes a port: the trait, its forwards for `&`, `Box` and `Arc`, and,
-/// where the twin is named, the `Dyn…` twin with its two `dyn` impls.
+/// Which of two futures raced by [`first`] was done first, and what it
+/// answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Raced<A, B> {
+    /// The first of the two, `one`.
+    One(A),
+    /// The second, `other`.
+    Other(B),
+}
+
+/// The answer of whichever of `one` and `other` is done first; the other is
+/// dropped where it stands.
 ///
-/// The trait is written as it reads, `Sync` as every port is, with three
-/// kinds of method, each taking `&self`:
+/// `one` is asked first each time the two are polled, so where both are
+/// done at once, `one` answers: a read raced against a deadline keeps what
+/// it read. Nothing is spawned and no runtime is named, so it serves every
+/// host a port does.
+pub async fn first<A: Future, B: Future>(one: A, other: B) -> Raced<A::Output, B::Output> {
+    let mut one = pin!(one);
+    let mut other = pin!(other);
+    std::future::poll_fn(|context| {
+        if let Poll::Ready(answer) = one.as_mut().poll(context) {
+            return Poll::Ready(Raced::One(answer));
+        }
+        other.as_mut().poll(context).map(Raced::Other)
+    })
+    .await
+}
+
+/// Writes a port: the trait, its forwards, and, where the twin is named, the
+/// `Dyn…` twin with its two `dyn` impls.
 ///
-/// - `fn name(&self, …) -> impl Future<Output = T> + Send => name_boxed;`, a
-///   method that waits. Its twin returns [`Boxed`]`<'a, T>`, borrowing the
-///   port and every argument that is a reference for `'a`.
+/// A port comes in one of two forms, told apart by the bound it is written
+/// with.
+///
+/// A **service**, `pub trait Name: Sync { … }`, is what most ports are: a
+/// client, a clock, a store, which many tasks share and ask at once. Its
+/// methods take `&self`, and it is forwarded for `&`, `Box` and `Arc`.
+///
+/// A **connection**, `pub trait Name: Send { … }`, is one stream or socket,
+/// which one task holds and moves between threads. A read and a write each
+/// change it, so its methods that wait take `&mut self`, and a method that
+/// answers at once may take `&self`. It is forwarded for `&mut` and `Box`
+/// alone: a shared reference cannot read from it, and an `Arc` hands out
+/// nothing but shared ones.
+///
+/// Each form has three kinds of method:
+///
+/// - `fn name(&self, …) -> impl Future<Output = T> + Send => name_boxed;`
+///   (`&mut self` in a connection), a method that waits. Its twin returns
+///   [`Boxed`]`<'a, T>`, borrowing the port and every argument that is a
+///   reference for `'a`.
 /// - `fn name(&self, …) -> T => name_erased;`, a method that answers at once.
 /// - the same followed by a block instead of `;`, a provided method. The
 ///   forwards forward it too, so an implementation that overrides it is
@@ -104,11 +188,12 @@ pub fn poll_once<F: Future>(future: F) -> Poll<F::Output> {
 /// method rewrites `&T`, `&mut T` and `Name<'_>` to borrow for `'a`; any
 /// other type is taken to borrow nothing.
 ///
-/// The `&` and `Box` forwards take any port, unsized ones included. The
-/// `Arc` forward asks `Send` as well, because an `Arc` is `Sync`, as a port
-/// must be, only where what it shares is both. The `dyn` impls are for
-/// `dyn Dyn… + '_` and for `dyn Dyn… + Send + '_`, which the compiler counts
-/// as another type.
+/// The `&` and `Box` forwards of a service take any port, unsized ones
+/// included. The `Arc` forward asks `Send` as well, because an `Arc` is
+/// `Sync`, as a port must be, only where what it shares is both. The `dyn`
+/// impls of a service are for `dyn Dyn… + '_` and for
+/// `dyn Dyn… + Send + '_`, and those of a connection for `dyn Dyn… + '_`
+/// and `dyn Dyn… + Sync + '_`: the compiler counts each pair as two types.
 #[macro_export]
 macro_rules! port {
     (
@@ -120,15 +205,43 @@ macro_rules! port {
         )?
     ) => {
         $crate::port!(@methods
-            { [$(#[$attr])*] [$vis] $port [$( [$(#[$dyn_attr])*] [$dyn_vis] $dyn )?] }
+            { service [$(#[$attr])*] [$vis] $port [$( [$(#[$dyn_attr])*] [$dyn_vis] $dyn )?] }
+            []
+            $($methods)*
+        );
+    };
+    (
+        $(#[$attr:meta])*
+        $vis:vis trait $port:ident: Send { $($methods:tt)* }
+        $(
+            $(#[$dyn_attr:meta])*
+            $dyn_vis:vis trait $dyn:ident;
+        )?
+    ) => {
+        $crate::port!(@methods
+            { connection [$(#[$attr])*] [$vis] $port [$( [$(#[$dyn_attr])*] [$dyn_vis] $dyn )?] }
             []
             $($methods)*
         );
     };
 
-    // Each method in turn, into one group that the rules below read.
+    // Each method in turn, into one group that the rules below read. A
+    // method that takes `&mut self` is read first: `mut` is a word the rules
+    // for `&self` would otherwise take as the receiver's name.
     (@methods $header:tt [$($done:tt)*]) => {
         $crate::port!(@emit $header $($done)*);
+    };
+    (@methods $header:tt [$($done:tt)*]
+        $(#[$meta:meta])*
+        fn $name:ident(&mut $this:ident $($args:tt)*)
+            -> impl Future<Output = $out:ty> + Send $(=> $twin:ident)?;
+        $($rest:tt)*
+    ) => {
+        $crate::port!(@args
+            { $header [$($done)*] [async [$(#[$meta])*] $name [$($twin)?] [mut] $this [$out] []] [$($rest)*] }
+            []
+            $($args)*
+        );
     };
     (@methods $header:tt [$($done:tt)*]
         $(#[$meta:meta])*
@@ -137,7 +250,18 @@ macro_rules! port {
         $($rest:tt)*
     ) => {
         $crate::port!(@args
-            { $header [$($done)*] [async [$(#[$meta])*] $name [$($twin)?] $this [$out] []] [$($rest)*] }
+            { $header [$($done)*] [async [$(#[$meta])*] $name [$($twin)?] [] $this [$out] []] [$($rest)*] }
+            []
+            $($args)*
+        );
+    };
+    (@methods $header:tt [$($done:tt)*]
+        $(#[$meta:meta])*
+        fn $name:ident(&mut $this:ident $($args:tt)*) -> $out:ty $(=> $twin:ident)?;
+        $($rest:tt)*
+    ) => {
+        $crate::port!(@args
+            { $header [$($done)*] [now [$(#[$meta])*] $name [$($twin)?] [mut] $this [$out] []] [$($rest)*] }
             []
             $($args)*
         );
@@ -148,7 +272,18 @@ macro_rules! port {
         $($rest:tt)*
     ) => {
         $crate::port!(@args
-            { $header [$($done)*] [now [$(#[$meta])*] $name [$($twin)?] $this [$out] []] [$($rest)*] }
+            { $header [$($done)*] [now [$(#[$meta])*] $name [$($twin)?] [] $this [$out] []] [$($rest)*] }
+            []
+            $($args)*
+        );
+    };
+    (@methods $header:tt [$($done:tt)*]
+        $(#[$meta:meta])*
+        fn $name:ident(&mut $this:ident $($args:tt)*) -> $out:ty $(=> $twin:ident)? $body:block
+        $($rest:tt)*
+    ) => {
+        $crate::port!(@args
+            { $header [$($done)*] [now [$(#[$meta])*] $name [$($twin)?] [mut] $this [$out] [$body]] [$($rest)*] }
             []
             $($args)*
         );
@@ -159,7 +294,7 @@ macro_rules! port {
         $($rest:tt)*
     ) => {
         $crate::port!(@args
-            { $header [$($done)*] [now [$(#[$meta])*] $name [$($twin)?] $this [$out] [$body]] [$($rest)*] }
+            { $header [$($done)*] [now [$(#[$meta])*] $name [$($twin)?] [] $this [$out] [$body]] [$($rest)*] }
             []
             $($args)*
         );
@@ -183,8 +318,8 @@ macro_rules! port {
         $crate::port!(@args $next [$($got)* [$arg [$type] [$type]]] $(, $($more)*)?);
     };
 
-    // What is written from the methods.
-    (@emit { [$($attr:tt)*] [$vis:vis] $port:ident [$($dyn:tt)*] } $($method:tt)*) => {
+    // What is written from the methods: a service, shared by reference.
+    (@emit { service [$($attr:tt)*] [$vis:vis] $port:ident [$($dyn:tt)*] } $($method:tt)*) => {
         $($attr)*
         $vis trait $port: ::std::marker::Sync {
             $($crate::port!(@declare $method);)*
@@ -202,13 +337,33 @@ macro_rules! port {
             $($crate::port!(@forward $port $method);)*
         }
 
-        $crate::port!(@twin $port [$($dyn)*] $($method)*);
+        $crate::port!(@twin $port [::std::marker::Sync] [::std::marker::Send] [$($dyn)*] $($method)*);
     };
 
-    (@twin $port:ident [] $($method:tt)*) => {};
-    (@twin $port:ident [[$($attr:tt)*] [$vis:vis] $dyn:ident] $($method:tt)*) => {
+    // A connection, held by one owner at a time.
+    (@emit { connection [$($attr:tt)*] [$vis:vis] $port:ident [$($dyn:tt)*] } $($method:tt)*) => {
         $($attr)*
-        $vis trait $dyn: ::std::marker::Sync {
+        $vis trait $port: ::std::marker::Send {
+            $($crate::port!(@declare $method);)*
+        }
+
+        impl<P: $port + ?::std::marker::Sized> $port for &mut P {
+            $($crate::port!(@forward $port $method);)*
+        }
+
+        impl<P: $port + ?::std::marker::Sized> $port for ::std::boxed::Box<P> {
+            $($crate::port!(@forward $port $method);)*
+        }
+
+        $crate::port!(@twin $port [::std::marker::Send] [::std::marker::Sync] [$($dyn)*] $($method)*);
+    };
+
+    // The twin, bound as its port is, and the port again as a trait object
+    // with and without the other bound.
+    (@twin $port:ident [$($bound:tt)*] [$($other:tt)*] [] $($method:tt)*) => {};
+    (@twin $port:ident [$($bound:tt)*] [$($other:tt)*] [[$($attr:tt)*] [$vis:vis] $dyn:ident] $($method:tt)*) => {
+        $($attr)*
+        $vis trait $dyn: $($bound)* {
             $($crate::port!(@twin_declare $method);)*
         }
 
@@ -220,80 +375,80 @@ macro_rules! port {
             $($crate::port!(@erased $dyn $method);)*
         }
 
-        impl $port for dyn $dyn + ::std::marker::Send + '_ {
+        impl $port for dyn $dyn + $($other)* + '_ {
             $($crate::port!(@erased $dyn $method);)*
         }
     };
 
     // The port's own declaration of a method.
-    (@declare { async [$($meta:tt)*] $name:ident [$($twin:ident)?] $this:ident [$out:ty] []
+    (@declare { async [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] []
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         $($meta)*
-        fn $name(&$this, $($arg: $($type)*),*)
+        fn $name(&$($mut)? $this, $($arg: $($type)*),*)
             -> impl ::std::future::Future<Output = $out> + ::std::marker::Send;
     };
-    (@declare { now [$($meta:tt)*] $name:ident [$($twin:ident)?] $this:ident [$out:ty] []
+    (@declare { now [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] []
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         $($meta)*
-        fn $name(&$this, $($arg: $($type)*),*) -> $out;
+        fn $name(&$($mut)? $this, $($arg: $($type)*),*) -> $out;
     };
-    (@declare { now [$($meta:tt)*] $name:ident [$($twin:ident)?] $this:ident [$out:ty] [$body:block]
+    (@declare { now [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] [$body:block]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         $($meta)*
-        fn $name(&$this, $($arg: $($type)*),*) -> $out $body
+        fn $name(&$($mut)? $this, $($arg: $($type)*),*) -> $out $body
     };
 
     // A reference, a box or an `Arc` asks the port it holds.
-    (@forward $port:ident { async [$($meta:tt)*] $name:ident [$($twin:ident)?] $this:ident [$out:ty] []
+    (@forward $port:ident { async [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] []
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
-        fn $name(&$this, $($arg: $($type)*),*)
+        fn $name(&$($mut)? $this, $($arg: $($type)*),*)
             -> impl ::std::future::Future<Output = $out> + ::std::marker::Send {
-            <P as $port>::$name(&**$this, $($arg),*)
+            <P as $port>::$name(&$($mut)? **$this, $($arg),*)
         }
     };
-    (@forward $port:ident { now [$($meta:tt)*] $name:ident [$($twin:ident)?] $this:ident [$out:ty] [$($body:block)?]
+    (@forward $port:ident { now [$($meta:tt)*] $name:ident [$($twin:ident)?] [$($mut:tt)?] $this:ident [$out:ty] [$($body:block)?]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
-        fn $name(&$this, $($arg: $($type)*),*) -> $out {
-            <P as $port>::$name(&**$this, $($arg),*)
+        fn $name(&$($mut)? $this, $($arg: $($type)*),*) -> $out {
+            <P as $port>::$name(&$($mut)? **$this, $($arg),*)
         }
     };
 
     // The twin's declaration of a method.
-    (@twin_declare { async [$($meta:tt)*] $name:ident [$twin:ident] $this:ident [$out:ty] []
+    (@twin_declare { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] []
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         $($meta)*
-        fn $twin<'a>(&'a $this, $($arg: $($boxed)*),*) -> $crate::Boxed<'a, $out>;
+        fn $twin<'a>(&'a $($mut)? $this, $($arg: $($boxed)*),*) -> $crate::Boxed<'a, $out>;
     };
-    (@twin_declare { now [$($meta:tt)*] $name:ident [$twin:ident] $this:ident [$out:ty] [$($body:block)?]
+    (@twin_declare { now [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] [$($body:block)?]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
         $($meta)*
-        fn $twin(&$this, $($arg: $($type)*),*) -> $out;
+        fn $twin(&$($mut)? $this, $($arg: $($type)*),*) -> $out;
     };
 
     // Every port is its twin: the futures are boxed here, and only here.
-    (@twin_answer $port:ident { async [$($meta:tt)*] $name:ident [$twin:ident] $this:ident [$out:ty] []
+    (@twin_answer $port:ident { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] []
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
-        fn $twin<'a>(&'a $this, $($arg: $($boxed)*),*) -> $crate::Boxed<'a, $out> {
+        fn $twin<'a>(&'a $($mut)? $this, $($arg: $($boxed)*),*) -> $crate::Boxed<'a, $out> {
             ::std::boxed::Box::pin(<Self as $port>::$name($this, $($arg),*))
         }
     };
-    (@twin_answer $port:ident { now [$($meta:tt)*] $name:ident [$twin:ident] $this:ident [$out:ty] [$($body:block)?]
+    (@twin_answer $port:ident { now [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] [$($body:block)?]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
-        fn $twin(&$this, $($arg: $($type)*),*) -> $out {
+        fn $twin(&$($mut)? $this, $($arg: $($type)*),*) -> $out {
             <Self as $port>::$name($this, $($arg),*)
         }
     };
 
     // A twin is the port again.
-    (@erased $dyn:ident { async [$($meta:tt)*] $name:ident [$twin:ident] $this:ident [$out:ty] []
+    (@erased $dyn:ident { async [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] []
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
-        async fn $name(&$this, $($arg: $($type)*),*) -> $out {
+        async fn $name(&$($mut)? $this, $($arg: $($type)*),*) -> $out {
             <Self as $dyn>::$twin($this, $($arg),*).await
         }
     };
-    (@erased $dyn:ident { now [$($meta:tt)*] $name:ident [$twin:ident] $this:ident [$out:ty] [$($body:block)?]
+    (@erased $dyn:ident { now [$($meta:tt)*] $name:ident [$twin:ident] [$($mut:tt)?] $this:ident [$out:ty] [$($body:block)?]
         ($([$arg:ident [$($type:tt)*] [$($boxed:tt)*]])*) }) => {
-        fn $name(&$this, $($arg: $($type)*),*) -> $out {
+        fn $name(&$($mut)? $this, $($arg: $($type)*),*) -> $out {
             <Self as $dyn>::$twin($this, $($arg),*)
         }
     };

@@ -35,11 +35,21 @@ written both ways is two ports.
    the caller that needs `Box<dyn …>`: a list of checks, a client chosen at
    run time. The wrapper boxes the future. The trait itself never does.
    `lunarlight-port` writes it: its `port!` macro takes the trait and writes
-   the twin, the twin's two `dyn` impls and the forwards for `&`, `Box` and
-   `Arc`, so no port can leave one out. It is a declarative macro in a crate
-   with no dependencies, so it builds wherever the port does.
+   the twin, the twin's two `dyn` impls and the forwards, so no port can
+   leave one out. It is a declarative macro in a crate with no
+   dependencies, so it builds wherever the port does.
 
-4. **A single-threaded host says so at its own edge.** A Worker's futures
+4. **A port is a service or a connection, and `port!` writes both.** A
+   service (`Http`, `Clock`, a store) is shared by many tasks at once: it
+   is `Sync`, its methods take `&self`, and it is forwarded for `&`, `Box`
+   and `Arc`. A connection (a stream, a WebSocket) is one conversation that
+   one task holds and moves between threads: it is `Send`, its waiting
+   methods take `&mut self`, because a read and a write each change it, and
+   it is forwarded for `&mut` and `Box` alone. A service hands out a
+   connection boxed as its twin, `Box<dyn Dyn…>`, so neither form needs an
+   associated type.
+
+5. **A single-threaded host says so at its own edge.** A Worker's futures
    are not `Send`. The adapter for that host wraps them, and the claim that this is sound is made once, in the
    adapter, where it is true.
 
@@ -50,6 +60,12 @@ because it boxes every future on every call, including for callers that
 never need a trait object, and because it is a macro on every port and
 every implementation that hides the real signature. Rust expresses this
 without the macro.
+
+**A connection written as a service, with a lock inside it.** Every
+method would take `&self`, so one form would do. It lost because a
+connection is never read by two tasks at once, so the lock would be paid
+on every read for nothing, and a reader that is cancelled would hold it
+while its future is dropped.
 
 **`async fn` in traits, as the language has it.** It is the simplest to
 write. It lost because the future such a method returns is not known to be
