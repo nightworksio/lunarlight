@@ -28,7 +28,10 @@ final class TablesTest extends TestCase
                 'MOST_TEXT_BYTES' => Size::MOST_TEXT_BYTES,
                 'PLACES' => Places::one()->get(),
             ],
-            array_diff_key(Tables::of('units'), ['KINDS' => true, 'MEANT' => true, 'UNITS' => true, ...self::PASSED_OVER]),
+            array_diff_key(
+                Tables::of('units'),
+                ['KINDS' => true, 'MEANT' => true, 'UNITS' => true, ...self::PASSED_OVER],
+            ),
         );
     }
 
