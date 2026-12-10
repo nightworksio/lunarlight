@@ -31,7 +31,7 @@ pub fn pin(der: &[u8]) -> [u8; PIN] {
 ///
 /// Every field is plain, so an adapter of any configuration hands it over:
 /// `Accepting { roots: Some(roots), ..Accepting::PUBLIC }`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Accepting<'a> {
     /// The certificate authorities trusted beside Mozilla's.
     pub roots: Option<Roots<'a>>,
@@ -40,7 +40,7 @@ pub struct Accepting<'a> {
     /// roots are not asked. An empty list accepts no certificate at all: a
     /// list that came out empty is a mistake, and reading it as no pins
     /// would trust every authority there is.
-    pub pins: Option<&'a [[u8; PIN]]>,
+    pub pins: Option<Vec<[u8; PIN]>>,
     /// The certificate shown to a service that asks who connects.
     pub identity: Option<Identity<'a>>,
 }
@@ -52,6 +52,29 @@ impl Accepting<'_> {
         pins: None,
         identity: None,
     };
+}
+
+#[cfg(feature = "policy")]
+impl<'a> Accepting<'a> {
+    /// What `policy` accepts and shows: its roots, its pins and its
+    /// identity, each as the policy holds it.
+    #[must_use]
+    pub fn of(policy: &'a lunarlight_egress::Policy) -> Self {
+        Self {
+            roots: policy.roots.as_ref().map(|roots| Roots {
+                origin: &roots.origin,
+                pem: &roots.pem,
+            }),
+            pins: policy
+                .pins
+                .as_ref()
+                .map(|pins| pins.iter().map(lunarlight_egress::Pin::digest).collect()),
+            identity: policy.identity.as_ref().map(|identity| Identity {
+                chain: &identity.chain,
+                key: &identity.key,
+            }),
+        }
+    }
 }
 
 /// Certificate authorities in PEM, for a service whose certificate its own
@@ -99,11 +122,11 @@ fn made(accepting: &Accepting<'_>, provider: CryptoProvider) -> Result<ClientCon
         .map_err(|error| TlsError::Unmade {
             reason: error.to_string(),
         })?;
-    let config = match accepting.pins {
+    let config = match &accepting.pins {
         Some(pins) => config
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(Pinned {
-                pins: pins.to_vec(),
+                pins: pins.clone(),
                 provider,
             })),
         None => config.with_root_certificates(trusted(accepting.roots)?),

@@ -84,9 +84,9 @@ async fn agreed(accepting: &Accepting<'_>, port: u16) -> bool {
     connector.connect(name, stream).await.is_ok()
 }
 
-fn pinning(pins: &[[u8; PIN]]) -> Accepting<'_> {
+fn pinning(pins: &[[u8; PIN]]) -> Accepting<'static> {
     Accepting {
-        pins: Some(pins),
+        pins: Some(pins.to_vec()),
         ..Accepting::PUBLIC
     }
 }
@@ -146,9 +146,8 @@ async fn roots_are_trusted_and_not_beside_a_pin() {
     let port = serving(&service, &service, &TLS13).await;
     let roots = pem(&service.der);
     assert!(agreed(&trusting(&roots), port).await);
-    let pins = [[0; PIN]];
     let pinned = Accepting {
-        pins: Some(&pins),
+        pins: Some(vec![[0; PIN]]),
         ..trusting(&roots)
     };
     assert!(!agreed(&pinned, port).await);
@@ -214,9 +213,8 @@ fn an_identity_is_shown_and_none_where_there_is_none() {
     let (chain, key) = identity_of("client.example");
     assert!(shows(&showing(&chain, &key)));
     assert!(!shows(&Accepting::PUBLIC));
-    let pins = [[0; PIN]];
     let pinned = Accepting {
-        pins: Some(&pins),
+        pins: Some(vec![[0; PIN]]),
         ..showing(&chain, &key)
     };
     assert!(shows(&pinned), "beside a pin as well");
@@ -275,4 +273,37 @@ fn each_error_reads_as_a_sentence_and_names_its_kind() {
         assert_eq!(error.to_string(), said);
         assert_eq!(error.kind(), kind);
     }
+}
+
+#[cfg(feature = "policy")]
+#[test]
+fn a_policy_is_accepted_as_it_says() {
+    use lunarlight_egress::{Identity as Shown, Pin, Policy, Roots as Trusted};
+    let key = Secret::new("-----BEGIN PRIVATE KEY-----\n".to_owned());
+    let policy = Policy {
+        roots: Some(Trusted {
+            origin: "ca.pem".to_owned(),
+            pem: "-----BEGIN CERTIFICATE-----\n".to_owned(),
+        }),
+        pins: Some(vec![Pin::new([7; PIN])]),
+        identity: Some(Shown::new("chain", key.clone())),
+        ..Policy::STANDARD
+    };
+    let accepting = Accepting::of(&policy);
+    assert_eq!(
+        accepting.roots,
+        Some(Roots {
+            origin: "ca.pem",
+            pem: "-----BEGIN CERTIFICATE-----\n"
+        })
+    );
+    assert_eq!(accepting.pins, Some(vec![[7; PIN]]));
+    assert_eq!(
+        accepting.identity,
+        Some(Identity {
+            chain: "chain",
+            key: &key
+        })
+    );
+    assert_eq!(Accepting::of(&Policy::STANDARD), Accepting::PUBLIC);
 }

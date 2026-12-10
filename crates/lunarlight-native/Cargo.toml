@@ -10,9 +10,11 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# The system resolver, as the policy's `Resolver`. Off by default, so that an
-# adapter that connects where no policy holds it brings in none of it.
-system = ["dep:lunarlight-egress", "tokio/net", "tokio/time"]
+# What an adapter of the egress policy takes from it: the TLS the policy
+# asks for, and the system resolver as its `Resolver`. Off by default, so
+# that an adapter that connects where no policy holds it brings in none of
+# it.
+policy = ["dep:lunarlight-egress", "tokio/net", "tokio/time"]
 
 [dependencies]
 aws-lc-rs.workspace = true

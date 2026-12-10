@@ -236,8 +236,8 @@ or a higher one, with eight exceptions:
    component of its layer but `problem`, which names none, so no circle
    can close through it.
 8. `native`, what the native adapters share, uses `egress`, in its own
-   layer, behind its `system` feature: its system resolver is the
-   policy's `Resolver`. `egress` names no adapter and nothing that names
+   layer, behind its `policy` feature: it reads the TLS a policy asks for,
+   and its system resolver is the policy's `Resolver`. `egress` names no adapter and nothing that names
    `native`, so no circle can close through it.
 
 The `lunarlight` crate stands above the five layers (ADR-0011). It names

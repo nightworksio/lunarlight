@@ -15,23 +15,24 @@
 //!   Mozilla's ([`Roots`]), or which certificates are accepted in their
 //!   place, each by its [`pin`], and which [`Identity`] is shown to a
 //!   service that asks who connects. It fails with a [`TlsError`].
-//! - [`SystemResolver`], behind the `system` feature, which is off by
-//!   default: the resolver this machine is configured with, as a
-//!   `lunarlight_egress` `Resolver`. An adapter that connects where no
-//!   policy holds it leaves the feature off, and so brings in no part of
-//!   the policy.
+//! - Behind the `policy` feature, which is off by default, what an adapter
+//!   of the `lunarlight_egress` policy takes from it: `Accepting::of`, the
+//!   TLS a policy asks for, and `SystemResolver`, the resolver this machine
+//!   is configured with, as the policy's `Resolver`. An adapter that
+//!   connects where no policy holds it leaves the feature off, and so
+//!   brings in no part of the policy.
 //!
 //! TLS is rustls over aws-lc, never OpenSSL, so a static musl build keeps
 //! working, and the Mozilla roots are built in, so no certificate of the
-//! machine's is read. This crate reads no policy and opens nothing: an
-//! adapter hands it what its own configuration says, and connects.
+//! machine's is read. This crate opens nothing: an adapter hands it what
+//! its own configuration says, and connects.
 
 #![forbid(unsafe_code)]
 
-#[cfg(feature = "system")]
+#[cfg(feature = "policy")]
 mod resolver;
 mod tls;
 
-#[cfg(feature = "system")]
+#[cfg(feature = "policy")]
 pub use resolver::SystemResolver;
 pub use tls::{Accepting, Identity, PIN, Roots, TlsError, client, pin};

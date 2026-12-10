@@ -232,8 +232,8 @@ pub(super) const ROWS: &[Component] = &[
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
     // What the native adapters share, so it is written once: the TLS a
     // client speaks and the system resolver. It adapts no one component,
-    // and its resolver is `egress`'s `Resolver`, behind its `system`
-    // feature, a sideways edge SPEC 2.2 lists.
+    // and behind its `policy` feature it reads `egress`'s policy and its
+    // resolver is `egress`'s `Resolver`, a sideways edge SPEC 2.2 lists.
     Component {
         siblings: &["lunarlight-egress"],
         ..Row::new("lunarlight-native", Layer::Edges, Role::Host)
