@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 
 import { build } from 'esbuild';
 
-import { ENGINES, type Engine, type Engines, answering } from './engines.ts';
+import { ENGINES, type Engine, type Engines, answering, placesOf } from './engines.ts';
 import { repository, vectorsOf } from './files.ts';
 import { type Vector, failures, text } from './vectors.ts';
 
@@ -31,7 +31,7 @@ const glue = (await import(pathToFileURL(join(directory, 'engines.js')).href)) a
 };
 glue.initSync({ module: readFileSync(join(directory, 'engines_bg.wasm')) });
 const vectors = carried(held(name));
-report('node', await failures(vectors, answering(name, glue)));
+report('node', await failures(vectors, answering(name, glue), placesOf(name)));
 await refusedByTheOthers();
 
 if (flag === '--workerd' && miniflare !== undefined) {
@@ -93,7 +93,7 @@ async function inWorkerd(from: string): Promise<string[]> {
     const bundle = await build({
         stdin: {
             contents: `
-                import { answering } from './engines.ts';
+                import { answering, placesOf } from './engines.ts';
                 import { failures } from './vectors.ts';
                 import * as glue from ${JSON.stringify(join(directory, 'engines.js'))};
                 import module from './engines.wasm';
@@ -101,7 +101,8 @@ async function inWorkerd(from: string): Promise<string[]> {
                 export default {
                     async fetch(request) {
                         const vectors = await request.json();
-                        return Response.json(await failures(vectors, answering(${JSON.stringify(name)}, glue)));
+                        const engine = ${JSON.stringify(name)};
+                        return Response.json(await failures(vectors, answering(engine, glue), placesOf(engine)));
                     },
                 };`,
             resolveDir: import.meta.dirname,

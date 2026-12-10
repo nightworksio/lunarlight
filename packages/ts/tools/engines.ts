@@ -3,7 +3,7 @@
 // plain data, so the same answers run in Node and in workerd.
 import { joined, lossy } from '../bytes/src/index.ts';
 import { described, nest, nesting, repeat, repeated } from './nesting.ts';
-import { type Answer, type Fields, fields, list, optional, text } from './vectors.ts';
+import { type Answer, type Fields, type Places, fields, list, optional, text } from './vectors.ts';
 
 /** A redactor of the module. Each answer is JSON. */
 interface Redactor {
@@ -73,6 +73,20 @@ export function answering(engine: Engine, engines: Engines): Answer {
         webhook: (input) => webhook(engines, input),
     };
     return answers[engine];
+}
+
+/**
+ * The places a refusal of the module names beside its kind, as the vectors of `engine` expect them:
+ * for webhook, which time is refused, which the module says in its error's `detail`.
+ */
+export function placesOf(engine: Engine): Places {
+    if (engine !== 'webhook') {
+        return () => ({});
+    }
+    return (error) => {
+        const { detail } = error as { readonly detail?: { readonly timing?: unknown } };
+        return detail?.timing === undefined ? {} : { timing: detail.timing };
+    };
 }
 
 /** `exported`, which the module has where it was built with its engine. */
