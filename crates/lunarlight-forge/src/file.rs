@@ -356,8 +356,9 @@ fn hub(path: &str, body: &[u8]) -> Result<Read, Error> {
     if value.is_array() {
         return Err(Error::new(Kind::NotAFile));
     }
-    let content: HubContent =
-        serde_json::from_value(value).map_err(|_| Error::new(Kind::Malformed))?;
+    // Read again from its bytes, where a member written twice is refused, as
+    // in every other answer: a value has kept the last of them alone.
+    let content: HubContent = json(body)?;
     if content.kind != "file" {
         return Err(Error::new(Kind::NotAFile));
     }

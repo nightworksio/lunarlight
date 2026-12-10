@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use lunarlight_http::{Flow, Request, Response, Step, status};
 use serde::Deserialize;
-use serde_json::Value;
+use serde::de::IgnoredAny;
 
 use crate::answer::{checked, json};
 use crate::api::Forge;
@@ -386,7 +386,18 @@ struct HubContext {
 struct HubRule {
     #[serde(rename = "type")]
     kind: String,
-    parameters: Option<Value>,
+    parameters: Option<HubParameters>,
+}
+
+/// What a rule is set with: the checks a rule of required status checks
+/// names, where they are, and anything for a rule of another type, whose
+/// parameters are not read. A member of the checks written twice reads as
+/// no checks, as a value would keep only the last of them.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum HubParameters {
+    Checks(HubRuleChecks),
+    Other(IgnoredAny),
 }
 
 /// The checks a GitHub rule of required status checks names.
@@ -420,9 +431,9 @@ fn rules(_forge: Forge, body: &[u8]) -> Result<(Vec<String>, usize), Error> {
         if rule.kind != "required_status_checks" {
             continue;
         }
-        let parameters = rule.parameters.unwrap_or(Value::Null);
-        let named: HubRuleChecks =
-            serde_json::from_value(parameters).map_err(|_| Error::new(crate::Kind::Malformed))?;
+        let Some(HubParameters::Checks(named)) = rule.parameters else {
+            return Err(Error::new(crate::Kind::Malformed));
+        };
         checks.extend(
             named
                 .required_status_checks
