@@ -231,6 +231,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
+          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
           EVERYTHING: ${{ inputs.everything }}
           CALLER: ${{ inputs.caller }}
         run: |

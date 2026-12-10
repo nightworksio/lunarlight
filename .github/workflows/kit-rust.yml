@@ -291,6 +291,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
+          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
           EVERYTHING: ${{ inputs.everything }}
           CALLER: ${{ inputs.caller }}
         run: |
@@ -313,7 +314,7 @@ jobs:
         if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') && github.event_name == 'push' && !inputs.everything }}
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event.repository.default_branch }}
+          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
           NAME: ${{ inputs.caller }}-mutants-ledger
         run: '"${KIT}/.github/scripts/kit-ledger.sh" "$NAME" "${RUNNER_TEMP}/ledger"'
       - id: shards

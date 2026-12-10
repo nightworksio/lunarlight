@@ -4,6 +4,7 @@ python3 -m unittest discover .github/scripts"""
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -38,16 +39,21 @@ class GreenBase(unittest.TestCase):
 
     def base(self, runs: list[tuple[int, str, dict[str, str]]], jobs: str = "mutants",
              fallback: str = "", **more) -> tuple[str, str]:
-        answers = {f"repos/{REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=20": {
-            "workflow_runs": [{"id": number, "head_sha": sha,
-                               "head_repository": {"full_name": more.get(f"repository{number}", REPOSITORY)}}
-                              for number, sha, _ in runs]}}
+        """The base, with `runs` pushes to main, and `more["next"]` pushes to next."""
+        def listing(branch: str, listed: list) -> dict:
+            return {f"repos/{REPOSITORY}/actions/workflows/ci.yml/runs?branch={branch}&event=push&per_page=20": {
+                "workflow_runs": [{"id": number, "head_sha": sha,
+                                   "head_repository": {"full_name": more.get(f"repository{number}", REPOSITORY)}}
+                                  for number, sha, _ in listed]}}
+        answers = listing("main", runs) | listing("next", more.get("next", []))
+        runs = runs + more.get("next", [])
         for number, _, conclusions in runs:
             answers[f"repos/{REPOSITORY}/actions/runs/{number}/jobs?filter=latest&per_page=100"] = {
                 "jobs": [{"name": name, "conclusion": conclusion} for name, conclusion in conclusions.items()]}
         env = {**os.environ, "FAKE_ANSWERS": json.dumps(answers), "GITHUB_REPOSITORY": REPOSITORY,
                "GREEN_BASE_API": f"{sys.executable} {self.root / 'fake.py'}",
-               "GITHUB_RUN_ID": str(more.get("current", 0)), "ANSWERED": more.get("ANSWERED", "")}
+               "GITHUB_RUN_ID": str(more.get("current", 0)), "ANSWERED": more.get("ANSWERED", ""),
+               "BRANCHES": more.get("BRANCHES", "")}
         run = subprocess.run(["bash", str(SCRIPT), jobs, fallback], cwd=self.root, env=env,
                              capture_output=True, text=True, check=True)
         return run.stdout.strip(), run.stderr
@@ -101,6 +107,22 @@ class GreenBase(unittest.TestCase):
         found, _ = self.base([(1, side, {"mutants": "success"})])
         self.assertEqual(found, b)
 
+    def test_the_branch_pushed_to_and_the_default_branch_are_read_as_one_history(self):
+        a, b, c, d = self.commits
+        main = [(2, b, {"mutants": "success"}), (1, a, {"mutants": "success"})]
+        # The newest run of either, by the order runs were made in, whatever its branch.
+        found, _ = self.base(main, next=[(4, d, {"mutants": "failure"}), (3, c, {"mutants": "success"})],
+                             BRANCHES="next main")
+        self.assertEqual(found, c)
+        found, _ = self.base(main, next=[(4, d, {"mutants": "failure"})], BRANCHES="next main")
+        self.assertEqual(found, b)
+        # A branch named twice, as main is when it is pushed to, is read once.
+        found, _ = self.base(main, BRANCHES="main main")
+        self.assertEqual(found, b)
+        # Unset, main alone is read.
+        found, _ = self.base(main, next=[(3, c, {"mutants": "success"})])
+        self.assertEqual(found, b)
+
     def test_with_no_green_run_the_fallback_is_the_base_or_else_nothing(self):
         a, b, _, _ = self.commits
         runs = [(1, b, {"mutants": "failure"})]
@@ -108,6 +130,24 @@ class GreenBase(unittest.TestCase):
         found, said = self.base(runs, fallback="0" * 40)
         self.assertEqual(found, "")
         self.assertIn("everything is taken", said)
+
+
+class Callers(unittest.TestCase):
+    BRANCHES = "BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}"
+
+    def test_every_step_that_reads_a_green_base_or_a_ledger_reads_both_branches(self):
+        found = 0
+        for workflow in sorted((SCRIPT.parents[1] / "workflows").glob("*.yml")):
+            lines = workflow.read_text().splitlines()
+            for number, line in enumerate(lines):
+                if not re.search(r"(green-base|kit-base|kit-ledger)\.sh\b", line) or line.lstrip().startswith("#") \
+                        or line.lstrip().startswith("- .github"):
+                    continue
+                start = max(index for index in range(number + 1) if re.match(r"\s+- ", lines[index]))
+                with self.subTest(workflow=workflow.name, line=number + 1):
+                    self.assertIn(self.BRANCHES, [step.strip() for step in lines[start:number]])
+                found += 1
+        self.assertGreaterEqual(found, 6)
 
 
 if __name__ == "__main__":

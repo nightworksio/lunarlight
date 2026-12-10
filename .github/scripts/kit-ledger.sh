@@ -3,9 +3,13 @@
 #
 #   kit-ledger.sh <name> <directory>
 #
-# The backlog is the newest artifact <name> of a run on BRANCH (main by
-# default) of this repository whose commit HEAD's history holds: what that
-# push left unproven. It goes to <directory>/backlog, with its commit in
+# The backlog is the newest artifact <name> of a run on a branch BRANCHES
+# names (space separated, main where it is unset) of this repository whose
+# commit HEAD's history holds: what that push left unproven. BRANCHES is the
+# branch pushed to and the default branch, so where the gate runs on a
+# branch pushed to before the default branch takes its commits, the first
+# push to it plans from the default branch's last ledger, and what a
+# nightly run on the default branch proved counts too. It goes to <directory>/backlog, with its commit in
 # `commit`. Each artifact <name>-proven made after it, of a commit HEAD's
 # history holds, such as whole.yml's nightly share writes, goes to
 # <directory>/proven-<id> the same way. It writes base=<the backlog's
@@ -19,16 +23,17 @@ set -euo pipefail
 
 name="${1:?usage: kit-ledger.sh <name> <directory>}"
 directory="${2:?usage: kit-ledger.sh <name> <directory>}"
-branch="${BRANCH:-main}"
+branches="${BRANCHES:-main}"
 read -r -a api <<<"${KIT_LEDGER_API:-gh api}"
 mkdir -p "$directory"
 
-# Each artifact of a name that is not expired, of a run on the branch of
-# this repository rather than of a fork, newest first: id, commit, made.
+# Each artifact of a name that is not expired, of a run on one of the
+# branches of this repository rather than of a fork, newest first: id,
+# commit, made.
 listed() {
   "${api[@]}" "repos/${GITHUB_REPOSITORY:?}/actions/artifacts?name=${1}&per_page=100" |
-    jq -r --arg branch "$branch" '[.artifacts[]
-      | select((.expired | not) and .workflow_run.head_branch == $branch
+    jq -r --arg branches "$branches" '[.artifacts[]
+      | select((.expired | not) and (.workflow_run.head_branch | IN($branches | splits(" +")))
                and .workflow_run.head_repository_id == .workflow_run.repository_id)]
       | sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.workflow_run.head_sha)\t\(.created_at)"'
 }
@@ -68,6 +73,6 @@ if [[ -n "$base" ]]; then
     fi
   done < <(listed "${name}-proven")
 else
-  echo "kit-ledger: no push of ${branch} kept a ledger that HEAD's history holds"
+  echo "kit-ledger: no push to ${branches} kept a ledger that HEAD's history holds"
 fi
 echo "base=${base}" >> "${GITHUB_OUTPUT:-/dev/stdout}"

@@ -336,6 +336,7 @@ class Fetch(Scratch):
         self.old = commit(self.repository, {"a": "1"})
         self.new = commit(self.repository, {"a": "2"})
         self.answers: dict[str, str] = {}
+        self.branches = ""
         self.fake = self.root / "fake.py"
         self.fake.write_text("import json, os, sys\n"
                              "answers = json.loads(open(os.environ['FAKE']).read())\n"
@@ -361,10 +362,12 @@ class Fetch(Scratch):
         answers = self.root / "answers.json"
         answers.write_text(json.dumps(self.answers))
         output = self.root / "output"
+        output.unlink(missing_ok=True)
         return subprocess.run(["bash", str(HERE / "kit-ledger.sh"), "rust-mutants-ledger", str(self.root / "ledger")],
                               cwd=self.repository, capture_output=True, text=True, check=False,
                               env={**os.environ, **ISOLATED, "FAKE": str(answers), "GITHUB_REPOSITORY": "o/r",
-                                   "KIT_LEDGER_API": f"{sys.executable} {self.fake}", "GITHUB_OUTPUT": str(output)})
+                                   "KIT_LEDGER_API": f"{sys.executable} {self.fake}", "GITHUB_OUTPUT": str(output),
+                                   "BRANCHES": self.branches})
 
     def base(self) -> str:
         return (self.root / "output").read_text().strip()
@@ -389,12 +392,29 @@ class Fetch(Scratch):
         self.assertEqual([path.name for path in ledger_.glob("proven-*")], ["proven-8"])
         self.assertEqual((ledger_ / "proven-8/commit").read_text().strip(), self.old)
 
+    def test_the_branch_pushed_to_and_the_default_branch_are_read_as_one_history(self):
+        self.listing("rust-mutants-ledger", [
+            self.artifact(1, self.old, "2026-12-01T00:00:00Z", {"backlog.txt": "main\n"}),
+            self.artifact(2, self.new, "2026-12-02T00:00:00Z", {"backlog.txt": "next\n"}, branch="next"),
+            self.artifact(3, self.new, "2026-12-03T00:00:00Z", {"backlog.txt": "topic\n"}, branch="topic")])
+        self.listing("rust-mutants-ledger-proven", [
+            self.artifact(4, self.old, "2026-12-02T12:00:00Z", {"proven.txt": "nightly\n"})])
+        self.branches = "next main"
+        self.assertEqual(self.fetch().returncode, 0)
+        self.assertEqual(self.base(), f"base={self.new}")
+        self.assertEqual((self.root / "ledger/backlog/backlog.txt").read_text(), "next\n")
+        self.assertEqual([path.name for path in (self.root / "ledger").glob("proven-*")], ["proven-4"])
+        # Main alone, as where BRANCHES is unset, reads none of next's.
+        self.branches = "main"
+        self.assertEqual(self.fetch().returncode, 0)
+        self.assertEqual(self.base(), f"base={self.old}")
+
     def test_without_a_backlog_head_holds_there_is_no_base(self):
         self.listing("rust-mutants-ledger", [self.artifact(2, "f" * 40, "2026-12-03T00:00:00Z", {"backlog.txt": ""})])
         run = self.fetch()
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(self.base(), "base=")
-        self.assertIn("no push of main kept a ledger", run.stdout)
+        self.assertIn("no push to main kept a ledger", run.stdout)
         self.assertFalse((self.root / "ledger/backlog").exists())
 
 

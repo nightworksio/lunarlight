@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The commit a push's job is held against: the merge base of HEAD with the
-# newest commit on main where every job JOBS names passed, so what one push
-# leaves red is asked again of the next, until a run passes. Where no run of
-# the last RUNS pushes passed, the fallback is printed, and where it is no
-# commit of this history either, nothing: the job then takes everything.
+# newest commit pushed to a branch BRANCHES names where every job JOBS names
+# passed, so what one push leaves red is asked again of the next, until a
+# run passes. Where no run of the last RUNS pushes to each passed, the
+# fallback is printed, and where it is no commit of this history either,
+# nothing: the job then takes everything.
 #
 #   green-base.sh <jobs> <fallback>
 #
@@ -17,12 +18,19 @@
 # JOBS is an extended regular expression a job's whole name matches, such as
 # `php [0-9.]+` for every PHP job of a matrix. WORKFLOW is the workflow's
 # file (ci.yml by default), and the run asking (GITHUB_RUN_ID) is not read.
+# BRANCHES is the branch pushed to and the default branch, space separated
+# (main where it is unset): where the gate runs on a branch pushed to before
+# the default branch takes its commits, as Lunarlight's on `next`, a commit
+# that passed on either is green, and the first push to a new branch builds
+# on the default branch's last green run.
 # It asks the API through `gh api`, or the command GREEN_BASE_API names, and
 # needs GH_TOKEN with `actions: read` and GITHUB_REPOSITORY.
 set -euo pipefail
 
 jobs="${1:?usage: green-base.sh <jobs> <fallback>}"
 fallback="${2-}"
+repository="${GITHUB_REPOSITORY:?}"
+read -r -a branches <<<"${BRANCHES:-main}"
 workflow="${WORKFLOW:-ci.yml}"
 runs="${RUNS:-20}"
 read -r -a api <<<"${GREEN_BASE_API:-gh api}"
@@ -33,11 +41,15 @@ if [[ "${ANSWERED:-}" == yes ]]; then
   said=answered
 fi
 
-listed="$("${api[@]}" "repos/${GITHUB_REPOSITORY:?}/actions/workflows/${workflow}/runs?branch=main&event=push&per_page=${runs}")"
+# The runs of every branch, each once, the newest first: a run's id grows
+# with the order the runs were made in.
+listed="$(printf '%s\n' "${branches[@]}" | sort -u | while read -r branch; do
+  "${api[@]}" "repos/${repository}/actions/workflows/${workflow}/runs?branch=${branch}&event=push&per_page=${runs}"
+done | jq -s '[.[].workflow_runs[]] | unique_by(.id) | reverse')"
 while IFS=$'\t' read -r id sha; do
   [[ "$id" != "${GITHUB_RUN_ID:-}" ]] || continue
   git cat-file -e "${sha}^{commit}" 2>/dev/null || continue
-  answer="$("${api[@]}" "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?filter=latest&per_page=100")"
+  answer="$("${api[@]}" "repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=100")"
   passed="$(jq --arg jobs "^(${jobs})$" --argjson answers "$answers" \
     '[.jobs[] | select(.name | test($jobs))] | length > 0 and all(.conclusion | IN($answers[]))' <<<"$answer")"
   if [[ "$passed" == true ]]; then
@@ -45,7 +57,8 @@ while IFS=$'\t' read -r id sha; do
     git merge-base "$sha" HEAD
     exit 0
   fi
-done < <(jq -r '.workflow_runs[] | select(.head_repository.full_name == "'"${GITHUB_REPOSITORY}"'") | "\(.id)\t\(.head_sha)"' <<<"$listed")
+done < <(jq -r --arg repository "$repository" \
+  '.[] | select(.head_repository.full_name == $repository) | "\(.id)\t\(.head_sha)"' <<<"$listed")
 
 if [[ -n "$fallback" ]] && git cat-file -e "${fallback}^{commit}" 2>/dev/null; then
   echo "green-base: ${jobs} ${said} in none of the last ${runs} pushes, so the base is ${fallback}" >&2
