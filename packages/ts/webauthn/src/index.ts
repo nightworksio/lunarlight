@@ -1,0 +1,65 @@
+/**
+ * Passkeys on the server: Web Authentication's registration and authentication checked by a
+ * relying party, sans I/O, as the Rust crate `lunarlight-webauthn` checks them: the same checks in
+ * the same order, the same refusals by the same names, and the same records and ceremonies, as
+ * JSON, byte for byte.
+ *
+ * - {@link RelyingParty}, who asks: its id and name, the exact origins its pages and apps are at,
+ *   and what it takes, refused when it is built where it could not hold. Its defaults are the
+ *   safe ones: the user verified, only `none` and `packed` self-attestation, no frame of another
+ *   origin, a counter that must go up where one counts, and synced passkeys taken.
+ * - {@link RelyingParty.beginRegistration} and {@link RelyingParty.beginAuthentication} draw a
+ *   challenge and write the options a browser's `parseCreationOptionsFromJSON()` and
+ *   `parseRequestOptionsFromJSON()` read, with the {@link Ceremony} the caller keeps until the
+ *   browser answers.
+ * - {@link RegistrationResponse} and {@link AuthenticationResponse}, what the browser's `toJSON()`
+ *   hands back, read within {@link MOST_RESPONSE_BYTES}.
+ * - {@link RelyingParty.register} checks a registration and answers the passkey's
+ *   {@link CredentialRecord}; {@link RelyingParty.authenticate} checks an assertion against that
+ *   record and answers it brought up to date.
+ * - {@link AuthenticatorData}, the authenticator's data read within bounds.
+ * - Each refusal is a {@link WebAuthnError} whose kind is the same in every language. The kinds are
+ *   for the caller's logs: a person is shown one refusal whatever the kind, since one that tells a
+ *   wrong origin from a wrong challenge from a wrong signature answers whoever probes it.
+ *
+ * Nothing is fetched and nothing is kept: the caller stores the ceremony and the records, hands
+ * them back with the browser's answer and the time, and drops a ceremony once it is answered, taken
+ * or refused, so that a challenge is answered once.
+ */
+
+export { AuthenticatorData, type Attested } from './authData.ts';
+export {
+    ALGORITHMS,
+    CHALLENGE_LENGTH,
+    FEWEST_CHALLENGE_BYTES,
+    FEWEST_LIFETIME,
+    LIFETIME,
+    MOST_CEREMONY_BYTES,
+    MOST_CHALLENGE_BYTES,
+    MOST_CLIENT_DATA_BYTES,
+    MOST_CONFIGURATION_BYTES,
+    MOST_EXTENSION_BYTES,
+    MOST_ID_BYTES,
+    MOST_LIFETIME,
+    MOST_LISTED,
+    MOST_NAME_BYTES,
+    MOST_RECORD_BYTES,
+    MOST_RESPONSE_BYTES,
+    MOST_TRANSPORT_CHARS,
+    MOST_TRANSPORTS,
+    MOST_USER_BYTES,
+} from './bounds.ts';
+export { type Begun, Ceremony, type Random, type User } from './ceremony.ts';
+export type { Authenticated, Registered } from './check.ts';
+export { KINDS, type Kind, WebAuthnError, says } from './error.ts';
+export { RelyingParty } from './party.ts';
+export { type Attestation, CredentialRecord } from './record.ts';
+export { AuthenticationResponse, RegistrationResponse } from './response.ts';
+export type {
+    Backup,
+    Configuration,
+    Counter,
+    Discoverable,
+    Format,
+    UserVerification,
+} from './settings.ts';

@@ -1,0 +1,195 @@
+// Why a relying party was not built, a ceremony not begun, or what an authenticator handed back
+// refused, by the same kinds as in Rust.
+
+import { CryptoError, KeyError } from '@nightworksio/lunarlight-crypto';
+import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+
+/** What each kind means, word for word what the crate says, in the order a ceremony is checked in. */
+const SAYS = {
+    configuration:
+        'the configuration is not a JSON object of the names a configuration has, each of its type',
+    rp_id: "the relying party's id is not a domain written in lower case",
+    origins:
+        "the origins are none, or one is not an https origin, http on localhost or an Android app's, or is given twice",
+    top_origins: 'a top origin is not an https origin or http on localhost, or is given twice',
+    algorithms:
+        'the algorithms are none, or one is given twice or is not one a passkey signs with here',
+    formats:
+        'the formats are none, or one is given twice or is not an attestation format read here',
+    lifetime: 'a challenge stands for 30 seconds at the least and 10 minutes at most',
+    user: "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes",
+    listed: 'more than 64 passkeys are listed',
+    random: 'the host gave no random bytes for the challenge',
+    record: "the passkey's stored record cannot be read",
+    response: "the response is not the JSON of a passkey's response to this ceremony",
+    ceremony: 'the pending ceremony cannot be read, or is of the other ceremony',
+    expired: 'the challenge was issued longer ago than it stands for',
+    not_allowed: 'the passkey is not one this ceremony allowed',
+    user_handle: "the user handle is missing, or is not the passkey's user's",
+    client_data: 'the client data is not a JSON object with each member of its type',
+    type: 'the client data is of another ceremony',
+    challenge: "the client data's challenge is not the ceremony's",
+    origin: 'the page or the app is not one of the configured origins',
+    cross_origin: 'the ceremony ran in a frame of another origin',
+    top_origin: 'the page the frame ran in is not one of the configured top origins',
+    attestation_object:
+        'the attestation object is not a CBOR map of fmt, attStmt and authData alone',
+    authenticator_data: 'the authenticator data is not written as its flags say',
+    rp_id_hash: 'the authenticator data is for another relying party',
+    user_present: 'the authenticator did not see the user present',
+    user_verified: 'the authenticator did not verify the user',
+    backup_state: 'the passkey says it is backed up and cannot be',
+    backup_eligible:
+        'the passkey can be backed up where that is refused, or says otherwise of it than it did',
+    id: "the passkey's id is longer than 1023 bytes or not the one the response names",
+    algorithm: "the passkey's algorithm is not one the relying party takes",
+    public_key: "the passkey's public key cannot be read or is too short to trust",
+    unsupported_format: "the attestation's format is not one read here",
+    format_not_allowed: "the attestation's format is not one the relying party allows",
+    attestation_statement: 'the attestation statement is not written as its format writes one',
+    attestation_algorithm: "the attestation statement names another algorithm than the passkey's",
+    no_root: "the attestation's certificate reaches none of the relying party's roots",
+    attestation_signature: "the attestation's signature does not hold",
+    signature: 'the signature does not hold',
+    counter: 'the signature counter did not go up',
+    unverifiable: 'the verifier would not check the signature',
+} as const;
+
+/** What went wrong, by the name it has in every language. */
+export type Kind = keyof typeof SAYS;
+
+/** Every kind, in the order a ceremony is checked in, as Rust declares them. */
+export const KINDS: readonly Kind[] = Object.keys(SAYS) as Kind[];
+
+/** What `kind` means, as the crate says it. */
+export function says(kind: Kind): string {
+    return SAYS[kind];
+}
+
+/** What a configuration that does not hold means. */
+const UNBUILT = 'The relying party was not built, so no ceremony can begin.';
+
+/** What a ceremony that could not begin means. */
+const UNBEGUN = 'No ceremony was begun, and nothing was handed to the browser.';
+
+/** What a stored value that cannot be read means. */
+const UNREAD = 'Nothing was checked.';
+
+/** What a refused ceremony means. */
+const REFUSED =
+    'The passkey was not taken: nothing was registered and nobody signed in. Show the person one refusal whatever the reason, and ask them to try again.';
+
+/** What to do about a refusal an attacker could have caused as well as a mistake. */
+const PROBED =
+    'Log the reason; tell the person only that it did not work, since a refusal that names its reason answers whoever probes it.';
+
+/** What happened, what it means and what to do, for each kind that is not a refusal probed. */
+const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]>>> = {
+    configuration: [
+        'The configuration is not one a relying party is read from.',
+        UNBUILT,
+        'Write it as a JSON object with id, name and origins, and only the other names a configuration has.',
+    ],
+    rp_id: [
+        "The relying party's id is not a domain.",
+        UNBUILT,
+        'Give the domain the passkeys are for, in lower case, with no scheme, port or path: example.org.',
+    ],
+    origins: [
+        'An origin is one no browser writes.',
+        UNBUILT,
+        "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin.",
+    ],
+    top_origins: [
+        'A top origin is one no browser writes.',
+        UNBUILT,
+        'List each page a ceremony may be framed in once, as https://host.',
+    ],
+    algorithms: [
+        'The algorithms are not ones a passkey signs with here.',
+        UNBUILT,
+        'List COSE numbers once each, such as -8, -7 and -257; ES512 and Ed448 are not checked here.',
+    ],
+    formats: [
+        'The attestation formats are not ones read here.',
+        UNBUILT,
+        'List each format once, such as none and packed.',
+    ],
+    lifetime: [
+        "The challenge's lifetime is out of bounds.",
+        UNBUILT,
+        'Have a challenge stand between 30 seconds and 10 minutes; 5 minutes is usual.',
+    ],
+    user: [
+        "The user's handle or a name is out of bounds.",
+        UNBEGUN,
+        'Give a handle of 1 to 64 random bytes, never a name or an address, and names of at most 1024 bytes.',
+    ],
+    listed: ['Too many passkeys are named.', UNBEGUN, "Name at most 64 of the user's passkeys."],
+    random: [
+        'No challenge could be drawn.',
+        UNBEGUN,
+        'Run where the host has a source of random bytes, and try again.',
+    ],
+    record: [
+        "A stored passkey's record cannot be read.",
+        UNREAD,
+        'Keep the record as the relying party wrote it, whole.',
+    ],
+    ceremony: [
+        'The pending ceremony cannot be read, or is of the other ceremony.',
+        UNREAD,
+        'Keep the ceremony as it was begun, sealed where the person could change it, and hand it back with the answer to it.',
+    ],
+    response: [
+        "The browser's answer is not a passkey's response.",
+        REFUSED,
+        'Send what PublicKeyCredential.toJSON() wrote, whole.',
+    ],
+    expired: ['The challenge is no longer good.', REFUSED, 'Begin the ceremony again.'],
+    unverifiable: [
+        'The signature could not be checked.',
+        REFUSED,
+        'Hand over a verifier that checks every algorithm the relying party takes.',
+    ],
+};
+
+/**
+ * Why a relying party was not built, a ceremony not begun, or a response refused: its kind, with
+ * the key's or the verifier's own refusal where one of them refused. It holds nothing of what was
+ * handed over.
+ *
+ * The kinds are for the caller's logs: a person is shown one refusal whatever the kind, since one
+ * that tells a wrong origin from a wrong challenge from a wrong signature answers whoever probes it.
+ */
+export class WebAuthnError extends Error implements Explain {
+    override readonly name = 'WebAuthnError';
+    /** What went wrong, the same in every language. */
+    readonly kind: Kind;
+    /** The refusal of the passkey's key, where that is why. */
+    readonly key: KeyError | undefined;
+    /** The refusal of the verifier, where that is why. */
+    readonly crypto: CryptoError | undefined;
+
+    /** @internal */
+    constructor(kind: Kind, cause?: KeyError | CryptoError) {
+        super(cause === undefined ? SAYS[kind] : `${SAYS[kind]}: ${cause.message}`, { cause });
+        this.kind = kind;
+        this.key = cause instanceof KeyError ? cause : undefined;
+        this.crypto = cause instanceof CryptoError ? cause : undefined;
+    }
+
+    explain(code: Code): Problem {
+        const [what, means, todo] = EXPLAINED[this.kind] ?? [
+            "The passkey's answer did not hold.",
+            REFUSED,
+            PROBED,
+        ];
+        return new Problem(code, what, means, todo, this.message);
+    }
+}
+
+/** Throws a refusal of `kind`. */
+export function refuse(kind: Kind): never {
+    throw new WebAuthnError(kind);
+}

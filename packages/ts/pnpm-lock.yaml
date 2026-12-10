@@ -646,6 +646,24 @@ importers:
         specifier: workspace:^
         version: link:../named
 
+  webauthn:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-cbor':
+        specifier: workspace:^
+        version: link:../cbor
+      '@nightworksio/lunarlight-crypto':
+        specifier: workspace:^
+        version: link:../crypto
+      '@nightworksio/lunarlight-crypto-rustcrypto':
+        specifier: workspace:^
+        version: link:../crypto-rustcrypto
+      '@nightworksio/lunarlight-problem':
+        specifier: workspace:^
+        version: link:../problem
+
   webhook:
     dependencies:
       '@nightworksio/lunarlight-bytes':

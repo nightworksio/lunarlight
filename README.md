@@ -71,6 +71,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `glob` · `codeowners` | package | |
 | `webpush` | package | package |
 | `ical` | package | package |
+| `webauthn` | | package |
 | `ci` | package | package |
 
 Every other component is Rust only. [SPEC.md](SPEC.md) 2.3 says why each
