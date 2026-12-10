@@ -13,7 +13,8 @@ import { signingFailures } from './signed.ts';
 vi.mock('../src/verify.ts', () => ({
     verify: () => Promise.reject(new Error("the package's own verifier answered")),
 }));
-vi.mock('../src/openid.ts', () => ({
+vi.mock('../src/openid.ts', async (original) => ({
+    ...(await original<typeof import('../src/openid.ts')>()),
     verifyToken: () => Promise.reject(new Error("the package's own token verifier answered")),
 }));
 vi.mock('../src/id-token.ts', async (original) => ({
