@@ -26,12 +26,19 @@ import { FORMATS, type Format } from './settings.ts';
  * it signed with (`self`); that it is of a model one of the relying party's roots vouches for
  * (`certified`); or that a certificate was made for its key, by a chain that reaches none of the
  * roots, which the relying party allowed (`uncertified`). With the format beside it, it is the
- * attestation type Web Authentication names.
+ * attestation type Web Authentication names. A `compound` attestation vouched for what the most of
+ * its statements did, in the order none, self-signed, uncertified, certified.
  */
 export type Attestation = 'none' | 'self' | 'certified' | 'uncertified';
 
 /** Every attestation a record names. */
 const ATTESTATIONS: readonly Attestation[] = ['none', 'self', 'certified', 'uncertified'];
+
+/**
+ * Every attestation, from what vouches for least to what vouches for most: a chain that reaches no
+ * root still says a certificate was made for the key, which a self-signed statement does not.
+ */
+export const STRENGTH: readonly Attestation[] = ['none', 'self', 'uncertified', 'certified'];
 
 /** A transport's name: lower-case letters, digits and hyphens. */
 const TRANSPORT = new RegExp(`^[a-z0-9-]{1,${MOST_TRANSPORT_CHARS}}$`, 'u');

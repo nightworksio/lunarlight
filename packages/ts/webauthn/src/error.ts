@@ -15,7 +15,7 @@ const SAYS = {
     algorithms:
         'the algorithms are none, or one is given twice or is not one a passkey signs with here',
     formats:
-        'the formats are none, or one is given twice or is not an attestation format read here',
+        'the formats are none but compound, or one is given twice or is not an attestation format read here',
     roots: 'a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none',
     lifetime: 'a challenge stands for 30 seconds at the least and 10 minutes at most',
     user: "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes",
@@ -126,12 +126,12 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
     formats: [
         'The attestation formats are not ones read here.',
         UNBUILT,
-        'List each format once, such as none and packed.',
+        'List each format once, such as none and packed, and compound only beside the formats its statements are in.',
     ],
     roots: [
         "The roots are not ones an attestation's chain is checked to.",
         UNBUILT,
-        "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
+        "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none or compound; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
     ],
     lifetime: [
         "The challenge's lifetime is out of bounds.",

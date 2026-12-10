@@ -16,7 +16,9 @@ import {
 } from '../src/android.ts';
 import { nonce } from '../src/apple.ts';
 import { chain, checked, readStatement, rooted, signingAlgorithm } from '../src/attestation.ts';
-import { RelyingParty, WebAuthnError } from '../src/index.ts';
+import { MOST_STATEMENTS, RelyingParty, WebAuthnError } from '../src/index.ts';
+import { STRENGTH } from '../src/record.ts';
+import { type Configuration, built as settingsOf } from '../src/settings.ts';
 import {
     TPM_ATTRIBUTES,
     TpmReader,
@@ -64,6 +66,14 @@ describe('a relying party', () => {
             'taken',
         );
         expect(built({ formats: ['none', 'none'], roots: { none: [root] } })).toBe('formats');
+        // A compound statement's chains are checked to the roots of their own formats, and alone
+        // it takes nothing.
+        expect(built({ formats: ['packed', 'compound'] })).toBe('taken');
+        expect(built({ formats: ['packed', 'compound'], roots: { compound: [root] } })).toBe(
+            'roots',
+        );
+        expect(built({ formats: ['compound'] })).toBe('formats');
+        expect(built({ formats: [] })).toBe('formats');
         const json = (roots: unknown) =>
             thrown(() => RelyingParty.fromJson(JSON.stringify({ ...PARTY, roots })));
         expect(json({ packed: [base64(bytes(ROOT))] })).toBe('taken');
@@ -76,14 +86,49 @@ describe('a relying party', () => {
 
 describe('a statement', () => {
     test('that is no CBOR is refused before its format is asked', async () => {
-        const refused = await checked(
-            () => Promise.resolve(true),
-            'none',
-            Uint8Array.of(0xff),
-            {} as Parameters<typeof checked>[3],
-            {} as Parameters<typeof checked>[4],
-        ).catch((error: unknown) => error);
-        expect((refused as WebAuthnError).kind).toBe('attestation_statement');
+        for (const format of ['none', 'compound'] as const) {
+            expect(await attested(format, 'ff')).toBe('attestation_statement');
+        }
+    });
+
+    test('of a compound attestation is two to four statements, each of a format allowed', async () => {
+        const allowed = { formats: ['none', 'packed', 'compound'] } as const;
+        const none = emptyOf('none');
+        const list = (count: number, item: string) =>
+            (0x80 | count).toString(16) + item.repeat(count);
+        for (const count of [2, MOST_STATEMENTS]) {
+            expect(await attested('compound', list(count, none), allowed)).toBe('none');
+        }
+        for (const count of [0, 1, MOST_STATEMENTS + 1]) {
+            expect(await attested('compound', list(count, none), allowed)).toBe(
+                'attestation_statement',
+            );
+        }
+        for (const [second, kind] of [
+            // Not a map, a map of no format, one with a member more, a format that is no text, and
+            // a statement that is no map.
+            ['a0', 'attestation_statement'],
+            ['80', 'attestation_statement'],
+            ['a16761747453746d74a0', 'attestation_statement'],
+            ['a363666d74646e6f6e656761747453746d74a061780a', 'attestation_statement'],
+            ['a263666d74016761747453746d74a0', 'attestation_statement'],
+            ['a263666d74646e6f6e656761747453746d7480', 'attestation_statement'],
+            // A statement of a format of its own, of none read here, and of one not allowed.
+            [emptyOf('compound'), 'attestation_statement'],
+            [emptyOf('android-safetynet'), 'unsupported_format'],
+            [emptyOf('apple'), 'format_not_allowed'],
+            // A statement of none that holds a member.
+            ['a263666d74646e6f6e656761747453746d74a163736967f6', 'attestation_statement'],
+        ] as const) {
+            expect(await attested('compound', `82${none}${second}`, allowed), second).toBe(kind);
+        }
+        // Each is read and allowed before any is checked.
+        const unread = `83a263666d74646e6f6e656761747453746d74a163736967f6${none}${emptyOf('tpm')}`;
+        expect(await attested('compound', unread, allowed)).toBe('format_not_allowed');
+    });
+
+    test('of a compound attestation vouches for what the most of them did', () => {
+        expect(STRENGTH).toEqual(['none', 'self', 'uncertified', 'certified']);
     });
 
     const every = ['ver', 'alg', 'x5c', 'sig', 'certInfo', 'pubArea'];
@@ -475,3 +520,31 @@ test('Apple’s nonce is the one octet string inside tag one', () => {
     expect(named('a1220420')).toBeUndefined();
     expect(named('3024a1220421', '00')).toBeUndefined();
 });
+
+/** `{"fmt": <name>, "attStmt": {}}`, in CBOR's hex, for a name shorter than 24 bytes. */
+function emptyOf(name: string): string {
+    return `a263666d74${(0x60 | name.length).toString(16)}${hex(new TextEncoder().encode(name))}6761747453746d74a0`;
+}
+
+/**
+ * What checking the statement `cbor` of `format` answers, for a relying party with `more` in its
+ * configuration: the attestation, or the kind it is refused with.
+ */
+async function attested(
+    format: 'none' | 'compound',
+    cbor: string,
+    more: Partial<Configuration> = {},
+): Promise<string> {
+    try {
+        return await checked(
+            () => Promise.resolve(true),
+            format,
+            bytes(cbor),
+            {} as Parameters<typeof checked>[3],
+            settingsOf({ ...PARTY, ...more }),
+            new Date(1_800_000_000_000),
+        );
+    } catch (error) {
+        return error instanceof WebAuthnError ? error.kind : 'thrown';
+    }
+}

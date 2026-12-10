@@ -32,11 +32,13 @@ export type Counter = 'increasing' | 'unchecked';
 export type Backup = 'allowed' | 'refused';
 
 /**
- * An attestation format. Each but `none` vouches for the passkey by a chain of certificates to a
- * root the relying party gives for that format, and `packed` may also be signed by the passkey
- * itself. `android-safetynet` is not read: it is no longer issued.
+ * An attestation format. Each but `none` and `compound` vouches for the passkey by a chain of
+ * certificates to a root the relying party gives for that format, and `packed` may also be signed
+ * by the passkey itself. `compound` carries two or more statements of the other formats, each of
+ * which must hold, and each of a format the relying party allows. `android-safetynet` is not read:
+ * it is no longer issued.
  */
-export type Format = 'none' | 'packed' | 'tpm' | 'android-key' | 'fido-u2f' | 'apple';
+export type Format = 'none' | 'packed' | 'tpm' | 'android-key' | 'fido-u2f' | 'apple' | 'compound';
 
 /**
  * Whether an attestation whose chain reaches none of the relying party's roots is refused, or
@@ -64,11 +66,20 @@ export const FORMATS: readonly Format[] = [
     'android-key',
     'fido-u2f',
     'apple',
+    'compound',
 ];
 
 /** Whether `format` vouches by a chain alone, which a root must be given for. */
 export function chained(format: Format): boolean {
-    return format !== 'none' && format !== 'packed';
+    return format !== 'none' && format !== 'packed' && format !== 'compound';
+}
+
+/**
+ * Whether a chain of certificates is ever read in `format`, so that a root can be given for it: in
+ * `compound` each statement's chain is checked to the roots of that statement's own format.
+ */
+function readsChains(format: Format): boolean {
+    return format !== 'none' && format !== 'compound';
 }
 
 /** What a relying party is configured with, each setting but the first three optional. */
@@ -157,7 +168,11 @@ export function built(configuration: Configuration): Settings {
     if (settings.algorithms.length === 0 || !listedOnce(settings.algorithms, signsPasskeys)) {
         refuse('algorithms');
     }
-    if (settings.formats.length === 0 || !listedOnce(settings.formats, () => true)) {
+    // `compound` holds statements of the other formats, so with no other format it takes nothing.
+    if (
+        settings.formats.every((format) => format === 'compound') ||
+        !listedOnce(settings.formats, () => true)
+    ) {
         refuse('formats');
     }
     // A root given where no chain is read, or for a format that is not taken, is a mistake the
@@ -167,7 +182,7 @@ export function built(configuration: Configuration): Settings {
         const roots = settings.roots[format] ?? [];
         return (
             roots.length > 0 &&
-            (format === 'none' ||
+            (!readsChains(format) ||
                 !settings.formats.includes(format) ||
                 !roots.every(
                     (root, at) =>

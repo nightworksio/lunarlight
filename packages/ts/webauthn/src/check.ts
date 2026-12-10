@@ -5,7 +5,7 @@ import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Document } from '@nightworksio/lunarlight-cbor';
 import { KeyError, PublicKey, type Verify, fromCose } from '@nightworksio/lunarlight-crypto';
 
-import { type Signed, type Trust, checked, holds, readAttestationObject } from './attestation.ts';
+import { type Signed, checked, holds, readAttestationObject } from './attestation.ts';
 import { AuthenticatorData, KEY_LIMITS } from './authData.ts';
 import { MOST_ID_BYTES } from './bounds.ts';
 import type { Ceremony } from './ceremony.ts';
@@ -13,7 +13,7 @@ import { CREATE, GET, checkClientData } from './clientData.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import { CredentialRecord } from './record.ts';
 import type { AuthenticationResponse, RegistrationResponse } from './response.ts';
-import { FORMATS, type Settings, rootsOf, takes } from './settings.ts';
+import { FORMATS, type Settings, takes } from './settings.ts';
 
 /** A passkey registered: its record, for the caller to keep under the user, and what the ceremony said. */
 export interface Registered {
@@ -78,13 +78,7 @@ export async function register(
         // A key read names its algorithm, so this is never the 0 that stands in for none.
         algorithm: algorithm ?? 0,
     };
-    const trust: Trust = {
-        roots: rootsOf(settings, format),
-        unrooted: settings.unrooted,
-        keystore: settings.keystore,
-        now,
-    };
-    const attestation = await checked(verify, format, object.statement, signed, trust);
+    const attestation = await checked(verify, format, object.statement, signed, settings, now);
     return {
         record: new CredentialRecord({
             id: attested.id,

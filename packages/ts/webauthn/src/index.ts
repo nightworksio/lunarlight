@@ -11,7 +11,9 @@
  *   taken.
  * - Every attestation format Web Authentication defines but one ({@link Format}): `none`;
  *   `packed`, signed by the passkey itself or by a key a certificate vouches for; `tpm`;
- *   `android-key`; `fido-u2f`; and `apple`. Each certificate is read by the crypto package's X.509,
+ *   `android-key`; `fido-u2f`; `apple`; and `compound`, 2 to {@link MOST_STATEMENTS} statements of
+ *   the others, every one of which must hold and be of a format the relying party allows. Each
+ *   certificate is read by the crypto package's X.509,
  *   held to what its format requires of it, and its chain checked to the roots the relying party
  *   gives for that format. A format that vouches by a chain alone is refused when the relying
  *   party is built unless its roots are given or a chain that reaches none is taken
@@ -56,6 +58,7 @@ export {
     MOST_NAME_BYTES,
     MOST_RECORD_BYTES,
     MOST_RESPONSE_BYTES,
+    MOST_STATEMENTS,
     MOST_TRANSPORT_CHARS,
     MOST_TRANSPORTS,
     MOST_USER_BYTES,

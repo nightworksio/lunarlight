@@ -57,3 +57,9 @@ export const MOST_EXTENSION_BYTES = 4096;
 
 /** The most bytes of a response's JSON read: an attestation with its certificates, with room to spare. */
 export const MOST_RESPONSE_BYTES: number = 128 * 1024;
+
+/**
+ * The most statements a `compound` attestation carries: room for one of each kind of key an
+ * authenticator may hold, with every statement's chain checked, and no more.
+ */
+export const MOST_STATEMENTS = 4;

@@ -1,6 +1,14 @@
 // The attestation object, and the formats its statement is checked in, as the Rust crate checks
 // them: a statement is read whole, as its format writes it, and each format makes its own checks
 // in one order across the formats, the chain last, to the relying party's roots for the format.
+//
+// A `compound` statement is a list of 2 to `MOST_STATEMENTS` others, each a map of its format's
+// name and its statement and of a format other than `compound`. Section 8.9 of Web Authentication
+// leaves to the relying party how many must hold; here every one must, each of a format the
+// relying party allows and checked as that format is, to its roots, so that a statement the
+// relying party would refuse alone is not taken because another beside it holds. The list is read
+// whole, each statement's format read and allowed in turn, before any is checked, and the record
+// says what the most of them vouched for.
 
 import { sha256 } from '@nightworksio/lunarlight-bytes';
 import { Document, type Entries, type Item } from '@nightworksio/lunarlight-cbor';
@@ -20,10 +28,18 @@ import {
 
 import { checkedAndroid } from './android.ts';
 import { checkedApple } from './apple.ts';
+import { MOST_STATEMENTS } from './bounds.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import { checkedPacked } from './packed.ts';
-import type { Attestation } from './record.ts';
-import type { Format, Keystore, Unrooted } from './settings.ts';
+import { type Attestation, STRENGTH } from './record.ts';
+import {
+    FORMATS,
+    type Format,
+    type Keystore,
+    type Settings,
+    type Unrooted,
+    rootsOf,
+} from './settings.ts';
 import { checkedTpm } from './tpm.ts';
 import { checkedU2f } from './u2f.ts';
 
@@ -38,9 +54,9 @@ export interface AttestationObject {
 }
 
 /**
- * The attestation object `bytes` hold: a CBOR map of `fmt`, a text, `attStmt`, a map, and
- * `authData`, bytes, each once and nothing else, read within the cbor package's own limits, and
- * nothing after it.
+ * The attestation object `bytes` hold: a CBOR map of `fmt`, a text, `attStmt`, a map, or a list in
+ * its place where the format is `compound`, and `authData`, bytes, each once and nothing else,
+ * read within the cbor package's own limits, and nothing after it.
  */
 export function readAttestationObject(bytes: Uint8Array<ArrayBuffer>): AttestationObject {
     let entries: Entries | undefined;
@@ -50,7 +66,7 @@ export function readAttestationObject(bytes: Uint8Array<ArrayBuffer>): Attestati
         entries = undefined;
     }
     let format: string | undefined;
-    let statement: Uint8Array<ArrayBuffer> | undefined;
+    let statement: Item | undefined;
     let authData: Uint8Array<ArrayBuffer> | undefined;
     for (const [name, value] of entries?.pairs() ?? []) {
         switch (name.text()) {
@@ -58,7 +74,7 @@ export function readAttestationObject(bytes: Uint8Array<ArrayBuffer>): Attestati
                 format = value.text();
                 break;
             case 'attStmt':
-                statement = value.map() === undefined ? undefined : value.raw();
+                statement = value;
                 break;
             case 'authData':
                 authData = value.bytes();
@@ -67,10 +83,16 @@ export function readAttestationObject(bytes: Uint8Array<ArrayBuffer>): Attestati
                 return refuse('attestation_object');
         }
     }
-    if (format === undefined || statement === undefined || authData === undefined) {
+    const shaped = format === 'compound' ? statement?.array() : statement?.map();
+    if (
+        format === undefined ||
+        statement === undefined ||
+        shaped === undefined ||
+        authData === undefined
+    ) {
         return refuse('attestation_object');
     }
-    return { format, statement, authData };
+    return { format, statement: statement.raw(), authData };
 }
 
 /** What a statement is checked against: the ceremony's data, and the passkey the authenticator data attests. */
@@ -176,13 +198,27 @@ export function chain(item: Item): X5c | undefined {
     return { own, above: above as Uint8Array<ArrayBuffer>[] };
 }
 
-/** Checks the statement of `format`, written as `statement`, over `signed`, its chain to what `trust` gives, and says what it vouched for. */
+/** What a chain of `format` is checked to at `now`, by the relying party of `settings`. */
+function trustOf(settings: Settings, format: Format, now: Date): Trust {
+    return {
+        roots: rootsOf(settings, format),
+        unrooted: settings.unrooted,
+        keystore: settings.keystore,
+        now,
+    };
+}
+
+/**
+ * Checks the statement of `format`, written as `statement`, over `signed`, each chain to the roots
+ * `settings` give for its format at `now`, and says what it vouched for.
+ */
 export async function checked(
     verify: Verify,
     format: Format,
     statement: Uint8Array<ArrayBuffer>,
     signed: Signed,
-    trust: Trust,
+    settings: Settings,
+    now: Date,
 ): Promise<Attestation> {
     let root: Item;
     try {
@@ -190,8 +226,75 @@ export async function checked(
     } catch {
         return refuse('attestation_statement');
     }
+    if (format !== 'compound') {
+        return single(verify, format, root, signed, trustOf(settings, format, now));
+    }
+    let vouched: Attestation = 'none';
+    for (const [named, item] of compound(root, settings)) {
+        const attested = await single(verify, named, item, signed, trustOf(settings, named, now));
+        if (STRENGTH.indexOf(attested) > STRENGTH.indexOf(vouched)) {
+            vouched = attested;
+        }
+    }
+    return vouched;
+}
+
+/**
+ * The statements of the `compound` statement `root`, each with its format: a list of 2 to
+ * {@link MOST_STATEMENTS} maps of `fmt`, a text, and `attStmt`, a map, each once and nothing else,
+ * each of a format read here that is not `compound` and that `settings` allow.
+ */
+function compound(root: Item, settings: Settings): [Format, Item][] {
+    const items = root.array() ?? refuse('attestation_statement');
+    if (items.length < 2 || items.length > MOST_STATEMENTS) {
+        return refuse('attestation_statement');
+    }
+    return items.map((item): [Format, Item] => {
+        const members = item.map() ?? refuse('attestation_statement');
+        let name: string | undefined;
+        let statement: Item | undefined;
+        for (const [member, value] of members.pairs()) {
+            switch (member.text()) {
+                case 'fmt':
+                    name = value.text();
+                    break;
+                case 'attStmt':
+                    statement = value.map() === undefined ? undefined : value;
+                    break;
+                default:
+                    return refuse('attestation_statement');
+            }
+        }
+        if (name === undefined || statement === undefined) {
+            return refuse('attestation_statement');
+        }
+        const format = FORMATS.find((known) => known === name) ?? refuse('unsupported_format');
+        if (format === 'compound') {
+            return refuse('attestation_statement');
+        }
+        if (!settings.formats.includes(format)) {
+            return refuse('format_not_allowed');
+        }
+        return [format, statement];
+    });
+}
+
+/**
+ * Checks the statement `root` of `format`, which is not `compound`, over `signed`, its chain to
+ * what `trust` gives, and says what it vouched for.
+ */
+async function single(
+    verify: Verify,
+    format: Format,
+    root: Item,
+    signed: Signed,
+    trust: Trust,
+): Promise<Attestation> {
     switch (format) {
+        // `compound` never comes here, as `checked` takes it apart into statements of other
+        // formats, and would hold none of its own.
         case 'none':
+        case 'compound':
             readStatement(root, []);
             return 'none';
         case 'packed':
