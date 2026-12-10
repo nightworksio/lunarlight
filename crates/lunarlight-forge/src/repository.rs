@@ -53,12 +53,17 @@ impl Api {
     /// holds a name that is empty, `.` or `..`, or holds other than two
     /// names, or on GitLab two to [`MOST_GITLAB_NAMES`].
     pub fn repository(&self, path: &str) -> Result<Repository, Error> {
+        // The length is asked first, so a path of millions of slashes is
+        // never cut into its names.
+        if path.len() > MOST_PATH {
+            return Err(Error::new(Kind::BadRepository));
+        }
         let names: Vec<&str> = path.split('/').collect();
         let counted = match self.forge() {
             Forge::GitLab => (2..=MOST_GITLAB_NAMES).contains(&names.len()),
             Forge::GitHub | Forge::Forgejo => names.len() == 2,
         };
-        if path.len() > MOST_PATH || !counted || !names.iter().all(|name| named(name)) {
+        if !counted || !names.iter().all(|name| named(name)) {
             return Err(Error::new(Kind::BadRepository));
         }
         let base = match self.forge() {
