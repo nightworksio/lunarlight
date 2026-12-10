@@ -19,6 +19,9 @@ the Rust crates do:
 - `sha256` and `hex`: the SHA-256 of bytes, worked out at once where the
   platform's digest is waited for, and bytes as lower-case hexadecimal.
 - `lower`: a text in the lower case of ASCII alone.
+- `days` and `civil`: the days from 1 January 1970 to a date of the
+  proleptic Gregorian calendar, negative before it, and the date a count of
+  days is, for any year and in whole numbers.
 - `counts`: the bounds a reader's `Limits` is given, where each is a count,
   a whole number and not negative, as Rust's `usize` is; a `RangeError`
   where one is not.

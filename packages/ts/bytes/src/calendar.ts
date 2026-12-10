@@ -1,0 +1,43 @@
+// The proleptic Gregorian calendar as a count of days from 1 January 1970, by Howard Hinnant's
+// algorithm. Each count takes any year and works in whole numbers, so a date far from 1970 is
+// counted as exactly as one near it, and a date before it is a negative count.
+//
+// The days are counted in eras of 400 years, each of the same length, from a year that starts in
+// March, so that a leap day is the last of its year and the months before it never move.
+
+/** The days of a 400-year era. */
+const ERA = 146_097;
+
+/** The days from 1 March of the year 0 to 1 January 1970. */
+const EPOCH = 719_468;
+
+/** The days from 1 January 1970 to a date, negative before it. */
+export function days(year: number, month: number, day: number): number {
+    const shifted = month <= 2 ? year - 1 : year;
+    const era = Math.floor(shifted / 400);
+    const yearOfEra = shifted - era * 400;
+    const dayOfYear = Math.floor((153 * (month > 2 ? month - 3 : month + 9) + 2) / 5) + day - 1;
+    const dayOfEra =
+        yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
+    return era * ERA + dayOfEra - EPOCH;
+}
+
+/** The date `count` days from 1 January 1970, as a year, a month and a day. */
+export function civil(count: number): readonly [number, number, number] {
+    const shifted = count + EPOCH;
+    const era = Math.floor(shifted / ERA);
+    const dayOfEra = shifted - era * ERA;
+    const yearOfEra = Math.floor(
+        (dayOfEra -
+            Math.floor(dayOfEra / 1460) +
+            Math.floor(dayOfEra / 36_524) -
+            Math.floor(dayOfEra / (ERA - 1))) /
+            365,
+    );
+    const dayOfYear =
+        dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+    const moved = Math.floor((5 * dayOfYear + 2) / 153);
+    const day = dayOfYear - Math.floor((153 * moved + 2) / 5) + 1;
+    const month = moved < 10 ? moved + 3 : moved - 9;
+    return [yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day];
+}
