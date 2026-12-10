@@ -68,6 +68,8 @@ mod parse;
 #[cfg(feature = "problem")]
 mod problem;
 mod reconnect;
+#[cfg(test)]
+mod tables;
 mod write;
 
 pub use error::Error;
