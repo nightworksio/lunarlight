@@ -6,7 +6,7 @@
 // whether it was taken or refused, so that one challenge is answered once. A ceremony kept where
 // the person can change it, such as in a cookie, is sealed first.
 
-import { jsonObject, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, jsonObject, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -22,11 +22,6 @@ import {
 import { WebAuthnError, refuse } from './error.ts';
 import type { CredentialRecord } from './record.ts';
 import type { Settings } from './settings.ts';
-
-/** The host's own random bytes. */
-const HOST: Random = (bytes) => {
-    crypto.getRandomValues(bytes);
-};
 
 /**
  * What a passkey is registered for: the user's handle, at most {@link MOST_USER_BYTES} random
@@ -196,7 +191,7 @@ export function beginRegistration(
     now: Date,
     user: User,
     excluded: readonly CredentialRecord[],
-    random: Random = HOST,
+    random: Random = HOST_RANDOM,
 ): Begun {
     if (
         user.id.length === 0 ||
@@ -234,7 +229,7 @@ export function beginAuthentication(
     settings: Settings,
     now: Date,
     allowed: readonly CredentialRecord[],
-    random: Random = HOST,
+    random: Random = HOST_RANDOM,
 ): Begun {
     const challenge = drawn(random, allowed.length);
     const options = {
