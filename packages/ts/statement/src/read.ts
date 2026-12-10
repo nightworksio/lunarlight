@@ -30,6 +30,7 @@ export interface Limits {
     readonly lines?: number | undefined;
     readonly field?: number | undefined;
     readonly cells?: number | undefined;
+    readonly file_cells?: number | undefined;
     readonly entries?: number | undefined;
     readonly depth?: number | undefined;
 }

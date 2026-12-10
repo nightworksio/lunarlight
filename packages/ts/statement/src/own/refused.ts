@@ -16,6 +16,8 @@ export const fieldTooLong = (line: number, limit: number): StatementError =>
     );
 export const tooManyCells = (line: number, limit: number): StatementError =>
     new StatementError('too_many_cells', `the row on line ${line} has more than ${limit} cells`);
+export const tooManyFileCells = (limit: number): StatementError =>
+    new StatementError('too_many_file_cells', `the file has more than ${limit} cells`);
 export const tooManyEntries = (limit: number): StatementError =>
     new StatementError('too_many_entries', `the file holds more than ${limit} entries`);
 export const tooDeep = (limit: number): StatementError =>

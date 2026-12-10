@@ -52,7 +52,16 @@ function read(input: Fields): unknown {
     }
     if (input['limits'] !== undefined) {
         reading = reading.limits(
-            limits(fields(input['limits'], ['bytes', 'rows', 'row_bytes', 'cells', 'cell_bytes'])),
+            limits(
+                fields(input['limits'], [
+                    'bytes',
+                    'rows',
+                    'row_bytes',
+                    'cells',
+                    'file_cells',
+                    'cell_bytes',
+                ]),
+            ),
         );
     }
     const [file, hex] = [optional(input['text']), optional(input['hex'])];
@@ -84,6 +93,7 @@ function limits(set: Fields): Limits {
         number('row_bytes') ?? defaults.mostRowBytes(),
         number('cell_bytes') ?? defaults.mostCellBytes(),
         number('cells') ?? defaults.mostCells(),
+        number('file_cells') ?? defaults.mostFileCells(),
     );
 }
 

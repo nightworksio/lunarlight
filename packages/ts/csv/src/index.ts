@@ -11,6 +11,7 @@ export {
     MOST_BYTES,
     MOST_CELL_BYTES,
     MOST_CELLS,
+    MOST_FILE_CELLS,
     MOST_ROW_BYTES,
     MOST_ROWS,
 } from './limits.ts';

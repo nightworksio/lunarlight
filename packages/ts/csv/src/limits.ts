@@ -17,11 +17,18 @@ export const MOST_ROW_BYTES: number = 64 * 1024;
  */
 export const MOST_CELLS = 16_384;
 
+/**
+ * 1 048 576 cells of the whole file, a spreadsheet's rows: an empty cell is held as a string of a few
+ * dozen bytes, so a file of delimiters alone is held in a few tens of megabytes at most.
+ */
+export const MOST_FILE_CELLS = 1_048_576;
+
 /** 16 KiB of one cell. */
 export const MOST_CELL_BYTES: number = 16 * 1024;
 
 /**
- * How much of a CSV file is read: its bytes, its rows, one row, the cells of one row and one cell.
+ * How much of a CSV file is read: its bytes, its rows, one row, the cells of one row and of the whole
+ * file, and one cell.
  *
  * A cap on a file is a cap on the file, not on what it is read into: one row of two million cells,
  * or a hundred thousand rows of one, fits under a few megabytes and is many times that in memory.
@@ -36,6 +43,7 @@ export class Limits {
     readonly #rowBytes: number;
     readonly #cellBytes: number;
     readonly #cells: number;
+    readonly #fileCells: number;
 
     /** @throws {RangeError} where a bound is not a whole number, or is negative */
     constructor(
@@ -44,14 +52,10 @@ export class Limits {
         rowBytes: number = MOST_ROW_BYTES,
         cellBytes: number = MOST_CELL_BYTES,
         cells: number = MOST_CELLS,
+        fileCells: number = MOST_FILE_CELLS,
     ) {
-        [this.#bytes, this.#rows, this.#rowBytes, this.#cellBytes, this.#cells] = counts(
-            bytes,
-            rows,
-            rowBytes,
-            cellBytes,
-            cells,
-        );
+        [this.#bytes, this.#rows, this.#rowBytes, this.#cellBytes, this.#cells, this.#fileCells] =
+            counts(bytes, rows, rowBytes, cellBytes, cells, fileCells);
     }
 
     /**
@@ -60,7 +64,14 @@ export class Limits {
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     bytes(bytes: number): Limits {
-        return new Limits(bytes, this.#rows, this.#rowBytes, this.#cellBytes, this.#cells);
+        return new Limits(
+            bytes,
+            this.#rows,
+            this.#rowBytes,
+            this.#cellBytes,
+            this.#cells,
+            this.#fileCells,
+        );
     }
 
     /**
@@ -69,7 +80,14 @@ export class Limits {
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     rows(rows: number): Limits {
-        return new Limits(this.#bytes, rows, this.#rowBytes, this.#cellBytes, this.#cells);
+        return new Limits(
+            this.#bytes,
+            rows,
+            this.#rowBytes,
+            this.#cellBytes,
+            this.#cells,
+            this.#fileCells,
+        );
     }
 
     /**
@@ -80,7 +98,14 @@ export class Limits {
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     rowBytes(bytes: number): Limits {
-        return new Limits(this.#bytes, this.#rows, bytes, this.#cellBytes, this.#cells);
+        return new Limits(
+            this.#bytes,
+            this.#rows,
+            bytes,
+            this.#cellBytes,
+            this.#cells,
+            this.#fileCells,
+        );
     }
 
     /**
@@ -89,7 +114,14 @@ export class Limits {
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     cellBytes(bytes: number): Limits {
-        return new Limits(this.#bytes, this.#rows, this.#rowBytes, bytes, this.#cells);
+        return new Limits(
+            this.#bytes,
+            this.#rows,
+            this.#rowBytes,
+            bytes,
+            this.#cells,
+            this.#fileCells,
+        );
     }
 
     /**
@@ -98,7 +130,30 @@ export class Limits {
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     cells(cells: number): Limits {
-        return new Limits(this.#bytes, this.#rows, this.#rowBytes, this.#cellBytes, cells);
+        return new Limits(
+            this.#bytes,
+            this.#rows,
+            this.#rowBytes,
+            this.#cellBytes,
+            cells,
+            this.#fileCells,
+        );
+    }
+
+    /**
+     * The same limits, reading at most `cells` cells of the whole file.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    fileCells(cells: number): Limits {
+        return new Limits(
+            this.#bytes,
+            this.#rows,
+            this.#rowBytes,
+            this.#cellBytes,
+            this.#cells,
+            cells,
+        );
     }
 
     /** The most bytes of a file that are read. */
@@ -119,6 +174,11 @@ export class Limits {
     /** The most cells of one row that are read. */
     mostCells(): number {
         return this.#cells;
+    }
+
+    /** The most cells of the whole file that are read. */
+    mostFileCells(): number {
+        return this.#fileCells;
     }
 
     /** The most bytes of one cell that are read. */

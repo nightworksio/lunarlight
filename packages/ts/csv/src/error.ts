@@ -9,6 +9,7 @@ export type Reason =
     | 'too_many_rows'
     | 'row_too_long'
     | 'too_many_cells'
+    | 'too_many_file_cells'
     | 'cell_too_long';
 
 /** What each reason says, without where or how much, in the order the Rust crate declares them. */
@@ -19,6 +20,7 @@ const WORDS: Readonly<Record<Reason, string>> = {
     too_many_rows: 'the file has more rows than are read',
     row_too_long: 'a row is longer than is read',
     too_many_cells: 'a row has more cells than are read',
+    too_many_file_cells: 'the file has more cells than are read',
     cell_too_long: 'a cell is longer than is read',
 };
 
@@ -62,7 +64,11 @@ export class CsvError extends Error {
     constructor(kind: Reason, place: Place = {}) {
         const { line, at, most } = place;
         const unit =
-            kind === 'too_many_rows' ? 'rows' : kind === 'too_many_cells' ? 'cells' : 'bytes';
+            kind === 'too_many_rows'
+                ? 'rows'
+                : kind === 'too_many_cells' || kind === 'too_many_file_cells'
+                  ? 'cells'
+                  : 'bytes';
         super(
             (line === undefined ? '' : `line ${String(line)}: `) +
                 says(kind) +

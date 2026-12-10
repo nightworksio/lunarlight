@@ -101,6 +101,7 @@ export type Kind =
     | 'too_many_lines'
     | 'field_too_long'
     | 'too_many_cells'
+    | 'too_many_file_cells'
     | 'too_many_entries'
     | 'too_deep'
     | 'unreadable'

@@ -11,6 +11,7 @@ import {
     notText,
     tooLarge,
     tooManyCells,
+    tooManyFileCells,
     tooManyLines,
 } from '../refused.ts';
 import type { StatementError } from '../../error.ts';
@@ -28,6 +29,7 @@ export function rows(text: string, delimiter: Delimiter, limits: Held): readonly
         most(limits.line),
         most(limits.field),
         most(limits.cells),
+        most(limits.file_cells),
     );
     try {
         return new Reading(held, delimiter).text(text).rows();
@@ -50,6 +52,8 @@ export function refused(error: CsvError): StatementError {
             return fieldTooLong(line, most);
         case 'too_many_cells':
             return tooManyCells(line, most);
+        case 'too_many_file_cells':
+            return tooManyFileCells(most);
         case 'too_large':
             return tooLarge(most);
         case 'not_text':

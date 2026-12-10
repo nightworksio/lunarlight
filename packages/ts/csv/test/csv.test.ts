@@ -16,6 +16,7 @@ import {
     MOST_BYTES,
     MOST_CELL_BYTES,
     MOST_CELLS,
+    MOST_FILE_CELLS,
     MOST_ROW_BYTES,
     MOST_ROWS,
     Reading,
@@ -47,6 +48,7 @@ test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => 
         MOST_BYTES,
         MOST_CELL_BYTES,
         MOST_CELLS,
+        MOST_FILE_CELLS,
         MOST_ROWS,
         MOST_ROW_BYTES,
         SIGNS,
@@ -118,6 +120,29 @@ test('a row of more cells than are read is refused on its line', () => {
     expect(refused(() => both.text('a,b,c'))).toEqual(['row_too_long', 1, undefined, 3]);
     expect(new CsvError('too_many_cells', { line: 4, most: 3 }).message).toBe(
         'line 4: a row has more cells than are read, which is 3 cells',
+    );
+});
+
+test('a file of more cells than are read is refused whole', () => {
+    const five = new Reading(new Limits().fileCells(5), ',');
+    expect(five.text('a,b\nc,d\ne').rows()).toHaveLength(3);
+    expect(refused(() => five.text('a,b\nc,d\ne,f'))).toEqual([
+        'too_many_file_cells',
+        undefined,
+        undefined,
+        5,
+    ]);
+    expect(refused(() => five.text('a,b\nc,d\n\n,'))).toEqual([
+        'too_many_file_cells',
+        undefined,
+        undefined,
+        5,
+    ]);
+    const both = new Reading(new Limits().cells(2).fileCells(2), ',');
+    expect(refused(() => both.text('a,b,c'))).toEqual(['too_many_cells', 1, undefined, 2]);
+    expect(new Limits().mostFileCells()).toBe(1_048_576);
+    expect(new CsvError('too_many_file_cells', { most: 7 }).message).toBe(
+        'the file has more cells than are read, which is 7 cells',
     );
 });
 

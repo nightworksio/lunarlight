@@ -221,7 +221,7 @@ export class Reading {
      */
     #found(text: string): Delimiter {
         const all = Number.MAX_SAFE_INTEGER;
-        const first = new Limits(all, all, this.#limits.mostRowBytes(), all, all);
+        const first = new Limits(all, all, this.#limits.mostRowBytes(), all, all, all);
         let [best, most]: [Delimiter, number] = [',', 1];
         for (const delimiter of DELIMITERS) {
             let count = 0;
@@ -350,8 +350,8 @@ function cut(text: string, delimiter: string, limits: Limits, first: boolean): R
     // Whether the reader is inside quotes, whether this cell opened with one, and whether the cell
     // ends in a `\r` outside quotes, which a `\n` would make the row's line end.
     let [quoted, opened, ending] = [false, false, false];
-    // The line, and the bytes of the row and of the cell so far.
-    let [line, length, held] = [1, 0, 0];
+    // The line, the bytes of the row and of the cell so far, and the cells of the rows before.
+    let [line, length, held, done] = [1, 0, 0, 0];
     /** Refuses what is read so far where it passes a limit, a `\r` held aside not counted. */
     const check = (): void => {
         const aside = ending ? 1 : 0;
@@ -366,6 +366,9 @@ function cut(text: string, delimiter: string, limits: Limits, first: boolean): R
         }
         if (cells.length > limits.mostCells()) {
             throw new CsvError('too_many_cells', { line: starts, most: limits.mostCells() });
+        }
+        if (done + cells.length > limits.mostFileCells()) {
+            throw new CsvError('too_many_file_cells', { most: limits.mostFileCells() });
         }
     };
     for (let at = 0; at < text.length;) {
@@ -397,6 +400,7 @@ function cut(text: string, delimiter: string, limits: Limits, first: boolean): R
                 // The line end counts toward no row: the row it ends is held to its cells.
                 length = 0;
                 check();
+                done += cells.length;
                 found.push(new Row(starts, cells));
                 if (first) {
                     return found;

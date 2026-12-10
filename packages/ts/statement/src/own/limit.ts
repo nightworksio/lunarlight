@@ -12,6 +12,7 @@ export interface Held {
     readonly lines: number;
     readonly field: number;
     readonly cells: number;
+    readonly file_cells: number;
     readonly entries: number;
     readonly depth: number;
 }
@@ -23,6 +24,7 @@ export const DEFAULTS: Held = {
     lines: 100_000,
     field: 16_384,
     cells: 16_384,
+    file_cells: 1_048_576,
     entries: 20_000,
     depth: 64,
 };
