@@ -41,8 +41,9 @@ impl Delimiter {
 ///
 /// Each cell is [`guarded`] where a spreadsheet would run it as a formula,
 /// and quoted where it holds a quote, a line end or any delimiter a reader
-/// may cut at, its quotes doubled, so that it reads back whole whichever
-/// delimiter the reader finds. A row ends with `\r\n`.
+/// may cut at, or starts with a byte order mark, its quotes doubled, so
+/// that it reads back whole whichever delimiter the reader finds. A row
+/// ends with `\r\n`.
 ///
 /// ```
 /// use lunarlight_csv::{Delimiter, Reading, Writer, unguarded};
@@ -79,12 +80,17 @@ impl Writer {
     }
 
     /// `text` as one cell: guarded, and quoted where it must be.
+    ///
+    /// A cell that starts with a byte order mark is quoted too: as the
+    /// first cell of a file it would be read as the file's own mark and
+    /// left out, and in quotes it is a character of its cell.
     #[must_use]
     pub fn cell(&self, text: &str) -> String {
         let safe = guarded(text);
-        let quoted = safe.chars().any(|character| {
-            matches!(character, '"' | '\r' | '\n') || DELIMITERS.contains(&character)
-        });
+        let quoted = safe.starts_with(MARK)
+            || safe.chars().any(|character| {
+                matches!(character, '"' | '\r' | '\n') || DELIMITERS.contains(&character)
+            });
         if !quoted {
             return safe.into_owned();
         }
@@ -163,6 +169,23 @@ mod tests {
             assert!(DELIMITERS.contains(&delimiter.char()));
         }
         assert_eq!(Delimiter::default(), Delimiter::Comma);
+    }
+
+    #[test]
+    fn a_cell_that_starts_with_a_mark_is_quoted_so_no_reader_takes_it_for_the_file_s() {
+        let writer = Writer::new();
+        assert_eq!(writer.cell("\u{FEFF}a"), "\"\u{FEFF}a\"");
+        assert_eq!(writer.cell("a\u{FEFF}"), "a\u{FEFF}");
+        // The bytes a fuzzer found: UTF-16 whose first character after its
+        // mark is a second mark, which is text.
+        let bytes = b"\xFE\xFF\xFE\xFF\xD1\xD5\xEF\xBB\xBF\xBB";
+        let table = Reading::new().delimiter('\t').read(bytes).unwrap();
+        let first = table.rows()[0].cells();
+        assert_eq!(first, ["\u{FEFF}\u{D1D5}\u{EFBB}\u{BFBB}"]);
+        let written = writer.row(first);
+        let again = Reading::new().delimiter(',').text(&written).unwrap();
+        assert!(!again.marked());
+        assert_eq!(again.rows()[0].cells(), first);
     }
 
     #[test]

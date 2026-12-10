@@ -59,7 +59,8 @@ The guard is one a reader can take off again: a cell that starts with
 exactly the cells `guarded` put one on, and every cell reads back as
 it was written. A cell is quoted where it holds a quote, a line end, or
 any delimiter a reader may cut at, so that it reads back whole whichever
-one the reader finds.
+one the reader finds, and where it starts with a byte order mark, which
+a reader takes for the file's own at the start of a file.
 
 ## Credentials
 
