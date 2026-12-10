@@ -2,7 +2,7 @@
 // once, made, carried and read as the Rust crate's `IdempotencyKey` is. A key is no credential, so
 // it is shown.
 
-import { lower, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, RefusedAt } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type HttpRequest, replacing } from './flow.ts';
@@ -51,7 +51,7 @@ export class IdempotencyKey {
         if (key === '') {
             throw new IdempotencyKeyError('empty', 0);
         }
-        if (utf8(key).length > MOST_KEY_BYTES) {
+        if (longerThan(key, MOST_KEY_BYTES)) {
             throw new IdempotencyKeyError('too_long', MOST_KEY_BYTES);
         }
         // Every character before the first that is refused is one byte, so its place is its byte.

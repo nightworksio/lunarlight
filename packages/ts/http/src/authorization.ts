@@ -2,7 +2,7 @@
 // `Authorization` reads them: a scheme, matched without regard to case, and the token68 or the
 // parameters it carries, each held as a secret.
 
-import { fromBase64, lower, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromBase64, longerThan, lower, textOf } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { parameterIn, quotedAt, tokenAt } from './field.ts';
@@ -36,7 +36,7 @@ export class Authorization {
      * parameters or one named twice, or is not wholly in the grammar.
      */
     static parse(value: string): Authorization | undefined {
-        if (utf8(value).length > Authorization.MOST_BYTES) {
+        if (longerThan(value, Authorization.MOST_BYTES)) {
             return undefined;
         }
         const text = trimmed(value, /[ \t]/);

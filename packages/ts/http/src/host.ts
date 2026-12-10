@@ -11,7 +11,7 @@
 // nothing is mapped, decoded or normalised. One dot after the last label is the root; it is kept,
 // does not count towards the length, and is no part of comparing.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-bytes';
 
 import { customary, specialUse } from './special.ts';
 
@@ -70,7 +70,7 @@ export class HostName {
      */
     static of(text: string): HostName {
         const name = unrooted(text);
-        if (utf8(name).length > MOST_BYTES) {
+        if (longerThan(name, MOST_BYTES)) {
             throw new HostNameError('too_long', MOST_BYTES);
         }
         if (name === '') {

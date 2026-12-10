@@ -2,7 +2,7 @@
 // the Rust crate's `Target` holds it, so that a gate that checks a path and the service that serves
 // it read the same one.
 
-import { lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lossy, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { PercentError, UNRESERVED, percentDecode, percentDecodeText } from './percent.ts';
 
@@ -65,7 +65,7 @@ export class Target {
      * byte that breaks it. Every byte before that byte is ASCII, so its place is its byte.
      */
     static read(raw: string, most: number = Target.MOST_BYTES): Target {
-        if (utf8(raw).length > most) {
+        if (longerThan(raw, most)) {
             throw new TargetError('too_long', most);
         }
         if (!raw.startsWith('/')) {

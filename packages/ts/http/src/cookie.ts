@@ -3,7 +3,7 @@
 // writes one, and the `Cookie` a request carries. A value is held as a secret wherever it is held,
 // and no error repeats a name or a value.
 
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { httpDate } from './date.ts';
@@ -104,7 +104,7 @@ export class SetCookie {
      * {@link MOST_MAX_AGE}.
      */
     static parse(text: string): SetCookie | undefined {
-        if (utf8(text).length > MOST_COOKIE_BYTES) {
+        if (longerThan(text, MOST_COOKIE_BYTES)) {
             return undefined;
         }
         const [pair = '', ...parts] = text.split(';');
@@ -251,7 +251,7 @@ export class SetCookie {
  * with an empty name is read past; a value keeps its quotes, and a name written twice is kept twice.
  */
 export function cookiesOf(header: string): (readonly [string, Secret])[] {
-    if (utf8(header).length > MOST_COOKIE_HEADER_BYTES) {
+    if (longerThan(header, MOST_COOKIE_HEADER_BYTES)) {
         return [];
     }
     return header.split(';').flatMap((pair) => {

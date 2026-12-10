@@ -1,7 +1,7 @@
 // The links a response points onward with (RFC 8288), read as the Rust crate `lunarlight-http`
 // reads them.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { parameterIn, quotedAt, tokenAt } from './field.ts';
@@ -93,7 +93,7 @@ export class Link {
      *   parameters, or is not written as RFC 8288 says
      */
     static parse(text: string): Link[] {
-        if (utf8(text).length > Link.MOST_BYTES) {
+        if (longerThan(text, Link.MOST_BYTES)) {
             throw new LinkError('too_long');
         }
         return new Reader(text).links();

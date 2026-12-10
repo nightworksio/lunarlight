@@ -6,7 +6,7 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-bytes';
 
 import { trimmed } from './trim.ts';
 
@@ -47,7 +47,7 @@ const DATE = new RegExp(
 /** The seconds since 1970 that `text` names, or nothing where it is no date. */
 export function httpDate(text: string): number | undefined {
     let date = trimmed(text, /[ \t]/);
-    if (utf8(date).length > MOST) {
+    if (longerThan(date, MOST)) {
         return undefined;
     }
     const comma = date.indexOf(',');

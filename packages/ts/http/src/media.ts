@@ -1,7 +1,7 @@
 // A media type read from a `Content-Type` as RFC 9110 writes it (section 8.3.1), as the Rust crate's
 // `MediaType` reads it, and the ones a service and its client agree on, by name.
 
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
 
 import { isToken, parameterIn, quotedAt, tokenAt } from './field.ts';
 import { trimmedEnd } from './trim.ts';
@@ -71,7 +71,7 @@ export class MediaType {
         const lenient = reading === 'lenient';
         // A text is never longer in UTF-16 code units than in bytes, so the first test spares the
         // second for a long one.
-        if (text.length > MediaType.MOST_BYTES || utf8(text).length > MediaType.MOST_BYTES) {
+        if (longerThan(text, MediaType.MOST_BYTES)) {
             return undefined;
         }
         let at = space(text, 0);
