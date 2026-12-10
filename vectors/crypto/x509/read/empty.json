@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/empty",
+  "input": {
+    "der": ""
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

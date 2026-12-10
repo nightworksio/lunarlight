@@ -1,0 +1,41 @@
+{
+  "component": "crypto",
+  "case": "x509/read/leaf-rsa-without-null",
+  "input": {
+    "der": "MIICuDCCAaKgAwIBAgIBCzALBgkqhkiG9w0BAQswGzEZMBcGA1UEAwwQVmVjdG9ycyBSb290IFJTQTAeFw0yNTAxMDEwMDAwMDBaFw0zNTAxMDEwMDAwMDBaMBYxFDASBgNVBAMMC3JzYS5leGFtcGxlMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6i/tCYU6Geq+3Vn+LT5ia9sKmrW1WOy0YUUqxro+d1qX8T8oDlCRFdqpLsiYe71LreMizsYSDJzi4mL5w3R5VGbdLNQF55KdrmaGtxal0VKrZ99RJnS+r0f0cHHbQJ0cuq2Gi3XSTA7WEL41h9ejjoyU4D9cMeP5nFODa8nLAs1eJSze03Yk5Ksl9z90+DQCKmbt04mUZ7NHwoQ9EtZXRiXAACnznt70JSL7cnLdiHkIxZIQPjjKGimC3XbDjfu/NoT0sHpqc9NUkeE+g3YmeuD0oxGRYT0OUTdn/U9Q4uKYenht2gaqpjufFE3xuIaPbiPbKN8JjSBklk0keMXRgwIDAQABoxAwDjAMBgNVHRMBAf8EAjAAMAsGCSqGSIb3DQEBCwOCAQEAcWSKrMkbyTWZzqMPbYjlMnu8AEs0fNDjCr4m2CL7Onnfc1OSBKvEw5bS/1ASKcRpSnIQU2AtRnvDWXc7qqOcJ9aU80kyRAVN/0VndnmM4QQgpGAYzKuWWy7tV1O9q4qX6cMyMEKyNiI3jyoJgiQXprrt+UimCm6Xj3NVQFT4gX5VML7w2A5IGN975GuRgI2eufxywHqifsBFALWow60k0QpggYyIDYxh+7WXupKPVuvBDT/WXSTtmsIxFoF3ASFjqQuGR1ZKqjU6XYz/TXslpnO55nAYHQ+hgsQoBJivXG6YNyUIF6OB1KVJW5ZvkylhnEuQkBpEJJG3tHX8K22GQg=="
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "0b",
+      "issuer": [
+        [
+          "2.5.4.3",
+          "Vectors Root RSA"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.3",
+          "rsa.example"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6i/tCYU6Geq+3Vn+LT5ia9sKmrW1WOy0YUUqxro+d1qX8T8oDlCRFdqpLsiYe71LreMizsYSDJzi4mL5w3R5VGbdLNQF55KdrmaGtxal0VKrZ99RJnS+r0f0cHHbQJ0cuq2Gi3XSTA7WEL41h9ejjoyU4D9cMeP5nFODa8nLAs1eJSze03Yk5Ksl9z90+DQCKmbt04mUZ7NHwoQ9EtZXRiXAACnznt70JSL7cnLdiHkIxZIQPjjKGimC3XbDjfu/NoT0sHpqc9NUkeE+g3YmeuD0oxGRYT0OUTdn/U9Q4uKYenht2gaqpjufFE3xuIaPbiPbKN8JjSBklk0keMXRgwIDAQAB",
+      "extensions": [
+        [
+          "2.5.29.19",
+          true,
+          "3000"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": false,
+        "longest_path": null
+      },
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "x5c/without-x5c",
+  "input": {
+    "token": "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ4NWMifQ.vUJT4K_aiuq8cfb8QdCmm2UEM9kF3-8-ip7eVqo4LHZ4ayx_SZ3Jw-hgkmdWxxKik1shktbfY0Kx-SIzHvJ2dg",
+    "algorithm": "ES256",
+    "roots": [
+      "MIIB3jCCAWOgAwIBAgIBATAKBggqhkjOPQQDAzBHMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMRswGQYDVQQDDBJWZWN0b3JzIFJvb3QgUC0zODQwHhcNMjUwMTAxMDAwMDAwWhcNMzUwMTAxMDAwMDAwWjBHMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMRswGQYDVQQDDBJWZWN0b3JzIFJvb3QgUC0zODQwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAAT2Aj3HrU7sUtIzME1/orHGki8YkqV/L12jb8yQxijCNjmi5sJCh34K8oZLmgWDyM3GIcA7cI26Rf3sJgQG40I/ktQNhbRdsAQPeawRQYa9S2HiSot+A31xoO1I4ib/JjKjIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMAoGCCqGSM49BAMDA2kAMGYCMQCEH1jodFArhP5KZoCGoKL0hMkn8veoYcyDjTpc0mtsgzdZNfd7MMioqkegOhtGfiwCMQCsjD6hSua4WKS3tTq+oEHosGo7cxdTVArOxOwusbmTHIFOGtZTPBqYDbA9YrSb7IM="
+    ],
+    "now": 1800000000
+  },
+  "expect": {
+    "error": "unknown_key"
+  }
+}

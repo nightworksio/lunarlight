@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/constraints-path-length-of-no-authority",
+  "input": {
+    "der": "MIIBojCCASigAwIBAgIBAzAKBggqhkjOPQQDAjBPMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMSMwIQYDVQQDDBpWZWN0b3JzIEludGVybWVkaWF0ZSBQLTM4NDAeFw0yNTAxMDEwMDAwMDBaFw0zNTAxMDEwMDAwMDBaMDQxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzk9UGcrmFIRfmPEKCDh6SUFtoTJODyOKZjY94CWXIY/Mb9Os7Z4ZAkMABVNGP9lNEnOjdnL7IvVa5aF4SlTPkKMQMA4wDAYDVR0TBAUwAwIBADAKBggqhkjOPQQDAgNoADBlAjEAi9jKAms8LpawsbjpVQBracPpK14yOBDPeSnz/YKtyjlDni15/+S13IREk48+uPoIAjAIkDkbZ7fmF31iuo6QRgk0MzE/Znfr3Ipmo6UzTpOirKTWcPtrnjdQTA/+wP+mWhQ="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

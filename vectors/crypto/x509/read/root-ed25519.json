@@ -1,0 +1,46 @@
+{
+  "component": "crypto",
+  "case": "x509/read/root-ed25519",
+  "input": {
+    "der": "MIIBDzCBwqADAgECAgEUMAUGAytlcDAfMR0wGwYDVQQDDBRWZWN0b3JzIFJvb3QgRWQyNTUxOTAeFw0yNTAxMDEwMDAwMDBaFw0zNTAxMDEwMDAwMDBaMB8xHTAbBgNVBAMMFFZlY3RvcnMgUm9vdCBFZDI1NTE5MCowBQYDK2VwAyEAEWTkb4MkYo+VSIhVZaz9dIHD7uqTPDsFrA7roGEAwVWjIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMAUGAytlcANBAHxHMDQxZiVV3OrsiD7bVBFY2WsXSOGyvBFEEshzJIcV04mcX5XZ2s0yFUgEUrCDRWoAzihdb90ljMzbOlYQwQ0="
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "14",
+      "issuer": [
+        [
+          "2.5.4.3",
+          "Vectors Root Ed25519"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.3",
+          "Vectors Root Ed25519"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MCowBQYDK2VwAyEAEWTkb4MkYo+VSIhVZaz9dIHD7uqTPDsFrA7roGEAwVU=",
+      "extensions": [
+        [
+          "2.5.29.19",
+          true,
+          "30030101ff"
+        ],
+        [
+          "2.5.29.15",
+          true,
+          "03020106"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": true,
+        "longest_path": null
+      },
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}

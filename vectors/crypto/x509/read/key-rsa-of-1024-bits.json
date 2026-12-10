@@ -1,0 +1,46 @@
+{
+  "component": "crypto",
+  "case": "x509/read/key-rsa-of-1024-bits",
+  "input": {
+    "der": "MIICSzCCATOgAwIBAgIBDDANBgkqhkiG9w0BAQsFADAbMRkwFwYDVQQDDBBWZWN0b3JzIFJvb3QgUlNBMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowFjEUMBIGA1UEAwwLcnNhLmV4YW1wbGUwgZ8wDQYJKoZIhvcNAQEBBQADgY0AMIGJAoGBAMBzVG40OgD2YOhaJjzM6DrZ2mKev4lI8WIcVIlIjyY6Vg/O+JeBmD+OH5WzlML47/sdWrw38uBq5y6B5JJmjzpEJQbucYZf/iw+wBA3g5fyN78kdrCiGeozFe9JeRuWi8rQUXAWkw+/SXLJDCcaCK2yLTsIUsLU8cH0FHyBaLIDAgMBAAGjIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMA0GCSqGSIb3DQEBCwUAA4IBAQAEZecnfUNK/APSCUF+nVjAC8qVWW1zWV8n5WuSQWO/fl2xMmpQym2FSOzVGI8/vIKhtnUXlrS1FlIrrM86TvItP3z+yQ1XKdFg4CJzPfos5wN37POzTJrGAW1hJedEdvwgVMgDONjyg+I3fbo3yK3cUarWzjNqaabRgjf7dcSCL/3zrzX4KNF1hDchrH7iNTjKIynkD4Fqlj5mM+dqwNSLt52LSW8JzapZeeSNZNG8jr3MLZw/VgK6fiqa7OPI3ttGdvCqu2g2z+SBo3QQWvH6aLpf6jpGsZosW3AyGZGR8BYDbDtfbbL+f9VU/q6Ei+vdmbE0iARFBBYrrV/m4oad"
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "0c",
+      "issuer": [
+        [
+          "2.5.4.3",
+          "Vectors Root RSA"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.3",
+          "rsa.example"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDAc1RuNDoA9mDoWiY8zOg62dpinr+JSPFiHFSJSI8mOlYPzviXgZg/jh+Vs5TC+O/7HVq8N/LgaucugeSSZo86RCUG7nGGX/4sPsAQN4OX8je/JHawohnqMxXvSXkblovK0FFwFpMPv0lyyQwnGgitsi07CFLC1PHB9BR8gWiyAwIDAQAB",
+      "extensions": [
+        [
+          "2.5.29.19",
+          true,
+          "30030101ff"
+        ],
+        [
+          "2.5.29.15",
+          true,
+          "03020106"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": true,
+        "longest_path": null
+      },
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}

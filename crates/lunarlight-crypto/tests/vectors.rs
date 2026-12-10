@@ -142,6 +142,42 @@
 //!   it is, read without its signature checked, or the error `malformed`
 //!   for a token that is not in its form, whose signature is empty, or
 //!   whose payload is not a JSON object.
+//! - `x509/read/…`: `input` is `{ "der" }`, one certificate. `expect` is
+//!   `{ "ok": { "version", "serial", "issuer", "subject", "not_before",
+//!   "not_after", "key", "extensions", "basic_constraints",
+//!   "may_sign_certificates", "purposes" } }`: the version, 1 or 3; the
+//!   serial number in hex, unsigned; each name as its attributes in order,
+//!   each `[type, text]`, the type as dotted decimal and the text null where
+//!   the value is not a `UTF8String`, a `PrintableString` or an `IA5String`
+//!   that holds UTF-8; the dates as seconds since the Unix epoch; the key as
+//!   the base64 of its `SubjectPublicKeyInfo` as `key/public/` writes one;
+//!   each extension as `[type, critical, value in hex]`; the basic
+//!   constraints as `{ "authority", "longest_path" }`, or null where there
+//!   are none, the length null where none is written; whether the key may
+//!   sign certificates; and the purposes of the extended key usage as
+//!   dotted decimal, or null where there is none. The errors are
+//!   `too_large`, `malformed` and `unreadable_key`.
+//! - `x509/chain/…`: `input` is `{ "chain", "roots", "now" }`: the
+//!   certificates, the key's own first, the roots, and the moment of the
+//!   check in seconds since the Unix epoch; `accepted`, the algorithms a
+//!   certificate may be signed under, by their names in the crate, where
+//!   they are not every one but RSA over SHA-1; and `keys_dates`, `false`
+//!   where the dates of the key's own certificate are set aside. Every
+//!   certificate is one `x509/read/` reads. `expect` is `{ "ok": true }`, or
+//!   the first rule the chain breaks, in the order `empty`, `too_long`,
+//!   `critical_extension`, `out_of_date`, then, link by link from the key's
+//!   own up, `unlinked`, `not_an_authority`, `path_too_long`,
+//!   `unaccepted_algorithm` and `unsigned`, and last `no_root`.
+//! - `x5c/…`: `input` is `{ "token", "algorithm", "roots", "now" }`: a token
+//!   in the compact form that carries its key's certificates in `x5c`, the
+//!   name JWS gives the algorithm it is checked under, and the roots and the
+//!   moment its chain is checked to and at, as `x509/chain/` checks one.
+//!   `expect` is `{ "ok": "<the key's own certificate>" }`, or the error
+//!   `malformed` for a token not in its form or an `x5c` that is not a list
+//!   of one to ten certificates in base64 with its padding, `unknown_key`
+//!   where it carries no `x5c`, the chain's own refusal, `unfit_key` where
+//!   the key is not one for the algorithm, then `malformed` for a signature
+//!   longer than 1024 bytes, `unusable_key` and `wrong_signature`.
 //!
 //! - `vapid/key/…`: `input` is `{ "form", "written" }`, a VAPID key in one
 //!   of the forms of `key/private/`, or in the form `pair`, written as `{
@@ -226,7 +262,26 @@
 //! halves were not kept, which `key/public/` reads as OpenSSL writes them.
 //! Every COSE key, every `SubjectPublicKeyInfo` a COSE key is answered as,
 //! and every answer of `der/` was worked out by Python from the rules
-//! above, and the SPKI of the RFCs' keys are byte for byte OpenSSL's.
+//! above, and the SPKI of the RFCs' keys are byte for byte OpenSSL's. The
+//! certificates of `x509/` and `x5c/` were written byte by byte for these
+//! vectors and signed by OpenSSL, with keys made for them whose private
+//! halves were not kept, but for three that are real: the roots Apple and
+//! the Internet Security Research Group publish, `apple-root-ca-g3`,
+//! `isrg-root-x1` and `isrg-root-x2`. What `x509/read/` answers was worked
+//! out by Python from the rules above, and its serial numbers and dates are
+//! OpenSSL's wherever OpenSSL reads the certificate. Each chain that holds
+//! also holds for `openssl verify`, but four, by rules of their own here: a
+//! certificate holds through its last second, as RFC 5280 counts it; a root
+//! the caller gives anchors whatever its own dates, as RFC 5280 gives a
+//! trust anchor none; each certificate is signed by the next, the last
+//! included, where OpenSSL puts a root of its name in its place; and of two
+//! roots of one name, the one that signed the chain anchors it. Each that
+//! is refused, OpenSSL refuses too, but where it is refused by a rule
+//! OpenSSL does not keep: RSA over SHA-1, RSASSA-PSS and an RSA key shorter
+//! than 2048 bits, which sign nothing here; a name constraint, which no one
+//! here holds a certificate to; a key's certificate that is a root alone;
+//! and the algorithms the caller accepts. The tokens of `x5c/` were signed
+//! by OpenSSL with ECDSA's nonces of RFC 6979.
 
 #[cfg(test)]
 mod runner {
@@ -246,6 +301,8 @@ mod runner {
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Value, json};
+
+    mod x509;
 
     fn text(value: &Value) -> &str {
         value.as_str().unwrap()
@@ -840,6 +897,12 @@ mod runner {
                 .and_then(|token| token.unverified_claims())
                 .map(Value::Object)
                 .map_err(JwsError::kind)
+        } else if case.starts_with("x509/read/") {
+            x509::read(input)
+        } else if case.starts_with("x509/chain/") {
+            x509::chain(input)
+        } else if case.starts_with("x5c/") {
+            x509::x5c(input)
         } else if case.starts_with("vapid/key/") {
             vapid_key(input)
         } else if case.starts_with("vapid/subject/") {

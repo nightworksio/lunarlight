@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/constraints-of-another-type",
+  "input": {
+    "der": "MIIBnzCCASWgAwIBAgIBAzAKBggqhkjOPQQDAjBPMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMSMwIQYDVQQDDBpWZWN0b3JzIEludGVybWVkaWF0ZSBQLTM4NDAeFw0yNTAxMDEwMDAwMDBaFw0zNTAxMDEwMDAwMDBaMDQxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzk9UGcrmFIRfmPEKCDh6SUFtoTJODyOKZjY94CWXIY/Mb9Os7Z4ZAkMABVNGP9lNEnOjdnL7IvVa5aF4SlTPkKMNMAswCQYDVR0TBAIFADAKBggqhkjOPQQDAgNoADBlAjEAtsW6N/ronpITaJLAbZZdvD6jHnZoO8/EhBhIYWvm7qjJERbZpkNUv/X55ihWEC3gAjB/ih/Uf5pQDE/8KDe0wh6bHqZarC7qFvnNWScz48iWiC+mWqNyukBHk+8zWlmvmk4="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

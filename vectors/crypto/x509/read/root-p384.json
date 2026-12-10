@@ -1,0 +1,62 @@
+{
+  "component": "crypto",
+  "case": "x509/read/root-p384",
+  "input": {
+    "der": "MIIB3jCCAWOgAwIBAgIBATAKBggqhkjOPQQDAzBHMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMRswGQYDVQQDDBJWZWN0b3JzIFJvb3QgUC0zODQwHhcNMjUwMTAxMDAwMDAwWhcNMzUwMTAxMDAwMDAwWjBHMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMRswGQYDVQQDDBJWZWN0b3JzIFJvb3QgUC0zODQwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAAT2Aj3HrU7sUtIzME1/orHGki8YkqV/L12jb8yQxijCNjmi5sJCh34K8oZLmgWDyM3GIcA7cI26Rf3sJgQG40I/ktQNhbRdsAQPeawRQYa9S2HiSot+A31xoO1I4ib/JjKjIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMAoGCCqGSM49BAMDA2kAMGYCMQCEH1jodFArhP5KZoCGoKL0hMkn8veoYcyDjTpc0mtsgzdZNfd7MMioqkegOhtGfiwCMQCsjD6hSua4WKS3tTq+oEHosGo7cxdTVArOxOwusbmTHIFOGtZTPBqYDbA9YrSb7IM="
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "01",
+      "issuer": [
+        [
+          "2.5.4.6",
+          "NL"
+        ],
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "Vectors Root P-384"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.6",
+          "NL"
+        ],
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "Vectors Root P-384"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE9gI9x61O7FLSMzBNf6KxxpIvGJKlfy9do2/MkMYowjY5oubCQod+CvKGS5oFg8jNxiHAO3CNukX97CYEBuNCP5LUDYW0XbAED3msEUGGvUth4kqLfgN9caDtSOIm/yYy",
+      "extensions": [
+        [
+          "2.5.29.19",
+          true,
+          "30030101ff"
+        ],
+        [
+          "2.5.29.15",
+          true,
+          "03020106"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": true,
+        "longest_path": null
+      },
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}

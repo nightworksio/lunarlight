@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/unique-identifiers-in-version-1",
+  "input": {
+    "der": "MIIBjzCCARUCAQMwCgYIKoZIzj0EAwIwTzELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEjMCEGA1UEAwwaVmVjdG9ycyBJbnRlcm1lZGlhdGUgUC0zODQwHhcNMjUwMTAxMDAwMDAwWhcNMzUwMTAxMDAwMDAwWjA0MRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxFTATBgNVBAMMDGxlYWYuZXhhbXBsZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABM5PVBnK5hSEX5jxCgg4eklBbaEyTg8jimY2PeAllyGPzG/TrO2eGQJDAAVTRj/ZTRJzo3Zy+yL1WuWheEpUz5CBAgABMAoGCCqGSM49BAMCA2gAMGUCMQCe/Hk3yc6DbL7ZIykH32J667s/7t2XuRlqirsykcg8dVWgISQp0OaOAetJOigdg18CMAPNwTY6asBiSdDzCI1ZFRSXkq7n9r9Eid3hn7McAi395S4ZkyFFdwAvl/uqHU6PIg=="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

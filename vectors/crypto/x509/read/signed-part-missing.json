@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/signed-part-missing",
+  "input": {
+    "der": "MHYwCgYIKoZIzj0EAwIDaAAwZQIwOiiJUDXci95tuFZVGjcNcGm/4/ND6XD2Gkh81QXD67ZRaosV+Z+TbpmeTIbTIuwqAjEA97CwZALl9KArB97eczN0s5dHV7rgioWxZNcMX72ss9gn+ajgmPn3g1eTuk6jhNbA"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

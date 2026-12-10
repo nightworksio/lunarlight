@@ -1,0 +1,41 @@
+{
+  "component": "crypto",
+  "case": "x509/read/leaf-rsa-pss",
+  "input": {
+    "der": "MIIDHDCCAdSgAwIBAgIBCzA9BgkqhkiG9w0BAQowMKANMAsGCWCGSAFlAwQCAaEaMBgGCSqGSIb3DQEBCDALBglghkgBZQMEAgGiAwIBIDAbMRkwFwYDVQQDDBBWZWN0b3JzIFJvb3QgUlNBMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowFjEUMBIGA1UEAwwLcnNhLmV4YW1wbGUwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDqL+0JhToZ6r7dWf4tPmJr2wqatbVY7LRhRSrGuj53WpfxPygOUJEV2qkuyJh7vUut4yLOxhIMnOLiYvnDdHlUZt0s1AXnkp2uZoa3FqXRUqtn31EmdL6vR/RwcdtAnRy6rYaLddJMDtYQvjWH16OOjJTgP1wx4/mcU4NrycsCzV4lLN7TdiTkqyX3P3T4NAIqZu3TiZRns0fChD0S1ldGJcAAKfOe3vQlIvtyct2IeQjFkhA+OMoaKYLddsON+782hPSwempz01SR4T6DdiZ64PSjEZFhPQ5RN2f9T1Di4ph6eG3aBqqmO58UTfG4ho9uI9so3wmNIGSWTSR4xdGDAgMBAAGjEDAOMAwGA1UdEwEB/wQCMAAwPQYJKoZIhvcNAQEKMDCgDTALBglghkgBZQMEAgGhGjAYBgkqhkiG9w0BAQgwCwYJYIZIAWUDBAIBogMCASADggEBAKEnTV2/aGAziUw7iYYM+dzQlGGw7bK0BdPgQkOd+sPDKtiLHr/RHbHp4nlDwChNjg/yBFe7KG1P/nsStms71sqCMawmnIynT2w327glAnomCLNYUuubfDIDBmUruxhoXN6XYlLja7NqApq5ZMFRaitjj4TQSnnw+8VsYHT5cWX/qbUgiMfQYPFfi/k+bJ63tWKLEACHccIw/MSClBVFTFaF/1lKpo4/EzymxveD7f58BG1amQLEANO/zf85f2VvQ0vBpW8ndliiXG6dCUnVSucLD040hDI3i5f78y2DwE3bQ5lx/xJkVpCaHu7Hk064bR5w5kIJfxaFBTIBsxtIYgM="
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "0b",
+      "issuer": [
+        [
+          "2.5.4.3",
+          "Vectors Root RSA"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.3",
+          "rsa.example"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6i/tCYU6Geq+3Vn+LT5ia9sKmrW1WOy0YUUqxro+d1qX8T8oDlCRFdqpLsiYe71LreMizsYSDJzi4mL5w3R5VGbdLNQF55KdrmaGtxal0VKrZ99RJnS+r0f0cHHbQJ0cuq2Gi3XSTA7WEL41h9ejjoyU4D9cMeP5nFODa8nLAs1eJSze03Yk5Ksl9z90+DQCKmbt04mUZ7NHwoQ9EtZXRiXAACnznt70JSL7cnLdiHkIxZIQPjjKGimC3XbDjfu/NoT0sHpqc9NUkeE+g3YmeuD0oxGRYT0OUTdn/U9Q4uKYenht2gaqpjufFE3xuIaPbiPbKN8JjSBklk0keMXRgwIDAQAB",
+      "extensions": [
+        [
+          "2.5.29.19",
+          true,
+          "3000"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": false,
+        "longest_path": null
+      },
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}

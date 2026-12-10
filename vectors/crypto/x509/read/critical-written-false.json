@@ -1,0 +1,50 @@
+{
+  "component": "crypto",
+  "case": "x509/read/critical-written-false",
+  "input": {
+    "der": "MIIBpDCCASugAwIBAgIBAzAKBggqhkjOPQQDAjBPMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMSMwIQYDVQQDDBpWZWN0b3JzIEludGVybWVkaWF0ZSBQLTM4NDAeFw0yNTAxMDEwMDAwMDBaFw0zNTAxMDEwMDAwMDBaMDQxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzk9UGcrmFIRfmPEKCDh6SUFtoTJODyOKZjY94CWXIY/Mb9Os7Z4ZAkMABVNGP9lNEnOjdnL7IvVa5aF4SlTPkKMTMBEwDwYDVR0RAQEABAUwA4IBeDAKBggqhkjOPQQDAgNnADBkAjAml6qRae5aRAJzrjN0zEW4pySG6jMVq2/r2NmEMAHXqH4TXkescXVbn/dcltL31tgCMHgk/o1cupi7G152jDYtkHjitRTQe00/EMwcBNTRtppMi1a4Fdh9WOUCl7MoyD0kwA=="
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "03",
+      "issuer": [
+        [
+          "2.5.4.6",
+          "NL"
+        ],
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "Vectors Intermediate P-384"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "leaf.example"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzk9UGcrmFIRfmPEKCDh6SUFtoTJODyOKZjY94CWXIY/Mb9Os7Z4ZAkMABVNGP9lNEnOjdnL7IvVa5aF4SlTPkA==",
+      "extensions": [
+        [
+          "2.5.29.17",
+          false,
+          "3003820178"
+        ]
+      ],
+      "basic_constraints": null,
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}

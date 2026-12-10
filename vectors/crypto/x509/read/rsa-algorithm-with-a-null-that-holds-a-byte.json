@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/rsa-algorithm-with-a-null-that-holds-a-byte",
+  "input": {
+    "der": "MIICrDCCAZOgAwIBAgIBRzAOBgkqhkiG9w0BAQsFAQAwGzEZMBcGA1UEAwwQVmVjdG9ycyBSb290IFJTQTAeFw0yNTAxMDEwMDAwMDBaFw0zNTAxMDEwMDAwMDBaMBYxFDASBgNVBAMMC3JzYS5leGFtcGxlMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6i/tCYU6Geq+3Vn+LT5ia9sKmrW1WOy0YUUqxro+d1qX8T8oDlCRFdqpLsiYe71LreMizsYSDJzi4mL5w3R5VGbdLNQF55KdrmaGtxal0VKrZ99RJnS+r0f0cHHbQJ0cuq2Gi3XSTA7WEL41h9ejjoyU4D9cMeP5nFODa8nLAs1eJSze03Yk5Ksl9z90+DQCKmbt04mUZ7NHwoQ9EtZXRiXAACnznt70JSL7cnLdiHkIxZIQPjjKGimC3XbDjfu/NoT0sHpqc9NUkeE+g3YmeuD0oxGRYT0OUTdn/U9Q4uKYenht2gaqpjufFE3xuIaPbiPbKN8JjSBklk0keMXRgwIDAQABMA4GCSqGSIb3DQEBCwUBAAOCAQEAmEdDlPBWydcuv/BaDOLJb8inIbDo5LE+a/m/pjQbMhe9YhCef9TU6FslcVTFuvYp0eaq9uuAVlqHfprMLF/RPpyBaKbicst4NicIpJa7vncVeSJTByhklX6oFnTpGtVMeV1aIODvMzQSIsbQds6IoZXgyTliU64wEuepA8e3QlzC+rTvjiZsTh+YLfMUGDzWBeJtRKApk6fS0cmnaEcQGa/8ef8KPUp34++YBwKSlxiNI2b9jV1dLjABvhajvxNg+kcMdOQfp2VNGrNg7tIr5450PCms5Gw92oUWbWsfXHP+hiQSBySlQXs2O7DHif74eNgB6nYwY4yJdCv3ukGU5A=="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

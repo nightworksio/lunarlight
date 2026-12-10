@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/signed-part-ending-after-its-serial",
+  "input": {
+    "der": "MIGAMAigAwIBAgIBAzAKBggqhkjOPQQDAgNoADBlAjAsinPfUEjbS1Chsx1KFcFFQWc0R4h5oUQOGTuHp5tcXRIA0MUMaMMFuFwIouyDaI0CMQDc7OY1cUAeN4IDDuTvm/9Z6iwh+yVUSTl1EhfkULTTBot2utwcl+mIIqD/PbNZY4Q="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

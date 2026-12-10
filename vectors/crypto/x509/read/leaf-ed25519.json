@@ -1,0 +1,32 @@
+{
+  "component": "crypto",
+  "case": "x509/read/leaf-ed25519",
+  "input": {
+    "der": "MIHlMIGYoAMCAQICARUwBQYDK2VwMB8xHTAbBgNVBAMMFFZlY3RvcnMgUm9vdCBFZDI1NTE5MB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowGjEYMBYGA1UEAwwPZWQyNTUxOS5leGFtcGxlMCowBQYDK2VwAyEATXscsaoc4XvC9tt/bXFPV09O2sC4ZadwLU0I2ri+pUcwBQYDK2VwA0EAPxiTx5GCeEnaUFHYAz5VNkE+GmSZ4M2M+rrTw/RyytNFuL0/cE3XcJQwCFsAm2q2gY3DNynTrx1cUH73hZDyDg=="
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "15",
+      "issuer": [
+        [
+          "2.5.4.3",
+          "Vectors Root Ed25519"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.3",
+          "ed25519.example"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MCowBQYDK2VwAyEATXscsaoc4XvC9tt/bXFPV09O2sC4ZadwLU0I2ri+pUc=",
+      "extensions": [],
+      "basic_constraints": null,
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}

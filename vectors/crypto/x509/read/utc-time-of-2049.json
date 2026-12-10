@@ -1,0 +1,71 @@
+{
+  "component": "crypto",
+  "case": "x509/read/utc-time-of-2049",
+  "input": {
+    "der": "MIIB6zCCAXCgAwIBAgIBAzAKBggqhkjOPQQDAjBPMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMSMwIQYDVQQDDBpWZWN0b3JzIEludGVybWVkaWF0ZSBQLTM4NDAeFw0yNTAxMDEwMDAwMDBaFw00OTEyMzEyMzU5NTlaMDQxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzk9UGcrmFIRfmPEKCDh6SUFtoTJODyOKZjY94CWXIY/Mb9Os7Z4ZAkMABVNGP9lNEnOjdnL7IvVa5aF4SlTPkKNYMFYwDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCB4AwHQYDVR0lBBYwFAYIKwYBBQUHAwEGCCsGAQUFBwMCMBcGA1UdEQQQMA6CDGxlYWYuZXhhbXBsZTAKBggqhkjOPQQDAgNpADBmAjEAykqHJLRdV7gnO0ItP1WgZn/1ZQv3q5iZRoPVMz7cgDF1PbDYiOu7g6w6hIrfbJF9AjEAta8NO3R7cJwrqPwmoBXpojHb13s9zqw0u/KoSYyn2o1zKD+SHH3syHtrQiv+glMO"
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "03",
+      "issuer": [
+        [
+          "2.5.4.6",
+          "NL"
+        ],
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "Vectors Intermediate P-384"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "leaf.example"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2524607999,
+      "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzk9UGcrmFIRfmPEKCDh6SUFtoTJODyOKZjY94CWXIY/Mb9Os7Z4ZAkMABVNGP9lNEnOjdnL7IvVa5aF4SlTPkA==",
+      "extensions": [
+        [
+          "2.5.29.19",
+          true,
+          "3000"
+        ],
+        [
+          "2.5.29.15",
+          true,
+          "03020780"
+        ],
+        [
+          "2.5.29.37",
+          false,
+          "301406082b0601050507030106082b06010505070302"
+        ],
+        [
+          "2.5.29.17",
+          false,
+          "300e820c6c6561662e6578616d706c65"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": false,
+        "longest_path": null
+      },
+      "may_sign_certificates": false,
+      "purposes": [
+        "1.3.6.1.5.5.7.3.1",
+        "1.3.6.1.5.5.7.3.2"
+      ]
+    }
+  }
+}

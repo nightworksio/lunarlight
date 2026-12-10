@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/signed-part-of-another-type",
+  "input": {
+    "der": "MHgxADAKBggqhkjOPQQDAgNoADBlAjA6KIlQNdyL3m24VlUaNw1wab/j80PpcPYaSHzVBcPrtlFqixX5n5NumZ5MhtMi7CoCMQD3sLBkAuX0oCsH3t5zM3Szl0dXuuCKhbFk1wxfvayz2Cf5qOCY+feDV5O6TqOE1sA="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "component": "crypto",
+  "case": "x509/read/isrg-root-x2",
+  "input": {
+    "der": "MIICGzCCAaGgAwIBAgIQQdKd0XLq7qeAwSxs6S+HUjAKBggqhkjOPQQDAzBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJuZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBYMjAeFw0yMDA5MDQwMDAwMDBaFw00MDA5MTcxNjAwMDBaME8xCzAJBgNVBAYTAlVTMSkwJwYDVQQKEyBJbnRlcm5ldCBTZWN1cml0eSBSZXNlYXJjaCBHcm91cDEVMBMGA1UEAxMMSVNSRyBSb290IFgyMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEzZvVn4CDCuwJSvMWSj5cz3es3mcFDR0HttwW+1qLFNvicWDEukWVEYmO6gbf9yoWHKS5xcUy4APgHoIYOIvXRdgKam7mAHf7AlF9ItgKbppbd9/w+kHsOdx1ymgHDB/qo0IwQDAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUfEKWrt5LSDv6kviejM9ti6lyN5UwCgYIKoZIzj0EAwMDaAAwZQIwe3lORlCEwkSHRhtFcP9Ymd70/aTSVaYgLXTWNLxBo1BfASdWtL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1/q4AaOeMSQ+2b1tbFfLn"
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "41d29dd172eaeea780c12c6ce92f8752",
+      "issuer": [
+        [
+          "2.5.4.6",
+          "US"
+        ],
+        [
+          "2.5.4.10",
+          "Internet Security Research Group"
+        ],
+        [
+          "2.5.4.3",
+          "ISRG Root X2"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.6",
+          "US"
+        ],
+        [
+          "2.5.4.10",
+          "Internet Security Research Group"
+        ],
+        [
+          "2.5.4.3",
+          "ISRG Root X2"
+        ]
+      ],
+      "not_before": 1599177600,
+      "not_after": 2231510400,
+      "key": "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEzZvVn4CDCuwJSvMWSj5cz3es3mcFDR0HttwW+1qLFNvicWDEukWVEYmO6gbf9yoWHKS5xcUy4APgHoIYOIvXRdgKam7mAHf7AlF9ItgKbppbd9/w+kHsOdx1ymgHDB/q",
+      "extensions": [
+        [
+          "2.5.29.15",
+          true,
+          "03020106"
+        ],
+        [
+          "2.5.29.19",
+          true,
+          "30030101ff"
+        ],
+        [
+          "2.5.29.14",
+          false,
+          "04147c4296aede4b483bfa92f89e8ccf6d8ba9723795"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": true,
+        "longest_path": null
+      },
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}

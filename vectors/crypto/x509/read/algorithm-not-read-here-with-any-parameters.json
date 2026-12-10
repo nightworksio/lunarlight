@@ -1,0 +1,71 @@
+{
+  "component": "crypto",
+  "case": "x509/read/algorithm-not-read-here-with-any-parameters",
+  "input": {
+    "der": "MIIB8TCCAXSgAwIBAgIBAzAOBggqhkjOPQQDBAUABQAwTzELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEjMCEGA1UEAwwaVmVjdG9ycyBJbnRlcm1lZGlhdGUgUC0zODQwHhcNMjUwMTAxMDAwMDAwWhcNMzUwMTAxMDAwMDAwWjA0MRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxFTATBgNVBAMMDGxlYWYuZXhhbXBsZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABM5PVBnK5hSEX5jxCgg4eklBbaEyTg8jimY2PeAllyGPzG/TrO2eGQJDAAVTRj/ZTRJzo3Zy+yL1WuWheEpUz5CjWDBWMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAXBgNVHREEEDAOggxsZWFmLmV4YW1wbGUwDgYIKoZIzj0EAwQFAAUAA2cAMGQCMEyeWzWsZJ+qucQ6lRsuLq5F8yJQxCcnYVSsyGetwNSRWw8BoaAFiA1bYphuhEKYHQIwDQV4rzzk0DyzVnFGv25ikoCTgrX24rXLOVi19vvGON5cfZFWTDxW7y5to+UADFJS"
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "03",
+      "issuer": [
+        [
+          "2.5.4.6",
+          "NL"
+        ],
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "Vectors Intermediate P-384"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "leaf.example"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzk9UGcrmFIRfmPEKCDh6SUFtoTJODyOKZjY94CWXIY/Mb9Os7Z4ZAkMABVNGP9lNEnOjdnL7IvVa5aF4SlTPkA==",
+      "extensions": [
+        [
+          "2.5.29.19",
+          true,
+          "3000"
+        ],
+        [
+          "2.5.29.15",
+          true,
+          "03020780"
+        ],
+        [
+          "2.5.29.37",
+          false,
+          "301406082b0601050507030106082b06010505070302"
+        ],
+        [
+          "2.5.29.17",
+          false,
+          "300e820c6c6561662e6578616d706c65"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": false,
+        "longest_path": null
+      },
+      "may_sign_certificates": false,
+      "purposes": [
+        "1.3.6.1.5.5.7.3.1",
+        "1.3.6.1.5.5.7.3.2"
+      ]
+    }
+  }
+}
