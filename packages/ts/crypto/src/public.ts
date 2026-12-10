@@ -596,7 +596,7 @@ function coseRsa(members: Entries): PublicKey {
     return PublicKey.rsa(coseBytes(members, -1), coseBytes(members, -2));
 }
 
-/** An `AKP` key of ML-DSA: its public value, of the parameter set the algorithm names. */
+/** An `AKP` key of ML-DSA (RFC 9964): its public value, of the parameter set the algorithm names. */
 function coseAkp(members: Entries, algorithm: Algorithm): PublicKey {
     publicAlone(members, -2);
     const key = coseBytes(members, -1);
