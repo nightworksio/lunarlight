@@ -190,7 +190,9 @@ final class Parser
      */
     private function within(int $length): void
     {
-        $room = max(0, $this->limits->mostHeld() - \strlen($this->held()->data) - \strlen($this->held()->name));
+        // What is held is never more than the most: a line it took was within the room, and adds
+        // no more than its own length, data and a break after it or a name in place of the last.
+        $room = $this->limits->mostHeld() - \strlen($this->held()->data) - \strlen($this->held()->name);
         $tooLong = $length > $this->limits->mostLine();
         $tooMuch = $length > $room;
         if ($tooLong && (!$tooMuch || $room >= $this->limits->mostLine())) {
