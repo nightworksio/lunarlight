@@ -112,7 +112,7 @@ final class JwsTest extends TestCase
                 $negative();
                 self::fail('a negative bound is refused');
             } catch (InvalidArgumentException $error) {
-                self::assertSame('limits are not negative', $error->getMessage());
+                self::assertSame('a limit is a count, not -1', $error->getMessage());
             }
         }
     }

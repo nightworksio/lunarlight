@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Crypto;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 
 /**
  * How much of a JWK set is read: how many bytes of JSON, and how many keys, those passed over
@@ -22,9 +23,7 @@ final readonly class Limits
     /** @throws InvalidArgumentException where either is negative */
     public function __construct(private int $bytes = self::BYTES, private int $keys = self::KEYS)
     {
-        if ($bytes < 0 || $keys < 0) {
-            throw new InvalidArgumentException('limits are not negative');
-        }
+        Bounds::counts($bytes, $keys);
     }
 
     /**
