@@ -91,43 +91,44 @@ const UNTAKEN: &str = "The provider did not take the message, which reached no o
 impl Explain for crate::vendors::Error {
     fn explain(&self, code: Code) -> Problem {
         use crate::vendors::Kind as Vendor;
-        let (what, means, todo) = match self.reason() {
-            Vendor::BadUrl | Vendor::BadDomain | Vendor::BadUser => (
+        // Whether the provider answered: a refusal it answered is told by
+        // what it said, and one that was never sent by why.
+        let (what, means, todo) = match (self.reason(), self.status().is_some()) {
+            (Vendor::BadUrl | Vendor::BadDomain | Vendor::BadUser, _) => (
                 "The provider's address, its sending domain or its sending user is not one a request is sent to.",
                 UNASKED,
                 "Name the provider by its HTTPS URL, Mailgun's domain by its host name, and Graph's user by its id or its user principal name.",
             ),
-            Vendor::AsciiOnly
-            | Vendor::BlindUnwritten
-            | Vendor::TooManyRecipients
-            | Vendor::TooLarge
-            | Vendor::InlineWithoutHtml
-            | Vendor::BadTag
-            | Vendor::Unsupported
-                if self.status().is_none() =>
-            {
-                (
-                    "The message, or what is sent beside it, is not one the provider takes.",
-                    UNASKED,
-                    "Send it through a provider that takes it, or keep it within what this one takes, by the kind the error names.",
-                )
-            }
-            Vendor::TooLarge => (
+            (
+                Vendor::AsciiOnly
+                | Vendor::BlindUnwritten
+                | Vendor::TooManyRecipients
+                | Vendor::TooLarge
+                | Vendor::InlineWithoutHtml
+                | Vendor::BadTag
+                | Vendor::Unsupported,
+                false,
+            ) => (
+                "The message, or what is sent beside it, is not one the provider takes.",
+                UNASKED,
+                "Send it through a provider that takes it, or keep it within what this one takes, by the kind the error names.",
+            ),
+            (Vendor::TooLarge, _) => (
                 "The provider answered that the message is larger than it takes.",
                 UNTAKEN,
                 "Send a smaller message, with fewer or smaller attachments.",
             ),
-            Vendor::RejectedRecipient => (
+            (Vendor::RejectedRecipient, _) => (
                 "The provider refused a recipient of the message.",
                 UNTAKEN,
                 "Check the recipients' addresses, and whether the provider holds one as inactive.",
             ),
-            Vendor::RateLimited | Vendor::ProviderDown | Vendor::Transient => (
+            (Vendor::RateLimited | Vendor::ProviderDown | Vendor::Transient, _) => (
                 "The provider asks to be asked again later.",
                 UNTAKEN,
                 "Send the message again once the wait it asked for has passed.",
             ),
-            Vendor::AuthFailed => (
+            (Vendor::AuthFailed, _) => (
                 "The provider did not take the credential, or it may not send.",
                 UNTAKEN,
                 "Give a credential the provider issued, allowed to send from this address.",
