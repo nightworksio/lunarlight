@@ -105,8 +105,8 @@
 //! widened by the furthest any alarm reaches, and each firing is then kept
 //! where it is in the window. The repeats before the window are counted
 //! past rather than walked, and at most [`MOST_FIRINGS`] are answered,
-//! those that fire first, [`Alarms::cut_short`] saying where a bound cut
-//! the answer short.
+//! the first found time by time, [`Alarms::cut_short`] saying where a
+//! bound cut the answer short.
 //!
 //! # Free and busy
 //!

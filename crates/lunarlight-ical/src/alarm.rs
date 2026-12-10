@@ -463,9 +463,10 @@ impl Alarms {
     }
 
     /// Whether a bound of work stopped it: the expansion of the events was
-    /// cut short, or more than [`MOST_FIRINGS`] were found, of which those
-    /// that fire first are answered. What is answered is right, but there
-    /// may be more.
+    /// cut short, or more than [`MOST_FIRINGS`] were found. They are looked
+    /// for time by time, in the order the times start, so those answered
+    /// are the first found. What is answered is right, but there may be
+    /// more.
     #[must_use]
     pub const fn cut_short(&self) -> bool {
         self.cut_short
