@@ -47,7 +47,14 @@ fn each_vendor_counts_as_its_limits_are_written() {
 fn each_vendor_s_own_limits_are_those_its_pages_give() {
     let limits: Vec<_> = VENDORS
         .iter()
-        .map(|vendor| (vendor.title(), vendor.first(), vendor.rest(), vendor.message()))
+        .map(|vendor| {
+            (
+                vendor.title(),
+                vendor.first(),
+                vendor.rest(),
+                vendor.message(),
+            )
+        })
         .collect();
     assert_eq!(
         limits,
@@ -64,12 +71,16 @@ fn each_vendor_s_own_limits_are_those_its_pages_give() {
 
 #[test]
 fn each_vendor_writes_markdown_in_its_own_markup() {
-    let markdown = "# Notes\n\n**Bold** and [a link](https://example.org/a_b) for @everyone\n\n- one";
+    let markdown =
+        "# Notes\n\n**Bold** and [a link](https://example.org/a_b) for @everyone\n\n- one";
     let written: Vec<(String, Option<String>)> = VENDORS
         .iter()
         .map(|vendor| {
             let message = vendor.profile().convert(markdown).unwrap();
-            (message.body().to_owned(), message.html().map(ToOwned::to_owned))
+            (
+                message.body().to_owned(),
+                message.html().map(ToOwned::to_owned),
+            )
         })
         .collect();
     assert_eq!(
@@ -88,7 +99,12 @@ fn each_vendor_writes_markdown_in_its_own_markup() {
         written[3].0,
         "Notes\n\nBold and a link (https://example.org/a_b) for @\u{200B}everyone\n\n- one"
     );
-    assert!(written[3].1.as_deref().is_some_and(|html| html.contains("<strong>Bold</strong>")));
+    assert!(
+        written[3]
+            .1
+            .as_deref()
+            .is_some_and(|html| html.contains("<strong>Bold</strong>"))
+    );
     assert_eq!(written[4].0, written[3].0);
     assert_eq!(written[4].1, None);
 }

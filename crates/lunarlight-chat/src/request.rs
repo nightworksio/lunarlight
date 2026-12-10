@@ -80,7 +80,11 @@ impl Target {
                             SecretText::plain("Bot ").then_secret(token.clone()),
                         )
                         .header("Content-Type", SecretText::plain(JSON));
-                    if key.is_some() { request.repeatable() } else { request }
+                    if key.is_some() {
+                        request.repeatable()
+                    } else {
+                        request
+                    }
                 }
                 Vendor::Matrix => {
                     let txn = key.ok_or_else(|| Error::of(Kind::NoKey, vendor))?;

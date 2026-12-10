@@ -123,9 +123,7 @@ impl fmt::Display for Kind {
             Self::Unthreaded => "the id of the message it replies to is not given",
             Self::NoKey => "a Matrix message needs the post's key, and the post has none",
             Self::RateLimited => "the vendor refused for its rate limit",
-            Self::AuthFailed => {
-                "the vendor did not take the credential, or it may not post there"
-            }
+            Self::AuthFailed => "the vendor did not take the credential, or it may not post there",
             Self::Gone => "the webhook or the channel is gone",
             Self::TooLarge => "the vendor answered that the message is too large",
             Self::Down => "the vendor failed on its side",

@@ -70,7 +70,9 @@ fn a_slack_message_is_blocks_with_the_text_a_notification_shows() {
 
 #[test]
 fn a_slack_message_through_the_api_names_its_channel_and_its_thread() {
-    let target = Target::slack(secret("t"), "C0123").unwrap().limits(Limits::new().first(14).rest(40));
+    let target = Target::slack(secret("t"), "C0123")
+        .unwrap()
+        .limits(Limits::new().first(14).rest(40));
     let written = bodies(&target, &two_parts(), &replies());
     assert_eq!(written[0]["channel"], "C0123");
     assert_eq!(written[0].get("thread_ts"), None);
@@ -108,9 +110,13 @@ fn a_discord_message_is_an_embed_then_content_and_mentions_nobody() {
     let bot = Target::discord(secret("t"), "1").unwrap();
     let keyed = bodies(&bot, &Post::new("t", "").unwrap(), &Ids::default());
     assert_eq!(keyed[0].get("nonce"), None);
-    let nonce = Ids { key: Some("0123456789abcdef0123456789abcdef".to_owned()), ..Ids::default() };
+    let nonce = Ids {
+        key: Some("0123456789abcdef0123456789abcdef".to_owned()),
+        ..Ids::default()
+    };
     let thread = bot.cut(&Post::new("t", "").unwrap()).unwrap();
-    let body: Json = serde_json::from_str(&body(&bot, &thread.head, &thread.parts[0], true, &nonce)).unwrap();
+    let body: Json =
+        serde_json::from_str(&body(&bot, &thread.head, &thread.parts[0], true, &nonce)).unwrap();
     assert_eq!(body["nonce"], "0123456789abcdef012345678");
     assert_eq!(body["enforce_nonce"], true);
     assert_eq!(body["embeds"][0].get("description"), None);
@@ -118,7 +124,9 @@ fn a_discord_message_is_an_embed_then_content_and_mentions_nobody() {
 
 #[test]
 fn a_teams_message_is_one_adaptive_card() {
-    let target = Target::teams_webhook(secret("https://h.example/x")).unwrap().limits(Limits::new().first(14).rest(14));
+    let target = Target::teams_webhook(secret("https://h.example/x"))
+        .unwrap()
+        .limits(Limits::new().first(14).rest(14));
     let written = bodies(&target, &two_parts(), &Ids::default());
     let card = |body: Json| {
         json!({
@@ -209,7 +217,12 @@ fn a_mastodon_status_is_counted_as_mastodon_counts_it_at_least() {
     let statuses = Statuses::new().warning("cw");
     let target = Target::mastodon("https://m.example", secret("t"), statuses).unwrap();
     let thread = target
-        .cut(&Post::new("T", "x https://a.example HTTP://B.EXAMPLE").unwrap().link("https://l.example").unwrap())
+        .cut(
+            &Post::new("T", "x https://a.example HTTP://B.EXAMPLE")
+                .unwrap()
+                .link("https://l.example")
+                .unwrap(),
+        )
         .unwrap();
     let part = &thread.parts[0];
     // "cw", then "T\n\nx https://a.example HTTP://B.EXAMPLE", two addresses

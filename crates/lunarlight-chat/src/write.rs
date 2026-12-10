@@ -74,20 +74,17 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Message, first: bool, id
     };
     match target.vendor {
         Vendor::Slack => {
-            let fallback = joined(
-                first,
-                title,
-                text,
-                link.map(Message::body),
-                BREAK,
-            );
+            let fallback = joined(first, title, text, link.map(Message::body), BREAK);
             slack(head, text, link, place, ids, &fallback, first)
         }
         Vendor::Discord => discord(head, text, place.is_some(), ids, first),
         Vendor::Teams => teams(head, text, link, first),
         Vendor::Matrix => {
             let body = joined(first, title, text, link.map(Message::body), BREAK);
-            let heading = format!("<h4>{}</h4>", head.title.html().unwrap_or_default().trim_end());
+            let heading = format!(
+                "<h4>{}</h4>",
+                head.title.html().unwrap_or_default().trim_end()
+            );
             let formatted = joined(
                 first,
                 &heading,
@@ -98,7 +95,13 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Message, first: bool, id
             matrix(&body, &formatted, ids)
         }
         Vendor::Mastodon => {
-            let status = joined(first, title, text, head.link.as_ref().map(|(url, _)| url.as_str()), BREAK);
+            let status = joined(
+                first,
+                title,
+                text,
+                head.link.as_ref().map(|(url, _)| url.as_str()),
+                BREAK,
+            );
             mastodon(target, &status, ids)
         }
     }
@@ -341,15 +344,11 @@ pub(crate) fn counted(target: &Target, head: &Head, part: &Message, first: bool)
         .iter()
         .map(|scheme| text.to_ascii_lowercase().matches(scheme).count())
         .fold(0_usize, usize::saturating_add);
-    let link = head
-        .link
-        .as_ref()
-        .filter(|_| first)
-        .map_or(0, |(link, _)| {
-            Measure::Graphemes
-                .count(BREAK)
-                .saturating_add(Measure::Graphemes.count(link).max(url))
-        });
+    let link = head.link.as_ref().filter(|_| first).map_or(0, |(link, _)| {
+        Measure::Graphemes
+            .count(BREAK)
+            .saturating_add(Measure::Graphemes.count(link).max(url))
+    });
     statuses
         .content_warning()
         .map_or(0, |warning| Measure::Graphemes.count(warning))

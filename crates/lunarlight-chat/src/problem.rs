@@ -93,21 +93,73 @@ mod tests {
         for (error, what, means) in [
             (Error::new(Kind::NoTitle), "The post's title", UNASKED),
             (Error::new(Kind::BadLink), "The post's title", UNASKED),
-            (Error::of(Kind::BadUrl, Vendor::Teams), "The webhook, the API", UNASKED),
-            (Error::of(Kind::BadPlace, Vendor::Matrix), "The webhook, the API", UNASKED),
-            (Error::of(Kind::BadLanguage, Vendor::Mastodon), "The webhook, the API", UNASKED),
-            (Error::of(Kind::Unthreaded, Vendor::Matrix), "The message is asked", UNASKED),
-            (Error::of(Kind::BadId, Vendor::Slack), "The message is asked", UNASKED),
-            (Error::of(Kind::NoPart, Vendor::Slack), "The message is asked", UNASKED),
-            (Error::of(Kind::NoKey, Vendor::Matrix), "The message is asked", UNASKED),
-            (Error::of(Kind::Unsupported, Vendor::Slack), "The message is asked", UNASKED),
-            (Error::of(Kind::Markdown, Vendor::Discord), "The post's Markdown", UNASKED),
-            (Error::of(Kind::TooNarrow, Vendor::Discord), "The post does not fit", UNASKED),
-            (Error::of(Kind::TooManyParts, Vendor::Discord), "The post does not fit", UNASKED),
+            (
+                Error::of(Kind::BadUrl, Vendor::Teams),
+                "The webhook, the API",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::BadPlace, Vendor::Matrix),
+                "The webhook, the API",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::BadLanguage, Vendor::Mastodon),
+                "The webhook, the API",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::Unthreaded, Vendor::Matrix),
+                "The message is asked",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::BadId, Vendor::Slack),
+                "The message is asked",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::NoPart, Vendor::Slack),
+                "The message is asked",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::NoKey, Vendor::Matrix),
+                "The message is asked",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::Unsupported, Vendor::Slack),
+                "The message is asked",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::Markdown, Vendor::Discord),
+                "The post's Markdown",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::TooNarrow, Vendor::Discord),
+                "The post does not fit",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::TooManyParts, Vendor::Discord),
+                "The post does not fit",
+                UNASKED,
+            ),
             (answered(Kind::RateLimited), "The chat asks", UNPOSTED),
             (answered(Kind::Down), "The chat asks", UNPOSTED),
-            (answered(Kind::AuthFailed), "The chat did not take", UNPOSTED),
-            (answered(Kind::Gone), "The webhook or the channel is gone", UNPOSTED),
+            (
+                answered(Kind::AuthFailed),
+                "The chat did not take",
+                UNPOSTED,
+            ),
+            (
+                answered(Kind::Gone),
+                "The webhook or the channel is gone",
+                UNPOSTED,
+            ),
             (answered(Kind::TooLarge), "The chat answered", UNPOSTED),
             (answered(Kind::Refused), "The chat refused", UNPOSTED),
         ] {
@@ -123,7 +175,8 @@ mod tests {
     #[test]
     fn a_wait_the_chat_asked_for_is_the_problem_s() {
         let wait = std::time::Duration::from_secs(3);
-        let error = Error::of(Kind::RateLimited, Vendor::Discord).answered(429, None, Some(wait), None);
+        let error =
+            Error::of(Kind::RateLimited, Vendor::Discord).answered(429, None, Some(wait), None);
         assert_eq!(error.explain(CHAT).retry_after(), Some(wait));
     }
 }

@@ -21,11 +21,16 @@ fn split(target: Target) -> Target {
 
 #[test]
 fn a_webhook_is_sent_to_its_url_which_is_shown_by_its_origin_alone() {
-    let target = split(Target::slack_webhook(secret("https://hooks.slack.com/services/T/B/hidden")).unwrap());
+    let target = split(
+        Target::slack_webhook(secret("https://hooks.slack.com/services/T/B/hidden")).unwrap(),
+    );
     let thread = target.cut(&post()).unwrap();
     let request = target.request(&thread, 1, &[]).unwrap();
     assert_eq!(request.method, Method::Post);
-    assert_eq!(request.url.expose().as_str(), "https://hooks.slack.com/services/T/B/hidden");
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://hooks.slack.com/services/T/B/hidden"
+    );
     assert_eq!(request.url.redacted(), "https://hooks.slack.com[REDACTED]");
     assert!(!format!("{request:?}{request}").contains("hidden"));
     assert_eq!(header(&request, "content-type").as_deref(), Some(JSON));
@@ -37,17 +42,26 @@ fn a_webhook_is_sent_to_its_url_which_is_shown_by_its_origin_alone() {
 #[test]
 fn a_discord_webhook_is_asked_to_wait_for_its_message() {
     for (url, sent) in [
-        ("https://discord.com/api/webhooks/1/x", "https://discord.com/api/webhooks/1/x?wait=true"),
+        (
+            "https://discord.com/api/webhooks/1/x",
+            "https://discord.com/api/webhooks/1/x?wait=true",
+        ),
         (
             "https://discord.com/api/webhooks/1/x?thread_id=2",
             "https://discord.com/api/webhooks/1/x?thread_id=2&wait=true",
         ),
     ] {
-        let target = Target::discord_webhook(secret(url)).unwrap().identified("Mine/1");
+        let target = Target::discord_webhook(secret(url))
+            .unwrap()
+            .identified("Mine/1");
         let thread = target.cut(&post()).unwrap();
         let request = target.request(&thread, 0, &[]).unwrap();
         assert_eq!(request.url.expose().as_str(), sent);
-        assert_eq!(request.url.redacted(), "https://discord.com[REDACTED]?wait=true".replace("?wait", if url.contains('?') { "&wait" } else { "?wait" }));
+        assert_eq!(
+            request.url.redacted(),
+            "https://discord.com[REDACTED]?wait=true"
+                .replace("?wait", if url.contains('?') { "&wait" } else { "?wait" })
+        );
         assert_eq!(header(&request, "user-agent").as_deref(), Some("Mine/1"));
         let body: Json = serde_json::from_slice(&request.body).unwrap();
         assert_eq!(body.get("nonce"), None);
@@ -63,7 +77,10 @@ fn a_discord_bot_posts_to_its_channel_with_a_nonce() {
         request.url.expose().as_str(),
         "https://discord.com/api/v10/channels/1566184281406177531/messages"
     );
-    assert_eq!(header(&request, "authorization").as_deref(), Some("Bot bot.token"));
+    assert_eq!(
+        header(&request, "authorization").as_deref(),
+        Some("Bot bot.token")
+    );
     assert!(header(&request, "user-agent").is_some_and(|agent| agent.starts_with("DiscordBot (")));
     assert!(request.repeatable);
     assert!(!format!("{request:?}").contains("bot.token"));
@@ -77,15 +94,27 @@ fn a_slack_reply_is_in_the_thread_of_the_first_message() {
     let thread = target.cut(&post()).unwrap();
     assert_eq!(thread.len(), 2);
     let first = target.request(&thread, 0, &[]).unwrap();
-    assert_eq!(first.url.expose().as_str(), "https://slack.com/api/chat.postMessage");
-    assert_eq!(header(&first, "authorization").as_deref(), Some("Bearer xoxb-1"));
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://slack.com/api/chat.postMessage"
+    );
+    assert_eq!(
+        header(&first, "authorization").as_deref(),
+        Some("Bearer xoxb-1")
+    );
     let posted = [Posted::kept(Vendor::Slack, "1503435956.000247").unwrap()];
     let second = target.request(&thread, 1, &posted).unwrap();
     let body: Json = serde_json::from_slice(&second.body).unwrap();
     assert_eq!(body["thread_ts"], "1503435956.000247");
-    assert_eq!(target.request(&thread, 1, &[]).unwrap_err().reason(), Kind::Unthreaded);
+    assert_eq!(
+        target.request(&thread, 1, &[]).unwrap_err().reason(),
+        Kind::Unthreaded
+    );
     let other = [Posted::kept(Vendor::Discord, "1").unwrap()];
-    assert_eq!(target.request(&thread, 1, &other).unwrap_err().reason(), Kind::Unthreaded);
+    assert_eq!(
+        target.request(&thread, 1, &other).unwrap_err().reason(),
+        Kind::Unthreaded
+    );
 }
 
 #[test]
@@ -108,17 +137,30 @@ fn a_matrix_message_is_put_under_its_transaction_in_its_thread() {
     assert_eq!(body["m.relates_to"]["event_id"], "$root");
     assert_eq!(body["m.relates_to"]["m.in_reply_to"]["event_id"], "$root");
     let unkeyed = target.cut(&Post::new("t", "").unwrap()).unwrap();
-    assert_eq!(target.request(&unkeyed, 0, &[]).unwrap_err().reason(), Kind::NoKey);
+    assert_eq!(
+        target.request(&unkeyed, 0, &[]).unwrap_err().reason(),
+        Kind::NoKey
+    );
 }
 
 #[test]
 fn a_mastodon_status_replies_to_the_one_before_it_under_its_own_key() {
-    let target = split(Target::mastodon("https://m.example", secret("tok"), Statuses::new()).unwrap());
+    let target =
+        split(Target::mastodon("https://m.example", secret("tok"), Statuses::new()).unwrap());
     let thread = target.cut(&post()).unwrap();
     let first = target.request(&thread, 0, &[]).unwrap();
-    assert_eq!(first.url.expose().as_str(), "https://m.example/api/v1/statuses");
-    assert_eq!(header(&first, "authorization").as_deref(), Some("Bearer tok"));
-    assert_eq!(header(&first, "idempotency-key").map(|key| key.len()), Some(32));
+    assert_eq!(
+        first.url.expose().as_str(),
+        "https://m.example/api/v1/statuses"
+    );
+    assert_eq!(
+        header(&first, "authorization").as_deref(),
+        Some("Bearer tok")
+    );
+    assert_eq!(
+        header(&first, "idempotency-key").map(|key| key.len()),
+        Some(32)
+    );
     assert!(first.repeatable);
     let posted = [Posted::kept(Vendor::Mastodon, "109").unwrap()];
     let second = target.request(&thread, 1, &posted).unwrap();
@@ -135,8 +177,14 @@ fn a_message_out_of_its_thread_is_refused() {
     let slack = Target::slack_webhook(secret("https://h.example/x")).unwrap();
     let teams = Target::teams_webhook(secret("https://h.example/x")).unwrap();
     let thread = slack.cut(&post()).unwrap();
-    assert_eq!(slack.request(&thread, 1, &[]).unwrap_err().reason(), Kind::NoPart);
-    assert_eq!(teams.request(&thread, 0, &[]).unwrap_err().reason(), Kind::Unsupported);
+    assert_eq!(
+        slack.request(&thread, 1, &[]).unwrap_err().reason(),
+        Kind::NoPart
+    );
+    assert_eq!(
+        teams.request(&thread, 0, &[]).unwrap_err().reason(),
+        Kind::Unsupported
+    );
     let request = teams.request(&teams.cut(&post()).unwrap(), 0, &[]).unwrap();
     assert_eq!(request.url.redacted(), "https://h.example[REDACTED]");
 }

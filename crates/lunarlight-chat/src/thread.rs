@@ -126,9 +126,7 @@ impl Target {
     /// limits allow.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
         let vendor = self.vendor;
-        let profile = vendor
-            .profile()
-            .limits(self.limits.markdown_limits());
+        let profile = vendor.profile().limits(self.limits.markdown_limits());
         let most = self.limits.most_title().unwrap_or_else(|| vendor.title());
         let plain = shortened(post.title(), most, vendor.measure())
             .ok_or_else(|| Error::of(Kind::TooNarrow, vendor))?;
@@ -188,10 +186,13 @@ impl Target {
         }
         let fields = match vendor {
             // The link is a section of its own, held to a section's bound.
-            Vendor::Slack => !first || head.link.as_ref().is_none_or(|(_, link)| {
-                let most = self.limits.most_rest().unwrap_or(MOST_SLACK_SECTION_CHARS);
-                link.size(Measure::Chars) <= most
-            }),
+            Vendor::Slack => {
+                !first
+                    || head.link.as_ref().is_none_or(|(_, link)| {
+                        let most = self.limits.most_rest().unwrap_or(MOST_SLACK_SECTION_CHARS);
+                        link.size(Measure::Chars) <= most
+                    })
+            }
             // The title and the description of an embed are counted
             // together.
             Vendor::Discord => {

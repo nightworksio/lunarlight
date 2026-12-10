@@ -131,7 +131,8 @@ impl Statuses {
     /// [`Kind::BadLanguage`] where `code` is not two or three lower-case
     /// ASCII letters, as ISO 639 writes a language.
     pub fn language(self, code: &str) -> Result<Self, Error> {
-        let written = (2..=3).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_lowercase());
+        let written =
+            (2..=3).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_lowercase());
         if !written {
             return Err(Error::of(Kind::BadLanguage, Vendor::Mastodon));
         }

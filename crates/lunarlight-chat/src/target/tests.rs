@@ -40,9 +40,18 @@ fn no_debug_of_a_target_shows_its_credential() {
         Target::slack_webhook(secret("https://hooks.slack.com/services/T0/B0/hidden")).unwrap(),
         Target::slack(secret("xoxb-hidden"), "C0123").unwrap(),
         Target::discord(secret("hidden.bot.token"), "1566184281406177531").unwrap(),
-        Target::matrix("https://matrix.example", secret("syt_hidden"), "!room:matrix.example")
-            .unwrap(),
-        Target::mastodon("https://mastodon.example", secret("hidden"), Statuses::new()).unwrap(),
+        Target::matrix(
+            "https://matrix.example",
+            secret("syt_hidden"),
+            "!room:matrix.example",
+        )
+        .unwrap(),
+        Target::mastodon(
+            "https://mastodon.example",
+            secret("hidden"),
+            Statuses::new(),
+        )
+        .unwrap(),
     ];
     for target in targets {
         let shown = format!("{target:?}");
@@ -84,9 +93,15 @@ fn a_base_is_a_url_others_are_below_with_no_slash_at_its_end() {
             place: "!a:b".to_owned(),
         }
     );
-    for base in ["http://matrix.example", "https://matrix.example?x=1", "matrix.example"] {
+    for base in [
+        "http://matrix.example",
+        "https://matrix.example?x=1",
+        "matrix.example",
+    ] {
         assert_eq!(
-            Target::matrix(base, secret("t"), "!a:b").unwrap_err().reason(),
+            Target::matrix(base, secret("t"), "!a:b")
+                .unwrap_err()
+                .reason(),
             Kind::BadUrl
         );
         assert_eq!(
@@ -100,7 +115,10 @@ fn a_base_is_a_url_others_are_below_with_no_slash_at_its_end() {
 
 #[test]
 fn an_api_is_moved_to_another_base_and_a_webhook_is_not() {
-    let slack = Target::slack(secret("t"), "C1").unwrap().at("http://127.0.0.1:9/api/").unwrap();
+    let slack = Target::slack(secret("t"), "C1")
+        .unwrap()
+        .at("http://127.0.0.1:9/api/")
+        .unwrap();
     assert!(matches!(&slack.way, Way::Api { base, .. } if base == "http://127.0.0.1:9/api"));
     let mastodon = Target::mastodon("https://a.example", secret("t"), Statuses::new())
         .unwrap()
@@ -108,11 +126,18 @@ fn an_api_is_moved_to_another_base_and_a_webhook_is_not() {
         .unwrap();
     assert!(matches!(&mastodon.way, Way::Server { base, .. } if base == "https://b.example"));
     assert_eq!(
-        Target::slack(secret("t"), "C1").unwrap().at("ftp://x").unwrap_err().reason(),
+        Target::slack(secret("t"), "C1")
+            .unwrap()
+            .at("ftp://x")
+            .unwrap_err()
+            .reason(),
         Kind::BadUrl
     );
     let webhook = Target::teams_webhook(secret("https://h.example/x")).unwrap();
-    assert_eq!(webhook.at("https://other.example").unwrap_err().reason(), Kind::Unsupported);
+    assert_eq!(
+        webhook.at("https://other.example").unwrap_err().reason(),
+        Kind::Unsupported
+    );
 }
 
 #[test]
@@ -135,7 +160,9 @@ fn a_discord_bot_names_itself_unless_the_caller_names_another() {
 #[test]
 fn a_target_answers_what_it_is() {
     let limits = Limits::new().parts(2);
-    let target = Target::teams_webhook(secret("https://h.example/x")).unwrap().limits(limits);
+    let target = Target::teams_webhook(secret("https://h.example/x"))
+        .unwrap()
+        .limits(limits);
     assert_eq!(target.vendor(), Vendor::Teams);
     assert_eq!(target.held_to(), limits);
     assert!(!Target::slack(secret("t"), "C").unwrap().is_webhook());
@@ -160,11 +187,18 @@ fn a_status_is_written_as_the_caller_says() {
     assert_eq!(statuses.url_length(), 30);
     assert_eq!(Statuses::new().warning(" \n").content_warning(), None);
     for code in ["e", "engl", "EN", "e1", ""] {
-        assert_eq!(Statuses::new().language(code).unwrap_err().reason(), Kind::BadLanguage);
+        assert_eq!(
+            Statuses::new().language(code).unwrap_err().reason(),
+            Kind::BadLanguage
+        );
     }
-    let names: Vec<&str> = [Visibility::Public, Visibility::Unlisted, Visibility::Private]
-        .iter()
-        .map(|visibility| visibility.name())
-        .collect();
+    let names: Vec<&str> = [
+        Visibility::Public,
+        Visibility::Unlisted,
+        Visibility::Private,
+    ]
+    .iter()
+    .map(|visibility| visibility.name())
+    .collect();
     assert_eq!(names, ["public", "unlisted", "private"]);
 }

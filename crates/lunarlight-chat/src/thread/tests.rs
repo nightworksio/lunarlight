@@ -13,22 +13,43 @@ fn post(title: &str, markdown: &str) -> Post {
 
 #[test]
 fn a_title_is_shortened_between_graphemes_with_an_ellipsis() {
-    assert_eq!(shortened("short", 5, Measure::Chars).as_deref(), Some("short"));
-    assert_eq!(shortened("a long title", 7, Measure::Chars).as_deref(), Some("a long\u{2026}"));
-    assert_eq!(shortened("\u{e9}\u{e9}\u{e9}\u{e9}", 5, Measure::Bytes).as_deref(), Some("\u{e9}\u{2026}"));
+    assert_eq!(
+        shortened("short", 5, Measure::Chars).as_deref(),
+        Some("short")
+    );
+    assert_eq!(
+        shortened("a long title", 7, Measure::Chars).as_deref(),
+        Some("a long\u{2026}")
+    );
+    assert_eq!(
+        shortened("\u{e9}\u{e9}\u{e9}\u{e9}", 5, Measure::Bytes).as_deref(),
+        Some("\u{e9}\u{2026}")
+    );
     assert_eq!(
         shortened("e\u{301}e\u{301}e\u{301}", 2, Measure::Graphemes).as_deref(),
         Some("e\u{301}\u{2026}")
     );
-    assert_eq!(shortened("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} family", 4, Measure::Chars), None);
+    assert_eq!(
+        shortened(
+            "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} family",
+            4,
+            Measure::Chars
+        ),
+        None
+    );
     assert_eq!(shortened("long", 0, Measure::Chars), None);
     assert_eq!(shortened("long", 2, Measure::Bytes), None);
-    assert_eq!(shortened("a  b", 3, Measure::Chars).as_deref(), Some("a\u{2026}"));
+    assert_eq!(
+        shortened("a  b", 3, Measure::Chars).as_deref(),
+        Some("a\u{2026}")
+    );
 }
 
 #[test]
 fn a_short_post_is_one_message_with_its_title() {
-    let thread = slack().cut(&post("Release 2.0", "Read **all** about it.")).unwrap();
+    let thread = slack()
+        .cut(&post("Release 2.0", "Read **all** about it."))
+        .unwrap();
     assert_eq!(thread.vendor(), Vendor::Slack);
     assert_eq!(thread.len(), 1);
     assert!(!thread.is_empty());
@@ -63,7 +84,10 @@ fn a_title_too_long_is_shortened_to_the_vendor_s_bound() {
     assert_eq!(thread.title().chars().count(), 150);
     assert!(thread.title().ends_with('\u{2026}'));
     let narrow = slack().limits(Limits::new().title(0));
-    assert_eq!(narrow.cut(&post(&title, "")).unwrap_err().reason(), Kind::TooNarrow);
+    assert_eq!(
+        narrow.cut(&post(&title, "")).unwrap_err().reason(),
+        Kind::TooNarrow
+    );
 }
 
 #[test]
@@ -83,17 +107,24 @@ fn a_piece_that_is_never_cut_and_does_not_fit_is_too_narrow() {
     let error = target.cut(&post("t", "e\u{301}")).unwrap_err();
     assert_eq!(error.reason(), Kind::TooNarrow);
     let linked = post("t", "").link("https://example.org/a").unwrap();
-    let error = slack().limits(Limits::new().rest(5)).cut(&linked).unwrap_err();
+    let error = slack()
+        .limits(Limits::new().rest(5))
+        .cut(&linked)
+        .unwrap_err();
     assert_eq!(error.reason(), Kind::TooNarrow);
     let teams = Target::teams_webhook(Secret::new("https://h.example/x".to_owned()))
         .unwrap()
         .limits(Limits::new().message(100));
-    assert_eq!(teams.cut(&post("t", "")).unwrap_err().reason(), Kind::TooNarrow);
+    assert_eq!(
+        teams.cut(&post("t", "")).unwrap_err().reason(),
+        Kind::TooNarrow
+    );
 }
 
 #[test]
 fn markdown_that_is_not_read_is_refused_by_its_own_kind() {
-    let target = slack().limits(Limits::new().markdown(lunarlight_markdown::Limits::default().bytes(3)));
+    let target =
+        slack().limits(Limits::new().markdown(lunarlight_markdown::Limits::default().bytes(3)));
     let error = target.cut(&post("t", "four")).unwrap_err();
     assert_eq!(error.reason(), Kind::Markdown);
     assert!(error.markdown().is_some());
@@ -101,9 +132,11 @@ fn markdown_that_is_not_read_is_refused_by_its_own_kind() {
 
 #[test]
 fn a_discord_embed_counts_its_title_and_its_description_together() {
-    let discord = Target::discord_webhook(Secret::new("https://discord.com/api/webhooks/1/x".to_owned()))
-        .unwrap()
-        .limits(Limits::new().first(10_000).title(1_000));
+    let discord = Target::discord_webhook(Secret::new(
+        "https://discord.com/api/webhooks/1/x".to_owned(),
+    ))
+    .unwrap()
+    .limits(Limits::new().first(10_000).title(1_000));
     let title = "t".repeat(1_000);
     let markdown = "word ".repeat(2_000);
     let thread = discord.cut(&post(&title, markdown.trim_end())).unwrap();
@@ -121,7 +154,13 @@ fn a_mastodon_status_counts_its_warning_and_every_address() {
     let markdown = "see https://a.example now and again and again and again";
     let thread = mastodon.cut(&post("T", markdown)).unwrap();
     assert!(thread.len() > 1);
-    let error = mastodon.cut(&post("T", "").link(&format!("https://example.org/{}", "a".repeat(80))).unwrap()).unwrap_err();
+    let error = mastodon
+        .cut(
+            &post("T", "")
+                .link(&format!("https://example.org/{}", "a".repeat(80)))
+                .unwrap(),
+        )
+        .unwrap_err();
     assert_eq!(error.reason(), Kind::TooNarrow);
 }
 
@@ -136,7 +175,9 @@ fn each_message_is_keyed_by_the_post_s_key_and_its_place() {
     assert_eq!(first.len(), 32);
     assert!(first.bytes().all(|byte| byte.is_ascii_hexdigit()));
     assert_ne!(first, second);
-    let again = target.cut(&post("other words", &markdown).key(&key)).unwrap();
+    let again = target
+        .cut(&post("other words", &markdown).key(&key))
+        .unwrap();
     assert_eq!(again.part_key(0), Some(first));
     let unkeyed = target.cut(&post("t", &markdown)).unwrap();
     assert_eq!(unkeyed.part_key(0), None);

@@ -14,7 +14,10 @@ fn a_title_is_folded_onto_one_line() {
 #[test]
 fn a_title_of_nothing_but_white_space_is_refused() {
     for title in ["", " ", "\n\t "] {
-        assert_eq!(Post::new(title, "text").unwrap_err().reason(), Kind::NoTitle);
+        assert_eq!(
+            Post::new(title, "text").unwrap_err().reason(),
+            Kind::NoTitle
+        );
     }
 }
 

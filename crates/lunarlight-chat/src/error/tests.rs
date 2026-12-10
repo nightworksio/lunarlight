@@ -51,8 +51,7 @@ fn each_kind_has_a_name_of_its_own_and_says_what_it_is() {
             "refused",
         ]
     );
-    let said: std::collections::BTreeSet<String> =
-        KINDS.iter().map(ToString::to_string).collect();
+    let said: std::collections::BTreeSet<String> = KINDS.iter().map(ToString::to_string).collect();
     assert_eq!(said.len(), KINDS.len());
 }
 
@@ -78,7 +77,10 @@ fn an_error_names_its_vendor_its_answer_and_its_sizes_and_never_what_was_said() 
         "Discord: the vendor refused for its rate limit (429 0), and asked to wait 1.5 s"
     );
     let bare = Error::of(Kind::Refused, Vendor::Teams).answered(400, None, None, None);
-    assert_eq!(bare.to_string(), "Microsoft Teams: the vendor refused the request (400)");
+    assert_eq!(
+        bare.to_string(),
+        "Microsoft Teams: the vendor refused the request (400)"
+    );
     assert!(!bare.transient());
     assert!(Error::of(Kind::Down, Vendor::Slack).transient());
 }
