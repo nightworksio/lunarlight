@@ -70,6 +70,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_and_the_ch
         own,
         [
             "lunarlight-egress-reqwest",
+            "lunarlight-egress-tokio",
             "lunarlight-egress-fetch",
             "lunarlight-egress-spin",
             "lunarlight-store-d1",

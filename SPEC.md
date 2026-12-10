@@ -190,7 +190,7 @@ L2 engines   redact · webhook · statement · messageformat · facts · markdow
              aws · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm · token · webpush
              ical · webauthn · registry
-L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
+L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin)
              native · pace
              store (+ store-js, store-<backend>, store-fastly-kv)
              files (+ files-std)
@@ -205,13 +205,13 @@ tools        check
 A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with eight exceptions:
 
-1. An adapter (`crypto-rustcrypto`, `egress-reqwest`,
+1. An adapter (`crypto-rustcrypto`, `egress-reqwest`, `egress-tokio`,
    `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
    workspace of its own, `files-std`) uses the component it adapts, `crypto`,
    `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share, and
-   `egress-reqwest` and `store-postgres` use `native`, what the native
-   adapters share. `crypto`
+   `egress-reqwest`, `egress-tokio` and `store-postgres` use `native`,
+   what the native adapters share. `crypto`
    uses `crypto-rustcrypto` as a dev-dependency, to answer its vectors.
    No core crate names an adapter but as a dev-dependency, unless its row
    in the table lists it: it takes the port, and whoever calls it hands
@@ -248,8 +248,8 @@ re-exports each under its short name behind a feature of that name, and
 names nothing else. A feature per layer, `base`, `values`, `engines`,
 `edges` and `proof`, turns on the layer's core crates; an adapter is a
 feature of its own. Every feature is on by default, and the adapters that
-need a runtime or a C library, `egress-reqwest`, `store-postgres` and
-`store-sqlite`, are named off wasm32 alone, so the default builds on every
+need a runtime or a C library, `egress-reqwest`, `egress-tokio`,
+`store-postgres` and `store-sqlite`, are named off wasm32 alone, so the default builds on every
 target. `problem` turns on the conversion of every component that is on,
 and `js` the `js` feature of each that has one. The architecture test fails
 a component it leaves out of any of these lists, and one that a binding
@@ -564,8 +564,7 @@ lunarlight/
   input is cut, every `statement` reader, `webhook::verify` over every
   vendor of the catalogue in one target, `egress::outward::literal`,
   `ip_read` (any text read as an address and as a range, each written back
-  and read as itself, every range around an address holding it, and an
-  address that carries an IPv4 one public just where that one is),
+  and read as itself, and every range around an address holding it),
   `lines_decode` (any bytes read as text with each of `lines`' choices,
   the text the bytes in the encoding it names and each refusal at a byte
   within them), `csv_read` (any bytes read with each of `csv`'s choices,

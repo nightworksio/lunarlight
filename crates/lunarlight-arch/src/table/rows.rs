@@ -233,6 +233,12 @@ pub(super) const ROWS: &[Component] = &[
             "lunarlight-egress",
         )
     },
+    // Connections held to the policy, over tokio. Its TLS and its resolver
+    // are `native`'s, as `egress-reqwest`'s are.
+    Component {
+        siblings: &["lunarlight-native"],
+        ..adapter("lunarlight-egress-tokio", Layer::Edges, "lunarlight-egress")
+    },
     adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
     // What the native adapters share, so it is written once: the TLS a

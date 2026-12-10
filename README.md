@@ -32,7 +32,7 @@ in Spin.
 | base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` · `cbor` · `units` |
 | values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `crypto` (+ an adapter) |
 | engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `registry` |
-| edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` · `chat` |
+| edges | `egress` (+ reqwest, tokio connections, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` · `chat` |
 | proof | `testkit` · `cassette` · `doctor` |
 
 A component depends only on components in a lower layer, and a test fails

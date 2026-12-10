@@ -29,8 +29,8 @@
 //! # Adapters
 //!
 //! An adapter is a feature like a component. `egress-reqwest`,
-//! `store-postgres` and `store-sqlite` reach a runtime or a C library that
-//! no wasm32 target has, so they are compiled off wasm32 alone and the
+//! `egress-tokio`, `store-postgres` and `store-sqlite` reach a runtime or a
+//! C library that no wasm32 target has, so they are compiled off wasm32 alone and the
 //! default builds on every target. The adapters of Workers and of Spin are
 //! empty off their host. `lunarlight-store-fastly-kv` is a workspace of its
 //! own and is taken alone, and `lunarlight-testkit` is only ever a
@@ -226,6 +226,9 @@ pub use lunarlight_crypto_rustcrypto as crypto_rustcrypto;
 
 #[cfg(all(feature = "egress-reqwest", not(target_family = "wasm")))]
 pub use lunarlight_egress_reqwest as egress_reqwest;
+
+#[cfg(all(feature = "egress-tokio", not(target_family = "wasm")))]
+pub use lunarlight_egress_tokio as egress_tokio;
 
 #[cfg(feature = "egress-fetch")]
 pub use lunarlight_egress_fetch as egress_fetch;

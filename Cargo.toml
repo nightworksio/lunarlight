@@ -50,6 +50,7 @@ lunarlight-egress = { path = "crates/lunarlight-egress" }
 lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch" }
 lunarlight-egress-reqwest = { path = "crates/lunarlight-egress-reqwest" }
 lunarlight-egress-spin = { path = "crates/lunarlight-egress-spin" }
+lunarlight-egress-tokio = { path = "crates/lunarlight-egress-tokio" }
 lunarlight-facts = { path = "crates/lunarlight-facts" }
 lunarlight-feed = { path = "crates/lunarlight-feed" }
 lunarlight-files = { path = "crates/lunarlight-files" }
@@ -184,6 +185,12 @@ bytes = { version = "1", default-features = false }
 tokio-postgres = { version = "0.7.19", default-features = false, features = ["runtime"] }
 # TLS over a socket of tokio's, for Postgres and for the servers of tests.
 tokio-rustls = { version = "0.26", default-features = false }
+# A WebSocket over a connection `lunarlight-egress-tokio` made and secured
+# itself, so without its own TLS or its own connecting: the handshake and
+# the frames alone. Its messages are a `Stream` and a `Sink` of the futures
+# family, whose extensions read and write them.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 # A certificate made for one test. A dev-dependency only.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
 # Reading XML as a stream of events, beneath `lunarlight-xml` (SPEC 6).

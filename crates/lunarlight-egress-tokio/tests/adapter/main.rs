@@ -1,0 +1,7 @@
+//! The adapter against servers on loopback: the suites every connection
+//! adapter keeps, and what this one keeps of a policy beside them.
+
+#[cfg(test)]
+mod peer;
+#[cfg(test)]
+mod policy;

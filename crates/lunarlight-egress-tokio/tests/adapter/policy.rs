@@ -1,0 +1,204 @@
+//! What the adapter keeps of a policy, beside the ports' promises.
+
+use std::net::{IpAddr, Ipv4Addr};
+use std::time::Duration;
+
+use lunarlight_egress::{Outward, Policy, Proxy};
+use lunarlight_egress_tokio::{BuildError, Native, client};
+use lunarlight_http::UnansweredKind;
+use lunarlight_secret::SecretText;
+use lunarlight_socket::{Dial, Dialer as _, Stream as _};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpListener;
+
+use crate::peer::{HOST, listening, served};
+
+fn internal() -> Policy {
+    Policy::STANDARD.internal_allowed()
+}
+
+#[test]
+fn a_policy_that_cannot_be_kept_builds_no_client() {
+    assert_eq!(
+        client(Policy::STANDARD.names_unchecked()).err(),
+        Some(BuildError::Unchecked)
+    );
+    let proxied = Policy {
+        proxy: Proxy::At(SecretText::plain("http://proxy.example:3128")),
+        ..Policy::STANDARD
+    };
+    assert_eq!(client(proxied.clone()).err(), Some(BuildError::Proxied));
+    assert!(client(proxied.internal_allowed()).is_ok());
+    let unreadable = Policy {
+        proxy: Proxy::At(SecretText::plain("https://proxy.example")),
+        ..internal()
+    };
+    assert_eq!(
+        client(unreadable).err().map(|error| error.kind()),
+        Some("proxy")
+    );
+    let roots = Policy {
+        roots: Some(lunarlight_egress::Roots {
+            origin: "ca.pem".to_owned(),
+            pem: String::new(),
+        }),
+        ..Policy::STANDARD
+    };
+    assert_eq!(client(roots).err().map(|error| error.kind()), Some("roots"));
+}
+
+#[tokio::test]
+async fn a_dial_is_made_to_the_checked_addresses_alone() {
+    let native = Native::new(&Policy::STANDARD).unwrap();
+    let (_listener, held) = listening(false);
+    for (addresses, why) in [
+        (None, "the addresses its host stands for were not checked"),
+        (
+            Some(Vec::new()),
+            "its host stands for no address it may connect to",
+        ),
+    ] {
+        let mut dial = held.clone();
+        dial.addresses = addresses;
+        let refused = native.dial(dial).await.err().unwrap();
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+        assert!(refused.to_string().contains(why), "{refused}");
+    }
+    let mut written = Dial::plain("127.0.0.2", held.port()).unwrap();
+    written.addresses = held.addresses.clone();
+    let refused = native.dial(written).await.err().unwrap();
+    assert_eq!(
+        refused.unanswered(),
+        UnansweredKind::Refused,
+        "an address is connected to as written"
+    );
+}
+
+#[tokio::test]
+async fn a_policy_that_allows_internal_addresses_connects_by_name() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        socket.write_all(b"220 here\r\n").await.unwrap();
+    });
+    let outward = client(internal()).unwrap();
+    let mut stream = outward
+        .dial(Dial::plain("localhost", port).unwrap())
+        .await
+        .unwrap();
+    let mut read = [0; 10];
+    let mut stream_read = 0;
+    while stream_read < read.len() {
+        stream_read += stream.read(&mut read[stream_read..]).await.unwrap();
+    }
+    assert_eq!(&read, b"220 here\r\n");
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn nothing_listening_is_unconnected_and_silence_runs_out_of_time() {
+    let native = Native::new(&Policy {
+        connect: Duration::from_millis(200),
+        ..served().policy
+    })
+    .unwrap();
+    let (listener, dial) = listening(true);
+    drop(listener);
+    let none = native.dial(dial).await.err().unwrap();
+    assert_eq!(none.unanswered(), UnansweredKind::Unconnected);
+    // Accepted by the system, and never spoken to: TLS waits for an answer.
+    let (listener, dial) = listening(true);
+    let silent = native.dial(dial).await.err().unwrap();
+    assert_eq!(silent.unanswered(), UnansweredKind::TimedOut);
+    drop(listener);
+}
+
+#[tokio::test]
+async fn a_certificate_that_is_not_pinned_is_refused() {
+    let elsewhere = served();
+    let native = Native::new(&served().policy).unwrap();
+    let (listener, dial) = listening(true);
+    tokio::spawn(async move {
+        let listener = TcpListener::from_std(listener).unwrap();
+        let (socket, _) = listener.accept().await.unwrap();
+        let _ = elsewhere.acceptor.accept(socket).await;
+    });
+    let refused = native.dial(dial).await.err().unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+}
+
+/// A proxy on loopback that answers one `CONNECT` with `status`, and is the
+/// host it tunnels to: it greets, as a mail server does. What it was asked
+/// is answered once it is done.
+async fn proxy(status: &'static str) -> (u16, tokio::task::JoinHandle<String>) {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let task = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut asked = Vec::new();
+        while !asked.ends_with(b"\r\n\r\n") {
+            asked.push(socket.read_u8().await.unwrap());
+        }
+        let answer = format!("HTTP/1.1 {status}\r\n\r\n220 tunnelled\r\n");
+        socket.write_all(answer.as_bytes()).await.unwrap();
+        String::from_utf8(asked).unwrap()
+    });
+    (port, task)
+}
+
+fn through(port: u16) -> Policy {
+    let url = format!("http://mail%2Bbox:s%40cret@127.0.0.1:{port}");
+    Policy {
+        proxy: Proxy::At(SecretText::plain(url)),
+        ..internal()
+    }
+}
+
+#[tokio::test]
+async fn a_policy_s_proxy_tunnels_to_the_checked_address() {
+    let (port, asked) = proxy("200 Connection established").await;
+    let native = Native::new(&through(port)).unwrap();
+    let mut dial = Dial::plain(HOST, 587).unwrap();
+    dial.addresses = Some(vec![IpAddr::V4(Ipv4Addr::new(192, 0, 2, 7))]);
+    let mut stream = native.dial(dial).await.unwrap();
+    let mut greeting = [0; 15];
+    let mut read = 0;
+    while read < greeting.len() {
+        read += stream.read(&mut greeting[read..]).await.unwrap();
+    }
+    assert_eq!(
+        &greeting, b"220 tunnelled\r\n",
+        "nothing of the proxy's answer is read"
+    );
+    assert_eq!(
+        asked.await.unwrap(),
+        "CONNECT 192.0.2.7:587 HTTP/1.1\r\nHost: 192.0.2.7:587\r\n\
+         Proxy-Authorization: Basic bWFpbCtib3g6c0BjcmV0\r\n\r\n"
+    );
+}
+
+#[tokio::test]
+async fn a_tunnel_the_proxy_refuses_is_unconnected_with_its_status() {
+    let (port, _asked) = proxy("403 Forbidden").await;
+    let native = Native::new(&through(port)).unwrap();
+    let refused = native
+        .dial(Dial::plain(HOST, 587).unwrap())
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Unconnected);
+    assert!(refused.to_string().contains("403"), "{refused}");
+}
+
+#[test]
+fn what_it_connects_as_is_shown_and_never_the_proxy_s_user() {
+    let native = Native::new(&through(3128)).unwrap();
+    let shown = format!("{native:?}");
+    assert!(shown.contains("checks: false"), "{shown}");
+    assert!(
+        !shown.contains("cret") && !shown.contains("mail"),
+        "{shown}"
+    );
+    assert_eq!(Policy::STANDARD.outward, Outward::Only);
+}

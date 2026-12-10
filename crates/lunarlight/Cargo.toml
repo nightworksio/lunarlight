@@ -22,6 +22,7 @@ default = [
   "proof",
   "crypto-rustcrypto",
   "egress-reqwest",
+  "egress-tokio",
   "egress-fetch",
   "egress-spin",
   "store-js",
@@ -147,6 +148,7 @@ egress = ["dep:lunarlight-egress"]
 egress-fetch = ["dep:lunarlight-egress-fetch"]
 egress-reqwest = ["dep:lunarlight-egress-reqwest"]
 egress-spin = ["dep:lunarlight-egress-spin"]
+egress-tokio = ["dep:lunarlight-egress-tokio"]
 facts = ["dep:lunarlight-facts"]
 feed = ["dep:lunarlight-feed"]
 forge = ["dep:lunarlight-forge"]
@@ -207,6 +209,7 @@ problem = [
   "lunarlight-doctor?/problem",
   "lunarlight-egress?/problem",
   "lunarlight-egress-reqwest?/problem",
+  "lunarlight-egress-tokio?/problem",
   "lunarlight-facts?/problem",
   "lunarlight-feed?/problem",
   "lunarlight-forge?/problem",
@@ -350,6 +353,7 @@ lunarlight-yaml = { workspace = true, optional = true }
 # wasm32 alone, so the default builds on every target.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 lunarlight-egress-reqwest = { workspace = true, optional = true }
+lunarlight-egress-tokio = { workspace = true, optional = true }
 lunarlight-store-postgres = { workspace = true, optional = true }
 lunarlight-store-sqlite = { workspace = true, optional = true }
 
