@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-rule-and-text-after-an-item-s-text-stay-in-the-item",
+  "input": {
+    "text": "<ul><li>a<hr>b<br>c</ul>"
+  },
+  "expect": {
+    "ok": "- a\n\n  ---\n\n  b  \n  c"
+  }
+}

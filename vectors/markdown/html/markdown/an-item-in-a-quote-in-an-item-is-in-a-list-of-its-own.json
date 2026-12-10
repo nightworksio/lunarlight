@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/an-item-in-a-quote-in-an-item-is-in-a-list-of-its-own",
+  "input": {
+    "text": "<ol><li>a<blockquote><li>b</blockquote></ol>"
+  },
+  "expect": {
+    "ok": "1. a\n\n   > - b"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-quote-after-an-item-s-text-stays-in-the-item",
+  "input": {
+    "text": "<ul><li>a<blockquote><p>q</p><p>r</p></blockquote></li><li>c</ul>"
+  },
+  "expect": {
+    "ok": "- a\n\n  > q\n  >\n  > r\n\n- c"
+  }
+}

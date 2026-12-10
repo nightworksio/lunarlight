@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/preformatted-text-after-an-item-s-text-stays-in-the-item",
+  "input": {
+    "text": "<ul><li>a<pre>x\ny</pre></li><li>c</ul>"
+  },
+  "expect": {
+    "ok": "- a\n\n  ```\n  x\n  y\n  ```\n\n- c"
+  }
+}

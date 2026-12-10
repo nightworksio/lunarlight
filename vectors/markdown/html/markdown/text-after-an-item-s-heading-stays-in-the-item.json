@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/text-after-an-item-s-heading-stays-in-the-item",
+  "input": {
+    "text": "<ul><li><h1>t</h1>more</ul>"
+  },
+  "expect": {
+    "ok": "- # t\n\n  more"
+  }
+}

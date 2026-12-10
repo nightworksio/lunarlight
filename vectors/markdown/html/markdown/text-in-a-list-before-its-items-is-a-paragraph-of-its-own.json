@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/text-in-a-list-before-its-items-is-a-paragraph-of-its-own",
+  "input": {
+    "text": "a<ul>b<li>c</ul>"
+  },
+  "expect": {
+    "ok": "a\n\nb\n- c"
+  }
+}

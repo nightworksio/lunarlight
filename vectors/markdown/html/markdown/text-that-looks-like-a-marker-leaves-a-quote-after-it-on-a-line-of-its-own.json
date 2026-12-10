@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/text-that-looks-like-a-marker-leaves-a-quote-after-it-on-a-line-of-its-own",
+  "input": {
+    "text": "<ul><li>1234567890. <blockquote>q</blockquote></ul>"
+  },
+  "expect": {
+    "ok": "- 1234567890.\n\n  > q"
+  }
+}

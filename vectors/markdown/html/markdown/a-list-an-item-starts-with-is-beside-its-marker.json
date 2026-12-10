@@ -5,6 +5,6 @@
     "text": "a<ul><li><ul><li>x<li>y</ul>z</ul><ol><li><ol><li>one</ol></ol>"
   },
   "expect": {
-    "ok": "a\n- - x\n  - y\n\nz\n\n1. 1. one"
+    "ok": "a\n- - x\n  - y\n\n  z\n\n1. 1. one"
   }
 }

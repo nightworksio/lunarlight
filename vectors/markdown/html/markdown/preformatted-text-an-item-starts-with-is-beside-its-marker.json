@@ -5,6 +5,6 @@
     "text": "a<ul><li><pre>x\n\ny</pre>b</ul>"
   },
   "expect": {
-    "ok": "a\n- ```\n  x\n\n  y\n  ```\n\nb"
+    "ok": "a\n- ```\n  x\n\n  y\n  ```\n\n  b"
   }
 }

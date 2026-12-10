@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/paragraphs-after-an-item-s-first-stay-in-the-item",
+  "input": {
+    "text": "<ul><li><p>a</p><p>b</p></li><li>c</ul>"
+  },
+  "expect": {
+    "ok": "- a\n\n  b\n\n- c"
+  }
+}
