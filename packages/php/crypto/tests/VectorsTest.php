@@ -33,8 +33,8 @@ use RuntimeException;
 use stdClass;
 
 /**
- * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `vapid/key/`,
- * `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`, answered as the Rust crate's
+ * Each vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `claims/`,
+ * `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`, answered as the Rust crate's
  * `tests/vectors.rs` describes them. Signing, sealing and every check of a signature are the
  * ports': the Ed25519 cases of `verify/`, the agreement, the push messages, the coding and VAPID's
  * tokens are answered by `nightworksio/lunarlight-crypto-rustcrypto`'s own runner, as the Rust
@@ -70,6 +70,7 @@ final class VectorsTest extends VectorsTestCase
             || str_starts_with($case, 'ecdsa/')
             || str_starts_with($case, 'jwk-set/')
             || str_starts_with($case, 'jws/')
+            || str_starts_with($case, 'claims/')
             || str_starts_with($case, 'vapid/key/')
             || str_starts_with($case, 'vapid/subject/')
             || str_starts_with($case, 'parts/')
@@ -91,8 +92,8 @@ final class VectorsTest extends VectorsTestCase
         $cases = array_keys(self::vectors());
         foreach ([
             'algorithm/jws/', 'algorithm/http/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
-            'ecdsa/to-der/', 'jwk-set/', 'jws/', 'vapid/key/', 'vapid/subject/', 'parts/', 'digest/', 'bucket/',
-            'rollout/',
+            'ecdsa/to-der/', 'jwk-set/', 'jws/', 'claims/', 'vapid/key/', 'vapid/subject/', 'parts/', 'digest/',
+            'bucket/', 'rollout/',
         ] as $part) {
             self::assertNotEmpty(
                 array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)),
@@ -121,6 +122,7 @@ final class VectorsTest extends VectorsTestCase
                 ),
                 str_starts_with($this->case, 'jwk-set/') => self::set($input),
                 str_starts_with($this->case, 'jws/') => self::token($input),
+                str_starts_with($this->case, 'claims/') => Compact::read($input->text('token'))->unverifiedClaims(),
                 str_starts_with($this->case, 'vapid/key/') => self::vapid($input),
                 str_starts_with($this->case, 'vapid/subject/') => Subject::of($input->text('subject'))->text,
                 str_starts_with($this->case, 'parts/') => self::parts($input),
