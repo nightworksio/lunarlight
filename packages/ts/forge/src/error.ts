@@ -1,7 +1,7 @@
 // Why a request could not be written or a forge's answer was refused, by the same kinds as in Rust.
 
 import { type Unanswered, unansweredSays } from '@nightworksio/lunarlight-http';
-import { type Code, type Explain, Problem, withheldText } from '@nightworksio/lunarlight-problem';
+import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
 /** What went wrong, by the name it has in every language. */
 export type Kind =
@@ -173,10 +173,13 @@ export class ForgeError extends Error implements Explain {
     /** The client's account of why nothing answered, where nothing did. */
     readonly unanswered: Unanswered | undefined;
 
-    /** @internal */
+    /**
+     * @internal `context.said` is withheld already: an excerpt the withholder cut, as the Rust
+     * crate's error takes a `Quoted`, which only withholding makes.
+     */
     constructor(kind: Kind, context: Context = {}) {
-        const said = context.said === undefined ? undefined : withheldText(context.said);
-        super(sentence(kind, { ...context, said }));
+        const { said } = context;
+        super(sentence(kind, context));
         this.kind = kind;
         this.status = context.status;
         this.origin = context.origin;
