@@ -2,10 +2,10 @@
 // `crates/lunarlight-ip/data/special.txt`, whose README says what its lines hold, and a test holds
 // this copy to it. Take newer registries there, and copy the file in here whole.
 
-/** The registries, a block to a line: its range, five flags and its name, each registry's date first. */
+/** The registries, a block to a line: its range, five flags and its name, each registry's name and date first. */
 export const SPECIAL: string =
-    'ipv4 2026-12-08\n' +
-    'ipv6 2025-10-09\n' +
+    'iana-ipv4-special-registry 2026-12-08\n' +
+    'iana-ipv6-special-registry 2025-10-09\n' +
     '0.0.0.0/8 tffft "This network"\n' +
     '0.0.0.0/32 tffft "This host on this network"\n' +
     '10.0.0.0/8 tttff Private-Use\n' +
