@@ -59,6 +59,14 @@ final class WorkflowTest extends TestCase
         self::assertInstanceOf(UsesError::class, $workflow->jobs[1]->steps[2]->uses?->uses);
     }
 
+    public function testAWorkflowOfManyStepsIsReadInTimeLinearInItsLength(): void
+    {
+        $steps = str_repeat("      - uses: actions/checkout@v4\r\n", 5_000);
+        $workflow = Workflow::read("on: push\r\njobs:\r\n  a:\r\n    runs-on: x\r\n    steps:\r\n{$steps}");
+        $uses = $workflow->uses();
+        self::assertSame([5_000, 6, 5_005], [\count($uses), $uses[0]->line, $uses[4_999]->line]);
+    }
+
     public function testPermissionsGiveEachScopeItsAccess(): void
     {
         self::assertSame(Access::Write, new Permissions('write-all')->access('contents'));
