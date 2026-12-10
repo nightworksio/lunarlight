@@ -47,7 +47,8 @@ A name nobody knows is refused best with the name that was meant:
 edits, and `Set::nearest` among a set's. A budget and a distance are
 counted in characters, Unicode scalar values, never in bytes; only
 ASCII's letters are compared without their case; and of two names
-equally near, the first listed is the one.
+equally near, one the misspelt name is the start of wins, and then the
+first listed.
 
 ```rust
 use lunarlight_named::{Budget, nearest};

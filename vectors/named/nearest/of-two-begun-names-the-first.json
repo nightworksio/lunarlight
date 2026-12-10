@@ -1,0 +1,17 @@
+{
+  "component": "named",
+  "case": "nearest/of-two-begun-names-the-first",
+  "input": {
+    "name": "gi",
+    "known": [
+      "GB",
+      "GiB",
+      "Gib"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "GiB"
+    }
+  }
+}

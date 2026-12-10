@@ -1,0 +1,17 @@
+{
+  "component": "named",
+  "case": "nearest/a-begun-name-later-wins-over-an-equal-before-it",
+  "input": {
+    "name": "abcdef",
+    "known": [
+      "abcdxf",
+      "abcdefgh",
+      "abcdefg"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "abcdefg"
+    }
+  }
+}

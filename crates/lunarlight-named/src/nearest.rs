@@ -96,9 +96,12 @@ pub fn edits(one: &str, other: &str) -> usize {
 /// commonest slip there is. Only ASCII's letters are folded, as every
 /// language folds them alike; Unicode's full folding differs with the
 /// version of Unicode each language has, and would give each another
-/// answer. Where two names are equally near, the first in `known` is the
-/// one: the caller orders `known` to say which it would rather suggest.
-/// The name is answered as `known` writes it.
+/// answer. Where two names are equally near, one that `name` is the start
+/// of wins, compared without ASCII's case: whoever typed `Ki` meant `KiB`
+/// and not `kB`, since the letters typed are the ones meant and the slip
+/// is in what was left out. Of names still equal, the first in `known` is
+/// the one: the caller orders `known` to say which it would rather
+/// suggest. The name is answered as `known` writes it.
 ///
 /// No name is compared further than the budget: one whose length alone
 /// differs by more is passed over uncounted, and a count stops once every
@@ -113,23 +116,35 @@ pub fn nearest<'k>(
     let length = name.chars().count();
     let mut most = budget.allowed(length);
     let mut asked: Option<Vec<char>> = None;
-    let mut found: Option<&'k str> = None;
+    // The name found, how many edits it is from `name`, and whether `name`
+    // is the start of it.
+    let mut found: Option<(&'k str, usize, bool)> = None;
     for candidate in known {
         if length.abs_diff(candidate.chars().count()) > most {
             continue;
         }
         let asked = asked.get_or_insert_with(|| folded(name));
-        if let Some(edits) = within(asked, &folded(candidate), most) {
-            found = Some(candidate);
-            // Only a nearer name is taken after this one, so the first of
-            // equals stays; none is nearer than none at all.
-            match edits.checked_sub(1) {
-                Some(fewer) => most = fewer,
-                None => break,
-            }
+        let letters = folded(candidate);
+        let Some(edits) = within(asked, &letters, most) else {
+            continue;
+        };
+        let begun = letters.starts_with(asked);
+        // Of names equally near, one `name` begins wins over one it does
+        // not, as `KiB` over `kB` for `Ki`.
+        if found.is_some_and(|(_, before, began)| edits == before && (began || !begun)) {
+            continue;
+        }
+        found = Some((candidate, edits, begun));
+        // After a name `name` begins, only a nearer one is taken, so the
+        // first of equals stays; after any other, an equally near one that
+        // `name` begins is taken too. None is nearer than none at all.
+        match (begun, edits.checked_sub(1)) {
+            (false, _) => most = edits,
+            (true, Some(fewer)) => most = fewer,
+            (true, None) => break,
         }
     }
-    found
+    found.map(|(name, _, _)| name)
 }
 
 /// The characters of `name`, each ASCII capital as its small letter.

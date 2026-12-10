@@ -133,6 +133,23 @@ fn the_first_of_equally_near_names_is_the_one_whatever_comes_after() {
 }
 
 #[test]
+fn of_equally_near_names_one_the_name_begins_wins_and_then_the_first() {
+    assert_eq!(near("Ki", &["kB", "KiB"]), Some("KiB"));
+    assert_eq!(near("gi", &["GB", "GiB", "Gib"]), Some("GiB"));
+    // Neither begins with it, so the first stays.
+    assert_eq!(near("max", &["may", "mix"]), Some("may"));
+    // A nearer name wins whether or not it begins with the name.
+    assert_eq!(near("abcdef", &["abcdefg", "abcdxf"]), Some("abcdefg"));
+    assert_eq!(near("abcdef", &["abcdefgh", "abcdxf"]), Some("abcdxf"));
+    assert_eq!(
+        near("abcdef", &["abcdxf", "abcdefgh", "abcdefg"]),
+        Some("abcdefg")
+    );
+    // One that is begun stays against a later equal that is not.
+    assert_eq!(near("abcdef", &["abcdefg", "abcdeg"]), Some("abcdefg"));
+}
+
+#[test]
 fn a_name_known_as_it_is_written_is_its_own_nearest() {
     assert_eq!(near("trees", &["tree", "trees", "treess"]), Some("trees"));
 }

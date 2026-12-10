@@ -24,7 +24,8 @@
 //!   known name fewest edits from `name` within what the budget allows it,
 //!   as `known` writes it, or `null` where none is that near. ASCII's
 //!   letters are compared without their case, and no other letter is;
-//!   of names equally near, the first in `known` is the one.
+//!   of names equally near, one that `name` is the start of wins, compared
+//!   without ASCII's case, and then the first in `known`.
 
 #[cfg(test)]
 mod runner {

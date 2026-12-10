@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "nearest/a-name-begun-wins-over-an-equally-near-one",
+  "input": {
+    "name": "Ki",
+    "known": [
+      "kB",
+      "KiB"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "KiB"
+    }
+  }
+}
