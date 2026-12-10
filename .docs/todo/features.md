@@ -468,11 +468,18 @@ the architecture table lands with the crate.
       `lunarlight-extractor`, S) `250ms`, `45s`, `30m`, `12h`, `14d`, `2w`
       read and written in the largest whole unit, and a rate such as
       `5/min`, in the crate and its TS twin, with vectors; two consumers
-      carry copies.
+      carry copies. As built (2026-12-10), on the recommendations while
+      the owner was away: a rate is written with the same one-letter units
+      as a duration, `5/m` as both consumers write it; `0s` is read, a
+      fraction refused, and white space allowed between the parts.
 - [ ] **P9.32 `ip`: whether an address is public.** (agent:
       `lunarlight-extractor`, S) One answer, from IANA's registries, with a
       consumer's 61 addresses as vectors, in the crate and its TS twin;
-      four consumers carry copies that disagree.
+      four consumers carry copies that disagree. As built (2026-12-10),
+      on the recommendations while the owner was away: multicast, IPv6
+      outside `2000::/3` and `3ff0::/12` are constants citing IANA's
+      address-space registries, the rest of reserved unicast public; an
+      IPv4-compatible IPv6 address is judged by its IPv4 address.
 - [ ] **P9.33 `version`: dependency-bot titles.** (agent:
       `lunarlight-extractor`, S) "Bump X from A to B" and the other bots'
       forms read into a package and its two versions, at L1, in the crate
@@ -531,6 +538,10 @@ the architecture table lands with the crate.
       change: a reversed class range under `strict` is an error; `glob`
       has a `Limits` whose pattern bound a caller raises; a token's times
       are read by value and a negative one refused.
+- [ ] **P9.42 `version`: a dependency bot's commit message.** (agent:
+      `lunarlight-extractor`, S) Dependabot's commit message read into
+      the packages it bumps, from and to, beside P9.33's titles, in the
+      crate and its TS twin, with vectors; a consumer reads it today.
 
 Not now, each with what would change that:
 
