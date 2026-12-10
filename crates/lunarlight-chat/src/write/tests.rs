@@ -49,11 +49,11 @@ fn a_slack_message_is_blocks_with_the_text_a_notification_shows() {
         written,
         [
             json!({
-                "text": "Release 2.0\n\nFirst _part_.\n\n<https://example.org/r?a=1&b=2>",
+                "text": "Release 2.0\n\nFirst _part_.\n\n<https://example.org/r?a=1&amp;b=2>",
                 "blocks": [
                     { "type": "header", "text": { "type": "plain_text", "text": "Release 2.0", "emoji": true } },
                     { "type": "section", "text": { "type": "mrkdwn", "text": "First _part_." } },
-                    { "type": "section", "text": { "type": "mrkdwn", "text": "<https://example.org/r?a=1&b=2>" } },
+                    { "type": "section", "text": { "type": "mrkdwn", "text": "<https://example.org/r?a=1&amp;b=2>" } },
                 ],
                 "unfurl_links": false,
                 "unfurl_media": false,

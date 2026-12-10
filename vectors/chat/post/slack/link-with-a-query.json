@@ -23,7 +23,7 @@
             "Content-Type: application/json; charset=utf-8"
           ],
           "body": {
-            "text": "t\n\n<https://example.org/r?a=1&b=2>",
+            "text": "t\n\n<https://example.org/r?a=1&amp;b=2>",
             "blocks": [
               {
                 "type": "header",
@@ -37,7 +37,7 @@
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": "<https://example.org/r?a=1&b=2>"
+                  "text": "<https://example.org/r?a=1&amp;b=2>"
                 }
               }
             ],
