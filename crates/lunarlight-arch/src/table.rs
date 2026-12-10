@@ -157,9 +157,11 @@ pub const CARRIERS: Carriers<Layer> = Carriers {
         },
     ],
     layers: LAYER_FEATURES,
-    // `problem` converts the errors of every component that is on, and
-    // `js` reaches the JavaScript host in each that has the feature.
-    across: &["js", PROBLEM_FEATURE],
+    // `problem` converts the errors of every component that is on, `js`
+    // reaches the JavaScript host in each that has the feature, and
+    // `system` gives each that has it the host's own source behind its
+    // port.
+    across: &["js", PROBLEM_FEATURE, "system"],
 };
 
 /// The feature of a component that converts its errors into a `Problem`.

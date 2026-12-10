@@ -340,5 +340,5 @@ fn the_umbrella_and_the_bindings_carry_components_with_a_feature_per_layer() {
         ],
         "every layer of components, and only those"
     );
-    assert_eq!(CARRIERS.across, ["js", "problem"]);
+    assert_eq!(CARRIERS.across, ["js", "problem", "system"]);
 }
