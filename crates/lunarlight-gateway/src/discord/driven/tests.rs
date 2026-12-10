@@ -2,12 +2,12 @@ use std::future::Future;
 
 use jiff::Timestamp;
 use lunarlight_http::UnansweredKind;
-use lunarlight_port::{Raced, first};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets};
 
 use super::*;
 use crate::discord::{ENDING_CLOSE, GATEWAY, Identify, Settings};
+use crate::driven::testing::Held;
 
 const SECOND: Duration = Duration::from_secs(1);
 const HELLO: &str = r#"{"op":10,"d":{"heartbeat_interval":40000}}"#;
@@ -40,43 +40,12 @@ fn greeted() -> ScriptedWebSocket {
         .receives(text(READY))
 }
 
-struct Held {
-    clock: FakeClock,
-    timer: FakeTimer,
-}
-
-impl Held {
-    fn new() -> Self {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
-        Self { clock, timer }
-    }
-
-    fn driven<'a>(
-        &'a self,
-        sockets: &'a ScriptedWebSockets,
-    ) -> Driven<FakeRandom, &'a ScriptedWebSockets, &'a FakeClock, &'a FakeTimer> {
-        Driven::new(session(), sockets, &self.clock, &self.timer)
-    }
-
-    /// What `work` answers, where it does within `at` of now.
-    fn within<F: Future>(&self, work: F, at: Duration) -> Option<F::Output> {
-        match self.timer.ran(first(work, self.timer.sleep(at))).unwrap() {
-            Raced::One(answer) => Some(answer),
-            Raced::Other(()) => None,
-        }
-    }
-
-    /// What `work` answers, within an hour of fake time: a session that
-    /// reconnects for ever would otherwise hold the test.
-    fn ran<F: Future>(&self, work: F) -> F::Output {
-        self.within(work, Duration::from_hours(1))
-            .expect("the work ends within an hour")
-    }
-
-    fn seconds(&self) -> i64 {
-        self.clock.now().as_second()
-    }
+/// The session, carried over `sockets` on `held`'s time.
+fn carried<'a>(
+    held: &'a Held,
+    sockets: &'a ScriptedWebSockets,
+) -> Driven<FakeRandom, &'a ScriptedWebSockets, &'a FakeClock, &'a FakeTimer> {
+    Driven::new(session(), sockets, &held.clock, &held.timer)
 }
 
 fn named(event: Result<Event, Error>) -> String {
@@ -90,7 +59,7 @@ fn named(event: Result<Event, Error>) -> String {
 fn a_session_is_carried_over_a_socket_identified_and_dispatched_to() {
     let held = Held::new();
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, greeted());
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
     assert_eq!(held.seconds(), 0);
     assert_eq!(
@@ -121,7 +90,7 @@ fn a_beat_goes_out_when_its_deadline_comes_on_the_callers_clock() {
             &held.timer,
         );
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
-    let mut driven = held.driven(&sockets).silence(SECOND * 60);
+    let mut driven = carried(&held, &sockets).silence(SECOND * 60);
     assert_eq!(named(held.ran(driven.next())), "READY");
     assert_eq!(named(held.ran(driven.next())), "MESSAGE_CREATE");
     assert_eq!(held.seconds(), 45);
@@ -135,7 +104,7 @@ fn a_socket_that_cannot_be_opened_is_a_lost_connection_opened_again_after_the_wa
     let sockets = ScriptedWebSockets::default()
         .unreached(GATEWAY)
         .opening(GATEWAY, greeted());
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
     assert_eq!(held.seconds(), 1);
     assert_eq!(sockets.opened().len(), 2);
@@ -153,7 +122,7 @@ fn a_frame_that_is_not_read_is_handed_over_and_the_session_goes_on() {
         .expects(IDENTIFY)
         .receives(text(READY));
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     for _ in 0..2 {
         match held.ran(driven.next()) {
             Ok(Event::Unreadable(error)) => assert_eq!(error.reason(), Reason::Unreadable),
@@ -169,7 +138,7 @@ fn a_close_reconnecting_cannot_help_stops_the_session_for_good() {
     let held = Held::new();
     let socket = greeted().receives(Received::Closed(Some(4004)));
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
     let stopped = held.ran(driven.next()).unwrap_err();
     assert_eq!(stopped.reason(), Reason::Closed);
@@ -189,7 +158,7 @@ fn a_close_that_keeps_the_session_resumes_it_where_discord_said() {
     let sockets = ScriptedWebSockets::default()
         .opening(GATEWAY, first_socket)
         .opening(RESUMED, second);
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
     assert_eq!(named(held.ran(driven.next())), "RESUMED");
     assert_eq!(held.seconds(), 1);
@@ -203,7 +172,7 @@ fn a_silent_socket_is_pinged_then_given_up_and_closed_so_the_session_is_kept() {
     let sockets = ScriptedWebSockets::default()
         .opening(GATEWAY, socket)
         .silent(RESUMED);
-    let mut driven = held.driven(&sockets).silence(SECOND * 5);
+    let mut driven = carried(&held, &sockets).silence(SECOND * 5);
     assert_eq!(named(held.ran(driven.next())), "READY");
     assert_eq!(held.within(driven.next(), SECOND * 11), None);
     assert_eq!(
@@ -227,7 +196,7 @@ fn a_socket_that_cannot_ping_is_left_to_the_sessions_own_deadlines() {
         .receives_at(text(ACK), SECOND * 40, &held.timer)
         .silent();
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
-    let mut driven = held.driven(&sockets).silence(SECOND * 5);
+    let mut driven = carried(&held, &sockets).silence(SECOND * 5);
     assert_eq!(named(held.ran(driven.next())), "READY");
     assert_eq!(held.within(driven.next(), SECOND * 41), None);
     assert_eq!(
@@ -244,7 +213,7 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
     let sockets = ScriptedWebSockets::default()
         .opening(GATEWAY, socket)
         .silent(RESUMED);
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
     assert_eq!(held.within(driven.next(), SECOND * 2), None);
     assert_eq!(
@@ -257,7 +226,7 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
     let sockets = ScriptedWebSockets::default()
         .opening(GATEWAY, socket)
         .silent(RESUMED);
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
     let refused = held.ran(driven.send(3, r#"{"status":"idle"}"#));
     assert_eq!(refused.unwrap_err().reason(), Reason::NotReady);
@@ -277,7 +246,7 @@ fn what_the_caller_sends_goes_out_once_discord_took_the_session_up() {
     let held = Held::new();
     let socket = greeted().expects(r#"{"op":3,"d":{"status":"idle"}}"#);
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, socket);
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     let early = held.ran(driven.send(3, r#"{"status":"idle"}"#));
     assert_eq!(early.unwrap_err().reason(), Reason::NotReady);
     assert_eq!(named(held.ran(driven.next())), "READY");
@@ -291,7 +260,7 @@ fn what_the_caller_sends_goes_out_once_discord_took_the_session_up() {
 fn a_suspended_session_closes_so_discord_keeps_it_and_says_how_to_take_it_up() {
     let held = Held::new();
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, greeted());
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
     let resumable = held.ran(driven.suspend()).unwrap();
     assert_eq!(resumable.sequence(), 1);
@@ -303,7 +272,7 @@ fn a_suspended_session_closes_so_discord_keeps_it_and_says_how_to_take_it_up() {
 fn a_stopped_session_closes_so_discord_ends_it() {
     let held = Held::new();
     let sockets = ScriptedWebSockets::default().opening(GATEWAY, greeted());
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     assert_eq!(named(held.ran(driven.next())), "READY");
     held.ran(driven.stop());
     assert_eq!(
@@ -312,7 +281,7 @@ fn a_stopped_session_closes_so_discord_ends_it() {
     );
     let held = Held::new();
     let sockets = ScriptedWebSockets::default();
-    held.ran(held.driven(&sockets).stop());
+    held.ran(carried(&held, &sockets).stop());
     assert_eq!(sockets.transcript(), Vec::<String>::new());
 }
 
@@ -332,7 +301,7 @@ fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
     fn sendable(_: impl Future + Send) {}
     let held = Held::new();
     let sockets = ScriptedWebSockets::default();
-    let mut driven = held.driven(&sockets);
+    let mut driven = carried(&held, &sockets);
     let shown = format!("{driven:?}");
     assert!(!shown.contains("bot-token"), "{shown}");
     assert!(shown.contains("connected: false"), "{shown}");

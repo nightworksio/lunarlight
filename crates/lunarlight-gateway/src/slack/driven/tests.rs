@@ -1,13 +1,13 @@
 use std::future::Future;
 
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
-use lunarlight_port::{Raced, first};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{
     FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets,
 };
 
 use super::*;
+use crate::driven::testing::Held;
 use crate::slack::Settings;
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -33,48 +33,22 @@ fn opening(http: ScriptedHttp, url: &str) -> ScriptedHttp {
     http.answering(Method::Post, OPEN, answer(url))
 }
 
-struct Held {
-    clock: FakeClock,
-    timer: FakeTimer,
-}
-
 type Under<'a> =
     Driven<FakeRandom, &'a ScriptedWebSockets, &'a ScriptedHttp, &'a FakeClock, &'a FakeTimer>;
 
-impl Held {
-    fn new() -> Self {
-        let clock = FakeClock::default();
-        let timer = FakeTimer::new(&clock);
-        Self { clock, timer }
-    }
-
-    fn driven<'a>(&'a self, sockets: &'a ScriptedWebSockets, http: &'a ScriptedHttp) -> Under<'a> {
-        let session = Session::new(
-            Secret::new("app-level-token".to_owned()),
-            Settings::new(),
-            FakeRandom::of([]),
-        );
-        Driven::new(session, sockets, http, &self.clock, &self.timer)
-    }
-
-    /// What `work` answers, where it does within `at` of now.
-    fn within<F: Future>(&self, work: F, at: Duration) -> Option<F::Output> {
-        match self.timer.ran(first(work, self.timer.sleep(at))).unwrap() {
-            Raced::One(answer) => Some(answer),
-            Raced::Other(()) => None,
-        }
-    }
-
-    /// What `work` answers, within a day of fake time: a session that asks
-    /// again for ever would otherwise hold the test.
-    fn ran<F: Future>(&self, work: F) -> F::Output {
-        self.within(work, Duration::from_hours(24))
-            .expect("the work ends within a day")
-    }
-
-    fn seconds(&self) -> i64 {
-        self.clock.now().as_second()
-    }
+/// The session, asking through `http` and carried over `sockets` on
+/// `held`'s time.
+fn carried<'a>(
+    held: &'a Held,
+    sockets: &'a ScriptedWebSockets,
+    http: &'a ScriptedHttp,
+) -> Under<'a> {
+    let session = Session::new(
+        Secret::new("app-level-token".to_owned()),
+        Settings::new(),
+        FakeRandom::of([]),
+    );
+    Driven::new(session, sockets, http, &held.clock, &held.timer)
 }
 
 fn hello(event: Result<Event, Error>) -> Option<u64> {
@@ -100,7 +74,7 @@ fn a_session_asks_for_an_address_connects_there_and_hands_over_what_slack_delive
         .receives(text(ENVELOPE))
         .expects(r#"{"envelope_id":"e-1"}"#);
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     let delivered = envelope(held.ran(driven.next()));
     assert_eq!(delivered.id(), "e-1");
@@ -123,7 +97,7 @@ fn an_address_that_could_not_be_had_is_asked_for_again_after_the_wait() {
     let http = opening(http, ADDRESS);
     let socket = ScriptedWebSocket::default().receives(text(HELLO)).silent();
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(held.seconds(), 1);
     assert_eq!(http.finish(), Ok(()));
@@ -139,7 +113,7 @@ fn a_refused_token_stops_the_session_for_good() {
     );
     let http = ScriptedHttp::default().answering(Method::Post, OPEN, refused);
     let sockets = ScriptedWebSockets::default();
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     let stopped = held.ran(driven.next()).unwrap_err();
     assert_eq!(stopped.reason(), Reason::Refused);
     assert_eq!(held.ran(driven.next()), Err(stopped));
@@ -160,9 +134,7 @@ fn a_connection_about_to_end_is_taken_over_by_the_next_once_slack_greets_it() {
     let sockets = ScriptedWebSockets::default()
         .opening(ADDRESS, old)
         .opening(NEXT, new);
-    let mut driven = held
-        .driven(&sockets, &http)
-        .silence(Duration::from_hours(2));
+    let mut driven = carried(&held, &sockets, &http).silence(Duration::from_hours(2));
     assert_eq!(hello(held.ran(driven.next())), Some(2));
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     // Renewed five minutes before the hour Slack said the first lasts.
@@ -190,7 +162,7 @@ fn a_disconnect_closes_the_connection_and_asks_for_another() {
     let sockets = ScriptedWebSockets::default()
         .opening(ADDRESS, old)
         .opening(NEXT, new);
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(sockets.transcript(), [OPENED, "CLOSE 1000", OPENED]);
@@ -210,7 +182,7 @@ fn a_silent_connection_is_pinged_and_then_given_up() {
     let sockets = ScriptedWebSockets::default()
         .opening(ADDRESS, old)
         .opening(NEXT, new);
-    let mut driven = held.driven(&sockets, &http).silence(SECOND * 5);
+    let mut driven = carried(&held, &sockets, &http).silence(SECOND * 5);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(sockets.transcript(), [OPENED, "PING", "CLOSE 1000", OPENED]);
@@ -230,7 +202,7 @@ fn a_socket_that_cannot_be_opened_or_breaks_off_is_a_lost_connection() {
         .opening(NEXT, new)
         .silent(ADDRESS);
     let http = opening(http, ADDRESS);
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     assert_eq!(held.seconds(), 1);
     assert_eq!(held.within(driven.next(), SECOND * 5), None);
@@ -248,7 +220,7 @@ fn a_frame_that_is_not_read_is_handed_over_and_the_session_goes_on() {
         .receives(Received::Heard)
         .receives(text(HELLO));
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     for reason in [Reason::Unreadable, Reason::Malformed] {
         match held.ran(driven.next()) {
             Ok(Event::Unreadable(error)) => assert_eq!(error.reason(), reason),
@@ -269,7 +241,7 @@ fn an_acknowledgement_needs_a_connection_and_one_that_fails_loses_it() {
     let sockets = ScriptedWebSockets::default()
         .opening(ADDRESS, socket)
         .silent(NEXT);
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     let early = held.ran(driven.acknowledge("e-1", None));
     assert_eq!(early.unwrap_err().reason(), Reason::NotReady);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
@@ -290,7 +262,7 @@ fn a_stopped_session_closes_every_connection() {
     let http = opening(ScriptedHttp::default(), ADDRESS);
     let socket = ScriptedWebSocket::default().receives(text(HELLO)).silent();
     let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     assert_eq!(hello(held.ran(driven.next())), Some(1));
     held.ran(driven.stop());
     assert_eq!(sockets.transcript(), [OPENED, "CLOSE 1000"]);
@@ -320,7 +292,7 @@ fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
     let held = Held::new();
     let http = ScriptedHttp::default();
     let sockets = ScriptedWebSockets::default();
-    let mut driven = held.driven(&sockets, &http);
+    let mut driven = carried(&held, &sockets, &http);
     let shown = format!("{driven:?}");
     assert!(!shown.contains("app-level-token"), "{shown}");
     assert!(shown.contains("links: []"), "{shown}");

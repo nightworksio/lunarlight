@@ -153,4 +153,6 @@ async fn waited<C: Clock, T: Timer>(until: Option<Timestamp>, clock: &C, timer: 
 }
 
 #[cfg(test)]
+pub(crate) mod testing;
+#[cfg(test)]
 mod tests;
