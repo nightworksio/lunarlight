@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-keeping-block-a-shallow-last-line-is-replaced-in-a-document-after-a-byte-order-mark",
+  "input": {
+    "text": "﻿---\na: |+\n  x\n ",
+    "path": [
+      "z"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "﻿---\na: |+\n  x\nz: 1\n"
+  }
+}

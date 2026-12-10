@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-keeping-block-a-shallow-last-line-is-replaced-where-lines-end-in-cr",
+  "input": {
+    "text": "a: |+\r  x\r ",
+    "path": [
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a: |+\r  x\rb: 1\r"
+  }
+}
