@@ -1,4 +1,4 @@
-import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, trimmedAscii, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import { UnitsError } from './error.ts';
@@ -32,9 +32,6 @@ export const MOST_BYTES: bigint = 2n ** 63n - 1n;
  */
 export type Bare = 'refused' | System;
 
-/** ASCII's white space, as Rust's `trim_ascii` takes it: no vertical tab. */
-const SPACE = /^[ \t\n\f\r]+|[ \t\n\f\r]+$/g;
-
 /** Where the number ends: at the first ASCII letter or white space. */
 const NUMBER_END = /[A-Za-z \t\n\f\r]/;
 
@@ -58,7 +55,7 @@ export function read(text: string, bare: Bare = 'refused'): bigint {
     if (longerThan(text, MOST_TEXT_BYTES)) {
         throw new UnitsError('too_long');
     }
-    const trimmed = text.replace(SPACE, '');
+    const trimmed = trimmedAscii(text);
     if (trimmed === '') {
         throw new UnitsError('empty');
     }
@@ -70,9 +67,9 @@ export function read(text: string, bare: Bare = 'refused'): bigint {
     if (digits === null) {
         throw new UnitsError('number');
     }
-    const unit = unitOf(end < 0 ? '' : trimmed.slice(end).replace(SPACE, ''), bare);
+    const unit = unitOf(end < 0 ? '' : trimmedAscii(trimmed.slice(end)), bare);
     // Zeros at the end of a fraction say nothing of its size.
-    const fraction = (digits[2] ?? '').replace(/0+$/, '');
+    const fraction = trimmedEnd(digits[2] ?? '', '0');
     if (fraction.length > MOST_FRACTION_DIGITS) {
         throw new UnitsError('places');
     }
