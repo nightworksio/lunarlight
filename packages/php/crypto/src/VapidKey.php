@@ -17,8 +17,9 @@ use Stringable;
  * The public half is what a browser subscribes with, as the `applicationServerKey` of
  * `pushManager.subscribe`, and what each request names as `k`, so a key without it is no VAPID
  * key. It is read from the key itself, never worked out here, and the implementation that signs
- * checks the two halves are one pair. Printing it, dumping it and encoding it as JSON show the
- * public half and the private key's name, never its bytes, and it cannot be serialised.
+ * checks the two halves are one pair. Printing it and encoding it as JSON show the redaction of the
+ * private key's secret, and a dump shows the public half beside it; none shows the private key's
+ * bytes, and it cannot be serialised.
  */
 final readonly class VapidKey implements JsonSerializable, Stringable
 {
