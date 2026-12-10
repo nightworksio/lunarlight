@@ -75,18 +75,17 @@ impl Written {
     #[must_use]
     pub fn of(bytes: u64, system: System, places: Places) -> Self {
         let units = system.units();
-        let mut at = units
-            .iter()
-            .rposition(|unit| unit.bytes() <= bytes)
-            .unwrap_or_default();
+        let mut at = 0_usize;
         loop {
             let unit = units.get(at).copied().unwrap_or(Unit::Byte);
             let places = if unit == Unit::Byte { 0 } else { places.get() };
             let scale = 10_u64.pow(u32::from(places));
             let scaled = rounded(bytes, scale, unit.bytes());
             let next = at.saturating_add(1);
-            // A number below `step` of a unit rounds at most to `step` of
-            // it, which is one of the next unit, and is written as that.
+            // From bytes up, a number that rounds to `step` or more of a
+            // unit is one or more of the next, and is written in that: the
+            // largest unit it fills, or the next where it rounds up to a
+            // whole one of it.
             if next < units.len() && scaled >= system.step().saturating_mul(scale) {
                 at = next;
                 continue;
@@ -155,9 +154,9 @@ pub fn write(bytes: u64, system: System, places: Places) -> String {
 /// `bytes × scale ÷ unit`, rounded to the nearest whole number, a half up.
 ///
 /// Worked in 128 bits, where no product of a count of 64 bits and a scale
-/// of at most a thousand overflows; and the quotient is at most `bytes ×
-/// scale` over a unit no smaller than the largest that `bytes` fills, which
-/// is less than a thousand and twenty-four of it, so it fits 64 bits again.
+/// of at most a thousand overflows; and the quotient fits 64 bits again,
+/// since a scale above 1 is only asked of a unit of a thousand bytes or
+/// more.
 fn rounded(bytes: u64, scale: u64, unit: u64) -> u64 {
     let twice = u128::from(bytes)
         .saturating_mul(u128::from(scale))
