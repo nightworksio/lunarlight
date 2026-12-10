@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { afterLine, alike, index, lineEnd } from '../src/edit.ts';
-import { Limits, put, read, type Scalar, set, YamlError } from '../src/index.ts';
+import { Limits, Options, put, read, type Scalar, set, YamlError } from '../src/index.ts';
 import { own, properties } from '../src/properties.ts';
 
 /** A configuration a person keeps, with a comment for every setting. */
@@ -154,10 +154,10 @@ describe('a value set', () => {
     });
 
     test('that would pass the bounds is refused', () => {
-        expect(() => set('a: 1\n', ['a'], 'longer', { limits: new Limits().bytes(8) })).toThrow(
-            'longer than 8 bytes',
-        );
-        expect(() => put('a: 1\n', ['b'], null, { values: -1 })).toThrow(RangeError);
+        expect(() =>
+            set('a: 1\n', ['a'], 'longer', new Options({ limits: new Limits().bytes(8) })),
+        ).toThrow('longer than 8 bytes');
+        expect(() => put('a: 1\n', ['b'], null, new Options({ values: -1 }))).toThrow(RangeError);
     });
 
     test('in a text with an unpaired surrogate, which reads as U+FFFD', () => {
@@ -221,9 +221,12 @@ test('the helpers answer at the edges of a text', () => {
 
 describe('tags', () => {
     test('read a tagged scalar as its text and its tag where they are taken', () => {
-        const root = read('db: !secret db_password\nb: !f &m q\nlist: [!a b]\n', {
-            tags: true,
-        }).root();
+        const root = read(
+            'db: !secret db_password\nb: !f &m q\nlist: [!a b]\n',
+            new Options({
+                tags: true,
+            }),
+        ).root();
         expect([root.get('db')?.tag(), root.get('db')?.asString()]).toEqual([
             '!secret',
             'db_password',
@@ -243,10 +246,10 @@ describe('tags', () => {
 
     test('are dropped from a value set over them, and a quoted value keeps its comment', () => {
         const text = "db: !secret 'x' # kept elsewhere\nempty: !e\n";
-        expect(set(text, ['db'], 'y', { tags: true })).toBe(
+        expect(set(text, ['db'], 'y', new Options({ tags: true }))).toBe(
             "db: 'y' # kept elsewhere\nempty: !e\n",
         );
-        expect(set(text, ['empty'], 1n, { tags: true })).toBe(text.replace('!e', '1'));
+        expect(set(text, ['empty'], 1n, new Options({ tags: true }))).toBe(text.replace('!e', '1'));
         expect(set("a: 'x''y' # c\n", ['a'], "it's")).toBe("a: 'it''s' # c\n");
         expect(set('a: "x\\"" # c\n', ['a'], 'y')).toBe('a: "y" # c\n');
     });

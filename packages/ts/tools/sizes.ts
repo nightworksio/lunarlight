@@ -115,8 +115,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The scanner and the parser of the whole syntax, written again so that every text is read and
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
     // edit that writes one scalar at a path, a literal block as a block, and a key added after a
-    // block that keeps its line ends without adding one to it.
-    yaml: 14_500,
+    // block that keeps its line ends without adding one to it, and the options, held to their
+    // count when they are made.
+    yaml: 14_600,
 };
 
 // The components named on the command line, or every one.

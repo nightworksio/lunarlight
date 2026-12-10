@@ -5,7 +5,7 @@ import { type Fields, fields, text } from '../../tools/vectors.ts';
 import {
     Limits,
     type Node,
-    type Options,
+    Options,
     put,
     read,
     readAll,
@@ -42,11 +42,11 @@ export function answer(input: Fields): unknown {
     if (bounds.depth !== undefined) {
         within = within.depth(bounds.depth);
     }
-    const options: Options = {
+    const options: Options = new Options({
         limits: within,
         ...(bounds.values === undefined ? {} : { values: bounds.values }),
         tags: tags === true,
-    };
+    });
     const yaml = text(written);
     switch (kind) {
         case 'read':

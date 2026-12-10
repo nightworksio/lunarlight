@@ -13,7 +13,7 @@ import { YamlError, type Reason } from './error.ts';
 import { utf8Length } from './input.ts';
 import { type Event, Parser } from './parser.ts';
 import { BLANKS, own } from './properties.ts';
-import { type Options, read } from './read.ts';
+import { Options, read } from './read.ts';
 import { plain } from './scalar.ts';
 import { key, type Scalar, scalar } from './spell.ts';
 import type { ScalarStyle, Span } from './tokens.ts';
@@ -46,7 +46,7 @@ export function set(
     text: string,
     path: readonly string[],
     value: Scalar,
-    options: Options = {},
+    options: Options = new Options(),
 ): string {
     return edit(text, path, value, options, false);
 }
@@ -64,7 +64,7 @@ export function put(
     text: string,
     path: readonly string[],
     value: Scalar,
-    options: Options = {},
+    options: Options = new Options(),
 ): string {
     return edit(text, path, value, options, true);
 }

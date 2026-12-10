@@ -7,7 +7,7 @@ values, at the same bytes, and the same refusals by the same names. It needs
 it does in Node.
 
 ```ts
-import { Limits, read, YamlError } from '@nightworksio/lunarlight-yaml';
+import { Limits, Options, read, YamlError } from '@nightworksio/lunarlight-yaml';
 
 const root = read('name: deploy\non: push\nretries: 3\n').root();
 root.get('name')?.asString(); // 'deploy'
@@ -15,7 +15,8 @@ root.get('on')?.asString(); // 'push', and no boolean
 root.get('retries')?.asInteger(); // 3n
 
 try {
-    read('a: 1\na: 2\n', { limits: new Limits().bytes(65_536).depth(16), values: 10_000 });
+    const options = new Options({ limits: new Limits().bytes(65_536).depth(16), values: 10_000 });
+    read('a: 1\na: 2\n', options);
 } catch (error) {
     if (error instanceof YamlError) {
         error.kind; // duplicate_key
@@ -40,8 +41,10 @@ try {
   hold the `Limits` that bound the bytes and the depth, a mebibyte and 64
   deep by default, each set by `bytes()` and `depth()`. Each alias is counted
   as the value it names, so a text whose aliases multiply is refused at the
-  first one that passes a bound, and nothing is expanded to find out.
-- A tag is refused, but with `{ tags: true }` in the options, off by default, a tagged scalar
+  first one that passes a bound, and nothing is expanded to find out. Options
+  hold their count to be one when they are made, a `RangeError` where it is
+  none, and cannot be changed once made.
+- A tag is refused, but with `new Options({ tags: true })`, off by default, a tagged scalar
   such as `password: !secret db_password` is read as the text it says, with
   its `tag()` as written: `!secret`, `!!str` or `!<verbatim>`. A tag is not
   followed, so `!!int 5` is the text `5`, and a tag on a sequence or a

@@ -8,7 +8,7 @@ import {
     Key,
     Limits,
     Mapping,
-    type Options,
+    Options,
     read,
     readAll,
     Sequence,
@@ -17,7 +17,7 @@ import {
 } from '../src/index.ts';
 
 /** The error `text` is refused with. */
-function refusal(text: string, options: Options = {}): YamlError {
+function refusal(text: string, options: Options = new Options()): YamlError {
     try {
         read(text, options);
     } catch (error) {
@@ -110,9 +110,12 @@ describe('a document', () => {
         // the first key asked has built its index.
         const lookups = (size: number): number => {
             const names = Array.from({ length: size }, (_, n) => `k${n}`);
-            const root = read(names.map((name, n) => `${name}: ${n}\n`).join(''), {
-                values: 100_000,
-            }).root();
+            const root = read(
+                names.map((name, n) => `${name}: ${n}\n`).join(''),
+                new Options({
+                    values: 100_000,
+                }),
+            ).root();
             root.get('k0');
             return Math.min(
                 ...Array.from({ length: 5 }, () => {
@@ -165,7 +168,7 @@ describe('a refusal', () => {
     });
 
     test('says what each kind means', () => {
-        const said = (text: string, options: Options = {}): string =>
+        const said = (text: string, options: Options = new Options()): string =>
             refusal(text, options).message;
         expect(said('[')).toBe('line 1: the text is not YAML');
         expect(said('')).toBe('line 1: the text holds no document');
@@ -175,24 +178,24 @@ describe('a refusal', () => {
         expect(said('[a]: b')).toBe('line 1: a key is not a scalar');
         expect(said('&a [*a]')).toBe('line 1: an alias names the value it is inside');
         expect(said('99999999999999999999')).toBe('line 1: an integer is larger than 64 bits hold');
-        expect(said('abc', { limits: new Limits().bytes(2) })).toBe(
+        expect(said('abc', new Options({ limits: new Limits().bytes(2) }))).toBe(
             'line 1: the text is longer than 2 bytes',
         );
-        expect(said('[[1]]', { limits: new Limits().depth(1) })).toBe(
+        expect(said('[[1]]', new Options({ limits: new Limits().depth(1) }))).toBe(
             'line 1: the text nests deeper than 1 once its aliases are expanded',
         );
-        expect(said('[1]', { values: 1 })).toBe(
+        expect(said('[1]', new Options({ values: 1 }))).toBe(
             'line 1: the text holds more than 1 values once its aliases are expanded',
         );
-        expect(said('[&a abcdefgh, *a, *a]', { limits: new Limits().bytes(21) })).toBe(
+        expect(said('[&a abcdefgh, *a, *a]', new Options({ limits: new Limits().bytes(21) }))).toBe(
             'line 1: the values say more than 21 bytes once the aliases are expanded',
         );
     });
 
     test('carries the limit a text passed', () => {
-        expect(refusal('abc', { limits: new Limits().bytes(2) }).limit).toBe(2);
-        expect(refusal('[[1]]', { limits: new Limits().depth(1) }).limit).toBe(1);
-        expect(refusal('[1]', { values: 1 }).limit).toBe(1);
+        expect(refusal('abc', new Options({ limits: new Limits().bytes(2) })).limit).toBe(2);
+        expect(refusal('[[1]]', new Options({ limits: new Limits().depth(1) })).limit).toBe(1);
+        expect(refusal('[1]', new Options({ values: 1 })).limit).toBe(1);
     });
 });
 
@@ -220,15 +223,15 @@ describe('the options', () => {
         const limits = new Limits().bytes(10);
         expect([limits.mostBytes(), limits.mostDepth()]).toEqual([10, DEPTH]);
         expect([limits.depth(2).mostBytes(), limits.depth(2).mostDepth()]).toEqual([10, 2]);
-        expect(refusal('[[1]]', { limits: limits.depth(1) }).kind).toBe('too_deep');
-        expect(refusal('[[1], [2], [3]]', { limits }).kind).toBe('too_large');
+        expect(refusal('[[1]]', new Options({ limits: limits.depth(1) })).kind).toBe('too_deep');
+        expect(refusal('[[1], [2], [3]]', new Options({ limits })).kind).toBe('too_large');
     });
 
     test('refuse a text longer than the bound before its characters are looked at', () => {
         const limits = new Limits().bytes(10);
-        const wide = refusal('[éééééé]', { limits });
+        const wide = refusal('[éééééé]', new Options({ limits }));
         expect([wide.kind, wide.at, wide.limit]).toEqual(['too_large', 10, 10]);
-        const long = refusal('a: 1\nb: 2\nc: 3\n', { limits });
+        const long = refusal('a: 1\nb: 2\nc: 3\n', new Options({ limits }));
         expect([long.kind, long.at, long.line, long.limit]).toEqual(['too_large', 10, 3, 10]);
         const huge = refusal('x'.repeat(1 << 26));
         expect([huge.kind, huge.at, huge.line]).toEqual(['too_large', BYTES, 1]);
@@ -237,14 +240,16 @@ describe('the options', () => {
     test('refuse a limit that is not whole, or is negative', () => {
         expect(() => new Limits().bytes(-1)).toThrow(RangeError);
         expect(() => new Limits().depth(1.5)).toThrow('a limit is a count, not 1.5');
-        expect(() => readAll('a', { values: Number.NaN })).toThrow(RangeError);
+        expect(() => readAll('a', new Options({ values: Number.NaN }))).toThrow(RangeError);
     });
 });
 
 describe("a value's own text", () => {
     /** The node at `key` of the one document of `text`, read with tags taken. */
     function at(text: string, key: string) {
-        const node = read(text, { tags: true }).root().get(key);
+        const node = read(text, new Options({ tags: true }))
+            .root()
+            .get(key);
         if (node === undefined) {
             throw new Error(`no ${key}`);
         }

@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
 import { describe, expect, test } from 'vitest';
 
 import { lineEnd, linesOf, removedFrom, trimmed } from '../src/lines.ts';
@@ -144,13 +145,13 @@ describe('the lines of a file', () => {
         expect([limits.mostBytes(), limits.mostLines(), limits.yamlOptions()]).toEqual([
             BYTES,
             LINES,
-            {},
+            new YamlOptions(),
         ]);
-        const yaml = { tags: true };
+        const yaml = new YamlOptions({ tags: true });
         const set = limits.bytes(3).lines(2).yaml(yaml);
         expect([set.mostBytes(), set.mostLines(), set.yamlOptions()]).toEqual([3, 2, yaml]);
         expect(set.bytes(4).lines(5).yamlOptions()).toBe(yaml);
-        const plain = set.yaml({});
+        const plain = set.yaml(new YamlOptions());
         expect([plain.mostBytes(), plain.mostLines()]).toEqual([3, 2]);
         for (const bound of [-1, 0.5, Number.NaN]) {
             expect(() => limits.bytes(bound)).toThrow(RangeError);
@@ -316,11 +317,11 @@ describe('a dotted path', () => {
     });
 
     test('hands on what is no refusal of the file', () => {
-        expect(() => get('yaml', 'a: 1\n', ['a'], new Limits().yaml({ values: -1 }))).toThrow(
-            RangeError,
-        );
-        expect(() => set('yaml', 'a: 1\n', ['a'], 'b', new Limits().yaml({ values: -1 }))).toThrow(
-            RangeError,
-        );
+        expect(() =>
+            get('yaml', 'a: 1\n', ['a'], new Limits().yaml(new YamlOptions({ values: -1 }))),
+        ).toThrow(RangeError);
+        expect(() =>
+            set('yaml', 'a: 1\n', ['a'], 'b', new Limits().yaml(new YamlOptions({ values: -1 }))),
+        ).toThrow(RangeError);
     });
 });

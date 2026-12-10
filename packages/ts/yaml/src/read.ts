@@ -74,19 +74,46 @@ export class Limits {
  * read.
  *
  * The values are every scalar, sequence, mapping and key, each alias counted as the value it
- * names. By default the default limits and a hundred thousand values.
+ * names. By default the default limits and a hundred thousand values. The count is held to be one
+ * when the options are made, as the PHP package's are, so options that hold none are never handed
+ * on; and they cannot be changed once made, so one set of them is safely shared.
  */
-export interface Options {
-    readonly limits?: Limits;
-    readonly values?: number;
+export class Options {
+    readonly #limits: Limits;
+    readonly #values: number;
+    readonly #tags: boolean;
+
     /**
-     * Whether a tagged scalar is read, off by default. A file of settings may name a value it
-     * keeps elsewhere by a tag its own program reads, as `password: !secret db_password` does;
-     * with tags taken such a scalar is read as text, kept with its tag as written, which
-     * {@link Node.tag} answers. A tag is not followed, so `!!int 5` is the text `5`, and a tag on a
-     * sequence or a mapping is refused still.
+     * Options of `given`, each left out its default. `tags` says whether a tagged scalar is read,
+     * off by default. A file of settings may name a value it keeps elsewhere by a tag its own
+     * program reads, as `password: !secret db_password` does; with tags taken such a scalar is read
+     * as text, kept with its tag as written, which {@link Node.tag} answers. A tag is not followed,
+     * so `!!int 5` is the text `5`, and a tag on a sequence or a mapping is refused still.
+     *
+     * @throws {RangeError} where `values` is no count: a whole number, and not negative
      */
-    readonly tags?: boolean;
+    constructor(
+        given: { readonly limits?: Limits; readonly values?: number; readonly tags?: boolean } = {},
+    ) {
+        this.#limits = given.limits ?? new Limits();
+        [this.#values] = counts(given.values ?? VALUES);
+        this.#tags = given.tags === true;
+    }
+
+    /** The bytes and the depth read. */
+    limits(): Limits {
+        return this.#limits;
+    }
+
+    /** The most values read, each alias counted as the value it names. */
+    values(): number {
+        return this.#values;
+    }
+
+    /** Whether a tagged scalar is read. */
+    tags(): boolean {
+        return this.#tags;
+    }
 }
 
 /**
@@ -99,7 +126,7 @@ export interface Options {
  * `too_many`, `too_long` and `too_deep` at the first value that passes a bound, each alias counted
  * as the value it names
  */
-export function read(text: string, options: Options = {}): Document {
+export function read(text: string, options: Options = new Options()): Document {
     const reading = new Reading(text, options);
     const document = reading.documents('one').pop();
     if (document === undefined) {
@@ -116,7 +143,7 @@ export function read(text: string, options: Options = {}): Document {
  * @throws {YamlError} as {@link read} does, but for `empty` and `documents`, which a stream is
  * never refused with
  */
-export function readAll(text: string, options: Options = {}): Document[] {
+export function readAll(text: string, options: Options = new Options()): Document[] {
     return new Reading(text, options).documents('all');
 }
 
@@ -241,11 +268,11 @@ class Reading {
     #document = new Building();
 
     constructor(text: string, options: Options) {
-        const limits = options.limits ?? new Limits();
+        const limits = options.limits();
         this.#bytes = limits.mostBytes();
         this.#depth = limits.mostDepth();
-        [this.#values] = counts(options.values ?? VALUES);
-        this.#tags = options.tags === true;
+        this.#values = options.values();
+        this.#tags = options.tags();
         // Each UTF-16 code unit is at least one byte of UTF-8, so a text of more units than the
         // bound is too large however it is written: it is refused before it is encoded, and only
         // what reaches the bound is, for the line the error names.

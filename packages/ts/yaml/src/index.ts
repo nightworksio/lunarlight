@@ -29,4 +29,4 @@ export {
     type Value,
 } from './document.ts';
 export { type Reason, YamlError } from './error.ts';
-export { BYTES, DEPTH, Limits, type Options, read, readAll, VALUES } from './read.ts';
+export { BYTES, DEPTH, Limits, Options, read, readAll, VALUES } from './read.ts';

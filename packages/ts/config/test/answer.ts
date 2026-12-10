@@ -1,6 +1,8 @@
 // What this package answers for a vector of `vectors/config/`, here and inside workerd, as the Rust
 // crate's `tests/vectors.rs` describes them.
 
+import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
+
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
     ConfigError,
@@ -35,7 +37,7 @@ function answered(input: Fields): unknown {
     const { kind, limits: bounds, ...rest } = input;
     const { tags, ...sizes } =
         bounds === undefined ? {} : fields(bounds, ['bytes', 'lines', 'tags']);
-    let limits = new Limits().yaml({ tags: tags === true });
+    let limits = new Limits().yaml(new YamlOptions({ tags: tags === true }));
     if (sizes['bytes'] !== undefined) {
         limits = limits.bytes(Number(sizes['bytes']));
     }

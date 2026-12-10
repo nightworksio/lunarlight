@@ -1,7 +1,7 @@
 // How much of a file is read.
 
 import { counts } from '@nightworksio/lunarlight-bytes';
-import type { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
+import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
 
 /** A mebibyte, the most bytes a file has by default. */
 export const BYTES: number = 1024 * 1024;
@@ -30,7 +30,11 @@ export class Limits {
      *
      * @throws {RangeError} where a bound is not a whole number, or is negative
      */
-    constructor(bytes: number = BYTES, lines: number = LINES, yaml: YamlOptions = {}) {
+    constructor(
+        bytes: number = BYTES,
+        lines: number = LINES,
+        yaml: YamlOptions = new YamlOptions(),
+    ) {
         [this.#bytes, this.#lines] = counts(bytes, lines);
         this.#yaml = yaml;
     }

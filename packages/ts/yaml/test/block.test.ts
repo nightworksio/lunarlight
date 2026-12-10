@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { read, set } from '../src/index.ts';
+import { Options, read, set } from '../src/index.ts';
 
 /**
  * `text` with the value at `path`, keys and indexes split at `.`, set to `value`, after checking
@@ -91,7 +91,9 @@ describe('a text set over a literal block', () => {
     });
 
     test("takes a tag's place", () => {
-        expect(set('a: !t |\n  x\n', ['a'], 'y\n', { tags: true })).toBe('a: |\n  y\n');
+        expect(set('a: !t |\n  x\n', ['a'], 'y\n', new Options({ tags: true }))).toBe(
+            'a: |\n  y\n',
+        );
     });
 
     test('that a block cannot hold there is written as any other is', () => {
