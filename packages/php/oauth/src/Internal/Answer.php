@@ -69,7 +69,7 @@ final class Answer
         $code = $root->member('error');
         $codes = $root->member('error_codes');
         $first = \is_array($codes) ? $codes[0] ?? null : null;
-        $number = $first instanceof JsonNumber ? self::count($first->written) : null;
+        $number = $first instanceof JsonNumber ? self::count($first->written()) : null;
 
         return new Failure(Reason::Refused, $status, \is_string($code) && self::isCode($code) ? $code : null, $number);
     }

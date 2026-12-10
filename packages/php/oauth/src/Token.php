@@ -121,7 +121,7 @@ final readonly class Token
             return null;
         }
         $written = match (true) {
-            $lasts instanceof JsonNumber => $lasts->written,
+            $lasts instanceof JsonNumber => $lasts->written(),
             \is_string($lasts) && !str_starts_with($lasts, '-') => $lasts,
             default => throw new Failure(Reason::Malformed),
         };
