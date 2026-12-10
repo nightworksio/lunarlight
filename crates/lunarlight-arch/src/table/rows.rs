@@ -223,11 +223,16 @@ pub(super) const ROWS: &[Component] = &[
     // schemes.
     core("lunarlight-registry", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
-    adapter(
-        "lunarlight-egress-reqwest",
-        Layer::Edges,
-        "lunarlight-egress",
-    ),
+    // Its TLS and its resolver are `native`'s, which every native adapter
+    // shares.
+    Component {
+        siblings: &["lunarlight-native"],
+        ..adapter(
+            "lunarlight-egress-reqwest",
+            Layer::Edges,
+            "lunarlight-egress",
+        )
+    },
     adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
     // What the native adapters share, so it is written once: the TLS a

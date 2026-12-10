@@ -209,7 +209,8 @@ or a higher one, with eight exceptions:
    `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
    workspace of its own, `files-std`) uses the component it adapts, `crypto`,
    `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
-   `store-durable-object` use `store-js`, the glue they share. `crypto`
+   `store-durable-object` use `store-js`, the glue they share, and
+   `egress-reqwest` uses `native`, what the native adapters share. `crypto`
    uses `crypto-rustcrypto` as a dev-dependency, to answer its vectors.
    No core crate names an adapter but as a dev-dependency, unless its row
    in the table lists it: it takes the port, and whoever calls it hands

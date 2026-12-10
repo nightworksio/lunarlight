@@ -3,6 +3,8 @@
 use std::error::Error;
 use std::fmt;
 
+use lunarlight_native::TlsError;
+
 /// Why a client could not be built.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -77,10 +79,16 @@ impl From<reqwest::Error> for BuildError {
     }
 }
 
-impl From<rustls::Error> for BuildError {
-    fn from(error: rustls::Error) -> Self {
-        Self::Client {
-            reason: error.to_string(),
+impl From<TlsError> for BuildError {
+    fn from(error: TlsError) -> Self {
+        match error {
+            TlsError::Roots { origin, reason } => Self::Roots { origin, reason },
+            TlsError::Identity { reason } => Self::Identity { reason },
+            // Every way TLS cannot be made that is not one of the policy's
+            // own inputs is the client's.
+            unmade => Self::Client {
+                reason: unmade.to_string(),
+            },
         }
     }
 }
@@ -142,5 +150,35 @@ mod tests {
             assert_eq!(error.to_string(), said);
             assert_eq!(error.kind(), kind);
         }
+    }
+
+    #[test]
+    fn tls_that_cannot_be_made_is_said_as_the_policy_s_part_or_the_client_s() {
+        let (origin, reason) = ("ca.pem".to_owned(), "it is empty".to_owned());
+        let roots = TlsError::Roots {
+            origin: origin.clone(),
+            reason: reason.clone(),
+        };
+        let identity = TlsError::Identity {
+            reason: reason.clone(),
+        };
+        let unmade = TlsError::Unmade {
+            reason: reason.clone(),
+        };
+        assert_eq!(
+            BuildError::from(roots),
+            BuildError::Roots {
+                origin,
+                reason: reason.clone()
+            }
+        );
+        assert_eq!(
+            BuildError::from(identity),
+            BuildError::Identity {
+                reason: reason.clone()
+            }
+        );
+        let reason = "TLS could not be set up: it is empty".to_owned();
+        assert_eq!(BuildError::from(unmade), BuildError::Client { reason });
     }
 }

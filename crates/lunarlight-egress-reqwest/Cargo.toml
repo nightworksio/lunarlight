@@ -15,19 +15,19 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem", "lunarlight-egress/problem"]
 
 [dependencies]
-aws-lc-rs.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
+# The TLS a policy asks for and the system resolver, which every native
+# adapter shares.
+lunarlight-native = { workspace = true, features = ["policy"] }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
-tokio = { workspace = true, features = ["net", "time"] }
-webpki-roots.workspace = true
 
 [dev-dependencies]
 rcgen.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "rt"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
 tokio-rustls.workspace = true
 
 [lints]

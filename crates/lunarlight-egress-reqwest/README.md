@@ -13,6 +13,9 @@ that checks every request against a `Policy` before it is sent. The two
 halves it is made of are here as well, for an application that looks names
 up its own way: `ReqwestHttp`, which sends, and `SystemResolver`.
 
+Which certificates it accepts and shows, and how it looks names up, are
+`lunarlight-native`'s, which every native adapter shares.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

@@ -10,6 +10,9 @@
 //! that checks every request against a [`Policy`] before it is sent. The two
 //! halves it is made of are here as well, for an application that looks names
 //! up its own way: [`ReqwestHttp`], which sends, and [`SystemResolver`].
+//!
+//! Which certificates it accepts and shows, and how it looks names up, are
+//! `lunarlight-native`'s, which every native adapter shares.
 
 #![forbid(unsafe_code)]
 
@@ -17,7 +20,6 @@ mod error;
 mod http;
 #[cfg(feature = "problem")]
 mod problem;
-mod resolver;
 mod tls;
 
 #[cfg(test)]
@@ -27,7 +29,7 @@ use lunarlight_egress::{Egress, Policy};
 
 pub use error::BuildError;
 pub use http::ReqwestHttp;
-pub use resolver::SystemResolver;
+pub use lunarlight_native::SystemResolver;
 pub use tls::pin;
 
 /// A client that sends what `policy` allows and nothing else, looking names

@@ -44,7 +44,7 @@ impl ReqwestHttp {
         if policy.outward == Outward::NamesUnchecked {
             return Err(BuildError::Unchecked);
         }
-        let tls = tls::accepting(&policy, rustls::crypto::aws_lc_rs::default_provider())?;
+        let tls = tls::accepting(&policy)?;
         let builder = builder(&policy, &tls);
         let builder = match policy.through() {
             Proxy::Direct => builder.no_proxy(),

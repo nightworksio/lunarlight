@@ -1946,9 +1946,9 @@ dependencies = [
 name = "lunarlight-egress-reqwest"
 version = "0.0.0"
 dependencies = [
- "aws-lc-rs",
  "lunarlight-egress",
  "lunarlight-http",
+ "lunarlight-native",
  "lunarlight-problem",
  "lunarlight-secret",
  "rcgen",
@@ -1956,7 +1956,6 @@ dependencies = [
  "rustls",
  "tokio",
  "tokio-rustls",
- "webpki-roots",
 ]
 
 [[package]]
