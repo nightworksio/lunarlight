@@ -14,6 +14,15 @@ export function utf8(text: string): Bytes {
     return ENCODER.encode(text);
 }
 
+/**
+ * Whether `text` is longer than `most` bytes of UTF-8. Each UTF-16 code unit is at least one byte,
+ * so a text of more units than `most` is told without being encoded: a reader holds a stranger's
+ * text to its bound before it spends anything on it.
+ */
+export function longerThan(text: string, most: number): boolean {
+    return text.length > most || utf8(text).length > most;
+}
+
 /** The text `bytes` are, or nothing where they are no UTF-8. */
 export function textOf(bytes: Uint8Array): string | undefined {
     try {

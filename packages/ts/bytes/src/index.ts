@@ -14,6 +14,7 @@ export {
     type Bytes,
     debugQuoted,
     joined,
+    longerThan,
     lossy,
     lower,
     same,

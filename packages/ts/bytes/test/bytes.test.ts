@@ -9,6 +9,7 @@ import {
     fromLenientBase64,
     hex,
     joined,
+    longerThan,
     lossy,
     lower,
     upper,
@@ -37,6 +38,22 @@ test('a text is its bytes of UTF-8, with a replacement for half a character', ()
     expect(utf8(at(0xfeff))).toEqual(Uint8Array.of(0xef, 0xbb, 0xbf));
     // Memory of its own, which WebCrypto takes.
     expect(utf8('a').buffer).toBeInstanceOf(ArrayBuffer);
+});
+
+test('a text is longer than a bound by its bytes of UTF-8', () => {
+    expect([
+        longerThan('', 0),
+        longerThan('a', 0),
+        longerThan('ab', 2),
+        longerThan('abc', 2),
+    ]).toEqual([false, true, false, true]);
+    // Fewer code units than the bound, and more bytes.
+    expect([longerThan(at(0xe9), 1), longerThan(at(0xe9), 2), longerThan('\ud800', 2)]).toEqual([
+        true,
+        false,
+        true,
+    ]);
+    expect(longerThan(at(0x1f600), 3)).toBe(true);
 });
 
 test('bytes are read strictly or with replacements, and a mark in front is kept', () => {
