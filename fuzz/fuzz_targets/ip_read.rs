@@ -4,10 +4,12 @@
 //! An address it reads is the one the standard library reads from the same
 //! text, is written in a form that reads back as itself, and is held by the
 //! range of every prefix around it, by its key and by every block of the
-//! registries said to hold it. A range it reads has no bit set past its
-//! prefix, is written in a form that reads back as itself, and holds its
-//! first and its last address and nothing just outside them. A text it
-//! refuses is refused by the kind its text calls for.
+//! registries said to hold it; around an IPv4-mapped address, a prefix
+//! shorter than the 96 bits before the host it maps is refused. A range it
+//! reads has no bit set past its prefix, is written in a form that reads
+//! back as itself, and holds its first and its last address and nothing
+//! just outside them. A text it refuses is refused by the kind its text
+//! calls for.
 
 #![no_main]
 
@@ -42,7 +44,16 @@ fn address_read(text: &str, address: IpAddr) {
     assert_eq!(text.parse::<IpAddr>(), Ok(address));
     assert_eq!(read(&address.to_string()), Ok(address));
     let bits = if address.is_ipv4() { 32 } else { 128 };
-    for prefix in 0..=bits {
+    // A mapped address is the IPv4 host it maps, which no range of fewer
+    // bits than those before it holds.
+    let shortest = match address {
+        IpAddr::V6(six) if six.to_ipv4_mapped().is_some() => 96,
+        _ => 0,
+    };
+    for prefix in 0..shortest {
+        assert_eq!(Range::around(address, prefix), Err(Error::Prefix));
+    }
+    for prefix in shortest..=bits {
         let around = Range::around(address, prefix).expect("a prefix within the address");
         assert!(around.contains(address), "{around} does not hold {address}");
         assert_eq!(Range::read(&around.to_string()), Ok(around));
