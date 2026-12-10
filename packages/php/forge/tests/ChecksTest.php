@@ -97,11 +97,7 @@ final class ChecksTest extends TestCase
             $required = $flow->run(static fn(): Response => new Response(200, [], $body));
             self::assertInstanceOf(Required::class, $required);
             $checks = $required->checks();
-            self::assertSame(
-                [50_001, 'c0', 'c49999', '0'],
-                [\count($checks), $checks[0], $checks[49_999], $checks[50_000]],
-                (string) $run,
-            );
+            self::assertSame([50_001, 'c0', 'c49999', '0'], [\count($checks), $checks[0], $checks[49_999], $checks[50_000]], (string) $run);
         }
     }
 
