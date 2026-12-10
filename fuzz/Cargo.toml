@@ -56,6 +56,7 @@ lunarlight-oci = { path = "../crates/lunarlight-oci" }
 # How a target polls a future once, where its implementations answer at once.
 lunarlight-port = { path = "../crates/lunarlight-port" }
 lunarlight-redact = { path = "../crates/lunarlight-redact" }
+lunarlight-registry = { path = "../crates/lunarlight-registry" }
 lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
@@ -522,6 +523,15 @@ bench = false
 [[bin]]
 name = "forge_event"
 path = "fuzz_targets/forge_event.rs"
+test = false
+doc = false
+bench = false
+
+# `registry`'s flows, reading any answer of each registry to a package's
+# versions, read back or not, its branches and a namespace's listing.
+[[bin]]
+name = "registry_read"
+path = "fuzz_targets/registry_read.rs"
 test = false
 doc = false
 bench = false

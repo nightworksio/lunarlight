@@ -860,6 +860,7 @@ dependencies = [
  "lunarlight-oci",
  "lunarlight-port",
  "lunarlight-redact",
+ "lunarlight-registry",
  "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-signature",
@@ -1062,6 +1063,22 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-secret",
  "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-registry"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "jiff",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "lunarlight-version",
+ "lunarlight-xml",
  "serde",
  "serde_json",
 ]

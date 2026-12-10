@@ -492,7 +492,7 @@ lunarlight/
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
                           forge, schedule, config, llm, token, ip, ci,
-                          lines, csv, units
+                          lines, csv, units, registry
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -617,7 +617,10 @@ lunarlight/
   authenticator data, attestation object, response, ceremony, record and
   configuration read within bounds, and any registration and sign-in made
   of them checked against a verifier that takes every signature, a counter
-  never going down) and `ci_read` (any workflow,
+  never going down), `registry_read` (any answer of each registry to a
+  package's versions, read back or not, its branches and a namespace's
+  listing, each request below the API and what is found within its
+  bounds) and `ci_read` (any workflow,
   action file, `uses:`, ID token held or answered, and answer of GitHub Actions' results
   service, a token never shown by a refusal).
   The `fuzz` workflow runs each of them every night, from the inputs the
