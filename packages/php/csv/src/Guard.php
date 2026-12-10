@@ -12,8 +12,10 @@ use SensitiveParameter;
  * A spreadsheet runs a cell that starts with `=`, `+`, `-` or `@`, or with their full-width forms,
  * which a spreadsheet in an East Asian locale reads as the same, after any spaces, tabs and line
  * ends; and OWASP counts a cell that starts with a tab or a carriage return among the dangerous
- * starts. Such a cell is written with a `'` before it, as OWASP advises. A cell of `'`s before
- * such a cell is guarded too, so that {@see Guard::unguarded()} takes one `'` off exactly the
+ * starts. Such a cell is written with a `'` before it, as OWASP advises. A plain decimal number,
+ * an optional sign, digits, and optionally a `.` and digits, is a number to a spreadsheet and runs
+ * nothing, so `-5` and `+5.5` are written as they are; `-5e3`, `- 5` and `-5+1` are guarded. A
+ * cell of `'`s before such a cell is guarded too, so that {@see Guard::unguarded()} takes one `'` off exactly the
  * cells {@see Guard::guarded()} put one on, and every cell reads back as it was written.
  */
 final class Guard
@@ -41,10 +43,16 @@ final class Guard
         return str_starts_with($cell, self::GUARD) && self::guards($rest) ? $rest : $cell;
     }
 
+    /** A plain decimal number and nothing else, which a spreadsheet reads as a number. */
+    private const string NUMBER = '/^[+-]?[0-9]+(?:\.[0-9]+)?$/D';
+
     /** Whether `cell` is guarded when written: a formula, or a formula with `'`s before it. */
     private static function guards(#[SensitiveParameter] string $cell): bool
     {
         $formula = ltrim($cell, self::GUARD);
+        if (preg_match(self::NUMBER, $formula) === 1) {
+            return false;
+        }
         if (str_starts_with($formula, "\t") || str_starts_with($formula, "\r")) {
             return true;
         }

@@ -201,6 +201,17 @@ final class CsvTest extends TestCase
         self::assertSame(';', $short->text("a;b\n")->delimiter());
     }
 
+    public function testAPlainDecimalNumberIsWrittenAsItIs(): void
+    {
+        foreach (['-5', '+5.5', '-0', '+00.10'] as $cell) {
+            self::assertSame([$cell, $cell], [Guard::guarded($cell), Guard::unguarded($cell)]);
+        }
+        foreach (['-5e3', '- 5', '-5+1', '-.5', '-5.', '-5.5.5', ' -5', "-5\n", '+-5'] as $cell) {
+            self::assertSame("'{$cell}", Guard::guarded($cell), (string) json_encode($cell));
+        }
+        self::assertSame(["'-5", "'-5"], [Guard::guarded("'-5"), Guard::unguarded("'-5")]);
+    }
+
     public function testAWriterGuardsAndQuotesEachCell(): void
     {
         $writer = new Writer();
@@ -228,7 +239,7 @@ final class CsvTest extends TestCase
 
     public function testEveryCellReadsBackAsItWasWritten(): void
     {
-        $pieces = ['', "'", '=', ' ', "\t", "\r", "\n", 'a', '-', '＠', 'x'];
+        $pieces = ['', "'", '=', ' ', "\t", "\r", "\n", 'a', '-', '＠', '5', '.'];
         foreach ($pieces as $first) {
             foreach ($pieces as $second) {
                 foreach ($pieces as $third) {
