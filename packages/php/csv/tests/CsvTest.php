@@ -23,8 +23,8 @@ final class CsvTest extends TestCase
 {
     /**
      * Rows that a run fills to the bounds of a thousand bytes: carriage returns outside quotes, the
-     * last of each the row's line end, and stray quotes, exactly; doubled quotes in quotes, each
-     * pair once.
+     * last of each the row's line end, and stray quotes, exactly; doubled quotes in quotes, the
+     * quotes around them counted, each pair once.
      *
      * @return iterable<string, array{string, string}>
      */
@@ -32,7 +32,7 @@ final class CsvTest extends TestCase
     {
         yield 'carriage returns' => [str_repeat("\r", 1001) . "\n", str_repeat("\r", 1000)];
         yield 'stray quotes' => ['a' . str_repeat('"', 999) . "\n", 'a' . str_repeat('"', 999)];
-        yield 'doubled quotes' => ['"' . str_repeat('""', 999) . "\"\n", str_repeat('"', 999)];
+        yield 'doubled quotes' => ['"' . str_repeat('""', 998) . "\"\n", str_repeat('"', 998)];
     }
 
     /**

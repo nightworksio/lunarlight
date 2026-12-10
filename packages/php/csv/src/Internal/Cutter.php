@@ -105,8 +105,10 @@ final class Cutter
                     return $this->found;
                 }
             } elseif ($byte === '"' && $this->cell === '' && !$this->opened) {
+                // The quotes around a cell are no characters of it, but bytes of its row.
                 [$this->quoted, $this->opened] = [true, true];
                 $this->step(1);
+                $this->held();
             } elseif ($byte === "\r" || $byte === '"') {
                 $this->asides(strspn($this->text, "\r\"", $this->at));
             } else {
@@ -156,6 +158,7 @@ final class Cutter
         if ($quotes % 2 === 1) {
             $this->quoted = false;
             $this->step(1);
+            $this->held();
         }
     }
 
