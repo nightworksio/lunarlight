@@ -128,11 +128,9 @@ impl Client {
         }
         // RFC 6749, section 2.3.1: the id and the secret are each
         // form-encoded first, so neither holds a `:` or a control character
-        // by the time HTTP Basic carries them.
+        // by the time HTTP Basic carries them, and the writer writes them.
         let password = Secret::new(encoded(secret.expose()));
-        Authorization::basic_header(&encoded(id), &password)
-            .map(Some)
-            .ok_or_else(|| Error::new(Reason::Setting))
+        Ok(Authorization::basic_header(&encoded(id), &password))
     }
 }
 
