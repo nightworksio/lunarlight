@@ -397,15 +397,16 @@ final class SignerTest extends TestCase
         self::assertSame('{"alg":"HS256","typ":"JWT"}', self::decoded($made->signingInput(Algorithm::HmacSha256), 0));
     }
 
-    public function testAnAssertionCountsItsSecondsTowards1970(): void
+    public function testAnAssertionCountsItsSecondsDownBefore1970Too(): void
     {
         $claims = static fn(string $when): string => self::decoded(
             Assertion::of('a', 'b', 'c', self::at($when), 0)->signingInput(Algorithm::HmacSha256),
             1,
         );
-        self::assertStringContainsString('"iat":-1,', $claims('1969-12-31T23:59:58.5Z'));
-        self::assertStringContainsString('"iat":0,', $claims('1969-12-31T23:59:59.5Z'));
+        self::assertStringContainsString('"iat":-2,', $claims('1969-12-31T23:59:58.5Z'));
+        self::assertStringContainsString('"iat":-1,', $claims('1969-12-31T23:59:59.5Z'));
         self::assertStringContainsString('"iat":-1,', $claims('1969-12-31T23:59:59Z'));
+        self::assertStringContainsString('"iat":0,', $claims('1970-01-01T00:00:00.5Z'));
     }
 
     public function testAnAssertionIsRefusedWhereItCannotBeWritten(): void

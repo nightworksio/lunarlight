@@ -64,8 +64,9 @@ final readonly class Assertion
         DateTimeImmutable $at,
         int $lasts,
     ): self {
-        // Whole seconds since 1970, towards it: a moment before it, with a fraction, is the second after.
-        $issued = $at->getTimestamp() + ($at->getTimestamp() < 0 && $at->format('u') !== '000000' ? 1 : 0);
+        // The whole second `at` is in, counted from 1970 and rounded down: a moment before 1970, with
+        // a fraction, is in the second before it, where `getTimestamp()` puts it.
+        $issued = $at->getTimestamp();
 
         return new self($issuer, $subject, $audience, $issued, $lasts, null, null, []);
     }
