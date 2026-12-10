@@ -122,7 +122,7 @@ final class Read
         if ($found === null) {
             return null;
         }
-        $raw = $found instanceof JsonNumber ? $found->written : '';
+        $raw = $found instanceof JsonNumber ? $found->written() : '';
         // Digits alone, and no more of them than the largest count has, before they are compared.
         $count = preg_match('/^[0-9]{1,16}\z/', $raw) === 1 ? (int) $raw : null;
 
