@@ -3,7 +3,7 @@
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, PrivateKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
 import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-bytes';
 
 import {
     FEWEST_KEY_BYTES,
@@ -126,10 +126,7 @@ export class Signing {
         if (!Number.isSafeInteger(lasts) || lasts < 1 || lasts > MOST_LIFE) {
             throw new TokenError('bad_lasts');
         }
-        if (
-            subject !== undefined &&
-            (subject === '' || utf8(subject).length > MOST_SUBJECT_BYTES)
-        ) {
+        if (subject !== undefined && (subject === '' || longerThan(subject, MOST_SUBJECT_BYTES))) {
             throw new TokenError('bad_subject');
         }
         const issued = secondOf(clock.now());

@@ -7,7 +7,7 @@
 // scanner finds a token, and is joined to the key id by a `.`, not a `_`: a key id may start with
 // `_`, and no part holds a `.`.
 
-import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -53,7 +53,7 @@ export interface Parts {
  * digits other than `TOKEN_VERSION`'s, and as `malformed` where it is no token of this form.
  */
 export function read(token: string): Parts {
-    if (utf8(token).length > MOST_TOKEN_BYTES) {
+    if (longerThan(token, MOST_TOKEN_BYTES)) {
         throw new TokenError('malformed');
     }
     const parts = token.split('.');
