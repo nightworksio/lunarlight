@@ -11,12 +11,19 @@ import { LOOK } from '../src/scan.ts';
 import { RANDOM, shapes } from '../src/shape.ts';
 import { LONGEST } from '../src/stream.ts';
 import * as values from '../src/values.ts';
+import { tables } from '../../tools/files.ts';
 import { rust } from './rust.ts';
 
 test('the shapes that ship are those of the Rust crate', () => {
     expect(rust['SHAPES']).toEqual(
         shapes.map(({ name, pattern, proof }) => [name, pattern, proof ?? null]),
     );
+});
+
+test('the JWT shape is the one rule the Rust crate of secrets writes', () => {
+    expect(shapes.filter(({ name }) => name === 'jwt')).toEqual([
+        { name: 'jwt', pattern: tables('secret')['JWT'] },
+    ]);
 });
 
 test.each([
