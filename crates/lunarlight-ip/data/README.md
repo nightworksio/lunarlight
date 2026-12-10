@@ -14,7 +14,7 @@ Every implementation reads the same file, a line at a time:
 
 | Line | What it holds |
 |------|---------------|
-| `ipv4 <date>`, `ipv6 <date>` | The date IANA last updated the registry, the first two lines. |
+| `iana-ipv4-special-registry <date>`, `iana-ipv6-special-registry <date>` | The registry, named as IANA names it, and the date IANA last updated it, the first two lines, which `.github/scripts/pins.py` compares with IANA's own. |
 | `<range> <flags> <name>` | A block, as a range is written, its five flags, and its name as IANA writes it. |
 
 The flags are one letter each, in the registry's order: `Source`,

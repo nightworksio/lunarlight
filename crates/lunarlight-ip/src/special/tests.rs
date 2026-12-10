@@ -9,8 +9,16 @@ fn names(address: &str) -> Vec<&'static str> {
 #[test]
 fn every_line_but_the_dates_is_a_block() {
     let lines: Vec<&str> = REGISTRY.lines().collect();
-    assert!(lines[0].starts_with("ipv4 20"), "{}", lines[0]);
-    assert!(lines[1].starts_with("ipv6 20"), "{}", lines[1]);
+    assert!(
+        lines[0].starts_with("iana-ipv4-special-registry 20"),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[1].starts_with("iana-ipv6-special-registry 20"),
+        "{}",
+        lines[1]
+    );
     assert_eq!(REGISTRY.lines().filter_map(block).count(), lines.len() - 2);
     assert!(lines.len() > 40);
 }
@@ -68,7 +76,7 @@ fn a_block_says_what_its_registry_says() {
 #[test]
 fn a_line_that_is_no_block_is_passed_over() {
     for line in [
-        "ipv4 2026-12-08",
+        "iana-ipv4-special-registry 2026-12-08",
         "",
         "10.0.0.0/8 ttff Private",
         "10.0.0.1/8 tttff Private",

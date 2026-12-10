@@ -1,5 +1,5 @@
-ipv4 2026-12-08
-ipv6 2025-10-09
+iana-ipv4-special-registry 2026-12-08
+iana-ipv6-special-registry 2025-10-09
 0.0.0.0/8 tffft "This network"
 0.0.0.0/32 tffft "This host on this network"
 10.0.0.0/8 tttff Private-Use

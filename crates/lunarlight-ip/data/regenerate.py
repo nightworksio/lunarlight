@@ -5,8 +5,9 @@ of special-purpose addresses.
     python3 -I crates/lunarlight-ip/data/regenerate.py
 
 It reads the IPv4 and the IPv6 registry as IANA publishes them, each as CSV for its blocks and as
-XML for the date it was last updated, which is the first line of the file for each. IANA releases
-its registries into the public domain (CC0 1.0). README.md says what the lines hold.
+XML for the date it was last updated. The file's first two lines name each registry, as IANA does,
+and that date, which is how .github/scripts/pins.py tells that a newer registry is out. IANA
+releases its registries into the public domain (CC0 1.0). README.md says what the lines hold.
 
 The vectors hold the first and the last address of every block, each with every block that holds
 it, worked out here with Python's own `ipaddress` and not from the file, so an implementation
@@ -22,10 +23,8 @@ import sys
 import urllib.request
 from pathlib import Path
 
-REGISTRIES = {
-    "ipv4": "https://www.iana.org/assignments/iana-ipv4-special-registry/iana-ipv4-special-registry",
-    "ipv6": "https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry",
-}
+# The registries, IPv4's first, by their names, as IANA's address of each writes it.
+REGISTRIES = ["iana-ipv4-special-registry", "iana-ipv6-special-registry"]
 
 # The columns of a block's flags, in the order a line writes them.
 FLAGS = ["Source", "Destination", "Forwardable", "Globally Reachable", "Reserved-by-Protocol"]
@@ -78,9 +77,10 @@ def slug(address):
 
 def main():
     lines, every = [], []
-    for family, url in REGISTRIES.items():
+    for name in REGISTRIES:
+        url = f"https://www.iana.org/assignments/{name}/{name}"
         updated = re.search(r"<updated>([0-9-]+)</updated>", fetched(url + ".xml"))
-        lines.append(f"{family} {updated.group(1)}\n")
+        lines.append(f"{name} {updated.group(1)}\n")
         every.extend(blocks(fetched(url + "-1.csv")))
     every.sort(key=lambda block: (block[0].version, block[0].network_address, block[0].prefixlen))
     for network, flags, name in every:
