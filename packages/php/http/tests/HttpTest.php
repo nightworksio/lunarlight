@@ -12,6 +12,7 @@ use Lunarlight\Http\Item;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +35,11 @@ final class HttpTest extends TestCase
         );
         self::assertSame(['status' => 429, 'headers' => 2, 'body' => '13 bytes'], $response->__debugInfo());
         self::assertStringNotContainsString('hunter2', print_r($response, true));
+        self::assertStringNotContainsString('hunter2', Dumps::of($response));
+        self::assertSame(
+            [[['Retry-After', '7'], ['Set-Cookie', 'hunter2']], 'token=hunter2'],
+            [$response->headers(), $response->body()],
+        );
         self::assertSame('longer than was read', new Response(200, [], null)->__debugInfo()['body']);
         self::assertSame(
             [true, true, false],

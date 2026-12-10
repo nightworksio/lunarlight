@@ -107,17 +107,17 @@ final readonly class Base implements Stringable
     public static function site(#[SensitiveParameter] string $url): ?array
     {
         $parts = Reference::split($url);
-        $scheme = strtolower($parts->scheme ?? '');
+        $scheme = strtolower($parts->scheme() ?? '');
         $own = match ($scheme) {
             'https' => '443',
             'http' => '80',
             default => null,
         };
-        if ($own === null || $parts->authority === null) {
+        if ($own === null || $parts->authority() === null) {
             return null;
         }
-        $at = strrpos($parts->authority, '@');
-        $found = self::hostAndPort($at === false ? $parts->authority : substr($parts->authority, $at + 1));
+        $at = strrpos($parts->authority(), '@');
+        $found = self::hostAndPort($at === false ? $parts->authority() : substr($parts->authority(), $at + 1));
         if ($found === null) {
             return null;
         }
@@ -157,13 +157,13 @@ final readonly class Base implements Stringable
     /** Its path, as it was written: empty where it has none. */
     public function path(): string
     {
-        return Reference::split($this->asStr())->path;
+        return Reference::split($this->asStr())->path();
     }
 
     /** Its query, as it was written, where it has one. */
     public function query(): ?string
     {
-        return Reference::split($this->asStr())->query;
+        return Reference::split($this->asStr())->query();
     }
 
     /** Whether it is an origin alone: a path of at most `/`, and no query. */
@@ -185,7 +185,7 @@ final readonly class Base implements Stringable
     public function holds(#[SensitiveParameter] string $url): bool
     {
         $root = rtrim($this->path(), '/');
-        $path = Reference::split($url)->path;
+        $path = Reference::split($url)->path();
 
         return self::originOf($url) === $this->origin()
             && str_starts_with($path, $root)
@@ -216,23 +216,23 @@ final readonly class Base implements Stringable
             throw new BaseError(BaseFault::Character);
         }
         $parts = Reference::split($text);
-        if ($parts->authority === null || !\in_array($parts->scheme, ['https', 'http'], true)) {
+        if ($parts->authority() === null || !\in_array($parts->scheme(), ['https', 'http'], true)) {
             throw new BaseError(BaseFault::Scheme);
         }
-        if (str_contains($parts->authority, '@')) {
+        if (str_contains($parts->authority(), '@')) {
             throw new BaseError(BaseFault::Login);
         }
-        $found = self::hostAndPort($parts->authority);
+        $found = self::hostAndPort($parts->authority());
         if ($found === null) {
             throw new BaseError(BaseFault::Host);
         }
-        if ($parts->fragment !== null) {
+        if ($parts->fragment() !== null) {
             throw new BaseError(BaseFault::Fragment);
         }
-        if ($parts->query !== null && !$query) {
+        if ($parts->query() !== null && !$query) {
             throw new BaseError(BaseFault::Query);
         }
-        $reached = $parts->scheme === 'https' || match ($plain) {
+        $reached = $parts->scheme() === 'https' || match ($plain) {
             Plain::Refused => false,
             Plain::Loopback => \in_array(strtolower($found[0]), self::LOOPBACK, true),
             Plain::Allowed => true,

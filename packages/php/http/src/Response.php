@@ -6,6 +6,7 @@ namespace Lunarlight\Http;
 
 use Lunarlight\Http\Internal\RateLimit;
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * What a request came to, as the caller's client received it: the status, the headers in the
@@ -13,20 +14,32 @@ use SensitiveParameter;
  *
  * Nothing here sends a request, so a package that asks a service hands the caller a request and
  * takes this back. A dump shows the headers by their count and the body by its length alone,
- * because a service that issues a credential issues it there.
+ * because a service that issues a credential issues it there: both are held in a
+ * `SensitiveParameterValue` and read through {@see Response::headers()} and
+ * {@see Response::body()}, so neither `var_export`, a cast to an array nor `json_encode` reads
+ * them, and a response is not serialised.
  */
 final readonly class Response
 {
+    /** Each header's name and value, in the order they arrived, out of every dump's reach. */
+    private SensitiveParameterValue $headers;
+
+    /** The body, or null where it was longer than the client reads, out of every dump's reach. */
+    private SensitiveParameterValue $body;
+
     /**
      * @param list<array{string, string}> $headers each name and value, in the order they arrived
      */
     public function __construct(
         public int $status,
         #[SensitiveParameter]
-        public array $headers,
+        array $headers,
         #[SensitiveParameter]
-        public ?string $body,
-    ) {}
+        ?string $body,
+    ) {
+        $this->headers = new SensitiveParameterValue($headers);
+        $this->body = new SensitiveParameterValue($body);
+    }
 
     /**
      * Each header's name and value, in the order they arrived.
@@ -35,13 +48,15 @@ final readonly class Response
      */
     public function headers(): array
     {
-        return $this->headers;
+        /** @var list<array{string, string}> */
+        return $this->headers->getValue();
     }
 
     /** The body, or null where it was longer than the client reads. */
     public function body(): ?string
     {
-        return $this->body;
+        /** @var ?string */
+        return $this->body->getValue();
     }
 
     /** Whether the status is a success, `2xx`. */
@@ -53,7 +68,7 @@ final readonly class Response
     /** The first value of the header `name`, in any case, where it was sent: {@see Headers::first()}. */
     public function header(string $name): ?string
     {
-        return Headers::first($this->headers, $name);
+        return Headers::first($this->headers(), $name);
     }
 
     /**
@@ -68,14 +83,14 @@ final readonly class Response
     public function jsonBody(MediaReading $reading = MediaReading::Strict): string
     {
         if (!$this->succeeded()) {
-            throw new CallError(CallKind::Status, $this->status, $this->body);
+            throw new CallError(CallKind::Status, $this->status, $this->body());
         }
         $named = $this->header('content-type');
         if ($named !== null && MediaType::read($named, $reading)?->isJson() !== true) {
             throw new CallError(CallKind::NotJson, $this->status);
         }
 
-        return $this->body ?? throw new CallError(CallKind::TooLong, $this->status);
+        return $this->body() ?? throw new CallError(CallKind::TooLong, $this->status);
     }
 
     /**
@@ -87,7 +102,7 @@ final readonly class Response
     public function cookies(): array
     {
         $cookies = [];
-        foreach ($this->headers as [$name, $value]) {
+        foreach ($this->headers() as [$name, $value]) {
             $cookie = strcasecmp($name, 'set-cookie') === 0 ? SetCookie::parse($value) : null;
             if ($cookie !== null) {
                 $cookies[] = $cookie;
@@ -111,7 +126,7 @@ final readonly class Response
     /** How long its `Retry-After` asks to wait, in seconds: {@see Headers::retryAfter()}. */
     public function retryAfter(): ?float
     {
-        return Headers::retryAfter($this->headers);
+        return Headers::retryAfter($this->headers());
     }
 
     /**
@@ -129,7 +144,7 @@ final readonly class Response
     {
         return match ($this->status) {
             429 => true,
-            403 => $this->retryAfter() !== null || RateLimit::noneLeft($this->headers),
+            403 => $this->retryAfter() !== null || RateLimit::noneLeft($this->headers()),
             default => false,
         };
     }
@@ -149,7 +164,7 @@ final readonly class Response
      */
     public function rateLimitWait(): ?float
     {
-        return $this->retryAfter() ?? RateLimit::reset($this->headers);
+        return $this->retryAfter() ?? RateLimit::reset($this->headers());
     }
 
     /**
@@ -168,7 +183,7 @@ final readonly class Response
     {
         $links = [];
         $length = 0;
-        foreach ($this->headers as [$name, $value]) {
+        foreach ($this->headers() as [$name, $value]) {
             if (strcasecmp($name, 'link') !== 0) {
                 continue;
             }
@@ -188,10 +203,12 @@ final readonly class Response
     /** @return array{status: int, headers: int, body: string} */
     public function __debugInfo(): array
     {
+        $body = $this->body();
+
         return [
             'status' => $this->status,
-            'headers' => \count($this->headers),
-            'body' => $this->body === null ? 'longer than was read' : \strlen($this->body) . ' bytes',
+            'headers' => \count($this->headers()),
+            'body' => $body === null ? 'longer than was read' : \strlen($body) . ' bytes',
         ];
     }
 }

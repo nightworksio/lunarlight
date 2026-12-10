@@ -415,7 +415,7 @@ final class Jar
         if ($site === null) {
             return null;
         }
-        $path = Reference::split($url)->path;
+        $path = Reference::split($url)->path();
 
         return [
             'origin' => $site['origin'],
