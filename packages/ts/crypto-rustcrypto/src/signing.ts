@@ -22,6 +22,7 @@ import {
 } from '@nightworksio/lunarlight-crypto';
 
 import { ed25519Signed, ed25519Verifies } from './ed25519.ts';
+import { mlDsaHolds } from './mldsa.ts';
 
 /** A hash an HMAC is made over: SHA-1 beside the ports' three, for the senders that still sign with it. */
 export type MacHash = Hash | 'SHA-1';
@@ -102,8 +103,8 @@ export async function sign(
  * and of `refused` for an RSA key that is not taken from `fewestRsaBits` up, as the crypto
  * package's key says: a caller that has promised to take what another verifier takes moves the
  * floor, as the Rust crate's `taking_rsa_from` does. ECDSA over the other curve's hash and RSA over
- * SHA-1 are checked as WebCrypto checks them; an ML-DSA signature is `unsupported` here, as
- * WebCrypto in a Worker checks none.
+ * SHA-1 are checked as WebCrypto checks them, and ML-DSA here, with an empty context, as WebCrypto
+ * in a Worker checks none.
  */
 export async function verify(
     algorithm: Algorithm,
@@ -127,8 +128,9 @@ export async function verify(
     if (algorithm === 'Ed25519') {
         return ed25519Verifies(key, message, signature);
     }
-    if (!signs(algorithm) && keyOf(algorithm) !== 'rsa') {
-        throw new CryptoError('unsupported', undefined, algorithm);
+    const material = key.material();
+    if (material.kind === 'ml_dsa') {
+        return mlDsaHolds(material.parameters, material.key, message, signature);
     }
     if (!key.takesFrom(fewestRsaBits)) {
         throw new CryptoError('refused');

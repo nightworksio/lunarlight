@@ -25,9 +25,12 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
 - `sign` and `verify` are the `Signer` and `Verifier` ports, for every
   algorithm the crate names: HMAC under a `SharedKey`, RSASSA-PKCS1-v1_5
   and RSASSA-PSS, ECDSA on P-256 and P-384 over SHA-256 or SHA-384 with `r`
-  and `s` at the length of the curve, and Ed25519; RSA over SHA-1 is
-  checked and never made. An ML-DSA signature is `unsupported` here, as
-  WebCrypto in a Worker checks none. Each throws a `CryptoError` of the kind
+  and `s` at the length of the curve, and Ed25519; RSA over SHA-1 and
+  ML-DSA-44, -65 and -87 are checked and never made. ML-DSA is checked here
+  rather than by WebCrypto, which in a Worker checks none, so that it is
+  answered the same on every runtime: of the message with an empty context,
+  as COSE and X.509 sign it, with SHAKE128 and SHAKE256 of its own. Each
+  throws a `CryptoError` of the kind
   Rust names: `wrong_key` for a key of another kind than the algorithm takes,
   `unsupported` for one that is never made,
   and `refused` for an RSA key the crypto package's key does not take, a
@@ -74,7 +77,7 @@ core crate. Its answers are every case of `vectors/crypto/sign/`,
 `verify/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
 `coded-seal/`, `coded-open/` and `vapid/token/`, here and inside workerd;
 an ECDSA signature is random, so it is checked by the key and not
-compared. Its budget is 3,300 bytes.
+compared. Its budget is 5,600 bytes, near 2,300 of them ML-DSA's check.
 
 ## Lunarlight
 

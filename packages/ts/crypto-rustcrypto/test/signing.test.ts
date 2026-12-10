@@ -10,7 +10,7 @@ import {
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test, vi } from 'vitest';
 
-import { vectorsOf } from '../../tools/files.ts';
+import { source, vectorsOf } from '../../tools/files.ts';
 import { mac, macHolds, publicOf, sign, verify } from '../src/index.ts';
 
 /** The JWK the vector `path` of `vectors/crypto/` signs or verifies with, as JSON. */
@@ -232,12 +232,18 @@ describe('the ports', () => {
     });
 });
 
-test('an ML-DSA signature is not checked here, and RSA over SHA-1 is never made', async () => {
-    const key = PublicKey.mlDsa('ml_dsa_44', new Uint8Array(1312));
-    await expect(verify('MlDsa44', key, utf8('m'), new Uint8Array(2420))).rejects.toThrow(
-        new CryptoError('unsupported', undefined, 'MlDsa44'),
-    );
-    await expect(verify('MlDsa65', key, utf8('m'), new Uint8Array(3309))).rejects.toThrow(
+test('an ML-DSA signature is checked by a key of its parameter set only', async () => {
+    const cases = JSON.parse(
+        source('crates/lunarlight-crypto-rustcrypto/fixtures/ml-dsa.json'),
+    ) as readonly Record<string, string>[];
+    const made = cases.find((found) => found['from'] === 'openssl' && found['set'] === 'ML-DSA-44');
+    const hexOf = (name: string) => new Uint8Array(Buffer.from(made?.[name] ?? '', 'hex'));
+    const key = PublicKey.mlDsa('ml_dsa_44', hexOf('key'));
+    const [message, signature] = [hexOf('message'), hexOf('signature')];
+    expect(await verify('MlDsa44', key, message, signature)).toBe(true);
+    expect(await verify('MlDsa44', key, utf8('another'), signature)).toBe(false);
+    expect(await verify('MlDsa44', key, message, new Uint8Array(2420))).toBe(false);
+    await expect(verify('MlDsa65', key, message, signature)).rejects.toThrow(
         expect.objectContaining({ kind: 'wrong_key' }),
     );
 });

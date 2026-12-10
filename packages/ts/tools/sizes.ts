@@ -42,9 +42,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // with the buckets read from one; SHA-256 is `bytes`'.
     crypto: 10_500,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
-    // before WebCrypto is asked; ECDH on P-256, and the records of the aes128gcm coding and of a
-    // push message.
-    'crypto-rustcrypto': 3_300,
+    // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
+    // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message.
+    'crypto-rustcrypto': 5_600,
     // A file's bytes read as UTF-8, UTF-16 or Windows-1252, by the runtime's decoders with a walk
     // where it has none or to place a refused byte, its rows cut and its delimiter found within its
     // limits, the cells of a row among them, and a row written with each cell guarded and quoted;

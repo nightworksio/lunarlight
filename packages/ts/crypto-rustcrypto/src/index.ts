@@ -8,6 +8,8 @@
  *   crate names, refused as `wrong_key`, `refused` or `unsupported` as the crate refuses it, with a
  *   `CryptoError`. {@link publicOf} is a private key's public half, and {@link mac} and
  *   {@link macHolds} an HMAC over the bytes of a key, SHA-1 among its hashes.
+ * - ML-DSA is checked here rather than by WebCrypto, which in a Worker checks none, with SHAKE of
+ *   its own, so that every runtime gives the same answer.
  * - {@link ed25519Verifies} refuses what a strict verifier refuses before WebCrypto is asked, and
  *   {@link ed25519Weak} says which points those are.
  * - {@link ed25519Signed} signs with the seed a private key exposes.

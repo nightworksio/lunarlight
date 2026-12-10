@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-crypto-rustcrypto",
-  "description": "Ed25519 signed and verified with WebCrypto, as strictly as the Rust implementation of the crypto ports checks it, and keys agreed and push messages sealed with it as it seals them",
+  "description": "Signatures made and checked with WebCrypto as the Rust implementation of the crypto ports makes and checks them, Ed25519 as strictly and ML-DSA checked without it, and keys agreed and push messages sealed as it seals them",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",
