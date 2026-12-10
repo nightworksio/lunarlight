@@ -60,7 +60,7 @@ final class Answer
      * lower-case letters and `_`, and the first of the `error_codes` some services add. Its
      * description is never read: it is free text, and may repeat what it was sent.
      */
-    public static function refusal(int $status, #[SensitiveParameter] string $body): Failure
+    private static function refusal(int $status, #[SensitiveParameter] string $body): Failure
     {
         $root = self::read($body);
         if ($root === null) {

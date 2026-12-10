@@ -107,6 +107,9 @@ final class TokenTest extends TestCase
         self::assertSame('malformed', $kind('{"error":1}'));
         self::assertSame('too_large', $kind(null));
         self::assertSame('too_large', $kind(str_repeat(' ', Token::MOST_ANSWER_BYTES + 1)));
+        $token = '{"access_token":"a"}';
+        $most = $token . str_repeat(' ', Token::MOST_ANSWER_BYTES - \strlen($token));
+        self::assertNull($kind($most), 'the most is read');
         self::assertSame('refused', $kind('{"access_token":"a"}', 199));
         $failure = self::failed(static fn() => self::read('{"error":"Bad Thing"}'));
         self::assertSame(['refused', 200, null], [$failure?->kind, $failure?->status, $failure?->errorCode]);
