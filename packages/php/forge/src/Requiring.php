@@ -45,6 +45,14 @@ final class Requiring implements Flow
     private array $checks = [];
 
     /**
+     * The names in {@see Requiring::$checks}, so that a name is looked up in time that does not
+     * grow with how many a forge lists.
+     *
+     * @var array<array-key, true>
+     */
+    private array $seen = [];
+
+    /**
      * @param Listing<string> $rules
      *
      * @internal
@@ -86,6 +94,7 @@ final class Requiring implements Flow
     {
         $this->stage = self::BRANCH;
         $this->checks = [];
+        $this->seen = [];
 
         return $this->branch;
     }
@@ -194,14 +203,16 @@ final class Requiring implements Flow
     }
 
     /**
-     * `names` added to what is required, each that is not there yet.
+     * `names` added to what is required, each that is not there yet, in the order the forge named
+     * them.
      *
      * @param list<string> $names
      */
     private function add(#[SensitiveParameter] array $names): void
     {
         foreach ($names as $name) {
-            if (!\in_array($name, $this->checks, true)) {
+            if (!isset($this->seen[$name])) {
+                $this->seen[$name] = true;
                 $this->checks[] = $name;
             }
         }
@@ -216,6 +227,7 @@ final class Requiring implements Flow
     {
         $checks = $this->checks;
         $this->checks = [];
+        $this->seen = [];
 
         return new Done(new Required($checks, $pipeline));
     }
