@@ -15,8 +15,6 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# HTTP Basic credentials, which a registry and its token service take.
-base64.workspace = true
 # A SHA-512 digest is written in lower-case hexadecimal.
 base16ct.workspace = true
 # When a token ends, by the clock the session is given.

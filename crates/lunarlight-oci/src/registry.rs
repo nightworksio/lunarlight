@@ -5,12 +5,10 @@
 use std::fmt;
 use std::sync::Arc;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_http::base::origin_of;
-use lunarlight_http::{Base, MediaReading, Plain};
+use lunarlight_http::{Authorization, Base, MediaReading, Plain};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::error::{Error, Kind};
@@ -171,6 +169,9 @@ impl Limits {
 /// service takes as HTTP Basic.
 ///
 /// The password is a [`Secret`], so its `Debug` shows the username alone.
+/// A username that holds a `:`, or either that holds a control character,
+/// cannot be carried by HTTP Basic, and is not sent: the registry refuses
+/// the request as unauthorized.
 #[derive(Debug, Clone)]
 pub struct Credentials {
     username: String,
@@ -193,11 +194,11 @@ impl Credentials {
         &self.username
     }
 
-    /// The credentials as an `Authorization` value of HTTP Basic, the
-    /// encoded pair held as a secret.
-    pub(crate) fn basic(&self) -> SecretText {
-        let pair = format!("{}:{}", self.username, self.password.expose());
-        SecretText::plain("Basic ").then_secret(Secret::new(STANDARD.encode(pair)))
+    /// The credentials as an `Authorization` value of HTTP Basic, as
+    /// `http` writes it, the encoded pair held as a secret; nothing where
+    /// HTTP Basic cannot carry them.
+    pub(crate) fn basic(&self) -> Option<SecretText> {
+        Authorization::basic_header(&self.username, &self.password)
     }
 }
 
@@ -504,10 +505,12 @@ mod tests {
         assert_eq!(credentials.username(), "robot");
         assert!(!format!("{credentials:?}").contains("hunter2"));
         assert_eq!(
-            credentials.basic().expose().as_str(),
+            credentials.basic().unwrap().expose().as_str(),
             "Basic cm9ib3Q6aHVudGVyMg=="
         );
-        assert_eq!(credentials.basic().redacted(), "Basic [REDACTED]");
+        assert_eq!(credentials.basic().unwrap().redacted(), "Basic [REDACTED]");
+        let colon = Credentials::new("ro:bot", Secret::new("hunter2".to_owned()));
+        assert!(colon.basic().is_none());
         let limits = Limits::default()
             .manifest(usize::MAX)
             .tags(5)

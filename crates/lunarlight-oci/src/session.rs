@@ -12,7 +12,7 @@ use url::Url;
 
 use crate::error::{Error, Kind};
 use crate::reference::repository_written;
-use crate::registry::{MOST_TOKEN, Registry};
+use crate::registry::{Credentials, MOST_TOKEN, Registry};
 
 /// How long before the end its token service gave it a token is asked for
 /// again, where the registry has a [`clock`](Registry::clock): enough for a
@@ -224,9 +224,13 @@ impl Session {
             return Ok(Challenged::Token(request));
         }
         let basic = challenges.iter().any(|challenge| challenge.is("Basic"));
-        match self.registry.credentials_given() {
-            Some(credentials) if basic => {
-                self.authorization = Some(credentials.basic());
+        match self
+            .registry
+            .credentials_given()
+            .and_then(Credentials::basic)
+        {
+            Some(authorization) if basic => {
+                self.authorization = Some(authorization);
                 Ok(Challenged::Again(self.authorize(request.clone())))
             }
             _ => Err(Error::answered(Kind::Unauthorized, response.status)),
@@ -265,10 +269,16 @@ impl Session {
             .request(Method::Get, SecretText::plain(url.as_str()))
             .accepting(lunarlight_http::media::JSON)
             .at_most(MOST_TOKEN);
-        Ok(match self.registry.credentials_given() {
-            Some(credentials) => request.header("Authorization", credentials.basic()),
-            None => request,
-        })
+        Ok(
+            match self
+                .registry
+                .credentials_given()
+                .and_then(Credentials::basic)
+            {
+                Some(authorization) => request.header("Authorization", authorization),
+                None => request,
+            },
+        )
     }
 
     /// The token a token service's `response` issues, kept for every later
