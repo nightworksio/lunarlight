@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-carriage-return-no-line-feed-follows-counts",
+  "input": {
+    "text": "ab\r",
+    "limits": {
+      "cell_bytes": 2
+    }
+  },
+  "expect": {
+    "error": "cell_too_long",
+    "line": 1
+  }
+}

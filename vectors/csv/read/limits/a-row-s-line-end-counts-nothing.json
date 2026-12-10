@@ -1,0 +1,20 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-row-s-line-end-counts-nothing",
+  "input": {
+    "text": "abcd\r\n",
+    "limits": {
+      "row_bytes": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["abcd"] }
+      ]
+    }
+  }
+}

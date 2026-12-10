@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-row-of-delimiters-is-many-cells",
+  "input": {
+    "text": ",,,",
+    "limits": {
+      "cells": 3
+    }
+  },
+  "expect": {
+    "error": "too_many_cells",
+    "line": 1
+  }
+}

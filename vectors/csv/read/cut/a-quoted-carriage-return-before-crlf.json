@@ -1,11 +1,8 @@
 {
   "component": "csv",
-  "case": "read/limits/a-row-counts-its-carriage-return",
+  "case": "read/cut/a-quoted-carriage-return-before-crlf",
   "input": {
-    "text": "abc\r\n",
-    "limits": {
-      "row_bytes": 4
-    }
+    "text": "\"a\r\"\r\nb"
   },
   "expect": {
     "ok": {
@@ -13,7 +10,8 @@
       "encoding": "utf-8",
       "marked": false,
       "rows": [
-        { "line": 1, "cells": ["abc"] }
+        { "line": 1, "cells": ["a\r"] },
+        { "line": 2, "cells": ["b"] }
       ]
     }
   }

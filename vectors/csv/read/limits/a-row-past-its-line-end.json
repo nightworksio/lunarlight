@@ -1,8 +1,8 @@
 {
   "component": "csv",
-  "case": "read/limits/a-row-and-its-carriage-return-past",
+  "case": "read/limits/a-row-past-its-line-end",
   "input": {
-    "text": "abcd\r\n",
+    "text": "abcde\r\n",
     "limits": {
       "row_bytes": 4
     }

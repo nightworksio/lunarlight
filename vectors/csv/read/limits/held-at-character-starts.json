@@ -1,0 +1,16 @@
+{
+  "component": "csv",
+  "case": "read/limits/held-at-character-starts",
+  "input": {
+    "text": "a,1234567é",
+    "limits": {
+      "rows": 100,
+      "row_bytes": 10,
+      "cell_bytes": 7
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}

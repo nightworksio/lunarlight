@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-carriage-return-at-the-end-is-text",
+  "input": {
+    "text": "a\r"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a\r"] }
+      ]
+    }
+  }
+}

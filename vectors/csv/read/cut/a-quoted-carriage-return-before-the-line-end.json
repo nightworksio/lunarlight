@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-quoted-carriage-return-before-the-line-end",
+  "input": {
+    "text": "\"a\r\"\nb"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a\r"] },
+        { "line": 2, "cells": ["b"] }
+      ]
+    }
+  }
+}
