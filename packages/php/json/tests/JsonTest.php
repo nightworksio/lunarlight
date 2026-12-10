@@ -258,11 +258,12 @@ final class JsonTest extends TestCase
         self::assertSame(['members' => 3], $value->__debugInfo());
         self::assertSame([], $number->__debugInfo());
         self::assertSame(
-            [['hunter3'], 'hunter2', 'access_token', '4545', ['hunter3', '1', 'pin'], '["hunter2",{"pin":null}]'],
+            [['hunter3'], 'hunter2', 'access_token', '', '4545', ['hunter3', '1', 'pin'], '["hunter2",{"pin":null}]'],
             [
                 $keyed->path(),
                 $token->said(),
-                $token->key?->name(),
+                $token->name(),
+                $root->name(),
                 $number->written(),
                 $pointer->tokens(),
                 $written->compact(),

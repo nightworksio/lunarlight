@@ -57,6 +57,15 @@ final readonly class Node
         return $this->held()[0];
     }
 
+    /**
+     * What its key says, where it is the value of a member of an object, and nothing for an item of
+     * a list or the document's own value: the name a member is looked up by.
+     */
+    public function name(): string
+    {
+        return $this->key?->name() ?? '';
+    }
+
     /** What a string says, a number as it is written, or a bool; null for any other value. */
     public function said(): string|bool|null
     {
@@ -97,11 +106,7 @@ final readonly class Node
             'array' => array_map(static fn(self $item): mixed => $item->value(), $this->children()),
             'object' => new JsonObject(array_column(
                 array_map(
-                    static fn(self $member): array => [
-                        // @infection-ignore-all equivalent: an object's member has a key
-                        $member->key?->name() ?? '',
-                        $member->value(),
-                    ],
+                    static fn(self $member): array => [$member->name(), $member->value()],
                     $this->children(),
                 ),
                 1,
