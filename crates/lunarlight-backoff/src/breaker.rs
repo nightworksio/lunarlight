@@ -5,7 +5,9 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize};
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{MapAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::draw::millis;
 use crate::target::Target;
@@ -91,7 +93,7 @@ pub const MOST_INSTANT_MS: u64 = (1 << 53) - 1;
 /// assert_eq!(breaker, Breaker::CLOSED);
 /// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(try_from = "Kept", into = "Kept")]
+#[serde(try_from = "Object", into = "Kept")]
 pub struct Breaker {
     /// How many failures were counted in a row.
     failures: u32,
@@ -399,10 +401,38 @@ impl From<Breaker> for Kept {
     }
 }
 
-impl TryFrom<Kept> for Breaker {
+/// A kept breaker read from an object alone. A struct that derives
+/// `Deserialize` takes one from an array as well, its items read as the
+/// fields in order, where the PHP and TypeScript packages ask for an
+/// object; a kept breaker holds nothing but numbers, so an object at its
+/// top is all that is asked of it.
+struct Object(Kept);
+
+impl<'de> Deserialize<'de> for Object {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_map(Members).map(Object)
+    }
+}
+
+/// What reads a kept breaker's members, and nothing else.
+struct Members;
+
+impl<'de> Visitor<'de> for Members {
+    type Value = Kept;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a breaker as it is kept, an object")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, members: A) -> Result<Kept, A::Error> {
+        Kept::deserialize(MapAccessDeserializer::new(members))
+    }
+}
+
+impl TryFrom<Object> for Breaker {
     type Error = Later;
 
-    fn try_from(kept: Kept) -> Result<Self, Later> {
+    fn try_from(Object(kept): Object) -> Result<Self, Later> {
         let held = |ms: Option<u64>| match ms {
             Some(ms) if ms > MOST_INSTANT_MS => Err(Later(ms)),
             ms => Ok(ms),

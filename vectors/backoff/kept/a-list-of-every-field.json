@@ -1,0 +1,16 @@
+{
+  "component": "backoff",
+  "case": "kept/a-list-of-every-field",
+  "input": {
+    "kept": [
+      0,
+      0,
+      null,
+      null,
+      null
+    ]
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}
