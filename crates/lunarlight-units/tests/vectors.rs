@@ -26,12 +26,16 @@
 //!   case does not say the meaning of, `unit` for any other unit, `places`
 //!   for more than 18 digits after the point once the zeros at their end
 //!   are left off, `partial_byte` for a fraction of a byte, and
-//!   `too_large` for more than 2⁶³ − 1 bytes, in that order.
+//!   `too_large` for more than 2⁶³ − 1 bytes, in that order. A `unit`
+//!   that is a slip of a symbol comes with `meant`, that symbol: the
+//!   nearest within `named`'s standard budget, compared without ASCII's
+//!   case, the first of `B`, `kB` … `EB`, `KiB` … `EiB` where two are
+//!   equally near: `{ "error": "unit", "meant": "MB" }` for `10 MBB`.
 
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_units::{Bare, Places, System, read, write};
+    use lunarlight_units::{Bare, Error, Places, System, read, write};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -72,6 +76,7 @@ mod runner {
         });
         match read(&input.text, bare) {
             Ok(bytes) => json!({ "ok": { "bytes": bytes.to_string() } }),
+            Err(Error::Unit { meant: Some(meant) }) => json!({ "error": "unit", "meant": meant }),
             Err(error) => json!({ "error": error.kind() }),
         }
     }

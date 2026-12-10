@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "read/a-unit-with-a-letter-too-many",
+  "input": {
+    "text": "10 MBB"
+  },
+  "expect": {
+    "error": "unit",
+    "meant": "MB"
+  }
+}

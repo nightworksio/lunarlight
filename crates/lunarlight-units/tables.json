@@ -33,6 +33,7 @@
       "the size is more than 9223372036854775807 bytes"
     ]
   ],
+  "MEANT": "; did you mean `{meant}`?",
   "MOST_BYTES": "9223372036854775807",
   "MOST_FRACTION_DIGITS": 18,
   "MOST_PLACES": 3,

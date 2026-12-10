@@ -130,13 +130,21 @@ fn unit_of(written: &str, bare: Bare) -> Result<Unit, Error> {
             .units()
             .get(at.saturating_add(1))
             .copied()
-            .ok_or(Error::Unit);
+            .ok_or(Error::Unit { meant: None });
     }
     let spelt = prefix.is_some()
         || Unit::ALL
             .into_iter()
             .any(|unit| unit.name().eq_ignore_ascii_case(written));
-    Err(if spelt { Error::Ambiguous } else { Error::Unit })
+    // A spelling that could mean several sizes is told apart from a slip
+    // of one: `KB` names no one symbol to suggest, and `MBB` names `MB`.
+    Err(if spelt {
+        Error::Ambiguous
+    } else {
+        Error::Unit {
+            meant: Unit::nearest(written).map(Unit::name),
+        }
+    })
 }
 
 /// The digits before and after the point of `number`, where it is digits

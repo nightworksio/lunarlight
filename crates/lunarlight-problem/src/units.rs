@@ -17,7 +17,7 @@ impl Explain for Error {
             Self::Ambiguous => {
                 "Write the unit's symbol: kB, MB or GB for thousands, KiB, MiB or GiB for 1024s."
             }
-            Self::Unit => {
+            Self::Unit { .. } => {
                 "Write the unit as one of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB."
             }
             Self::TooLarge => "Write a size of at most 8 EiB less a byte.",
@@ -55,7 +55,7 @@ mod tests {
                 "Write the unit's symbol: kB, MB or GB for thousands, KiB, MiB or GiB for 1024s.",
             ),
             (
-                Error::Unit,
+                Error::Unit { meant: None },
                 "Write the unit as one of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB.",
             ),
             (

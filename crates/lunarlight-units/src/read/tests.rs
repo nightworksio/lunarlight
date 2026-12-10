@@ -72,13 +72,31 @@ fn a_spelling_that_could_mean_another_size_is_refused() {
         "1e3 B",
         "1 ZB",
         "1 bytes",
-        "1 Ki",
         "1 G B",
         "1 GB GB",
         "1 kB\u{a0}",
         "1 x",
+        "10 MBB",
     ] {
-        assert_eq!(strict(unknown), Err(Error::Unit), "{unknown:?}");
+        assert!(
+            matches!(strict(unknown), Err(Error::Unit { .. })),
+            "{unknown:?}"
+        );
+    }
+    // A slip of a symbol is refused with the symbol it meant, and a unit
+    // near none with none.
+    for (unknown, meant) in [
+        ("10 MBB", Some("MB")),
+        // `kB` and `KiB` are each one edit from `Ki`; the first listed wins.
+        ("1 Ki", Some("kB")),
+        ("1 G B", Some("GB")),
+        ("1 kB\u{a0}", Some("kB")),
+        ("1 ZB", Some("B")),
+        ("1 bytes", None),
+        ("1 GB GB", None),
+        ("1e3 B", None),
+    ] {
+        assert_eq!(strict(unknown), Err(Error::Unit { meant }), "{unknown:?}");
     }
 }
 
@@ -104,7 +122,10 @@ fn a_bare_letter_is_read_as_the_caller_says() {
     assert_eq!(read("1 GB", Bare::Binary), Ok(1_000_000_000));
     assert_eq!(read("1 GiB", Bare::Decimal), Ok(1 << 30));
     assert_eq!(read("1 KB", Bare::Binary), Err(Error::Ambiguous));
-    assert_eq!(read("1 Ki", Bare::Binary), Err(Error::Unit));
+    assert_eq!(
+        read("1 Ki", Bare::Binary),
+        Err(Error::Unit { meant: Some("kB") })
+    );
 }
 
 #[test]

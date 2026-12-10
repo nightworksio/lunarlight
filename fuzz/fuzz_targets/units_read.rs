@@ -5,7 +5,8 @@
 //! bare letter means where the text has none; written in either system to
 //! any places, it reads back as near as those places hold, and the largest
 //! sizes, which round past the most, are refused as too large. A text it
-//! refuses is refused by the kind its text calls for.
+//! refuses is refused by the kind its text calls for, and a unit refused
+//! with the symbol it meant names one there is.
 
 #![no_main]
 
@@ -62,6 +63,9 @@ fn refused_for(text: &str, refused: Error) {
     match refused {
         Error::TooLong => assert!(text.len() > MOST_TEXT_BYTES),
         Error::Empty => assert!(text.trim_ascii().is_empty()),
+        Error::Unit {
+            meant: Some(meant),
+        } => assert!(lunarlight_units::Unit::named(meant).is_some(), "{meant}"),
         _ => assert!(text.len() <= MOST_TEXT_BYTES && !text.trim_ascii().is_empty()),
     }
 }

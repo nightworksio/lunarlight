@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "read/a-unit-cut-short",
+  "input": {
+    "text": "5 Gi"
+  },
+  "expect": {
+    "error": "unit",
+    "meant": "GB"
+  }
+}

@@ -15,7 +15,7 @@ fn the_tables_are_the_constants() {
         Error::Number,
         Error::Places,
         Error::PartialByte,
-        Error::Unit,
+        Error::Unit { meant: None },
         Error::Ambiguous,
         Error::TooLarge,
     ]
@@ -26,6 +26,9 @@ fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "KINDS": kinds,
+            // What follows the words of `unit` where it names the symbol it
+            // meant, with `{meant}` for the symbol.
+            "MEANT": Error::meant_says("{meant}"),
             "MOST_BYTES": MOST_BYTES.to_string(),
             "MOST_FRACTION_DIGITS": MOST_FRACTION_DIGITS,
             "MOST_PLACES": MOST_PLACES,

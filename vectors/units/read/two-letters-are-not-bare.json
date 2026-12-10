@@ -6,6 +6,7 @@
     "bare": "binary"
   },
   "expect": {
-    "error": "unit"
+    "error": "unit",
+    "meant": "kB"
   }
 }

@@ -5,6 +5,7 @@
     "text": "1 kB "
   },
   "expect": {
-    "error": "unit"
+    "error": "unit",
+    "meant": "kB"
   }
 }

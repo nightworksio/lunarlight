@@ -23,8 +23,14 @@ pub enum Error {
     Places,
     /// A count of bytes has a fraction: a byte is not split.
     PartialByte,
-    /// The unit is none this reads.
-    Unit,
+    /// The unit is none this reads. Where it is a slip of a symbol, as
+    /// `MBB` is of `MB`, `meant` is that symbol: `named`'s nearest within
+    /// its standard budget. It is one of the units' own symbols, so the
+    /// error still holds nothing of the text.
+    Unit {
+        /// The symbol the unit most likely meant, where one is near it.
+        meant: Option<&'static str>,
+    },
     /// The unit is not written as its symbol, and could mean thousands,
     /// 1024s or bits: `KB`, `kb`, `Mb`, `kib`, or a bare `K` where the
     /// caller has not said what a bare letter means.
@@ -44,7 +50,7 @@ impl Error {
             Self::Number => "number",
             Self::Places => "places",
             Self::PartialByte => "partial_byte",
-            Self::Unit => "unit",
+            Self::Unit { .. } => "unit",
             Self::Ambiguous => "ambiguous",
             Self::TooLarge => "too_large",
         }
@@ -53,20 +59,34 @@ impl Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Self::Unit { meant: Some(meant) } = self {
+            return write!(f, "{}{}", Self::UNIT, Self::meant_says(meant));
+        }
         f.write_str(match self {
             Self::Empty => "the text holds no size",
             Self::TooLong => "the text is longer than any size is written in",
             Self::Number => "the number is not digits with at most one point between them",
             Self::Places => "the number has more than 18 digits after its point",
             Self::PartialByte => "a count of bytes has no fraction",
-            Self::Unit => {
-                "the unit is none of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB"
-            }
+            Self::Unit { .. } => Self::UNIT,
             Self::Ambiguous => {
                 "the unit could mean thousands, 1024s or bits: write kB or KiB, MB or MiB, and so on"
             }
             Self::TooLarge => "the size is more than 9223372036854775807 bytes",
         })
+    }
+}
+
+impl Error {
+    /// What [`Error::Unit`] says.
+    const UNIT: &str =
+        "the unit is none of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB";
+
+    /// What follows the words of [`Error::Unit`] where it names the symbol
+    /// the unit most likely meant.
+    #[must_use]
+    pub fn meant_says(meant: &str) -> String {
+        format!("; did you mean `{meant}`?")
     }
 }
 
@@ -101,7 +121,7 @@ mod tests {
                 "a count of bytes has no fraction",
             ),
             (
-                Error::Unit,
+                Error::Unit { meant: None },
                 "unit",
                 "the unit is none of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB",
             ),
@@ -119,5 +139,15 @@ mod tests {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.to_string(), message);
         }
+    }
+
+    #[test]
+    fn a_unit_there_is_not_names_the_symbol_it_meant() {
+        let error = Error::Unit { meant: Some("MB") };
+        assert_eq!(error.kind(), "unit");
+        assert_eq!(
+            error.to_string(),
+            "the unit is none of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB; did you mean `MB`?"
+        );
     }
 }
