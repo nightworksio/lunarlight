@@ -18,9 +18,9 @@ readBump('Bump the actions group with 2 updates'); // undefined
 readBump('Update README to v2 format'); // undefined
 ```
 
-- Dependabot: `Bump x from a to b`, with ` in /dir` or ` in the y group`
-  after it, and `Update x requirement from a to b`, whose requirements may
-  hold a space.
+- Dependabot: `Bump x from a to b`, followed by a space and `in /dir` or
+  `in the y group`, and `Update x requirement from a to b`, whose
+  requirements may hold a space.
 - Renovate: `Update dependency x to v2`, and `Pin dependency x to 1.2.3`,
   with each manager's topic words left out of the package: `Rust crate`,
   `module`, `helm release` and `terraform` before it, and `action`,
@@ -29,8 +29,8 @@ readBump('Update README to v2 format'); // undefined
   `Update … to`, `to version` and `to latest version` forms of pyup,
   Scala Steward and Depfu.
 - Tags in brackets, a conventional commit's type and a gitmoji may stand
-  before the form, and ` in …`, ` (…)`, ` […]` and ` - …` after it. A
-  keyword is read in either case, and white space as one space.
+  before the form, and a space and `in …`, `(…)`, `[…]` or `- …` after
+  it. A keyword is read in either case, and white space as one space.
 - A title that is no bot's is `undefined`: a group or a list of packages,
   a version with no digit, a version with a space outside a requirement,
   or a title longer than `MOST_TITLE_BYTES`, 1024 bytes of UTF-8. A `v`
@@ -50,10 +50,14 @@ readBumps(message);
 ```
 
 `readBumps` reads Dependabot's message into every package it bumps: the
-lines `Updates \`x\` from a to b`of a group, the sentence`Bumps [x](…) from
-a to b.`of a single update, and the`updated-dependencies:`block after a`---`line, read as the few lines Dependabot writes and never as YAML. Each
-update's`evidence`says which of the two names it:`text`, `metadata`(with no version it goes from),`both`, or `text_over_metadata`, where the
-two give different versions and the text's stand. The subject must be a
-bot's too, a title `readBump` reads, a group's title (`declared`keeps its
-count) or a list of the packages the body names. Any other message is`undefined`, so is one longer than `MOST_MESSAGE_BYTES`, 262144 bytes of
-UTF-8, and no more than `MOST_UPDATES`, 256, are kept.
+lines ``Updates `x` from a to b`` of a group, the sentence
+`Bumps [x](…) from a to b.` of a single update, and the
+`updated-dependencies:` block after a `---` line, read as the few lines
+Dependabot writes and never as YAML. Each update's `evidence` says which of
+the two names it: `text`, `metadata` (with no version it goes from),
+`both`, or `text_over_metadata`, where the two give different versions and
+the text's stand. The subject must be a bot's too, a title `readBump`
+reads, a group's title (`declared` keeps its count) or a list of the
+packages the body names. Any other message is `undefined`, so is one
+longer than `MOST_MESSAGE_BYTES`, 262144 bytes of UTF-8, and no more than
+`MOST_UPDATES`, 256, are kept.
