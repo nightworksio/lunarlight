@@ -262,6 +262,12 @@ fn each_coordinate_is_as_long_as_its_curve_s_and_none_is_compressed() {
         reason(&cose(&with(meriadoc(), -3, V::Bytes(vec![1; 33])))),
         Reason::Invalid
     );
+    // Together as long as a point, each of another length than the curve's.
+    let shifted = with(meriadoc(), -2, V::Bytes(vec![1; 31]));
+    assert_eq!(
+        reason(&cose(&with(shifted, -3, V::Bytes(vec![1; 33])))),
+        Reason::Invalid
+    );
     assert_eq!(
         reason(&cose(&with(
             meriadoc(),

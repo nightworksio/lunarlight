@@ -187,7 +187,11 @@ fn ec2(members: &Entries<'_>) -> Result<PublicKey, KeyError> {
         return Err(Reason::Unsupported.into());
     }
     let y = y.bytes().ok_or(Reason::Encoding)?;
-    if x.len() != curve.length() || y.len() != curve.length() {
+    // Where `x` is as long as the curve's coordinate, the point is as long
+    // as the curve's only where `y` is too, and `PublicKey::ec` refuses one
+    // of another length as invalid; so `x` is the one asked here, which
+    // keeps a short `x` and a long `y` from passing as a point together.
+    if x.len() != curve.length() {
         return Err(Reason::Invalid.into());
     }
     PublicKey::ec(curve, &[&[0x04][..], x, y].concat())

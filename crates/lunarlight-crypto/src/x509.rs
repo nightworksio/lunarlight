@@ -811,11 +811,14 @@ fn validity(reader: &mut Reader<'_>) -> Option<(i64, i64)> {
 /// `GeneralizedTime` of `YYYYMMDDHHMMSSZ`, each in whole seconds of UTC, as
 /// RFC 5280 has a certificate write them; in seconds since the Unix epoch.
 fn moment(reader: &mut Reader<'_>) -> Option<i64> {
-    let (written, century) = match reader.peek()? {
-        tag if tag == Tag::UTC_TIME => (reader.element(Tag::UTC_TIME)?, true),
-        tag if tag == Tag::GENERALIZED_TIME => (reader.element(Tag::GENERALIZED_TIME)?, false),
-        _ => return None,
-    };
+    // What is no UTCTime is read as a GeneralizedTime, the one other form,
+    // and an element of any third tag is refused there.
+    let century = reader.peek()? == Tag::UTC_TIME;
+    let written = reader.element(if century {
+        Tag::UTC_TIME
+    } else {
+        Tag::GENERALIZED_TIME
+    })?;
     let (zone, digits) = written.split_last()?;
     if *zone != b'Z' || !digits.iter().all(u8::is_ascii_digit) {
         return None;
