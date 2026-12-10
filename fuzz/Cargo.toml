@@ -16,6 +16,9 @@ cargo-fuzz = true
 # input when they are derived from its bytes.
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
+# A secret's value answered by Secrets Manager, and a Lambda event, read from
+# any bytes.
+lunarlight-aws = { path = "../crates/lunarlight-aws" }
 # A breaker read from any JSON a store holds, and taken through any run.
 lunarlight-backoff = { path = "../crates/lunarlight-backoff" }
 # The keys and attestations of passkeys, read in CTAP2's canonical form.
@@ -80,6 +83,9 @@ lunarlight-yaml = { path = "../crates/lunarlight-yaml" }
 jiff = { version = "1", default-features = false, features = ["std"] }
 # How a browser reads a URL's host, which the outward target holds egress to.
 url = { version = "2.5", default-features = false, features = ["std"] }
+# How a body that is not text is written in a Lambda response, which the aws
+# target reads back.
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 # A second reader of JSON, which the json targets are held to.
 serde_json = "1"
 # What tells whether a text is JSON without reading it into a value, as the
@@ -584,6 +590,17 @@ bench = false
 [[bin]]
 name = "units_read"
 path = "fuzz_targets/units_read.rs"
+test = false
+doc = false
+bench = false
+
+# `aws::secrets` and `aws::lambda`: any answer of Secrets Manager read with
+# its named values, a secret never shown; any event read as a request of
+# Lambda's payload 2.0, written again and read as itself; and any body
+# written as a response and read back.
+[[bin]]
+name = "aws_read"
+path = "fuzz_targets/aws_read.rs"
 test = false
 doc = false
 bench = false

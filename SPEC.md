@@ -501,7 +501,7 @@ lunarlight/
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
                           forge, schedule, config, llm, token, ip, ci,
-                          lines, csv, units, registry, socket
+                          lines, csv, units, registry, socket, aws
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -633,7 +633,11 @@ lunarlight/
   configuration read within bounds, and any registration and sign-in made
   of them checked against a verifier that takes every signature, by a
   relying party that takes every format too, a counter never going down),
-  `registry_read` (any answer of each registry to a
+  `aws_read` (any answer of Secrets Manager read with its named values,
+  a secret's value never shown, any event read as a request of Lambda's
+  payload 2.0, written again and read as itself, and any body written as
+  a response and read back), `registry_read` (any answer of each
+  registry to a
   package's versions, read back or not, its branches and a namespace's
   listing, each request below the API and what is found within its
   bounds) and `ci_read` (any workflow,
