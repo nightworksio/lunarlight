@@ -23,6 +23,7 @@ final readonly class Limits
         'field' => 16_384,
         'entries' => 20_000,
         'depth' => 64,
+        'cells' => 16_384,
     ];
 
     public function __construct(
@@ -32,6 +33,7 @@ final readonly class Limits
         public int $field = self::DEFAULTS['field'],
         public int $entries = self::DEFAULTS['entries'],
         public int $depth = self::DEFAULTS['depth'],
+        public int $cells = self::DEFAULTS['cells'],
     ) {}
 
     /** Refuses `bytes` when they are more than the limit. Every reader asks this first. */

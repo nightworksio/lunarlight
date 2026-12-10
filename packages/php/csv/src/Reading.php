@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Csv;
 
-use InvalidArgumentException;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Csv\Internal\Cutter;
 use Lunarlight\Csv\Internal\Decoding;
@@ -24,16 +23,11 @@ final readonly class Reading
     /** The delimiters a reading finds, in the order it prefers them. */
     public const array DELIMITERS = [',', ';', "\t", '|'];
 
-    /** @throws InvalidArgumentException where `delimiter` is not one character of ASCII */
     public function __construct(
         private Limits $limits = new Limits(),
-        private ?string $delimiter = null,
+        private ?Delimiter $delimiter = null,
         private bool $windows1252 = false,
-    ) {
-        if ($delimiter !== null && (\strlen($delimiter) !== 1 || \ord($delimiter) > 0x7F)) {
-            throw new InvalidArgumentException('a delimiter is one character of ASCII');
-        }
-    }
+    ) {}
 
     /** The same reading, within `limits`. */
     public function limits(Limits $limits): self
@@ -42,11 +36,10 @@ final readonly class Reading
     }
 
     /**
-     * The same reading, cutting every row at `delimiter` rather than at the one found.
-     *
-     * @throws InvalidArgumentException where it is not one character of ASCII
+     * The same reading, cutting every row at `delimiter` rather than at the one found. It is one of
+     * the four a reading finds: a quote or a line end cuts nothing a reader can tell from a cell.
      */
-    public function delimiter(string $delimiter): self
+    public function delimiter(Delimiter $delimiter): self
     {
         return new self($this->limits, $delimiter, $this->windows1252);
     }
@@ -109,7 +102,7 @@ final readonly class Reading
     /**
      * The rows of `text`, and the delimiter they were cut at.
      *
-     * @return array{list<Row>, string}
+     * @return array{list<Row>, Delimiter}
      *
      * @throws CsvError
      */
@@ -117,7 +110,7 @@ final readonly class Reading
     {
         $delimiter = $this->delimiter ?? $this->found($text);
 
-        return [Cutter::rows($text, $delimiter, $this->limits), $delimiter];
+        return [Cutter::rows($text, $delimiter->value, $this->limits), $delimiter];
     }
 
     /**
@@ -125,13 +118,13 @@ final readonly class Reading
      * every row is, within the limit of a row and no other, and a first row that is refused under a
      * delimiter is no row under it.
      */
-    private function found(#[SensitiveParameter] string $text): string
+    private function found(#[SensitiveParameter] string $text): Delimiter
     {
-        $first = new Limits(PHP_INT_MAX, PHP_INT_MAX, $this->limits->mostRowBytes(), PHP_INT_MAX);
-        [$best, $most] = [',', 1];
-        foreach (self::DELIMITERS as $delimiter) {
+        $first = new Limits(PHP_INT_MAX, PHP_INT_MAX, $this->limits->mostRowBytes(), PHP_INT_MAX, PHP_INT_MAX);
+        [$best, $most] = [Delimiter::Comma, 1];
+        foreach (Delimiter::cases() as $delimiter) {
             try {
-                $rows = Cutter::rows($text, $delimiter, $first, true);
+                $rows = Cutter::rows($text, $delimiter->value, $first, true);
             } catch (CsvError) {
                 continue;
             }

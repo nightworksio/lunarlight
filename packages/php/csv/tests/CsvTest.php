@@ -13,6 +13,7 @@ use Lunarlight\Csv\Guard;
 use Lunarlight\Csv\Limits;
 use Lunarlight\Csv\Reading;
 use Lunarlight\Csv\Reason;
+use Lunarlight\Csv\Row;
 use Lunarlight\Csv\Writer;
 use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\TestCase;
@@ -50,17 +51,14 @@ final class CsvTest extends TestCase
         }
     }
 
-    public function testADelimiterIsOneCharacterOfAscii(): void
+    public function testADelimiterIsOneOfTheFourAReadingFinds(): void
     {
-        self::assertSame(';', new Reading()->delimiter(';')->text('a;b')->delimiter());
-        self::assertSame("\x7F", new Reading()->delimiter("\x7F")->text('a')->delimiter());
-        foreach (['', ';;', 'é', "\x80"] as $delimiter) {
-            try {
-                new Reading()->delimiter($delimiter);
-                self::fail("{$delimiter} was taken");
-            } catch (InvalidArgumentException $refused) {
-                self::assertSame('a delimiter is one character of ASCII', $refused->getMessage());
-            }
+        $named = new Reading()->delimiter(Delimiter::Semicolon)->text('a;b');
+        self::assertSame(Delimiter::Semicolon, $named->delimiter());
+        $each = array_map(static fn(Delimiter $one): string => $one->value, Delimiter::cases());
+        self::assertSame(Reading::DELIMITERS, $each);
+        foreach (['', ';;', 'X', '"', "\n", "\r"] as $other) {
+            self::assertNull(Delimiter::tryFrom($other));
         }
     }
 
@@ -109,7 +107,8 @@ final class CsvTest extends TestCase
         $high = "\xFE\xFF\x00a\x00\t\x00b\x00\r\x00\n\xD8\x3D\xDC\x69\x00\t\x00c";
         foreach ([[$low, Encoding::Utf16Le], [$high, Encoding::Utf16Be]] as [$bytes, $encoding]) {
             $table = new Reading()->read($bytes);
-            self::assertSame([$encoding, true, "\t"], [$table->encoding(), $table->marked(), $table->delimiter()]);
+            $read = [$table->encoding(), $table->marked(), $table->delimiter()->value];
+            self::assertSame([$encoding, true, "\t"], $read);
             self::assertSame(["\u{1F469}", 'c'], $table->rows()[1]->cells());
         }
         // The last character of two bytes of UTF-8, the first of three, and the last of three.
@@ -160,6 +159,67 @@ final class CsvTest extends TestCase
         self::assertSame("a\x7F", new Reading()->windows1252()->read("a\x7F")->rows()[0]->cells()[0]);
     }
 
+    public function testAQuotedCarriageReturnBeforeTheLineEndIsACharacterOfItsCell(): void
+    {
+        $cells = static fn(string $text): array => array_map(
+            static fn(Row $row): array => $row->cells(),
+            new Reading()->delimiter(Delimiter::Comma)->text($text)->rows(),
+        );
+        self::assertSame([["a\r"], ['b']], $cells("\"a\r\"\nb"));
+        self::assertSame([["a\r"], ['b']], $cells("\"a\r\"\r\nb"));
+        self::assertSame([['a'], ['b']], $cells("a\r\nb"));
+        self::assertSame([["a\r"]], $cells("a\r"));
+        self::assertSame([["a\r", 'b']], $cells("a\r,b"));
+    }
+
+    public function testALineEndCountsTowardNoBoundWhetherItIsCrlfOrLf(): void
+    {
+        foreach ([new Limits()->rowBytes(2), new Limits()->cellBytes(2)] as $limits) {
+            $reading = new Reading($limits, Delimiter::Comma);
+            self::assertCount(1, $reading->text("ab\n")->rows());
+            self::assertCount(1, $reading->text("ab\r\n")->rows());
+            self::assertCount(2, $reading->text("ab\r\ncd")->rows());
+            foreach (["ab\r", "ab\rc", "\"ab\r\"\n"] as $text) {
+                self::refused(static fn() => $reading->text($text));
+            }
+        }
+    }
+
+    public function testARowOfMoreCellsThanAreReadIsRefusedOnItsLine(): void
+    {
+        $three = new Reading(new Limits()->cells(3), Delimiter::Comma);
+        self::assertCount(2, $three->text("a,b,c\nd,e,f")->rows());
+        foreach ([["a\nb,c,d,e", 2], [',,,', 1]] as [$text, $line]) {
+            $refused = self::refused(static fn() => $three->text($text));
+            $found = [$refused->reason(), $refused->line(), $refused->most()];
+            self::assertSame([Reason::TooManyCells, $line, 3], $found);
+        }
+        $both = new Reading(new Limits()->cells(3)->rowBytes(3), Delimiter::Comma);
+        self::assertSame(Reason::RowTooLong, self::refused(static fn() => $both->text('a,b,c'))->reason());
+        $said = new CsvError(Reason::TooManyCells, 4, limit: 3)->getMessage();
+        self::assertSame('line 4: a row has more cells than are read, which is 3 cells', $said);
+        self::assertSame(16_384, new Limits()->mostCells());
+    }
+
+    public function testTheBoundsAreHeldWhereACharacterStarts(): void
+    {
+        // Each bound is passed at the end of a character, and the row's first where both are.
+        $limits = new Limits(100, 100, 10, 7);
+        $row = self::refused(static fn() => new Reading($limits)->text('a,1234567é'));
+        self::assertSame(Reason::RowTooLong, $row->reason());
+        $cell = new Limits(100, 100, 20, 7);
+        $cellFirst = self::refused(static fn() => new Reading($cell)->text('a,1234567é'));
+        self::assertSame(Reason::CellTooLong, $cellFirst->reason());
+        // A carriage return that turns out to be a character leaves the row past its bound at once.
+        $row = new Limits(100, 100, 3, 100);
+        self::assertSame(Reason::RowTooLong, self::refused(static fn() => new Reading($row)->text("abc\rd"))->reason());
+        // In quotes, a run of several bytes is held at its characters too.
+        $quoted = new Limits(100, 100, 100, 3);
+        $refused = self::refused(static fn() => new Reading($quoted)->text('"éé"'));
+        self::assertSame(Reason::CellTooLong, $refused->reason());
+        self::assertCount(1, new Reading(new Limits(100, 100, 100, 4))->text('"éé"')->rows());
+    }
+
     public function testARowAnswersItsCellsAndWhetherItHoldsAnything(): void
     {
         $rows = new Reading()->text(" ,\u{3000}\nx,y")->rows();
@@ -195,13 +255,13 @@ final class CsvTest extends TestCase
             ['"a;b', ','],
         ] as [$text, $delimiter]) {
             try {
-                self::assertSame($delimiter, new Reading()->text($text)->delimiter(), $text);
+                self::assertSame($delimiter, new Reading()->text($text)->delimiter()->value, $text);
             } catch (CsvError $refused) {
                 self::assertSame('unclosed', $refused->kind());
             }
         }
         $short = new Reading()->limits(new Limits()->rowBytes(4));
-        self::assertSame(';', $short->text("a;b\n")->delimiter());
+        self::assertSame(';', $short->text("a;b\n")->delimiter()->value);
     }
 
     public function testAPlainDecimalNumberIsWrittenAsItIs(): void
@@ -232,10 +292,10 @@ final class CsvTest extends TestCase
         self::assertSame("\"\u{FEFF}a\"", $writer->cell("\u{FEFF}a"));
         self::assertSame("a\u{FEFF}", $writer->cell("a\u{FEFF}"));
         // The bytes a fuzzer found: UTF-16 whose first character after its mark is a second mark.
-        $table = new Reading()->delimiter("\t")->read("\xFE\xFF\xFE\xFF\xD1\xD5\xEF\xBB\xBF\xBB");
+        $table = new Reading()->delimiter(Delimiter::Tab)->read("\xFE\xFF\xFE\xFF\xD1\xD5\xEF\xBB\xBF\xBB");
         $first = $table->rows()[0]->cells();
         self::assertSame(["\u{FEFF}\u{D1D5}\u{EFBB}\u{BFBB}"], $first);
-        $again = new Reading()->delimiter(',')->text($writer->row($first));
+        $again = new Reading()->delimiter(Delimiter::Comma)->text($writer->row($first));
         self::assertFalse($again->marked());
         self::assertSame($first, $again->rows()[0]->cells());
     }
@@ -257,7 +317,7 @@ final class CsvTest extends TestCase
             $header = $writer->row(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8']);
             $file = Writer::MARK . $header . $writer->row($cells);
             $table = new Reading()->text($file);
-            self::assertSame($delimiter->value, $table->delimiter());
+            self::assertSame($delimiter->value, $table->delimiter()->value);
             self::assertSame($cells, array_map(Guard::unguarded(...), $table->rows()[1]->cells()));
         }
     }

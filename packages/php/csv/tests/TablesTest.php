@@ -22,6 +22,7 @@ final class TablesTest extends TestCase
                 'DELIMITERS' => Reading::DELIMITERS,
                 'MARK' => Writer::MARK,
                 'MOST_BYTES' => Limits::MOST_BYTES,
+                'MOST_CELLS' => Limits::MOST_CELLS,
                 'MOST_CELL_BYTES' => Limits::MOST_CELL_BYTES,
                 'MOST_ROWS' => Limits::MOST_ROWS,
                 'MOST_ROW_BYTES' => Limits::MOST_ROW_BYTES,

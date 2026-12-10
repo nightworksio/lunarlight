@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Lunarlight\Bytes\Bounds;
 
 /**
- * How much of a CSV file is read: its bytes, its rows, one row and one cell.
+ * How much of a CSV file is read: its bytes, its rows, one row, the cells of one row and one cell.
  *
  * A cap on a file is a cap on the file, not on what it is read into: one row of two million
  * cells, or a hundred thousand rows of one, fits under a few megabytes and is many times that in
@@ -32,14 +32,22 @@ final readonly class Limits
     /** 16 KiB of one cell. */
     public const int MOST_CELL_BYTES = 16 * 1024;
 
+    /**
+     * 16 384 cells of one row, the most columns a spreadsheet holds: an empty cell is a byte of the
+     * file and a string in memory, so a row of delimiters alone is many times larger read than
+     * written.
+     */
+    public const int MOST_CELLS = 16_384;
+
     /** @throws InvalidArgumentException where a bound is negative */
     public function __construct(
         private int $bytes = self::MOST_BYTES,
         private int $rows = self::MOST_ROWS,
         private int $rowBytes = self::MOST_ROW_BYTES,
         private int $cellBytes = self::MOST_CELL_BYTES,
+        private int $cells = self::MOST_CELLS,
     ) {
-        Bounds::counts($bytes, $rows, $rowBytes, $cellBytes);
+        Bounds::counts($bytes, $rows, $rowBytes, $cellBytes, $cells);
     }
 
     /**
@@ -49,7 +57,7 @@ final readonly class Limits
      */
     public function bytes(int $bytes): self
     {
-        return new self($bytes, $this->rows, $this->rowBytes, $this->cellBytes);
+        return new self($bytes, $this->rows, $this->rowBytes, $this->cellBytes, $this->cells);
     }
 
     /**
@@ -59,19 +67,19 @@ final readonly class Limits
      */
     public function rows(int $rows): self
     {
-        return new self($this->bytes, $rows, $this->rowBytes, $this->cellBytes);
+        return new self($this->bytes, $rows, $this->rowBytes, $this->cellBytes, $this->cells);
     }
 
     /**
      * The same limits, reading at most `bytes` of one row as it is read: each character counts its
      * bytes of UTF-8, a line end inside a quoted cell included, a doubled quote counts as the one
-     * quote it says, and of the line end that ends the row only a `\r` counts.
+     * quote it says, and the line end that ends the row, `\n` or `\r\n`, counts nothing.
      *
      * @throws InvalidArgumentException where it is negative
      */
     public function rowBytes(int $bytes): self
     {
-        return new self($this->bytes, $this->rows, $bytes, $this->cellBytes);
+        return new self($this->bytes, $this->rows, $bytes, $this->cellBytes, $this->cells);
     }
 
     /**
@@ -81,7 +89,17 @@ final readonly class Limits
      */
     public function cellBytes(int $bytes): self
     {
-        return new self($this->bytes, $this->rows, $this->rowBytes, $bytes);
+        return new self($this->bytes, $this->rows, $this->rowBytes, $bytes, $this->cells);
+    }
+
+    /**
+     * The same limits, reading at most `cells` cells of one row.
+     *
+     * @throws InvalidArgumentException where it is negative
+     */
+    public function cells(int $cells): self
+    {
+        return new self($this->bytes, $this->rows, $this->rowBytes, $this->cellBytes, $cells);
     }
 
     /** The most bytes of a file that are read. */
@@ -100,6 +118,12 @@ final readonly class Limits
     public function mostRowBytes(): int
     {
         return $this->rowBytes;
+    }
+
+    /** The most cells of one row that are read. */
+    public function mostCells(): int
+    {
+        return $this->cells;
     }
 
     /** The most bytes of one cell that are read. */

@@ -34,6 +34,11 @@ final class Refused
         return new Unreadable("the field ending on line {$line} is longer than {$limit} bytes", 'field_too_long');
     }
 
+    public static function tooManyCells(int $line, int $limit): Unreadable
+    {
+        return new Unreadable("the row on line {$line} has more than {$limit} cells", 'too_many_cells');
+    }
+
     public static function tooManyEntries(int $limit): Unreadable
     {
         return new Unreadable("the file holds more than {$limit} entries", 'too_many_entries');

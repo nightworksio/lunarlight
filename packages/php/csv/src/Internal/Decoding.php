@@ -20,6 +20,12 @@ use SensitiveParameter;
  */
 final class Decoding
 {
+    /**
+     * @var array<string, string> Each byte from `0x80` with its character, once
+     *                            {@see Decoding::high()} has made them.
+     */
+    private static array $high = [];
+
     /** The byte order mark of UTF-8. */
     private const string UTF8_MARK = "\xEF\xBB\xBF";
 
@@ -95,20 +101,29 @@ final class Decoding
         return $text;
     }
 
-    /** `bytes`, a character of Windows-1252 each. */
+    /**
+     * `bytes`, a character of Windows-1252 each, in one pass that writes the text and nothing
+     * beside it: ASCII stays as it is, and each byte from `0x80` is the character of its own.
+     */
     private static function windows1252(#[SensitiveParameter] string $bytes): string
     {
-        $text = '';
-        foreach (str_split($bytes) as $byte) {
-            $code = \ord($byte);
-            $text .= match (true) {
-                $code < 0x80 => $byte,
-                $code < 0xA0 => self::WINDOWS_1252[$code - 0x80],
-                default => Utf8::chr($code),
-            };
+        return strtr($bytes, self::high());
+    }
+
+    /**
+     * Each byte from `0x80` with the character it is in Windows-1252, made once.
+     *
+     * @return array<string, string>
+     */
+    private static function high(): array
+    {
+        if (self::$high === []) {
+            for ($code = 0x80; $code <= 0xFF; ++$code) {
+                self::$high[\chr($code)] = $code < 0xA0 ? self::WINDOWS_1252[$code - 0x80] : Utf8::chr($code);
+            }
         }
 
-        return $text;
+        return self::$high;
     }
 
     /** The refusal of a byte that is not text, at `at`, after `before` was read. */

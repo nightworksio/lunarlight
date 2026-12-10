@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Statement\Internal;
 
 use Lunarlight\Csv\CsvError;
+use Lunarlight\Csv\Delimiter;
 use Lunarlight\Csv\Limits as CsvLimits;
 use Lunarlight\Csv\Reading;
 use Lunarlight\Csv\Reason;
@@ -32,10 +33,10 @@ final class Rows
      */
     public static function all(#[SensitiveParameter] string $text, string $delimiter, Limits $limits): array
     {
-        $held = new CsvLimits(PHP_INT_MAX, $limits->lines, $limits->line, $limits->field);
+        $held = new CsvLimits(PHP_INT_MAX, $limits->lines, $limits->line, $limits->field, $limits->cells);
 
         try {
-            return new Reading($held, $delimiter)->text($text)->rows();
+            return new Reading($held, Delimiter::from($delimiter))->text($text)->rows();
         } catch (CsvError $refused) {
             throw self::refused($refused);
         }
@@ -52,6 +53,7 @@ final class Rows
             Reason::RowTooLong => Refused::lineTooLong($line, $most),
             Reason::TooManyRows => Refused::tooManyLines($most),
             Reason::CellTooLong => Refused::fieldTooLong($line, $most),
+            Reason::TooManyCells => Refused::tooManyCells($line, $most),
             Reason::TooLarge => Refused::tooLarge($most),
             Reason::NotText => Refused::notText(),
         };

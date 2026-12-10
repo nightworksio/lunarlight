@@ -24,7 +24,11 @@ final class CsvError extends RuntimeException
     ) {
         $said = ($onLine === null ? '' : "line {$onLine}: ") . $reason->says();
         $said .= $byte === null ? '' : ", at byte {$byte}";
-        $unit = $reason === Reason::TooManyRows ? 'rows' : 'bytes';
+        $unit = match ($reason) {
+            Reason::TooManyRows => 'rows',
+            Reason::TooManyCells => 'cells',
+            default => 'bytes',
+        };
         parent::__construct($said . ($limit === null ? '' : ", which is {$limit} {$unit}"));
     }
 

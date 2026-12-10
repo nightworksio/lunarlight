@@ -27,7 +27,7 @@ final readonly class Table
     public function __construct(
         #[SensitiveParameter]
         array $rows,
-        private string $delimiter,
+        private Delimiter $delimiter,
         private Encoding $encoding,
         private bool $marked,
     ) {
@@ -42,7 +42,7 @@ final readonly class Table
     }
 
     /** The delimiter its rows were cut at: the one named, or the one found. */
-    public function delimiter(): string
+    public function delimiter(): Delimiter
     {
         return $this->delimiter;
     }
@@ -68,7 +68,7 @@ final readonly class Table
     {
         return [
             'rows' => \count($this->rows()),
-            'delimiter' => $this->delimiter,
+            'delimiter' => $this->delimiter->value,
             'encoding' => $this->encoding->value,
             'marked' => $this->marked,
         ];

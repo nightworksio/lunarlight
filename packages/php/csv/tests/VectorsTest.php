@@ -39,7 +39,7 @@ final class VectorsTest extends VectorsTestCase
         $reading = new Reading();
         $delimiter = $input->maybe('delimiter');
         if ($delimiter !== null) {
-            $reading = $reading->delimiter($delimiter);
+            $reading = $reading->delimiter(Delimiter::from($delimiter));
         }
         if ($input->any('windows_1252') === true) {
             $reading = $reading->windows1252();
@@ -64,7 +64,7 @@ final class VectorsTest extends VectorsTestCase
         }
 
         return ['ok' => [
-            'delimiter' => $table->delimiter(),
+            'delimiter' => $table->delimiter()->value,
             'encoding' => $table->encoding()->value,
             'marked' => $table->marked(),
             'rows' => array_map(
@@ -85,6 +85,9 @@ final class VectorsTest extends VectorsTestCase
         }
         if ($set->has('row_bytes')) {
             $limits = $limits->rowBytes($set->number('row_bytes'));
+        }
+        if ($set->has('cells')) {
+            $limits = $limits->cells($set->number('cells'));
         }
         if ($set->has('cell_bytes')) {
             $limits = $limits->cellBytes($set->number('cell_bytes'));
