@@ -300,6 +300,9 @@ importers:
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
+      '@nightworksio/lunarlight-named':
+        specifier: workspace:^
+        version: link:../named
       '@nightworksio/lunarlight-problem':
         specifier: workspace:^
         version: link:../problem

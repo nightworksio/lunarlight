@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { answer } from './answer.ts';
+import { answer, places } from './answer.ts';
 import { vectors } from './files.ts';
 
 test('every vector is answered', async () => {
     const all = vectors();
     expect(all.length).toBeGreaterThan(50);
-    expect(await failures(all, answer)).toEqual([]);
+    expect(await failures(all, answer, places)).toEqual([]);
 });
 
 test('a vector that asks what no runner knows is refused', async () => {

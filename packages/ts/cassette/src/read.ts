@@ -1,5 +1,6 @@
 import { counts, fromBase64, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
+import { nearest } from '@nightworksio/lunarlight-named';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
 import { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
@@ -68,17 +69,23 @@ export class ReadError extends Error {
      * later version is told apart from one that is no cassette at all.
      */
     readonly found: number | undefined;
+    /**
+     * Where a name of the format is misspelt, the one it most likely meant. It is one of the
+     * format's own names, so it quotes nothing of the file.
+     */
+    readonly meant: string | undefined;
 
     private constructor(
         kind: ReadErrorKind,
         message: string,
-        more: { at?: string; wanted?: string; found?: number } = {},
+        more: { at?: string; wanted?: string; found?: number; meant?: string } = {},
     ) {
         super(message);
         this.kind = kind;
         this.at = more.at;
         this.wanted = more.wanted;
         this.found = more.found;
+        this.meant = more.meant;
     }
 
     /** The file is longer than its limits let a file be: `limit` bytes. */
@@ -102,9 +109,19 @@ export class ReadError extends Error {
             : new ReadError('version', `the cassette is of version ${found}, ${only}`, { found });
     }
 
-    /** What is at `at` is not what the schema says: it has to be `wanted`. */
-    static invalid(at: string, wanted: string): ReadError {
-        return new ReadError('invalid', `${at} in the cassette is not ${wanted}`, { at, wanted });
+    /**
+     * What is at `at` is not what the schema says: it has to be `wanted`, and where it is a
+     * misspelt name of the format, `meant` is the one it most likely meant.
+     */
+    static invalid(at: string, wanted: string, meant?: string): ReadError {
+        const message = `${at} in the cassette is not ${wanted}`;
+        return meant === undefined
+            ? new ReadError('invalid', message, { at, wanted })
+            : new ReadError('invalid', `${message}; did you mean \`${meant}\`?`, {
+                  at,
+                  wanted,
+                  meant,
+              });
     }
 }
 
@@ -157,6 +174,22 @@ class At {
     text<T>(wanted: string, read: (text: string) => T | undefined): T {
         const found = typeof this.value === 'string' ? read(this.value) : undefined;
         return found ?? this.wrong(wanted);
+    }
+
+    /**
+     * One of `names`; where the text is none of them, the refusal names the one it most likely
+     * meant.
+     */
+    name<T extends string>(wanted: string, names: readonly T[]): T {
+        const { value } = this;
+        if (typeof value !== 'string') {
+            return this.wrong(wanted);
+        }
+        const found = names.find((one) => one === value);
+        if (found === undefined) {
+            throw ReadError.invalid(this.path, wanted, nearest(value, names));
+        }
+        return found;
     }
 
     /** A whole number up to `most`. `200.0` is one: JavaScript writes no other. */
@@ -216,7 +249,7 @@ function exchange(at: At): Exchange {
     if (response !== undefined && failure === undefined) {
         answer = answered(response);
     } else if (response === undefined && failure !== undefined) {
-        answer = failure.text('a kind of failure', unanswered);
+        answer = failure.name('a kind of failure', UNANSWERED);
     } else {
         return at.wrong('a request with either a response or a failure');
     }
@@ -251,10 +284,6 @@ export function isAddress(url: string): boolean {
     const rest = scheme === '' ? '' : url.slice(scheme.length);
     const [host = ''] = rest.split(/[/?]/u, 1);
     return host !== '' && !host.includes('@') && !/[\0- #]/u.test(rest);
-}
-
-function unanswered(kind: string): Unanswered | undefined {
-    return UNANSWERED.find((way) => way === kind);
 }
 
 /** The headers and the body of a request or a response, which have to fit. */
@@ -315,8 +344,6 @@ function readBody(at: At): [Body, boolean] {
         });
         return [new Held(bytes, scrubbed), false];
     }
-    const why = held.text('a reason to leave a body out', (kind) =>
-        OMISSIONS.find((one) => one === kind),
-    );
+    const why = held.name('a reason to leave a body out', OMISSIONS);
     return [{ omitted: why }, false];
 }

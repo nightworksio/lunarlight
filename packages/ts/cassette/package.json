@@ -29,6 +29,7 @@
     "@nightworksio/lunarlight-bytes": "workspace:^",
     "@nightworksio/lunarlight-clock": "workspace:^",
     "@nightworksio/lunarlight-http": "workspace:^",
+    "@nightworksio/lunarlight-named": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^",
     "@nightworksio/lunarlight-redact": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^"

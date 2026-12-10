@@ -24,6 +24,21 @@ function responding(response: string): string {
     return `{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://a.example","headers":[],"body":{"text":[]}},"response":${response}}]}`;
 }
 
+test('a misspelt name is refused with the name it meant', () => {
+    const failed = (failure: string): string =>
+        `{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://a","headers":[],"body":{"text":[]}},"failure":${failure}}]}`;
+    const misspelt = refusal(failed('"timed_ot"'));
+    expect([misspelt.message, misspelt.meant]).toEqual([
+        'exchanges[0].failure in the cassette is not a kind of failure; did you mean `timed_out`?',
+        'timed_out',
+    ]);
+    expect(refusal(failed('"lost"')).meant).toBeUndefined();
+    expect([refusal(failed('7')).message, refusal(failed('7')).meant]).toEqual([
+        'exchanges[0].failure in the cassette is not a kind of failure',
+        undefined,
+    ]);
+});
+
 test('an error says where and quotes nothing', () => {
     expect(Cassette.fromJson(withUrl('"https://a"')).exchanges).toHaveLength(1);
     const wrong = refusal(withUrl('"hunter2"'));

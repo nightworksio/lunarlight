@@ -6,10 +6,17 @@ import {
     Cassette,
     Limits,
     Matching,
+    ReadError,
     Replay,
     Strayed,
     Unanswered,
 } from '../src/index.ts';
+
+/** What a refusal names beside its kind: the name a misspelt one meant, where it has one. */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    const meant = error instanceof ReadError ? error.meant : undefined;
+    return meant === undefined ? {} : { meant };
+}
 
 /** A body as a vector writes it: its form and what it holds, or why it is left out. */
 function body(held: Body): object {
