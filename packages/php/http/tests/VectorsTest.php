@@ -53,8 +53,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * Each vector of `vectors/http/date/`, `retry-after/`, `structured/dictionary/`, `host/`,
  * `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`,
- * `unanswered/`, `call/`, `authorization/` and `target/`, answered as the Rust crate's
- * `tests/vectors.rs` describes them. The rest of the crate is Rust's alone.
+ * `unanswered/`, `call/`, `authorization/read/` and `target/`, answered as the Rust crate's
+ * `tests/vectors.rs` describes them. The rest of the crate is Rust's alone, and so is
+ * `authorization/write/`, the `Basic` value a client sends, which this package does not write.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -83,7 +84,7 @@ final class VectorsTest extends VectorsTestCase
                 || str_starts_with($case, 'idempotency/')
                 || str_starts_with($case, 'unanswered/')
                 || str_starts_with($case, 'call/')
-                || str_starts_with($case, 'authorization/')
+                || str_starts_with($case, 'authorization/read/')
                 || str_starts_with($case, 'target/'),
             ARRAY_FILTER_USE_KEY,
         );

@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "authorization/write/empty",
+  "input": {
+    "user": "",
+    "password": ""
+  },
+  "expect": {
+    "ok": {
+      "value": "Basic Og==",
+      "shown": "Basic [REDACTED]"
+    }
+  }
+}

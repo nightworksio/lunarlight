@@ -1,9 +1,17 @@
 // The credentials of one `Authorization` value, as RFC 9110 writes them and the Rust crate's
 // `Authorization` reads them: a scheme, matched without regard to case, and the token68 or the
-// parameters it carries, each held as a secret.
+// parameters it carries, each held as a secret; and the one value of the `Basic` scheme a client
+// sends, written as `Authorization::basic_header` writes it.
 
-import { fromBase64, longerThan, lower, textOf } from '@nightworksio/lunarlight-bytes';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import {
+    base64,
+    fromBase64,
+    longerThan,
+    lower,
+    textOf,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { parameterIn, quotedAt, tokenAt } from './field.ts';
 import type { Headers } from './retry.ts';
@@ -129,6 +137,21 @@ export class Authorization {
     }
 
     /**
+     * The value of an `Authorization` field of the `Basic` scheme (RFC 7617): `Basic `, then `user`,
+     * `:` and `password` as UTF-8 in base64, padded. Nothing where `user` holds a `:`, which a service
+     * reads as the end of the user, or where either holds one of ASCII's control characters, which
+     * RFC 7617 refuses in both. The encoded pair holds the password, so it is a secret, shown by the
+     * password's name where it has one.
+     */
+    static basicHeader(user: string, password: Secret): SecretText | undefined {
+        if (user.includes(':') || controlled(user) || controlled(password.expose())) {
+            return undefined;
+        }
+        const encoded = base64(utf8(`${user}:${password.expose()}`));
+        return SecretText.of('Basic ').thenSecret(new Secret(encoded, password.name));
+    }
+
+    /**
      * The user and the password of credentials of the `Basic` scheme, in any case: its token68 read
      * as base64, padded as it writes it, and parted at the first `:`; nothing where it is no such
      * pair in UTF-8.
@@ -142,6 +165,17 @@ export class Authorization {
             ? undefined
             : [Secret.of(text.slice(0, colon)), Secret.of(text.slice(colon + 1))];
     }
+}
+
+/** Whether `text` holds one of ASCII's control characters, which RFC 7617 refuses in Basic. */
+function controlled(text: string): boolean {
+    for (let at = 0; at < text.length; at++) {
+        const unit = text.charCodeAt(at);
+        if (unit < 0x20 || unit === 0x7f) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** Where the characters of `these` from `at` of `text` end. */

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "authorization/write/colon-in-user",
+  "input": {
+    "user": "a:b",
+    "password": "c"
+  },
+  "expect": {
+    "ok": null
+  }
+}

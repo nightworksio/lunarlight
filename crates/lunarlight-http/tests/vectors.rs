@@ -180,6 +180,11 @@
 //! "bearer", "basic" } }`: the scheme as written, the token68 or `null`,
 //! each parameter as its name in lower case and its value, the bearer
 //! token or `null`, and the basic user and password as a pair or `null`.
+//! A case of `authorization/write/` has `user` and `password` in its
+//! `input`, and may have `named`, the name the password is held under.
+//! `expect` is `{ "ok": { "value", "shown" } }`, the `Authorization` value
+//! of the `Basic` scheme in full and as it is shown, or `{ "ok": null }`
+//! where the two cannot be written as one.
 //!
 //! A case of `target/read/` has `target` in its `input`, a request's
 //! target as its bytes arrived. `expect` is `{ "ok": { "path", "query",
@@ -265,6 +270,9 @@ mod runner {
         total: Option<std::num::NonZeroUsize>,
         public_suffixes: Option<Vec<String>>,
         steps: Option<Vec<JarStep>>,
+        user: Option<String>,
+        password: Option<String>,
+        named: Option<String>,
     }
 
     /// What a jar is asked to do at one moment.
@@ -465,6 +473,7 @@ mod runner {
             "link" => links(input),
             "unanswered" => unanswered(case, input),
             "call" => call(case, input),
+            "authorization" if case.starts_with("authorization/write/") => basic(input),
             "authorization" => authorization(input),
             "target" => target(input),
             "idempotency" => idempotency(case, input),
@@ -489,7 +498,20 @@ mod runner {
         }
     }
 
-    /// The answer to a vector below `authorization/`.
+    /// The answer to a vector below `authorization/write/`.
+    fn basic(input: &Input) -> Json {
+        let password = input.password.clone().expect("the vector names a password");
+        let password = match &input.named {
+            Some(name) => Secret::named(name.clone(), password),
+            None => Secret::new(password),
+        };
+        let user = input.user.as_deref().expect("the vector names a user");
+        let written = Authorization::basic_header(user, &password)
+            .map(|value| json!({ "value": value.expose().as_str(), "shown": value.redacted() }));
+        json!({ "ok": written })
+    }
+
+    /// The answer to a vector below `authorization/read/`.
     fn authorization(input: &Input) -> Json {
         let headers = input.headers.clone().expect("the vector names headers");
         let read = Authorization::read(&Headers::received(headers)).map(|credentials| {

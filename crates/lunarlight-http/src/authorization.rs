@@ -7,10 +7,15 @@
 //! case only, a token taken with the space before it, a second header
 //! taken in place of the first. One reader, matching the scheme without
 //! regard to case as RFC 9110 has it, is the one each takes.
+//!
+//! A client that sends HTTP Basic writes the one value
+//! [`Authorization::basic_header`] writes: a user that holds a `:` is
+//! refused rather than sent as a different user, and the encoded pair is
+//! held as a secret, so no `Debug` or log line shows the password.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::field::{self, Reading};
 use crate::headers::Headers;
@@ -149,6 +154,42 @@ impl Authorization {
     #[must_use]
     pub fn bearer(&self) -> Option<&Secret<String>> {
         self.token68.as_ref().filter(|_| self.is("Bearer"))
+    }
+
+    /// The value of an `Authorization` field of the `Basic` scheme (RFC
+    /// 7617): `Basic `, then `user`, `:` and `password` as UTF-8 in base64,
+    /// padded.
+    ///
+    /// Nothing where `user` holds a `:`, which a service reads as the end
+    /// of the user, so that the pair would name another user, or where
+    /// either holds one of ASCII's control characters, which RFC 7617
+    /// refuses in both.
+    /// The encoded pair holds the password, so it is a secret, shown by
+    /// the password's name where it has one.
+    ///
+    /// ```
+    /// use lunarlight_http::Authorization;
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let value = Authorization::basic_header("Aladdin", &Secret::new("open sesame".to_owned()));
+    /// let value = value.expect("a user without a colon");
+    /// assert_eq!(value.expose().as_str(), "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==");
+    /// assert_eq!(value.redacted(), "Basic [REDACTED]");
+    /// assert!(Authorization::basic_header("a:b", &Secret::new("c".to_owned())).is_none());
+    /// ```
+    #[must_use]
+    pub fn basic_header(user: &str, password: &Secret<String>) -> Option<SecretText> {
+        let carried = |text: &str| !text.chars().any(|c| c.is_ascii_control());
+        if user.contains(':') || !carried(user) || !carried(password.expose()) {
+            return None;
+        }
+        let pair: Secret<String> = Secret::new(format!("{user}:{}", password.expose()));
+        let encoded = STANDARD.encode(pair.expose());
+        let held = match password.name() {
+            Some(name) => Secret::named(name, encoded),
+            None => Secret::new(encoded),
+        };
+        Some(SecretText::plain("Basic ").then_secret(held))
     }
 
     /// The user and the password of credentials of the `Basic` scheme, in

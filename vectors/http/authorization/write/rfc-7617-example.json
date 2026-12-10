@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "authorization/write/rfc-7617-example",
+  "input": {
+    "user": "Aladdin",
+    "password": "open sesame"
+  },
+  "expect": {
+    "ok": {
+      "value": "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==",
+      "shown": "Basic [REDACTED]"
+    }
+  }
+}

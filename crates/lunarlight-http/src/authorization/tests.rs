@@ -139,3 +139,48 @@ fn nothing_a_credential_carries_is_shown() {
     let credentials = read(r#"Digest username="ana", response="s3cr3t""#);
     assert!(!format!("{credentials:?}").contains("s3cr3t"));
 }
+
+#[test]
+fn basic_credentials_are_written_as_rfc_7617_writes_them_or_not_at_all() {
+    let pass = |text: &str| Secret::new(text.to_owned());
+    let written = |user: &str, password: &Secret<String>| {
+        Authorization::basic_header(user, password).map(|value| value.expose().to_string())
+    };
+    assert_eq!(
+        written("Aladdin", &pass("open sesame")).as_deref(),
+        Some("Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==")
+    );
+    assert_eq!(
+        written("test", &pass("123\u{a3}")).as_deref(),
+        Some("Basic dGVzdDoxMjPCow==")
+    );
+    assert_eq!(
+        written("user", &pass("pa:ss")).as_deref(),
+        Some("Basic dXNlcjpwYTpzcw==")
+    );
+    assert_eq!(written("", &pass("")).as_deref(), Some("Basic Og=="));
+    assert_eq!(
+        written("\u{85}", &pass("x")).as_deref(),
+        Some("Basic woU6eA==")
+    );
+    for (user, password) in [("a:b", "c"), ("a\nb", "c"), ("a", "b\rc"), ("a", "\u{7f}")] {
+        assert_eq!(
+            written(user, &pass(password)),
+            None,
+            "{user:?} {password:?}"
+        );
+    }
+    let named = Secret::named("REGISTRY_TOKEN", "hunter2");
+    let value = Authorization::basic_header("token", &named).unwrap();
+    assert_eq!(value.redacted(), "Basic [REDACTED:REGISTRY_TOKEN]");
+    assert!(!format!("{value:?} {value}").contains("hunter2"));
+    assert!(!format!("{value:?} {value}").contains("aHVudGVyMg"));
+    let read = Authorization::parse(&value.expose())
+        .unwrap()
+        .basic()
+        .unwrap();
+    assert_eq!(
+        (read.0.expose().as_str(), read.1.expose().as_str()),
+        ("token", "hunter2")
+    );
+}

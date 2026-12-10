@@ -117,6 +117,17 @@ export function answer(input: Fields): unknown {
             throw refused;
         }
     }
+    if (path.startsWith('authorization/write/')) {
+        const given = fields(input, ['case', 'user', 'password', 'named']);
+        const password =
+            given.named === undefined
+                ? Secret.of(text(given.password))
+                : Secret.named(text(given.named), text(given.password));
+        const written = Authorization.basicHeader(text(given.user), password);
+        return written === undefined
+            ? null
+            : { value: written.expose(), shown: written.redacted() };
+    }
     if (path.startsWith('authorization/')) {
         fields(input, ['case', 'headers']);
         const read = Authorization.read(headersOf(input));

@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "authorization/write/c1-character-carried",
+  "input": {
+    "user": "",
+    "password": "x"
+  },
+  "expect": {
+    "ok": {
+      "value": "Basic woU6eA==",
+      "shown": "Basic [REDACTED]"
+    }
+  }
+}

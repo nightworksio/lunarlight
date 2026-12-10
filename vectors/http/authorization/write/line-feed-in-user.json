@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "authorization/write/line-feed-in-user",
+  "input": {
+    "user": "a\nb",
+    "password": "c"
+  },
+  "expect": {
+    "ok": null
+  }
+}
