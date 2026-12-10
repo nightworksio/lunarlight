@@ -48,8 +48,8 @@
 //!   runs and every forge's statuses, each read into one [`CheckState`];
 //!   [`Requiring`] reads what a branch [`Required`] of them, GitHub's
 //!   branch protection and rulesets together; and [`Keeping`] keeps a
-//!   comment up to date, found by a marker it carries and edited in place,
-//!   or made where there is none.
+//!   comment up to date, found by a marker it carries and the account that
+//!   wrote it, and edited in place, or made where there is none.
 //! - The answers, read into one shape whichever forge wrote them: an
 //!   issue's or a pull request's [`State`], its [`Account`]s, a commit's
 //!   [`Person`]s. A forge that has no word for something says nothing of

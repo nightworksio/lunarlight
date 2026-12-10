@@ -1,5 +1,5 @@
-//! A comment kept up to date: found by a marker it carries, and edited in
-//! place, or made where there is none.
+//! A comment kept up to date: found by a marker it carries and the account
+//! that wrote it, and edited in place, or made where there is none.
 
 use lunarlight_http::{Flow, Method, Request, Response, Step};
 use serde_json::{Map, Value};
@@ -74,44 +74,33 @@ enum Stage {
 }
 
 /// The flow that keeps a comment on an issue or a pull request up to date:
-/// the first, oldest first, that carries its marker is edited to its text,
-/// or left as it is where it holds it already, and where none does within
-/// the limits its comments are listed within, one is made. It finds nothing
-/// where the forge has no such issue, pull request or repository, or shows
-/// none to the token.
+/// the first, oldest first, that its author wrote and that carries its
+/// marker is edited to its text, or left as it is where it holds it already,
+/// and where none does within the limits its comments are listed within, one
+/// is made. It finds nothing where the forge has no such issue, pull request
+/// or repository, or shows none to the token.
 ///
 /// The marker is written at the end of the text, on a line of its own, as an
 /// HTML comment, which the forges show nothing of. Anyone who may comment
-/// may write it too, so a caller that can say who writes the comment says
-/// so with [`Keeping::by`], and a comment of anyone else is not taken for
-/// it.
+/// may write it too, so only a comment of the account the flow is told
+/// writes it is taken for it: a marker in anyone else's is passed over, and
+/// their comment is never edited.
 #[derive(Debug)]
 pub struct Keeping {
     repository: Repository,
     on: On,
+    author: String,
     marker: String,
     body: String,
-    author: Option<String>,
     list: List<Comment>,
     stage: Stage,
 }
 
 impl Keeping {
-    /// The same flow, taking only a comment `login` wrote for the one it
-    /// keeps: the account whose token the flow is run with.
-    #[must_use]
-    pub fn by(mut self, login: &str) -> Self {
-        self.author = Some(login.to_owned());
-        self
-    }
-
     /// Whether `comment` is the one kept.
     fn holds(&self, comment: &Comment) -> bool {
-        let author = match &self.author {
-            Some(login) => comment.author().is_some_and(|by| by.login() == login),
-            None => true,
-        };
-        author && comment.body().contains(&self.marker)
+        comment.author().is_some_and(|by| by.login() == self.author)
+            && comment.body().contains(&self.marker)
     }
 
     /// The path of the comments of what it is on, on GitLab.
@@ -213,22 +202,31 @@ fn marked(marker: &str) -> bool {
 
 impl Repository {
     /// The flow that keeps the comment `marker` names on what it is `on` up
-    /// to date with `text`, which is written with the marker after it.
+    /// to date with `text`, which is written with the marker after it, as
+    /// the account `author`: the one whose token the flow is run with, and
+    /// the only one whose comment it edits.
     ///
     /// # Errors
     ///
     /// [`Kind::Empty`] where `text` is blank, and [`Kind::BadName`] where
-    /// the number is larger than [`MOST_NUMBER`](crate::MOST_NUMBER) or the
-    /// marker is blank, longer than [`MOST_NAME`], on more than one line,
-    /// holds `--`, `<` or `>`, or starts or ends with `-`.
-    pub fn keep_comment(&self, on: On, marker: &str, text: &str) -> Result<Keeping, Error> {
+    /// the number is larger than [`MOST_NUMBER`](crate::MOST_NUMBER), the
+    /// author is blank, or the marker is blank, longer than [`MOST_NAME`],
+    /// on more than one line, holds `--`, `<` or `>`, or starts or ends with
+    /// `-`.
+    pub fn keep_comment(
+        &self,
+        on: On,
+        author: &str,
+        marker: &str,
+        text: &str,
+    ) -> Result<Keeping, Error> {
         if blank(text) {
             return Err(Error::new(Kind::Empty));
         }
         let number = match on {
             On::Issue(number) | On::Pull(number) => numbered(number)?,
         };
-        if !marked(marker) {
+        if blank(author) || !marked(marker) {
             return Err(Error::new(Kind::BadName));
         }
         let size = self.api().read_within().page_on(self.forge());
@@ -246,9 +244,9 @@ impl Repository {
         Ok(Keeping {
             repository: self.clone(),
             on,
+            author: author.to_owned(),
             body: format!("{text}\n\n{marker}"),
             marker,
-            author: None,
             list: List::below(self, &tail, comment::page, ""),
             stage: Stage::Listing,
         })

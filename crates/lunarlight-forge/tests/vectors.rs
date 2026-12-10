@@ -55,8 +55,7 @@
 //!   with its path, and what it holds as `content`, a text, or `base64`.
 //! - `checks`: a commit's sha; `required_checks`: a branch's name;
 //!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
-//!   "marker", "body", "by" }`, `by` left out where any author's comment
-//!   is taken.
+//!   "by", "marker", "body" }`, `by` the login of its author.
 //!
 //! An item is written as JSON, each time as RFC 3339 in UTC or `null`:
 //!
@@ -208,7 +207,7 @@ mod runner {
         pull: Option<u64>,
         marker: String,
         body: String,
-        by: Option<String>,
+        by: String,
     }
 
     #[derive(Deserialize)]
@@ -406,11 +405,7 @@ mod runner {
             (None, Some(number)) => On::Pull(number),
             _ => panic!("a comment is kept on an issue or a pull request"),
         };
-        let keeping = repository.keep_comment(on, &keep.marker, &keep.body)?;
-        Ok(match &keep.by {
-            Some(login) => keeping.by(login),
-            None => keeping,
-        })
+        repository.keep_comment(on, &keep.by, &keep.marker, &keep.body)
     }
 
     fn file(file: &File) -> Json {
