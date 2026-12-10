@@ -131,6 +131,10 @@ const FENCE: usize = 3;
 /// The most digits Markdown reads in a list item's number: a longer
 /// number and its dot are text.
 const DIGITS: usize = 9;
+/// The largest number a list item is written with, of [`DIGITS`] digits.
+/// Markdown takes only a list's first number, and counts on from it, so a
+/// list numbered past it is still a list, though it shows other numbers.
+const LARGEST: u64 = 999_999_999;
 
 fn read(html: &str, limits: Limits, mut writer: Writer) -> Result<String, Error> {
     if html.len() > limits.most_bytes() {
@@ -180,14 +184,14 @@ fn escaped(text: &str, fresh: bool) -> String {
     out
 }
 
-/// A list open: numbered from the next number, or not, how wide the
-/// marker of its current item is, which the items of a list in it are
-/// indented by, and how many quotes were open around it. A quote's lines
-/// are indented apart from what is around it, so only a list in the same
-/// quote indents an item.
+/// A list open: numbered from the next number, or not; how wide the
+/// marker of the last of its items still written is, which the items of a
+/// list in it are indented by; and how many quotes were open around it. A
+/// quote's lines are indented apart from what is around it, so only a list
+/// in the same quote indents an item.
 struct List {
     next: Option<u64>,
-    width: usize,
+    last: Option<usize>,
     quotes: usize,
 }
 
@@ -198,12 +202,14 @@ struct Open {
 }
 
 /// Where a list item's line starts in the output, and where its text
-/// starts, after its marker and a space, so that an item that holds
-/// nothing can be taken out.
+/// starts, after its marker and a space. How wide its list's last item
+/// still written was before it, so that an item that holds nothing can be
+/// taken out as if it had never been written.
 #[derive(Clone, Copy)]
 struct Item {
     start: usize,
     body: usize,
+    before: Option<usize>,
 }
 
 /// A quote open: where it starts in the output, and how far each of its
@@ -321,6 +327,9 @@ impl Writer {
         if self.form == Form::Markdown && empty {
             self.out.truncate(item.start);
             self.fresh = true;
+            if let Some(list) = self.lists.last_mut() {
+                list.last = item.before;
+            }
         }
     }
 
@@ -588,7 +597,7 @@ impl Writer {
                 self.line();
                 self.lists.push(List {
                     next: None,
-                    width: 0,
+                    last: None,
                     quotes: self.quotes.len(),
                 });
             }
@@ -599,7 +608,7 @@ impl Writer {
                     .and_then(|start| start.trim().parse().ok());
                 self.lists.push(List {
                     next: Some(start.unwrap_or(1)),
-                    width: 0,
+                    last: None,
                     quotes: self.quotes.len(),
                 });
             }
@@ -634,35 +643,47 @@ impl Writer {
         // Beside the marker of the item it is in, an item is indented by
         // that marker already.
         let quotes = self.quotes.len();
-        let indent: usize = match self.beside_marker() {
-            Some(_) => 0,
-            None => self
-                .lists
+        let beside = self.beside_marker().is_some();
+        let indent: usize = if beside {
+            0
+        } else {
+            self.lists
                 .iter()
                 .rev()
                 .skip(1)
                 .filter(|list| list.quotes == quotes)
-                .map(|list| list.width)
-                .sum(),
+                .map(|list| list.last.unwrap_or_default())
+                .sum()
         };
-        let marker = match self.lists.last_mut() {
-            Some(List {
-                next: Some(next), ..
-            }) => {
-                let marker = format!("{next}. ");
-                *next = next.saturating_add(1);
-                marker
-            }
-            _ => "- ".to_owned(),
-        };
+        let mut marker = "- ".to_owned();
+        let mut before = None;
+        let mut interrupts = false;
         if let Some(list) = self.lists.last_mut() {
-            list.width = marker.len();
+            if let Some(next) = list.next.as_mut() {
+                let number = (*next).min(LARGEST);
+                marker = format!("{number}. ");
+                // Only a list numbered from 1 may start on the line after
+                // a paragraph's: any other number reads as more of it.
+                interrupts = number != 1 && list.last.is_none();
+                *next = next.saturating_add(1);
+            }
+            before = list.last;
+            list.last = Some(marker.len());
+        }
+        if interrupts
+            && !beside
+            && self.form == Form::Markdown
+            && self.out.ends_with('\n')
+            && !self.out.ends_with("\n\n")
+        {
+            self.out.push('\n');
         }
         let _ = write!(self.out, "{}{marker}", " ".repeat(indent));
         self.fresh = true;
         Item {
             start,
             body: self.out.len(),
+            before,
         }
     }
 

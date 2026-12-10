@@ -500,6 +500,34 @@ fn a_block_an_item_starts_with_is_written_beside_its_marker() {
     assert_eq!(plain("<ul><li><ul><li>x</ul></ul>"), "-\n  - x");
 }
 
+/// Only a list numbered from 1 may end a paragraph: any other starts after
+/// a blank line, where it would start on the line after text, or it would
+/// read as more of the text. A number past nine digits is no number to
+/// Markdown, and is written as the largest it reads.
+#[test]
+fn a_list_numbered_from_other_than_1_starts_after_a_blank_line() {
+    for (html, written) in [
+        ("a<ol start=\"3\"><li>x</ol>", "a\n\n3. x"),
+        ("a<ol start=\"0\"><li>x</ol>", "a\n\n0. x"),
+        ("a<ol><li></li><li>x<li>y</ol>", "a\n\n2. x\n3. y"),
+        (
+            "<ul><li>a<ol start=3><li>x<li>y</ol></ul>",
+            "- a\n\n  3. x\n  4. y",
+        ),
+        ("<ul><li><ol start=3><li>x</ol></ul>", "- 3. x"),
+        ("<ol start=3><li>x</ol>", "3. x"),
+        ("<p>a</p><ol start=3><li>x</ol>", "a\n\n3. x"),
+        (
+            "<ol start=1234567890><li>x<li>y</ol>",
+            "999999999. x\n999999999. y",
+        ),
+    ] {
+        let markdown = md(html);
+        assert_eq!(markdown, written, "{html}");
+        assert!(!markdown.contains("\n\n\n"), "{markdown}");
+    }
+}
+
 /// Text that looks like a marker but is none, as ten digits and a dot, is
 /// text: the block after it is on a line of its own.
 #[test]
