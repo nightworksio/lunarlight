@@ -475,6 +475,16 @@ test = false
 doc = false
 bench = false
 
+# `forge`'s webhook deliveries: any headers named as a forge's event, read
+# as each forge's or as one named, and any body read as the event they name,
+# within any limits.
+[[bin]]
+name = "forge_event"
+path = "fuzz_targets/forge_event.rs"
+test = false
+doc = false
+bench = false
+
 # `llm`'s reader, taking any answer of each provider with any status and
 # the headers a refusal is read with.
 [[bin]]
