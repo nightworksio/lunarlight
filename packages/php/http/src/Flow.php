@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -31,5 +32,5 @@ interface Flow
      * @throws Throwable as the flow says: where the service refuses, or answers what the flow
      *                   cannot read
      */
-    public function answer(Response $response): Step;
+    public function answer(#[SensitiveParameter] Response $response): Step;
 }
