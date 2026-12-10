@@ -113,6 +113,36 @@ final readonly class Reference
             . ($reference->fragment === null ? '' : '#' . $reference->fragment);
     }
 
+    /** The scheme, before the first `:`, where the text has one. */
+    public function scheme(): ?string
+    {
+        return $this->scheme;
+    }
+
+    /** The authority, after `//` and up to the path, where the text has one. */
+    public function authority(): ?string
+    {
+        return $this->authority;
+    }
+
+    /** The path, empty where the text has none. */
+    public function path(): string
+    {
+        return $this->path;
+    }
+
+    /** The query, after `?` and without it, where the text has one. */
+    public function query(): ?string
+    {
+        return $this->query;
+    }
+
+    /** The fragment, after `#` and without it, where the text has one. */
+    public function fragment(): ?string
+    {
+        return $this->fragment;
+    }
+
     /** @return array<string, int|string|null> */
     public function __debugInfo(): array
     {

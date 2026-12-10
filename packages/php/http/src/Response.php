@@ -28,6 +28,22 @@ final readonly class Response
         public ?string $body,
     ) {}
 
+    /**
+     * Each header's name and value, in the order they arrived.
+     *
+     * @return list<array{string, string}>
+     */
+    public function headers(): array
+    {
+        return $this->headers;
+    }
+
+    /** The body, or null where it was longer than the client reads. */
+    public function body(): ?string
+    {
+        return $this->body;
+    }
+
     /** Whether the status is a success, `2xx`. */
     public function succeeded(): bool
     {
