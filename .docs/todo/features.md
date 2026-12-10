@@ -464,7 +464,12 @@ the architecture table lands with the crate.
       Confirmed after that: a proxy's credentials are sent only to a proxy
       reached over TLS, by every egress adapter alike; the frames live in
       `socket` and the handshake in `egress-tokio`; and a frame a peer
-      breaks reaches the caller as an error with its reason.
+      breaks reaches the caller as an error with its reason. As built in
+      the third batch, on the recommendations: `QUIT` waits a minute, and
+      `EHLO`, `STARTTLS`, TLS and `AUTH` five, as `MAIL` does; the wait for
+      the greeting starts at the dial; Discord's driver pings a silent
+      connection as Slack's does; and a place that cannot be dialled is
+      `Unanswered`, its host not quoted.
 - [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
       `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
       installation looked up, and its token asked for and read, sans-IO,
