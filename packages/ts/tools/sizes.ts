@@ -55,10 +55,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     doctor: 6_000,
     // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
     // their base64 and the several requests of GitHub's commit of several files, a commit's
-    // checks, a branch's required checks and a kept comment, and a webhook delivery named by its
-    // headers and its push, release, pull request or run read; its links, its flows and its
-    // timestamps are `http`'s, base64 `bytes`'.
-    forge: 17_600,
+    // checks, a branch's required checks and a kept comment, a webhook delivery named by its
+    // headers and its push, release, pull request or run read, and a GitHub App's JWT, its
+    // installation looked up and its token asked for, held to what was asked and revoked; its
+    // links, its flows and its timestamps are `http`'s, base64 `bytes`', a JWS `crypto`'s.
+    forge: 19_400,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,

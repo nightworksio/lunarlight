@@ -154,7 +154,7 @@ describe('files on a branch', () => {
         });
         const todo = (kind: Kind): string => new ForgeError(kind).explain(code).todo;
         expect(todo('bad_path')).toBe(
-            "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag and message, and each file by its path, once.",
+            "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once.",
         );
         expect(todo('conflict')).toBe(
             'Read what the branch holds now, then write again against it.',

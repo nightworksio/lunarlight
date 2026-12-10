@@ -3,13 +3,15 @@
 // which `cases.ts` hands over as `kind`.
 
 import { base64, fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { PrivateKey, type Sign } from '@nightworksio/lunarlight-crypto';
 import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     type Account,
     Api,
+    App,
     Branch,
     Change,
     Check,
@@ -22,11 +24,15 @@ import {
     File,
     type Flow,
     type HttpResponse,
+    Installation,
+    InstallationToken,
+    type Installed,
     Issue,
     Kept,
     Limits,
     Listed,
     Moment,
+    Narrowing,
     NewIssue,
     NewPull,
     NewRelease,
@@ -62,6 +68,12 @@ export function answer(input: Fields): unknown {
             return flowed(read);
         case 'event':
             return event(read);
+        case 'app/jwt':
+            return jwt(read);
+        case 'app/request':
+            return request(read);
+        case 'app/flow':
+            return flowed(read);
         default:
             throw new TypeError(`no kind of case ${String(read['kind'])}`);
     }
@@ -89,6 +101,10 @@ const INPUTS = [
     'bytes',
     'commits',
     'github_pushed',
+    'issuer',
+    'at',
+    'lasts',
+    'key',
 ];
 
 /** What a call may be named. */
@@ -114,7 +130,101 @@ const CALLS = [
     'checks',
     'required_checks',
     'keep_comment',
+    'installation',
+    'installation_token',
+    'revoke_installation_token',
 ];
+
+/**
+ * RS256 as WebCrypto makes it, which every host the vectors run in has: the one algorithm an app's
+ * JWT is signed under, with the private key the vector names.
+ */
+const sign: Sign = async (_, key, message) => {
+    const pkcs8 = (key as PrivateKey).exposePkcs8();
+    const rs256 = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+    const imported = await crypto.subtle.importKey('pkcs8', pkcs8, rs256, false, ['sign']);
+    return new Uint8Array(await crypto.subtle.sign(rs256, imported, message));
+};
+
+/** An app's JWT, as `app/jwt/…` writes it. */
+async function jwt(input: Fields): Promise<unknown> {
+    let app = App.of(text(input['issuer']));
+    if (input['lasts'] !== undefined) {
+        app = app.lasting(number(input['lasts']));
+    }
+    const moment = Moment.parse(text(input['at']));
+    const der = fromBase64(text(fields(input['key'], ['pkcs1'])['pkcs1']));
+    if (moment === undefined || der === undefined) {
+        throw new TypeError('no moment, or no key');
+    }
+    const key = PrivateKey.fromPkcs1(SecretBytes.of(der));
+    const signingInput = app.signingInput(moment);
+    const signed = await app.sign(sign, key, moment);
+    return { signing_input: signingInput, jwt: signed.expose() };
+}
+
+/** An installation token the flow found, with what it was asked to be narrowed to. */
+class Narrowed {
+    readonly token: InstallationToken;
+    readonly narrowing: Narrowing;
+
+    constructor(token: InstallationToken, narrowing: Narrowing) {
+        this.token = token;
+        this.narrowing = narrowing;
+    }
+}
+
+/** The flow that asks for an installation token, which finds it with what it was narrowed to. */
+function minting(asked: Repository, value: unknown): Flow<unknown> {
+    const { installation, repositories, repository_ids, permissions } = fields(value, [
+        'installation',
+        'repositories',
+        'repository_ids',
+        'permissions',
+    ]);
+    let narrowing = new Narrowing();
+    for (const name of list(repositories)) {
+        narrowing = narrowing.repository(text(name));
+    }
+    for (const id of list(repository_ids)) {
+        narrowing = narrowing.repositoryId(number(id));
+    }
+    for (const pair of list(permissions)) {
+        const [name, level] = list(pair).map(text);
+        narrowing = narrowing.permission(name ?? '', level ?? '');
+    }
+    const flow = asked.api().installationToken(number(installation), narrowing);
+    return {
+        start: () => flow.start(),
+        answer: (response) => {
+            const step = flow.answer(response);
+            return step.act === 'done'
+                ? { act: 'done', found: new Narrowed(step.found, narrowing) }
+                : step;
+        },
+    };
+}
+
+/** Where the installation `value` names is looked up. */
+function installed(value: unknown): Installed {
+    const { id, repository, organization, user, owner } = fields(value, [
+        'id',
+        'repository',
+        'organization',
+        'user',
+        'owner',
+    ]);
+    if (id !== undefined) {
+        return { id: number(id) };
+    }
+    if (repository !== undefined) {
+        return { repository: text(repository) };
+    }
+    if (organization !== undefined) {
+        return { organization: text(organization) };
+    }
+    return user === undefined ? { owner: text(owner) } : { user: text(user) };
+}
 
 /** What a delivery's headers name, and its event read from its body. */
 function event(input: Fields): unknown {
@@ -466,6 +576,13 @@ function flow(asked: Repository, call: unknown): Flow<unknown> {
             return asked.checks(text(value));
         case 'required_checks':
             return asked.requiredChecks(text(value));
+        case 'installation':
+            return asked.api().installation(installed(value));
+        case 'installation_token':
+            return minting(asked, value);
+        case 'revoke_installation_token':
+            fields(value, []);
+            return asked.api().revokeInstallationToken();
         default:
             return keepComment(asked, value);
     }
@@ -654,6 +771,33 @@ function written(found: unknown): unknown {
     }
     if (found instanceof Branch) {
         return { name: found.name(), sha: found.sha(), protected: found.protected() };
+    }
+    if (found instanceof Installation) {
+        return {
+            id: found.id(),
+            app: found.app() ?? null,
+            account: account(found.account()),
+            target: found.target() ?? null,
+            selection: found.selection() ?? null,
+            permissions: Object.fromEntries(found.permissions()),
+            suspended: time(found.suspended()),
+        };
+    }
+    if (found instanceof Narrowed) {
+        const { token, narrowing } = found;
+        return {
+            token: token.token().expose(),
+            expires: token.expires().toString(),
+            permissions: Object.fromEntries(token.permissions()),
+            selection: token.selection() ?? null,
+            repositories:
+                token.repositories()?.map((one) => ({
+                    id: one.id(),
+                    name: one.name(),
+                    full_name: one.fullName(),
+                })) ?? null,
+            within: token.within(narrowing),
+        };
     }
     throw new TypeError('a flow found what no vector writes');
 }

@@ -9,9 +9,9 @@ and answered with the same types. Nothing here sends a request:
 each call is a flow that hands over the requests and reads the answers, so
 any HTTP client sends them. It reads every answer as the Rust crate
 `lunarlight-forge` does, and the shared vectors in `vectors/forge` hold both
-to that. It needs `@nightworksio/lunarlight-bytes`, `-http`, `-json`,
-`-problem` and `-secret`, and nothing of Node's: it runs in a Worker as it
-does in Node.
+to that. It needs `@nightworksio/lunarlight-bytes`, `-crypto`, `-http`,
+`-json`, `-problem` and `-secret`, and nothing of Node's: it runs in a
+Worker as it does in Node.
 
 ```ts
 import { Api, NewIssue, type Send, Token } from '@nightworksio/lunarlight-forge';
@@ -99,6 +99,20 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   verify, by the scheme of the forge its headers name (`github`, `gitlab`
   or `forgejo_gitea`), before its body is read; a header names a forge
   only once that holds.
+- A GitHub App reaches what it is installed on with an installation token.
+  `App.of(clientId).sign(sign, key, moment)` signs the app's JWT under
+  RS256 with `sign` of `@nightworksio/lunarlight-crypto-rustcrypto`, or any
+  other signer of the crypto package's `Sign`, issued a minute back for
+  clocks that drift and lasting nine minutes, or as long as `lasting` says
+  up to the ten GitHub takes. With the JWT as the API's token,
+  `installation` looks the installation up by its id, a repository, an
+  organization, a user, or an owner's login (the organization, then the
+  user); `installationToken` asks for a token, narrowed by a `Narrowing` to
+  repositories by name or id and permissions at a level, and reads it as a
+  `Secret` with its expiry; `within` says whether GitHub's answer holds no
+  more than was asked, besides the `metadata: read` every token has; and
+  `revokeInstallationToken` revokes the token the API carries. A signer that
+  throws makes a `ForgeError` of `unsigned`, with what it threw as `crypto`.
 - A refusal is a `ForgeError` with the `kind` it has in every language: a
   rate limit reached is told from a token refused, with how long to wait
   where the forge says, by its `Retry-After`, its reset, or on GitHub its

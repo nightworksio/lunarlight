@@ -4,6 +4,16 @@ import { longerThan } from '@nightworksio/lunarlight-bytes';
 import { Base, type HttpRequest, type Plain, percentForm } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
+import {
+    type Finding,
+    type InstallationToken,
+    type Installed,
+    Narrowing,
+    type Revoking,
+    finding,
+    minting,
+    revoking,
+} from './app.ts';
 import { type Sent, bodyOf } from './body.ts';
 import { Branch, HEADS } from './branch.ts';
 import { Check, Checking, Requiring } from './check.ts';
@@ -223,6 +233,45 @@ export class Api {
             throw new ForgeError('bad_repository');
         }
         return new Repository(this, String(id), `${this.#base}/projects/${String(id)}`);
+    }
+
+    /**
+     * The flow that looks up the app's installation where `installed` says, its requests carrying
+     * the app's JWT as this API's token: the installation, or nothing where the app is not
+     * installed there. Looked up by an owner's login, it is asked of the organization and, where
+     * that has none, of the user.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab and Forgejo, which have no apps;
+     *   `bad_repository` where a repository is not `owner/name`; and `bad_name` where a login is
+     *   empty, `.` or `..`, or longer than is read, or an id is no whole number of none or more up
+     *   to {@link MOST_NUMBER}
+     */
+    installation(installed: Installed): Finding {
+        return finding(this, installed);
+    }
+
+    /**
+     * The flow that asks GitHub for a token of the installation `id`, narrowed as `narrowing` says,
+     * its request carrying the app's JWT as this API's token: the token GitHub made, which
+     * {@link InstallationToken.within} holds to what was asked for. Sent twice, it makes two.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab and Forgejo, `bad_name` where `id` is no whole
+     *   number of none or more up to {@link MOST_NUMBER}, and as the narrowing is refused
+     */
+    installationToken(
+        id: number,
+        narrowing: Narrowing = new Narrowing(),
+    ): Create<InstallationToken> {
+        return minting(this, id, narrowing);
+    }
+
+    /**
+     * The flow that revokes the installation token this API carries, with itself.
+     *
+     * @throws {ForgeError} `unsupported` on GitLab and Forgejo
+     */
+    revokeInstallationToken(): Revoking {
+        return revoking(this);
     }
 
     /**

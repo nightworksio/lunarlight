@@ -23,6 +23,7 @@ export type Kind =
     | 'conflict'
     | 'missing'
     | 'not_an_event'
+    | 'unsigned'
     | 'answered'
     | 'unanswered';
 
@@ -33,7 +34,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_repository: "the repository's path is not the names its forge takes, joined by `/`",
     bad_name: 'the tag, branch, commit, marker or number names nothing a forge is asked for',
     bad_path: "the file's path is not names joined by `/`, none of them empty",
-    empty: 'the title, the comment, the message, the branch or the change is empty',
+    empty: "the title, the comment, the message, the branch, the change or the app's issuer is empty",
     too_many: 'the change names more files than one commit takes, or one twice',
     unsupported: "the forge's API cannot do what was asked",
     malformed: "the forge's answer is not the JSON it should be",
@@ -47,6 +48,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     conflict: 'the branch holds other than the write expected',
     missing: 'the repository, the branch or the commit the write names is not there',
     not_an_event: "the delivery's headers name no forge's event",
+    unsigned: "the app's JWT could not be signed",
     answered: 'the forge answered with a status that is no answer to what was asked',
     unanswered: 'nothing answered',
 };
@@ -66,6 +68,8 @@ export interface Context {
     readonly said?: string | undefined;
     /** Why nothing answered, where nothing did. */
     readonly unanswered?: Unanswered | undefined;
+    /** What the signer threw where it did not sign an app's JWT. */
+    readonly crypto?: unknown;
 }
 
 /** What it means that the caller's own input was refused: nothing was asked of the forge. */
@@ -86,7 +90,7 @@ function explained(kind: Kind): readonly [string, string, string] {
             return [
                 'The forge, the repository or what was asked of it is not written as the forge reads it.',
                 UNASKED,
-                "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag and message, and each file by its path, once.",
+                "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once.",
             ];
         case 'conflict':
             return [
@@ -137,6 +141,12 @@ function explained(kind: Kind): readonly [string, string, string] {
                 'Nothing of the delivery was read.',
                 "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
             ];
+        case 'unsigned':
+            return [
+                "The app's JWT could not be signed.",
+                UNASKED,
+                "Give the app's private key, as GitHub wrote it, to a signer that signs RS256 with it, and sign at the time it is now.",
+            ];
         case 'unanswered':
             return [
                 'The forge did not answer.',
@@ -180,6 +190,8 @@ export class ForgeError extends Error implements Explain {
     readonly said: string | undefined;
     /** The client's account of why nothing answered, where nothing did. */
     readonly unanswered: Unanswered | undefined;
+    /** What the signer threw where it did not sign an app's JWT. */
+    readonly crypto: unknown;
 
     /**
      * @internal `context.said` is withheld already: an excerpt the withholder cut, as the Rust
@@ -194,6 +206,7 @@ export class ForgeError extends Error implements Explain {
         this.wait = context.wait;
         this.said = said;
         this.unanswered = context.unanswered;
+        this.crypto = context.crypto;
     }
 
     /**
@@ -211,10 +224,13 @@ export class ForgeError extends Error implements Explain {
 }
 
 /** The kind's sentence, then the status, the origin, the wait and what the forge said, where there are any. */
-function sentence(kind: Kind, { status, origin, wait, said, unanswered }: Context): string {
+function sentence(kind: Kind, { status, origin, wait, said, unanswered, crypto }: Context): string {
     let says = SAYS[kind];
     if (unanswered !== undefined) {
         return `${says}: the forge ${unansweredSays(unanswered)}`;
+    }
+    if (crypto instanceof Error) {
+        return `${says}: ${crypto.message}`;
     }
     if (status !== undefined) {
         says += ` (${status})`;

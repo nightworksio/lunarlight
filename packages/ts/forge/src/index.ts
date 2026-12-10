@@ -36,6 +36,11 @@
  *   marker, as an HTML comment, is edited in place or left as it is, and one is made where none is
  *   within the listing's limits. {@link Keeping.by} takes only a comment the caller's own account
  *   wrote, as anyone who may comment may write the marker too.
+ * - {@link App} signs a GitHub App's JWT under RS256 through the crypto package's `Sign`; with it as
+ *   the token, {@link Api.installation} looks the app's {@link Installation} up and
+ *   {@link Api.installationToken} asks for an {@link InstallationToken}, narrowed by a
+ *   {@link Narrowing}, which {@link InstallationToken.within} holds GitHub's answer to; and
+ *   {@link Api.revokeInstallationToken} revokes the token with itself.
  * - {@link Delivery} is a webhook delivery as its headers name it, the forge that sent it and its
  *   event: by `X-Forgejo-Event`, `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` in that
  *   order, as Forgejo and Gitea send GitHub's header too. Its body is read into one model, a
@@ -60,6 +65,20 @@ export {
     Repository,
 } from './api.ts';
 export { MOST_SAID } from './answer.ts';
+export {
+    APP_JWT_BACKDATED,
+    APP_JWT_LASTS,
+    App,
+    Finding,
+    Installation,
+    InstallationToken,
+    type Installed,
+    MOST_APP_JWT,
+    MOST_TOKEN_REPOSITORIES,
+    Narrowing,
+    Reached,
+    Revoking,
+} from './app.ts';
 export { MOST_NAME, MOST_NUMBER } from './names.ts';
 export { Branch } from './branch.ts';
 export {
