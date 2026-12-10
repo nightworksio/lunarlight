@@ -6,6 +6,7 @@ use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::jws::JwsError;
 use crate::vapid::VapidError;
+use crate::x509::{ChainError, X509Error};
 use crate::{CryptoError, KeyError, Reason};
 
 /// What it means that a key cannot be read.
@@ -100,6 +101,10 @@ impl Explain for JwsError {
                 "The token's signature is not its key's.",
                 "Get a new token from the issuer; one that was changed, or signed by someone else, is never accepted.",
             ),
+            Self::Chain(_) => (
+                "The certificates the token carries do not vouch for its key.",
+                "Check that the roots given are the issuer's, and that the clock is right; a token that carries certificates no root signed is never accepted.",
+            ),
         };
         Problem::new(code, what, "Nothing the token says was believed.", todo)
             .with_detail(&self.to_string())
@@ -134,6 +139,51 @@ impl Explain for VapidError {
             code,
             what,
             "No token was signed, and nothing was sent.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+impl Explain for X509Error {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::TooLarge => "Check that it is the certificate you meant, and give one at a time.",
+            Self::Malformed => "Give the certificate as it was issued, whole, as DER.",
+            Self::UnreadableKey => {
+                "Give a certificate of an RSA key, an EC key on P-256 or P-384, an Ed25519 key or an ML-DSA key."
+            }
+        };
+        Problem::new(
+            code,
+            "The certificate cannot be read.",
+            "Nothing it says was believed.",
+            todo,
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+impl Explain for ChainError {
+    fn explain(&self, code: Code) -> Problem {
+        let todo = match self {
+            Self::Empty | Self::TooLong => {
+                "Send the key's certificate first, then each authority's above it, and no more."
+            }
+            Self::OutOfDate => {
+                "Check the clock; otherwise a certificate has expired, and the key has to be certified again."
+            }
+            Self::NoRoot => {
+                "Give the roots of whoever certifies these keys; a chain to no root given is never trusted."
+            }
+            _ => {
+                "Have the key certified again by an authority whose chain is issued as RFC 5280 has it."
+            }
+        };
+        Problem::new(
+            code,
+            "The certificates do not vouch for the key.",
+            "Nothing signed by the key was believed.",
             todo,
         )
         .with_detail(&self.to_string())
@@ -179,6 +229,7 @@ mod tests {
             (JwsError::UnfitKey, "what each is for"),
             (JwsError::UnusableKey, "Check the keys"),
             (JwsError::WrongSignature, "new token"),
+            (JwsError::Chain(ChainError::NoRoot), "no root signed"),
         ];
         for (error, todo) in cases {
             let problem = error.explain(NO_KEY);
@@ -259,6 +310,35 @@ mod tests {
             );
             assert!(problem.todo().contains(todo), "{error:?}");
             assert_ne!(problem.what(), "");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn a_certificate_or_a_chain_refused_says_what_to_give_instead() {
+        let certificates = [
+            (X509Error::TooLarge, "one at a time"),
+            (X509Error::Malformed, "as DER"),
+            (X509Error::UnreadableKey, "an ML-DSA key"),
+        ];
+        for (error, todo) in certificates {
+            let problem = error.explain(NO_KEY);
+            assert_eq!(problem.what(), "The certificate cannot be read.");
+            assert!(problem.todo().contains(todo), "{error:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+        let chains = [
+            (ChainError::Empty, "and no more"),
+            (ChainError::TooLong, "and no more"),
+            (ChainError::OutOfDate, "the clock"),
+            (ChainError::NoRoot, "the roots of whoever"),
+            (ChainError::Unsigned, "RFC 5280"),
+            (ChainError::Unlinked, "RFC 5280"),
+        ];
+        for (error, todo) in chains {
+            let problem = error.explain(NO_KEY);
+            assert_eq!(problem.means(), "Nothing signed by the key was believed.");
+            assert!(problem.todo().contains(todo), "{error:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
     }

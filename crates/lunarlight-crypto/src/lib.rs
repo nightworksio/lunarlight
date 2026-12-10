@@ -60,6 +60,13 @@
 //! - [`der`], the reader of the DER keys and certificates travel in: one
 //!   element at a time, in the one spelling DER gives each, with tag
 //!   numbers of more than one byte, and never past the bytes it is handed.
+//! - [`x509`], an X.509 certificate read whole within bounds, and a chain
+//!   of them checked through [`Verifier`] to roots the caller gives, at the
+//!   moment the caller's clock gives: each authority one by its
+//!   constraints, each link signed under an algorithm the caller accepts
+//!   (RSA over SHA-1 only where it says so), and a critical extension not
+//!   understood refused. A JWS that carries its key's certificates in
+//!   `x5c` is checked by them ([`jws::Compact::verify_chained`]).
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
 //!   port could not do what it was asked.
 //! - [`Parts`], one SHA-256 of a named domain tag and a list of parts, each
@@ -117,6 +124,7 @@ mod tables;
 #[cfg(test)]
 mod testing;
 pub mod vapid;
+pub mod x509;
 
 pub use agreement::{
     AGREED_LENGTH, AGREEMENT_PRIVATE_LENGTH, AGREEMENT_PUBLIC_LENGTH, AgreementPrivateKey,

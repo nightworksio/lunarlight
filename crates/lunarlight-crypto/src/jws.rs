@@ -25,13 +25,19 @@
 //!   member the set passed over is a key that cannot be used, and not one
 //!   that is unknown: fetching the set again does not make it readable.
 //!
+//! - A token that carries its key's certificates in `x5c` (section 4.1.6)
+//!   is checked by the first of them, once the chain is checked to roots
+//!   the caller gives ([`Compact::verify_chained`]): a token never chooses
+//!   whom it trusts. Each certificate is in base64 with its padding, as
+//!   section 4.1.6 writes it, and there are at most [`MOST_CHAIN`].
+//!
 //! What the payload says is the caller's to read: a JWT's claims are JSON,
 //! and what a claim means is the caller's rule.
 
 use std::fmt;
 
 use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
@@ -39,8 +45,9 @@ use crate::algorithm::Algorithm;
 use crate::error::CryptoError;
 use crate::jwk::{Jwk, JwkSet};
 use crate::port::{Signer, Verifier};
-use crate::private::SigningKey;
+use crate::private::{SigningKey, VerifyingKey};
 use crate::public::MOST_RSA_BITS;
+use crate::x509::{Certificate, ChainError, Check, MOST_CHAIN};
 
 /// The most bytes a token is read from, unless the caller says otherwise:
 /// room for a header, the claims of any token an issuer hands out, and the
@@ -76,6 +83,9 @@ pub enum JwsError {
     UnusableKey,
     /// The signature is not the key's signature of what the token signs.
     WrongSignature,
+    /// The certificates the token carries do not vouch for its key, as the
+    /// chain's refusal says.
+    Chain(ChainError),
 }
 
 impl JwsError {
@@ -90,6 +100,7 @@ impl JwsError {
             Self::UnfitKey => "unfit_key",
             Self::UnusableKey => "unusable_key",
             Self::WrongSignature => "wrong_signature",
+            Self::Chain(chain) => chain.kind(),
         }
     }
 }
@@ -107,6 +118,7 @@ impl fmt::Display for JwsError {
                 "the key the token names cannot be read or is refused; check the keys that were given"
             }
             Self::WrongSignature => "the token's signature is not its key's",
+            Self::Chain(chain) => return write!(f, "the token's certificates do not vouch for its key: {chain}"),
         })
     }
 }
@@ -349,6 +361,72 @@ impl<'a> Compact<'a> {
         self.verified(verifier, algorithm, key)
     }
 
+    /// The certificates the header's `x5c` carries, the key's own first.
+    ///
+    /// # Errors
+    ///
+    /// [`JwsError::UnknownKey`] where the header carries none, and
+    /// [`JwsError::Malformed`] where `x5c` is not a list of one to
+    /// [`MOST_CHAIN`] certificates, each in base64 with its padding.
+    pub fn certificates(&self) -> Result<Vec<Certificate>, JwsError> {
+        let listed = self.header.get("x5c").ok_or(JwsError::UnknownKey)?;
+        let Value::Array(listed) = listed else {
+            return Err(JwsError::Malformed);
+        };
+        if listed.is_empty() || listed.len() > MOST_CHAIN {
+            return Err(JwsError::Malformed);
+        }
+        listed
+            .iter()
+            .map(|written| {
+                let der = written.as_str().and_then(|text| STANDARD.decode(text).ok());
+                der.and_then(|der| Certificate::read(&der).ok())
+                    .ok_or(JwsError::Malformed)
+            })
+            .collect()
+    }
+
+    /// Whether the token's signature is under `algorithm` by the key of the
+    /// first certificate its `x5c` carries, once `check` finds the chain
+    /// vouches for that key, as `verifier` checks both. It answers that
+    /// certificate, whose subject says whose key it is.
+    ///
+    /// # Errors
+    ///
+    /// As [`Compact::certificates`]; [`JwsError::Chain`] where the chain
+    /// does not vouch for its key; and those of [`Compact::verify`], where
+    /// the key does not fit the algorithm or does not hold.
+    pub fn verify_chained<'s>(
+        &'s self,
+        verifier: &'s impl Verifier,
+        algorithm: Algorithm,
+        check: &'s Check<'s>,
+    ) -> impl Future<Output = Result<Certificate, JwsError>> + Send + 's {
+        self.chained(verifier, algorithm, check)
+    }
+
+    /// What [`Compact::verify_chained`] answers, as a future of a type
+    /// nobody names, which `verify_chained` promises is `Send`.
+    async fn chained(
+        &self,
+        verifier: &impl Verifier,
+        algorithm: Algorithm,
+        check: &Check<'_>,
+    ) -> Result<Certificate, JwsError> {
+        let chain = self.certificates()?;
+        check
+            .verify(verifier, &chain)
+            .await
+            .map_err(JwsError::Chain)?;
+        let mut chain = chain.into_iter();
+        let own = chain.next().ok_or(JwsError::UnknownKey)?;
+        if own.key().kind() != algorithm.key() {
+            return Err(JwsError::UnfitKey);
+        }
+        self.holds(verifier, algorithm, own.key().into()).await?;
+        Ok(own)
+    }
+
     /// What [`Compact::verify`] answers, as a future of a type nobody names,
     /// which `verify` promises is `Send`.
     async fn verified(
@@ -360,16 +438,22 @@ impl<'a> Compact<'a> {
         if !key.fits(algorithm) {
             return Err(JwsError::UnfitKey);
         }
+        self.holds(verifier, algorithm, key.verifying()).await
+    }
+
+    /// Whether the signature is `key`'s under `algorithm`: a signature
+    /// longer than any algorithm makes is no signature.
+    async fn holds(
+        &self,
+        verifier: &impl Verifier,
+        algorithm: Algorithm,
+        key: VerifyingKey<'_>,
+    ) -> Result<(), JwsError> {
         if self.signature.len() > MOST_SIGNATURE_BYTES {
             return Err(JwsError::Malformed);
         }
         let holds = verifier
-            .verify(
-                algorithm,
-                key.verifying(),
-                self.signed.as_bytes(),
-                &self.signature,
-            )
+            .verify(algorithm, key, self.signed.as_bytes(), &self.signature)
             .await
             .map_err(|_| JwsError::UnusableKey)?;
         if holds {
