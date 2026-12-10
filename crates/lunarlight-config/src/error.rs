@@ -101,7 +101,8 @@ impl fmt::Display for Kind {
 /// line of non-ASCII text is counted as it is shown. The key path is the
 /// steps [`path::get`](crate::path::get) reaches the setting by. It names
 /// a setting the file holds, so neither the message nor `Debug` writes it:
-/// the caller that shows it to the file's author asks for it.
+/// the caller that shows it to the file's author asks for it, as its
+/// steps or, with [`with_path`](Self::with_path), in the message.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Error {
     kind: Kind,
@@ -201,6 +202,54 @@ impl Error {
     pub fn path(&self) -> Option<&[String]> {
         self.path.as_deref()
     }
+
+    /// The message with the key path of the setting it is about, for a
+    /// caller that shows it to the file's author: `line 3, column 5,
+    /// setting server.port: …`, or `setting server.port: …` where no place
+    /// in the file is the reason. The path is written as
+    /// [`path::dotted`](crate::path::dotted) reads it back, a `.` or a `\`
+    /// within a step behind a `\`. An error about no one setting says what
+    /// its own message says.
+    ///
+    /// ```
+    /// use lunarlight_config::{Format, Limits, path};
+    ///
+    /// let error = path::get(Format::Dotenv, "", &["A", "B"], &Limits::default()).unwrap_err();
+    /// assert_eq!(error.to_string(), "the format cannot name the path");
+    /// assert_eq!(error.with_path().to_string(), "setting A.B: the format cannot name the path");
+    /// ```
+    #[must_use]
+    pub fn with_path(&self) -> impl fmt::Display + '_ {
+        WithPath(self)
+    }
+}
+
+/// An error's message with the key path of its setting.
+struct WithPath<'e>(&'e Error);
+
+impl fmt::Display for WithPath<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let error = self.0;
+        let Some(path) = &error.path else {
+            return error.fmt(f);
+        };
+        if let (Some(place), Some(column)) = (&error.place, error.column) {
+            write!(f, "{place}, column {column}, ")?;
+        }
+        f.write_str("setting ")?;
+        for (index, step) in path.iter().enumerate() {
+            if index > 0 {
+                f.write_str(".")?;
+            }
+            for character in step.chars() {
+                if matches!(character, '.' | '\\') {
+                    f.write_str("\\")?;
+                }
+                write!(f, "{character}")?;
+            }
+        }
+        write!(f, ": {}", error.kind)
+    }
 }
 
 /// The column of byte `at` of `text`, counted from one in characters on
@@ -217,7 +266,7 @@ fn column(text: &str, ends: Ends, at: usize) -> usize {
 
 /// `line 3, column 5: the file has more than 2 lines`, or the kind alone
 /// where no place in the file is the reason. The key path is not written:
-/// it names a setting of the file.
+/// it names a setting of the file, and [`Error::with_path`] writes it.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.place, self.column) {
@@ -369,5 +418,36 @@ mod tests {
         let asked = Error::asked(Kind::Path).about(&["server", "port"]);
         assert_eq!(asked.path().map(<[String]>::len), Some(2));
         assert_eq!(asked.to_string(), "the format cannot name the path");
+    }
+
+    #[test]
+    fn a_message_with_its_path_names_the_setting_as_a_dotted_path_reads_it() {
+        let placed = Error::new(Kind::Unclosed, "A='\n", 2).about(&["A"]);
+        assert_eq!(
+            placed.with_path().to_string(),
+            "line 1, column 3, setting A: a quote nothing closes would take the value written"
+        );
+        let steps = ["a.b", "c\\d", "e"];
+        let asked = Error::asked(Kind::Path).about(&steps);
+        let written = asked.with_path().to_string();
+        assert_eq!(
+            written,
+            "setting a\\.b.c\\\\d.e: the format cannot name the path"
+        );
+        let path = written
+            .strip_prefix("setting ")
+            .and_then(|rest| rest.strip_suffix(": the format cannot name the path"))
+            .unwrap();
+        assert_eq!(crate::path::dotted(path).unwrap(), steps);
+        // About no one setting, it says what its message says.
+        let unplaced = Error::new(Kind::TooManyLines { limit: 1 }, "a\nb\n", 2);
+        assert_eq!(unplaced.with_path().to_string(), unplaced.to_string());
+        assert_eq!(
+            Error::asked(Kind::Key).with_path().to_string(),
+            "the format cannot write the key or the section"
+        );
+        // The message and `Debug` still keep it unwritten.
+        assert!(!asked.to_string().contains("setting"));
+        assert!(!format!("{asked:?}").contains("a.b"));
     }
 }
