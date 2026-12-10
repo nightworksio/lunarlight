@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Ci;
 
-use Lunarlight\Bytes\Json;
-use Lunarlight\Crypto\Base64Url;
+use Lunarlight\Crypto\Compact;
+use Lunarlight\Crypto\JwsError;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
 use Lunarlight\Http\MediaType;
@@ -15,7 +15,6 @@ use Lunarlight\Http\Request;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
-use stdClass;
 
 /**
  * The run's own OIDC ID token, from what its CI hands the job, as the Rust crate `lunarlight-ci`
@@ -100,12 +99,12 @@ final class IdToken
      */
     public static function checked(#[SensitiveParameter] string $token, ?string $audience, Ci $ci): Secret
     {
-        $claims = \strlen($token) > self::MOST_BYTES ? null : self::claims($token);
+        $claims = self::claims($token);
         if ($claims === null) {
             throw new IdTokenError(IdTokenKind::Unreadable, $ci);
         }
         if ($audience !== null) {
-            $named = $claims->aud ?? null;
+            $named = $claims['aud'] ?? null;
             $meant = \is_string($named)
                 ? $named === $audience
                 : \is_array($named) && \in_array($audience, $named, true);
@@ -216,25 +215,17 @@ final class IdToken
     }
 
     /**
-     * The claims of `token`, where it is a compact JWS of three parts in base64url without padding,
-     * whose header and claims are JSON objects and whose signature is not empty.
+     * The claims of `token`, read as every JWS is, within {@see IdToken::MOST_BYTES} and without its
+     * signature checked, where it is one that carries a signature and whose claims are a JSON object.
+     *
+     * @return ?array<mixed>
      */
-    private static function claims(#[SensitiveParameter] string $token): ?stdClass
+    private static function claims(#[SensitiveParameter] string $token): ?array
     {
-        $parts = explode('.', $token);
-        if (\count($parts) !== 3 || $parts[2] === '' || Base64Url::decoded($parts[2]) === null) {
+        try {
+            return Compact::read($token, self::MOST_BYTES)->unverifiedClaims();
+        } catch (JwsError) {
             return null;
         }
-        $header = self::object($parts[0]);
-
-        return $header === null ? null : self::object($parts[1]);
-    }
-
-    private static function object(#[SensitiveParameter] string $part): ?stdClass
-    {
-        $decoded = Base64Url::decoded($part);
-        $value = $decoded === null ? null : Json::tree($decoded);
-
-        return ($value[0] ?? null) instanceof stdClass ? $value[0] : null;
     }
 }
