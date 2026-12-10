@@ -39,6 +39,73 @@
   "MOST_PLACES": 3,
   "MOST_TEXT_BYTES": 64,
   "PLACES": 1,
+  "TIME": {
+    "KINDS": [
+      [
+        "empty",
+        "the text holds no length of time or rate"
+      ],
+      [
+        "too_long",
+        "the text is longer than any length of time or rate is written in"
+      ],
+      [
+        "number",
+        "the number is not decimal digits alone, with no sign and no point"
+      ],
+      [
+        "unit",
+        "the unit is none of ms, s, m, h, d and w"
+      ],
+      [
+        "ambiguous",
+        "the unit is written in another case and could mean another length: write ms, s, m, h, d or w"
+      ],
+      [
+        "too_large",
+        "the length of time is more than 9007199254740991 milliseconds"
+      ],
+      [
+        "rate",
+        "a rate is a count, a slash and a unit, as 5/m"
+      ],
+      [
+        "zero",
+        "a rate counts at least one"
+      ],
+      [
+        "too_many",
+        "a rate counts at most 4294967295"
+      ]
+    ],
+    "MOST_MILLISECONDS": 9007199254740991,
+    "UNITS": [
+      [
+        "ms",
+        1
+      ],
+      [
+        "s",
+        1000
+      ],
+      [
+        "m",
+        60000
+      ],
+      [
+        "h",
+        3600000
+      ],
+      [
+        "d",
+        86400000
+      ],
+      [
+        "w",
+        604800000
+      ]
+    ]
+  },
   "UNITS": [
     [
       "B",

@@ -1,7 +1,8 @@
 # lunarlight-units
 
 Layer 0, base: sizes in bytes, read and written in decimal and in
-binary units, each by its own symbol.
+binary units, each by its own symbol, and lengths of time and rates in
+words.
 
 A disk's label, a download limit and a quota are written as a number
 and a unit, and two units go by near the same name: a gigabyte, 1000³
@@ -17,6 +18,10 @@ and one symbol, so a figure means one count whoever reads it:
   `4096`, to the nearest byte. A spelling that could mean another size
   is refused: `KB`, `kb`, `Mb`, `kib`, and a bare `G` unless the caller
   says, through `Bare`, what the program it reads from means by one.
+- `time`: lengths of time and rates, `30m`, `14d` and `120/m`, read
+  and written by the same rules: one symbol a unit, a symbol in another
+  case refused, since `M` is a month to some programs, and a slip of one
+  refused with the symbol it meant.
 
 ```rust
 use lunarlight_units::{Bare, Error, Places, System, read, write};
