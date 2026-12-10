@@ -461,6 +461,10 @@ the architecture table lands with the crate.
       still refuses it; a proxy is reached over TLS as well as in the
       clear; and `egress-tokio` frames WebSocket messages with a codec of
       its own that wipes what it held, so no secret stays in a buffer.
+      Confirmed after that: a proxy's credentials are sent only to a proxy
+      reached over TLS, by every egress adapter alike; the frames live in
+      `socket` and the handshake in `egress-tokio`; and a frame a peer
+      breaks reaches the caller as an error with its reason.
 - [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
       `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
       installation looked up, and its token asked for and read, sans-IO,
