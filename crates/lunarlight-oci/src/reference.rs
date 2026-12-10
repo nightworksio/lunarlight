@@ -175,7 +175,7 @@ impl fmt::Display for Reference {
 
 /// `text` read as a tag.
 pub(crate) fn tag_of(text: &str) -> Result<Tag, Error> {
-    Tag::read(text, &TagLimits::new(MOST_TAG)).map_err(|_| Error::new(Kind::BadTag))
+    Tag::read(text, &TagLimits::default().length(MOST_TAG)).map_err(|_| Error::new(Kind::BadTag))
 }
 
 /// What a manifest is asked for by: a digest where `text` has a `:`, as no
