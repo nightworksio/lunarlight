@@ -16,6 +16,11 @@
 //! start, or is refused on a line. Every rule an event has writes in its
 //! one spelling and reads back as the same rule, and the bytes read as a
 //! rule are refused or read back as themselves.
+//!
+//! In the same year, the alarms fire at most their bound of times, each in
+//! the window, in order, and the busy times are each in the window, take
+//! time, and of one type neither overlap nor touch. Every free/busy answer
+//! read writes and reads back as the same answer.
 
 #![no_main]
 
@@ -23,7 +28,8 @@ use libfuzzer_sys::fuzz_target;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use lunarlight_ical::{
-    Calendar, Error, Event, Kind, Limits, MOST_LINE_OCTETS, MOST_OCCURRENCES, Rule, Window,
+    Calendar, Error, Event, FreeBusy, Kind, Limits, MOST_FIRINGS, MOST_LINE_OCTETS,
+    MOST_OCCURRENCES, Rule, Window,
 };
 
 fuzz_target!(|data: &[u8]| {
@@ -65,6 +71,18 @@ fn read(calendar: &Calendar) {
     }
     let again = Calendar::read(written.as_bytes(), Limits::new()).expect("it reads back");
     assert_eq!(again.write().as_deref(), Ok(written.as_str()), "it reads back as itself");
+    if let Ok(answers) = calendar.free_busy() {
+        for answer in &answers {
+            let component = answer.to_component().expect("an answer read writes");
+            let back = FreeBusy::read(&component).expect("an answer written reads back");
+            assert_eq!(back.periods(), answer.periods(), "its stretches read back");
+            assert_eq!(
+                back.to_component().map(|component| written_alone(&component)),
+                Ok(written_alone(&component)),
+                "an answer reads back as itself"
+            );
+        }
+    }
     let Ok(events) = calendar.events() else {
         return;
     };
@@ -83,12 +101,41 @@ fn read(calendar: &Calendar) {
     }
 }
 
-/// Every promise an expansion keeps.
+/// Every promise an expansion, its alarms and its busy times keep.
 fn expanded(calendar: &Calendar) {
     let from: Timestamp = "2026-01-01T00:00:00Z".parse().expect("an instant");
     let until: Timestamp = "2027-01-01T00:00:00Z".parse().expect("an instant");
     let window = Window::new(from, until);
     let lookup = |name: &str| (name.len() % 2 == 0).then_some(TimeZone::UTC);
+    if let Ok(alarms) = calendar.alarms(&window, lookup) {
+        let fired = alarms.fired();
+        assert!(fired.len() <= MOST_FIRINGS, "the alarms are bounded");
+        assert!(
+            fired.windows(2).all(|pair| pair[0].at() <= pair[1].at()),
+            "alarms come in the order they fire"
+        );
+        for firing in fired {
+            assert!(from <= firing.at() && firing.at() < until, "an alarm fires in the window");
+            assert!(
+                firing.event().alarms().get(firing.index()) == Some(firing.alarm()),
+                "a firing is of one of its event's alarms"
+            );
+        }
+    }
+    if let Ok(busy) = calendar.busy(&window, lookup) {
+        let periods = busy.periods();
+        for period in periods {
+            assert!(from <= period.from() && period.until() <= until, "busy in the window");
+            assert!(period.from() < period.until(), "a busy time takes time");
+        }
+        for (at, period) in periods.iter().enumerate() {
+            assert!(
+                periods[at + 1..].iter().all(|later| later.from() >= period.from()
+                    && (later.kind() != period.kind() || later.from() > period.until())),
+                "busy times come in order, of one type apart"
+            );
+        }
+    }
     match calendar.occurrences(&window, lookup) {
         Ok(expansion) => {
             let found = expansion.occurrences();
