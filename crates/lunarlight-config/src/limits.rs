@@ -9,9 +9,9 @@
 /// one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    pub(crate) bytes: usize,
-    pub(crate) lines: usize,
-    pub(crate) yaml: lunarlight_yaml::Options,
+    bytes: usize,
+    lines: usize,
+    yaml: lunarlight_yaml::Options,
 }
 
 impl Limits {
@@ -29,27 +29,47 @@ impl Limits {
         }
     }
 
-    /// The most bytes of a file that are read.
+    /// The same limits, reading at most `bytes` bytes of a file.
     #[must_use]
     pub const fn bytes(mut self, bytes: usize) -> Self {
         self.bytes = bytes;
         self
     }
 
-    /// The most lines of a file that are read. A file that ends in a line
-    /// end has as many lines as line ends; one that does not has one more.
+    /// The same limits, reading at most `lines` lines of a file. A file
+    /// that ends in a line end has as many lines as line ends; one that
+    /// does not has one more.
     #[must_use]
     pub const fn lines(mut self, lines: usize) -> Self {
         self.lines = lines;
         self
     }
 
-    /// What a YAML file is read within, in place of `lunarlight-yaml`'s
-    /// defaults: its own bounds, which count what its aliases expand to.
+    /// The same limits, reading a YAML file within `yaml` in place of
+    /// `lunarlight-yaml`'s defaults: its own bounds, which count what its
+    /// aliases expand to.
     #[must_use]
     pub const fn yaml(mut self, yaml: lunarlight_yaml::Options) -> Self {
         self.yaml = yaml;
         self
+    }
+
+    /// The most bytes of a file that are read.
+    #[must_use]
+    pub const fn most_bytes(self) -> usize {
+        self.bytes
+    }
+
+    /// The most lines of a file that are read.
+    #[must_use]
+    pub const fn most_lines(self) -> usize {
+        self.lines
+    }
+
+    /// What a YAML file is read within.
+    #[must_use]
+    pub const fn yaml_options(&self) -> &lunarlight_yaml::Options {
+        &self.yaml
     }
 }
 
@@ -66,11 +86,17 @@ mod tests {
     #[test]
     fn the_defaults_are_a_mebibyte_and_a_hundred_thousand_lines() {
         let limits = Limits::new();
-        assert_eq!((limits.bytes, limits.lines), (1_048_576, 100_000));
+        assert_eq!(
+            (limits.most_bytes(), limits.most_lines()),
+            (1_048_576, 100_000)
+        );
         assert_eq!(limits, Limits::default());
-        assert_eq!(limits.yaml, lunarlight_yaml::Options::new());
+        assert_eq!(limits.yaml_options(), &lunarlight_yaml::Options::new());
         let yaml = lunarlight_yaml::Options::new().values(7);
         let set = limits.bytes(3).lines(2).yaml(yaml);
-        assert_eq!((set.bytes, set.lines, set.yaml), (3, 2, yaml));
+        assert_eq!(
+            (set.most_bytes(), set.most_lines(), set.yaml_options()),
+            (3, 2, &yaml)
+        );
     }
 }

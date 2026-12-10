@@ -97,7 +97,7 @@ pub fn get(
             }))
         }
         Format::Yaml => {
-            let document = match lunarlight_yaml::read(text, &limits.yaml) {
+            let document = match lunarlight_yaml::read(text, limits.yaml_options()) {
                 Ok(document) => document,
                 Err(error) if error.reason() == lunarlight_yaml::Kind::Empty => return Ok(None),
                 Err(error) => return Err(Error::yaml(&error, text)),
@@ -152,7 +152,8 @@ pub fn set(
         }
         Format::Yaml => {
             let scalar = kept(text, path, value, limits);
-            edit::put(text, path, scalar, &limits.yaml).map_err(|error| Error::yaml(&error, text))
+            edit::put(text, path, scalar, limits.yaml_options())
+                .map_err(|error| Error::yaml(&error, text))
         }
     }
 }
@@ -161,7 +162,7 @@ pub fn set(
 /// integer or a boolean where the value there is one and `value`, read
 /// plainly, is one too, and text otherwise.
 fn kept<'v>(text: &str, path: &[&str], value: &'v str, limits: &Limits) -> Scalar<'v> {
-    let old = lunarlight_yaml::read(text, &limits.yaml).ok();
+    let old = lunarlight_yaml::read(text, limits.yaml_options()).ok();
     let old = old
         .as_ref()
         .and_then(|document| at(document.root(), path))

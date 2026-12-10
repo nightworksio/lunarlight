@@ -23,17 +23,17 @@ pub(crate) struct Line {
 /// [`Kind::TooLarge`] for a text longer than `limits` allow, and
 /// [`Kind::TooManyLines`] at the first line past them.
 pub(crate) fn lines(text: &str, limits: Limits) -> Result<Vec<Line>, Error> {
-    if text.len() > limits.bytes {
+    if text.len() > limits.most_bytes() {
         let kind = Kind::TooLarge {
-            limit: limits.bytes,
+            limit: limits.most_bytes(),
         };
-        return Err(Error::new(kind, text, limits.bytes));
+        return Err(Error::new(kind, text, limits.most_bytes()));
     }
     let mut lines = Vec::new();
     for line in split(text, Ends::Newline).filter(|line| !line.whole.is_empty()) {
-        if lines.len() == limits.lines {
+        if lines.len() == limits.most_lines() {
             let kind = Kind::TooManyLines {
-                limit: limits.lines,
+                limit: limits.most_lines(),
             };
             return Err(Error::new(kind, text, line.whole.start));
         }
