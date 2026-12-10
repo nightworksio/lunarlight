@@ -121,6 +121,9 @@ final class IdTokenTest extends TestCase
         self::assertStringStartsWith('the request for an ID token went unanswered: ', $error->getMessage());
         $alone = new IdTokenError(IdTokenKind::Unreachable);
         self::assertSame('the request for an ID token went unanswered', $alone->getMessage());
+        $named = self::asked()->unanswered(new HttpError(Unanswered::Unconnected, $url, 'down'));
+        self::assertSame(['unreachable', Ci::GithubActions], [$named->kind, $named->ci]);
+        self::assertInstanceOf(HttpError::class, $named->getPrevious());
     }
 
     /** @return iterable<string, array{IdTokenKind, ?Ci, string, non-empty-string}> */

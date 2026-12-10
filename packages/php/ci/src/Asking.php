@@ -8,6 +8,7 @@ use Lunarlight\Bytes\Json;
 use Lunarlight\Http\CallError;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Flow;
+use Lunarlight\Http\HttpError;
 use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
@@ -47,6 +48,15 @@ final readonly class Asking implements Flow
     public function answer(#[SensitiveParameter] Response $response): Step
     {
         return new Done($this->read($response));
+    }
+
+    /**
+     * Unreachable, naming the CI that was asked: what a caller throws where nothing answered the
+     * request, as `error` says, in place of {@see IdTokenError::unreachable()}, which knows no CI.
+     */
+    public function unanswered(HttpError $error): IdTokenError
+    {
+        return new IdTokenError(IdTokenKind::Unreachable, $this->ci, $error);
     }
 
     /**
