@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-value-a-quote-of-its-own-key-left-open-would-take-past-other-lines",
+  "input": {
+    "text": "A=@\"\"\u0000\u0000\n\n0=\"\u000b.\u0001\u0000\u0000sr\u0000\u0000\n\n0=",
+    "key": "0",
+    "value": "${HOME}"
+  },
+  "expect": {
+    "ok": {
+      "at": 9,
+      "error": "unclosed",
+      "line": 3
+    }
+  }
+}
