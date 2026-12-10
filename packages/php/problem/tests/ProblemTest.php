@@ -106,6 +106,11 @@ final class ProblemTest extends TestCase
         self::assertSame(['e', 1, $root], [$detailed->detail, $detailed->retryAfter, $detailed->cause]);
         self::assertSame(['d', 2], [$problem->detail, $root->retryAfter], 'what they were made from is as it was');
         self::assertNull($root->cause);
+        // Each is a copy: the problem it was made from keeps its wait and its cause.
+        $waited = $problem->withRetryAfter(5000);
+        $led = $problem->causedBy($detailed);
+        self::assertSame([5, $detailed], [$waited->retryAfter, $led->cause]);
+        self::assertSame([1, $root], [$problem->retryAfter, $problem->cause]);
     }
 
     public function testTheSameProblemIsFoldedIntoTheFirstAndCounted(): void
