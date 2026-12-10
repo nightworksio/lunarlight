@@ -31,9 +31,7 @@ export class Limits {
      * @throws {RangeError} where a bound is not a whole number, or is negative
      */
     constructor(bytes: number = BYTES, lines: number = LINES, yaml: YamlOptions = {}) {
-        counts(bytes, lines);
-        this.#bytes = bytes;
-        this.#lines = lines;
+        [this.#bytes, this.#lines] = counts(bytes, lines);
         this.#yaml = yaml;
     }
 
