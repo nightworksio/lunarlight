@@ -5,7 +5,13 @@
     "bytes": 262144,
     "keys": 64
   },
+  "ML_DSA_LENGTHS": {
+    "ml_dsa_44": 1312,
+    "ml_dsa_65": 1952,
+    "ml_dsa_87": 2592
+  },
   "MOST_PUSH_BYTES": 3993,
+  "MOST_TAG_NUMBER": 268435455,
   "PUSH_RECORD_SIZE": 4096,
   "SALT_LENGTH": 16,
   "VAPID_LIFETIME_SECONDS": 43200,
