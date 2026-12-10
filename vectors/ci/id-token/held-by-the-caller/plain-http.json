@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "id-token/held-by-the-caller/plain-http",
+  "input": {
+    "github": {
+      "url": "http://token.actions.example/idtoken",
+      "token": "an-invented-request-token"
+    }
+  },
+  "expect": {
+    "error": "address"
+  }
+}

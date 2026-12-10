@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "id-token/held-by-the-caller/login-in-the-address",
+  "input": {
+    "github": {
+      "url": "https://user:pass@token.actions.example/",
+      "token": "an-invented-request-token"
+    }
+  },
+  "expect": {
+    "error": "address"
+  }
+}

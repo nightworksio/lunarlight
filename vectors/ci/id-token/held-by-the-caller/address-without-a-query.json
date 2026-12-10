@@ -1,0 +1,26 @@
+{
+  "component": "ci",
+  "case": "id-token/held-by-the-caller/address-without-a-query",
+  "input": {
+    "github": {
+      "url": "https://token.actions.example/idtoken",
+      "token": "an-invented-request-token"
+    },
+    "ask": {
+      "audience": "sts.example"
+    }
+  },
+  "expect": {
+    "ok": {
+      "request": {
+        "method": "GET",
+        "url": "https://token.actions.example/idtoken?audience=sts.example",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Bearer an-invented-request-token"
+        ],
+        "body": null
+      }
+    }
+  }
+}

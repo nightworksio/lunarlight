@@ -1,0 +1,13 @@
+{
+  "component": "ci",
+  "case": "id-token/held-by-the-caller/no-address",
+  "input": {
+    "github": {
+      "url": "not a url",
+      "token": "an-invented-request-token"
+    }
+  },
+  "expect": {
+    "error": "address"
+  }
+}

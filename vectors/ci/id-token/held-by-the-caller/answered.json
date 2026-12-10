@@ -1,0 +1,37 @@
+{
+  "component": "ci",
+  "case": "id-token/held-by-the-caller/answered",
+  "input": {
+    "github": {
+      "url": "https://token.actions.example/_apis/idtoken?api-version=2.0",
+      "token": "an-invented-request-token"
+    },
+    "ask": {
+      "audience": "https://sts.example/a b"
+    },
+    "answer": {
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json; charset=utf-8"
+        ]
+      ],
+      "body": "{\"count\": 1, \"value\": \"eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsImF1ZCI6Imh0dHBzOi8vc3RzLmV4YW1wbGUvYSBiIiwic3ViIjoicmVwbzphY21lL2FwcDpyZWY6cmVmcy9oZWFkcy9tYWluIn0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl\"}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "request": {
+        "method": "GET",
+        "url": "https://token.actions.example/_apis/idtoken?api-version=2.0&audience=https%3A%2F%2Fsts.example%2Fa%20b",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Bearer an-invented-request-token"
+        ],
+        "body": null
+      },
+      "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsImF1ZCI6Imh0dHBzOi8vc3RzLmV4YW1wbGUvYSBiIiwic3ViIjoicmVwbzphY21lL2FwcDpyZWY6cmVmcy9oZWFkcy9tYWluIn0.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  }
+}

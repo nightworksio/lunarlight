@@ -1,0 +1,29 @@
+{
+  "component": "ci",
+  "case": "id-token/held-by-the-caller/its-own-audience",
+  "input": {
+    "github": {
+      "url": "https://token.actions.example/_apis/idtoken?api-version=2.0",
+      "token": "an-invented-request-token"
+    },
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"value\": \"eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJhdWQiOiJodHRwczovL2dpdGh1Yi5jb20vYWNtZSJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl\"}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "request": {
+        "method": "GET",
+        "url": "https://token.actions.example/_apis/idtoken?api-version=2.0",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Bearer an-invented-request-token"
+        ],
+        "body": null
+      },
+      "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImludmVudGVkIiwidHlwIjoiSldUIn0.eyJhdWQiOiJodHRwczovL2dpdGh1Yi5jb20vYWNtZSJ9.YW4gaW52ZW50ZWQgc2lnbmF0dXJl"
+    }
+  }
+}

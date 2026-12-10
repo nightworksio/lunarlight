@@ -1,0 +1,23 @@
+{
+  "component": "ci",
+  "case": "id-token/held-by-the-caller/plain-http-to-this-machine",
+  "input": {
+    "github": {
+      "url": "http://localhost:8080/idtoken?api-version=2.0",
+      "token": "an-invented-request-token"
+    }
+  },
+  "expect": {
+    "ok": {
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/idtoken?api-version=2.0",
+        "headers": [
+          "Accept: application/json",
+          "Authorization: Bearer an-invented-request-token"
+        ],
+        "body": null
+      }
+    }
+  }
+}
