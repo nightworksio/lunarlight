@@ -504,6 +504,15 @@ lunarlight/
   pinned by commit; `kit.yml` holds each to `examples/ci` and to twins
   that each break one tier at the step that checks it. The tools' pins,
   each a version and a SHA-256, are in `.github/tools.json`.
+- Work reaches `main` green. A batch is pushed to `next`, where the gate
+  runs: `ci`, `php`, `security`, and `kit` where the push changes its
+  paths. `promote` moves `main` to the newest commit on `next` that holds
+  it and that each of them passed, a fast-forward pushed with
+  `PROMOTE_TOKEN` and never forced; a `next` behind `main` or apart from
+  it moves nothing, and the `ci-red` issue says so until a person sets it
+  right. A push to `main` runs only what reads `main` itself (CodeQL,
+  SonarCloud, the Scorecard and the fuzz targets a change reaches), and
+  the nightly runs are on `main`.
 - Line coverage: 100% of lines, over every crate, the architecture tooling
   included. Nothing is excluded; a crate that cannot run where the suite
   runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.
@@ -515,7 +524,11 @@ lunarlight/
   test, and a carried mutant keeps the tier red until a run proves it.
   It is the one gate `just ci` leaves out, because it is too heavy to run
   before every push; `just mutants` runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
-  polyfills are mutation-tested too.
+  polyfills are mutation-tested too, and held to every line run, each night
+  in `whole.yml`. Until P4.0 makes PHP the extension alone, neither holds a
+  promotion: the gate holds each PHP package to its format, its analysis,
+  its suite (its vectors and the tools' rule tests among them) and its
+  guard.
 - Code behind an optional feature is held to every gate: the suite, clippy,
   coverage and the mutants run with all features.
 - The arch tests hold every workspace to 2.1, its manifests, the vector
