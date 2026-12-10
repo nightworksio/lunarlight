@@ -311,8 +311,17 @@ impl Frames {
     }
 
     /// Says that `count` bytes were received into [`space`](Self::space).
+    /// After a close or a fault they are wiped and dropped: nothing more is
+    /// read.
     pub fn filled(&mut self, count: usize) {
-        self.end = self.end.saturating_add(count).min(self.inbox.len());
+        let end = self.end.saturating_add(count).min(self.inbox.len());
+        if self.over {
+            if let Some(dropped) = self.inbox.get_mut(self.end..end) {
+                dropped.zeroize();
+            }
+        } else {
+            self.end = end;
+        }
     }
 
     /// What arrived whole next, a fault that ends the socket, or nothing

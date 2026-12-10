@@ -312,7 +312,15 @@ fn nothing_is_read_after_a_fault() {
         Some(Err(Fault::Protocol { .. }))
     ));
     assert_eq!(frames.arrived(), None);
-    assert_eq!(frames.arrived(), None);
+    // What comes after is dropped, so there is always room for it.
+    for _ in 0..3 {
+        let space = frames.space();
+        let all = space.len();
+        assert!(all >= 16 << 10);
+        space.fill(0x81);
+        frames.filled(all);
+        assert_eq!(frames.arrived(), None);
+    }
 }
 
 #[test]
