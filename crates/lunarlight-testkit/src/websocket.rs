@@ -54,7 +54,8 @@ impl Shown for Step {
 /// ([`receives_at`](Self::receives_at)), say nothing
 /// ([`silent`](Self::silent)) or break off ([`breaks`](Self::breaks)). A
 /// receive the script has no answer for, or a message it did not expect,
-/// fails the code under test and is kept, for [`ScriptedWebSockets::finish`].
+/// fails the code under test and is kept, for [`ScriptedWebSockets::finish`];
+/// a receive while the script waits for a message or a ping waits with it.
 /// A receive waiting for an answer may be given up on: the next one is
 /// answered with what it would have been. After a close the other side
 /// sent, every receive is that close.
@@ -157,15 +158,24 @@ impl ScriptedWebSocket {
     }
 
     /// What arrives next, once it has.
+    ///
+    /// While the script's next step is what the code under test sends, the
+    /// other side waits for it and sends nothing, so a receive waits too: a
+    /// client that always has a receive out, as one that judges silence by
+    /// its own clock has, is given up on and asked again once it has sent.
     async fn arrived(&mut self) -> Result<Received, HttpError> {
-        let arrival = match self.steps.lock().left.front() {
-            Some(Step::Receive(_, arrival)) => arrival.clone(),
-            Some(Step::Silence) => Arrival::Never,
-            _ => Arrival::Now,
+        let arrival = {
+            let mut steps = self.steps.lock();
+            match steps.left.front() {
+                Some(Step::Receive(_, arrival)) => arrival.clone(),
+                Some(Step::Silence) => {
+                    steps.ended = true;
+                    Arrival::Never
+                }
+                Some(Step::Expect(_) | Step::ExpectBinary(_) | Step::Ping(_)) => Arrival::Never,
+                Some(Step::Break(_)) | None => Arrival::Now,
+            }
         };
-        if matches!(arrival, Arrival::Never) {
-            self.steps.lock().ended = true;
-        }
         arrival.come().await;
         let mut steps = self.steps.lock();
         match steps.left.front() {

@@ -63,7 +63,8 @@ fn what_strays_from_the_script_fails_and_is_named() {
     let mut socket = finished(sockets.open(Handshake::new(GATEWAY))).unwrap();
     let wrong = finished(socket.send("goodbye".into())).unwrap_err();
     assert_eq!(wrong.unanswered(), UnansweredKind::Broken);
-    assert!(finished(socket.receive()).is_err());
+    // The other side waits for its hello, and sends nothing meanwhile.
+    assert!(poll_once(socket.receive()).is_pending());
     assert!(finished(socket.send_binary(vec![7])).is_err());
     let unscripted = finished(sockets.open(Handshake::new("wss://third.example/"))).err();
     assert_eq!(
@@ -74,7 +75,6 @@ fn what_strays_from_the_script_fails_and_is_named() {
         sockets.finish().unwrap_err().to_string(),
         "what was asked is not what was scripted\n\
          - asked, and not scripted: T: goodbye, where the script has a message of hello\n\
-         - asked, and not scripted: a receive, where the script has a message of hello\n\
          - asked, and not scripted: B: 1 bytes, where the script has a message of hello\n\
          - asked, and not scripted: open wss://third.example/\n\
          - scripted, and not asked: open wss://other.example/\n\
