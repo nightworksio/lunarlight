@@ -6,6 +6,6 @@
   },
   "expect": {
     "error": "unit",
-    "meant": "kB"
+    "meant": "KiB"
   }
 }

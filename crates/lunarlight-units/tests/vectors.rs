@@ -29,8 +29,9 @@
 //!   `too_large` for more than 2⁶³ − 1 bytes, in that order. A `unit`
 //!   that is a slip of a symbol comes with `meant`, that symbol: the
 //!   nearest within `named`'s standard budget, compared without ASCII's
-//!   case, the first of `B`, `kB` … `EB`, `KiB` … `EiB` where two are
-//!   equally near: `{ "error": "unit", "meant": "MB" }` for `10 MBB`.
+//!   case, one the unit is the start of where two are equally near, and
+//!   then the first of `B`, `kB` … `EB`, `KiB` … `EiB`:
+//!   `{ "error": "unit", "meant": "MB" }` for `10 MBB`, and `KiB` for `Ki`.
 
 #[cfg(test)]
 mod runner {

@@ -87,8 +87,9 @@ fn a_spelling_that_could_mean_another_size_is_refused() {
     // near none with none.
     for (unknown, meant) in [
         ("10 MBB", Some("MB")),
-        // `kB` and `KiB` are each one edit from `Ki`; the first listed wins.
-        ("1 Ki", Some("kB")),
+        // `kB` and `KiB` are each one edit from `Ki`, and `Ki` begins `KiB`.
+        ("1 Ki", Some("KiB")),
+        ("5 Gi", Some("GiB")),
         ("1 G B", Some("GB")),
         ("1 kB\u{a0}", Some("kB")),
         ("1 ZB", Some("B")),
@@ -124,7 +125,7 @@ fn a_bare_letter_is_read_as_the_caller_says() {
     assert_eq!(read("1 KB", Bare::Binary), Err(Error::Ambiguous));
     assert_eq!(
         read("1 Ki", Bare::Binary),
-        Err(Error::Unit { meant: Some("kB") })
+        Err(Error::Unit { meant: Some("KiB") })
     );
 }
 

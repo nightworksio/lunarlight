@@ -6,6 +6,6 @@
   },
   "expect": {
     "error": "unit",
-    "meant": "GB"
+    "meant": "GiB"
   }
 }
