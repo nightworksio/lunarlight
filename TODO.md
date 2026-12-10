@@ -107,7 +107,10 @@ keep the doc-comment style (every item says *why*), and add tests.
       boxes are built; until then no new pure-PHP code is written, a part
       lands in Rust, its vectors and its TypeScript twin, and a PHP package
       whose crate gains a vector kind it does not answer passes over that
-      kind. The plan, with its order of work, is
+      kind; and the PHP packages' mutation and coverage gates no longer
+      block promotion, so a PHP package need only pass its tests, its
+      vectors and the packages' rule tests. The plan, with its order of
+      work, is
       `.planning/internal/scratch/php-extension-only/PLAN.md`.
 - [ ] **P4.6 A NativePHP plugin for phones.** (agent:
       `lunarlight-bindings`, L, after P4.0) Swift and Kotlin bridge
