@@ -839,6 +839,16 @@ the architecture table lands with the crate.
       lines folded at 75 octets of UTF-8, never inside a character; text
       escaped so that a value cannot start a property of its own; and a
       recurrence that is expanded within a bound of work.
+      Confirmed (2026-12-10): `schedule`'s zone conversion takes a gap
+      choice (the jump, or RFC 5545's shift by the gap's length) and its
+      zone and calendar helpers are public in every language, so `ical`
+      uses them; a `TZID` is the file's own `VTIMEZONE` where it defines
+      the name, otherwise an IANA zone from the caller's lookup, and an
+      unknown name is refused; the writer writes a `VTIMEZONE` from the
+      zone database for the years its events span; all of RFC 5545's
+      RRULE is expanded within a window, at most 10,000 occurrences and
+      one 400-year cycle of dates examined, cut short rather than failing;
+      a time that cannot be read refuses the file.
 - [ ] **P9.22 `webauthn`: passkeys on the server.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, L) A new L2
       component with PHP and TS twins, sans-IO on `crypto`'s ports: a
