@@ -6,7 +6,7 @@
 // named by its owner's domain and served by another, so nothing here holds the two to one origin:
 // the actor's document is fetched next, and its id must be the URL it is fetched from.
 
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
 import {
     HostName,
     type HttpRequest,
@@ -52,7 +52,7 @@ export class Account {
      * kept as it is written. Anything else is refused as `bad_resource`.
      */
     static parse(text: string): Account {
-        if (utf8(text).length > MOST_RESOURCE) {
+        if (longerThan(text, MOST_RESOURCE)) {
             throw refused('bad_resource');
         }
         const prefix = ['acct:', '@'].find((one) => text.startsWith(one)) ?? '';
@@ -115,7 +115,7 @@ export class Resource {
      * `bad_resource`.
      */
     static parse(text: string): Resource {
-        if (utf8(text).length > MOST_RESOURCE) {
+        if (longerThan(text, MOST_RESOURCE)) {
             throw refused('bad_resource');
         }
         const scheme = ['https://', 'http://'].find((one) => lower(text).startsWith(one));

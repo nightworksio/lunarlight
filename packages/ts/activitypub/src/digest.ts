@@ -1,7 +1,14 @@
 // A body's digest, as the `Digest` header of RFC 3230 writes it and as the `Content-Digest` of
 // RFC 9530 does, written and checked as `lunarlight-signature` writes and checks them.
 
-import { type Bytes, base64, fromBase64, lower, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    base64,
+    type Bytes,
+    fromBase64,
+    longerThan,
+    lower,
+    same,
+} from '@nightworksio/lunarlight-bytes';
 
 import { type Reason } from './error.ts';
 import { trimmed } from './request.ts';
@@ -36,7 +43,7 @@ export async function checkDigest(
     body: Bytes,
     most: number,
 ): Promise<Unnamed | undefined> {
-    if (utf8(field).length > most) {
+    if (longerThan(field, most)) {
         return 'digest_too_long';
     }
     let checked = false;
@@ -68,7 +75,7 @@ export async function checkContentDigest(
     body: Bytes,
     most: number,
 ): Promise<Unnamed | undefined> {
-    if (utf8(field).length > most) {
+    if (longerThan(field, most)) {
         return 'digest_too_long';
     }
     let members: Dictionary;

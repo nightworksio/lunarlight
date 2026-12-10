@@ -3,7 +3,7 @@
 // `algorithm`, `headers`, `signature`, `created` and `expires`, made over a signing string of the
 // request's method and path and the headers it names.
 
-import { type Bytes, base64, fromBase64, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, type Bytes, fromBase64, longerThan, lower } from '@nightworksio/lunarlight-bytes';
 
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
@@ -177,7 +177,7 @@ const SPACE = /[ \t]/;
 
 /** The signature `value` writes, read within `bounds`. */
 function read(value: string, bounds: Bounds): Presented {
-    if (utf8(value).length > bounds.most) {
+    if (longerThan(value, bounds.most)) {
         throw refusal('too_long');
     }
     const parameters = parametersOf(value);

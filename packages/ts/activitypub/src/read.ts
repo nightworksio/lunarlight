@@ -121,9 +121,12 @@ export function bytesOf(body: Body): Bytes {
 
 /** `body` read as a JSON object within `limits`, with no key written twice. */
 export function object(body: Body, limits: Limits): JsonObject {
+    // The bytes are held to the bound here, before the JSON reader is asked; a text of more UTF-16
+    // code units than the bound is longer in bytes too, and is refused before it is encoded.
+    if (typeof body === 'string' && body.length > limits.mostBytes()) {
+        throw refused('too_large');
+    }
     const bytes = bytesOf(body);
-    // The bytes are held here, where a bound below zero holds no text too, so the JSON reader
-    // never finds a text longer than its bound.
     if (bytes.length > limits.mostBytes()) {
         throw refused('too_large');
     }
