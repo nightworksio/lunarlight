@@ -1,0 +1,47 @@
+//! The bounds and the kinds the twins in other languages hold themselves
+//! to, written into `tables.json` for their tests to read: each kind with
+//! what it says, so a refusal reads the same in every language.
+
+use lunarlight_testkit::tables::Tables;
+use serde_json::json;
+
+use crate::{Kind, Limits, MOST_LINE_OCTETS};
+
+#[test]
+fn the_tables_are_the_constants() {
+    let kinds = [
+        Kind::TooLarge { most: 0 },
+        Kind::LineTooLong { most: 0 },
+        Kind::TooManyComponents { most: 0 },
+        Kind::TooManyProperties { most: 0 },
+        Kind::TooManyParams { most: 0 },
+        Kind::TooDeep { most: 0 },
+        Kind::NotText,
+        Kind::Syntax,
+        Kind::Unclosed,
+        Kind::Mismatched,
+        Kind::Outside,
+        Kind::Empty,
+        Kind::NotCalendar,
+        Kind::Several,
+        Kind::Value,
+        Kind::EndAndDuration,
+        Kind::Year,
+        Kind::Name,
+        Kind::Control,
+    ]
+    .map(|kind| json!([kind.name(), kind.to_string()]));
+    let limits = Limits::new();
+    Tables::new(env!("CARGO_MANIFEST_DIR"))
+        .check(&json!({
+            "KINDS": kinds,
+            "MOST_BYTES": limits.most_bytes(),
+            "MOST_COMPONENTS": limits.most_components(),
+            "MOST_DEPTH": limits.most_depth(),
+            "MOST_LINE_BYTES": limits.most_line_bytes(),
+            "MOST_LINE_OCTETS": MOST_LINE_OCTETS,
+            "MOST_PARAMS": limits.most_params(),
+            "MOST_PROPERTIES": limits.most_properties(),
+        }))
+        .unwrap();
+}

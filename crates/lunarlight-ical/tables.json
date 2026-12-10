@@ -1,0 +1,87 @@
+{
+  "KINDS": [
+    [
+      "too_large",
+      "the file is larger than is read"
+    ],
+    [
+      "line_too_long",
+      "a line is longer than is read"
+    ],
+    [
+      "too_many_components",
+      "the file has more components than are read"
+    ],
+    [
+      "too_many_properties",
+      "the file has more properties than are read"
+    ],
+    [
+      "too_many_params",
+      "the file has more parameter values than are read"
+    ],
+    [
+      "too_deep",
+      "components nest deeper than is read"
+    ],
+    [
+      "not_text",
+      "a line is not UTF-8"
+    ],
+    [
+      "syntax",
+      "a line is not a content line"
+    ],
+    [
+      "unclosed",
+      "a component is not ended"
+    ],
+    [
+      "mismatched",
+      "an END ends no component begun"
+    ],
+    [
+      "outside",
+      "a property is outside every component"
+    ],
+    [
+      "empty",
+      "the file holds no calendar"
+    ],
+    [
+      "not_calendar",
+      "a component outside every other is not a VCALENDAR"
+    ],
+    [
+      "several",
+      "the file holds more than one calendar"
+    ],
+    [
+      "value",
+      "a value cannot be read or written as its type"
+    ],
+    [
+      "end_and_duration",
+      "an event has both an end and a duration"
+    ],
+    [
+      "year",
+      "a time is outside the years 0 to 9999"
+    ],
+    [
+      "name",
+      "a name is not letters, digits and -"
+    ],
+    [
+      "control",
+      "a value holds a control character"
+    ]
+  ],
+  "MOST_BYTES": 16777216,
+  "MOST_COMPONENTS": 50000,
+  "MOST_DEPTH": 8,
+  "MOST_LINE_BYTES": 262144,
+  "MOST_LINE_OCTETS": 75,
+  "MOST_PARAMS": 1000000,
+  "MOST_PROPERTIES": 200000
+}

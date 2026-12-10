@@ -142,6 +142,9 @@ pub use lunarlight_gateway as gateway;
 #[cfg(feature = "hls")]
 pub use lunarlight_hls as hls;
 
+#[cfg(feature = "ical")]
+pub use lunarlight_ical as ical;
+
 #[cfg(feature = "llm")]
 pub use lunarlight_llm as llm;
 

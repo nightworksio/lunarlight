@@ -191,6 +191,9 @@ pub(super) const ROWS: &[Component] = &[
     // its answer read, over `http`'s request and response and `crypto`'s
     // VAPID token and push sealer.
     core("lunarlight-webpush", Layer::Engines),
+    // iCalendar files read within bounds and written, their events placed
+    // by `jiff`'s days, wall clocks and moments.
+    core("lunarlight-ical", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     adapter(
         "lunarlight-egress-reqwest",

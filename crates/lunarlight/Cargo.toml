@@ -74,6 +74,7 @@ engines = [
   "forge",
   "gateway",
   "hls",
+  "ical",
   "llm",
   "mail",
   "markdown",
@@ -142,6 +143,7 @@ gateway = ["dep:lunarlight-gateway"]
 glob = ["dep:lunarlight-glob"]
 hls = ["dep:lunarlight-hls"]
 http = ["dep:lunarlight-http"]
+ical = ["dep:lunarlight-ical"]
 ip = ["dep:lunarlight-ip"]
 json = ["dep:lunarlight-json"]
 lines = ["dep:lunarlight-lines"]
@@ -197,6 +199,7 @@ problem = [
   "lunarlight-gateway?/problem",
   "lunarlight-hls?/problem",
   "lunarlight-http?/problem",
+  "lunarlight-ical?/problem",
   "lunarlight-json?/problem",
   "lunarlight-llm?/problem",
   "lunarlight-locale?/problem",
@@ -278,6 +281,7 @@ lunarlight-gateway = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }

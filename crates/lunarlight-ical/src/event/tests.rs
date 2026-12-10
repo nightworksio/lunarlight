@@ -1,0 +1,187 @@
+use jiff::civil::{date, datetime};
+
+use super::*;
+use crate::{Calendar, Limits};
+
+/// The events `lines` hold, written as one calendar.
+fn events(lines: &str) -> Result<Vec<Event>, Error> {
+    let text = format!("BEGIN:VCALENDAR\r\n{lines}\r\nEND:VCALENDAR\r\n");
+    Calendar::read(text.as_bytes(), Limits::new())?.events()
+}
+
+#[test]
+fn an_event_is_read_into_its_parts() {
+    let events = events(concat!(
+        "BEGIN:VEVENT\r\n",
+        "UID:a@example.com\r\nSEQUENCE:2\r\nDTSTAMP:20261203T100000Z\r\n",
+        "DTSTART;TZID=Europe/Amsterdam:20261224T090000\r\nDTEND;TZID=Europe/Amsterdam:20261224T100000\r\n",
+        "SUMMARY:Kerst\\; borrel\r\nDESCRIPTION:Regel 1\\nRegel 2\r\nLOCATION:Zaal\\, boven\r\n",
+        "URL:https://example.com/x\r\nSTATUS:confirmed\r\nTRANSP:TRANSPARENT\r\nX-OTHER:1\r\n",
+        "BEGIN:VALARM\r\nEND:VALARM\r\nEND:VEVENT",
+    ))
+    .unwrap();
+    let event = &events[0];
+    assert_eq!(event.uid(), Some("a@example.com"));
+    assert_eq!(event.sequence(), Some(2));
+    assert_eq!(event.stamp(), Some("2026-12-03T10:00:00Z".parse().unwrap()));
+    assert_eq!(
+        event.start(),
+        Some(&When::Zoned {
+            wall: datetime(2026, 12, 24, 9, 0, 0, 0),
+            zone: "Europe/Amsterdam".to_owned()
+        })
+    );
+    assert!(matches!(event.end(), Some(When::Zoned { .. })));
+    assert_eq!(event.duration(), None);
+    assert_eq!(event.summary(), Some("Kerst; borrel"));
+    assert_eq!(event.description(), Some("Regel 1\nRegel 2"));
+    assert_eq!(event.location(), Some("Zaal, boven"));
+    assert_eq!(event.url(), Some("https://example.com/x"));
+    assert_eq!(event.status(), Some(Status::Confirmed));
+    assert_eq!(event.transparency(), Some(Transparency::Transparent));
+    assert_eq!(event.extra().len(), 1);
+    assert_eq!(event.extra()[0].name(), "X-OTHER");
+    assert_eq!(event.components()[0].name(), "VALARM");
+    assert_eq!(event.line(), Some(2));
+}
+
+#[test]
+fn a_typed_property_that_cannot_be_read_is_kept_as_written() {
+    let events = events(concat!(
+        "BEGIN:VEVENT\r\nSTATUS:MAYBE\r\nTRANSP:OPEN\r\nSEQUENCE:-1\r\nDTSTAMP:20261203T100000\r\n",
+        "SUMMARY:a\r\nSUMMARY:b\r\nEND:VEVENT",
+    ))
+    .unwrap();
+    let event = &events[0];
+    assert_eq!(event.status(), None);
+    assert_eq!(event.transparency(), None);
+    assert_eq!(event.sequence(), None);
+    assert_eq!(event.stamp(), None);
+    assert_eq!(event.summary(), Some("a"));
+    let kept: Vec<&str> = event.extra().iter().map(Property::name).collect();
+    assert_eq!(kept, ["STATUS", "TRANSP", "SEQUENCE", "DTSTAMP", "SUMMARY"]);
+}
+
+#[test]
+fn a_time_an_event_is_placed_by_is_refused_where_it_cannot_be_read() {
+    for (lines, kind, line) in [
+        ("DTSTART:20260230", "value", 3),
+        ("DTSTART:20261224\r\nDTSTART:20261225", "value", 4),
+        ("DTEND:x", "value", 3),
+        ("DTEND:20261224\r\nDTEND:20261225", "value", 4),
+        ("DURATION:1H", "value", 3),
+        ("DURATION:PT1H\r\nDURATION:PT1H", "value", 4),
+        ("DURATION:PT1H\r\nDTEND:20261225", "end_and_duration", 4),
+        (
+            "DTEND:20261225\r\nX:1\r\nDURATION:PT1H",
+            "end_and_duration",
+            5,
+        ),
+    ] {
+        let error = events(&format!("BEGIN:VEVENT\r\n{lines}\r\nEND:VEVENT")).unwrap_err();
+        assert_eq!((error.kind(), error.line()), (kind, Some(line)), "{lines}");
+    }
+}
+
+#[test]
+fn an_event_that_ends_by_both_is_refused_without_a_line_where_it_was_made() {
+    let component = Component::new("VEVENT")
+        .with_property(Property::raw("DTEND", "20261224"))
+        .with_property(Property::raw("DURATION", "PT1H"));
+    let error = Event::read(&component).unwrap_err();
+    assert_eq!((error.kind(), error.line()), ("end_and_duration", None));
+}
+
+#[test]
+fn an_event_is_written_in_one_order_its_typed_parts_first() {
+    let stamp = "2026-12-03T10:00:00Z".parse().unwrap();
+    let event = Event::new("a@example.com", stamp)
+        .with_sequence(1)
+        .with_start(When::Utc("2026-12-24T09:00:00Z".parse().unwrap()))
+        .with_duration(Duration::parse("PT1H").unwrap())
+        .with_end(When::Utc("2026-12-24T10:00:00Z".parse().unwrap()))
+        .with_summary("t")
+        .with_description("")
+        .with_location("l")
+        .with_url("https://example.com")
+        .with_status(Status::Cancelled)
+        .with_transparency(Transparency::Opaque)
+        .with_property(Property::raw("X-A", "1"))
+        .with_component(Component::new("VALARM"));
+    let component = event.to_component().unwrap();
+    let names: Vec<&str> = component.properties().iter().map(Property::name).collect();
+    assert_eq!(
+        names,
+        [
+            "UID",
+            "SEQUENCE",
+            "DTSTAMP",
+            "DTSTART",
+            "DTEND",
+            "SUMMARY",
+            "DESCRIPTION",
+            "LOCATION",
+            "URL",
+            "STATUS",
+            "TRANSP",
+            "X-A"
+        ]
+    );
+    assert_eq!(component.find("DESCRIPTION").unwrap().value(), "");
+    assert_eq!(component.find("STATUS").unwrap().value(), "CANCELLED");
+    assert_eq!(component.components()[0].name(), "VALARM");
+    let ended = Event::new("u", stamp)
+        .with_end(When::Date(date(2026, 1, 2)))
+        .with_duration(Duration::parse("P1D").unwrap());
+    let names: Vec<String> = ended
+        .to_component()
+        .unwrap()
+        .properties()
+        .iter()
+        .map(|property| property.name().to_owned())
+        .collect();
+    assert_eq!(names, ["UID", "DTSTAMP", "DURATION"]);
+}
+
+#[test]
+fn an_absent_part_is_left_out() {
+    let component = Event::default().to_component().unwrap();
+    assert_eq!(component.properties(), []);
+}
+
+#[test]
+fn a_time_past_four_digits_of_years_is_refused_when_written() {
+    let stamp = "2026-12-03T10:00:00Z".parse().unwrap();
+    for event in [
+        Event::new("u", Timestamp::MIN),
+        Event::new("u", stamp).with_start(When::Date(date(-1, 1, 1))),
+        Event::new("u", stamp).with_end(When::Date(date(-1, 1, 1))),
+    ] {
+        assert_eq!(event.to_component().unwrap_err().kind(), "year");
+    }
+}
+
+#[test]
+fn each_word_is_read_in_any_case() {
+    for status in Status::ALL {
+        assert_eq!(
+            worded(&Status::ALL, Status::word, &status.word().to_lowercase()),
+            Some(status)
+        );
+    }
+    for transparency in Transparency::ALL {
+        assert_eq!(
+            worded(&Transparency::ALL, Transparency::word, transparency.word()),
+            Some(transparency)
+        );
+    }
+}
+
+#[test]
+fn nothing_an_event_says_is_shown() {
+    let event = Event::new("secret-uid", Timestamp::UNIX_EPOCH).with_summary("password hunter2");
+    assert_eq!(
+        format!("{event:?}"),
+        "Event { start: false, end: false, duration: false, extra: 0, components: 0, line: None, .. }"
+    );
+}

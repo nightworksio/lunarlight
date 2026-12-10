@@ -39,6 +39,7 @@
     "glob": "Base",
     "hls": "Engines",
     "http": "Values",
+    "ical": "Engines",
     "ip": "Base",
     "json": "Values",
     "lines": "Base",
