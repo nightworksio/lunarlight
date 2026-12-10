@@ -16,6 +16,7 @@
         {
           "id": "tag:notes.example,2026:copy",
           "link": null,
+          "written_link": null,
           "title": {
             "markup": "plain",
             "value": "Copied"

@@ -16,6 +16,7 @@
         {
           "id": "1",
           "link": null,
+          "written_link": "javascript:alert(1)",
           "title": null,
           "summary": null,
           "content": null,
@@ -25,6 +26,7 @@
         {
           "id": "2",
           "link": null,
+          "written_link": "data:text/html,hi",
           "title": null,
           "summary": null,
           "content": null,
@@ -34,6 +36,7 @@
         {
           "id": "3",
           "link": null,
+          "written_link": "mailto:someone@notes.example",
           "title": null,
           "summary": null,
           "content": null,
@@ -43,6 +46,7 @@
         {
           "id": "4",
           "link": "http://notes.example/4",
+          "written_link": "HTTP://Notes.Example/4",
           "title": null,
           "summary": null,
           "content": null,

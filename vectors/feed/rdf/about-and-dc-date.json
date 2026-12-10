@@ -16,6 +16,7 @@
         {
           "id": "https://news.example/2026/0912",
           "link": "https://news.example/2026/0912",
+          "written_link": "https://news.example/2026/0912",
           "title": {
             "markup": "plain",
             "value": "Point release 13.7"
@@ -31,6 +32,7 @@
         {
           "id": "https://news.example/2026/0801",
           "link": "https://news.example/2026/0801",
+          "written_link": "https://news.example/2026/0801",
           "title": {
             "markup": "plain",
             "value": "Summer meeting"

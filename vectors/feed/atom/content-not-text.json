@@ -16,6 +16,7 @@
         {
           "id": "p",
           "link": null,
+          "written_link": null,
           "title": null,
           "summary": {
             "markup": "plain",
@@ -28,6 +29,7 @@
         {
           "id": "s",
           "link": null,
+          "written_link": null,
           "title": null,
           "summary": null,
           "content": null,

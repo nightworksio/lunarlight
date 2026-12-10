@@ -16,6 +16,7 @@
         {
           "id": "1",
           "link": "https://notes.example/1",
+          "written_link": "https://notes.example/1",
           "title": {
             "markup": "plain",
             "value": "Hello"
@@ -34,6 +35,7 @@
         {
           "id": "2",
           "link": "https://notes.example/2",
+          "written_link": "/2",
           "title": null,
           "summary": null,
           "content": {
@@ -46,6 +48,7 @@
         {
           "id": "3",
           "link": null,
+          "written_link": null,
           "title": null,
           "summary": null,
           "content": null,

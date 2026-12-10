@@ -17,6 +17,7 @@
         {
           "id": null,
           "link": "https://notes.example/2026/a/",
+          "written_link": "/2026/a/",
           "title": {
             "markup": "plain",
             "value": "A"
@@ -29,6 +30,7 @@
         {
           "id": null,
           "link": "https://notes.example/blog/b.html",
+          "written_link": "b.html",
           "title": {
             "markup": "plain",
             "value": "B"

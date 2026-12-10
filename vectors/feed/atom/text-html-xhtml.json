@@ -16,6 +16,7 @@
         {
           "id": "tag:notes.example,2026:1",
           "link": "https://notes.example/1",
+          "written_link": "https://notes.example/1",
           "title": {
             "markup": "html",
             "value": "<b>Bold</b> news"
@@ -34,6 +35,7 @@
         {
           "id": "tag:notes.example,2026:2",
           "link": null,
+          "written_link": null,
           "title": {
             "markup": "plain",
             "value": "Two"

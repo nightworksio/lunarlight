@@ -16,6 +16,7 @@
         {
           "id": "tag:notes.example,2026-10-28:/2026/44/",
           "link": "https://notes.example/2026/44/",
+          "written_link": "https://notes.example/2026/44/",
           "title": {
             "markup": "plain",
             "value": "Week 44"
@@ -31,6 +32,7 @@
         {
           "id": null,
           "link": "https://notes.example/2026/43/",
+          "written_link": "https://notes.example/2026/43/",
           "title": {
             "markup": "plain",
             "value": "Week 43"

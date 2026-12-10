@@ -13,6 +13,7 @@
         {
           "id": "a",
           "link": "https://notes.example/blog/2026/a/",
+          "written_link": "a/",
           "title": null,
           "summary": null,
           "content": null,
@@ -22,6 +23,7 @@
         {
           "id": "b",
           "link": "https://mirror.example/b/",
+          "written_link": "b/",
           "title": null,
           "summary": null,
           "content": null,
@@ -31,6 +33,7 @@
         {
           "id": "c",
           "link": "https://notes.example/c",
+          "written_link": "../c",
           "title": null,
           "summary": null,
           "content": null,

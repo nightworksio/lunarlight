@@ -16,6 +16,7 @@
         {
           "id": null,
           "link": "http://old.example/1",
+          "written_link": "http://old.example/1",
           "title": {
             "markup": "plain",
             "value": "First"

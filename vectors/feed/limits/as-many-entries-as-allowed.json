@@ -17,6 +17,7 @@
         {
           "id": "1",
           "link": null,
+          "written_link": null,
           "title": null,
           "summary": null,
           "content": null,
@@ -26,6 +27,7 @@
         {
           "id": "2",
           "link": null,
+          "written_link": null,
           "title": null,
           "summary": null,
           "content": null,

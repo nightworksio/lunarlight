@@ -16,6 +16,7 @@
         {
           "id": "l",
           "link": "https://notes.example/l",
+          "written_link": "https://notes.example/l",
           "title": null,
           "summary": null,
           "content": null,

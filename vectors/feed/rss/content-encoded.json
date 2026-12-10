@@ -16,6 +16,7 @@
         {
           "id": "c",
           "link": null,
+          "written_link": null,
           "title": {
             "markup": "plain",
             "value": "Full text"

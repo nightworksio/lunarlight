@@ -16,6 +16,7 @@
         {
           "id": null,
           "link": "https://notes.example/blog/b.html",
+          "written_link": "b.html",
           "title": {
             "markup": "plain",
             "value": "B"
