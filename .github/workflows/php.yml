@@ -22,15 +22,17 @@ name: php
 
 on:
   pull_request:
+  # A batch is pushed to next, and main takes it once the gate passed
+  # there (promote.yml), so a push to main runs nothing of this.
   push:
-    branches: [main]
+    branches: [next]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # As in ci.yml: a pull request pushed again cancels the run on its old head,
-# and a push to main the run of the push before it, whose commits the next
+# and a push to next the run of the push before it, whose commits the next
 # run's base reaches.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'push' || github.run_id }}

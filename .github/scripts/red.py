@@ -1,10 +1,12 @@
-"""Keeps one issue labelled `ci-red` while anything on main is red:
-python3 .github/scripts/red.py   (red.yml runs it)
+"""Keeps one issue labelled `ci-red` while anything on next's gate or on
+main is red: python3 .github/scripts/red.py   (red.yml runs it)
 
 Each run reads the whole state from the API rather than from the issue or
 from the event that started it, so two runs that overlap write the same
 answer and the last one written is true. A watched workflow is red where
-its latest completed run on main failed, timed out or never started; a
+its latest completed run failed, timed out or never started: a run of a
+push to next for the gate promote.py waits on, since a batch is pushed
+there and main takes only what passed, and a run on main for the rest; a
 scheduled one is red too where it had no scheduled run within its window,
 which is how a schedule GitHub turned off, or one that stopped starting,
 is noticed. The issue lists every one, red or ticked off, with each failed
@@ -27,11 +29,13 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
+import promote
+
 LABEL = "ci-red"
-TITLE = "main is red"
+TITLE = "CI is red"
 DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 # The workflows watched, by file, and red.yml's `workflow_run` names them.
-WATCHED = ["ci", "php", "security", "sonar", "fuzz", "whole", "pins", "codeql", "release"]
+WATCHED = ["ci", "php", "security", "kit", "sonar", "fuzz", "whole", "pins", "codeql", "release"]
 # How long each scheduled workflow may go without a scheduled run: its
 # period and two hours more, since GitHub starts a scheduled run late when
 # it is busy.
@@ -65,6 +69,14 @@ class Entry:
 
 def when(text: str) -> datetime.datetime:
     return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def branch(workflow: str, event: str) -> str:
+    """The branch whose runs of `event` answer for `workflow`: next for a
+    push of the gate, main for everything else."""
+    if event == "push" and workflow in promote.GATE + promote.PATHS:
+        return promote.NEXT
+    return promote.MAIN
 
 
 def part(workflow: str, run: dict) -> str:
@@ -124,13 +136,13 @@ class Api:
 
 
 def runs(api, workflow: str) -> list[dict]:
-    """The completed runs of `workflow` on main that main's own commits
-    started, newest first: a pull request from a fork's branch named main is
-    not one of them."""
+    """The completed runs of `workflow` on the branch each event answers on
+    (branch()) that this repository's own commits started, newest first: a
+    pull request from a fork's branch of the same name is not one of them."""
     found = []
     for event in EVENTS:
         answer = api.get(f"actions/workflows/{workflow}.yml/runs"
-                         f"?branch=main&event={event}&status=completed&per_page=10")
+                         f"?branch={branch(workflow, event)}&event={event}&status=completed&per_page=10")
         found += [run for run in answer["workflow_runs"] if run.get("conclusion") in ANSWERS
                   and (run.get("head_repository") or {}).get("full_name") == api.repository]
     return sorted(found, key=lambda run: run["created_at"], reverse=True)
@@ -188,7 +200,7 @@ def entries(api, now: datetime.datetime) -> list[Entry]:
 
 def body(found: list[Entry]) -> str:
     return "\n".join([
-        f"Written by `.github/scripts/red.py` each time a watched workflow ends on main, and "
+        f"Written by `.github/scripts/red.py` each time a watched workflow ends on next or main, and "
         f"hourly. A box is ticked when that workflow is green again, and the issue is closed "
         f"when all are.",
         "",
@@ -214,7 +226,7 @@ def report(api, now: datetime.datetime) -> str:
             return "every watched workflow is green"
         if api.missing(f"labels/{LABEL}"):
             api.call("POST", "labels", {"name": LABEL, "color": "b60205",
-                                        "description": "A workflow on main is red; red.py keeps it"})
+                                        "description": "A workflow on next or main is red; red.py keeps it"})
         made = api.call("POST", "issues", {"title": TITLE, "body": text, "labels": [LABEL]})
         return f"opened #{made['number']}: {', '.join(sorted(red))}"
     number = issue["number"]

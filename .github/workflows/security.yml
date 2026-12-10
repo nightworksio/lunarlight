@@ -4,8 +4,10 @@ name: security
 
 on:
   pull_request:
+  # A batch is pushed to next, and main takes it once the gate passed
+  # there (promote.yml), so a push to main runs nothing of this.
   push:
-    branches: [main]
+    branches: [next]
 
 permissions:
   contents: read

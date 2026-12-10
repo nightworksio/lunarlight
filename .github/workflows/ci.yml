@@ -17,10 +17,13 @@
 # security.yml and `just ci` runs it too.
 name: ci
 
+# A batch is pushed to next, and promote.yml moves main to it once this,
+# php.yml, security.yml and, where it ran, kit.yml passed on it, so main
+# runs none of them again: its nightly run is the one ci runs on main.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [next]
   # The nightly run, and a run started by hand, hold the TypeScript mutants
   # and the benchmarks. Every mutant of the workspace and of every PHP
   # package is whole.yml's, a seventh of them each night.
@@ -32,7 +35,7 @@ permissions:
   contents: read
 
 # A pull request pushed again cancels the run on its old head, and a push to
-# main the run of the push before it: each push job is held against the
+# next the run of the push before it: each push job is held against the
 # last commit where it passed (the bases job, and the kit's own), so the
 # next run asks again what a cancelled one did not answer. A nightly run or
 # one started by hand is grouped by itself, so it is never cancelled and
@@ -47,7 +50,8 @@ env:
 
 jobs:
   # The commit each kind of job is held against, by green-base.sh on a push:
-  # the merge base with the newest commit on main where that job passed, so
+  # the merge base with the newest commit pushed to next, or main, where
+  # that job passed, so
   # what one push left missed is asked of the next until a run passes; on a
   # pull request, its base. An empty one takes everything. The kit's tiers
   # find their own (kit-base.sh).
@@ -216,7 +220,7 @@ jobs:
       # commit where `rust / vectors` passed or a pull request's base. A
       # forced push with no green run in reach leaves nothing to compare
       # with, and fails rather than pass unread. `just vectors-touched` runs
-      # the rule against origin/main.
+      # the rule against origin/next.
       vectors-directory: vectors
       vectors-setup: php node-modules
       vectors-tools: cargo-nextest wasm-opt
@@ -226,7 +230,7 @@ jobs:
         # The implementations of the components the change reaches (run.sh).
         .github/scripts/vectors-reached.sh "$BASE"
         if [ "$EVENT" = pull_request ]; then .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"; fi
-        if [ "$EVENT" = push ]; then .github/scripts/vectors-touched.sh "${BASE:?no run on main passed rust / vectors, so the vectors rule has nothing to compare with}"; fi
+        if [ "$EVENT" = push ]; then .github/scripts/vectors-touched.sh "${BASE:?no push passed rust / vectors, so the vectors rule has nothing to compare with}"; fi
 
   # The adapters whose backend is a server or a runtime run their suites
   # against the real one, in tests that are ignored unless asked for.
@@ -441,7 +445,7 @@ jobs:
 
   # Every mutant of the fastly-kv workspace, made in place, when the main
   # workspace's mutants run. It is small enough to need no shards, and to be
-  # mutated whole: a push to main that left the workspace as it was mutates
+  # mutated whole: a push that left the workspace as it was mutates
   # nothing of it.
   fastly-kv-mutants:
     needs: bases

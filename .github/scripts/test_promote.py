@@ -1,6 +1,6 @@
 """When promote.py moves main to a commit on `next`, how it reads next
-standing behind or apart from main, and promote.yml's move:
-python3 -m unittest discover .github/scripts"""
+standing behind or apart from main, and the workflows that run on each
+branch: python3 -m unittest discover .github/scripts"""
 import contextlib
 import io
 import os
@@ -14,6 +14,8 @@ from unittest import mock
 import promote
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# The workflows a push to main runs, each on what the gate passed on next.
+ON_MAIN = ["codeql", "fuzz", "scorecard", "sonar"]
 
 
 def run(name: str, conclusion: str | None, created: str = "2026-12-09T10:00:00Z", event: str = "push",
@@ -164,6 +166,14 @@ class History(unittest.TestCase):
             self.assertEqual(promote.main(["promote.py", "sha"]), 2)
 
 
+def pushed(workflow: str) -> list[str] | None:
+    """The branches a workflow runs on a push to, or None where no push starts it."""
+    text = (ROOT / f".github/workflows/{workflow}.yml").read_text()
+    on = re.search(r"(?ms)^on:\n(.*?)^\S", text).group(1)
+    found = re.search(r"(?m)^  push:\n    branches: \[(.*)\]$", on)
+    return found.group(1).split(", ") if found else None
+
+
 class Workflow(unittest.TestCase):
     TEXT = (ROOT / ".github/workflows/promote.yml").read_text()
 
@@ -180,6 +190,17 @@ class Workflow(unittest.TestCase):
                                   '"${TARGET}:refs/heads/main"'])
         code = "\n".join(line for line in self.TEXT.splitlines() if not line.lstrip().startswith("#"))
         self.assertNotRegex(code, r"--force|\+\$\{TARGET\}|\s-f\b")
+
+    def test_the_gate_runs_on_a_push_to_next_alone(self):
+        for workflow in promote.GATE + promote.PATHS:
+            with self.subTest(workflow=workflow):
+                self.assertEqual(pushed(workflow), [promote.NEXT])
+
+    def test_main_runs_only_what_reads_what_main_holds(self):
+        on_main = [path.stem for path in sorted((ROOT / ".github/workflows").glob("*.yml"))
+                   if promote.MAIN in (pushed(path.stem) or [])]
+        self.assertEqual(on_main, ON_MAIN)
+
 
 if __name__ == "__main__":
     unittest.main()

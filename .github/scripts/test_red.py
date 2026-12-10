@@ -21,7 +21,8 @@ def run(number: int, event: str, conclusion: str, created: str, **more) -> dict:
     return {"id": number * 10, "run_number": number, "event": event, "conclusion": conclusion,
             "created_at": created, "head_sha": f"{number:040d}", "display_title": more.get("title", "x"),
             "html_url": f"https://github.com/{REPOSITORY}/actions/runs/{number * 10}",
-            "head_repository": {"full_name": more.get("repository", REPOSITORY)}}
+            "head_repository": {"full_name": more.get("repository", REPOSITORY)},
+            "head_branch": more.get("branch", "main")}
 
 
 class Fake:
@@ -34,10 +35,11 @@ class Fake:
         self.written: list[tuple[str, str, dict]] = []
 
     def get(self, path: str):
-        if found := re.fullmatch(r"actions/workflows/(\w+)\.yml/runs\?branch=main&event=(\w+)"
+        if found := re.fullmatch(r"actions/workflows/(\w+)\.yml/runs\?branch=(\w+)&event=(\w+)"
                                  r"&status=completed&per_page=10", path):
-            workflow, event = found.groups()
-            return {"workflow_runs": [item for item in self.runs.get(workflow, []) if item["event"] == event]}
+            workflow, branch, event = found.groups()
+            return {"workflow_runs": [item for item in self.runs.get(workflow, [])
+                                      if item["event"] == event and item["head_branch"] == branch]}
         if found := re.fullmatch(r"actions/runs/(\d+)/jobs\?filter=latest&per_page=100", path):
             return {"jobs": self.jobs.get(int(found.group(1)), [])}
         if path == "issues?labels=ci-red&state=open&per_page=10":
@@ -61,9 +63,10 @@ class Fake:
 def green() -> dict:
     """A run of each kind, each green and on time."""
     return {
-        "ci": [run(2, "push", "success", "2026-12-09T11:00:00Z"),
+        "ci": [run(2, "push", "success", "2026-12-09T11:00:00Z", branch="next"),
                run(1, "schedule", "success", "2026-12-09T02:17:00Z")],
-        "security": [run(3, "push", "success", "2026-12-09T11:00:00Z")],
+        "security": [run(3, "push", "success", "2026-12-09T11:00:00Z", branch="next")],
+        "kit": [run(19, "push", "success", "2026-12-09T11:00:00Z", branch="next")],
         "sonar": [run(4, "push", "success", "2026-12-09T11:00:00Z")],
         "fuzz": [run(5, "schedule", "success", "2026-12-09T03:47:00Z")],
         "whole": [run(6, "schedule", "success", "2026-12-09T03:41:00Z")],
@@ -110,8 +113,20 @@ class Reading(unittest.TestCase):
     def test_a_cancelled_run_and_a_fork_s_main_say_nothing(self):
         runs = green()
         runs["sonar"].insert(0, run(14, "push", "cancelled", "2026-12-09T11:30:00Z"))
-        runs["ci"].insert(0, run(15, "push", "failure", "2026-12-09T11:30:00Z", repository="someone/fork"))
+        runs["ci"].insert(0, run(15, "push", "failure", "2026-12-09T11:30:00Z", repository="someone/fork",
+                                 branch="next"))
         self.assertEqual(reds(Fake(runs)), [])
+
+    def test_the_gate_s_pushes_are_read_on_next_and_the_rest_on_main(self):
+        runs = green()
+        # A push of the gate to main, of before the gate ran on next, answers for nothing.
+        runs["ci"].insert(0, run(20, "push", "failure", "2026-12-09T11:30:00Z"))
+        self.assertEqual(reds(Fake(runs)), [])
+        runs["kit"].insert(0, run(21, "push", "failure", "2026-12-09T11:30:00Z", branch="next"))
+        runs["sonar"].insert(0, run(22, "push", "failure", "2026-12-09T11:30:00Z", branch="next"))
+        self.assertEqual(reds(Fake(runs)), ["kit push"])
+        runs["codeql"].insert(0, run(23, "push", "failure", "2026-12-09T11:30:00Z"))
+        self.assertEqual(reds(Fake(runs)), ["codeql push", "kit push"])
 
     def test_a_schedule_that_did_not_run_in_its_window_is_red(self):
         runs = green()
@@ -121,7 +136,7 @@ class Reading(unittest.TestCase):
 
     def test_a_failed_job_is_named_with_its_link_and_first_errors(self):
         runs = green()
-        runs["security"].insert(0, run(16, "push", "failure", "2026-12-09T11:30:00Z"))
+        runs["security"].insert(0, run(16, "push", "failure", "2026-12-09T11:30:00Z", branch="next"))
         jobs = {160: [{"id": 1, "name": "gitleaks", "conclusion": "failure", "html_url": "https://j/1"},
                       {"id": 404, "name": "other", "conclusion": "timed_out", "html_url": "https://j/2"},
                       {"id": 3, "name": "fine", "conclusion": "success", "html_url": "https://j/3"},
@@ -136,7 +151,7 @@ class Reading(unittest.TestCase):
 
     def test_a_run_with_no_failed_job_says_why(self):
         runs = green()
-        runs["security"].insert(0, run(17, "push", "startup_failure", "2026-12-09T11:30:00Z"))
+        runs["security"].insert(0, run(17, "push", "startup_failure", "2026-12-09T11:30:00Z", branch="next"))
         line = next(entry.line for entry in red.entries(Fake(runs), NOW) if entry.red)
         self.assertIn("did not start", line)
 
@@ -209,6 +224,17 @@ class Workflow(unittest.TestCase):
         for workflow in red.WATCHED:
             text = (ROOT / f".github/workflows/{workflow}.yml").read_text()
             self.assertRegex(text, rf"(?m)^name: {workflow}$")
+
+    def test_each_workflow_s_pushes_are_read_on_the_branch_its_push_runs_on(self):
+        for workflow in red.WATCHED:
+            text = (ROOT / f".github/workflows/{workflow}.yml").read_text()
+            on = re.search(r"(?ms)^on:\n(.*?)^\S", text).group(1)
+            found = re.search(r"(?m)^  push:\n    branches: \[(.*)\]$", on)
+            with self.subTest(workflow=workflow):
+                if found:
+                    self.assertEqual(found.group(1).split(", "), [red.branch(workflow, "push")])
+                for event in ["schedule", "workflow_dispatch"]:
+                    self.assertEqual(red.branch(workflow, event), "main")
 
     def test_each_scheduled_workflow_has_a_window_longer_than_its_period(self):
         for workflow in red.WATCHED:
