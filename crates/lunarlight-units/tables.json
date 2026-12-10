@@ -1,0 +1,95 @@
+{
+  "KINDS": [
+    [
+      "empty",
+      "the text holds no size"
+    ],
+    [
+      "too_long",
+      "the text is longer than any size is written in"
+    ],
+    [
+      "number",
+      "the number is not digits with at most one point between them"
+    ],
+    [
+      "places",
+      "the number has more than 18 digits after its point"
+    ],
+    [
+      "partial_byte",
+      "a count of bytes has no fraction"
+    ],
+    [
+      "unit",
+      "the unit is none of B, kB, MB, GB, TB, PB, EB, KiB, MiB, GiB, TiB, PiB and EiB"
+    ],
+    [
+      "ambiguous",
+      "the unit could mean thousands, 1024s or bits: write kB or KiB, MB or MiB, and so on"
+    ],
+    [
+      "too_large",
+      "the size is more than 9223372036854775807 bytes"
+    ]
+  ],
+  "MOST_BYTES": "9223372036854775807",
+  "MOST_FRACTION_DIGITS": 18,
+  "MOST_PLACES": 3,
+  "MOST_TEXT_BYTES": 64,
+  "PLACES": 1,
+  "UNITS": [
+    [
+      "B",
+      "1"
+    ],
+    [
+      "kB",
+      "1000"
+    ],
+    [
+      "MB",
+      "1000000"
+    ],
+    [
+      "GB",
+      "1000000000"
+    ],
+    [
+      "TB",
+      "1000000000000"
+    ],
+    [
+      "PB",
+      "1000000000000000"
+    ],
+    [
+      "EB",
+      "1000000000000000000"
+    ],
+    [
+      "KiB",
+      "1024"
+    ],
+    [
+      "MiB",
+      "1048576"
+    ],
+    [
+      "GiB",
+      "1073741824"
+    ],
+    [
+      "TiB",
+      "1099511627776"
+    ],
+    [
+      "PiB",
+      "1125899906842624"
+    ],
+    [
+      "EiB",
+      "1152921504606846976"
+    ]
+  ]
+}

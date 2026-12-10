@@ -25,8 +25,10 @@
 //!   cannot name it: `SecretError` always, `lunarlight_glob::Error` with
 //!   the `glob` feature, `lunarlight_lines::Error` and `DecodeError` with
 //!   the `lines` feature, `lunarlight_rand::RandomError` with the `rand`
-//!   feature, `lunarlight_ip::Error` with the `ip` feature and
-//!   `lunarlight_cbor::Error` with the `cbor` feature, each off by default.
+//!   feature, `lunarlight_ip::Error` with the `ip` feature,
+//!   `lunarlight_cbor::Error` with the `cbor` feature and
+//!   `lunarlight_units::Error` with the `units` feature, each off by
+//!   default.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
 //!   credential out of it, [`still_failing`], for a failure that survived
 //!   being tried again, and [`plural`], for a count in a sentence.
@@ -60,6 +62,8 @@ mod problem;
 #[cfg(feature = "rand")]
 mod rand;
 mod secret;
+#[cfg(feature = "units")]
+mod units;
 // The one constant the twins read is the index's version.
 #[cfg(test)]
 #[cfg(feature = "index")]

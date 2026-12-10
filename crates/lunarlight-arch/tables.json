@@ -65,6 +65,7 @@
     "store": "Edges",
     "testkit": "Proof",
     "token": "Engines",
+    "units": "Base",
     "version": "Values",
     "webhook": "Engines",
     "webpush": "Engines",

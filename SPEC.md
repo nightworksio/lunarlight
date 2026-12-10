@@ -182,7 +182,7 @@ while a reader of a header never refuses for its bytes but skips the entry.
 
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named · ip · cbor
+             named · ip · cbor · units
 L1 values    http · problem · locale · xml · json · yaml · sse · version
              codegen · schedule · csv
              crypto (+ crypto-rustcrypto)
@@ -258,7 +258,7 @@ none uses it.
 Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
-  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`.
+  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`.
 - [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
   `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `crypto`
   and `crypto-rustcrypto`.
@@ -445,7 +445,7 @@ lunarlight/
     lunarlight-port/ -yaml/ -glob/ -sse/ -version/ -oauth/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
-    lunarlight-schedule/ -config/ -named/ -ip/ -csv/
+    lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a

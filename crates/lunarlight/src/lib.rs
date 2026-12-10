@@ -79,6 +79,9 @@ pub use lunarlight_secret as secret;
 #[cfg(feature = "shown")]
 pub use lunarlight_shown as shown;
 
+#[cfg(feature = "units")]
+pub use lunarlight_units as units;
+
 #[cfg(feature = "codegen")]
 pub use lunarlight_codegen as codegen;
 

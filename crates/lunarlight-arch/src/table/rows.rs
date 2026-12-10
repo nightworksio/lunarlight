@@ -60,6 +60,9 @@ pub(super) const ROWS: &[Component] = &[
     // CBOR read within bounds in CTAP2's canonical form, for the keys and
     // attestations of passkeys. It names nothing.
     core("lunarlight-cbor", Layer::Base),
+    // Sizes in bytes, read and written in decimal and binary units, each
+    // by its own symbol. It names nothing.
+    core("lunarlight-units", Layer::Base),
     // The plumbing every port has: the boxed future, the twin and the
     // forwards, written by one declarative macro. It names nothing, so the
     // ports of its own layer are written with it.
