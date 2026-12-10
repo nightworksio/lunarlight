@@ -269,7 +269,7 @@ impl Session {
             .as_deref()
             .ok_or_else(|| Error::new(Kind::TooLong))?;
         let issued: Issued =
-            serde_json::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
         let token = [issued.token, issued.access_token]
             .into_iter()
             .flatten()

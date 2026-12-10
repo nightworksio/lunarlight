@@ -1,0 +1,13 @@
+{
+  "component": "oci",
+  "case": "challenge/token-answer-as-an-array",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://registry.example/token\"",
+    "token": "[\"the-token\", null, null]"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

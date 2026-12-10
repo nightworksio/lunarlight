@@ -227,7 +227,7 @@ impl Tags<'_> {
     fn listed(response: &Response) -> Result<Vec<Tag>, Error> {
         let body = read_body(response)?;
         let listed: Listed =
-            serde_json::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
         listed
             .tags
             .unwrap_or_default()

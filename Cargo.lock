@@ -2222,6 +2222,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",

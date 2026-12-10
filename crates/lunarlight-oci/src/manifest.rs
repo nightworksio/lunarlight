@@ -255,7 +255,7 @@ impl Manifest {
             return Err(Error::new(Kind::TooLong));
         }
         let written: Written =
-            serde_json::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
         if written.schema_version != 2 {
             return Err(Error::new(Kind::UnknownMediaType));
         }

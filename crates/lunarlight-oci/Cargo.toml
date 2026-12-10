@@ -25,6 +25,9 @@ lunarlight-clock.workspace = true
 # The SHA-256 a registry addresses content by, in hexadecimal.
 lunarlight-crypto.workspace = true
 lunarlight-http.workspace = true
+# A manifest, a tag listing and a token service's answer read through serde,
+# each struct from an object alone.
+lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # A tag, read by the grammar every registry takes.
