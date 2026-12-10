@@ -78,7 +78,7 @@ final readonly class Plural
     {
         $categories = [];
         foreach ($this->rules() as [$category, $samples]) {
-            [$integers, $decimals] = array_pad(explode('/', $samples, 2), 2, '');
+            [$integers, $decimals] = explode('/', $samples);
             $first = $integers !== '' ? $integers : $decimals;
             $categories[] = [$category, substr($first, 0, strcspn($first, ",~\u{2026}"))];
         }
@@ -97,7 +97,7 @@ final readonly class Plural
     {
         $samples = [];
         foreach ($this->rules() as [$category, $field]) {
-            [$integers, $decimals] = array_pad(explode('/', $field, 2), 2, '');
+            [$integers, $decimals] = explode('/', $field);
             $samples[] = [$category, ...self::listed($integers), ...self::listed($decimals)];
         }
 
@@ -115,12 +115,8 @@ final readonly class Plural
         $more = str_ends_with($field, "\u{2026}");
         $entries = $more ? substr($field, 0, -\strlen("\u{2026}")) : $field;
 
-        $kept = Lists::filter(
-            explode(',', $entries),
-            static fn(#[SensitiveParameter] string $entry): bool => $entry !== '',
-        );
-
-        return [array_values($kept), $more];
+        // Commas part samples that are there: an entry is empty only where the field is.
+        return [$entries === '' ? [] : explode(',', $entries), $more];
     }
 
     /**
@@ -132,7 +128,7 @@ final readonly class Plural
     {
         $rules = [];
         foreach (explode(';', $this->rules) as $rule) {
-            [$name, $samples, $condition] = array_pad(explode(' ', $rule, 3), 3, '');
+            [$name, $samples, $condition] = explode(' ', $rule) + [2 => ''];
             $rules[] = [$name, $samples, $condition];
         }
 

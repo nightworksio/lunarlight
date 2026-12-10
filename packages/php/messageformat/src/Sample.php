@@ -39,7 +39,7 @@ final readonly class Sample implements Stringable
      */
     public static function written(#[SensitiveParameter] string $entry): self
     {
-        [$first, $last] = array_pad(explode('~', $entry, 2), 2, $entry);
+        [$first, $last] = explode('~', $entry) + [1 => $entry];
 
         return new self($first, $last);
     }
