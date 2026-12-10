@@ -6,7 +6,7 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
-import { days, longerThan } from '@nightworksio/lunarlight-bytes';
+import { days, LATEST_TIMESTAMP, longerThan } from '@nightworksio/lunarlight-bytes';
 
 import { trimmed } from './trim.ts';
 
@@ -32,9 +32,6 @@ const ZONES: Readonly<Record<string, number>> = {
     pst: -8,
     pdt: -7,
 };
-
-/** The last second a moment may be, as the Rust crate's timestamps hold one: 9999-12-30T22:00:00Z. */
-export const LAST = 253_402_207_200;
 
 /** What RFC 5322 reads as space between the parts of a date: ASCII's space characters. */
 const S = String.raw`[ \t\n\f\r]`;
@@ -92,7 +89,7 @@ function read(text: string): number | undefined {
         return undefined;
     }
     const at = days(year, months + 1, d) * 86_400 + h * 3600 + m * 60 + Math.min(s, 59) - offset;
-    return at <= LAST ? at : undefined;
+    return at <= LATEST_TIMESTAMP ? at : undefined;
 }
 
 /**

@@ -9,7 +9,7 @@
 // `Expires`, says, read on a clock and never past 400 days. Every value is a secret, and nothing
 // the jar says shows a name or a value.
 
-import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP_MILLIS, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -18,7 +18,6 @@ import { MOST_COOKIE_BYTES, MOST_MAX_AGE, type SetCookie } from './cookie.ts';
 import { numeric } from './host.ts';
 import { split } from './reference.ts';
 import { type HttpResponse, cookiesSetBy } from './response.ts';
-import { LATEST_TIMESTAMP } from './timestamp.ts';
 
 /** Which requests a cookie is sent with: those to its origin alone, or those RFC 6265 sends it with. */
 export type Scope = 'origin' | 'host';
@@ -64,9 +63,6 @@ export class JarError extends Error {
 export const JAR_PER_KEY = 50;
 /** How many cookies a jar holds in all unless the caller says otherwise. */
 export const JAR_TOTAL = 3000;
-
-/** The last millisecond the Rust crate's clock holds: an expiry past it is it. */
-const LAST = (LATEST_TIMESTAMP + 1) * 1000 - 1;
 
 /** One cookie held, its times in milliseconds since 1970. */
 interface Kept {
@@ -373,7 +369,8 @@ function placeOf(url: string): Place | undefined {
  * days, as a cookie written with a longer `Max-Age` is too.
  */
 function expiry(cookie: SetCookie, now: number): number | undefined {
-    const after = (seconds: number): number => Math.min(now + seconds * 1000, LAST);
+    const after = (seconds: number): number =>
+        Math.min(now + seconds * 1000, LATEST_TIMESTAMP_MILLIS);
     const maxAge = cookie.maxAgeSeconds();
     const expires = cookie.expiresAt();
     if (maxAge !== undefined) {

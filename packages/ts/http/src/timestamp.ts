@@ -3,9 +3,9 @@
 // A service writes a moment this way in a rate limit's reset, and an API in its answers, so every
 // package that reads one reads it here and reads it alike.
 
-import { days } from '@nightworksio/lunarlight-bytes';
+import { days, EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
 
-import { LAST, longestOf } from './date.ts';
+import { longestOf } from './date.ts';
 
 /**
  * A moment: its whole seconds since 1970, and the nanoseconds after them. Two numbers, because a
@@ -13,14 +13,9 @@ import { LAST, longestOf } from './date.ts';
  */
 export type Timestamp = readonly [seconds: number, nanos: number];
 
-/**
- * The earliest moment that is read, in seconds since 1970, as the Rust crate's timestamps hold one:
- * -009999-01-02T01:59:59Z.
- */
-export const EARLIEST_TIMESTAMP = -377_705_023_201;
-
-/** The last second that is read, as the Rust crate's timestamps hold one: 9999-12-30T22:00:00Z. */
-export const LATEST_TIMESTAMP: number = LAST;
+// The earliest moment that is read, -009999-01-02T01:59:59Z, and the last second, 9999-12-30T22:00:00Z,
+// are the bounds of the Rust crate's timestamps, held once in `bytes`.
+export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP };
 
 /** The most an offset may be, in seconds: 25:59:59. */
 const MOST_OFFSET = 93_599;

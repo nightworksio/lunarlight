@@ -6,9 +6,9 @@
 // since 1970, a third that moment as an RFC 3339 timestamp, all under the one name. A count of
 // seconds tells its two meanings apart by its size, as `MOMENT_FROM` says.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { LATEST_TIMESTAMP, longerThan } from '@nightworksio/lunarlight-bytes';
 
-import { LAST, httpDate } from './date.ts';
+import { httpDate } from './date.ts';
 import { type Headers, header } from './retry.ts';
 import { type Timestamp, timestamp } from './timestamp.ts';
 import { trimmed } from './trim.ts';
@@ -86,7 +86,7 @@ function resetOf(headers: Headers, name: string): number | undefined {
     if (number < MOMENT_FROM) {
         return number;
     }
-    if (number >= LAST + 1) {
+    if (number >= LATEST_TIMESTAMP + 1) {
         return undefined;
     }
     // The fraction is the number's own, rounded to nanoseconds once it is multiplied out, as the
