@@ -48,7 +48,7 @@ final class Requiring implements Flow
      * The names in {@see Requiring::$checks}, so that a name is looked up in time that does not
      * grow with how many a forge lists.
      *
-     * @var array<array-key, true>
+     * @var array<array-key, string>
      */
     private array $seen = [];
 
@@ -212,7 +212,7 @@ final class Requiring implements Flow
     {
         foreach ($names as $name) {
             if (!isset($this->seen[$name])) {
-                $this->seen[$name] = true;
+                $this->seen[$name] = $name;
                 $this->checks[] = $name;
             }
         }
