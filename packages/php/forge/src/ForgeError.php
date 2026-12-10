@@ -8,7 +8,6 @@ use Lunarlight\Http\Unanswered;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Problem;
-use Lunarlight\Secret\Withholder;
 use RuntimeException;
 use SensitiveParameter;
 
@@ -48,12 +47,16 @@ final class ForgeError extends RuntimeException implements Explain
          * of its rate limit, where its rate limit was reached and it said.
          */
         public readonly ?float $wait = null,
+        /**
+         * What the forge said, withheld already: an excerpt the withholder cut, as the Rust crate's
+         * error takes a `Quoted`, which only withholding makes.
+         */
         #[SensitiveParameter]
         ?string $said = null,
         /** The client's account of why nothing answered, where nothing did. */
         public readonly ?Unanswered $unanswered = null,
     ) {
-        $this->said = $said === null ? null : Withholder::standard()->withheldText($said);
+        $this->said = $said;
         parent::__construct($this->sentence());
     }
 
