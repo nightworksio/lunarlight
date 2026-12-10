@@ -75,10 +75,7 @@ fn a_document_that_is_not_well_formed_is_refused_with_its_line() {
 
 #[test]
 fn elements_nest_no_deeper_than_the_limit() {
-    let limits = Limits {
-        depth: 2,
-        ..Limits::default()
-    };
+    let limits = Limits::new().depth(2);
     assert_eq!(
         refusal("<a><b><c/></b></a>", &limits),
         Error::TooDeep { limit: 2 }

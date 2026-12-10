@@ -227,25 +227,13 @@ fn a_file_of_several_accounts_is_a_statement_for_each() {
 fn the_limits_are_held() {
     let text = "03-04-2026;;;;1.00;;;\n04-04-2026;;;;2.00;;;\n";
     let with = |limits: Limits| PROFILE.read(text.as_bytes(), &Options { limits, year: 2026 });
-    let entries = with(Limits {
-        entries: 1,
-        ..Limits::default()
-    });
+    let entries = with(Limits::new().entries(1));
     assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
-    let exact = with(Limits {
-        entries: 2,
-        ..Limits::default()
-    });
+    let exact = with(Limits::new().entries(2));
     assert_eq!(exact.map(|read| read[0].entries.len()), Ok(2));
-    let bytes = with(Limits {
-        bytes: 10,
-        ..Limits::default()
-    });
+    let bytes = with(Limits::new().bytes(10));
     assert_eq!(bytes, Err(Error::TooLarge { limit: 10 }));
-    let line = with(Limits {
-        line: 10,
-        ..Limits::default()
-    });
+    let line = with(Limits::new().line(10));
     assert_eq!(line, Err(Error::LineTooLong { line: 1, limit: 10 }));
 }
 

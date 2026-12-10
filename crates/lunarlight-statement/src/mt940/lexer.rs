@@ -63,11 +63,11 @@ pub(crate) fn fields(text: &str, limits: &Limits) -> Result<Vec<Field>, Error> {
         }
         if open
             .as_ref()
-            .is_some_and(|field| field.content.len() > limits.field)
+            .is_some_and(|field| field.content.len() > limits.most_field())
         {
             return Err(Error::FieldTooLong {
                 line: number,
-                limit: limits.field,
+                limit: limits.most_field(),
             });
         }
     }
@@ -185,10 +185,7 @@ mod tests {
 
     #[test]
     fn a_file_is_refused_past_its_line_count() {
-        let limits = Limits {
-            lines: 2,
-            ..Limits::default()
-        };
+        let limits = Limits::new().lines(2);
         assert_eq!(fields("\n\n", &limits), Ok(Vec::new()));
         assert_eq!(
             fields("\n\n\n", &limits),
@@ -198,10 +195,7 @@ mod tests {
 
     #[test]
     fn a_line_is_refused_past_its_length() {
-        let limits = Limits {
-            line: 8,
-            ..Limits::default()
-        };
+        let limits = Limits::new().line(8);
         assert_eq!(fields(":20:abcd", &limits).map(|read| read.len()), Ok(1));
         assert_eq!(
             fields(":20:A\n:20:abcde", &limits),
@@ -211,10 +205,7 @@ mod tests {
 
     #[test]
     fn a_field_is_refused_once_its_continuation_lines_pass_the_limit() {
-        let limits = Limits {
-            field: 5,
-            ..Limits::default()
-        };
+        let limits = Limits::new().field(5);
         assert_eq!(
             pairs_of(":86:ab\ncd", &limits),
             Ok(vec![pair("86", "ab\ncd")])

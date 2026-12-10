@@ -21,7 +21,7 @@ use crate::text::{line_of, stated};
 /// A reader at the start of `text`, nesting no deeper than the limit
 /// allows.
 pub(crate) fn reader<'t>(text: &'t str, limits: &Limits) -> Reader<'t> {
-    Reader::new(text, Options::new(limits.depth))
+    Reader::new(text, Options::new(limits.most_depth()))
 }
 
 /// The error a document is refused with, in the words of this crate.

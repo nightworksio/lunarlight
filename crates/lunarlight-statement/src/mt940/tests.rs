@@ -465,10 +465,7 @@ fn the_limits_are_held() {
         ":20:S\n:25:{ACCOUNT}\n:60F:C260401EUR1,00\n:61:260402C1,00NTRFA\n:61:260402C1,00NTRFB\n"
     );
     let entries = Options {
-        limits: Limits {
-            entries: 1,
-            ..Limits::default()
-        },
+        limits: Limits::new().entries(1),
         year: 2026,
     };
     assert_eq!(
@@ -476,18 +473,12 @@ fn the_limits_are_held() {
         Err(Error::TooManyEntries { limit: 1 })
     );
     let exact = Options {
-        limits: Limits {
-            entries: 2,
-            ..Limits::default()
-        },
+        limits: Limits::new().entries(2),
         year: 2026,
     };
     assert_eq!(read(two.as_bytes(), &exact).map(|read| read.len()), Ok(1));
     let bytes = Options {
-        limits: Limits {
-            bytes: 10,
-            ..Limits::default()
-        },
+        limits: Limits::new().bytes(10),
         year: 2026,
     };
     assert_eq!(
@@ -495,10 +486,7 @@ fn the_limits_are_held() {
         Err(Error::TooLarge { limit: 10 })
     );
     let lines = Options {
-        limits: Limits {
-            lines: 2,
-            ..Limits::default()
-        },
+        limits: Limits::new().lines(2),
         year: 2026,
     };
     assert_eq!(

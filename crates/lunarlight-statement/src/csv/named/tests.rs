@@ -425,25 +425,13 @@ fn a_row_in_a_state_that_is_not_booked_is_left_out_and_counted() {
 fn the_limits_are_held() {
     let text = "Date,Amount\n2026-04-01,1.00\n2026-04-02,2.00\n";
     let with = |limits: Limits| Named::PLAIN.read(text.as_bytes(), &Options { limits, year: 2026 });
-    let entries = with(Limits {
-        entries: 1,
-        ..Limits::default()
-    });
+    let entries = with(Limits::new().entries(1));
     assert_eq!(entries, Err(Error::TooManyEntries { limit: 1 }));
-    let exact = with(Limits {
-        entries: 2,
-        ..Limits::default()
-    });
+    let exact = with(Limits::new().entries(2));
     assert_eq!(exact.map(|read| read[0].entries.len()), Ok(2));
-    let bytes = with(Limits {
-        bytes: 10,
-        ..Limits::default()
-    });
+    let bytes = with(Limits::new().bytes(10));
     assert_eq!(bytes, Err(Error::TooLarge { limit: 10 }));
-    let lines = with(Limits {
-        lines: 2,
-        ..Limits::default()
-    });
+    let lines = with(Limits::new().lines(2));
     assert_eq!(lines, Err(Error::TooManyLines { limit: 2 }));
 }
 

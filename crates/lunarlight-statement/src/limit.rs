@@ -38,8 +38,18 @@ pub struct Limits {
     pub depth: usize,
 }
 
+/// The reader's own limits.
 impl Default for Limits {
     fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Limits {
+    /// The reader's own limits: 16 MiB, lines of 64 KiB, 100,000 lines,
+    /// fields of 16 KiB, 20,000 entries and XML 64 deep.
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             bytes: 16 * 1024 * 1024,
             line: 65_536,
@@ -49,9 +59,89 @@ impl Default for Limits {
             depth: 64,
         }
     }
-}
 
-impl Limits {
+    /// The same limits, reading a file of at most `bytes` bytes.
+    #[must_use]
+    pub const fn bytes(mut self, bytes: usize) -> Self {
+        self.bytes = bytes;
+        self
+    }
+
+    /// The same limits, reading a line of a CSV or an MT940 file of at most
+    /// `line` bytes.
+    #[must_use]
+    pub const fn line(mut self, line: usize) -> Self {
+        self.line = line;
+        self
+    }
+
+    /// The same limits, reading an MT940 or a CODA file of at most `lines`
+    /// lines.
+    #[must_use]
+    pub const fn lines(mut self, lines: usize) -> Self {
+        self.lines = lines;
+        self
+    }
+
+    /// The same limits, gathering at most `field` bytes into one MT940
+    /// field.
+    #[must_use]
+    pub const fn field(mut self, field: usize) -> Self {
+        self.field = field;
+        self
+    }
+
+    /// The same limits, reading a file of at most `entries` entries.
+    #[must_use]
+    pub const fn entries(mut self, entries: usize) -> Self {
+        self.entries = entries;
+        self
+    }
+
+    /// The same limits, reading XML nested at most `depth` deep.
+    #[must_use]
+    pub const fn depth(mut self, depth: usize) -> Self {
+        self.depth = depth;
+        self
+    }
+
+    /// The most bytes a file may have.
+    #[must_use]
+    pub const fn most_bytes(self) -> usize {
+        self.bytes
+    }
+
+    /// The most bytes one line of a CSV or an MT940 file may have.
+    #[must_use]
+    pub const fn most_line(self) -> usize {
+        self.line
+    }
+
+    /// The most lines an MT940 or a CODA file may have.
+    #[must_use]
+    pub const fn most_lines(self) -> usize {
+        self.lines
+    }
+
+    /// The most bytes one MT940 field may gather over its continuation
+    /// lines.
+    #[must_use]
+    pub const fn most_field(self) -> usize {
+        self.field
+    }
+
+    /// The most entries a file may hold.
+    #[must_use]
+    pub const fn most_entries(self) -> usize {
+        self.entries
+    }
+
+    /// The deepest an XML document may nest.
+    #[must_use]
+    pub const fn most_depth(self) -> usize {
+        self.depth
+    }
+
     /// Lowers or raises the limit called `name` to `most`: `bytes`,
     /// `line`, `lines`, `field`, `entries` or `depth`, as the fields are
     /// called.
@@ -102,7 +192,7 @@ impl Limits {
     }
 
     /// Reads `input` to its end, and refuses it once it has given one byte
-    /// more than [`bytes`](Self::bytes).
+    /// more than [`most_bytes`](Self::most_bytes).
     ///
     /// This is how a file reaches a reader from a stream: no more than the
     /// limit and one byte is ever held, however much the stream has.
@@ -124,7 +214,7 @@ impl Limits {
         Ok(bytes)
     }
 
-    /// Refuses `bytes` when they are more than [`bytes`](Self::bytes). Every
+    /// Refuses `bytes` when they are more than [`most_bytes`](Self::most_bytes). Every
     /// reader asks this first, so a slice handed over directly is held to
     /// the same limit as a stream.
     pub(crate) const fn admit(&self, bytes: &[u8]) -> Result<(), Error> {
@@ -135,8 +225,8 @@ impl Limits {
     }
 
     /// Refuses the line numbered `line` when it is longer than
-    /// [`line`](Self::line), or when the file has run past
-    /// [`lines`](Self::lines).
+    /// [`most_line`](Self::most_line), or when the file has run past
+    /// [`most_lines`](Self::most_lines).
     pub(crate) const fn admit_line(&self, line: usize, text: &str) -> Result<(), Error> {
         if line > self.lines {
             return Err(Error::TooManyLines { limit: self.lines });
@@ -151,7 +241,7 @@ impl Limits {
     }
 
     /// Refuses a file whose entries now number `count` when that is more
-    /// than [`entries`](Self::entries).
+    /// than [`most_entries`](Self::most_entries).
     pub(crate) const fn admit_entries(&self, count: usize) -> Result<(), Error> {
         if count > self.entries {
             return Err(Error::TooManyEntries {
@@ -303,31 +393,46 @@ mod tests {
     }
 
     fn small() -> Limits {
-        Limits {
-            bytes: 4,
-            ..Limits::default()
-        }
+        Limits::new().bytes(4)
     }
 
     fn tight() -> Limits {
-        Limits {
-            line: 3,
-            lines: 2,
-            entries: 1,
-            ..Limits::default()
-        }
+        Limits::new().line(3).lines(2).entries(1)
     }
 
     #[test]
     fn the_defaults_fit_years_of_one_account() {
         let limits = Limits::default();
-        assert_eq!(limits.bytes, 16_777_216);
-        assert_eq!(limits.line, 65_536);
-        assert_eq!(limits.lines, 100_000);
-        assert_eq!(limits.field, 16_384);
-        assert_eq!(limits.entries, 20_000);
-        assert_eq!(limits.depth, 64);
+        assert_eq!(limits, Limits::new());
+        assert_eq!(limits.most_bytes(), 16_777_216);
+        assert_eq!(limits.most_line(), 65_536);
+        assert_eq!(limits.most_lines(), 100_000);
+        assert_eq!(limits.most_field(), 16_384);
+        assert_eq!(limits.most_entries(), 20_000);
+        assert_eq!(limits.most_depth(), 64);
         assert_eq!(Options::in_year(2026), Options { limits, year: 2026 });
+    }
+
+    #[test]
+    fn each_limit_is_set_by_a_method_named_after_it_and_answered_by_its_most() {
+        let set = Limits::new()
+            .bytes(1)
+            .line(2)
+            .lines(3)
+            .field(4)
+            .entries(5)
+            .depth(6);
+        assert_eq!(
+            [
+                set.most_bytes(),
+                set.most_line(),
+                set.most_lines(),
+                set.most_field(),
+                set.most_entries(),
+                set.most_depth()
+            ],
+            [1, 2, 3, 4, 5, 6]
+        );
     }
 
     #[test]
@@ -339,14 +444,13 @@ mod tests {
         {
             assert_eq!(limits.set(name, at), Ok(()));
         }
-        let expected = Limits {
-            bytes: 0,
-            line: 1,
-            lines: 2,
-            field: 3,
-            entries: 4,
-            depth: 5,
-        };
+        let expected = Limits::new()
+            .bytes(0)
+            .line(1)
+            .lines(2)
+            .field(3)
+            .entries(4)
+            .depth(5);
         assert_eq!(limits, expected);
         for (name, said) in [
             ("pages", r#"there is no limit "pages""#),
@@ -415,10 +519,7 @@ mod tests {
 
     #[test]
     fn a_limit_no_stream_can_reach_refuses_nothing() {
-        let unbounded = Limits {
-            bytes: usize::MAX,
-            ..Limits::default()
-        };
+        let unbounded = Limits::new().bytes(usize::MAX);
         assert_eq!(unbounded.read(&b"abcde"[..]), Ok(b"abcde".to_vec()));
     }
 

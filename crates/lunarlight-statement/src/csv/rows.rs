@@ -85,21 +85,21 @@ pub(crate) fn rows(text: &str, delimiter: char, limits: &Limits) -> Result<Vec<R
         } else {
             cell.push(found);
         }
-        if rows.len() > limits.lines {
+        if rows.len() > limits.most_lines() {
             return Err(Error::TooManyLines {
-                limit: limits.lines,
+                limit: limits.most_lines(),
             });
         }
-        if length > limits.line {
+        if length > limits.most_line() {
             return Err(Error::LineTooLong {
                 line: row.line,
-                limit: limits.line,
+                limit: limits.most_line(),
             });
         }
-        if cell.len() > limits.field {
+        if cell.len() > limits.most_field() {
             return Err(Error::FieldTooLong {
                 line: row.line,
-                limit: limits.field,
+                limit: limits.most_field(),
             });
         }
     }
@@ -110,9 +110,9 @@ pub(crate) fn rows(text: &str, delimiter: char, limits: &Limits) -> Result<Vec<R
         row.cells.push(cell);
         rows.push(row);
     }
-    if rows.len() > limits.lines {
+    if rows.len() > limits.most_lines() {
         return Err(Error::TooManyLines {
-            limit: limits.lines,
+            limit: limits.most_lines(),
         });
     }
     Ok(rows)
@@ -196,10 +196,7 @@ mod tests {
 
     #[test]
     fn the_limits_are_held() {
-        let lines = Limits {
-            lines: 2,
-            ..Limits::default()
-        };
+        let lines = Limits::new().lines(2);
         assert_eq!(rows("a\nb\n", ',', &lines).map(|rows| rows.len()), Ok(2));
         assert_eq!(rows("a\nb", ',', &lines).map(|rows| rows.len()), Ok(2));
         assert_eq!(
@@ -207,10 +204,7 @@ mod tests {
             Error::TooManyLines { limit: 2 }
         );
         assert_eq!(refusal("a\nb\nc", lines), Error::TooManyLines { limit: 2 });
-        let line = Limits {
-            line: 4,
-            ..Limits::default()
-        };
+        let line = Limits::new().line(4);
         assert_eq!(rows("abc\nab,c", ',', &line).map(|rows| rows.len()), Ok(2));
         assert_eq!(
             refusal("abc\nab,cd", line),
@@ -220,10 +214,7 @@ mod tests {
             refusal("abc\n\"b\nc\"", line),
             Error::LineTooLong { line: 2, limit: 4 }
         );
-        let field = Limits {
-            field: 2,
-            ..Limits::default()
-        };
+        let field = Limits::new().field(2);
         assert_eq!(rows("ab,cd", ',', &field).map(|rows| rows.len()), Ok(1));
         assert_eq!(
             refusal("ab\nab,cde", field),

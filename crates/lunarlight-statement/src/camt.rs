@@ -139,7 +139,7 @@ impl Reading<'_> {
     /// element in it holding more text than the field limit.
     fn tree<'t>(&self, source: &mut Reader<'t>, node: Element<'t>) -> Result<Element<'t>, Error> {
         let tree = source.complete(node).map_err(refused)?;
-        held(&tree, self.text, self.options.limits.field)?;
+        held(&tree, self.text, self.options.limits.most_field())?;
         Ok(tree)
     }
 
