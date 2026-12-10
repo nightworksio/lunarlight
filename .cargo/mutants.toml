@@ -34,15 +34,21 @@ exclude_globs = [
     "crates/lunarlight-store-spin/src/spin.rs",
 ]
 
-# The architecture tooling reads a source as tokens, by an index it moves
-# forward itself. Each mutant below answers an index that is behind the one
-# it was asked from, or stops one from moving, so the reading never ends and
-# the tests time out rather than fail. No assertion can be made of a scan
-# that does not return. A column is named where the function has another
-# `+` that a test does judge, so that one is still mutated.
-# The `.` in `Scanner<._>` stands for the quote of the lifetime, which a
-# literal string cannot hold.
+# Each mutant skipped below is named by its file and its function. A `.`,
+# as in `Scanner<._>`, stands for the quote of a lifetime, which a literal
+# string cannot hold. cargo-mutants 27 applies neither `--re` nor these to
+# a mutant that deletes a field of a struct expression: such a mutant
+# cannot be skipped, and a field no test can see the loss of is set by a
+# statement instead.
 exclude_re = [
+    # The architecture tooling reads a source as tokens, by an index it
+    # moves forward itself. Each mutant below answers an index that is
+    # behind the one it was asked from, or stops one from moving, so the
+    # reading never ends and the tests time out rather than fail. No
+    # assertion can be made of a scan that does not return. A column is
+    # named where the function has another `+` that a test does judge, so
+    # that one is still mutated.
+    #
     # `at += 1` as `at *= 1` leaves the reader on the token it just read.
     'lunarlight-arch/src/source\.rs:\d+:\d+: replace \+= with \*= in Scanner<._>::level$',
     # `at += 1` as `at -= 1` or `at *= 1` walks back over, or stays on, a
@@ -62,11 +68,11 @@ exclude_re = [
     # `start + length`, the end of an item, as `start - length`: before the
     # item began.
     'lunarlight-arch/src/source\.rs:\d+:16: replace \+ with - in item_end$',
-    # The markdown parser's own front matter is turned off as a guard: it
-    # aborts the process on a list after a `---` never closed. Every set of
-    # constructs the parser starts from has it off already, so taking the
-    # guard away changes nothing a test can see until the library turns it
-    # on in one; `the_parser_s_own_front_matter_is_never_turned_on` holds
-    # the answer either way.
-    'lunarlight-markdown/src/options\.rs:\d+:\d+: delete field frontmatter from struct Constructs expression in Options::parser$',
+    # Where the bits `|` joins are apart, as a group of seven or eight bits
+    # shifted past the next one, or a class's and a tag's bits of DER's
+    # first byte, `^` gives the same bits: no input tells the two apart.
+    # Each function named joins only such bits with `|`.
+    'lunarlight-crypto/src/der\.rs:\d+:\d+: replace \| with \^ in (Tag::identifier|tag|header|Reader<.a>::any)$',
+    'lunarlight-crypto/src/x509\.rs:\d+:\d+: replace \| with \^ in (basic_constraints|dotted)$',
+    'lunarlight-ip/src/carried\.rs:\d+:\d+: replace \| with \^ in Carried::of$',
 ]
