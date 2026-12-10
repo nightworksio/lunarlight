@@ -152,3 +152,21 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^packages/php/webpush/tests/[A-Za-z]+Test\.php$''', '''^packages/ts/webpush/test/[a-z]+\.test\.ts$''']
 regexes = ['''BTBZMqHH6r4Tts7J_aSIgg''']
+
+# webauthn's tests and fuzz target: the challenges of Web Authentication
+# Level 3's examples (section 16), published with the specification, held
+# beside the word `authentication`, and the public key of its section 16.2
+# in COSE's form, which proves nothing to whoever reads it.
+[[allowlists]]
+description = "Web Authentication's published example challenges and public key in webauthn's tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-webauthn/src/testing\.rs$''', '''^fuzz/fuzz_targets/webauthn_read\.rs$''']
+regexes = [
+    '''^39c0e7521417ba54d43e8dc95174f423dee9bf3cd804ff6d65c857c9abf4d408$''',
+    '''^4478a10b1352348dd160c1353b0d469b5db19eb91c27f7dfa6fed39fe26af20b$''',
+    '''^876aa517ba83fdee65fcffdbca4c84eeae5d54f8041a1fc85c991e5bbb273137$''',
+    '''^d54a5c8ca4b62a8e3bb321e3b2bc73856f85a10150db2939ac195739eb1ea066$''',
+    '''^ef1deba56dce48f674a447ccf63b9599258ce87648e5c396f2ef0ca1da460e3b$''',
+    '''^pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA$''',
+]
