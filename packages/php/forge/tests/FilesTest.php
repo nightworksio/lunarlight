@@ -14,6 +14,7 @@ use Lunarlight\Forge\Kind;
 use Lunarlight\Forge\Revision;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Send;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\TestCase;
 
 final class FilesTest extends TestCase
@@ -32,13 +33,15 @@ final class FilesTest extends TestCase
             ['message' => 'm', 'files' => ['create a, 7 bytes', 'update b, 2 bytes, at r1', 'delete c, at r2']],
             $change->__debugInfo(),
         );
-        self::assertStringNotContainsString('hunter2', print_r($change, true));
+        self::assertStringNotContainsString('hunter2', print_r($change, true) . Dumps::of($change));
+        self::assertSame(['create', 'a', 'hunter2', null], $change->files()[0]);
         $file = new File('a/b', 's', new Revision('r'), 'hunter2');
         self::assertSame(
             ['path' => 'a/b', 'sha' => 's', 'revision' => 'r', 'content' => '7 bytes'],
             $file->__debugInfo(),
         );
-        self::assertStringNotContainsString('hunter2', print_r($file, true));
+        self::assertStringNotContainsString('hunter2', print_r($file, true) . Dumps::of($file));
+        self::assertSame('hunter2', $file->content());
         $sent = Api::github()->repository('a/b')->commitFiles('main', Change::new('m')->create('a', 'hunter2'));
         $sent = $sent->start();
         self::assertStringNotContainsString('aHVudGVyMg', print_r($sent, true));

@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace Lunarlight\Forge;
 
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * Files written on a branch as one commit, with its message: each made, replaced or removed only
  * where the branch holds what it expects.
  *
- * A dump shows each file's content by its length alone.
+ * A dump shows each file's content by its length alone: the files are held in a
+ * `SensitiveParameterValue`, so neither `var_export`, a cast to an array nor `json_encode` reads
+ * them, and a change is not serialised.
  */
 final readonly class Change
 {
+    /** Its files, out of every dump's reach. */
+    private SensitiveParameterValue $files;
+
     /**
      * The most files one change writes. Each is a request of its own on GitHub, which takes several
      * only through its Git data API, so a change stays one a person would review.
@@ -30,8 +36,10 @@ final readonly class Change
     private function __construct(
         public string $message,
         #[SensitiveParameter]
-        private array $files,
-    ) {}
+        array $files,
+    ) {
+        $this->files = new SensitiveParameterValue($files);
+    }
 
     /** A change of no files yet, to be committed with `message`. */
     public static function new(string $message): self
@@ -42,7 +50,7 @@ final readonly class Change
     /** The same change, making a file at `path` that holds `content`, where no file is. */
     public function create(#[SensitiveParameter] string $path, #[SensitiveParameter] string $content): self
     {
-        return new self($this->message, [...$this->files, ['create', $path, $content, null]]);
+        return new self($this->message, [...$this->files(), ['create', $path, $content, null]]);
     }
 
     /** The same change, replacing the file at `path` with `content`, where it is still at `revision`. */
@@ -53,13 +61,13 @@ final readonly class Change
         string $content,
         Revision $revision,
     ): self {
-        return new self($this->message, [...$this->files, ['update', $path, $content, $revision]]);
+        return new self($this->message, [...$this->files(), ['update', $path, $content, $revision]]);
     }
 
     /** The same change, removing the file at `path`, where it is still at `revision`. */
     public function delete(#[SensitiveParameter] string $path, Revision $revision): self
     {
-        return new self($this->message, [...$this->files, ['delete', $path, null, $revision]]);
+        return new self($this->message, [...$this->files(), ['delete', $path, null, $revision]]);
     }
 
     /** Its message. */
@@ -71,13 +79,13 @@ final readonly class Change
     /** How many files it writes. */
     public function len(): int
     {
-        return \count($this->files);
+        return \count($this->files());
     }
 
     /** Whether it writes no file. */
     public function isEmpty(): bool
     {
-        return $this->files === [];
+        return $this->files() === [];
     }
 
     /**
@@ -90,14 +98,15 @@ final readonly class Change
      */
     public function files(): array
     {
-        return $this->files;
+        /** @var list<array{string, string, ?string, ?Revision}> */
+        return $this->files->getValue();
     }
 
     /** @return array{message: string, files: list<string>} */
     public function __debugInfo(): array
     {
         $files = [];
-        foreach ($this->files as [$word, $path, $content, $revision]) {
+        foreach ($this->files() as [$word, $path, $content, $revision]) {
             $files[] = $word . ' ' . $path
                 . ($content === null ? '' : ', ' . \strlen($content) . ' bytes')
                 . ($revision === null ? '' : ', at ' . $revision->asStr());
