@@ -275,7 +275,8 @@ Each layer's components are described in a file of their own:
 - [L1 values](.docs/spec/l1.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
   `crypto` and `crypto-rustcrypto`.
-- [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
+- [L2 engines](.docs/spec/l2.md), and [those that speak to
+  services](.docs/spec/l2-services.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `token`, `webpush`, `ical`, `webauthn` and `registry`.

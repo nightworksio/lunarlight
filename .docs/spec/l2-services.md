@@ -1,0 +1,349 @@
+# Lunarlight — specification, L2 engines that speak to services
+
+Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
+and says what a component of each may use. These are the engines
+whose work is another service's requests and answers; the others are in
+[L2 engines](l2.md).
+
+## L2 `lunarlight-aws` (Rust only)
+
+- AWS Signature Version 4 over any `lunarlight_http::Request`, so a crate
+  that reaches an AWS service through any `Http` needs no SDK. A `Signer`
+  signs for one service in one region, under the `Rules` that service
+  reads, and hands over the `Signature` with each step it is made from.
+- `Signer::presign` makes a URL signed in its query, which holds for the
+  time a `Presign` names, from a second to seven days (`MOST_EXPIRES`),
+  for whoever sends it without the keys. S3 signs no body in one
+  (`Presign::unsigned_payload`). The key's id, the token and the signature
+  are the URL's secrets, and the request shows none of them. `X-Amz-`
+  parameters a URL already holds are left as they are, so a URL is
+  presigned once.
+- `Credentials`, every part a `Secret`, read by the names the AWS SDKs read
+  them by.
+- `Endpoint`: a service's URL in its region's partition, or at a URL the
+  caller names. `configured` reads the variables the SDKs read for one.
+- Nothing reads a clock, the environment or the network: the caller hands
+  over the time, the variables and the client.
+- Vectors: the test suite AWS publishes for the signature, and cases
+  written here for the rest. `store-dynamodb` signs with it.
+
+## L2 `lunarlight-oauth` (Rust + PHP + TS)
+
+- OAuth 2.0 token requests as `http::Request` values, and their answers
+  read: client credentials, a refresh token, a JWT presented as the grant
+  (RFC 7523), a token `Exchange` (RFC 8693), and the authorization code
+  with its PKCE verifier (RFC 7636). A `Client` proves itself by its
+  secret in Basic or in the body, or by a JWT a federated credential
+  trusts in place of a secret. An `Assertion` is written and signed
+  through `crypto::jws`, by `crypto`'s `Signer`.
+- A `Token` is read with each token a `Secret` and the body wiped once
+  read; a refusal is named by its code alone, and nothing else the
+  service said is repeated. `Held` holds an access token until a margin
+  before its end, by the `Clock` it is handed.
+- `Metadata` is a server's discovery document (OpenID Connect Discovery
+  1.0, RFC 8414), read only for exactly the issuer asked.
+- Every URL a credential is sent to is held to `http`'s `Base`: `https`,
+  or `http` to this machine alone, unless the caller allows plain
+  `http` to any host (`Grant::allowing_http`,
+  `Authorization::allowing_http`, `WellKnown::url_allowing_http`,
+  `Metadata::read_allowing_http`), for a service on a network it trusts
+  that serves no TLS.
+- It sends nothing, reads no clock of its own and names no service's
+  address: the caller hands over the endpoint, the clock and the client.
+- `vendors`, a feature that is off by default, names the addresses of the
+  services most callers ask, apart from the engine, which takes them like
+  any other: the Microsoft identity platform in each of Microsoft's clouds,
+  for a tenant checked before it is written into a path, with the issuer a
+  tenant named by its id is read for, under the cloud's own issuer host;
+  and Google.
+- The PHP and TypeScript packages are pure, and write and read the same
+  requests and answers; `vendors` is an entry of its own in each. They read
+  JSON, URLs and keys with the `json`, `http` and `crypto` packages of
+  their language. Vectors under `vectors/oauth/`.
+
+## L2 `lunarlight-oci` (Rust only)
+
+- The OCI Distribution API as requests and answers. A `Flow` asks for
+  each request it needs sent and reads each answer, so it runs over any
+  `Http` (`run`), in any runtime and against a recording.
+- An image reference read as Docker reads one, Docker Hub's defaults
+  filled in; tags, and the repositories of the registry's catalog, each
+  listed page by page; manifests and indexes of OCI and of Docker's
+  second schema read by their body's media type first and
+  resolved to a `Platform` by containerd's names; blobs fetched, asked
+  after with a `HEAD` (`exists`), pushed, and mounted from another
+  repository of the registry, or uploaded where the registry begins an
+  upload instead, as `Pushed` says; an artifact's manifest pushed under a
+  tag.
+- The `Content-Type` a manifest is answered with is read strictly by
+  default, and leniently where the caller chooses that reading
+  (`Registry::media`) for registries that write it otherwise. A
+  manifest's own `mediaType` is always read strictly.
+- A registry's `Bearer` or `Basic` challenge is answered once per
+  session, as `http` reads it. A token is asked for only at the
+  registry's own origin or at one it was given, again where the registry
+  refuses it, and, where the registry has a `Clock`, `TOKEN_MARGIN` (10 s)
+  before the end its token service gave it, a minute (`TOKEN_LASTS`) where
+  the service names none.
+- A digest is computed over the bytes that arrived, never taken from the
+  registry's word, and content asked for by its digest is refused where
+  its bytes have another. A blob is followed only to the origins the
+  registry was given, through `egress`'s `Egress::following`.
+- A token, a password and a URL a registry signs are secrets. Reads are
+  bounded by `Limits`. Vectors under `vectors/oci/`, and its flows are
+  replayed from cassettes in the order they were recorded.
+
+## L2 `lunarlight-mail` (Rust + PHP + TS)
+
+- A message written as RFC 5322 writes one: its date, sender, recipients
+  and `Reply-To` as `Mailbox`es read from what a person types, a subject
+  and names as RFC 2047 encoded-words where they are not plain ASCII,
+  every field folded within 78 characters, a plain-text body and an HTML
+  alternative in the quoted-printable encoding, its threading fields, and
+  fields of the caller's own, none of them one the message writes itself.
+- Attachments, each a part after the text in a `multipart/mixed` message:
+  its media type checked and written in lower case, its name written as
+  RFC 2231 writes it in `Content-Disposition` and as RFC 2047 does in
+  `Content-Type`'s `name` for the readers that read it nowhere else, and
+  its bytes in base64 in lines of 76. An inline part is one the HTML shows
+  by its content id, written beside the HTML in a `multipart/related` part
+  (RFC 2387), so a reader of the plain text lists none of them; a message
+  with an inline part and no HTML is refused. A name, a media type or a
+  content id that could end a line, close a parameter or name a boundary
+  is refused, and so is a
+  name that hides or reorders text. `MOST_FILENAME`, `MOST_MEDIA_TYPE` and
+  `MOST_ATTACHMENTS` bound them, and `written(most)` refuses a message
+  over its bound before its attachments are encoded.
+- No text a message is handed adds a field, a recipient or a part.
+- `Dialogue` is one SMTP session that does no I/O: `EHLO`, STARTTLS as a
+  step the caller performs (refused where the server does not offer it, or
+  sends more before TLS begins), `AUTH` by `PLAIN`, `LOGIN` or `XOAUTH2`
+  over a secured connection, `MAIL FROM`, `RCPT TO` and `DATA` with the
+  message dot-stuffed, sent to every recipient or to none. `Replies` reads
+  a server's replies within bounds.
+- A password, a token and every `AUTH` line are secrets. An error names
+  its kind, the stage, the server's codes and a recipient's place, never
+  the server's words. Vectors under `vectors/mail/`.
+- The `vendors` feature writes the HTTP request for Postmark, Resend,
+  Mailgun, Microsoft Graph and Amazon SES from a message `mail` builds,
+  and reads each answer into the provider's id or a typed refusal (a
+  refused recipient, a rate limit with its wait, a refused key, a
+  provider down, a message too large). Amazon SES is signed by its caller
+  with `aws` (`SES_SERVICE`). Every bound is a public `MOST_*`. The
+  TypeScript package carries it as its `vendors` entry.
+- The PHP and TypeScript packages are pure, with no extension and no wasm:
+  mail is string work and a session that waits on its network, which
+  neither makes faster, and the TypeScript package stays within 9 kB
+  gzipped where a wasm module would add its encoders to the shared budget.
+
+## L2 `lunarlight-gateway` (Rust + PHP + TS)
+
+- Discord's Gateway and Slack's Socket Mode as sessions that do no I/O.
+  A session is told the time with each call and answers with the effects
+  to carry out, in their order: a WebSocket to open, a frame to send, a
+  connection to close, an event for the caller, or a stop. The caller
+  opens and closes the WebSocket, hands over each text frame and the close
+  code a connection ended with, and calls `tick` at the time `deadline`
+  names. Nothing waits inside a session, so one thread holds many.
+- `discord::Session` identifies with the bot's token, beats at the interval
+  Discord's greeting names, the first beat at a drawn share of it, tracks
+  the sequence number, reconnects where a beat goes unacknowledged or
+  Discord asks, resumes where Discord allows it and at the address it
+  named, identifies afresh where it does not, and stops on the close codes
+  reconnecting cannot help. What the caller sends is held to Discord's
+  rate limit, with room kept for the beats, and what a session needs to be
+  resumed is handed over, so a process that restarts takes it up again.
+- `slack::Session` asks `apps.connections.open` for an address with the
+  app-level token, as a request the caller sends through any `Http`, hands
+  over each envelope for the caller to acknowledge, opens the next
+  connection before Slack ends the one it holds and switches once Slack
+  greets it, waits as Slack's rate limit says, and stops where Slack
+  refuses the token or Socket Mode is off.
+- A wait before connecting again is a `backoff::Backoff`: a second,
+  doubled each time the platform did not take the session up, to a
+  minute, spread between half of it and all of it by a draw. A wait the
+  platform names is waited in full. A connection not greeted within the
+  session's bound, twenty seconds for Discord and ten for Slack, is closed
+  and made again after a wait.
+- Every token is a `Secret`, and a frame or a request that carries one,
+  or Slack's ticket, is a `SecretText`. An event's `Debug` shows its
+  length alone. A frame is one JSON object read within `Limits`, with a
+  member written twice refused, and an `Error` names the byte, never the
+  frame; behind the `problem` feature it explains itself as a `Problem`.
+- The PHP and TypeScript packages are pure, and drive the same sessions to
+  the same effects, with JSON, URLs and the wait read and written by the
+  `json`, `http` and `backoff` packages of their language. The PHP package
+  maps a host beyond ASCII by UTS 46 where `intl` is loaded, and refuses
+  it where it is not. Vectors under `vectors/gateway/`.
+
+## L2 `lunarlight-forge` (Rust + PHP + TS)
+
+- GitHub's, GitLab's and Forgejo's REST APIs as requests and answers, for
+  the issues, pull requests, commits and releases of a repository. Each is
+  an `http::Flow`, sent through any `Http` by `run` or answered by hand, so
+  it runs in any runtime and against a recording.
+- `Api` is a forge's API at its public instance or at the base a
+  self-hosted one answers at, with the token its requests carry, each
+  forge's own way, and the `Limits` its answers are read within. A base is
+  `https` unless the caller allows plain `http` with
+  `Api::at_allowing_http`. A `Repository` is named by its path, and a
+  GitLab project may be named by its number.
+- A repository lists issues, pull requests, commits and releases page by
+  page, gets one of them, opens an issue or a pull request, publishes a
+  release and writes a comment. `keep_comment` keeps one comment up to
+  date by a marker it carries, and takes it only where its author wrote
+  it, the login given compared in any ASCII case: a marker in anyone
+  else's comment is passed over, and a comment is made. Forgejo labels an
+  issue by id, and a GitLab release says whether it is upcoming. A forge
+  that has no word for something says nothing of it, and a request it has
+  no way to take is refused before it is sent.
+- A listing follows each page's `Link` only below the API it was asked of,
+  where its token may go; a link anywhere else is refused as `Elsewhere`.
+  A rate limit reached is told from a token refused, as `http`'s
+  `Response::rate_limited` tells them, and says when it resets. A refusal
+  keeps what the forge said with anything that reads as a credential
+  withheld, and a token is a secret. Behind the `problem` feature an
+  `Error` explains itself as a `Problem`.
+- A webhook delivery is named by its headers: `Delivery::from_headers`
+  reads `X-Forgejo-Event`, `X-Gitea-Event`, `X-Gitlab-Event` and
+  `X-GitHub-Event` in that order, the first sent with a value, as Forgejo
+  sends Gitea's header and both send GitHub's; Gitea is read as Forgejo,
+  and `from_forge` reads one forge's alone. Its body is read within
+  `EventLimits` into one model: a push, whose reference names a branch or
+  a tag (GitLab's `Push Hook` and `Tag Push Hook` alike), with its
+  commits, each path they changed once, and `cut_short` where the forge
+  says more were pushed (`total_commits_count`, `total_commits`), where
+  GitHub lists `GITHUB_PUSHED` (2048, the most its documentation of the
+  `push` event says it lists) or more, or where more are listed than are
+  read; and a release's, a pull request's and a workflow run's event, each
+  action read into one with the forge's word kept. An event of no kind
+  read is `Other`, its body unread; headers that name none are
+  `not_an_event`. Verifying a delivery is `webhook`'s, by the scheme of
+  the forge the headers name, before the body is read.
+- A GitHub App's installation token: `App` signs the app's JWT through
+  `crypto`'s `Signer` under RS256, its `iat` 60 seconds back for clocks
+  that drift and its `exp` nine minutes on, or as long as the caller says
+  up to the ten GitHub takes. With the JWT as the API's token,
+  `Api::installation` looks the installation up by its id, a repository,
+  an organization, a user, or an owner's login, asked of the organization
+  and then of the user; `Api::installation_token` asks for a token,
+  narrowed by `Narrowing` to repositories by name or id (500 at most) and
+  permissions each at a level, and reads it as a `Secret` with its expiry;
+  `InstallationToken::within` says whether GitHub's answer holds no more
+  than was asked, besides the `metadata: read` every token has; and
+  `Api::revoke_installation_token` revokes a token with itself. GitLab and
+  Forgejo refuse each as `unsupported`.
+- Every answer and delivery is read through `json`'s strict reader, so a
+  struct is read from an object alone, as the PHP and TypeScript packages
+  read one, and an array where an object is read is `malformed`.
+- The PHP and TypeScript packages are pure, and ask and read as the crate
+  does, on the `http` and `json` packages of their language; a GitHub
+  App's, which PHP reaches through the extension alone, the TypeScript
+  package alone. Vectors under `vectors/forge/`, where a token or a JWT
+  has a seam.
+
+## L2 `lunarlight-llm` (Rust only)
+
+- Requests to language models that must answer within a JSON Schema:
+  Anthropic's Messages API, OpenAI's Responses API, chat-completions
+  servers (vLLM, Ollama, LM Studio, llama.cpp, OpenRouter), Gemini's
+  `generateContent` and Bedrock's Converse API. An `Ask` is the model's
+  id, never a default, instructions, messages of texts and images, a
+  `Schema`, the most tokens and a temperature. `Api::call` writes the
+  provider's request with the key as a `Secret`, and `Call::read` reads
+  the answer. A `Call` is a `Flow`, so it runs over any `Http` (`run`)
+  and against a recording.
+- A schema is held to the subset every provider's strict mode takes and
+  refused by its place and keyword otherwise. Every answer is checked
+  against it here, whatever the provider promised.
+- An answer is its JSON value, its usage, the provider's word for why the
+  model stopped, and the model. A refusal's `Kind` tells apart a refused
+  key, a rate limit with its wait, a spent budget, an overloaded
+  provider, a prompt too long, a rejected request, a failure on the
+  provider's side, a refusal by the model or its safety layer, an answer
+  cut off, not JSON or off the schema (with its pointer and keyword), and
+  an answer too long, too deep or malformed. What an error quotes is
+  withheld and bounded, and the place of an answer off its schema is made
+  only of the schema's property names and indexes, never a key the model
+  wrote.
+- A schema is refused where one value could be tried against more than
+  `MOST_TRIALS` schemas through its unions, and a check takes at most
+  `Limits::steps` steps, past which the answer is `too_costly`: a check
+  cannot cost more than its bound however the schema is drawn.
+- Nothing streams: every provider holds a structured answer without a
+  stream. A Bedrock request without a key is signed by its caller with
+  `aws` (`BEDROCK_SERVICE`). Reads are bounded by `Limits`, and errors
+  explain themselves through `problem` behind a feature. Vectors under
+  `vectors/llm/`.
+
+## L2 `lunarlight-webpush` (Rust + PHP + TS)
+
+- A Web Push message as the whole request a push service takes. A
+  `Subscription` is the browser's `endpoint` with its keys `p256dh` and
+  `auth`, read from the three values or from the JSON
+  `PushSubscription.toJSON()` writes. `Sender::request` writes the `POST`
+  for a `Message`: the payload sealed in RFC 8291's `aes128gcm` through
+  `crypto`'s `PushSealer`, with its `Content-Encoding`; the `TTL` RFC
+  8030 requires (2^31 seconds at most); the `Urgency`, always written; a
+  `Topic` of 1 to 32 base64url characters; and the VAPID `Authorization`
+  of RFC 8292, signed through `crypto`'s `Signer` for the endpoint's
+  origin, lasting 12 hours by default and a day at most from the time
+  the caller's `Clock` gives. A message with no payload wakes the service
+  worker and carries no body. No I/O is done.
+- An endpoint is a URL from a stranger that the server posts to on its
+  own, so it is read within `MOST_ENDPOINT_BYTES`, over `https` only,
+  with a host and no login or fragment, and its `Debug` shows only its
+  origin. Which push services a caller trusts is the caller's: an
+  `Endpoint` answers its `host` to check.
+- `Answer::read` reads the push service's answer: created (any 2xx), gone
+  (404 or 410: the subscription is to be dropped), too large (413), rate
+  limited (429, with its `Retry-After`), unauthorized (401 or 403: the
+  VAPID authorization was refused), or another status with its
+  `Retry-After`. Errors explain themselves through `problem` behind a
+  feature. Vectors under `vectors/webpush/`.
+- The PHP and TS packages write the same request and read the same
+  answer. The token is signed with `crypto-rustcrypto`'s ECDSA (OpenSSL in
+  PHP, WebCrypto in TS) and the payload sealed with its push sealer,
+  unless the caller hands in its own. Each answers its language's `http`
+  request, the sealed body as bytes, as the crate answers `Request`.
+
+## L2 `lunarlight-registry` (Rust only)
+
+- Package registries as requests and answers: the newest versions of a
+  package on npm, crates.io, Packagist, a Python index and Docker Hub, and
+  the packages of an npm scope, a Packagist vendor, a crates.io owner or a
+  Docker Hub namespace. Each is an `http::Flow`, sent through any `Http`
+  by `run` or answered by hand, so it runs in any runtime and against a
+  recording.
+- `Api` is a registry at its public instance or at a mirror's base, with
+  the credential each registry takes its own way: npm's token as a bearer
+  token, Private Packagist's as HTTP Basic with the user `token`, a
+  private Python index's as HTTP Basic with its account, and a Docker Hub
+  personal access token exchanged with its username, in a sealed body,
+  for Docker Hub's own token before the first request. crates.io takes
+  none, and no request to it is written until the caller says who asks
+  (`Api::identified`), as its crawler policy requires.
+- A version is read into a `Release` with when it was published, where
+  the registry says, and its version read in the registry's scheme by
+  `version`: Semantic Versioning's for npm and crates.io, Composer's for
+  Packagist, PEP 440's for a Python index and a tag's for Docker Hub.
+  `Releases` lists them the most recently published first, and its
+  `highest` is the highest by the scheme's order, a version the scheme
+  gives no order passed over.
+- Packagist's minified metadata (`composer/2.0`) is expanded as Composer
+  expands it, a key left out taken from the entry before and one given as
+  `__unset` gone, for the version and its time alone, so no answer is
+  copied once for each version; its development branches are read apart,
+  at `~dev`. A Python index's page is asked for as PEP 691's JSON first
+  and PEP 503's HTML after, read as the media type it answers with, and
+  refused at another major version of the Simple API (PEP 629).
+- crates.io's and Docker Hub's versions are read a page at a time: the
+  first page alone, or back to a moment (`Versions::since`) within
+  `Limits::most_pages`. A next page is followed only below the API it was
+  asked of, and one anywhere else is refused as `Elsewhere`. An answer is
+  read within each registry's own bytes, 32 MiB of an npm packument or a
+  Python project's page, 16 MiB of Packagist's metadata and 4 MiB of a
+  page, and its versions and packages within `Limits`. Every JSON answer
+  is read through `json`'s strict reader. A credential is a secret, and a
+  refusal keeps what the registry said with anything that reads as a
+  credential withheld. Vectors under `vectors/registry/`.

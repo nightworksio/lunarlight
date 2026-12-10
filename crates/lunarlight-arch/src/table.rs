@@ -403,7 +403,7 @@ pub const SPEC: Spec<Layer> = Spec {
         Part {
             layer: Layer::Engines,
             label: "L2 engines",
-            files: &[".docs/spec/l2.md"],
+            files: &[".docs/spec/l2.md", ".docs/spec/l2-services.md"],
         },
         Part {
             layer: Layer::Edges,
