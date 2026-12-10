@@ -102,6 +102,28 @@ fn lists_number_and_nest() {
     assert_eq!(md("<ul><li>- not a list</li></ul>"), "- \\- not a list");
 }
 
+/// An empty item's marker alone is a line of `-`, which Markdown reads as
+/// the underline of a heading, or a number and a dot, which it reads as
+/// text: the item is left out of the Markdown, and its number stays taken.
+#[test]
+fn an_item_that_holds_nothing_is_left_out_of_markdown() {
+    assert_eq!(md("a<ul><li></li><li>b</li></ul>"), "a\n- b");
+    assert_eq!(md("a<ul><li> <p></p></li></ul>"), "a");
+    assert_eq!(md("<ol><li></li><li>b</li><li></ol>"), "2. b");
+    assert_eq!(md("<ul><li>a<li><ul><li></ul><li><li>b</ul>"), "- a\n- b");
+    assert_eq!(md("<ul><li><ul><li>x</ul></ul>"), "-\n  - x");
+    assert_eq!(plain("a<ul><li></li><li>b</li></ul>"), "a\n-\n- b");
+    let fuzzed = "<l<li><li>i><<AA><X><li><li><lii><li>i><<AA><X><li><li><li><";
+    let written = md(fuzzed);
+    assert_eq!(written, "- i\\>\\<\n- i\\>\\<\n- \\<");
+    assert_eq!(read_back(&written), (vec![], vec![]));
+    let headed = parse(&md("a<ul><li></li></ul>"), &Options::new()).unwrap();
+    assert!(matches!(
+        headed.tree().children().and_then(|nodes| nodes.first()),
+        Some(Node::Paragraph(_))
+    ));
+}
+
 #[test]
 fn a_quote_prefixes_each_of_its_lines() {
     assert_eq!(

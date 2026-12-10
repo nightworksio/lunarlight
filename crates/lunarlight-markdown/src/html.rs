@@ -185,6 +185,21 @@ struct List {
     width: usize,
 }
 
+/// An element open, and, for a list item, where its line starts and where
+/// its marker ends, so that an item that holds nothing can be taken out.
+struct Open {
+    name: String,
+    item: Option<Item>,
+}
+
+/// Where a list item's line starts in the output, and where its marker
+/// ends, the space after it left out.
+#[derive(Clone, Copy)]
+struct Item {
+    start: usize,
+    marker: usize,
+}
+
 /// A link open: its target where it keeps one, and where its text starts.
 struct Link {
     target: Option<String>,
@@ -195,8 +210,8 @@ struct Link {
 struct Writer {
     form: Form,
     out: String,
-    /// The names of the elements open, but for those left out.
-    open: Vec<String>,
+    /// The elements open, but for those left out.
+    open: Vec<Open>,
     /// How deep within an element that is left out the reader is.
     dropped: usize,
     lists: Vec<List>,
@@ -248,25 +263,50 @@ impl Writer {
             self.dropped = self.dropped.saturating_add(1);
             return;
         }
-        self.opened(&name, element);
-        self.open.push(name);
+        let item = self.opened(&name, element);
+        self.open.push(Open { name, item });
     }
 
     fn end(&mut self) {
         if self.dropped > 0 {
             self.dropped = self.dropped.saturating_sub(1);
-        } else if let Some(name) = self.open.pop() {
-            self.close(&name);
+        } else if let Some(open) = self.open.pop() {
+            self.shut(&open);
         }
     }
 
     /// The Markdown, with every element still open closed: after a tag the
     /// text ends in, the reader stops with them open.
     fn finish(mut self) -> String {
-        while let Some(name) = self.open.pop() {
-            self.close(&name);
+        while let Some(open) = self.open.pop() {
+            self.shut(&open);
         }
         self.out.trim().to_owned()
+    }
+
+    fn shut(&mut self, open: &Open) {
+        self.close(&open.name);
+        if let Some(item) = open.item {
+            self.emptied(item);
+        }
+    }
+
+    /// A list item that holds nothing taken out of the Markdown, marker and
+    /// all. Its marker alone would be a line of `-`, or a number and a dot,
+    /// which Markdown reads as an underline that makes a heading of the
+    /// line above, or as more of that line's paragraph: an empty item
+    /// cannot start a list there. A number it took is still taken, so the
+    /// items after it keep the numbers the HTML shows. Plain text keeps the
+    /// marker, as a browser shows it.
+    fn emptied(&mut self, item: Item) {
+        let empty = self
+            .out
+            .get(item.marker..)
+            .is_some_and(|rest| rest.trim().is_empty());
+        if self.form == Form::Markdown && empty {
+            self.out.truncate(item.start);
+            self.fresh = true;
+        }
     }
 
     /// Whether a link that keeps its target is open: a block within it is
@@ -422,14 +462,16 @@ impl Writer {
         }
     }
 
-    fn opened(&mut self, name: &str, element: &Element<'_>) {
+    /// The element `name` begun, and where it is a list item begun, where
+    /// that item is.
+    fn opened(&mut self, name: &str, element: &Element<'_>) -> Option<Item> {
         if self.preformatted > 0 {
             match name {
                 "pre" => self.preformatted = self.preformatted.saturating_add(1),
                 "br" => self.held.push('\n'),
                 _ => {}
             }
-            return;
+            return None;
         }
         // Within a link nothing may start a line: a line that a list item,
         // a heading or a fence starts ends the paragraph the link's text is
@@ -440,7 +482,7 @@ impl Writer {
         );
         if starts_a_line && self.linking() {
             self.space();
-            return;
+            return None;
         }
         match name {
             "br" => {
@@ -491,7 +533,7 @@ impl Writer {
                     width: 0,
                 });
             }
-            "li" => self.item(),
+            "li" => return Some(self.item()),
             "blockquote" => {
                 self.block();
                 let start = (!self.linking()).then_some(self.out.len());
@@ -507,12 +549,14 @@ impl Writer {
             _ if BLOCKS.contains(&name) => self.block(),
             _ => {}
         }
+        None
     }
 
     /// A list item begun, indented past the markers of the items it is in
     /// and bulleted or numbered as its list is.
-    fn item(&mut self) {
+    fn item(&mut self) -> Item {
         self.line();
+        let start = self.out.len();
         let indent: usize = self.lists.iter().rev().skip(1).map(|list| list.width).sum();
         let marker = match self.lists.last_mut() {
             Some(List {
@@ -529,6 +573,10 @@ impl Writer {
         }
         let _ = write!(self.out, "{}{marker}", " ".repeat(indent));
         self.fresh = true;
+        Item {
+            start,
+            marker: self.out.len().saturating_sub(1),
+        }
     }
 
     /// A link to `href` begun, where it leads to the web or mail and is in
