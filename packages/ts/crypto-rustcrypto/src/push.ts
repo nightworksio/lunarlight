@@ -1,7 +1,7 @@
 // Bodies sealed in RFC 8188's `aes128gcm` content coding, and Web Push's messages in it as RFC 8291
 // has them, with WebCrypto, byte for byte as the Rust implementation of the ports writes them.
 
-import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type AgreementPrivateKey,
     AGREEMENT_PUBLIC_LENGTH,
@@ -24,9 +24,6 @@ const TAG = 16;
 
 /** How many times a scalar is drawn before the source is taken to give none. */
 const SCALAR_DRAWS = 4;
-
-/** Fills its bytes with random ones, or throws where it has none to give. */
-export type Random = (bytes: Uint8Array<ArrayBuffer>) => void;
 
 /** The host's source of random bytes. */
 const HOST: Random = (bytes) => {

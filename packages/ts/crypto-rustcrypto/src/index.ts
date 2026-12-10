@@ -20,5 +20,6 @@
 
 export { agreed, agreementPublic } from './agreement.ts';
 export { ed25519Signed, ed25519Verifies, ed25519Weak } from './ed25519.ts';
-export { type Random, openCoded, openPush, sealCoded, sealPush } from './push.ts';
+export { openCoded, openPush, sealCoded, sealPush } from './push.ts';
+export type { Random } from '@nightworksio/lunarlight-bytes';
 export { type MacHash, mac, macHolds, publicOf, sign, verify } from './signing.ts';
