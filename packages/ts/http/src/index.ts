@@ -4,7 +4,7 @@
 // base, the links a response points onward with and an RFC 3339 timestamp; the `Authorization` a
 // request carries; its target held to its normal form; cookies read and written, and kept in a jar
 // by origin or by host; a JSON call sent and read; an idempotency key made, carried and read; how a
-// request went unanswered; a media type read; percent-encoding written and read; and a
+// request went unanswered; a media type read; whether a text is a token of RFC 9110; percent-encoding written and read; and a
 // conversation with a service held as values, which sends nothing itself.
 
 export { Authorization } from './authorization.ts';
@@ -22,6 +22,7 @@ export {
     cookiesOf,
 } from './cookie.ts';
 export { httpDate } from './date.ts';
+export { isToken } from './field.ts';
 export {
     type Flow,
     type HttpRequest,

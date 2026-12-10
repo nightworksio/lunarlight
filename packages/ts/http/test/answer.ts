@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/` and `target/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `target/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -35,6 +35,7 @@ import {
     TargetError,
     dictionary,
     httpDate,
+    isToken,
     linksOf,
     originOf,
     percentDecode,
@@ -153,6 +154,10 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('percent/')) {
         return percent(input, path);
+    }
+    if (path.startsWith('token/check/')) {
+        fields(input, ['case', 'text']);
+        return isToken(text(input['text']));
     }
     if (path.startsWith('link/')) {
         fields(input, ['case', 'headers']);
