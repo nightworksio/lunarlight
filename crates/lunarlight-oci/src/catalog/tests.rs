@@ -66,7 +66,10 @@ fn a_catalog_ends_at_an_empty_or_short_page_and_none_served_is_none() {
 fn a_catalog_that_cannot_be_read_is_refused() {
     let registry = registry(Limits::default().page(2).repositories(3));
     for (answers, kind) in [
-        (vec![response(200, &[], catalog(&["Acme/App"]))], Kind::BadRepository),
+        (
+            vec![response(200, &[], catalog(&["Acme/App"]))],
+            Kind::BadRepository,
+        ),
         (vec![response(200, &[], "[]")], Kind::Malformed),
         (vec![response(500, &[], "")], Kind::Answered),
         (
@@ -113,10 +116,7 @@ fn a_catalog_asks_its_token_for_the_catalog_s_scope() {
         token.url.expose().as_str(),
         "https://registry.example/token?service=registry.example&scope=registry%3Acatalog%3A*"
     );
-    let Step::Send(again) = flow
-        .answer(response(200, &[], r#"{"token":"t"}"#))
-        .unwrap()
-    else {
+    let Step::Send(again) = flow.answer(response(200, &[], r#"{"token":"t"}"#)).unwrap() else {
         panic!("the catalog is asked for again");
     };
     assert_eq!(header(&again, "Authorization").as_deref(), Some("Bearer t"));

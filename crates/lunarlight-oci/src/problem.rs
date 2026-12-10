@@ -86,7 +86,10 @@ mod tests {
             (Kind::Redirected, "The registry leads to an origin"),
             (Kind::WrongDigest, "The registry answered content other"),
             (Kind::NoPlatform, "The image is not built"),
-            (Kind::TooMany, "The registry lists more tags or repositories"),
+            (
+                Kind::TooMany,
+                "The registry lists more tags or repositories",
+            ),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
                 "The registry did not answer",
