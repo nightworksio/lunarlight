@@ -36,7 +36,7 @@
 //
 // Nothing here asks anybody anything: no revocation list is fetched, and the roots are the caller's.
 
-import { type Bytes, same, textOf } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, days, same, textOf } from '@nightworksio/lunarlight-bytes';
 
 import { type Algorithm, type KeyKind, curveOf } from './algorithm.ts';
 import {
@@ -786,8 +786,8 @@ const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /**
  * The moment the next element of `reader` writes: a `UTCTime` of `YYMMDDHHMMSSZ`, whose years from
  * 50 are of the 1900s, or a `GeneralizedTime` of `YYYYMMDDHHMMSSZ`, each in whole seconds of UTC, as
- * RFC 5280 has a certificate write them; in seconds since the Unix epoch. The days are counted here
- * rather than by `Date`, which reads the years 0 to 99 as of the 1900s.
+ * RFC 5280 has a certificate write them; in seconds since the Unix epoch. The days are counted by
+ * `bytes` rather than by `Date`, which reads the years 0 to 99 as of the 1900s.
  */
 function moment(reader: Reader): number | undefined {
     const tag = reader.peek();
@@ -809,19 +809,11 @@ function moment(reader: Reader): number | undefined {
         number,
     ];
     const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    const days = (DAYS[month - 1] ?? 0) + (leap && month === 2 ? 1 : 0);
-    if (day < 1 || day > days || hour > 23 || minute > 59 || second > 59) {
+    const longest = (DAYS[month - 1] ?? 0) + (leap && month === 2 ? 1 : 0);
+    if (day < 1 || day > longest || hour > 23 || minute > 59 || second > 59) {
         return undefined;
     }
-    // The days since the epoch of a civil date, counted in eras of 400 years from a year that
-    // starts in March, so that a leap day is the last of its year.
-    const shifted = month <= 2 ? year - 1 : year;
-    const era = Math.floor(shifted / 400);
-    const ofEra = shifted - era * 400;
-    const ofYear = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
-    const ofEraDays = ofEra * 365 + Math.floor(ofEra / 4) - Math.floor(ofEra / 100) + ofYear;
-    const sinceEpoch = era * 146_097 + ofEraDays - 719_468;
-    return sinceEpoch * 86_400 + hour * 3600 + minute * 60 + second;
+    return days(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second;
 }
 
 /** The extensions `written`, the content of `[3]`, holds: at least one, at most {@link MOST_PARTS}, and no type twice. */
