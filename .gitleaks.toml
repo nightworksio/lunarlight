@@ -135,6 +135,16 @@ targetRules = ["generic-api-key"]
 paths = ['''^crates/lunarlight-mail/src/vendors/tests/answer\.rs$''', '''^packages/ts/mail/test/vendors\.test\.ts$''']
 regexes = ['''^api_key=re_123456789abcdefghijklmnopqrstu$''']
 
+# aws's Secrets Manager tests: a made-up session token, the start of an
+# STS one and then the digits in order, which a refusal repeats and the
+# test asserts is withheld. STS never issued it.
+[[allowlists]]
+description = "a made-up STS session token, digits in order, in aws's secrets tests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^crates/lunarlight-aws/src/secrets/tests\.rs$''']
+regexes = ['''^FQoGZXIvYXdzEJr0123456789$''']
+
 # token's mint tests: tokens signed under a shared key of 32 bytes of 7 and
 # RFC 8037's Ed25519 key, worked out outside the crate for the tests to
 # expect.
