@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-named",
+  "description": "The known name a misspelt one most likely meant, within a budget of edits counted in characters, as the Rust crate answers it",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/named"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. named/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^"
+  }
+}

@@ -84,6 +84,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
     messageformat: 21_000,
+    // The distance of two names counted by code point and the budget it is held to; ASCII's case
+    // and half a character are `bytes`'.
+    named: 700,
     // Every grant, the answers read, PKCE, discovery and a JWK signer, which signs through
     // `crypto-rustcrypto`; the vendors' entry is apart.
     oauth: 6_600,

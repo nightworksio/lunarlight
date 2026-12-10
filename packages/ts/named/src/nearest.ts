@@ -1,0 +1,147 @@
+import { counts, lower, wellFormed } from '@nightworksio/lunarlight-bytes';
+
+/**
+ * How many edits a misspelt name may be from a known one and still be taken for it: one edit for
+ * every `lettersPerEdit` characters of the misspelt name, and never fewer than `fewest`.
+ *
+ * A short name has few letters to go wrong, so a share of its length alone would allow it none,
+ * and `fewest` lets a two-letter name still find its one-letter slip. A long name has room for
+ * more slips, and a share of its length lets it have them.
+ */
+export class Budget {
+    /**
+     * One edit, or one for every three characters of a longer name: a slip in a short name, and a
+     * few in a long one, but not a name that shares only some of its letters.
+     */
+    static readonly STANDARD: Budget = new Budget(1, 3);
+
+    readonly #fewest: number;
+    readonly #lettersPerEdit: number;
+
+    private constructor(fewest: number, lettersPerEdit: number) {
+        [this.#fewest, this.#lettersPerEdit] = counts(fewest, lettersPerEdit);
+    }
+
+    /**
+     * A budget of `fewest` edits, or one for every `lettersPerEdit` characters of the misspelt name
+     * where that is more; a `RangeError` where either is no count. A `lettersPerEdit` of 0 allows
+     * no share of the length, and `fewest` edits alone.
+     */
+    static of(fewest: number, lettersPerEdit: number): Budget {
+        return new Budget(fewest, lettersPerEdit);
+    }
+
+    /** The fewest edits it allows any name. */
+    fewest(): number {
+        return this.#fewest;
+    }
+
+    /** How many characters of a name each further edit takes, or 0 where the length allows none. */
+    lettersPerEdit(): number {
+        return this.#lettersPerEdit;
+    }
+
+    /** How many edits it allows `name`, counted from its characters, each a code point. */
+    allows(name: string): number {
+        return this.allowed(characters(name).length);
+    }
+
+    /** How many edits it allows a name of `length` characters. @internal */
+    allowed(length: number): number {
+        const share = this.#lettersPerEdit === 0 ? 0 : Math.floor(length / this.#lettersPerEdit);
+        return Math.max(this.#fewest, share);
+    }
+}
+
+/**
+ * The name of `known` that `name` most likely meant: the one fewest edits from it, within what
+ * `budget` allows `name`, or nothing where no name is that near.
+ *
+ * Every count is of characters, Unicode scalar values, as Rust counts a `char`: a string is
+ * iterated by its code points, never by its UTF-16 units, so a name of astral letters drifts no
+ * further than one of ASCII, and half a character is U+FFFD, as every implementation reads a text.
+ *
+ * Letters are compared without their case, ASCII's alone: a name typed in another case is the
+ * commonest slip there is, and Unicode's full folding differs with the version of Unicode each
+ * runtime has, and would give each another answer. Where two names are equally near, the first in
+ * `known` is the one: the caller orders `known` to say which it would rather suggest. The name is
+ * answered as `known` writes it.
+ *
+ * No name is compared further than the budget: one whose length alone differs by more is passed
+ * over uncounted, and a count stops once every way on is over it, so a long name costs no more than
+ * the known names it is near.
+ */
+export function nearest(
+    name: string,
+    known: Iterable<string>,
+    budget: Budget = Budget.STANDARD,
+): string | undefined {
+    const asked = characters(lower(name));
+    let most = budget.allowed(asked.length);
+    let found: string | undefined;
+    for (const candidate of known) {
+        const letters = characters(lower(candidate));
+        if (Math.abs(asked.length - letters.length) > most) {
+            continue;
+        }
+        const counted = within(asked, letters, most);
+        if (counted === undefined) {
+            continue;
+        }
+        found = candidate;
+        // Only a nearer name is taken after this one, so the first of equals stays; none is nearer
+        // than none at all.
+        if (counted === 0) {
+            break;
+        }
+        most = counted - 1;
+    }
+    return found;
+}
+
+/**
+ * How many characters must be inserted, removed or replaced to make `one` into `other`: their
+ * Levenshtein distance, in characters, each a code point. Case counts: `a` and `A` are one edit
+ * apart.
+ */
+export function edits(one: string, other: string): number {
+    const [left, right] = [characters(one), characters(other)];
+    return within(left, right, Math.max(left.length, right.length)) ?? Number.MAX_SAFE_INTEGER;
+}
+
+/** The characters of `text`, each a code point, half a character read as U+FFFD. */
+function characters(text: string): string[] {
+    return Array.from(wellFormed(text));
+}
+
+/** The Levenshtein distance between `one` and `other`, where it is at most `most`. */
+function within(
+    one: readonly string[],
+    other: readonly string[],
+    most: number,
+): number | undefined {
+    // One row of the table, overwritten in place: before a cell is written it holds the value above
+    // it.
+    const row = Array.from({ length: other.length + 1 }, (_, at) => at);
+    for (const [at, left] of one.entries()) {
+        let diagonal = at;
+        let before = at + 1;
+        let least = before;
+        row[0] = before;
+        for (const [column, right] of other.entries()) {
+            const above = row[column + 1] ?? 0;
+            const value = Math.min(diagonal + (left === right ? 0 : 1), before + 1, above + 1);
+            diagonal = above;
+            before = value;
+            row[column + 1] = value;
+            least = Math.min(least, value);
+        }
+        // No cell of a row is less than the least of the row before, so once every cell of one is
+        // over the bound, so is the end.
+        if (least > most) {
+            return undefined;
+        }
+    }
+    const counted = row[other.length] ?? 0;
+    return counted <= most ? counted : undefined;
+}

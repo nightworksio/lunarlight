@@ -1,0 +1,14 @@
+/**
+ * The known name a misspelt one most likely meant, within a budget of edits, as the Rust crate
+ * `lunarlight-named` answers it.
+ *
+ * A tool that refuses a name it does not know helps most by saying which known name was meant. The
+ * shared vectors of `vectors/named/` hold this package and the crate to one answer.
+ *
+ * - {@link nearest}, the known name fewest edits from a misspelt one within a {@link Budget}, each
+ *   counted in characters, ASCII's letters alone compared without their case, the first of equals
+ *   the one.
+ * - {@link edits}, the Levenshtein distance of two texts, in characters.
+ */
+
+export { Budget, edits, nearest } from './nearest.ts';
