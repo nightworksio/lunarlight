@@ -229,12 +229,6 @@ test('a long run of white space inside a value is read once', () => {
     expect(withheld(line)).toBe(line);
 });
 
-test('starts of token after token, finished or not, are read in time linear in the text', () => {
-    expect(withheld('eyJ.a.'.repeat(100_000))).toBe('[REDACTED]');
-    const unfinished = 'eyJ..a. '.repeat(100_000);
-    expect(withheld(unfinished)).toBe(unfinished);
-});
-
 test('a long word reads as a word, as a short one does, and keeps the sentence after it', () => {
     const line = `Token${'\u00e9a'.repeat(20_000)}: the request was refused by the indexer`;
     expect(withheld(line)).toBe(line);

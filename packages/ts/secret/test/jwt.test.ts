@@ -1,0 +1,74 @@
+// The withholder's JWTs are the Rust crate's rule's: the same tokens, read by the crate's own
+// pattern, in every text of the vectors of the withholder and of the redactor, which takes the rule
+// as its shape, and in every near miss of a token made of the crate's pieces.
+import { expect, test } from 'vitest';
+
+import { tables, vectorsOf } from '../../tools/files.ts';
+import { JWT } from '../src/index.ts';
+import { withoutJwts } from '../src/jwt.ts';
+
+const MARKER = '[T]';
+
+/** Every string in `value`. */
+function strings(value: unknown): string[] {
+    if (typeof value === 'string') {
+        return [value];
+    }
+    if (typeof value === 'object' && value !== null) {
+        return Object.values(value).flatMap(strings);
+    }
+    return [];
+}
+
+/** `text` with each token the crate's `rule` finds as the marker, and how many there were. */
+function marked(rule: string, text: string): [string, number] {
+    let shown = '';
+    let at = 0;
+    let tokens = 0;
+    for (const found of text.matchAll(new RegExp(rule, 'dg'))) {
+        const [start, end] = found.indices?.[1] ?? [at, at];
+        shown += text.slice(at, start) + MARKER;
+        at = end;
+        tokens++;
+    }
+    return [shown + text.slice(at), tokens];
+}
+
+/** Every text of up to four of `pieces`. */
+function nearMisses(pieces: readonly string[]): string[] {
+    const texts = [''];
+    let last = [''];
+    for (let length = 0; length < 4; length++) {
+        last = last.flatMap((text) => pieces.map((piece) => text + piece));
+        texts.push(...last);
+    }
+    return texts;
+}
+
+test('the withholder finds what the Rust crate’s pattern finds', () => {
+    const rust = tables('secret');
+    const rule = String(rust['JWT']);
+    expect(JWT).toBe(rule);
+    const corpus = ['secret', 'redact'].flatMap((component) =>
+        vectorsOf(component).flatMap((vector) => strings(vector.input)),
+    );
+    const vectors = corpus.length;
+    corpus.push(...nearMisses(rust['JWT_PIECES'] as string[]));
+    let tokens = 0;
+    for (const text of corpus) {
+        const [shown, found] = marked(rule, text);
+        expect(withoutJwts(text, MARKER), text).toBe(shown);
+        tokens += found;
+    }
+    expect(vectors).toBeGreaterThan(1_000);
+    expect(tokens).toBeGreaterThan(50);
+});
+
+test('starts of token after token, finished or not, are read in time linear in the text', () => {
+    const run = 'eyJ'.repeat(200_000);
+    expect(withoutJwts(run, MARKER)).toBe(run);
+    const unfinished = 'eyJhbGciOiIifQ..a.%0A'.repeat(50_000);
+    expect(withoutJwts(unfinished, MARKER)).toBe(unfinished);
+    const finished = 'eyJhbGciOiIifQ.eyJ.%0A'.repeat(50_000);
+    expect(withoutJwts(finished, MARKER)).toBe(`${MARKER}%0A`.repeat(50_000));
+});

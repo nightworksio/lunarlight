@@ -1,5 +1,6 @@
 import { counts, first, wellFormed } from '@nightworksio/lunarlight-bytes';
 
+import { withoutJwts } from './jwt.ts';
 import { isSecret } from './names.ts';
 import { REDACTED } from './secret.ts';
 
@@ -102,7 +103,7 @@ export class Withholder {
     withheldBy(given: string, vouchedFor: (name: string) => boolean): string {
         // A JWT is known by its shape wherever it stands, before the line is read for a name:
         // no list vouches for one.
-        const line = given.replaceAll(JWT, () => this.marker);
+        const line = withoutJwts(given, this.marker);
         const at = line.search(/[:=]/);
         if (at < 0) {
             return line;
@@ -296,24 +297,6 @@ function lines(text: string): string[] {
     const ended = all.map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
     return last === '' ? ended : [...ended, last];
 }
-
-/**
- * A JWT, withheld by its shape, where no base64url stands before it. A signed one is a header and
- * a payload in base64url, each a JSON object opening `{"`, as every JOSE library writes one, and so
- * starting `eyJ`, joined by dots to the signature after them. An encrypted one is such a header and
- * four parts after it, each after a dot: the encrypted key, which is empty where the key is agreed
- * beforehand (`dir`), the initialization vector, the ciphertext and the tag, none of which has a
- * shape of its own, so five parts are what tell it. Every base64url and dot after them is withheld
- * with them, so that nothing a token carries past them is left showing. A service that refuses a
- * bearer token says so with the token in its sentence, with no name in front of it.
- *
- * A header or payload whose JSON opens with white space, as `{ "` does, which encodes as `eyAi`, is
- * not matched: no JOSE library writes one, and a start widened to every encoding of `{` would take
- * in words of prose. Each start is read for at most five parts, so the time stays linear in the
- * text.
- */
-const JWT =
-    /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]*\.(?:eyJ[A-Za-z0-9_-]*\.|[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-])[A-Za-z0-9_.-]*/g;
 
 const standard = Withholder.of();
 
