@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Yaml;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 
 /**
  * The most a reader takes on: how many bytes, and how deep; the Rust crate's and the TypeScript
@@ -32,9 +33,7 @@ final readonly class Limits
     /** @throws InvalidArgumentException where either is negative */
     public function __construct(private int $bytes = self::BYTES, private int $depth = self::DEPTH)
     {
-        if ($bytes < 0 || $depth < 0) {
-            throw new InvalidArgumentException("limits are not negative: {$bytes} bytes, {$depth} deep");
-        }
+        Bounds::counts($bytes, $depth);
     }
 
     /**

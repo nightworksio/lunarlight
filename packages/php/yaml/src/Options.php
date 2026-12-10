@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Yaml;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 
 /**
  * What a text is read within: its {@see Limits}, how many values, and whether a tagged scalar is
@@ -38,9 +39,7 @@ final readonly class Options
          */
         public bool $tags = false,
     ) {
-        if ($values < 0) {
-            throw new InvalidArgumentException("limits are not negative: {$values} values");
-        }
+        Bounds::counts($values);
     }
 
     /** The same options, with `limits` in place of these. */

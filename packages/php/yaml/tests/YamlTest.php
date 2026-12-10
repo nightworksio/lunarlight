@@ -379,9 +379,9 @@ final class YamlTest extends TestCase
     /** @return iterable<string, array{callable(): mixed, string}> */
     public static function negative(): iterable
     {
-        yield 'bytes' => [static fn(): Limits => new Limits()->bytes(-1), '-1 bytes, 64 deep'];
-        yield 'depth' => [static fn(): Limits => new Limits()->depth(-1), '1048576 bytes, -1 deep'];
-        yield 'values' => [static fn(): Options => new Options()->values(-1), '-1 values'];
+        yield 'bytes' => [static fn(): Limits => new Limits()->bytes(-1), '-1'];
+        yield 'depth' => [static fn(): Limits => new Limits()->depth(-2), '-2'];
+        yield 'values' => [static fn(): Options => new Options()->values(-3), '-3'];
     }
 
     /** @param callable(): mixed $bounds */
@@ -389,7 +389,7 @@ final class YamlTest extends TestCase
     public function testANegativeLimitIsRefused(callable $bounds, string $said): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("limits are not negative: {$said}");
+        $this->expectExceptionMessage("a limit is a count, not {$said}");
         $bounds();
     }
 
