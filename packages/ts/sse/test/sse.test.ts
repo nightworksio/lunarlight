@@ -76,7 +76,7 @@ test('a wait or a limit that is no number of its kind is a range error', () => {
         expect(() => new Frame().retry(wait)).toThrow(RangeError);
         expect(() => new Reconnect().withRetry(wait)).toThrow(RangeError);
     }
-    expect(() => new Limits().line(-1)).toThrow(RangeError);
+    expect(() => new Limits().line(-1)).toThrow(new RangeError('a limit is a count, not -1'));
     expect(() => new Limits().event(0.5)).toThrow(RangeError);
     expect(() => new Limits().held(-1)).toThrow(RangeError);
     expect(SIXTEEN_MIB).toBe(16_777_216);

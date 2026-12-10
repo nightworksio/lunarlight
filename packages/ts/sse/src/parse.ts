@@ -1,6 +1,6 @@
 // An event stream read a chunk at a time.
 
-import { joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { SseError } from './error.ts';
 import { MOST_RETRY, Reconnect } from './reconnect.ts';
@@ -33,9 +33,10 @@ export class Limits {
         event: number = SIXTEEN_MIB,
         held: number = 2 * SIXTEEN_MIB,
     ) {
-        this.#line = bound(line);
-        this.#event = bound(event);
-        this.#held = bound(held);
+        counts(line, event, held);
+        this.#line = line;
+        this.#event = event;
+        this.#held = held;
     }
 
     /**
@@ -328,14 +329,6 @@ export class Parser {
             ),
         );
     }
-}
-
-/** `limit` where it is a limit: whole, and not negative. */
-function bound(limit: number): number {
-    if (!Number.isInteger(limit) || limit < 0) {
-        throw new RangeError('a limit is a whole number of bytes, and not negative');
-    }
-    return limit;
 }
 
 /** Where the first `\r` or `\n` of `bytes` is, or its length where it has none. */
