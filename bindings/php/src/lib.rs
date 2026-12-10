@@ -4,7 +4,8 @@
 //! are under `Lunarlight\Native\<Component>\`:
 //!
 //! - `redact`: keys, shapes, a redactor, its stream and its report;
-//! - `webhook`: verifying a delivery or a pushed token, and accepting it once;
+//! - `webhook`: verifying a delivery or a pushed token, checking an ID token
+//!   against the rules a caller states, and accepting either once;
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would;
 //! - `statement`: detecting and reading a bank's export, and its self-check;
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;

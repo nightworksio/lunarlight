@@ -80,6 +80,10 @@ webhook = [
   # A date of PHP's, read as an instant the bridge reads.
   "dep:jiff",
   "lunarlight-bridge/webhook",
+  # The check of an ID token, which the package hands over wherever the
+  # extension carries webhook: an extension is installed once, and its size
+  # costs no request.
+  "lunarlight-bridge/webhook-id-token",
   # What holds a key, a URL and an email address, which nothing shows.
   "dep:lunarlight-secret",
   "dep:serde_json",
