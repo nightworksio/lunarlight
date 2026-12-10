@@ -265,7 +265,16 @@ the architecture table lands with the crate.
       its PHP side comes through the extension (P4.0), with no pure-PHP
       package. The hard part: the vendors change their limits, a limit
       counts characters or UTF-16 units, and an incoming-webhook URL is a
-      credential.
+      credential. Confirmed (2026-12-10), on the built crate: a post
+      mentions users and roles now, written per vendor (Slack, Discord's
+      users and roles, Matrix pills, Teams entities), and nobody unless it
+      names them; a one-message mode cuts a post to one message ending in
+      "…", beside the default that continues it in later messages; a post
+      becomes at most 10 messages unless the caller sets another bound;
+      Slack text keeps its `@` and `#` broken, so text from outside pings
+      nobody; Slack is counted in code points until Slack refuses one;
+      link buttons wait until someone asks; Teams through the Bot
+      Framework and Discord forums stay out, as `chat` is payloads.
 - [ ] **P9.17 `lines`: text from bytes.** (agent: `lunarlight-extractor`,
       S) Rust only: bytes read as text with a byte order mark, as UTF-16
       in either byte order, or as Windows-1252 for old exports, which
