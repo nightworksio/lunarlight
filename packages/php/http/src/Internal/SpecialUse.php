@@ -36,6 +36,9 @@ final class SpecialUse
         $found = null;
         foreach ($sets as $set) {
             foreach (self::sets()[$set] ?? [] as $listed) {
+                // The longest is asked for, as the crate asks, though no name of the data is under
+                // another, so a name is under one of them at most.
+                // @infection-ignore-all equivalent: no name of the data is under another
                 if (self::under($name, $listed) && \strlen($listed) > \strlen($found ?? '')) {
                     $found = $listed;
                 }
@@ -77,7 +80,8 @@ final class SpecialUse
             }
             $sets = [];
             foreach (explode("\n", rtrim($text, "\n")) as $line) {
-                [$set, $names] = explode(' ', $line, 2) + [1 => ''];
+                // Each line is a set's name, a space and its names: the head's too.
+                [$set, $names] = explode(' ', $line, 2);
                 $sets[$set] = explode(' ', $names);
             }
             self::$sets[$file] = $sets;

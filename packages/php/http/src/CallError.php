@@ -50,6 +50,9 @@ final class CallError extends RuntimeException
     /** At most {@see CallError::MOST_SAID} characters of `body`, withheld before it is cut. */
     private static function excerpt(#[SensitiveParameter] string $body): string
     {
+        // The cut spares reading the rest of a long body: the excerpt reads no further than its
+        // first characters in any case.
+        // @infection-ignore-all equivalent: the excerpt reads no further than its start
         return Withholder::standard()->excerpt(substr($body, 0, self::MOST_READ), self::MOST_SAID);
     }
 }
