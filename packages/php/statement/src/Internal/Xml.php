@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Internal;
 
+use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
 
 /**
@@ -318,7 +319,7 @@ final class Xml
             $name = $end === false ? '' : substr($raw, $place + 1, $end - $place - 1);
             if (preg_match('/^#(?:[0-9]+|x[0-9A-Fa-f]+)$/D', $name) === 1) {
                 $point = str_starts_with($name, '#x') ? hexdec(substr($name, 2)) : (float) substr($name, 1);
-                $character = $point <= 0x10FFFF ? Text::chr((int) $point) : "\0";
+                $character = $point <= 0x10FFFF ? Utf8::chr((int) $point) : "\0";
                 if (($point >= 0xD800 && $point < 0xE000) || preg_match(self::UNALLOWED, $character) === 1) {
                     throw new XmlRefusal('malformed', $at + $place);
                 }

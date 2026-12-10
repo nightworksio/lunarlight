@@ -87,4 +87,21 @@ final class Utf8
 
         return $point;
     }
+
+    /**
+     * The character of code point `point`, in UTF-8: one byte below 0x80, two below 0x800, three
+     * below 0x10000 and four above. A surrogate, which is no character, is written as its three
+     * bytes, which no text of UTF-8 holds.
+     */
+    public static function chr(int $point): string
+    {
+        return match (true) {
+            $point < 0x80 => \chr($point),
+            $point < 0x800 => \chr(0xC0 | $point >> 6) . \chr(0x80 | $point & 0x3F),
+            $point < 0x10000 => \chr(0xE0 | $point >> 12) . \chr(0x80 | $point >> 6 & 0x3F)
+                . \chr(0x80 | $point & 0x3F),
+            default => \chr(0xF0 | $point >> 18) . \chr(0x80 | $point >> 12 & 0x3F)
+                . \chr(0x80 | $point >> 6 & 0x3F) . \chr(0x80 | $point & 0x3F),
+        };
+    }
 }

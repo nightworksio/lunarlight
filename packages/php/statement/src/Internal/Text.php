@@ -159,19 +159,6 @@ final class Text
         return $characters === false ? [] : $characters;
     }
 
-    /** The character of code point `point`, in UTF-8; a surrogate, which none is, as its three bytes. */
-    public static function chr(int $point): string
-    {
-        return match (true) {
-            $point < 0x80 => \chr($point),
-            $point < 0x800 => \chr(0xC0 | $point >> 6) . \chr(0x80 | $point & 0x3F),
-            $point < 0x10000 => \chr(0xE0 | $point >> 12) . \chr(0x80 | $point >> 6 & 0x3F)
-                . \chr(0x80 | $point & 0x3F),
-            default => \chr(0xF0 | $point >> 18) . \chr(0x80 | $point >> 12 & 0x3F) . \chr(0x80 | $point >> 6 & 0x3F)
-                . \chr(0x80 | $point & 0x3F),
-        };
-    }
-
     /** How many bytes the character of UTF-8 that starts with `lead` is. */
     public static function width(#[SensitiveParameter] string $lead): int
     {
@@ -246,16 +233,16 @@ final class Text
         foreach (explode("\n", rtrim($text, "\n")) as $line) {
             $fields = explode(';', $line);
             if ($fields[0] === 'm') {
-                $small[self::chr($point($fields[1]))] = implode(
+                $small[Utf8::chr($point($fields[1]))] = implode(
                     '',
                     Lists::map(static fn(
                         #[SensitiveParameter]
                         string $one,
-                    ): string => self::chr($point($one)), explode(' ', $fields[2])),
+                    ): string => Utf8::chr($point($one)), explode(' ', $fields[2])),
                 );
             } elseif ($fields[0] === 'r') {
                 for ($at = $point($fields[1]); $at <= $point($fields[2]); $at += (int) $fields[3]) {
-                    $small[self::chr($at)] = self::chr($at + (int) $fields[4]);
+                    $small[Utf8::chr($at)] = Utf8::chr($at + (int) $fields[4]);
                 }
             }
         }

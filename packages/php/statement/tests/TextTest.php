@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement\Tests;
 
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Statement\Internal\Text;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -83,7 +84,7 @@ final class TextTest extends TestCase
         }
         $differ = [];
         for ($point = 0x80; $point <= 0x10FFFF; ++$point) {
-            $character = Text::chr($point);
+            $character = Utf8::chr($point);
             if (
                 ($point < 0xD800 || $point >= 0xE000)
                 && $point !== 0x3A3

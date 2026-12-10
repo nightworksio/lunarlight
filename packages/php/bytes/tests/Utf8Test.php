@@ -87,6 +87,25 @@ final class Utf8Test extends TestCase
         }
     }
 
+    public function testACodePointIsWrittenAsItsCharacter(): void
+    {
+        foreach ([
+            0 => "\0",
+            0x7F => "\x7F",
+            0x80 => "\u{80}",
+            0x7FF => "\u{7FF}",
+            0x800 => "\u{800}",
+            0xFFFF => "\u{FFFF}",
+            0x10000 => "\u{10000}",
+            0x1F469 => "\u{1F469}",
+            0x10FFFF => "\u{10FFFF}",
+        ] as $point => $character) {
+            self::assertSame($character, Utf8::chr($point), dechex($point));
+            self::assertSame($point, Utf8::ord($character));
+        }
+        self::assertSame("\xED\xA0\x80", Utf8::chr(0xD800));
+    }
+
     public function testTheBytesThatAreUtf8AreCountedToTheFirstPieceThatIsNone(): void
     {
         foreach ([

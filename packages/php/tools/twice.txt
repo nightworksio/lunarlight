@@ -69,11 +69,6 @@ packages/php/statement/src/Internal/Text.php:Text::characters
 packages/php/messageformat/src/Internal/FormsMistake.php:FormsMistake::__construct
 packages/php/messageformat/src/Internal/Mistake.php:Mistake::__construct
 
-# Not in Q13 (with Q13.5): a code point is written as UTF-8 the same way;
-# bytes holds it.
-packages/php/messageformat/src/Internal/Chars.php:Chars::chr
-packages/php/statement/src/Internal/Text.php:Text::chr
-
 # Not in Q13: oauth catches a failure the same way in three classes and two
 # tests.
 packages/php/oauth/src/Authorization.php:Authorization::tried

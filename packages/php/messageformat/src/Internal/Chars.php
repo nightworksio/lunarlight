@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\MessageFormat\Internal;
 
 use Lunarlight\Bytes\Lists;
+use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
 
 /**
@@ -33,7 +34,7 @@ final class Chars
     /** @param list<int> $points */
     public static function text(#[SensitiveParameter] array $points): string
     {
-        return implode('', Lists::map(self::chr(...), $points));
+        return implode('', Lists::map(Utf8::chr(...), $points));
     }
 
     /** How many bytes the character that starts with `lead` has. */
@@ -67,19 +68,6 @@ final class Chars
         }
 
         return $point;
-    }
-
-    /** The UTF-8 bytes of the code point `point`. */
-    private static function chr(int $point): string
-    {
-        return match (true) {
-            $point < 0x80 => \chr($point),
-            $point < 0x800 => \chr(0xC0 | $point >> 6) . \chr(0x80 | $point & 0x3F),
-            $point < 0x10000 => \chr(0xE0 | $point >> 12) . \chr(0x80 | $point >> 6 & 0x3F)
-                . \chr(0x80 | $point & 0x3F),
-            default => \chr(0xF0 | $point >> 18) . \chr(0x80 | $point >> 12 & 0x3F)
-                . \chr(0x80 | $point >> 6 & 0x3F) . \chr(0x80 | $point & 0x3F),
-        };
     }
 
     /** Marks that only say in which direction to read. */
