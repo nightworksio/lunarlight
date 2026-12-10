@@ -32,6 +32,9 @@ final class Parser
         string $text,
     ): ?string {
         $parser = new self($text);
+        // Which is asked first makes no difference: no text reads as both, since one that begins
+        // with a dotted address is no IPv6 address.
+        // @infection-ignore-all equivalent: no text reads as both
         $read = $parser->ipv4() ?? $parser->ipv6();
 
         return $parser->at === \strlen($text) ? $read : null;
@@ -68,14 +71,13 @@ final class Parser
         return $read;
     }
 
-    /** The next character, read, or null at the end. */
-    private function char(): ?string
+    /**
+     * The next character, read, or nothing at the end, which no step reads: each that reads past
+     * the end leaves the place where it was.
+     */
+    private function char(): string
     {
-        if ($this->at >= \strlen($this->text)) {
-            return null;
-        }
-
-        return $this->text[$this->at++];
+        return $this->text[$this->at++] ?? '';
     }
 
     /**
@@ -103,6 +105,9 @@ final class Parser
     {
         return $this->atomically(function () use ($separator, $index, $inner): mixed {
             if ($index > 0 && !$this->given($separator)) {
+                // Were `inner` asked here, it would read nothing: what follows a number that was
+                // read is no digit, or the number would have taken it.
+                // @infection-ignore-all equivalent: what follows a number is no digit
                 return null;
             }
 
@@ -110,23 +115,18 @@ final class Parser
         });
     }
 
-    /** The value of a digit of `radix`, or null. */
+    /** The value of a digit of `radix`, 10 or 16, or null. */
     private static function digit(
         #[SensitiveParameter]
-        ?string $char,
+        string $char,
         int $radix,
     ): ?int {
-        if ($char === null) {
-            return null;
-        }
-        $value = match (true) {
+        return match (true) {
             $char >= '0' && $char <= '9' => \ord($char) - 0x30,
             $radix === 16 && $char >= 'a' && $char <= 'f' => \ord($char) - 0x57,
             $radix === 16 && $char >= 'A' && $char <= 'F' => \ord($char) - 0x37,
             default => null,
         };
-
-        return $value !== null && $value < $radix ? $value : null;
     }
 
     /**
@@ -160,7 +160,14 @@ final class Parser
         return $this->atomically(function (): ?string {
             $bytes = '';
             for ($index = 0; $index < 4; $index++) {
-                $part = $this->separated('.', $index, fn(): ?int => $this->number(10, 3, 0xFF, false));
+                $part = $this->separated('.', $index, fn(): ?int => $this->number(
+                    10,
+                    // Four digits with no zero before them are more than 255 in any case.
+                    /* @infection-ignore-all equivalent: four digits are above 255 */
+                    3,
+                    0xFF,
+                    false,
+                ));
                 if ($part === null) {
                     return null;
                 }
@@ -190,9 +197,16 @@ final class Parser
                     return [$groups, true];
                 }
             }
-            $group = $this->separated(':', $index, fn(): ?int => $this->number(16, 4, 0xFFFF, true));
+            $group = $this->separated(':', $index, fn(): ?int => $this->number(
+                16,
+                4,
+                // Four hexadecimal digits are never more than 0xFFFF in any case.
+                /* @infection-ignore-all equivalent: four digits are at most 0xFFFF */
+                0xFFFF,
+                true,
+            ));
             if ($group === null) {
-                return [$groups, false];
+                break;
             }
             $groups[] = $group;
         }
@@ -213,9 +227,9 @@ final class Parser
             }
             // The `::` stands for at least one group of zeros.
             [$tail] = $this->groups(8 - (\count($head) + 1));
-            $zeros = array_fill(0, 8 - \count($head) - \count($tail), 0);
+            $zeros = str_repeat("\0\0", 8 - \count($head) - \count($tail));
 
-            return pack('n8', ...$head, ...$zeros, ...$tail);
+            return pack('n*', ...$head) . $zeros . pack('n*', ...$tail);
         });
     }
 }

@@ -66,7 +66,9 @@ final readonly class Special
                 throw new RuntimeException("data/{$file} cannot be read");
             }
             $blocks = [];
-            foreach (explode("\n", rtrim($text, "\n")) as $line) {
+            // The lines that name the registries, and the empty one after the last break, are
+            // not of three parts.
+            foreach (explode("\n", $text) as $line) {
                 $parts = explode(' ', $line, 3);
                 if (\count($parts) !== 3) {
                     continue;

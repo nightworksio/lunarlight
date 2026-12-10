@@ -46,9 +46,7 @@ final readonly class Range implements Stringable
         #[SensitiveParameter]
         string $text,
     ): self {
-        if ($text === '') {
-            throw new IpError(Reason::Empty);
-        }
+        // Address::read refuses an empty text, as empty.
         if (\strlen($text) > self::MOST_BYTES) {
             throw new IpError(Reason::TooLong);
         }
@@ -166,7 +164,9 @@ final readonly class Range implements Stringable
     {
         $mask = '';
         for ($byte = 0; $byte < $length; $byte++) {
-            $left = max(0, min(8, $prefix - $byte * 8));
+            // A byte wholly past the prefix has a negative count of bits, and a shift of more
+            // than 8 leaves none of them set either.
+            $left = min(8, $prefix - $byte * 8);
             $mask .= \chr((0xFF << (8 - $left)) & 0xFF);
         }
 
@@ -180,7 +180,8 @@ final readonly class Range implements Stringable
         int $most,
     ): ?int {
         $digits = preg_match('/\A(?:0|[1-9][0-9]{0,2})\z/', $written) === 1;
+        $prefix = (int) $written;
 
-        return $digits && (int) $written <= $most ? (int) $written : null;
+        return $digits && $prefix <= $most ? $prefix : null;
     }
 }

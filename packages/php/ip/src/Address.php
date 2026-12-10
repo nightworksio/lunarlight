@@ -125,7 +125,7 @@ final readonly class Address implements Stringable
         if ($this->mapped()) {
             return '::ffff:' . $this->unmapped();
         }
-        /** @var list<int> $groups */
+        /** @var non-empty-list<int> $groups */
         $groups = array_values((array) unpack('n8', $this->bytes));
         $hex = [];
         foreach ($groups as $group) {
@@ -146,9 +146,10 @@ final readonly class Address implements Stringable
     }
 
     /**
-     * Where the longest run of zero groups starts and how long it is, the first of equals.
+     * Where the longest run of zero groups starts and how long it is, the first of equals: a group
+     * that is not zero is a run of none.
      *
-     * @param list<int> $groups
+     * @param non-empty-list<int> $groups
      *
      * @return array{int, int}
      */
@@ -156,14 +157,15 @@ final readonly class Address implements Stringable
         #[SensitiveParameter]
         array $groups,
     ): array {
-        [$start, $length, $current] = [0, 0, 0];
+        // Where the first run of each length that is seen starts.
+        $starts = [];
+        $current = 0;
         foreach ($groups as $at => $group) {
             $current = $group === 0 ? $current + 1 : 0;
-            if ($current > $length) {
-                [$start, $length] = [$at - $current + 1, $current];
-            }
+            $starts[$current] ??= $at - $current + 1;
         }
+        $length = max(array_keys($starts));
 
-        return [$start, $length];
+        return [$starts[$length], $length];
     }
 }

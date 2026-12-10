@@ -59,6 +59,18 @@ final class AddressTest extends TestCase
         self::assertSame(Form::Teredo, $carried?->form);
         self::assertSame('192.0.2.45', (string) $carried->ipv4);
         self::assertSame('65.54.227.120', (string) $carried->server);
+        // The registry is read once, by the first test that asks it, so this one reads each flag.
+        $flags = static fn(string $address): array => array_map(static fn(Special $block): array => [
+            $block->source,
+            $block->destination,
+            $block->forwardable,
+            $block->globallyReachable,
+            $block->reservedByProtocol,
+        ], Address::read($address)->special());
+        self::assertSame([[true, false, false, false, true]], $flags('0.0.0.1'));
+        self::assertSame([[true, true, false, false, true]], $flags('169.254.0.1'));
+        self::assertSame([[true, true, true, false, false]], $flags('10.0.0.1'));
+        self::assertSame([[true, true, true, null, false]], $flags('2002::1'));
         $blocks = Address::read('192.0.0.9')->special();
         self::assertSame(['192.0.0.0/24', '192.0.0.9/32'], array_map(
             static fn(Special $block): string => (string) $block->range,
