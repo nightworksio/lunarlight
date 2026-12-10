@@ -8,6 +8,7 @@
 
 export { base64, fromBase64, fromLenientBase64 } from './base64.ts';
 export { counts } from './bounds.ts';
+export { JSON_DEPTH, jsonObject, jsonTree } from './json.ts';
 export { RefusedAt } from './refused.ts';
 export { hex, Sha256, sha256 } from './sha256.ts';
 export {

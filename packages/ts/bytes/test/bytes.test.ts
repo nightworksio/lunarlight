@@ -9,6 +9,9 @@ import {
     fromLenientBase64,
     hex,
     joined,
+    JSON_DEPTH,
+    jsonObject,
+    jsonTree,
     longerThan,
     lossy,
     lower,
@@ -200,6 +203,43 @@ test('the digest is SHA-256 across the edges of a block', () => {
         'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0',
     );
     expect(sha256(utf8('abc'))).toHaveLength(32);
+});
+
+test('JSON is read as serde_json reads it', () => {
+    expect(jsonTree('{"a":[1,{}],"a":"b","__proto__":null}')).toEqual([
+        { a: 'b', ['__proto__']: null },
+    ]);
+    expect(jsonTree(' null ')).toEqual([null]);
+    expect(jsonTree(utf8('"\\ud83d\\ude00"'))).toEqual([at(0x1f600)]);
+    // Half a character escaped, in a string or a name, and a number past the largest, are refused.
+    for (const refused of [
+        '"\\ud800"',
+        '{"\\udc00":1}',
+        '"\\ude00\\ud83d"',
+        '1e400',
+        '[-1e309]',
+        `1${'0'.repeat(400)}`,
+    ]) {
+        expect(jsonTree(refused), refused).toBeUndefined();
+    }
+    // Half a character the text holds as itself is read as its UTF-8 reads it, as U+FFFD.
+    expect(jsonTree('"\ud800a"')).toEqual(['\ufffda']);
+    expect(jsonTree(Uint8Array.of(0x22, 0xff, 0x22))).toBeUndefined();
+    expect([jsonTree(''), jsonTree('{'), jsonTree('\ufeff1')]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+    ]);
+    // As deep as is read, and a level deeper; a bracket in a string is no level.
+    const nested = (depth: number) => `${'['.repeat(depth)}"[{\\"\\\\"${']'.repeat(depth)}`;
+    expect(JSON_DEPTH).toBe(127);
+    expect(jsonTree(nested(127))).toBeDefined();
+    expect(jsonTree(nested(128))).toBeUndefined();
+    expect(jsonTree(`{"a":${'{"a":'.repeat(126)}1${'}'.repeat(126)}}`)).toBeDefined();
+    expect(jsonTree(`{"a":${'{"a":'.repeat(127)}1${'}'.repeat(127)}}`)).toBeUndefined();
+    expect([jsonObject('{"a":1}'), jsonObject('[]'), jsonObject('null'), jsonObject('1x')]).toEqual(
+        [{ a: 1 }, undefined, undefined, undefined],
+    );
 });
 
 test('a digest taken as its bytes come is that of them all, and may be asked for at any point', () => {

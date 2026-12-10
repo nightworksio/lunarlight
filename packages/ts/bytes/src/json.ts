@@ -1,0 +1,94 @@
+// JSON that somebody else wrote, an issuer, a token's sender or a vendor, read as the Rust crates
+// read it with serde_json, so that a key set, a header, a token's claims and a subscription get the
+// same answer in every language.
+
+import { textOf } from './text.ts';
+
+/** The most lists and objects one value may be nested in, as serde_json reads JSON. */
+export const JSON_DEPTH = 127;
+
+/** Half of a character, which the other half does not follow or precede. */
+const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+
+/** Every half of a character a text holds as itself. */
+const HALVES = /[\uD800-\uDFFF]/gu;
+
+/** Thrown by the reviver at what serde_json refuses, and caught before it leaves. */
+class Refused extends Error {}
+
+/**
+ * The value `json` holds, in a list of one, or nothing where it is no JSON as serde_json reads it.
+ *
+ * `JSON.parse` takes half a character escaped in a string or a name, a number past the largest
+ * there is as infinite, and lists and objects nested to any depth, where serde_json refuses each;
+ * so each is refused here too, and so is a value nested in more than {@link JSON_DEPTH} lists and
+ * objects. Of a name written twice in an object, the last value is kept, as both keep it.
+ *
+ * The text is read as its UTF-8, as every implementation reads one: bytes that are no UTF-8 are
+ * refused, as serde_json refuses them, and half a character a string holds as itself, which no
+ * UTF-8 can, is read as U+FFFD.
+ */
+export function jsonTree(json: string | Uint8Array): [unknown] | undefined {
+    const text = typeof json === 'string' ? json.replace(HALVES, '\uFFFD') : textOf(json);
+    if (text === undefined || tooDeep(text)) {
+        return undefined;
+    }
+    try {
+        return [
+            JSON.parse(text, (name, value: unknown) => {
+                if (
+                    HALF.test(name) ||
+                    (typeof value === 'string' && HALF.test(value)) ||
+                    value === Infinity ||
+                    value === -Infinity
+                ) {
+                    throw new Refused();
+                }
+                return value;
+            }),
+        ];
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * The object `json` holds, read as {@link jsonTree} reads it, or nothing where it holds another
+ * value or none.
+ */
+export function jsonObject(
+    json: string | Uint8Array,
+): Readonly<Record<string, unknown>> | undefined {
+    const [value] = jsonTree(json) ?? [];
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined;
+}
+
+/**
+ * Whether `text` nests more than {@link JSON_DEPTH} lists and objects, outside of its strings. It
+ * is walked a code unit at a time: no character that matters is past ASCII.
+ */
+function tooDeep(text: string): boolean {
+    let depth = 0;
+    let within = false;
+    let escaped = false;
+    for (let at = 0; at < text.length; at++) {
+        const unit = text.charCodeAt(at);
+        if (within) {
+            // An escaped character is passed over, so an escaped quote ends nothing.
+            within = escaped || unit !== 0x22;
+            escaped = !escaped && unit === 0x5c;
+        } else if (unit === 0x22) {
+            within = true;
+        } else if (unit === 0x5b || unit === 0x7b) {
+            depth++;
+            if (depth > JSON_DEPTH) {
+                return true;
+            }
+        } else if (unit === 0x5d || unit === 0x7d) {
+            depth--;
+        }
+    }
+    return false;
+}
