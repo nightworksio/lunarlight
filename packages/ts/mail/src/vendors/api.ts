@@ -75,13 +75,15 @@ export const MOST_SES_BYTES = 30_000_000;
 export const MOST_SES_RECIPIENTS = 50;
 
 /**
- * The delimiter of the form a message is sent to Mailgun in. It holds `=_`, which no
- * quoted-printable body and no base64 holds, and no line of a message starts with `--` but a
- * boundary of its own, none of which starts with this one. Each tag and each metadata value is
- * written at the start of a line of the form, so one that starts with `--` or holds this is
- * refused, and no line of either is read as it either.
+ * The delimiter of the form a message is sent to Mailgun in. Every field of the form starts a
+ * line, and no line may be read as the delimiter. It holds `=_`, which no quoted-printable body
+ * and no base64 holds, and no line of a message starts with `--` but a boundary of its own, none
+ * of which starts with this one. It holds `:`, which no address holds: a local part is a dot-atom
+ * of RFC 5322's `atext`, never the quoted form, so no recipient's line starts with `--` and this
+ * either. A tag or a metadata value may hold anything printable, so one that starts with `--` or
+ * holds this is refused.
  */
-export const FORM_BOUNDARY = '=_form';
+export const FORM_BOUNDARY = '=_form:';
 
 /**
  * Whether `value`, written at the start of a line of the form, could be read as the form's
