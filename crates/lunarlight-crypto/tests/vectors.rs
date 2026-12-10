@@ -441,15 +441,12 @@ mod runner {
     fn verify(input: &Value) -> Result<Value, &'static str> {
         let algorithm = algorithm(&input["algorithm"]);
         let (message, signature) = (message(input), bytes(&input["signature"]));
-        let verified = match input.get("spki") {
-            Some(written) => {
-                let key = PublicKey::from_spki(&bytes(written)).map_err(|error| error.kind())?;
-                RustCrypto::verifying().verified(algorithm, (&key).into(), &message, &signature)
-            }
-            None => {
-                let key = jwk(&input["key"])?;
-                RustCrypto::verifying().verified(algorithm, key.verifying(), &message, &signature)
-            }
+        let verified = if let Some(written) = input.get("spki") {
+            let key = PublicKey::from_spki(&bytes(written)).map_err(|error| error.kind())?;
+            RustCrypto::verifying().verified(algorithm, (&key).into(), &message, &signature)
+        } else {
+            let key = jwk(&input["key"])?;
+            RustCrypto::verifying().verified(algorithm, key.verifying(), &message, &signature)
         };
         verified.map(Value::Bool).map_err(|error| error.kind())
     }
