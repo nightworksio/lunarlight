@@ -23,7 +23,7 @@ final class VectorsTest extends VectorsTestCase
             'setting' => ['ok' => ['secret' => Withholder::isSecret($input->text('name'))]],
             'withheld' => ['ok' => array_map(self::withheld(...), $input->texts('lines'))],
             'excerpt' => [
-                'ok' => Withholder::standard()->excerpt($input->text('said'), max($input->number('most'), 0)),
+                'ok' => Withholder::standard()->excerpt($input->text('said'), $input->number('most')),
             ],
             default => throw new RuntimeException("no kind of case {$this->kind()}"),
         };

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Secret;
 
 use Closure;
+use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
@@ -164,10 +166,11 @@ final readonly class Withholder
      * withheld again: what reads as a sentence whole, such as `token: a b`, can read as a
      * credential cut short, and is withheld as one, which may make the excerpt longer.
      *
-     * @param int<0, max> $most
+     * @throws InvalidArgumentException where `most` is negative, which no count is
      */
     public function excerpt(#[SensitiveParameter] string $said, int $most): string
     {
+        $most = Bounds::count($most);
         $said = Utf8::lossy($said);
         // No text has more characters than bytes, so a larger `most` keeps no more of it.
         $read = Utf8::first($said, max(4 * min($most, \strlen($said)), 1024));

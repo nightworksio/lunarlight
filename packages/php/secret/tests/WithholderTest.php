@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Secret\Tests;
 
+use InvalidArgumentException;
 use Lunarlight\Secret\Internal\Names;
 use Lunarlight\Secret\Withholder;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -220,6 +221,12 @@ final class WithholderTest extends TestCase
         self::assertSame('abc', $standard->excerpt('abc', PHP_INT_MAX));
         self::assertSame('token: [REDACTED]', $standard->excerpt('token: a b', 8), 'the cut is withheld again');
         self::assertSame("a\u{FFFD}", $standard->excerpt("a\xFFb", 2), 'what is no UTF-8 is a replacement character');
+        try {
+            $standard->excerpt('abc', -1);
+            self::fail('a negative count');
+        } catch (InvalidArgumentException $error) {
+            self::assertSame('a limit is a count, not -1', $error->getMessage());
+        }
         self::assertSame(
             'refused https://(set, not shown)@host.example',
             Withholder::marking('(set, not shown)')?->excerpt($said, 100),
