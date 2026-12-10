@@ -1,6 +1,6 @@
 // A subscription's URL, read as a URL from a stranger that is posted to.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan } from '@nightworksio/lunarlight-bytes';
 import { Base, BaseError } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -31,7 +31,7 @@ export class Endpoint {
      * fragment.
      */
     static of(text: string): Endpoint {
-        if (utf8(text).length > MOST_ENDPOINT_BYTES) {
+        if (longerThan(text, MOST_ENDPOINT_BYTES)) {
             throw new WebPushError('endpoint');
         }
         try {
