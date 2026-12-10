@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/not-minimal/map-count",
+  "input": {
+    "hex": "b8010102"
+  },
+  "expect": {
+    "error": "not_minimal",
+    "at": 0
+  }
+}

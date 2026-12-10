@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/indefinite-long-array",
+  "input": {
+    "hex": "9f0102030405060708090a0b0c0d0e0f101112131415161718181819ff"
+  },
+  "expect": {
+    "error": "indefinite",
+    "at": 0
+  }
+}

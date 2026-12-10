@@ -1,0 +1,48 @@
+{
+  "component": "cbor",
+  "case": "read/keys/integers-then-negative-then-text",
+  "input": {
+    "hex": "a40100200061610062616100"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "integer": "1"
+            },
+            {
+              "integer": "0"
+            }
+          ],
+          [
+            {
+              "integer": "-1"
+            },
+            {
+              "integer": "0"
+            }
+          ],
+          [
+            {
+              "text": "a"
+            },
+            {
+              "integer": "0"
+            }
+          ],
+          [
+            {
+              "text": "aa"
+            },
+            {
+              "integer": "0"
+            }
+          ]
+        ]
+      },
+      "length": 12
+    }
+  }
+}

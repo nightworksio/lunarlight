@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/integer/cose-rs1",
+  "input": {
+    "hex": "39fffe"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "-65535"
+      },
+      "length": 3
+    }
+  }
+}

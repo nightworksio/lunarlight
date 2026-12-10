@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/reserved/29-array",
+  "input": {
+    "hex": "9d"
+  },
+  "expect": {
+    "error": "reserved",
+    "at": 0
+  }
+}

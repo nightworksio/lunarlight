@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/array-item-missing",
+  "input": {
+    "hex": "828101"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 3
+  }
+}

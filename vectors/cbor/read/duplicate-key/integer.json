@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/duplicate-key/integer",
+  "input": {
+    "hex": "a201000100"
+  },
+  "expect": {
+    "error": "duplicate_key",
+    "at": 3
+  }
+}

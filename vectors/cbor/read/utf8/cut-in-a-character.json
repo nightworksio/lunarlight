@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/utf8/cut-in-a-character",
+  "input": {
+    "hex": "62f090"
+  },
+  "expect": {
+    "error": "utf8",
+    "at": 0
+  }
+}

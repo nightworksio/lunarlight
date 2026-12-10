@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/indefinite-array-of-arrays",
+  "input": {
+    "hex": "9f01820203820405ff"
+  },
+  "expect": {
+    "error": "indefinite",
+    "at": 0
+  }
+}

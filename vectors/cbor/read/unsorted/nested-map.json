@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/unsorted/nested-map",
+  "input": {
+    "hex": "81a202000100"
+  },
+  "expect": {
+    "error": "unsorted",
+    "at": 4
+  }
+}

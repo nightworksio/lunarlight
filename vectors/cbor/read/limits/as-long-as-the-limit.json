@@ -1,0 +1,18 @@
+{
+  "component": "cbor",
+  "case": "read/limits/as-long-as-the-limit",
+  "input": {
+    "hex": "00",
+    "limits": {
+      "bytes": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "0"
+      },
+      "length": 1
+    }
+  }
+}

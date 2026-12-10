@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/utf8/a-bytes-string-is-not-text",
+  "input": {
+    "hex": "4180"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "bytes": "80"
+      },
+      "length": 2
+    }
+  }
+}

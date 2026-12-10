@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/float-double-nan",
+  "input": {
+    "hex": "fb7ff8000000000000"
+  },
+  "expect": {
+    "error": "float",
+    "at": 0
+  }
+}

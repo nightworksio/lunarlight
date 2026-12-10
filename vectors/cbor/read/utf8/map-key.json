@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/utf8/map-key",
+  "input": {
+    "hex": "a161ff00"
+  },
+  "expect": {
+    "error": "utf8",
+    "at": 1
+  }
+}

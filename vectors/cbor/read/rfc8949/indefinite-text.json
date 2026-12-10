@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/indefinite-text",
+  "input": {
+    "hex": "7f657374726561646d696e67ff"
+  },
+  "expect": {
+    "error": "indefinite",
+    "at": 0
+  }
+}

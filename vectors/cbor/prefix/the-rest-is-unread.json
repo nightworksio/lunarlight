@@ -1,0 +1,24 @@
+{
+  "component": "cbor",
+  "case": "prefix/the-rest-is-unread",
+  "input": {
+    "hex": "a1010218"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "integer": "1"
+            },
+            {
+              "integer": "2"
+            }
+          ]
+        ]
+      },
+      "length": 3
+    }
+  }
+}

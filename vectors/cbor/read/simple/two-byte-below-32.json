@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/simple/two-byte-below-32",
+  "input": {
+    "hex": "f810"
+  },
+  "expect": {
+    "error": "simple",
+    "at": 0
+  }
+}

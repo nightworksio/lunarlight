@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/minimal/two-bytes-at-256",
+  "input": {
+    "hex": "190100"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "256"
+      },
+      "length": 3
+    }
+  }
+}

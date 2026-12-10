@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/limits/seventeen-levels",
+  "input": {
+    "hex": "818181818181818181818181818181818101"
+  },
+  "expect": {
+    "error": "depth",
+    "at": 16
+  }
+}

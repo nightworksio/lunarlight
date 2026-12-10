@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/simple/in-a-map",
+  "input": {
+    "hex": "a101f7"
+  },
+  "expect": {
+    "error": "simple",
+    "at": 2
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/text-water",
+  "input": {
+    "hex": "63e6b0b4"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "text": "水"
+      },
+      "length": 4
+    }
+  }
+}

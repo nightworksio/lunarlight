@@ -1,0 +1,25 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/array",
+  "input": {
+    "hex": "83010203"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "array": [
+          {
+            "integer": "1"
+          },
+          {
+            "integer": "2"
+          },
+          {
+            "integer": "3"
+          }
+        ]
+      },
+      "length": 4
+    }
+  }
+}

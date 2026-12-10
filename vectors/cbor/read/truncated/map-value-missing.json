@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/map-value-missing",
+  "input": {
+    "hex": "a10181"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 2
+  }
+}

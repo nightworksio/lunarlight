@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/utf8/overlong",
+  "input": {
+    "hex": "62c080"
+  },
+  "expect": {
+    "error": "utf8",
+    "at": 0
+  }
+}

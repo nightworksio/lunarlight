@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/indefinite-map-of-bool",
+  "input": {
+    "hex": "bf6346756ef563416d7421ff"
+  },
+  "expect": {
+    "error": "indefinite",
+    "at": 0
+  }
+}

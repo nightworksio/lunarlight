@@ -186,6 +186,7 @@ validator, and is written from the row.
 | `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `endpoint` or `configured` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/` or `target/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
+| `cbor` | the head of `crates/lunarlight-cbor/tests/vectors.rs` | the directory: `read/` or `prefix/` |
 | `ci` | the head of `crates/lunarlight-ci/tests/vectors.rs` | the directories: `job/`, `annotation/`, `mask/`, `output/`, `inert/`, `continuing/`, `log/`, `inline/`, `summary/`, `id-token/`, `uses/`, `workflow/`, `action/`, `results/request/` or `results/answer/` |
 | `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `words/`, `casing/`, `reserved/`, `unreserved/`, `identifier/`, `literal/` or `writer/` |
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/` or `owners/` |

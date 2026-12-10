@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/float/as-a-map-key",
+  "input": {
+    "hex": "a1f93c0001"
+  },
+  "expect": {
+    "error": "float",
+    "at": 1
+  }
+}

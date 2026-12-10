@@ -1,0 +1,58 @@
+{
+  "component": "cbor",
+  "case": "read/keys/nested-map-values",
+  "input": {
+    "hex": "a201a20200030002a10100"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "integer": "1"
+            },
+            {
+              "map": [
+                [
+                  {
+                    "integer": "2"
+                  },
+                  {
+                    "integer": "0"
+                  }
+                ],
+                [
+                  {
+                    "integer": "3"
+                  },
+                  {
+                    "integer": "0"
+                  }
+                ]
+              ]
+            }
+          ],
+          [
+            {
+              "integer": "2"
+            },
+            {
+              "map": [
+                [
+                  {
+                    "integer": "1"
+                  },
+                  {
+                    "integer": "0"
+                  }
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      "length": 11
+    }
+  }
+}

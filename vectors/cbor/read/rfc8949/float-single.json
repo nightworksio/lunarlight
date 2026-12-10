@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/float-single",
+  "input": {
+    "hex": "fa47c35000"
+  },
+  "expect": {
+    "error": "float",
+    "at": 0
+  }
+}

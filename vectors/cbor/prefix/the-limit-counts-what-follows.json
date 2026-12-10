@@ -1,0 +1,13 @@
+{
+  "component": "cbor",
+  "case": "prefix/the-limit-counts-what-follows",
+  "input": {
+    "hex": "0101",
+    "limits": {
+      "bytes": 1
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

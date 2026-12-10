@@ -1,0 +1,40 @@
+{
+  "component": "cbor",
+  "case": "read/webauthn/attestation-object-none",
+  "input": {
+    "hex": "a363666d74646e6f6e656761747453746d74a068617574684461746158a4bfabc37432958b063360d3ad6461c9c4735ae7f8edd46592a5e0f01452b2e4b559000000008446ccb9ab1db374750b2367ff6f3a1f0020f91f391db4c9b2fde0ea70189cba3fb63f579ba6122b33ad94ff3ec330084be4a5010203262001215820afefa16f97ca9b2d23eb86ccb64098d20db90856062eb249c33a9b672f26df61225820930a56b87a2fca66334b03458abf879717c12cc68ed73290af2e2664796b9220"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "text": "fmt"
+            },
+            {
+              "text": "none"
+            }
+          ],
+          [
+            {
+              "text": "attStmt"
+            },
+            {
+              "map": []
+            }
+          ],
+          [
+            {
+              "text": "authData"
+            },
+            {
+              "bytes": "bfabc37432958b063360d3ad6461c9c4735ae7f8edd46592a5e0f01452b2e4b559000000008446ccb9ab1db374750b2367ff6f3a1f0020f91f391db4c9b2fde0ea70189cba3fb63f579ba6122b33ad94ff3ec330084be4a5010203262001215820afefa16f97ca9b2d23eb86ccb64098d20db90856062eb249c33a9b672f26df61225820930a56b87a2fca66334b03458abf879717c12cc68ed73290af2e2664796b9220"
+            }
+          ]
+        ]
+      },
+      "length": 194
+    }
+  }
+}

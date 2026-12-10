@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/text-escapes",
+  "input": {
+    "hex": "62225c"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "text": "\"\\"
+      },
+      "length": 3
+    }
+  }
+}

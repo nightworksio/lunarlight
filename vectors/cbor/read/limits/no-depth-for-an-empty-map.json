@@ -1,0 +1,14 @@
+{
+  "component": "cbor",
+  "case": "read/limits/no-depth-for-an-empty-map",
+  "input": {
+    "hex": "a0",
+    "limits": {
+      "depth": 0
+    }
+  },
+  "expect": {
+    "error": "depth",
+    "at": 0
+  }
+}

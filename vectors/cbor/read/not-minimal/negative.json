@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/not-minimal/negative",
+  "input": {
+    "hex": "3817"
+  },
+  "expect": {
+    "error": "not_minimal",
+    "at": 0
+  }
+}

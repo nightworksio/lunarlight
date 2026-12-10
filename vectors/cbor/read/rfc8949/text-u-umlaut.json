@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/text-u-umlaut",
+  "input": {
+    "hex": "62c3bc"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "text": "ü"
+      },
+      "length": 3
+    }
+  }
+}

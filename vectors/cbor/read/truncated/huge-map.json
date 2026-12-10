@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/huge-map",
+  "input": {
+    "hex": "bb8000000000000000"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "cbor",
+  "case": "read/limits/deeper-than-the-limit",
+  "input": {
+    "hex": "81818101",
+    "limits": {
+      "depth": 2
+    }
+  },
+  "expect": {
+    "error": "depth",
+    "at": 2
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/bytes",
+  "input": {
+    "hex": "4401020304"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "bytes": "01020304"
+      },
+      "length": 5
+    }
+  }
+}

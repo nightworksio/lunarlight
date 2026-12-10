@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/tag-negative-bignum",
+  "input": {
+    "hex": "c349010000000000000000"
+  },
+  "expect": {
+    "error": "tag",
+    "at": 0
+  }
+}

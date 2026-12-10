@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/text-a",
+  "input": {
+    "hex": "6161"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "text": "a"
+      },
+      "length": 2
+    }
+  }
+}

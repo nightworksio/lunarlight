@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/utf8/bad-continuation",
+  "input": {
+    "hex": "62c328"
+  },
+  "expect": {
+    "error": "utf8",
+    "at": 0
+  }
+}

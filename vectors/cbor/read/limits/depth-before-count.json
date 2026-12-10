@@ -1,0 +1,14 @@
+{
+  "component": "cbor",
+  "case": "read/limits/depth-before-count",
+  "input": {
+    "hex": "818282",
+    "limits": {
+      "depth": 1
+    }
+  },
+  "expect": {
+    "error": "depth",
+    "at": 1
+  }
+}

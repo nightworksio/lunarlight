@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/float-half-largest",
+  "input": {
+    "hex": "f97bff"
+  },
+  "expect": {
+    "error": "float",
+    "at": 0
+  }
+}

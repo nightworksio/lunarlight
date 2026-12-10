@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/unsorted/text",
+  "input": {
+    "hex": "a2616200616100"
+  },
+  "expect": {
+    "error": "unsorted",
+    "at": 4
+  }
+}

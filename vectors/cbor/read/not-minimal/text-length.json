@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/not-minimal/text-length",
+  "input": {
+    "hex": "780161"
+  },
+  "expect": {
+    "error": "not_minimal",
+    "at": 0
+  }
+}

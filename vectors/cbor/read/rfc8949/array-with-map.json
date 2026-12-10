@@ -1,0 +1,31 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/array-with-map",
+  "input": {
+    "hex": "826161a161626163"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "array": [
+          {
+            "text": "a"
+          },
+          {
+            "map": [
+              [
+                {
+                  "text": "b"
+                },
+                {
+                  "text": "c"
+                }
+              ]
+            ]
+          }
+        ]
+      },
+      "length": 8
+    }
+  }
+}

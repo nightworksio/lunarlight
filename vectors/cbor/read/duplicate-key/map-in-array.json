@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/duplicate-key/map-in-array",
+  "input": {
+    "hex": "82a201000100"
+  },
+  "expect": {
+    "error": "duplicate_key",
+    "at": 4
+  }
+}

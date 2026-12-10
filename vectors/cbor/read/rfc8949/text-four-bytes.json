@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/text-four-bytes",
+  "input": {
+    "hex": "64f0908591"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "text": "𐅑"
+      },
+      "length": 5
+    }
+  }
+}

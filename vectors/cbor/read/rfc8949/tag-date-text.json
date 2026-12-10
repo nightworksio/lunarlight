@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/tag-date-text",
+  "input": {
+    "hex": "c074323031332d30332d32315432303a30343a30305a"
+  },
+  "expect": {
+    "error": "tag",
+    "at": 0
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/trailing/after-a-map",
+  "input": {
+    "hex": "a0ff"
+  },
+  "expect": {
+    "error": "trailing",
+    "at": 1
+  }
+}

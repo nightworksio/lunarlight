@@ -1,0 +1,56 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/map-of-five",
+  "input": {
+    "hex": "a56161614161626142616361436164614461656145"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "text": "a"
+            },
+            {
+              "text": "A"
+            }
+          ],
+          [
+            {
+              "text": "b"
+            },
+            {
+              "text": "B"
+            }
+          ],
+          [
+            {
+              "text": "c"
+            },
+            {
+              "text": "C"
+            }
+          ],
+          [
+            {
+              "text": "d"
+            },
+            {
+              "text": "D"
+            }
+          ],
+          [
+            {
+              "text": "e"
+            },
+            {
+              "text": "E"
+            }
+          ]
+        ]
+      },
+      "length": 21
+    }
+  }
+}

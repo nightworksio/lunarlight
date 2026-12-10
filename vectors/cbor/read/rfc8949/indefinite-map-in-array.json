@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/indefinite-map-in-array",
+  "input": {
+    "hex": "826161bf61626163ff"
+  },
+  "expect": {
+    "error": "indefinite",
+    "at": 3
+  }
+}

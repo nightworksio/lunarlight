@@ -1,0 +1,40 @@
+{
+  "component": "cbor",
+  "case": "read/keys/array-keys",
+  "input": {
+    "hex": "a2810100810200"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "array": [
+                {
+                  "integer": "1"
+                }
+              ]
+            },
+            {
+              "integer": "0"
+            }
+          ],
+          [
+            {
+              "array": [
+                {
+                  "integer": "2"
+                }
+              ]
+            },
+            {
+              "integer": "0"
+            }
+          ]
+        ]
+      },
+      "length": 7
+    }
+  }
+}

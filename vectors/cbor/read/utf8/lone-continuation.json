@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/utf8/lone-continuation",
+  "input": {
+    "hex": "6180"
+  },
+  "expect": {
+    "error": "utf8",
+    "at": 0
+  }
+}

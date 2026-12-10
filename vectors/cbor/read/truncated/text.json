@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/text",
+  "input": {
+    "hex": "6261"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 0
+  }
+}

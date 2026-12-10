@@ -1,0 +1,28 @@
+{
+  "component": "cbor",
+  "case": "read/limits/as-many-items-as-the-limit",
+  "input": {
+    "hex": "83010203",
+    "limits": {
+      "items": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "array": [
+          {
+            "integer": "1"
+          },
+          {
+            "integer": "2"
+          },
+          {
+            "integer": "3"
+          }
+        ]
+      },
+      "length": 4
+    }
+  }
+}

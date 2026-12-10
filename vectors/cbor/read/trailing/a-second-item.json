@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/trailing/a-second-item",
+  "input": {
+    "hex": "0101"
+  },
+  "expect": {
+    "error": "trailing",
+    "at": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "prefix/unsorted",
+  "input": {
+    "hex": "a202000100ff"
+  },
+  "expect": {
+    "error": "unsorted",
+    "at": 3
+  }
+}

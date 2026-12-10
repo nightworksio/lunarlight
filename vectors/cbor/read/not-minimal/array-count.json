@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/not-minimal/array-count",
+  "input": {
+    "hex": "980101"
+  },
+  "expect": {
+    "error": "not_minimal",
+    "at": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "cbor",
+  "case": "read/limits/keys-and-values-are-items",
+  "input": {
+    "hex": "a201020304",
+    "limits": {
+      "items": 3
+    }
+  },
+  "expect": {
+    "error": "items",
+    "at": 3
+  }
+}

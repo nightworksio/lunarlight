@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/tag/in-a-map-value",
+  "input": {
+    "hex": "a101c100"
+  },
+  "expect": {
+    "error": "tag",
+    "at": 2
+  }
+}

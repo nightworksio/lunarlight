@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/false",
+  "input": {
+    "hex": "f4"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "bool": false
+      },
+      "length": 1
+    }
+  }
+}

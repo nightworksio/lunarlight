@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/reserved/30-text",
+  "input": {
+    "hex": "7e"
+  },
+  "expect": {
+    "error": "reserved",
+    "at": 0
+  }
+}

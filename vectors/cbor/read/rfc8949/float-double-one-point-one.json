@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/float-double-one-point-one",
+  "input": {
+    "hex": "fb3ff199999999999a"
+  },
+  "expect": {
+    "error": "float",
+    "at": 0
+  }
+}

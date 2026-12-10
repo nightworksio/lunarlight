@@ -1,0 +1,18 @@
+{
+  "component": "cbor",
+  "case": "read/limits/no-depth-for-a-number",
+  "input": {
+    "hex": "01",
+    "limits": {
+      "depth": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "1"
+      },
+      "length": 1
+    }
+  }
+}

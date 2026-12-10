@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/indefinite-middle-item",
+  "input": {
+    "hex": "83019f0203ff820405"
+  },
+  "expect": {
+    "error": "indefinite",
+    "at": 2
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/tag-base16",
+  "input": {
+    "hex": "d74401020304"
+  },
+  "expect": {
+    "error": "tag",
+    "at": 0
+  }
+}

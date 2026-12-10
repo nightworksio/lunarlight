@@ -1,0 +1,56 @@
+{
+  "component": "cbor",
+  "case": "read/webauthn/cose-key-es256",
+  "input": {
+    "hex": "a5010203262001215820afefa16f97ca9b2d23eb86ccb64098d20db90856062eb249c33a9b672f26df61225820930a56b87a2fca66334b03458abf879717c12cc68ed73290af2e2664796b9220"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "integer": "1"
+            },
+            {
+              "integer": "2"
+            }
+          ],
+          [
+            {
+              "integer": "3"
+            },
+            {
+              "integer": "-7"
+            }
+          ],
+          [
+            {
+              "integer": "-1"
+            },
+            {
+              "integer": "1"
+            }
+          ],
+          [
+            {
+              "integer": "-2"
+            },
+            {
+              "bytes": "afefa16f97ca9b2d23eb86ccb64098d20db90856062eb249c33a9b672f26df61"
+            }
+          ],
+          [
+            {
+              "integer": "-3"
+            },
+            {
+              "bytes": "930a56b87a2fca66334b03458abf879717c12cc68ed73290af2e2664796b9220"
+            }
+          ]
+        ]
+      },
+      "length": 77
+    }
+  }
+}

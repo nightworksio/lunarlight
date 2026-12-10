@@ -1,0 +1,40 @@
+{
+  "component": "cbor",
+  "case": "read/keys/each-map-its-own-order",
+  "input": {
+    "hex": "82a10200a10100"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "array": [
+          {
+            "map": [
+              [
+                {
+                  "integer": "2"
+                },
+                {
+                  "integer": "0"
+                }
+              ]
+            ]
+          },
+          {
+            "map": [
+              [
+                {
+                  "integer": "1"
+                },
+                {
+                  "integer": "0"
+                }
+              ]
+            ]
+          }
+        ]
+      },
+      "length": 7
+    }
+  }
+}

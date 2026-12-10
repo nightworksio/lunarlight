@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/empty-array",
+  "input": {
+    "hex": "80"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "array": []
+      },
+      "length": 1
+    }
+  }
+}

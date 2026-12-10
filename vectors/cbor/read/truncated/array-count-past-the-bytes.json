@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/array-count-past-the-bytes",
+  "input": {
+    "hex": "8201"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 0
+  }
+}

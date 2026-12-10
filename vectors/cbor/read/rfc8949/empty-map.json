@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/empty-map",
+  "input": {
+    "hex": "a0"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": []
+      },
+      "length": 1
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/simple-two-five-five",
+  "input": {
+    "hex": "f8ff"
+  },
+  "expect": {
+    "error": "simple",
+    "at": 0
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/float-head",
+  "input": {
+    "hex": "8201fb"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 2
+  }
+}

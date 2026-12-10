@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/unsorted/third-key",
+  "input": {
+    "hex": "a3010003000200"
+  },
+  "expect": {
+    "error": "unsorted",
+    "at": 5
+  }
+}

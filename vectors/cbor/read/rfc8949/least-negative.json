@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/least-negative",
+  "input": {
+    "hex": "3bffffffffffffffff"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "-18446744073709551616"
+      },
+      "length": 9
+    }
+  }
+}

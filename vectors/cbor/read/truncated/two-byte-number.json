@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/two-byte-number",
+  "input": {
+    "hex": "1901"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 0
+  }
+}

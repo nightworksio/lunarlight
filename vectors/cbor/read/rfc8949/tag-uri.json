@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/tag-uri",
+  "input": {
+    "hex": "d82076687474703a2f2f7777772e6578616d706c652e636f6d"
+  },
+  "expect": {
+    "error": "tag",
+    "at": 0
+  }
+}

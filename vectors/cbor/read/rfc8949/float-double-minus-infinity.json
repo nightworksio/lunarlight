@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/float-double-minus-infinity",
+  "input": {
+    "hex": "fbfff0000000000000"
+  },
+  "expect": {
+    "error": "float",
+    "at": 0
+  }
+}

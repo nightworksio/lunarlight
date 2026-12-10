@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/minus-hundred",
+  "input": {
+    "hex": "3863"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "-100"
+      },
+      "length": 2
+    }
+  }
+}

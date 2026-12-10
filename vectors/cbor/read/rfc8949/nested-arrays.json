@@ -1,0 +1,39 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/nested-arrays",
+  "input": {
+    "hex": "8301820203820405"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "array": [
+          {
+            "integer": "1"
+          },
+          {
+            "array": [
+              {
+                "integer": "2"
+              },
+              {
+                "integer": "3"
+              }
+            ]
+          },
+          {
+            "array": [
+              {
+                "integer": "4"
+              },
+              {
+                "integer": "5"
+              }
+            ]
+          }
+        ]
+      },
+      "length": 8
+    }
+  }
+}

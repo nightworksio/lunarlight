@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/simple-undefined",
+  "input": {
+    "hex": "f7"
+  },
+  "expect": {
+    "error": "simple",
+    "at": 0
+  }
+}

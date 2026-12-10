@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "prefix/garbage-after",
+  "input": {
+    "hex": "80ffff"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "array": []
+      },
+      "length": 1
+    }
+  }
+}

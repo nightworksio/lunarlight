@@ -1,0 +1,14 @@
+{
+  "component": "cbor",
+  "case": "read/limits/a-head-before-its-count",
+  "input": {
+    "hex": "8201f7",
+    "limits": {
+      "items": 2
+    }
+  },
+  "expect": {
+    "error": "simple",
+    "at": 2
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/integer/least-i64",
+  "input": {
+    "hex": "3b7fffffffffffffff"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "-9223372036854775808"
+      },
+      "length": 9
+    }
+  }
+}

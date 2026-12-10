@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/tag-cbor-data",
+  "input": {
+    "hex": "d818456449455446"
+  },
+  "expect": {
+    "error": "tag",
+    "at": 0
+  }
+}

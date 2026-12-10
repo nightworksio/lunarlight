@@ -1,0 +1,13 @@
+{
+  "component": "cbor",
+  "case": "read/limits/too-long-for-nothing",
+  "input": {
+    "hex": "00",
+    "limits": {
+      "bytes": 0
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

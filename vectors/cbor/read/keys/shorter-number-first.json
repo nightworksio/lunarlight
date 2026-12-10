@@ -1,0 +1,32 @@
+{
+  "component": "cbor",
+  "case": "read/keys/shorter-number-first",
+  "input": {
+    "hex": "a21700181800"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "integer": "23"
+            },
+            {
+              "integer": "0"
+            }
+          ],
+          [
+            {
+              "integer": "24"
+            },
+            {
+              "integer": "0"
+            }
+          ]
+        ]
+      },
+      "length": 6
+    }
+  }
+}

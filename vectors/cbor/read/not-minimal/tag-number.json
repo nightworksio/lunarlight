@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/not-minimal/tag-number",
+  "input": {
+    "hex": "d801"
+  },
+  "expect": {
+    "error": "not_minimal",
+    "at": 0
+  }
+}

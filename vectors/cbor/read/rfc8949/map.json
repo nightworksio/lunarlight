@@ -1,0 +1,32 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/map",
+  "input": {
+    "hex": "a201020304"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "integer": "1"
+            },
+            {
+              "integer": "2"
+            }
+          ],
+          [
+            {
+              "integer": "3"
+            },
+            {
+              "integer": "4"
+            }
+          ]
+        ]
+      },
+      "length": 5
+    }
+  }
+}

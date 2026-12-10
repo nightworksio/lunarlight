@@ -1,0 +1,14 @@
+{
+  "component": "cbor",
+  "case": "read/limits/no-items",
+  "input": {
+    "hex": "00",
+    "limits": {
+      "items": 0
+    }
+  },
+  "expect": {
+    "error": "items",
+    "at": 0
+  }
+}

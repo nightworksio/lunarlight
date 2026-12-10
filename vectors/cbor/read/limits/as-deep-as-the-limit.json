@@ -1,0 +1,30 @@
+{
+  "component": "cbor",
+  "case": "read/limits/as-deep-as-the-limit",
+  "input": {
+    "hex": "81818101",
+    "limits": {
+      "depth": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "array": [
+          {
+            "array": [
+              {
+                "array": [
+                  {
+                    "integer": "1"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "length": 4
+    }
+  }
+}

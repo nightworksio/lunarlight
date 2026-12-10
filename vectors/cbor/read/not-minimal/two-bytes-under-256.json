@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/not-minimal/two-bytes-under-256",
+  "input": {
+    "hex": "1900ff"
+  },
+  "expect": {
+    "error": "not_minimal",
+    "at": 0
+  }
+}

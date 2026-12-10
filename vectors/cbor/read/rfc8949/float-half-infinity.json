@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/float-half-infinity",
+  "input": {
+    "hex": "f97c00"
+  },
+  "expect": {
+    "error": "float",
+    "at": 0
+  }
+}

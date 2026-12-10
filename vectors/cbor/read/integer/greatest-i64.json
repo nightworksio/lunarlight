@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/integer/greatest-i64",
+  "input": {
+    "hex": "1b7fffffffffffffff"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "9223372036854775807"
+      },
+      "length": 9
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/ten",
+  "input": {
+    "hex": "0a"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "10"
+      },
+      "length": 1
+    }
+  }
+}

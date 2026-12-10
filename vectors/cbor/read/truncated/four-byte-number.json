@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/four-byte-number",
+  "input": {
+    "hex": "1a010203"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 0
+  }
+}

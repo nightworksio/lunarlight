@@ -1,0 +1,15 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/largest-unsigned",
+  "input": {
+    "hex": "1bffffffffffffffff"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "integer": "18446744073709551615"
+      },
+      "length": 9
+    }
+  }
+}

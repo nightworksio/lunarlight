@@ -1,0 +1,32 @@
+{
+  "component": "cbor",
+  "case": "read/keys/a-value-is-no-key",
+  "input": {
+    "hex": "a201090200"
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "map": [
+          [
+            {
+              "integer": "1"
+            },
+            {
+              "integer": "9"
+            }
+          ],
+          [
+            {
+              "integer": "2"
+            },
+            {
+              "integer": "0"
+            }
+          ]
+        ]
+      },
+      "length": 5
+    }
+  }
+}

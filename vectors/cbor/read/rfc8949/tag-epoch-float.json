@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/rfc8949/tag-epoch-float",
+  "input": {
+    "hex": "c1fb41d452d9ec200000"
+  },
+  "expect": {
+    "error": "tag",
+    "at": 0
+  }
+}

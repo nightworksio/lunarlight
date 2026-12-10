@@ -1,0 +1,11 @@
+{
+  "component": "cbor",
+  "case": "read/truncated/huge-array",
+  "input": {
+    "hex": "9bffffffffffffffff"
+  },
+  "expect": {
+    "error": "truncated",
+    "at": 0
+  }
+}
