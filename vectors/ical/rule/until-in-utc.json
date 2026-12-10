@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/until-in-utc",
+  "input": {
+    "text": "FREQ=DAILY;UNTIL=19971224T000000Z"
+  },
+  "expect": {
+    "ok": "FREQ=DAILY;UNTIL=19971224T000000Z"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "component": "ical",
+  "case": "expand/zones/the-file-s-zone-before-the-database-s",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Amsterdam\r\nBEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0300\r\nTZOFFSETTO:+0300\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=Europe/Amsterdam:20260701T120000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [
+      "Europe/Amsterdam"
+    ],
+    "from": "2026-07-01T00:00:00Z",
+    "until": "2026-07-02T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "2026-07-01T12:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "end": {
+            "zoned": "2026-07-01T12:00:00",
+            "zone": "Europe/Amsterdam"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

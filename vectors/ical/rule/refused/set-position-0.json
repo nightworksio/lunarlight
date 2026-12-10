@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/set-position-0",
+  "input": {
+    "text": "FREQ=MONTHLY;BYDAY=MO;BYSETPOS=0"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/nth-weekday-with-week-numbers",
+  "input": {
+    "text": "FREQ=YEARLY;BYWEEKNO=1;BYDAY=1MO"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "ical",
+  "case": "expand/sets/events-in-the-order-they-start",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20260110T090000Z\r\nSUMMARY:later\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20260105T090000Z\r\nSUMMARY:sooner\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20260110T090000Z\r\nSUMMARY:same time, after in the file\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:d\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:no start\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-01-01T00:00:00Z",
+    "until": "2026-03-01T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "utc": "2026-01-05T09:00:00Z"
+          },
+          "end": {
+            "utc": "2026-01-05T09:00:00Z"
+          },
+          "summary": "sooner"
+        },
+        {
+          "start": {
+            "utc": "2026-01-10T09:00:00Z"
+          },
+          "end": {
+            "utc": "2026-01-10T09:00:00Z"
+          },
+          "summary": "later"
+        },
+        {
+          "start": {
+            "utc": "2026-01-10T09:00:00Z"
+          },
+          "end": {
+            "utc": "2026-01-10T09:00:00Z"
+          },
+          "summary": "same time, after in the file"
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

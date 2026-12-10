@@ -1,0 +1,14 @@
+{
+  "component": "ical",
+  "case": "vtimezone/tokyo-no-changes",
+  "input": {
+    "zone": "Asia/Tokyo",
+    "years": [
+      2026,
+      2027
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Asia/Tokyo\r\nBEGIN:STANDARD\r\nDTSTART:20260101T000000\r\nTZOFFSETFROM:+0900\r\nTZOFFSETTO:+0900\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n"
+  }
+}

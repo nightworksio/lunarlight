@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/hour-24",
+  "input": {
+    "text": "FREQ=DAILY;BYHOUR=24"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

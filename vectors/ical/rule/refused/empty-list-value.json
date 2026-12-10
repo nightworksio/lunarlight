@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/empty-list-value",
+  "input": {
+    "text": "FREQ=MONTHLY;BYMONTHDAY=1,,2"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

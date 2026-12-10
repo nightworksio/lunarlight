@@ -1,0 +1,75 @@
+{
+  "component": "ical",
+  "case": "expand/rfc5545/week-start-sunday",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=America/New_York:19970805T090000\r\nRRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=SU\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [
+      "America/New_York"
+    ],
+    "from": "1997-01-01T00:00:00Z",
+    "until": "1998-01-01T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "1997-08-05T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1997-08-05T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1997-08-05T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "1997-08-17T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1997-08-17T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1997-08-17T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "1997-08-19T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1997-08-19T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1997-08-19T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "1997-08-31T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1997-08-31T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1997-08-31T09:00:00",
+            "zone": "America/New_York"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/leading-zeros",
+  "input": {
+    "text": "FREQ=MONTHLY;BYMONTH=03;BYMONTHDAY=07;INTERVAL=002"
+  },
+  "expect": {
+    "ok": "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=7;BYMONTH=3"
+  }
+}

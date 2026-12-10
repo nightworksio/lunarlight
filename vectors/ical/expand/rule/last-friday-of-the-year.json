@@ -1,0 +1,61 @@
+{
+  "component": "ical",
+  "case": "expand/rule/last-friday-of-the-year",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261225T120000Z\r\nRRULE:FREQ=YEARLY;BYDAY=-1FR\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-01-01T00:00:00Z",
+    "until": "2030-01-01T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "utc": "2026-12-25T12:00:00Z"
+          },
+          "end": {
+            "utc": "2026-12-25T12:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-12-25T12:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2027-12-31T12:00:00Z"
+          },
+          "end": {
+            "utc": "2027-12-31T12:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2027-12-31T12:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2028-12-29T12:00:00Z"
+          },
+          "end": {
+            "utc": "2028-12-29T12:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2028-12-29T12:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2029-12-28T12:00:00Z"
+          },
+          "end": {
+            "utc": "2029-12-28T12:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2029-12-28T12:00:00Z"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

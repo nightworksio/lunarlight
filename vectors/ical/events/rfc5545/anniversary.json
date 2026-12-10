@@ -12,6 +12,9 @@
         "start": {
           "date": "1997-11-02"
         },
+        "rules": [
+          "FREQ=YEARLY"
+        ],
         "summary": "Our Blissful Anniversary",
         "transparency": "transparent",
         "extra": [
@@ -22,10 +25,6 @@
           {
             "name": "CATEGORIES",
             "value": "ANNIVERSARY,PERSONAL,SPECIAL OCCASION"
-          },
-          {
-            "name": "RRULE",
-            "value": "FREQ=YEARLY"
           }
         ]
       }

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/week-54",
+  "input": {
+    "text": "FREQ=YEARLY;BYWEEKNO=54"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/until-with-a-zone-offset",
+  "input": {
+    "text": "FREQ=DAILY;UNTIL=20261231T000000+0100"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/second-61",
+  "input": {
+    "text": "FREQ=DAILY;BYSECOND=61"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/no-frequency",
+  "input": {
+    "text": "INTERVAL=2"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

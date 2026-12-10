@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/until-floating",
+  "input": {
+    "text": "FREQ=WEEKLY;UNTIL=20261231T235959"
+  },
+  "expect": {
+    "ok": "FREQ=WEEKLY;UNTIL=20261231T235959"
+  }
+}

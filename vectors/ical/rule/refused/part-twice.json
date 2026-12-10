@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/part-twice",
+  "input": {
+    "text": "FREQ=DAILY;FREQ=WEEKLY"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

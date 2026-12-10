@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/nth-weekdays-sorted",
+  "input": {
+    "text": "FREQ=MONTHLY;BYDAY=-1FR,1MO,FR,+2MO,MO"
+  },
+  "expect": {
+    "ok": "FREQ=MONTHLY;BYDAY=MO,1MO,2MO,FR,-1FR"
+  }
+}

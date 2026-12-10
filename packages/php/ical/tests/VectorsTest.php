@@ -20,16 +20,65 @@ use Lunarlight\Ical\Transparency;
 use Lunarlight\Ical\When;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
+use Override;
 use RuntimeException;
 
 /**
  * Every vector of `vectors/ical/`, whose shapes are written at the head of
  * `crates/lunarlight-ical/tests/vectors.rs`. A case's kind is told by its directory, and a case of
  * any other is refused rather than answered as one it resembles.
+ *
+ * The cases of recurrence and zones are passed over: PHP reaches them through the extension
+ * alone, and this package, which the extension replaces, does not answer them. Each is named, so
+ * the list empties as the package goes.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'ical';
+
+    /** The cases passed over, by the start of their paths. */
+    private const array PASSED_OVER = [
+        'rule/',
+        'expand/',
+        'vtimezone/',
+        'write/recurrence/',
+        'write/zones/',
+        'events/rfc5545/anniversary',
+    ];
+
+    /** @return array<string, array{string}> */
+    #[Override]
+    public static function vectors(): array
+    {
+        return array_filter(
+            parent::vectors(),
+            static fn(string $case): bool => !self::passedOver($case),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /** Each case passed over is a case there is, so the list holds nothing it need not. */
+    public function testEachCasePassedOverIsOneThereIs(): void
+    {
+        $cases = array_keys(parent::vectors());
+        foreach (self::PASSED_OVER as $start) {
+            self::assertNotEmpty(
+                array_filter($cases, static fn(string $case): bool => str_starts_with($case, $start)),
+                $start,
+            );
+        }
+    }
+
+    private static function passedOver(string $case): bool
+    {
+        foreach (self::PASSED_OVER as $start) {
+            if (str_starts_with($case, $start)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     protected function answer(Input $input): array
     {

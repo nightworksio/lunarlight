@@ -1,0 +1,70 @@
+{
+  "component": "ical",
+  "case": "write/recurrence/typed-parts",
+  "input": {
+    "product": "-//Example//Test//EN",
+    "events": [
+      {
+        "uid": "r@example.com",
+        "stamp": "2026-01-01T00:00:00Z",
+        "start": {
+          "zoned": "2026-01-05T09:00:00",
+          "zone": "Europe/Amsterdam"
+        },
+        "duration": "PT1H",
+        "rules": [
+          "freq=weekly;byday=we,mo;count=10"
+        ],
+        "rdates": [
+          {
+            "zoned": "2026-01-07T15:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          {
+            "period": {
+              "start": {
+                "zoned": "2026-01-08T09:00:00",
+                "zone": "Europe/Amsterdam"
+              },
+              "end": {
+                "zoned": "2026-01-08T10:30:00",
+                "zone": "Europe/Amsterdam"
+              }
+            }
+          },
+          {
+            "period": {
+              "start": {
+                "utc": "2026-01-09T08:00:00Z"
+              },
+              "duration": "PT15M"
+            }
+          }
+        ],
+        "exdates": [
+          {
+            "zoned": "2026-01-12T09:00:00",
+            "zone": "Europe/Amsterdam"
+          }
+        ],
+        "summary": "Overleg"
+      },
+      {
+        "uid": "r@example.com",
+        "stamp": "2026-01-01T00:00:00Z",
+        "recurrence_id": {
+          "zoned": "2026-01-19T09:00:00",
+          "zone": "Europe/Amsterdam"
+        },
+        "range": "this_and_future",
+        "start": {
+          "zoned": "2026-01-19T10:00:00",
+          "zone": "Europe/Amsterdam"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:r@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=Europe/Amsterdam:20260105T090000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;COUNT=10;BYDAY=MO,WE\r\nRDATE;TZID=Europe/Amsterdam:20260107T150000\r\nRDATE;VALUE=PERIOD;TZID=Europe/Amsterdam:20260108T090000/20260108T103000\r\nRDATE;VALUE=PERIOD:20260109T080000Z/PT15M\r\nEXDATE;TZID=Europe/Amsterdam:20260112T090000\r\nSUMMARY:Overleg\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:r@example.com\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID;TZID=Europe/Amsterdam;RANGE=THISANDFUTURE:20260119T090000\r\nDTSTART;TZID=Europe/Amsterdam:20260119T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

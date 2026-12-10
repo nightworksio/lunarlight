@@ -1,0 +1,75 @@
+{
+  "component": "ical",
+  "case": "expand/rfc5545/every-90-minutes-4-times",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=America/New_York:19970902T090000\r\nRRULE:FREQ=MINUTELY;INTERVAL=90;COUNT=4\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [
+      "America/New_York"
+    ],
+    "from": "1997-01-01T00:00:00Z",
+    "until": "1998-01-01T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "1997-09-02T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1997-09-02T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1997-09-02T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "1997-09-02T10:30:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1997-09-02T10:30:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1997-09-02T10:30:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "1997-09-02T12:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1997-09-02T12:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1997-09-02T12:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "1997-09-02T13:30:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1997-09-02T13:30:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1997-09-02T13:30:00",
+            "zone": "America/New_York"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

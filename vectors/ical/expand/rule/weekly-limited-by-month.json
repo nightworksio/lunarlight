@@ -1,0 +1,116 @@
+{
+  "component": "ical",
+  "case": "expand/rule/weekly-limited-by-month",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20260105T080000Z\r\nRRULE:FREQ=WEEKLY;BYMONTH=2;BYDAY=MO,FR\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-01-01T00:00:00Z",
+    "until": "2026-12-31T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "utc": "2026-01-05T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-01-05T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-01-05T08:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2026-02-02T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-02-02T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-02-02T08:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2026-02-06T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-02-06T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-02-06T08:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2026-02-09T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-02-09T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-02-09T08:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2026-02-13T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-02-13T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-02-13T08:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2026-02-16T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-02-16T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-02-16T08:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2026-02-20T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-02-20T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-02-20T08:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2026-02-23T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-02-23T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-02-23T08:00:00Z"
+          }
+        },
+        {
+          "start": {
+            "utc": "2026-02-27T08:00:00Z"
+          },
+          "end": {
+            "utc": "2026-02-27T08:00:00Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-02-27T08:00:00Z"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

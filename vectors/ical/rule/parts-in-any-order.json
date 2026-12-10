@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/parts-in-any-order",
+  "input": {
+    "text": "BYDAY=TU,TH;COUNT=10;FREQ=WEEKLY;WKST=SU"
+  },
+  "expect": {
+    "ok": "FREQ=WEEKLY;COUNT=10;BYDAY=TU,TH;WKST=SU"
+  }
+}

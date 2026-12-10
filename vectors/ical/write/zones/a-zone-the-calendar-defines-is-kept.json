@@ -1,0 +1,53 @@
+{
+  "component": "ical",
+  "case": "write/zones/a-zone-the-calendar-defines-is-kept",
+  "input": {
+    "product": "-//Example//Test//EN",
+    "zones": [
+      "Europe/Amsterdam"
+    ],
+    "components": [
+      {
+        "name": "VTIMEZONE",
+        "properties": [
+          {
+            "name": "TZID",
+            "text": "Europe/Amsterdam"
+          }
+        ],
+        "components": [
+          {
+            "name": "STANDARD",
+            "properties": [
+              {
+                "name": "DTSTART",
+                "raw": "19700101T000000"
+              },
+              {
+                "name": "TZOFFSETFROM",
+                "raw": "+0100"
+              },
+              {
+                "name": "TZOFFSETTO",
+                "raw": "+0100"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "uid": "k@example.com",
+        "stamp": "2026-01-01T00:00:00Z",
+        "start": {
+          "zoned": "2026-06-01T09:00:00",
+          "zone": "Europe/Amsterdam"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:k@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=Europe/Amsterdam:20260601T090000\r\nEND:VEVENT\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Amsterdam\r\nBEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0100\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/unknown-part",
+  "input": {
+    "text": "FREQ=DAILY;RSCALE=GREGORIAN"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

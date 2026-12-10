@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/leap-second",
+  "input": {
+    "text": "FREQ=MINUTELY;BYSECOND=60"
+  },
+  "expect": {
+    "ok": "FREQ=MINUTELY;BYSECOND=60"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/zero-count",
+  "input": {
+    "text": "FREQ=DAILY;COUNT=0"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

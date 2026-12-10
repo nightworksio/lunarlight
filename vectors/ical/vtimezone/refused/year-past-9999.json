@@ -1,0 +1,14 @@
+{
+  "component": "ical",
+  "case": "vtimezone/refused/year-past-9999",
+  "input": {
+    "zone": "Europe/Amsterdam",
+    "years": [
+      2026,
+      10000
+    ]
+  },
+  "expect": {
+    "error": "year"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/count-past-a-u32",
+  "input": {
+    "text": "FREQ=DAILY;COUNT=4294967296"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

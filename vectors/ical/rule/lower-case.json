@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/lower-case",
+  "input": {
+    "text": "freq=weekly;byday=mo,we;wkst=su"
+  },
+  "expect": {
+    "ok": "FREQ=WEEKLY;BYDAY=MO,WE;WKST=SU"
+  }
+}

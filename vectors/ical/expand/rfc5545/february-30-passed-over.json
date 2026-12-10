@@ -1,0 +1,89 @@
+{
+  "component": "ical",
+  "case": "expand/rfc5545/february-30-passed-over",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=America/New_York:20070115T090000\r\nRRULE:FREQ=MONTHLY;BYMONTHDAY=15,30;COUNT=5\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [
+      "America/New_York"
+    ],
+    "from": "2007-01-01T00:00:00Z",
+    "until": "2008-01-01T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "2007-01-15T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "2007-01-15T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "2007-01-15T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2007-01-30T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "2007-01-30T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "2007-01-30T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2007-02-15T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "2007-02-15T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "2007-02-15T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2007-03-15T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "2007-03-15T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "2007-03-15T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2007-03-30T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "2007-03-30T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "2007-03-30T09:00:00",
+            "zone": "America/New_York"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "component": "ical",
+  "case": "expand/zones/an-end-in-another-zone-is-an-exact-length",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=Europe/Amsterdam:20260328T120000\r\nDTEND;TZID=America/New_York:20260328T080000\r\nRRULE:FREQ=DAILY;COUNT=2\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [
+      "Europe/Amsterdam",
+      "America/New_York"
+    ],
+    "from": "2026-03-28T00:00:00Z",
+    "until": "2026-03-30T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "2026-03-28T12:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "end": {
+            "zoned": "2026-03-28T13:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "recurrence_id": {
+            "zoned": "2026-03-28T12:00:00",
+            "zone": "Europe/Amsterdam"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2026-03-29T12:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "end": {
+            "zoned": "2026-03-29T13:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "recurrence_id": {
+            "zoned": "2026-03-29T12:00:00",
+            "zone": "Europe/Amsterdam"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/month-day-in-a-weekly-rule",
+  "input": {
+    "text": "FREQ=WEEKLY;BYMONTHDAY=1"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

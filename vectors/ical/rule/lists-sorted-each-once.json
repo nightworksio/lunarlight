@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/lists-sorted-each-once",
+  "input": {
+    "text": "FREQ=MONTHLY;BYMONTHDAY=15,1,-1,15"
+  },
+  "expect": {
+    "ok": "FREQ=MONTHLY;BYMONTHDAY=-1,1,15"
+  }
+}

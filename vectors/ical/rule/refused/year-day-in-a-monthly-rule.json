@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/year-day-in-a-monthly-rule",
+  "input": {
+    "text": "FREQ=MONTHLY;BYYEARDAY=1"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

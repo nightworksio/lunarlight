@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/trailing-semicolon",
+  "input": {
+    "text": "FREQ=DAILY;"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

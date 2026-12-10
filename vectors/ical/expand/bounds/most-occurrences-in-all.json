@@ -1,0 +1,39 @@
+{
+  "component": "ical",
+  "case": "expand/bounds/most-occurrences-in-all",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20260101T000000Z\r\nRRULE:FREQ=MINUTELY;COUNT=6000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20260101T000030Z\r\nRRULE:FREQ=MINUTELY;COUNT=6000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-01-01T00:00:00Z",
+    "until": "2026-02-01T00:00:00Z",
+    "tally": true
+  },
+  "expect": {
+    "ok": {
+      "count": 10000,
+      "first": {
+        "start": {
+          "utc": "2026-01-01T00:00:00Z"
+        },
+        "end": {
+          "utc": "2026-01-01T00:00:00Z"
+        },
+        "recurrence_id": {
+          "utc": "2026-01-01T00:00:00Z"
+        }
+      },
+      "last": {
+        "start": {
+          "utc": "2026-01-04T11:19:30Z"
+        },
+        "end": {
+          "utc": "2026-01-04T11:19:30Z"
+        },
+        "recurrence_id": {
+          "utc": "2026-01-04T11:19:30Z"
+        }
+      },
+      "cut_short": true
+    }
+  }
+}

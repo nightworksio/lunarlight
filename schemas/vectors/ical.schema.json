@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:fold/|escape/|unescape/|read/|events/|write/)"
+      "pattern": "^(?:fold/|escape/|unescape/|read/|events/|write/|rule/|expand/|vtimezone/)"
     },
     "component": {
       "const": "ical"

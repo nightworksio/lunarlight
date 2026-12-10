@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/until-a-day",
+  "input": {
+    "text": "FREQ=YEARLY;UNTIL=20301231"
+  },
+  "expect": {
+    "ok": "FREQ=YEARLY;UNTIL=20301231"
+  }
+}

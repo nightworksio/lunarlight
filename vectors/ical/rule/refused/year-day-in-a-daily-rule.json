@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/year-day-in-a-daily-rule",
+  "input": {
+    "text": "FREQ=DAILY;BYYEARDAY=1"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

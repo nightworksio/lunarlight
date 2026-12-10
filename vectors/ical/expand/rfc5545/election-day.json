@@ -1,0 +1,75 @@
+{
+  "component": "ical",
+  "case": "expand/rfc5545/election-day",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=America/New_York:19961105T090000\r\nRRULE:FREQ=YEARLY;INTERVAL=4;BYMONTH=11;BYDAY=TU;BYMONTHDAY=2,3,4,5,6,7,8\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [
+      "America/New_York"
+    ],
+    "from": "1996-01-01T00:00:00Z",
+    "until": "2010-01-01T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "1996-11-05T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "1996-11-05T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "1996-11-05T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2000-11-07T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "2000-11-07T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "2000-11-07T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2004-11-02T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "2004-11-02T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "2004-11-02T09:00:00",
+            "zone": "America/New_York"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2008-11-04T09:00:00",
+            "zone": "America/New_York"
+          },
+          "end": {
+            "zoned": "2008-11-04T09:00:00",
+            "zone": "America/New_York"
+          },
+          "recurrence_id": {
+            "zoned": "2008-11-04T09:00:00",
+            "zone": "America/New_York"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

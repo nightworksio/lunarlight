@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/nth-0",
+  "input": {
+    "text": "FREQ=YEARLY;BYDAY=0MO"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

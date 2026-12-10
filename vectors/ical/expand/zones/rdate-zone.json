@@ -1,0 +1,45 @@
+{
+  "component": "ical",
+  "case": "expand/zones/rdate-zone",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Custom/Island\r\nBEGIN:STANDARD\r\nDTSTART:20260101T000000\r\nTZOFFSETFROM:+0530\r\nTZOFFSETTO:+0530\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:20260405T020000\r\nTZOFFSETFROM:+0530\r\nTZOFFSETTO:+0630\r\nRDATE:20270404T020000\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nDTSTART:20261004T020000\r\nTZOFFSETFROM:+0630\r\nTZOFFSETTO:+0530\r\nRDATE:20271003T020000\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=Custom/Island:20260402T120000\r\nRRULE:FREQ=WEEKLY;COUNT=60\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-03-30T00:00:00Z",
+    "until": "2026-04-15T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "2026-04-02T12:00:00",
+            "zone": "Custom/Island"
+          },
+          "end": {
+            "zoned": "2026-04-02T12:00:00",
+            "zone": "Custom/Island"
+          },
+          "recurrence_id": {
+            "zoned": "2026-04-02T12:00:00",
+            "zone": "Custom/Island"
+          }
+        },
+        {
+          "start": {
+            "zoned": "2026-04-09T12:00:00",
+            "zone": "Custom/Island"
+          },
+          "end": {
+            "zoned": "2026-04-09T12:00:00",
+            "zone": "Custom/Island"
+          },
+          "recurrence_id": {
+            "zoned": "2026-04-09T12:00:00",
+            "zone": "Custom/Island"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "ical",
+  "case": "write/zones/refused/a-zone-the-database-does-not-have",
+  "input": {
+    "product": "-//Example//Test//EN",
+    "zones": [
+      "Europe/Amsterdam"
+    ],
+    "events": [
+      {
+        "uid": "u@example.com",
+        "stamp": "2026-01-01T00:00:00Z",
+        "start": {
+          "zoned": "2026-06-01T09:00:00",
+          "zone": "Nowhere"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "error": "zone"
+  }
+}
