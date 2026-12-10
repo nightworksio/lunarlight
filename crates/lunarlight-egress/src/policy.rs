@@ -96,7 +96,14 @@ impl Policy {
     ///
     /// For a name such as `example.com`, which a resolver on the internet
     /// does answer for. A name that leads inward is still refused by where
-    /// it leads, where the policy refuses that.
+    /// it leads, where the policy refuses that, and `localhost` and the
+    /// names beneath it are judged as this machine's address, which they
+    /// are on every machine, and never asked about.
+    ///
+    /// Where [names go unchecked](Outward::NamesUnchecked) nothing is looked
+    /// up, so such a name is refused there whatever this says, and
+    /// [`Egress::hosted`](crate::Egress::hosted) refuses a policy that says
+    /// it.
     #[must_use]
     pub fn special_use_looked_up(self) -> Self {
         Self {
@@ -174,7 +181,8 @@ pub enum Outward {
     /// is refused.
     Only,
     /// Out on the internet as far as the URL itself says: an internal address
-    /// written as the host is refused, and so is `localhost`.
+    /// written as the host is refused, and so is a special-use name,
+    /// `localhost` among them, whatever [`SpecialUse`] says.
     ///
     /// **A name that leads inward is not caught.** Nobody asks what it stands
     /// for, so `https://anything.example/` reaches an internal address if its
@@ -199,7 +207,8 @@ pub enum Outward {
 /// answers it. No resolver on the internet answers for one, so it leads
 /// somewhere near or nowhere, and asking a resolver for it tells whoever
 /// listens which internal names were tried. Where a policy allows internal
-/// addresses, it allows these names too.
+/// addresses, it allows these names too, and where it leaves names unchecked
+/// it refuses them whatever this says, since nothing is looked up there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SpecialUse {
     /// Refused as it is written, before anyone is asked what it stands for.

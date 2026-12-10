@@ -70,6 +70,9 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         let refused = (self.client)(Policy::STANDARD).err();
         let names = refused == Some(Unkept::Names);
         self.check("the standard policy", &names.to_string(), "true");
+        let looked_up = Policy::STANDARD.names_unchecked().special_use_looked_up();
+        let refused = (self.client)(looked_up).err() == Some(Unkept::SpecialUse);
+        self.check("special-use names looked up", &refused.to_string(), "true");
         let internal = (self.client)(Policy::STANDARD.internal_allowed())?;
         self.exchanged(&internal).await;
         self.redirected(&internal).await?;

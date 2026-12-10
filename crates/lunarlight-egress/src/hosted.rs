@@ -12,7 +12,7 @@ use std::net::IpAddr;
 
 use lunarlight_http::Request;
 
-use crate::policy::{Outward, Policy, Proxy};
+use crate::policy::{Outward, Policy, Proxy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
 
 /// The resolver of a host that has none to offer.
@@ -35,6 +35,9 @@ impl Resolver for NoResolver {
 pub enum Unkept {
     /// That names are checked for where they lead.
     Names,
+    /// That a special-use name is looked up and judged by where it leads,
+    /// where names go unchecked and nothing is looked up.
+    SpecialUse,
     /// That only certain certificates are accepted.
     Pins,
     /// That further certificate authorities are trusted.
@@ -50,6 +53,7 @@ impl Unkept {
     pub const fn kind(self) -> &'static str {
         match self {
             Self::Names => "names",
+            Self::SpecialUse => "special_use",
             Self::Pins => "pins",
             Self::Roots => "roots",
             Self::Proxy => "proxy",
@@ -60,6 +64,10 @@ impl Unkept {
     pub(crate) fn of(policy: &Policy) -> Option<Self> {
         if policy.outward == Outward::Only {
             Some(Self::Names)
+        } else if policy.outward == Outward::NamesUnchecked
+            && policy.special_use == SpecialUse::LookedUp
+        {
+            Some(Self::SpecialUse)
         } else if policy.pins.is_some() {
             Some(Self::Pins)
         } else if policy.roots.is_some() {
@@ -77,6 +85,9 @@ impl fmt::Display for Unkept {
         f.write_str(match self {
             Self::Names => {
                 "this host looks names up itself, so a policy has to leave them unchecked or allow internal addresses"
+            }
+            Self::SpecialUse => {
+                "names go unchecked here, so a special-use name cannot be looked up and judged by where it leads"
             }
             Self::Pins => "this host chooses the certificates it accepts, so none can be pinned",
             Self::Roots => "this host chooses the authorities it trusts, so none can be added",
@@ -135,6 +146,12 @@ mod tests {
         assert_eq!(refused(Policy::STANDARD), Some(Unkept::Names));
         assert_eq!(refused(unchecked.clone()), None);
         assert_eq!(refused(Policy::STANDARD.internal_allowed()), None);
+        assert_eq!(
+            refused(unchecked.clone().special_use_looked_up()),
+            Some(Unkept::SpecialUse)
+        );
+        let looked_up = Policy::STANDARD.special_use_looked_up();
+        assert_eq!(refused(looked_up.internal_allowed()), None);
         let pinned = Policy {
             pins: Some(vec![Pin::new([0; 32])]),
             ..unchecked.clone()
@@ -195,6 +212,11 @@ mod tests {
                 Unkept::Names,
                 "names",
                 "this host looks names up itself, so a policy has to leave them unchecked or allow internal addresses",
+            ),
+            (
+                Unkept::SpecialUse,
+                "special_use",
+                "names go unchecked here, so a special-use name cannot be looked up and judged by where it leads",
             ),
             (
                 Unkept::Pins,

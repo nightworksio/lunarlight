@@ -1,6 +1,6 @@
 //! What is sent, and where it may lead.
 
-use lunarlight_egress::{Egress, Hosts, NoResolver, Pin, Policy};
+use lunarlight_egress::{Egress, Hosts, NoResolver, Pin, Policy, Unkept};
 use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
@@ -370,18 +370,24 @@ fn a_host_held_as_a_secret_is_not_named_by_its_refusal() {
 }
 
 /// A special-use name is refused before the resolver is asked, by default
-/// and where names go unchecked, and looked up where the policy says so or
+/// and wherever names go unchecked, and looked up where the policy says so or
 /// allows internal addresses.
 #[test]
 fn a_special_use_name_is_refused_unasked_unless_the_policy_looks_it_up() {
+    let unchecked = Policy::STANDARD.names_unchecked();
     for url in [
         "https://api.example/x",
         "https://printer.local/x",
         "https://db.internal/x",
         "https://nas.lan/x",
         "https://LOCALHOST./x",
+        "http://localhost:8080/",
     ] {
-        for policy in [Policy::STANDARD, Policy::STANDARD.names_unchecked()] {
+        for policy in [
+            Policy::STANDARD,
+            unchecked.clone(),
+            unchecked.clone().special_use_looked_up(),
+        ] {
             let http = ScriptedHttp::default();
             let resolver = FakeResolver::default();
             let egress = Egress::new(&http, &resolver, policy);
@@ -411,4 +417,45 @@ fn a_special_use_name_is_refused_unasked_unless_the_policy_looks_it_up() {
         answered(egress.send(get("https://db.internal/x"))).unwrap(),
         Ok(ok())
     );
+}
+
+/// `localhost` and the names beneath it are this machine's address wherever
+/// a special-use name is looked up: nobody is asked, and nothing is sent.
+#[test]
+fn the_names_of_this_machine_are_refused_unasked_where_special_use_names_are_looked_up() {
+    for url in [
+        "http://localhost:8080/",
+        "https://LOCALHOST./x",
+        "https://app.localhost/x",
+    ] {
+        let http = ScriptedHttp::default();
+        let resolver = FakeResolver::default().with("localhost", [ip(OUT_V4)]);
+        let egress = Egress::new(&http, &resolver, Policy::STANDARD.special_use_looked_up());
+        let refused = answered(egress.send(get(url))).unwrap().unwrap_err();
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
+        assert!(
+            refused
+                .to_string()
+                .ends_with("its host stands for an address that is not on the internet"),
+            "{url}: {refused}"
+        );
+        let held = Request {
+            addresses: Some(vec![ip(OUT_V4)]),
+            ..get(url)
+        };
+        let refused = answered(egress.send(held)).unwrap().unwrap_err();
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{url}");
+        assert_eq!(resolver.asked(), Vec::<String>::new());
+        assert_eq!(http.finish(), Ok(()));
+    }
+}
+
+/// Where names go unchecked nothing is looked up, so a host that connects by
+/// itself refuses a policy that would have special-use names looked up.
+#[test]
+fn a_hosted_client_refuses_to_look_special_use_names_up_where_names_go_unchecked() {
+    let looked_up = Policy::STANDARD.special_use_looked_up();
+    let refused = Egress::hosted((), looked_up.clone().names_unchecked()).err();
+    assert_eq!(refused, Some(Unkept::SpecialUse));
+    assert!(Egress::hosted((), looked_up.internal_allowed()).is_ok());
 }

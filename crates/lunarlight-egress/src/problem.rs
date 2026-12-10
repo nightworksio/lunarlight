@@ -50,6 +50,9 @@ impl Explain for Unkept {
             Self::Names => {
                 "Leave names unchecked if the network itself refuses internal addresses, or allow them if this calls only your own services."
             }
+            Self::SpecialUse => {
+                "Have special-use names refused, or allow internal addresses if this calls only your own services."
+            }
             Self::Pins => "Take the pins out, or send this from a host that can keep them.",
             Self::Roots => "Take the authorities out, or send this from a host that can add them.",
             Self::Proxy => "Take the proxy out, or send this from a host that can use one.",
@@ -196,6 +199,10 @@ mod tests {
             (
                 Unkept::Names,
                 "Leave names unchecked if the network itself refuses internal addresses, or allow them if this calls only your own services.",
+            ),
+            (
+                Unkept::SpecialUse,
+                "Have special-use names refused, or allow internal addresses if this calls only your own services.",
             ),
             (
                 Unkept::Pins,

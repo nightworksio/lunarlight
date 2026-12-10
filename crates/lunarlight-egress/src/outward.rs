@@ -22,9 +22,14 @@
 //! (`lunarlight_http::host`): no resolver on the internet answers for one,
 //! so wherever one leads is near or nowhere, and a resolver asked for it
 //! tells whoever listens which internal names a caller tried.
+//!
+//! `localhost` and the names beneath it stand for this machine on every
+//! machine: they are its address in another spelling, and are judged as that
+//! wherever a special-use name is looked up, so no resolver is asked for one
+//! and none can say it stands for anywhere else.
 
 use std::fmt;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 
 use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Request, UnansweredKind};
@@ -200,15 +205,17 @@ pub(crate) async fn checking(
 ///
 /// What a name stands for is not asked, so one that leads inward passes,
 /// but a special-use name, `localhost` and the names beneath it among them,
-/// is refused as it is written where `special` refuses it.
-pub(crate) fn written(request: Request, special: SpecialUse) -> Result<Request, Inward> {
+/// is refused as it is written. It is refused whatever the policy says of
+/// looking one up: nothing is looked up here, so one that passed would be
+/// judged by nothing at all.
+pub(crate) fn written(request: Request) -> Result<Request, Inward> {
     let destination = Destination::of(&request.url)?;
     let host = destination.host();
     match literal(host) {
         Some(address) => {
             outside(vec![address])?;
         }
-        None => named(host, special)?,
+        None => named(host, SpecialUse::Refused)?,
     }
     Ok(Request {
         url: destination.spelled(request.url),
@@ -216,16 +223,28 @@ pub(crate) fn written(request: Request, special: SpecialUse) -> Result<Request, 
     })
 }
 
-/// Nothing where `name` is no special-use name and no customary name of a
-/// local network, or where `special` has such a name looked up.
+/// Nothing where `name` may be asked about: it is no special-use name and no
+/// customary name of a local network, or `special` has such a name looked
+/// up, and it is not one of the names of this machine.
 fn named(name: &str, special: SpecialUse) -> Result<(), Inward> {
-    if special == SpecialUse::LookedUp {
-        return Ok(());
+    if special == SpecialUse::Refused
+        && let Some(listed) = special_use(name).or_else(|| customary(name))
+    {
+        return Err(Inward::SpecialUse(listed));
     }
-    match special_use(name).or_else(|| customary(name)) {
-        Some(listed) => Err(Inward::SpecialUse(listed)),
-        None => Ok(()),
+    if here(name) {
+        return Err(Inward::Internal(IpAddr::V4(Ipv4Addr::LOCALHOST)));
     }
+    Ok(())
+}
+
+/// Whether `name` is `localhost` or a name beneath it, as it is written in
+/// any case and with or without its root.
+fn here(name: &str) -> bool {
+    let name = name.strip_suffix('.').unwrap_or(name);
+    name.rsplit('.')
+        .next()
+        .is_some_and(|last| last.eq_ignore_ascii_case("localhost"))
 }
 
 /// `addresses`, where there are any and none is internal.
