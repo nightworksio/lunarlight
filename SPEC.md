@@ -113,7 +113,8 @@ HTTP fixtures, and `doctor` reports.
    `impl Future<Output = …> + Send`, with no `async-trait`, so they serve
    Workers and Spin as well as tokio. A port is declared with `port!`, which
    writes its object-safe `Dyn…` twin, the `dyn` impl and the forwards for
-   `&`, `Box` and `Arc` (ADR-0002). The architecture test fails a port
+   `&`, `Box` and `Arc` where it is a service, and for `&mut` and `Box`
+   where it is a connection (ADR-0002). The architecture test fails a port
    written outside it, and a boxed future declared by any crate but `port`.
 4. **Nothing can leak.** Any type that may hold a credential has a `Debug` and
    `Display` that print `[REDACTED]` or a length, and `Serialize` is behind an
