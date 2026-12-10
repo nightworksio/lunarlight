@@ -31,10 +31,10 @@ final class Compact
     {
         return match ($node->kind) {
             'null' => 'null',
-            'bool' => $node->said === true ? 'true' : 'false',
+            'bool' => $node->said() === true ? 'true' : 'false',
             'string' => Json::quoted(Read::textOf($node)),
-            'number' => self::number(\is_string($node->said) ? $node->said : ''),
-            'array' => '[' . implode(',', array_map(self::written(...), $node->children)) . ']',
+            'number' => self::number(\is_string($node->said()) ? $node->said() : ''),
+            'array' => '[' . implode(',', array_map(self::written(...), $node->children())) . ']',
             default => self::object($node),
         };
     }
@@ -42,8 +42,8 @@ final class Compact
     private static function object(Node $node): string
     {
         $members = [];
-        foreach ($node->children as $member) {
-            $members[$member->key->name ?? ''] = $member;
+        foreach ($node->children() as $member) {
+            $members[$member->key?->name() ?? ''] = $member;
         }
         uksort($members, strcmp(...));
         $written = [];

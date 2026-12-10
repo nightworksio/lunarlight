@@ -48,10 +48,10 @@ final class Read
      */
     public static function members(Node $node, #[SensitiveParameter] array $known): array
     {
-        $children = $node->kind === 'object' ? $node->children : throw self::malformed();
+        $children = $node->kind === 'object' ? $node->children() : throw self::malformed();
         $members = [];
         foreach ($children as $member) {
-            $name = $member->key->name ?? '';
+            $name = $member->key?->name() ?? '';
             if ($member->shadowed && \in_array($name, $known, true)) {
                 throw self::malformed();
             }
@@ -68,7 +68,7 @@ final class Read
      */
     public static function items(Node $node): array
     {
-        return $node->kind === 'array' ? $node->children : throw self::malformed();
+        return $node->kind === 'array' ? $node->children() : throw self::malformed();
     }
 
     /**
@@ -110,7 +110,7 @@ final class Read
     /** What the string `node` is says. */
     public static function textOf(Node $node): string
     {
-        return $node->kind === 'string' && \is_string($node->said) ? $node->said : throw self::malformed();
+        return $node->kind === 'string' && \is_string($node->said()) ? $node->said() : throw self::malformed();
     }
 
     /**
@@ -122,7 +122,7 @@ final class Read
     public static function number(#[SensitiveParameter] array $members, string $name): int
     {
         $member = self::needed($members, $name);
-        $written = $member->kind === 'number' && \is_string($member->said) ? $member->said : '';
+        $written = $member->kind === 'number' && \is_string($member->said()) ? $member->said() : '';
         if (preg_match('/^(?:0|[1-9][0-9]{0,15})\z/', $written) !== 1) {
             throw self::malformed();
         }
@@ -225,6 +225,6 @@ final class Read
     /** What the bool `node` is says: a node says a bool where it is one, and only then. */
     private static function flagOf(Node $node): bool
     {
-        return \is_bool($node->said) ? $node->said : throw self::malformed();
+        return \is_bool($node->said()) ? $node->said() : throw self::malformed();
     }
 }
