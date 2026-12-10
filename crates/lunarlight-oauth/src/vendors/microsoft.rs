@@ -43,6 +43,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use lunarlight_http::HostName;
+use lunarlight_http::idempotency::is_uuid;
 
 use crate::error::{Error, Reason};
 
@@ -229,7 +230,7 @@ impl Tenant {
             "common" => TenantKind::Common,
             "organizations" => TenantKind::Organizations,
             "consumers" => TenantKind::Consumers,
-            _ if is_guid(text) => TenantKind::Id,
+            _ if is_uuid(text) => TenantKind::Id,
             _ if is_domain(text) => TenantKind::Domain,
             _ => return Err(Error::new(Reason::Setting)),
         };
@@ -285,20 +286,6 @@ impl fmt::Display for Tenant {
 #[must_use]
 pub fn default_scope(resource: &str) -> String {
     format!("{}/.default", resource.trim_end_matches('/'))
-}
-
-/// The bytes of a GUID's groups, between its four hyphens.
-const GUID_GROUPS: [usize; 5] = [8, 4, 4, 4, 12];
-
-/// Whether `text` is a GUID: five groups of hexadecimal digits of 8, 4, 4,
-/// 4 and 12, parted by hyphens.
-fn is_guid(text: &str) -> bool {
-    let mut groups = text.split('-');
-    GUID_GROUPS.iter().all(|&length| {
-        groups.next().is_some_and(|group| {
-            group.len() == length && group.bytes().all(|byte| byte.is_ascii_hexdigit())
-        })
-    }) && groups.next().is_none()
 }
 
 /// Whether `text` is a domain a tenant may have verified: a host name of
