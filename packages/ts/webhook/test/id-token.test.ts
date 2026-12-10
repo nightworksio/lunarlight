@@ -346,16 +346,16 @@ test('a clock outside the years there are reads as the earliest of them', async 
     );
 });
 
-test('before 1970 a clock drops the part of a second it has, toward 1970', async () => {
+test('before 1970 too a clock reads the whole second it is in, rounded down', async () => {
     const exact = { leeway: 0 };
-    // Half a second before 1970 is the second 0, in which a token that expires at 0 has expired.
+    // Half a second before 1970 is the second -1, before a token that expires at 0 has expired.
     const expired = signed({ iat: -100, nbf: undefined, exp: 0 });
-    expect(await kind(expired, { ...exact, now: new Date(-500) })).toBe('outside_tolerance');
-    expect(await kind(expired, { ...exact, now: new Date(-1000) })).toBe('ok');
-    // A second and a half before it is the second -1, in which a token issued at -1 is issued.
+    expect(await kind(expired, { ...exact, now: new Date(-500) })).toBe('ok');
+    expect(await kind(expired, { ...exact, now: new Date(0) })).toBe('outside_tolerance');
+    // A second and a half before it is the second -2, before a token issued at -1 is issued.
     const issued = signed({ iat: -1, nbf: undefined, exp: 100 });
-    expect(await kind(issued, { ...exact, now: new Date(-1500) })).toBe('ok');
-    expect(await kind(issued, { ...exact, now: new Date(-2000) })).toBe('outside_tolerance');
+    expect(await kind(issued, { ...exact, now: new Date(-1000) })).toBe('ok');
+    expect(await kind(issued, { ...exact, now: new Date(-1500) })).toBe('outside_tolerance');
     // After 1970 it is the second that has begun.
     const begun = signed({ iat: 1, nbf: undefined, exp: 100 });
     expect(await kind(begun, { ...exact, now: new Date(1999) })).toBe('ok');

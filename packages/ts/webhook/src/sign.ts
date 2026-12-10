@@ -176,12 +176,12 @@ function timeOf({ time }: Row, at: Date): string {
         return '';
     }
     const millis = instant(at);
-    const count = time.unit === 'seconds' ? Math.trunc(millis / 1000) : millis;
-    if (count < 0) {
+    // Before 1970 the count is below zero, which no scheme writes, however little of a second it
+    // is short by.
+    if (millis < 0) {
         throw new Unsigned('time');
     }
-    // Half a second before 1970 is second 0, as the Rust crate's clock counts: `String(-0)` is `0`.
-    return String(count);
+    return String(time.unit === 'seconds' ? Math.floor(millis / 1000) : millis);
 }
 
 /** The id a scheme signs. One that is empty, or holds a full stop, would cover another time. */

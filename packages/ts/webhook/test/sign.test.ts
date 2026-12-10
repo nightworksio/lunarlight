@@ -194,9 +194,10 @@ test('a time before 1970 is written by no scheme', async () => {
     expect(await refused(sign('hubspot', shared, { body, at: before }))).toBe('time');
     expect(await refused(sign('stripe', shared, { body, at: new Date(Number.NaN) }))).toBe('time');
     await expect(sign('github', shared, { body, at: before })).resolves.toHaveLength(1);
-    // Half a second before 1970 is second 0.
-    const half = await sign('stripe', shared, { body, at: new Date(-500) });
-    expect(half[0]?.[1]).toMatch(/^t=0,v1=/);
+    // However little of a second a time is short of 1970.
+    for (const short of [-500, -1]) {
+        expect(await refused(sign('stripe', shared, { body, at: new Date(short) }))).toBe('time');
+    }
     const sent = { method: 'POST', url: 'https://a.example/' };
     const written = await sign('hubspot', shared, { body, at, sent });
     expect(written[1]?.[1]).toBe('1800000000000');

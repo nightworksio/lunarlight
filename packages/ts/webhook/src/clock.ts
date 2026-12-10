@@ -24,11 +24,11 @@ export function instant(now: Date): number {
 }
 
 /**
- * The whole seconds of `now`, without the part of a second it has: before 1970 that is the second
- * nearer to 1970, as the Rust crate's clock counts.
+ * The whole second `now` is in, counted from 1970 and rounded down, as the Rust crate's clock counts
+ * it: half a second before 1970 is the second before it.
  */
 export function secondsOf(now: Date): number {
-    return Math.trunc(instant(now) / 1000);
+    return Math.floor(instant(now) / 1000);
 }
 
 /** The instant nearest to `at`, in milliseconds, that can be named. */

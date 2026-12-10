@@ -141,14 +141,14 @@ test('a clock reads within the years there are, and in whole seconds', async () 
         const given = await delivery(earliest, { now: new Date(at) });
         await expect(verifyToken(given)).resolves.toMatchObject({ proof: 'presented' });
     }
-    // Before 1970 the part of a second is dropped toward 1970: -60.5 seconds is the second -60,
-    // which a token issued at 0 is within a minute of, and -61 is not.
+    // Before 1970 too a moment is the whole second it is in, rounded down: -60 seconds is a
+    // token issued at 0 within a minute, and -60.5 seconds is the second -61, which is not.
     const early = { iat: 0, exp: 60 };
     await expect(
-        verifyToken(await delivery(early, { now: new Date(-60_500) })),
+        verifyToken(await delivery(early, { now: new Date(-60_000) })),
     ).resolves.toBeDefined();
     await expect(
-        verifyToken(await delivery(early, { now: new Date(-61_000) })),
+        verifyToken(await delivery(early, { now: new Date(-60_500) })),
     ).rejects.toMatchObject({ kind: 'outside_tolerance' });
 });
 

@@ -122,7 +122,7 @@ own code, which answers the same. An `until` that is no time is refused, as a
 is read as the earliest of them, which is outside every tolerance, and an
 `until` outside them as the nearest. A token that expires past them is
 accepted until the last of them. A token's times are whole seconds, and a
-`now` before 1970 is read without the part of a second it has.
+`now` is read as the whole second it is in, rounded down, before 1970 too.
 
 ## Headers
 
