@@ -88,7 +88,7 @@ final class Digest
         $checked = false;
         foreach ($members as $key => $member) {
             if (isset(self::HASHES[$key])) {
-                $bytes = $member instanceof Item && $member->bare->kind === 'bytes' ? $member->bare->value : null;
+                $bytes = $member instanceof Item && $member->bare->kind === 'bytes' ? $member->bare->value() : null;
                 $wrong = self::differs($key, \is_string($bytes) ? $bytes : null, $body);
                 if ($wrong !== null) {
                     return $wrong;
