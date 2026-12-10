@@ -9,6 +9,7 @@
 // time: a value forgotten to save memory is a value that is written. Past a count the caller
 // chose, that is said once instead.
 
+import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -16,13 +17,6 @@ import type { Options } from './engine.ts';
 import { Gate } from './gate.ts';
 import { Redactor } from './redactor.ts';
 import { isBlank, spellings } from './spelling.ts';
-
-/**
- * The first and the last time there is, in milliseconds since 1970: those the Rust crate's clock
- * holds, so that a time past them is for as long as the process runs in every language.
- */
-const FIRST = -377_705_023_201_000;
-const LAST = 253_402_207_200_999;
 
 /** For as long as the process runs: after every time there is. */
 const EVER = Infinity;
@@ -282,7 +276,9 @@ function counted(count: number, what: string): number {
  */
 function after(from: number, by: number): number {
     const at = from + by;
-    return Number.isNaN(at) || at < FIRST || at > LAST ? EVER : at;
+    return Number.isNaN(at) || at < EARLIEST_TIMESTAMP_MILLIS || at > LATEST_TIMESTAMP_MILLIS
+        ? EVER
+        : at;
 }
 
 /** `secret`, and each of its lines where it has more than one, by its name. */
