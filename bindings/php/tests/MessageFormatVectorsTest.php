@@ -354,7 +354,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         };
     }
 
-    /** @param list<array{kind: string, name: string, start: int, end: int}> $findings */
+    /** @param list<array{kind: string, name: string, start: int, end: int, meant: ?string}> $findings */
     private static function findings(array $findings): array
     {
         return array_map(
@@ -363,6 +363,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 $finding['name'],
                 $finding['start'],
                 $finding['end'],
+                ...($finding['meant'] === null ? [] : [$finding['meant']]),
             ],
             $findings,
         );

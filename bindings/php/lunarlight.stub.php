@@ -135,13 +135,13 @@ namespace Lunarlight\Native\MessageFormat {
         public function arguments(): array {}
 
         /**
-         * @return list<array{kind: string, name: string, start: int, end: int}>
+         * @return list<array{kind: string, name: string, start: int, end: int, meant: ?string}>
          *
          * @throws \ValueError
          */
         public function check(string $locale): array {}
 
-        /** @return list<array{kind: string, name: string, start: int, end: int}> */
+        /** @return list<array{kind: string, name: string, start: int, end: int, meant: ?string}> */
         public function compare(Message $source): array {}
     }
 
