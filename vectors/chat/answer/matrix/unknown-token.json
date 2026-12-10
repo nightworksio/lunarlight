@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/matrix/unknown-token",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 401,
+    "headers": [],
+    "body": "{\"errcode\": \"M_UNKNOWN_TOKEN\", \"error\": \"Invalid access token passed.\", \"soft_logout\": false}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 401,
+    "code": "M_UNKNOWN_TOKEN"
+  }
+}

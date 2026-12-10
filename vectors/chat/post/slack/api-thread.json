@@ -1,0 +1,95 @@
+{
+  "component": "chat",
+  "case": "post/slack/api-thread",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "limits": {
+        "first": 10,
+        "rest": 60
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0"
+    },
+    "posted": [
+      "1503435956.000247",
+      "1503435957.000248"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "title": "📦 widget v0.1.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postMessage",
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "channel": "C0123456789",
+            "text": "📦 widget v0.1.0\n\n*Added*\n\n<https://example.org/widget/releases/tag/v0.1.0>",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "📦 widget v0.1.0",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Added*"
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "<https://example.org/widget/releases/tag/v0.1.0>"
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        },
+        {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postMessage",
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "channel": "C0123456789",
+            "thread_ts": "1503435956.000247",
+            "text": "• the gate",
+            "blocks": [
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "• the gate"
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

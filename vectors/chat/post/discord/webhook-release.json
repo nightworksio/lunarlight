@@ -1,0 +1,50 @@
+{
+  "component": "chat",
+  "case": "post/discord/webhook-release",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0",
+      "color": [
+        227,
+        154,
+        38
+      ],
+      "time": "2026-10-31T12:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "📦 widget v0.1.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "embeds": [
+              {
+                "title": "📦 widget v0.1.0",
+                "description": "## Added\n\n- the gate",
+                "color": 14916134,
+                "timestamp": "2026-10-31T12:00:00Z",
+                "url": "https://example.org/widget/releases/tag/v0.1.0"
+              }
+            ],
+            "allowed_mentions": {
+              "parse": []
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

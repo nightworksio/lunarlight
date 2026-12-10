@@ -1,0 +1,51 @@
+{
+  "component": "chat",
+  "case": "post/slack/inert",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "post": {
+      "title": "<!channel> @here & <@U123>",
+      "markdown": "Hi @here, <!channel> & <@U0123ABCD> #general"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "<!channel> @here & <@U123>",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "text": "&lt;!channel&gt; @​here &amp; &lt;@​U123&gt;\n\nHi @​here, &lt;!channel&gt; &amp; &lt;@​U0123ABCD&gt; #​general",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "<!channel> @here & <@U123>",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "Hi @​here, &lt;!channel&gt; &amp; &lt;@​U0123ABCD&gt; #​general"
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

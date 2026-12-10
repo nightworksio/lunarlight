@@ -1,0 +1,29 @@
+# The `chat` vectors
+
+A post written as the requests each vendor takes, and each vendor's answer
+read, as `lunarlight-chat` writes and reads them, held in every language
+that answers them. The shapes of `input` and `expect` are written at the
+head of `crates/lunarlight-chat/tests/vectors.rs`.
+
+`post/<vendor>/…` cuts a post and writes the request for each of its
+messages, each with the ids the vendor answered the messages before it
+with; `answer/<vendor>/…` reads one answer. A case named `documented-…` is
+the example the vendor's own page gives. The others are the answers the
+vendors were seen to give, and posts that hold each limit, written so that
+a small text crosses it where the case lowers the vendor's own bound.
+Where a vendor changes what it takes or answers, its page is the source of
+truth, and the vectors and every implementation follow it together.
+
+| Vendor | What | Where the vendor documents it |
+|--------|------|-------------------------------|
+| Slack | an incoming webhook, its `ok`, and the words it refuses with | [Sending messages using incoming webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/) |
+| Slack | `chat.postMessage`, its answer, `thread_ts`, the unfurling turned off, and its errors | [chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/) |
+| Slack | 150 characters of a header, 3000 of a section, 50 blocks | [Header block](https://docs.slack.dev/reference/block-kit/blocks/header-block/); [Section block](https://docs.slack.dev/reference/block-kit/blocks/section-block/); [Blocks](https://docs.slack.dev/reference/block-kit/blocks/) |
+| Discord | executing a webhook with `wait=true`, and a bot's message with its nonce | [Execute Webhook](https://discord.com/developers/docs/resources/webhook#execute-webhook); [Create Message](https://discord.com/developers/docs/resources/message#create-message) |
+| Discord | 256 characters of an embed's title, 4096 of its description, 6000 together, 2000 of a message's content | [Embed limits](https://discord.com/developers/docs/resources/message#embed-object-embed-limits) |
+| Discord | `allowed_mentions` with `parse` empty | [Allowed mentions](https://discord.com/developers/docs/resources/message#allowed-mentions-object) |
+| Discord | the error codes and a rate limit's `retry_after` | [JSON error codes](https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes); [Rate limits](https://discord.com/developers/docs/topics/rate-limits) |
+| Microsoft Teams | a Workflows webhook, its Adaptive Card and its 28 KB | [Create an Incoming Webhook](https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook); [Format cards](https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format) |
+| Matrix | sending `m.room.message` under a transaction id, threads, mentions, and an event's 65,536 bytes | [Client-server API](https://spec.matrix.org/latest/client-server-api/) |
+| Mastodon | posting a status, its options, `in_reply_to_id` and `Idempotency-Key` | [statuses](https://docs.joinmastodon.org/methods/statuses/#create) |
+| Mastodon | 500 characters, each web address counted as 23 | [instance](https://docs.joinmastodon.org/methods/instance/#v2), `configuration.statuses` |

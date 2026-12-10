@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "answer/discord/webhook-message",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"id\": \"1566200000000000020\", \"channel_id\": \"1566184281406177531\", \"type\": 0, \"content\": \"\", \"embeds\": [{\"title\": \"widget v0.1.0\"}], \"flags\": 0, \"pinned\": false}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1566200000000000020",
+      "permalink": null
+    }
+  }
+}

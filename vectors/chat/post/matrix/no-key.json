@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "post/matrix/no-key",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "error": "no_key"
+  }
+}

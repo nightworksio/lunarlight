@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/slack/webhook-channel-is-archived",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "status": 410,
+    "headers": [],
+    "body": "channel_is_archived"
+  },
+  "expect": {
+    "error": "gone",
+    "status": 410,
+    "code": "channel_is_archived"
+  }
+}

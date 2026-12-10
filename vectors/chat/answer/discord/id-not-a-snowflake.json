@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "answer/discord/id-not-a-snowflake",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": \"abc\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": null
+    }
+  }
+}

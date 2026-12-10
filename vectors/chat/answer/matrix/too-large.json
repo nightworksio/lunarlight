@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/matrix/too-large",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 413,
+    "headers": [],
+    "body": "{\"errcode\": \"M_TOO_LARGE\", \"error\": \"event too large\"}"
+  },
+  "expect": {
+    "error": "too_large",
+    "status": 413,
+    "code": "M_TOO_LARGE"
+  }
+}

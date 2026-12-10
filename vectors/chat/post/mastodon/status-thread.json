@@ -1,0 +1,69 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/status-thread",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "visibility": "unlisted",
+        "language": "en",
+        "warning": "release notes"
+      },
+      "limits": {
+        "message": 100
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\nThe gate, which holds every change to its tests, and more besides.",
+      "link": "https://example.org/widget/releases/tag/v0.1.0",
+      "key": "7c4a8d09-ca37-4f8e-9d1c-6b1f0e2a3b4c"
+    },
+    "posted": [
+      "109372843234",
+      "109372843235"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "title": "📦 widget v0.1.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "Idempotency-Key: 848a63bcaaf06d0a858d1ab99bc907ec"
+          ],
+          "body": {
+            "status": "📦 widget v0.1.0\n\nAdded\n\nThe gate, which\n\nhttps://example.org/widget/releases/tag/v0.1.0",
+            "language": "en",
+            "spoiler_text": "release notes",
+            "visibility": "unlisted"
+          },
+          "repeatable": true
+        },
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "Idempotency-Key: 9912a36b71a6650c2989567048583b0f"
+          ],
+          "body": {
+            "status": "holds every change to its tests, and more besides.",
+            "language": "en",
+            "spoiler_text": "release notes",
+            "visibility": "unlisted",
+            "in_reply_to_id": "109372843234"
+          },
+          "repeatable": true
+        }
+      ]
+    }
+  }
+}

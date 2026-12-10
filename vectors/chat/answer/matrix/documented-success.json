@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "answer/matrix/documented-success",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"event_id\": \"$YUwRidLecu:example.com\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "$YUwRidLecu:example.com",
+      "permalink": "https://matrix.to/#/%21abcdefg%3Amatrix.example/%24YUwRidLecu%3Aexample.com"
+    }
+  }
+}

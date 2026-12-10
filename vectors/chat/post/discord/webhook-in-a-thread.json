@@ -1,0 +1,40 @@
+{
+  "component": "chat",
+  "case": "post/discord/webhook-in-a-thread",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?thread_id=1566200000000000001"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "t",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?thread_id=1566200000000000001&wait=true",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "embeds": [
+              {
+                "title": "t",
+                "description": "x"
+              }
+            ],
+            "allowed_mentions": {
+              "parse": []
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

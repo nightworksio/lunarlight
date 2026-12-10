@@ -1,0 +1,38 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/counted-in-graphemes",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "limits": {
+        "title": 3
+      }
+    },
+    "post": {
+      "title": "éééé",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "éé…",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "status": "éé…",
+            "visibility": "public"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

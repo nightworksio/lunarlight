@@ -1,0 +1,28 @@
+{
+  "component": "chat",
+  "case": "post/matrix/unthreaded",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "limits": {
+        "first": 40,
+        "rest": 40
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0",
+      "key": "k-1"
+    },
+    "posted": [
+      null
+    ]
+  },
+  "expect": {
+    "error": "unthreaded"
+  }
+}

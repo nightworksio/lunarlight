@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/slack/no-channel",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": ""
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

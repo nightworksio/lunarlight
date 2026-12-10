@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/slack/link-too-long-for-a-section",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+      "limits": {
+        "rest": 20
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "",
+      "link": "https://example.org/a-long-path"
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

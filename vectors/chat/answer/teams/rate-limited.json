@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "answer/teams/rate-limited",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+    },
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "7"
+      ]
+    ],
+    "body": null
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 7000
+  }
+}

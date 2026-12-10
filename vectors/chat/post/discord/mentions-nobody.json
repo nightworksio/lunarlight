@@ -1,0 +1,40 @@
+{
+  "component": "chat",
+  "case": "post/discord/mentions-nobody",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "post": {
+      "title": "@everyone <@123>",
+      "markdown": "Hi @everyone and @here, <@123> <@&456> [a](https://example.org/x)"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "@everyone <@123>",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz?wait=true",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "embeds": [
+              {
+                "title": "@everyone <@123>",
+                "description": "Hi @​everyone and @​here\\, \\<@​123\\> \\<@​\\&456\\> a (<https://example.org/x>)"
+              }
+            ],
+            "allowed_mentions": {
+              "parse": []
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

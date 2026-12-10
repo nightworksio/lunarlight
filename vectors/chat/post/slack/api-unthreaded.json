@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "post/slack/api-unthreaded",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "limits": {
+        "first": 10,
+        "rest": 60
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0"
+    },
+    "posted": [
+      null
+    ]
+  },
+  "expect": {
+    "error": "unthreaded"
+  }
+}

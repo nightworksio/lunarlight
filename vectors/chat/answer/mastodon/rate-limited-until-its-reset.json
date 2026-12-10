@@ -1,0 +1,36 @@
+{
+  "component": "chat",
+  "case": "answer/mastodon/rate-limited-until-its-reset",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 429,
+    "headers": [
+      [
+        "Date",
+        "Sat, 31 Oct 2026 12:03:30 GMT"
+      ],
+      [
+        "X-RateLimit-Limit",
+        "300"
+      ],
+      [
+        "X-RateLimit-Remaining",
+        "0"
+      ],
+      [
+        "X-RateLimit-Reset",
+        "2026-10-31T12:05:00.000Z"
+      ]
+    ],
+    "body": "{\"error\": \"Too many requests\"}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 90000
+  }
+}

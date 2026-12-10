@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "answer/matrix/limit-exceeded",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "9"
+      ]
+    ],
+    "body": "{\"errcode\": \"M_LIMIT_EXCEEDED\", \"error\": \"Too Many Requests\", \"retry_after_ms\": 2500}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "code": "M_LIMIT_EXCEEDED",
+    "wait_ms": 2500
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "answer/mastodon/created",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json; charset=utf-8"
+      ]
+    ],
+    "body": "{\"id\": \"103704874086360371\", \"created_at\": \"2020-02-26T23:09:14.000Z\", \"in_reply_to_id\": null, \"visibility\": \"public\", \"uri\": \"https://mastodon.example/users/trwnh/statuses/103704874086360371\", \"url\": \"https://mastodon.example/@trwnh/103704874086360371\", \"content\": \"<p>hello world</p>\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "103704874086360371",
+      "permalink": "https://mastodon.example/@trwnh/103704874086360371"
+    }
+  }
+}

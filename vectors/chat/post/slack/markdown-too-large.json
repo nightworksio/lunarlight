@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/slack/markdown-too-large",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+      "limits": {
+        "markdown_bytes": 4
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "12345"
+    }
+  },
+  "expect": {
+    "error": "markdown",
+    "markdown": "too_large"
+  }
+}

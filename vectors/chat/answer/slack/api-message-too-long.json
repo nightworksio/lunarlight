@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "answer/slack/api-message-too-long",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\": false, \"error\": \"msg_too_long\"}"
+  },
+  "expect": {
+    "error": "too_large",
+    "status": 200,
+    "code": "msg_too_long"
+  }
+}

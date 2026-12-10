@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/mastodon/page-not-a-web-address",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": \"103704874086360371\", \"url\": \"javascript:alert(1)\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "103704874086360371",
+      "permalink": null
+    }
+  }
+}

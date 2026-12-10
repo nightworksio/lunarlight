@@ -1,0 +1,59 @@
+{
+  "component": "chat",
+  "case": "post/slack/webhook-release",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "📦 widget v0.1.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "text": "📦 widget v0.1.0\n\n*Added*\n\n• the gate\n\n<https://example.org/widget/releases/tag/v0.1.0>",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "📦 widget v0.1.0",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Added*\n\n• the gate"
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "<https://example.org/widget/releases/tag/v0.1.0>"
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/server-counts-urls-otherwise",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "url_length": 40
+      },
+      "limits": {
+        "message": 50
+      }
+    },
+    "post": {
+      "title": "T",
+      "markdown": "",
+      "link": "https://example.org/x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "T",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "status": "T\n\nhttps://example.org/x",
+            "visibility": "public"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

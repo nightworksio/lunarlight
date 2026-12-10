@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/slack/grapheme-wider-than-a-part",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+      "limits": {
+        "first": 1,
+        "rest": 1
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "é"
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "answer/slack/api-ratelimited",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "7"
+      ]
+    ],
+    "body": "{\"ok\": false, \"error\": \"ratelimited\"}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "code": "ratelimited",
+    "wait_ms": 7000
+  }
+}

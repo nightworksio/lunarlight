@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/slack/bad-link",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "",
+      "link": "javascript:alert(1)"
+    }
+  },
+  "expect": {
+    "error": "bad_link"
+  }
+}

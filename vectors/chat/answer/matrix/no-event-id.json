@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "answer/matrix/no-event-id",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": null
+    }
+  }
+}

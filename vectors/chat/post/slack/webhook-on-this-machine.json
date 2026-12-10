@@ -1,0 +1,44 @@
+{
+  "component": "chat",
+  "case": "post/slack/webhook-on-this-machine",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "http://localhost:8080/hook"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "t",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://localhost:8080/hook",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "text": "t",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "t",
+                  "emoji": true
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

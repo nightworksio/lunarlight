@@ -1,0 +1,57 @@
+{
+  "component": "chat",
+  "case": "post/slack/api-elsewhere",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "base": "http://localhost:9000/api",
+      "agent": "Example/1.0"
+    },
+    "post": {
+      "title": "t",
+      "markdown": "x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "t",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://localhost:9000/api/chat.postMessage",
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: Example/1.0"
+          ],
+          "body": {
+            "channel": "C0123456789",
+            "text": "t\n\nx",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "t",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "x"
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "component": "chat",
+  "case": "post/matrix/cut-by-its-content",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "limits": {
+        "message": 1000
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+      "key": "k-1"
+    },
+    "posted": [
+      "$a:m",
+      "$b:m",
+      "$c:m"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "title": "t",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/dbbd8e8ab0a31d39bb6434dea0bc3a3b",
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "msgtype": "m.text",
+            "body": "t\n\nword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<h4>t</h4>\n<p>word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word</p>",
+            "m.mentions": {}
+          },
+          "repeatable": true
+        },
+        {
+          "method": "PUT",
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/9dd536fa09948b3c5543e7bf38efc575",
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "msgtype": "m.text",
+            "body": "word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<p>word word word word word word word word word word word word word word word word word word word word word word word word word word word</p>",
+            "m.mentions": {},
+            "m.relates_to": {
+              "rel_type": "m.thread",
+              "event_id": "$a:m",
+              "is_falling_back": true,
+              "m.in_reply_to": {
+                "event_id": "$a:m"
+              }
+            }
+          },
+          "repeatable": true
+        },
+        {
+          "method": "PUT",
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/1e29d67ccf13aa3aec0fe5bb1a39dd73",
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "msgtype": "m.text",
+            "body": "word word word word word word",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<p>word word word word word word</p>",
+            "m.mentions": {},
+            "m.relates_to": {
+              "rel_type": "m.thread",
+              "event_id": "$a:m",
+              "is_falling_back": true,
+              "m.in_reply_to": {
+                "event_id": "$b:m"
+              }
+            }
+          },
+          "repeatable": true
+        }
+      ]
+    }
+  }
+}

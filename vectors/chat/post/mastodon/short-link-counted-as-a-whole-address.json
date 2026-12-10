@@ -1,0 +1,39 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/short-link-counted-as-a-whole-address",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "limits": {
+        "message": 26
+      }
+    },
+    "post": {
+      "title": "T",
+      "markdown": "",
+      "link": "https://x.example/a"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "T",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "status": "T\n\nhttps://x.example/a",
+            "visibility": "public"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

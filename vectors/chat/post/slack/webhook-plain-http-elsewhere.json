@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "post/slack/webhook-plain-http-elsewhere",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "http://hooks.example/x"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

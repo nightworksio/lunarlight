@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "post/discord/bad-channel",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "general",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

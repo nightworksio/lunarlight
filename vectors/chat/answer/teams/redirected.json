@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "answer/teams/redirected",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+    },
+    "status": 302,
+    "headers": [
+      [
+        "Location",
+        "https://login.example/"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "refused",
+    "status": 302
+  }
+}

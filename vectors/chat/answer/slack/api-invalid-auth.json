@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "answer/slack/api-invalid-auth",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"ok\": false, \"error\": \"invalid_auth\"}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "invalid_auth"
+  }
+}

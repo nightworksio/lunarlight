@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/slack/api-no-timestamp",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\": true, \"channel\": \"C0123456789\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": null
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/mastodon/unauthorized",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 401,
+    "headers": [],
+    "body": "{\"error\": \"The access token is invalid\"}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 401
+  }
+}

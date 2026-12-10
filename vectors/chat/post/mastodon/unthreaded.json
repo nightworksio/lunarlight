@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/unthreaded",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "limits": {
+        "first": 5,
+        "rest": 5
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "one\n\ntwo"
+    },
+    "posted": [
+      null
+    ]
+  },
+  "expect": {
+    "error": "unthreaded"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/bad-language",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "statuses": {
+        "language": "english"
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_language"
+  }
+}

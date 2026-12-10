@@ -1,0 +1,58 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/each-address-counted",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token",
+      "limits": {
+        "message": 60
+      }
+    },
+    "post": {
+      "title": "T",
+      "markdown": "see https://a.example and http://b.example then more words here"
+    },
+    "posted": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "title": "T",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "status": "T\n\nsee https://a.example and",
+            "visibility": "public"
+          },
+          "repeatable": false
+        },
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "status": "http://b.example then more words here",
+            "visibility": "public",
+            "in_reply_to_id": "1"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

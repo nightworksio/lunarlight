@@ -1,0 +1,51 @@
+{
+  "component": "chat",
+  "case": "post/slack/webhook-documented",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "post": {
+      "title": "New review",
+      "markdown": "Danny Torrence left a 1 star review for your property.\n\n> Doors had too many axe holes, guest in room 237 was far too rowdy, whole place felt stuck in the 1920s."
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "New review",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "text": "New review\n\nDanny Torrence left a 1 star review for your property.\n\n> Doors had too many axe holes, guest in room 237 was far too rowdy, whole place felt stuck in the 1920s.",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "New review",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "Danny Torrence left a 1 star review for your property.\n\n> Doors had too many axe holes, guest in room 237 was far too rowdy, whole place felt stuck in the 1920s."
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

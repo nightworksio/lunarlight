@@ -1,0 +1,44 @@
+{
+  "component": "chat",
+  "case": "post/discord/elsewhere",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "base": "http://127.0.0.1:9000/api/v10"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "t",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:9000/api/v10/channels/1566184281406177531/messages",
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "body": {
+            "embeds": [
+              {
+                "title": "t"
+              }
+            ],
+            "allowed_mentions": {
+              "parse": []
+            }
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

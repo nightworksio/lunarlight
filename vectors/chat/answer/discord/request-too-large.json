@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/discord/request-too-large",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 413,
+    "headers": [],
+    "body": "{\"message\": \"Request entity too large\", \"code\": 40005}"
+  },
+  "expect": {
+    "error": "too_large",
+    "status": 413,
+    "code": "40005"
+  }
+}

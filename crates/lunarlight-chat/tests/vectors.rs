@@ -1,0 +1,321 @@
+//! The shared vectors of `vectors/chat/`, run through this crate.
+//!
+//! # The shape of a vector
+//!
+//! A case's kind is told by its first directory, and its second names the
+//! vendor. Each case's `input` names a `target`:
+//!
+//! - `target` is `{ "vendor" }`, the vendor `slack`, `discord`, `teams`,
+//!   `matrix` or `mastodon`, with `webhook`, a webhook's URL, or else
+//!   `token`, with `place`, a Slack or a Discord channel or a Matrix room,
+//!   and `base`, the API's base, which Matrix and Mastodon need and Slack
+//!   and Discord take in place of their own. It may have `agent`, the
+//!   `User-Agent`; `statuses`, Mastodon's `{ "visibility", "language",
+//!   "warning", "url_length" }`, each of which may be left out; and
+//!   `limits`, `{ "title", "first", "rest", "message", "parts",
+//!   "markdown_bytes" }`, each of which may be left out, and is then the
+//!   vendor's own.
+//!
+//! The kinds:
+//!
+//! - `post/<vendor>/…`: `input` is `{ "target", "post" }`, the post `{
+//!   "title", "markdown" }` with `link`, `color` as `[red, green, blue]`,
+//!   `time` in RFC 3339 and `key`, each of which may be left out. It may
+//!   have `posted`, the id the vendor answered each message with, in
+//!   order, `null` for one it answered with none. `expect` is `{ "ok": {
+//!   "title", "requests" } }`: the title as it is posted, and the request
+//!   for each message, each written with the ids of those before it, as `{
+//!   "method", "url", "headers", "body", "repeatable" }`, each header as
+//!   `Name: value`, credentials shown, and the body as the JSON value it
+//!   is. A refusal names `count` and `most` where it is of how many
+//!   messages a post is cut into, and `markdown`, the kind
+//!   `lunarlight_markdown` names, where the Markdown is not read.
+//! - `answer/<vendor>/…`: `input` is `{ "target", "status", "headers",
+//!   "body" }`, the headers as pairs and the body a text or `null`, one
+//!   longer than a request reads. `expect` is `{ "ok": { "id", "permalink"
+//!   } }`, each `null` where there is none; a refusal names `status`, and
+//!   `code` and `wait_ms` where it has them.
+//!
+//! An error is its kind, as `Kind::name` writes it.
+
+#[cfg(test)]
+mod runner {
+    use jiff::Timestamp;
+    use lunarlight_chat::{
+        Error, Limits, Post, Posted, Statuses, Target, Thread, Vendor, Visibility,
+    };
+    use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
+    use lunarlight_secret::Secret;
+    use lunarlight_testkit::vectors::Vector;
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Aimed {
+        vendor: String,
+        webhook: Option<String>,
+        token: Option<String>,
+        place: Option<String>,
+        base: Option<String>,
+        agent: Option<String>,
+        statuses: Option<Written>,
+        limits: Option<Bounds>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Written {
+        visibility: Option<String>,
+        language: Option<String>,
+        warning: Option<String>,
+        url_length: Option<usize>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Bounds {
+        title: Option<usize>,
+        first: Option<usize>,
+        rest: Option<usize>,
+        message: Option<usize>,
+        parts: Option<usize>,
+        markdown_bytes: Option<usize>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Said {
+        title: String,
+        markdown: String,
+        link: Option<String>,
+        color: Option<[u8; 3]>,
+        time: Option<String>,
+        key: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Posting {
+        target: Aimed,
+        post: Said,
+        #[serde(default)]
+        posted: Vec<Option<String>>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Answered {
+        target: Aimed,
+        status: u16,
+        headers: Vec<(String, String)>,
+        body: Option<String>,
+    }
+
+    fn vendor(name: &str) -> Vendor {
+        match name {
+            "slack" => Vendor::Slack,
+            "discord" => Vendor::Discord,
+            "teams" => Vendor::Teams,
+            "matrix" => Vendor::Matrix,
+            "mastodon" => Vendor::Mastodon,
+            other => panic!("no vendor {other}"),
+        }
+    }
+
+    fn statuses(written: Option<Written>) -> Result<Statuses, Error> {
+        let Some(written) = written else {
+            return Ok(Statuses::new());
+        };
+        let mut statuses = Statuses::new();
+        if let Some(visibility) = written.visibility {
+            statuses = statuses.visibility(match visibility.as_str() {
+                "public" => Visibility::Public,
+                "unlisted" => Visibility::Unlisted,
+                "private" => Visibility::Private,
+                other => panic!("no visibility {other}"),
+            });
+        }
+        if let Some(language) = written.language {
+            statuses = statuses.language(&language)?;
+        }
+        if let Some(warning) = written.warning {
+            statuses = statuses.warning(&warning);
+        }
+        if let Some(length) = written.url_length {
+            statuses = statuses.counting_urls_as(length);
+        }
+        Ok(statuses)
+    }
+
+    fn limits(bounds: Option<Bounds>) -> Limits {
+        let Some(bounds) = bounds else {
+            return Limits::new();
+        };
+        let mut limits = Limits::new();
+        let set = [
+            (bounds.title, Limits::title as fn(Limits, usize) -> Limits),
+            (bounds.first, Limits::first),
+            (bounds.rest, Limits::rest),
+            (bounds.message, Limits::message),
+            (bounds.parts, Limits::parts),
+        ];
+        for (bound, setter) in set {
+            if let Some(bound) = bound {
+                limits = setter(limits, bound);
+            }
+        }
+        if let Some(bytes) = bounds.markdown_bytes {
+            limits = limits.markdown(lunarlight_markdown::Limits::default().bytes(bytes));
+        }
+        limits
+    }
+
+    fn target(aimed: Aimed) -> Result<Target, Error> {
+        let vendor = vendor(&aimed.vendor);
+        let secret = |text: Option<String>| Secret::new(text.unwrap_or_default());
+        let mut target = match (vendor, aimed.webhook) {
+            (Vendor::Slack, Some(url)) => Target::slack_webhook(secret(Some(url)))?,
+            (Vendor::Discord, Some(url)) => Target::discord_webhook(secret(Some(url)))?,
+            (Vendor::Teams, Some(url)) => Target::teams_webhook(secret(Some(url)))?,
+            (Vendor::Slack, None) => Target::slack(
+                secret(aimed.token),
+                aimed.place.as_deref().unwrap_or_default(),
+            )?,
+            (Vendor::Discord, None) => Target::discord(
+                secret(aimed.token),
+                aimed.place.as_deref().unwrap_or_default(),
+            )?,
+            (Vendor::Matrix, _) => Target::matrix(
+                aimed.base.as_deref().unwrap_or_default(),
+                secret(aimed.token),
+                aimed.place.as_deref().unwrap_or_default(),
+            )?,
+            (Vendor::Mastodon, _) => Target::mastodon(
+                aimed.base.as_deref().unwrap_or_default(),
+                secret(aimed.token),
+                statuses(aimed.statuses)?,
+            )?,
+            (other, None) => panic!("{other:?} is reached through a webhook alone"),
+            (other, Some(_)) => panic!("{other:?} has no webhook"),
+        };
+        if let (Some(base), Vendor::Slack | Vendor::Discord) = (&aimed.base, vendor) {
+            target = target.at(base)?;
+        }
+        if let Some(agent) = &aimed.agent {
+            target = target.identified(agent);
+        }
+        Ok(target.limits(limits(aimed.limits)))
+    }
+
+    fn post(said: &Said) -> Result<Post, Error> {
+        let mut post = Post::new(&said.title, &said.markdown)?;
+        if let Some(link) = &said.link {
+            post = post.link(link)?;
+        }
+        if let Some([red, green, blue]) = said.color {
+            post = post.color(red, green, blue);
+        }
+        if let Some(time) = &said.time {
+            post = post.time(time.parse::<Timestamp>().unwrap());
+        }
+        if let Some(key) = &said.key {
+            post = post.key(&IdempotencyKey::new(key).unwrap());
+        }
+        Ok(post)
+    }
+
+    /// `request` as a vector expects it.
+    fn written(request: &Request) -> Json {
+        let headers: Vec<String> = request
+            .headers
+            .iter()
+            .map(|(name, value)| format!("{name}: {}", value.expose().as_str()))
+            .collect();
+        let body: Json = serde_json::from_slice(&request.body).unwrap();
+        json!({
+            "method": request.method.as_str(),
+            "url": request.url.expose().as_str(),
+            "headers": headers,
+            "body": body,
+            "repeatable": request.repeatable,
+        })
+    }
+
+    fn posting(input: Json) -> Result<Json, Error> {
+        let input: Posting = serde_json::from_value(input).unwrap();
+        let target = target(input.target)?;
+        let post = post(&input.post)?;
+        let thread: Thread = target.cut(&post)?;
+        let vendor = target.vendor();
+        let mut posted = Vec::new();
+        let mut requests = Vec::new();
+        for index in 0..thread.len() {
+            requests.push(written(&target.request(&thread, index, &posted)?));
+            if let Some(Some(id)) = input.posted.get(index) {
+                posted.push(Posted::kept(vendor, id)?);
+            }
+        }
+        Ok(json!({ "title": thread.title(), "requests": requests }))
+    }
+
+    fn answering(input: Json) -> Result<Json, Error> {
+        let input: Answered = serde_json::from_value(input).unwrap();
+        let target = target(input.target)?;
+        let response = Response {
+            status: input.status,
+            headers: Headers::received(input.headers),
+            body: input.body.map(String::into_bytes),
+        };
+        let posted = target.read(&response)?;
+        Ok(json!({ "id": posted.id(), "permalink": posted.permalink() }))
+    }
+
+    /// An error as a vector expects it: its kind, and the places it names.
+    fn refused(error: &Error) -> Json {
+        let mut expected = json!({ "error": error.kind() });
+        if let Some(status) = error.status() {
+            expected["status"] = json!(status);
+        }
+        if let Some(code) = error.code() {
+            expected["code"] = json!(code);
+        }
+        if let Some(wait) = error.retry_after() {
+            expected["wait_ms"] = json!(u64::try_from(wait.as_millis()).unwrap());
+        }
+        if let Some((count, most)) = error.sizes() {
+            expected["count"] = json!(count);
+            expected["most"] = json!(most);
+        }
+        if let Some(markdown) = error.markdown() {
+            expected["markdown"] = json!(markdown.name());
+        }
+        expected
+    }
+
+    /// The answer to the case `case`, as its vector expects it.
+    pub(crate) fn answer(case: &str, input: Json) -> Json {
+        let answer = match case.split('/').next() {
+            Some("post") => posting(input),
+            Some("answer") => answering(input),
+            _ => panic!("{case}: no such kind of case"),
+        };
+        match answer {
+            Ok(answer) => json!({ "ok": answer }),
+            Err(error) => refused(&error),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/chat"),
+            "chat",
+            |vector: Vector| {
+                let answer = answer(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
+        .unwrap();
+    }
+}

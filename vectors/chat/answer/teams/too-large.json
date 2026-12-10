@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "answer/teams/too-large",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+    },
+    "status": 413,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "error": "too_large",
+    "status": 413
+  }
+}

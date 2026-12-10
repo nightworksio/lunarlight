@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/mastodon/validation-failed",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"error\": \"Validation failed: Text character limit of 500 exceeded\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 422
+  }
+}

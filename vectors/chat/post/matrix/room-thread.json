@@ -1,0 +1,73 @@
+{
+  "component": "chat",
+  "case": "post/matrix/room-thread",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example",
+      "limits": {
+        "first": 40,
+        "rest": 40
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0",
+      "key": "7c4a8d09-ca37-4f8e-9d1c-6b1f0e2a3b4c"
+    },
+    "posted": [
+      "$root-event:matrix.example",
+      "$second:matrix.example"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "title": "📦 widget v0.1.0",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/848a63bcaaf06d0a858d1ab99bc907ec",
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "msgtype": "m.text",
+            "body": "📦 widget v0.1.0\n\nAdded\n\nhttps://example.org/widget/releases/tag/v0.1.0",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<h4>📦 widget v0.1.0</h4>\n<h2>Added</h2>\n<p><a href=\"https://example.org/widget/releases/tag/v0.1.0\">https://example.org/widget/releases/tag/v0.1.0</a></p>",
+            "m.mentions": {}
+          },
+          "repeatable": true
+        },
+        {
+          "method": "PUT",
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/9912a36b71a6650c2989567048583b0f",
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "msgtype": "m.text",
+            "body": "- the gate",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<ul>\n<li>the gate</li>\n</ul>",
+            "m.mentions": {},
+            "m.relates_to": {
+              "rel_type": "m.thread",
+              "event_id": "$root-event:matrix.example",
+              "is_falling_back": true,
+              "m.in_reply_to": {
+                "event_id": "$root-event:matrix.example"
+              }
+            }
+          },
+          "repeatable": true
+        }
+      ]
+    }
+  }
+}

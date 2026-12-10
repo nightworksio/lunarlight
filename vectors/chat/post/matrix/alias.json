@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "post/matrix/alias",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "#room:matrix.example"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_place"
+  }
+}

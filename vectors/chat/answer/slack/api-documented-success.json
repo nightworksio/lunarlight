@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "answer/slack/api-documented-success",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"channel\": \"C123ABC456\", \"ts\": \"1503435956.000247\", \"message\": {\"text\": \"Here's a message for you\", \"username\": \"ecto1\", \"bot_id\": \"B123ABC456\", \"type\": \"message\", \"subtype\": \"bot_message\", \"ts\": \"1503435956.000247\"}}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1503435956.000247",
+      "permalink": null
+    }
+  }
+}

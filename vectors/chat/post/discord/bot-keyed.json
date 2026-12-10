@@ -1,0 +1,71 @@
+{
+  "component": "chat",
+  "case": "post/discord/bot-keyed",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)",
+      "limits": {
+        "first": 10,
+        "rest": 60
+      }
+    },
+    "post": {
+      "title": "📦 widget v0.1.0",
+      "markdown": "## Added\n\n- the gate",
+      "link": "https://example.org/widget/releases/tag/v0.1.0",
+      "key": "7c4a8d09-ca37-4f8e-9d1c-6b1f0e2a3b4c"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "📦 widget v0.1.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages",
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "body": {
+            "embeds": [
+              {
+                "title": "📦 widget v0.1.0",
+                "description": "## Added",
+                "url": "https://example.org/widget/releases/tag/v0.1.0"
+              }
+            ],
+            "allowed_mentions": {
+              "parse": []
+            },
+            "nonce": "848a63bcaaf06d0a858d1ab99",
+            "enforce_nonce": true
+          },
+          "repeatable": true
+        },
+        {
+          "method": "POST",
+          "url": "https://discord.com/api/v10/channels/1566184281406177531/messages",
+          "headers": [
+            "Authorization: Bot bot-test-token",
+            "Content-Type: application/json; charset=utf-8",
+            "User-Agent: DiscordBot (https://example.org/bot, 1.0)"
+          ],
+          "body": {
+            "content": "- the gate",
+            "allowed_mentions": {
+              "parse": []
+            },
+            "nonce": "9912a36b71a6650c298956704",
+            "enforce_nonce": true
+          },
+          "repeatable": true
+        }
+      ]
+    }
+  }
+}

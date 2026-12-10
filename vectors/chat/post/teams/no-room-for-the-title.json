@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "post/teams/no-room-for-the-title",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop",
+      "limits": {
+        "message": 200
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "too_narrow"
+  }
+}

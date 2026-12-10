@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "answer/discord/documented-invalid-form-body",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{\"code\": 50035, \"errors\": {\"content\": {\"_errors\": [{\"code\": \"BASE_TYPE_MAX_LENGTH\", \"message\": \"Must be 2000 or fewer in length.\"}]}}, \"message\": \"Invalid Form Body\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 400,
+    "code": "50035"
+  }
+}

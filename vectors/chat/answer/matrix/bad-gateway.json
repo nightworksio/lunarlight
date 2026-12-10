@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "answer/matrix/bad-gateway",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "status": 502,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "error": "down",
+    "status": 502
+  }
+}

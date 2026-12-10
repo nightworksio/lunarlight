@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "answer/slack/api-bad-gateway",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 502,
+    "headers": [
+      [
+        "Retry-After",
+        "30"
+      ]
+    ],
+    "body": null
+  },
+  "expect": {
+    "error": "down",
+    "status": 502,
+    "wait_ms": 30000
+  }
+}

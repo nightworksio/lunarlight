@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "answer/teams/schema-mismatch",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+    },
+    "status": 400,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"error\": {\"code\": \"TriggerInputSchemaMismatch\", \"message\": \"The input body for trigger 'manual' of type 'Request' did not match its schema definition.\"}}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 400,
+    "code": "TriggerInputSchemaMismatch"
+  }
+}

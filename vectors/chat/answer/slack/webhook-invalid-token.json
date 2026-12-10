@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/slack/webhook-invalid-token",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+    },
+    "status": 403,
+    "headers": [],
+    "body": "invalid_token"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 403,
+    "code": "invalid_token"
+  }
+}

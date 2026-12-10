@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "post/slack/too-many-parts",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "webhook": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+      "limits": {
+        "first": 5,
+        "rest": 5,
+        "parts": 2
+      }
+    },
+    "post": {
+      "title": "t",
+      "markdown": "one\n\ntwo\n\nthree"
+    }
+  },
+  "expect": {
+    "error": "too_many_parts",
+    "count": 3,
+    "most": 2
+  }
+}

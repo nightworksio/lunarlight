@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/slack/api-unnamed-error",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\": false}"
+  },
+  "expect": {
+    "error": "refused",
+    "status": 200
+  }
+}

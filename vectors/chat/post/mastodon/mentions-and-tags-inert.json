@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/mentions-and-tags-inert",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "post": {
+      "title": "@admin@mastodon.example",
+      "markdown": "cc @admin@mastodon.example #release"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "@admin@mastodon.example",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://mastodon.example/api/v1/statuses",
+          "headers": [
+            "Authorization: Bearer test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "status": "@​admin@​mastodon.example\n\ncc @​admin@​mastodon.example #​release",
+            "visibility": "public"
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "answer/discord/webhook-no-content",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "status": 204,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "id": null,
+      "permalink": null
+    }
+  }
+}

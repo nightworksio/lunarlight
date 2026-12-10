@@ -1,0 +1,40 @@
+{
+  "component": "chat",
+  "case": "post/matrix/html",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "base": "https://matrix.example",
+      "token": "syt_test_token",
+      "place": "!abcdefg:matrix.example"
+    },
+    "post": {
+      "title": "Notes <b>",
+      "markdown": "**Bold** and [a link](https://example.org/x) for @room\n\n[Ann](https://matrix.to/#/@ann:example.org)",
+      "key": "k-1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Notes <b>",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://matrix.example/_matrix/client/v3/rooms/%21abcdefg%3Amatrix.example/send/m.room.message/dbbd8e8ab0a31d39bb6434dea0bc3a3b",
+          "headers": [
+            "Authorization: Bearer syt_test_token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "msgtype": "m.text",
+            "body": "Notes <b>\n\nBold and a link (https://example.org/x) for @​room\n\nAnn",
+            "format": "org.matrix.custom.html",
+            "formatted_body": "<h4>Notes &lt;b&gt;</h4>\n<p><strong>Bold</strong> and a link (<a href=\"https://example.org/x\">https://example.org/x</a>) for @​room</p>\n<p>Ann</p>",
+            "m.mentions": {}
+          },
+          "repeatable": true
+        }
+      ]
+    }
+  }
+}

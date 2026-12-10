@@ -1,0 +1,57 @@
+{
+  "component": "chat",
+  "case": "post/teams/escaped",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "webhook": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop"
+    },
+    "post": {
+      "title": "v2.0 *now* [here](x)",
+      "markdown": "1. one_two\n2. **bold** ~~gone~~ `code`"
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "v2.0 *now* [here](x)",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://prod-00.westeurope.logic.azure.com:443/workflows/0123abcd/triggers/manual/paths/invoke?api-version=2016-06-01&sig=abcdefghijklmnop",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "type": "message",
+            "attachments": [
+              {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": null,
+                "content": {
+                  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "type": "AdaptiveCard",
+                  "version": "1.0",
+                  "body": [
+                    {
+                      "type": "TextBlock",
+                      "text": "v2\\.0 \\*now\\* \\[here\\]\\(x\\)",
+                      "size": "Large",
+                      "weight": "Bolder",
+                      "wrap": true
+                    },
+                    {
+                      "type": "TextBlock",
+                      "text": "1. one\\_two\n2. **bold** gone code",
+                      "wrap": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

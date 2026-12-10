@@ -1,0 +1,24 @@
+{
+  "component": "chat",
+  "case": "answer/mastodon/service-unavailable",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "base": "https://mastodon.example",
+      "token": "test-token"
+    },
+    "status": 503,
+    "headers": [
+      [
+        "Retry-After",
+        "30"
+      ]
+    ],
+    "body": "{\"error\": \"Service unavailable\"}"
+  },
+  "expect": {
+    "error": "down",
+    "status": 503,
+    "wait_ms": 30000
+  }
+}

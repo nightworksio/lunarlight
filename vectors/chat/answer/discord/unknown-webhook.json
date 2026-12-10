@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "answer/discord/unknown-webhook",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "webhook": "https://discord.com/api/webhooks/1566184281406177531/abcdefghijklmnopqrstuvwxyz"
+    },
+    "status": 404,
+    "headers": [],
+    "body": "{\"message\": \"Unknown Webhook\", \"code\": 10015}"
+  },
+  "expect": {
+    "error": "gone",
+    "status": 404,
+    "code": "10015"
+  }
+}
