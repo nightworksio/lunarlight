@@ -232,7 +232,9 @@ test('a document is read as JSON within its limits, as the Rust crate reads it',
     expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(1)))).toBe('too_large');
     expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(2)))).toBe('ok');
     expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(0)))).toBe('too_large');
-    expect(kind(() => webfinger.Jrd.read('{"a":"\u00e9"}', new Limits().bytes(9)))).toBe('too_large');
+    expect(kind(() => webfinger.Jrd.read('{"a":"\u00e9"}', new Limits().bytes(9)))).toBe(
+        'too_large',
+    );
     expect(kind(() => webfinger.Jrd.read('{"a":"\u00e9"}', new Limits().bytes(10)))).toBe('ok');
     for (const wrong of [-1, 0.5]) {
         expect(() => new Limits().bytes(wrong)).toThrow(
