@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { afterLine, index, lineEnd } from '../src/edit.ts';
+import { afterLine, alike, index, lineEnd } from '../src/edit.ts';
 import { Limits, put, read, type Scalar, set, YamlError } from '../src/index.ts';
 import { own, properties } from '../src/properties.ts';
 
@@ -213,6 +213,10 @@ test('the helpers answer at the edges of a text', () => {
     expect(lineEnd(['a'])).toBe('\n');
     expect(lineEnd(['a', '\r', '\n'])).toBe('\r\n');
     expect(lineEnd(['a', '\r', 'b'])).toBe('\r');
+    expect(alike(Array.from('a: 1'), Array.from('{a: 1}'))).toBe(true);
+    expect(alike(Array.from('a: [1'), Array.from('a: [1, '))).toBe(true);
+    expect(alike(Array.from('a: [1'), Array.from('a: 1'))).toBe(false);
+    expect(alike(Array.from('a: |+\n  x\n '), Array.from('a: |+\n  x\n \n'))).toBe(false);
 });
 
 describe('tags', () => {

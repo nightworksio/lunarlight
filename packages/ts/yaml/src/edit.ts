@@ -183,7 +183,7 @@ class Walker {
      */
     walk(): Found {
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
-        const parser = new Parser(this.#chars.map((c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '�' : c)));
+        const parser = new Parser(readable(this.#chars));
         for (;;) {
             // A text that reads has the value or the collection the walk ends at, before its end.
             const [event, span] = parser.next() as readonly [Event, Span];
@@ -537,6 +537,12 @@ function says(target: Found & { scalar: true }, value: Scalar): boolean {
 /**
  * The text with the keys of `path` added after the line `end` is on, at the place's column, each a
  * mapping within the one before but the last, which holds `value`.
+ *
+ * A text that does not end in a line end is given one before the keys, but for one whose last line
+ * is spaces alone: a block that keeps its line ends reads such a line as one of them where a line
+ * end follows it, and at the end of the text only where it is as deep as the block's lines, or
+ * where the block has no other line. Where ending the line would make it one more, it holds nothing
+ * the text says, and the keys take its place. A tab may be a block's text, and is never taken away.
  */
 function added(
     chars: readonly string[],
@@ -545,11 +551,18 @@ function added(
     value: Scalar,
 ): string {
     const end = lineEnd(chars);
-    const at = afterLine(chars, place.end);
+    let at = afterLine(chars, place.end);
+    const after = chars.slice(at);
     let lines = '';
     const last = chars.at(-1);
     if (at === chars.length && last !== undefined && last !== '\n' && last !== '\r') {
-        lines += end;
+        const line = Math.max(chars.lastIndexOf('\n'), chars.lastIndexOf('\r')) + 1;
+        const blank = chars.slice(line).every((character) => character === ' ');
+        if (blank && !alike(chars, [...chars, ...Array.from(end)])) {
+            at = line;
+        } else {
+            lines += end;
+        }
     }
     path.forEach((name, number) => {
         lines += `${' '.repeat(place.column + number * place.step)}${key(name)}:`;
@@ -558,5 +571,33 @@ function added(
         }
         lines += end;
     });
-    return [...chars.slice(0, at), lines, ...chars.slice(at)].join('');
+    return [...chars.slice(0, at), lines, ...after].join('');
+}
+
+/** `chars` as the parser reads them: an unpaired surrogate as U+FFFD, as its UTF-8 is read. */
+function readable(chars: readonly string[]): string[] {
+    return chars.map((c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '\ufffd' : c));
+}
+
+/**
+ * Whether two texts read as the same events, wherever each is. A text the parser refuses reads as
+ * the events before the refusal.
+ */
+export function alike(one: readonly string[], other: readonly string[]): boolean {
+    return events(one) === events(other);
+}
+
+/** The events `chars` reads as, written as text, up to the first the parser refuses. */
+function events(chars: readonly string[]): string {
+    const parser = new Parser(readable(chars));
+    let found = '';
+    try {
+        for (let parsed = parser.next(); parsed !== undefined; parsed = parser.next()) {
+            // Every event of a kind is made with its fields in one order.
+            found += JSON.stringify(parsed[0]);
+        }
+    } catch {
+        // What the parser refuses ends the events.
+    }
+    return found;
 }
