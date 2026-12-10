@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\MessageFormat\Internal;
 
 use Lunarlight\Locale\Tag;
+use Lunarlight\Named\Nearest;
 use SensitiveParameter;
 
 /**
@@ -15,7 +16,7 @@ use SensitiveParameter;
  */
 final class Checker
 {
-    /** @var list<array{end: int, kind: string, name: string, start: int}> */
+    /** @var list<array{end: int, kind: string, meant: ?string, name: string, start: int}> */
     private array $findings = [];
 
     /**
@@ -32,7 +33,7 @@ final class Checker
      * What is wrong with the message in the language it is written in: its plural categories,
      * and markup that is not paired.
      *
-     * @return list<array{end: int, kind: string, name: string, start: int}> by name in order
+     * @return list<array{end: int, kind: string, meant: ?string, name: string, start: int}> by name in order
      */
     public static function check(Tree $message, Tag $locale): array
     {
@@ -52,13 +53,13 @@ final class Checker
      * What is wrong with `message` as a translation of `source`: its arguments, what it takes
      * them for, and its markup.
      *
-     * @return list<array{end: int, kind: string, name: string, start: int}> by name in order
+     * @return list<array{end: int, kind: string, meant: ?string, name: string, start: int}> by name in order
      */
     public static function compare(Tree $message, Tree $source): array
     {
         $findings = [];
         $find = static function (string $kind, string $name, int $start, int $end) use (&$findings): void {
-            $findings[] = ['end' => $end, 'kind' => $kind, 'name' => $name, 'start' => $start];
+            $findings[] = ['end' => $end, 'kind' => $kind, 'meant' => null, 'name' => $name, 'start' => $start];
         };
         $needed = array_column(Needs::of($message), null, 'name');
         $known = array_column(Needs::of($source), null, 'name');
@@ -213,7 +214,8 @@ final class Checker
                 continue;
             }
             if (!\in_array($key, Plural::CATEGORIES, true)) {
-                $this->find('bad_variant_key', $key, $variant->start, $variant->end);
+                $meant = Nearest::to($key, Plural::CATEGORIES);
+                $this->find('bad_variant_key', $key, $variant->start, $variant->end, $meant);
             } elseif (!\in_array($key, array_column($has, 0), true)) {
                 $this->find('unused_category', $key, $variant->start, $variant->end);
             }
@@ -228,9 +230,10 @@ final class Checker
         }
     }
 
-    private function find(string $kind, string $name, int $start, int $end): void
+    /** A finding, and where its name is a slip of one there is, the one it most likely meant. */
+    private function find(string $kind, string $name, int $start, int $end, ?string $meant = null): void
     {
-        $this->findings[] = ['end' => $end, 'kind' => $kind, 'name' => $name, 'start' => $start];
+        $this->findings[] = ['end' => $end, 'kind' => $kind, 'meant' => $meant, 'name' => $name, 'start' => $start];
     }
 
     /**

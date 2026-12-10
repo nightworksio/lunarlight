@@ -133,9 +133,10 @@ final readonly class Message
      * has and there is no variant for (`missing_category`), one it does not have
      * (`unused_category`), a key of a number that is neither a number nor a category
      * (`bad_variant_key`), and markup, or a tag in its text, that is not paired
-     * (`unpaired_markup`). Each with the name it is about and its place.
+     * (`unpaired_markup`). Each with the name it is about and its place, and `meant`: for a key
+     * that is a slip of a plural category, the category it most likely meant, and otherwise null.
      *
-     * @return list<array{end: int, kind: string, name: string, start: int}>
+     * @return list<array{end: int, kind: string, meant: ?string, name: string, start: int}>
      *
      * @throws ValueError where `locale` is no language tag
      */
@@ -144,7 +145,7 @@ final readonly class Message
         if ($this->native !== null) {
             Language::tag($locale);
 
-            /** @var list<array{end: int, kind: string, name: string, start: int}> */
+            /** @var list<array{end: int, kind: string, meant: ?string, name: string, start: int}> */
             return self::sorted($this->native->check($locale));
         }
 
@@ -158,14 +159,14 @@ final readonly class Message
      * same of markup (`missing_markup`, `unknown_markup`). Each with the name it is about and
      * its place.
      *
-     * @return list<array{end: int, kind: string, name: string, start: int}>
+     * @return list<array{end: int, kind: string, meant: ?string, name: string, start: int}>
      */
     public function compare(self $source): array
     {
         if ($this->native !== null) {
             $native = $source->native ?? NativeMessage::parse($source->text, $source->syntax);
 
-            /** @var list<array{end: int, kind: string, name: string, start: int}> */
+            /** @var list<array{end: int, kind: string, meant: ?string, name: string, start: int}> */
             return self::sorted($this->native->compare($native));
         }
 

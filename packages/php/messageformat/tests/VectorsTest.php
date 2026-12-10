@@ -210,9 +210,9 @@ final class VectorsTest extends VectorsTestCase
     }
 
     /**
-     * @param list<array{end: int, kind: string, name: string, start: int}> $findings
+     * @param list<array{end: int, kind: string, meant: ?string, name: string, start: int}> $findings
      *
-     * @return list<array{string, string, int, int}>
+     * @return list<list<int|string>>
      */
     private static function findings(array $findings): array
     {
@@ -222,6 +222,7 @@ final class VectorsTest extends VectorsTestCase
                 $finding['name'],
                 $finding['start'],
                 $finding['end'],
+                ...($finding['meant'] === null ? [] : [$finding['meant']]),
             ],
             $findings,
         );

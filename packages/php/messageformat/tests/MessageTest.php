@@ -84,9 +84,17 @@ final class MessageTest extends TestCase
         $findings = $message->check('ar');
         self::assertNotSame([], $findings);
         foreach ($findings as $finding) {
-            self::assertSame(['end', 'kind', 'name', 'start'], array_keys($finding));
+            self::assertSame(['end', 'kind', 'meant', 'name', 'start'], array_keys($finding));
             self::assertSame('missing_category', $finding['kind']);
         }
+        $slip = Message::parse(".input {\$n :number}\n.match \$n\nonw {{one}}\n* {{other}}")->check('en');
+        self::assertSame(
+            [['bad_variant_key', 'onw', 'one'], ['missing_category', 'one', null]],
+            array_map(
+                static fn(array $finding): array => [$finding['kind'], $finding['name'], $finding['meant']],
+                $slip,
+            ),
+        );
         self::assertSame(
             '"" cannot be where it is in a language tag',
             self::refused(static fn(): array => $message->check(''))->getMessage(),
@@ -98,8 +106,8 @@ final class MessageTest extends TestCase
         $source = Message::parse('Hello {$name}');
         $translation = Message::parse('Hallo {$naam}');
         self::assertSame([
-            ['end' => 13, 'kind' => 'missing_argument', 'name' => 'name', 'start' => 6],
-            ['end' => 13, 'kind' => 'unknown_argument', 'name' => 'naam', 'start' => 6],
+            ['end' => 13, 'kind' => 'missing_argument', 'meant' => null, 'name' => 'name', 'start' => 6],
+            ['end' => 13, 'kind' => 'unknown_argument', 'meant' => null, 'name' => 'naam', 'start' => 6],
         ], $translation->compare($source));
         self::assertSame([], $source->compare(Message::parse('Hello {name}', 'mf1')));
     }
