@@ -30,6 +30,10 @@
 //    the root issued or an issue of the root itself. The key's own certificate is never its own
 //    anchor: one that has a root's name and key is that root, and vouches for no key.
 //
+// The roots are held to no dates. A root is a trust anchor the caller chose, a name and a key, and
+// not a certificate the chain relies on for its validity (RFC 5280, section 6.1.1, takes the
+// anchor's name and key alone), so one past its own dates still anchors a chain.
+//
 // Nothing here asks anybody anything: no revocation list is fetched, and the roots are the caller's.
 
 import { type Bytes, same, textOf } from '@nightworksio/lunarlight-bytes';
