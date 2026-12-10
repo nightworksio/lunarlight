@@ -9,8 +9,9 @@
 //! hold.
 //!
 //! `expect` is `{ "ok": { "format", "title", "link", "entries" } }`, with
-//! each entry as `{ "id", "link", "title", "summary", "content",
-//! "published", "updated" }`. A text is `{ "markup", "value" }`, a time is
+//! each entry as `{ "id", "link", "written_link", "title", "summary",
+//! "content", "published", "updated" }`, `written_link` the link as the feed
+//! writes it, trimmed, read against no base and whatever its scheme. A text is `{ "markup", "value" }`, a time is
 //! RFC 3339 in UTC with a `Z` and with as many digits of a second as it
 //! has, and a field that is missing is `null`. An error is its kind.
 
@@ -70,6 +71,7 @@ mod runner {
         json!({
             "id": entry.id(),
             "link": entry.link(),
+            "written_link": entry.written_link(),
             "title": text(entry.title()),
             "summary": text(entry.summary()),
             "content": text(entry.content()),

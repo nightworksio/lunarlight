@@ -29,6 +29,11 @@ impl Written {
             base,
         })
     }
+
+    /// The link as it is written, trimmed.
+    pub(crate) fn into_href(self) -> String {
+        self.href
+    }
 }
 
 /// Every `xml:base` of a feed, in the order they are written, each with the

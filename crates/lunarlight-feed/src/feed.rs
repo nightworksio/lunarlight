@@ -119,6 +119,7 @@ impl fmt::Debug for Text {
 pub struct Entry {
     pub(crate) id: Option<String>,
     pub(crate) link: Option<String>,
+    pub(crate) written_link: Option<String>,
     pub(crate) title: Option<Text>,
     pub(crate) summary: Option<Text>,
     pub(crate) content: Option<Text>,
@@ -144,6 +145,22 @@ impl Entry {
     #[must_use]
     pub fn link(&self) -> Option<&str> {
         self.link.as_deref()
+    }
+
+    /// Its link as the feed writes it, with the whitespace around it left
+    /// out, and nothing else done to it: it is read against no base, its
+    /// host and path are not written as a browser writes them, and it is
+    /// not held to be a web address, so a relative link, a `javascript:`
+    /// one and one that carries a private feed's credential are each given
+    /// as they are written.
+    ///
+    /// It is what an entry was known by where a reader kept the link as it
+    /// came, and the same link written the same way is the same text from
+    /// one read of the feed to the next. What to show and to open is
+    /// [`Entry::link`].
+    #[must_use]
+    pub fn written_link(&self) -> Option<&str> {
+        self.written_link.as_deref()
     }
 
     /// Its title. RSS's is plain text, Atom's is of the type it declares.
@@ -287,10 +304,12 @@ pub(crate) struct Draft {
 }
 
 impl Draft {
-    /// The entry, with its link made whole by `resolved`.
+    /// The entry, with its link made whole by `resolved`, and as it is
+    /// written.
     pub(crate) fn finish(self, resolved: &Resolved) -> Entry {
         Entry {
-            link: self.link.and_then(|link| resolved.link(&link)),
+            link: self.link.as_ref().and_then(|link| resolved.link(link)),
+            written_link: self.link.map(Written::into_href),
             ..self.entry
         }
     }

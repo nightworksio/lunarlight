@@ -78,6 +78,7 @@ fn draft(item: &Object<'_>) -> Draft {
         entry: Entry {
             id: id.filter(|id| !id.is_empty()).map(str::to_owned),
             link: None,
+            written_link: None,
             title: text("title", Markup::Plain, true),
             summary: text("summary", Markup::Plain, false),
             content: text("content_html", Markup::Html, false)

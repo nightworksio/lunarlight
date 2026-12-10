@@ -38,6 +38,7 @@ fn an_entry_falls_back_from_one_field_to_the_next() {
     let full = Entry {
         id: Some("1".to_owned()),
         link: Some("https://example.org/1".to_owned()),
+        written_link: Some("/1".to_owned()),
         title: Text::of(Markup::Plain, "One", true),
         summary: summary.clone(),
         content: content.clone(),
@@ -46,6 +47,7 @@ fn an_entry_falls_back_from_one_field_to_the_next() {
     };
     assert_eq!(full.id(), Some("1"));
     assert_eq!(full.link(), Some("https://example.org/1"));
+    assert_eq!(full.written_link(), Some("/1"));
     assert_eq!(full.title().map(Text::as_str), Some("One"));
     assert_eq!(full.summary(), summary.as_ref());
     assert_eq!(full.content(), content.as_ref());
@@ -97,6 +99,7 @@ fn nothing_a_feed_says_is_printed() {
     let entry = Entry {
         id: Some(link.to_owned()),
         link: Some(link.to_owned()),
+        written_link: Some(link.to_owned()),
         title: Text::of(Markup::Plain, "hunter2", true),
         summary: Text::of(Markup::Html, "<p>hunter3</p>", false),
         content: None,
