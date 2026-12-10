@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/no-digit-before-the-point",
+  "input": {
+    "text": ".5 MB"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

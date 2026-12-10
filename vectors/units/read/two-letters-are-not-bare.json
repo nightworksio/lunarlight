@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "read/two-letters-are-not-bare",
+  "input": {
+    "text": "1 Ki",
+    "bare": "binary"
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

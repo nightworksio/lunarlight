@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/an-odd-half-is-rounded-up",
+  "input": {
+    "bytes": "1150000",
+    "system": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.2 MB"
+    }
+  }
+}

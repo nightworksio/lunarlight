@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-byte-short-of-two-gibibytes",
+  "input": {
+    "bytes": "2147483647",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "2.0 GiB"
+    }
+  }
+}

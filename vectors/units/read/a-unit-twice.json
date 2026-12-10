@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-unit-twice",
+  "input": {
+    "text": "1 GB GB"
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

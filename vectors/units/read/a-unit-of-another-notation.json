@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-unit-of-another-notation",
+  "input": {
+    "text": "1 Ki"
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

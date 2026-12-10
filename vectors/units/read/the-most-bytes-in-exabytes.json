@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/the-most-bytes-in-exabytes",
+  "input": {
+    "text": "9.223372036854775807 EB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "9223372036854775807"
+    }
+  }
+}

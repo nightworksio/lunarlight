@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "read/kb-in-capitals-whatever-a-bare-letter-means",
+  "input": {
+    "text": "1 KB",
+    "bare": "binary"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}

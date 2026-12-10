@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-unit-alone",
+  "input": {
+    "text": "GB"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

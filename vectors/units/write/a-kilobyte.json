@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-kilobyte",
+  "input": {
+    "bytes": "1000",
+    "system": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.0 kB"
+    }
+  }
+}

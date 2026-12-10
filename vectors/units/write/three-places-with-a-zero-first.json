@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "write/three-places-with-a-zero-first",
+  "input": {
+    "bytes": "1050000000",
+    "system": "decimal",
+    "places": 3
+  },
+  "expect": {
+    "ok": {
+      "written": "1.050 GB"
+    }
+  }
+}

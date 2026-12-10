@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/zeros-first",
+  "input": {
+    "text": "007 kB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "7000"
+    }
+  }
+}

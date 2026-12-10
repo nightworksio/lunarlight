@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "write/two-places-in-binary",
+  "input": {
+    "bytes": "123456789",
+    "system": "binary",
+    "places": 2
+  },
+  "expect": {
+    "ok": {
+      "written": "117.74 MiB"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "read/a-bare-e-in-binary",
+  "input": {
+    "text": "7 E",
+    "bare": "binary"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "8070450532247928832"
+    }
+  }
+}

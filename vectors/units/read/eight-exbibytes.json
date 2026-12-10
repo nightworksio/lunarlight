@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/eight-exbibytes",
+  "input": {
+    "text": "8 EiB"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

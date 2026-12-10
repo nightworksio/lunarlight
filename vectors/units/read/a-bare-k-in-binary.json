@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "read/a-bare-k-in-binary",
+  "input": {
+    "text": "1 K",
+    "bare": "binary"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1024"
+    }
+  }
+}

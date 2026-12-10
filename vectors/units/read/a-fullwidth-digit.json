@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-fullwidth-digit",
+  "input": {
+    "text": "１ kB"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

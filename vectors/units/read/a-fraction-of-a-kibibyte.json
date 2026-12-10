@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/a-fraction-of-a-kibibyte",
+  "input": {
+    "text": "1.5 KiB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1536"
+    }
+  }
+}

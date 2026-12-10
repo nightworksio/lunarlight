@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-megabit",
+  "input": {
+    "text": "1 Mb"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}

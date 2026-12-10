@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/zeros-at-the-end-are-no-places",
+  "input": {
+    "text": "2.000000000000000000000000000000 GiB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "2147483648"
+    }
+  }
+}

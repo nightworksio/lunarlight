@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-thousand-bytes-in-binary",
+  "input": {
+    "bytes": "1000",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "1000 B"
+    }
+  }
+}

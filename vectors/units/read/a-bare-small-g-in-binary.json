@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "read/a-bare-small-g-in-binary",
+  "input": {
+    "text": "10g",
+    "bare": "binary"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "10737418240"
+    }
+  }
+}

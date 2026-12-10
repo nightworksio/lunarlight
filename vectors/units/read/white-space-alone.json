@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/white-space-alone",
+  "input": {
+    "text": " \t\n"
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

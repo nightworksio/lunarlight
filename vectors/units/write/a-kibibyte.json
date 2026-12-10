@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-kibibyte",
+  "input": {
+    "bytes": "1024",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.0 KiB"
+    }
+  }
+}

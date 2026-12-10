@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/two-points",
+  "input": {
+    "text": "1.5.2 MB"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

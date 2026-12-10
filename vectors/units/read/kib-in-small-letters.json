@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/kib-in-small-letters",
+  "input": {
+    "text": "1 kib"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}

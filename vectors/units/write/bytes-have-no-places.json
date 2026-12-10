@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "write/bytes-have-no-places",
+  "input": {
+    "bytes": "512",
+    "system": "decimal",
+    "places": 3
+  },
+  "expect": {
+    "ok": {
+      "written": "512 B"
+    }
+  }
+}

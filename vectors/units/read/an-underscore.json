@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/an-underscore",
+  "input": {
+    "text": "1_000 B"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

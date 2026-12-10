@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-byte-past-the-most",
+  "input": {
+    "text": "9223372036854775808"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

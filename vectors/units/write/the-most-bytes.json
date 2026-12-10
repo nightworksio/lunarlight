@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/the-most-bytes",
+  "input": {
+    "bytes": "9223372036854775807",
+    "system": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "written": "9.2 EB"
+    }
+  }
+}

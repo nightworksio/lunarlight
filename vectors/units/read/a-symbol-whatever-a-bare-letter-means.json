@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "read/a-symbol-whatever-a-bare-letter-means",
+  "input": {
+    "text": "1 GB",
+    "bare": "binary"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1000000000"
+    }
+  }
+}

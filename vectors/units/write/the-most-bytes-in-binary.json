@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/the-most-bytes-in-binary",
+  "input": {
+    "bytes": "9223372036854775807",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "8.0 EiB"
+    }
+  }
+}

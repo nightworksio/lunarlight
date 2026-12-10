@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "read/a-bare-k-in-decimal",
+  "input": {
+    "text": "1 K",
+    "bare": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1000"
+    }
+  }
+}

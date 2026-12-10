@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/three-mebibytes",
+  "input": {
+    "text": "3.0 MiB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "3145728"
+    }
+  }
+}

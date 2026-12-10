@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-fraction-sign",
+  "input": {
+    "text": "½ kB"
+  },
+  "expect": {
+    "error": "number"
+  }
+}

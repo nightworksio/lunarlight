@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-half-of-a-kibibyte-place",
+  "input": {
+    "bytes": "1075",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.0 KiB"
+    }
+  }
+}

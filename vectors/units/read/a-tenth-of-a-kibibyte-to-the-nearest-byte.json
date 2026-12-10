@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/a-tenth-of-a-kibibyte-to-the-nearest-byte",
+  "input": {
+    "text": "0.1 KiB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "102"
+    }
+  }
+}

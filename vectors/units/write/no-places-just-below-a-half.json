@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "write/no-places-just-below-a-half",
+  "input": {
+    "bytes": "1499999999",
+    "system": "decimal",
+    "places": 0
+  },
+  "expect": {
+    "ok": {
+      "written": "1 GB"
+    }
+  }
+}

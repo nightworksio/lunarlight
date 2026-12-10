@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/just-below-half-a-byte",
+  "input": {
+    "text": "0.000488281 KiB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "0"
+    }
+  }
+}

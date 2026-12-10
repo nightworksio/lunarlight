@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/nothing-of-the-largest",
+  "input": {
+    "text": "0 EB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "0"
+    }
+  }
+}

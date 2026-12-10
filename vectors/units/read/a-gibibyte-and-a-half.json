@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/a-gibibyte-and-a-half",
+  "input": {
+    "text": "1.5 GiB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1610612736"
+    }
+  }
+}

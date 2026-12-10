@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/half-a-byte-is-rounded-up",
+  "input": {
+    "text": "0.00048828125 KiB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1"
+    }
+  }
+}

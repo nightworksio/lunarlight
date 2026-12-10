@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-byte-below-a-megabyte",
+  "input": {
+    "bytes": "999999",
+    "system": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.0 MB"
+    }
+  }
+}

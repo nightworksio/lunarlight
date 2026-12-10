@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "write/no-places-rounded-up-to-the-next-unit",
+  "input": {
+    "bytes": "999500",
+    "system": "decimal",
+    "places": 0
+  },
+  "expect": {
+    "ok": {
+      "written": "1 MB"
+    }
+  }
+}

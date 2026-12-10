@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/eighteen-places",
+  "input": {
+    "text": "1.111111111111111111 kB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1111"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/past-64-bits",
+  "input": {
+    "text": "18446744073709551616"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/a-byte-past-an-exabyte",
+  "input": {
+    "text": "1.000000000000000001 EB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1000000000000000001"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-byte-past-the-most-in-exabytes",
+  "input": {
+    "text": "9.223372036854775808 EB"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

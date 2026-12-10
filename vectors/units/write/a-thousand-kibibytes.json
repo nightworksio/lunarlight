@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-thousand-kibibytes",
+  "input": {
+    "bytes": "1024000",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "1000.0 KiB"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/the-most-bytes",
+  "input": {
+    "text": "9223372036854775807"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "9223372036854775807"
+    }
+  }
+}

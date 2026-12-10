@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/nothing",
+  "input": {
+    "bytes": "0",
+    "system": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "written": "0 B"
+    }
+  }
+}

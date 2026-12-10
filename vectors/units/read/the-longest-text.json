@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/the-longest-text",
+  "input": {
+    "text": "                                                            1 kB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1000"
+    }
+  }
+}

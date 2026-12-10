@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "read/a-bare-t-with-a-fraction",
+  "input": {
+    "text": "1.5T",
+    "bare": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1500000000000"
+    }
+  }
+}

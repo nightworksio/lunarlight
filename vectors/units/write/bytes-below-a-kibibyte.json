@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/bytes-below-a-kibibyte",
+  "input": {
+    "bytes": "1023",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "1023 B"
+    }
+  }
+}

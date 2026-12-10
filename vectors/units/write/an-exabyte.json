@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/an-exabyte",
+  "input": {
+    "bytes": "1000000000000000000",
+    "system": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.0 EB"
+    }
+  }
+}

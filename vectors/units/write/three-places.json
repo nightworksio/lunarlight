@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "write/three-places",
+  "input": {
+    "bytes": "1500000000",
+    "system": "decimal",
+    "places": 3
+  },
+  "expect": {
+    "ok": {
+      "written": "1.500 GB"
+    }
+  }
+}

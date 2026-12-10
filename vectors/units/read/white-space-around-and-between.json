@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/white-space-around-and-between",
+  "input": {
+    "text": " \t10 \t kB \n"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "10000"
+    }
+  }
+}

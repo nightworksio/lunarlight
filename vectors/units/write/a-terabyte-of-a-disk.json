@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-terabyte-of-a-disk",
+  "input": {
+    "bytes": "4000787030016",
+    "system": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "written": "4.0 TB"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/just-below-the-next-binary-unit",
+  "input": {
+    "bytes": "1048524",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "1023.9 KiB"
+    }
+  }
+}

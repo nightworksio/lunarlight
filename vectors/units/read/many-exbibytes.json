@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/many-exbibytes",
+  "input": {
+    "text": "999999999999999999 EiB"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

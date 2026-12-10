@@ -1,0 +1,14 @@
+{
+  "component": "units",
+  "case": "write/the-most-bytes-to-three-places",
+  "input": {
+    "bytes": "9223372036854775807",
+    "system": "decimal",
+    "places": 3
+  },
+  "expect": {
+    "ok": {
+      "written": "9.223 EB"
+    }
+  }
+}

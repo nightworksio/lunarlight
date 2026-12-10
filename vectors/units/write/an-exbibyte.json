@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/an-exbibyte",
+  "input": {
+    "bytes": "1152921504606846976",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.0 EiB"
+    }
+  }
+}

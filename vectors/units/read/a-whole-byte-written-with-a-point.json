@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/a-whole-byte-written-with-a-point",
+  "input": {
+    "text": "1.0 B"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-bare-k",
+  "input": {
+    "text": "1 K"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}

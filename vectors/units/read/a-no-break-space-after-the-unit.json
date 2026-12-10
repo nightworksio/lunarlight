@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-no-break-space-after-the-unit",
+  "input": {
+    "text": "1 kB "
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

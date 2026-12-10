@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "read/a-bare-e-past-the-most",
+  "input": {
+    "text": "8 E",
+    "bare": "binary"
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

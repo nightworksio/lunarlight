@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/a-gigabyte-and-a-half",
+  "input": {
+    "bytes": "1500000000",
+    "system": "decimal"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.5 GB"
+    }
+  }
+}

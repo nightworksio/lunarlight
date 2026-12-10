@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/kb-in-capitals",
+  "input": {
+    "text": "1 KB"
+  },
+  "expect": {
+    "error": "ambiguous"
+  }
+}

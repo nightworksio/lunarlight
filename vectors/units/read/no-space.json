@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/no-space",
+  "input": {
+    "text": "1.5GB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1500000000"
+    }
+  }
+}

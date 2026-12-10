@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/a-half-past-a-kilobyte",
+  "input": {
+    "text": "1.0005 kB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "1001"
+    }
+  }
+}

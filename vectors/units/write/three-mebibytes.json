@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/three-mebibytes",
+  "input": {
+    "bytes": "3145728",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "3.0 MiB"
+    }
+  }
+}

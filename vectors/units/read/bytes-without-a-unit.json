@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/bytes-without-a-unit",
+  "input": {
+    "text": "512"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "512"
+    }
+  }
+}

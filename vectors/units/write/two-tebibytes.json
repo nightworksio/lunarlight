@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/two-tebibytes",
+  "input": {
+    "bytes": "2199023255552",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "2.0 TiB"
+    }
+  }
+}

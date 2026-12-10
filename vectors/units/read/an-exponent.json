@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/an-exponent",
+  "input": {
+    "text": "1e3 B"
+  },
+  "expect": {
+    "error": "unit"
+  }
+}

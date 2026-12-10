@@ -1,0 +1,12 @@
+{
+  "component": "units",
+  "case": "read/the-most-bytes-in-exbibytes",
+  "input": {
+    "text": "7.999999999999999999 EiB"
+  },
+  "expect": {
+    "ok": {
+      "bytes": "9223372036854775807"
+    }
+  }
+}

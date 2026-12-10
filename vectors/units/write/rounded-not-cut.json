@@ -1,0 +1,13 @@
+{
+  "component": "units",
+  "case": "write/rounded-not-cut",
+  "input": {
+    "bytes": "1650458624",
+    "system": "binary"
+  },
+  "expect": {
+    "ok": {
+      "written": "1.5 GiB"
+    }
+  }
+}

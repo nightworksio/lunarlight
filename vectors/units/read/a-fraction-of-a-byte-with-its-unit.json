@@ -1,0 +1,10 @@
+{
+  "component": "units",
+  "case": "read/a-fraction-of-a-byte-with-its-unit",
+  "input": {
+    "text": "1.5 B"
+  },
+  "expect": {
+    "error": "partial_byte"
+  }
+}
