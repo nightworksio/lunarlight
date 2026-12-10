@@ -474,7 +474,12 @@ the architecture table lands with the crate.
       `EHLO`, `STARTTLS`, TLS and `AUTH` five, as `MAIL` does; the wait for
       the greeting starts at the dial; Discord's driver pings a silent
       connection as Slack's does; and a place that cannot be dialled is
-      `Unanswered`, its host not quoted.
+      `Unanswered`, its host not quoted. As built in the fourth batch, on
+      the recommendations: `lunarlight-egress-workers` takes the Worker's
+      `connect()` as a parameter, holds what waits to be received to the
+      handshake's bound and closes with 1009 past it, and testkit's ping
+      case asks only that a ping be answered where the host answers it
+      itself.
 - [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
       `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
       installation looked up, and its token asked for and read, sans-IO,
@@ -558,7 +563,15 @@ the architecture table lands with the crate.
       recommendations while the owner was away (2026-12-10), each open to
       change: a reversed class range under `strict` is an error; `glob`
       has a `Limits` whose pattern bound a caller raises; a token's times
-      are read by value and a negative one refused.
+      are read by value and a negative one refused. As built, on the
+      recommendations: the PHP extension answers the new webhook kinds as
+      `algorithm` until P4.0 gives it its own refusal; a refusal `crypto`
+      adds later falls to `malformed`; claim patterns keep their fixed
+      bound; and `screen` is the TS package's own code. So that the wasm
+      module a Worker loads to redact and verify keeps its budget, the ID
+      token check is a part of its own in the wasm builds (the owner away,
+      on the recommendation), always in release builds and in PHP, and
+      the TS package checks a token itself where the part is left out.
 - [ ] **P9.42 `version`: a dependency bot's commit message.** (agent:
       `lunarlight-extractor`, S) Dependabot's commit message read into
       the packages it bumps, from and to, beside P9.33's titles, in the
