@@ -1,0 +1,19 @@
+{
+  "component": "csv",
+  "case": "write/plain",
+  "input": {
+    "rows": [
+      [
+        "name",
+        "amount"
+      ],
+      [
+        "Café",
+        "5"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "name,amount\r\nCafé,5\r\n"
+  }
+}

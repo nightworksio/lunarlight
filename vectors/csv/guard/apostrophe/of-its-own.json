@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/apostrophe/of-its-own",
+  "input": {
+    "cell": "'tis"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'tis",
+      "unguarded": "'tis"
+    }
+  }
+}

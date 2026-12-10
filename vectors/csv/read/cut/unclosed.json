@@ -1,0 +1,11 @@
+{
+  "component": "csv",
+  "case": "read/cut/unclosed",
+  "input": {
+    "text": "a\nb,\"c\nd\n"
+  },
+  "expect": {
+    "error": "unclosed",
+    "line": 2
+  }
+}

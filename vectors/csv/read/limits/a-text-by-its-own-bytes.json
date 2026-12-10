@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-text-by-its-own-bytes",
+  "input": {
+    "text": "€",
+    "limits": {
+      "bytes": 2
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

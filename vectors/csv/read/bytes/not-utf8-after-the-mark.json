@@ -1,0 +1,12 @@
+{
+  "component": "csv",
+  "case": "read/bytes/not-utf8-after-the-mark",
+  "input": {
+    "hex": "efbbbfe9"
+  },
+  "expect": {
+    "error": "not_text",
+    "line": 1,
+    "at": 3
+  }
+}

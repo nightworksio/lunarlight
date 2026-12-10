@@ -1,0 +1,19 @@
+{
+  "component": "csv",
+  "case": "read/cut/an-empty-line-is-one-empty-cell",
+  "input": {
+    "text": "a\n\nb"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a"] },
+        { "line": 2, "cells": [""] },
+        { "line": 3, "cells": ["b"] }
+      ]
+    }
+  }
+}

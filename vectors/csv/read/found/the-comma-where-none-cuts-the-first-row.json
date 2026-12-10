@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/found/the-comma-where-none-cuts-the-first-row",
+  "input": {
+    "text": "name\nx;y"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["name"] },
+        { "line": 2, "cells": ["x;y"] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "write/guarded-then-quoted",
+  "input": {
+    "rows": [
+      [
+        "\t=1",
+        "=\"x\""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "\"'\t=1\",\"'=\"\"x\"\"\"\r\n"
+  }
+}

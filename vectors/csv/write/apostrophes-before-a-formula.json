@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "write/apostrophes-before-a-formula",
+  "input": {
+    "rows": [
+      [
+        "'=1",
+        "'tis"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "''=1,'tis\r\n"
+  }
+}

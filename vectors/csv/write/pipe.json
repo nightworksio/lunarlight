@@ -1,0 +1,16 @@
+{
+  "component": "csv",
+  "case": "write/pipe",
+  "input": {
+    "rows": [
+      [
+        "a",
+        "b"
+      ]
+    ],
+    "delimiter": "|"
+  },
+  "expect": {
+    "ok": "a|b\r\n"
+  }
+}

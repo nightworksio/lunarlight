@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/starts/tab",
+  "input": {
+    "cell": "\tx"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'\tx",
+      "unguarded": "\tx"
+    }
+  }
+}

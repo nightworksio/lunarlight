@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-quote-inside-a-cell-is-text",
+  "input": {
+    "text": "5\" pijp,a\"b\"c"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["5\" pijp", "a\"b\"c"] }
+      ]
+    }
+  }
+}

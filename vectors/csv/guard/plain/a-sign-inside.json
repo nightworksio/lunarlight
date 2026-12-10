@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/plain/a-sign-inside",
+  "input": {
+    "cell": "a=b"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "a=b",
+      "unguarded": "a=b"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "read/cut/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": []
+    }
+  }
+}

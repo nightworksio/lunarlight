@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/bytes/utf16-low-byte-first-as-excel-saves-unicode-text",
+  "input": {
+    "hex": "fffe4e00610061006d0009004200650064007200610067000d000a00430061006600e900090035000d000a00"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": "\t",
+      "encoding": "utf-16le",
+      "marked": true,
+      "rows": [
+        { "line": 1, "cells": ["Naam", "Bedrag"] },
+        { "line": 2, "cells": ["Café", "5"] }
+      ]
+    }
+  }
+}

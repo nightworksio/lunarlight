@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/bytes/utf16-high-byte-first",
+  "input": {
+    "hex": "feff0061002c0062000a0063002c0064"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-16be",
+      "marked": true,
+      "rows": [
+        { "line": 1, "cells": ["a", "b"] },
+        { "line": 2, "cells": ["c", "d"] }
+      ]
+    }
+  }
+}

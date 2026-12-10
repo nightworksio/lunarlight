@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/plain/empty",
+  "input": {
+    "cell": ""
+  },
+  "expect": {
+    "ok": {
+      "guarded": "",
+      "unguarded": ""
+    }
+  }
+}

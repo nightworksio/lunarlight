@@ -1,0 +1,21 @@
+{
+  "component": "csv",
+  "case": "read/limits/bytes-counted-before-decoding",
+  "input": {
+    "hex": "8080",
+    "windows_1252": true,
+    "limits": {
+      "bytes": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "windows-1252",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["€€"] }
+      ]
+    }
+  }
+}

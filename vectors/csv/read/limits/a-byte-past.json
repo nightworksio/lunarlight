@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-byte-past",
+  "input": {
+    "hex": "808080",
+    "windows_1252": true,
+    "limits": {
+      "bytes": 2
+    }
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

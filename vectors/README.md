@@ -191,6 +191,7 @@ validator, and is written from the row.
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/` or `owners/` |
 | `config` | the head of `crates/lunarlight-config/tests/vectors.rs` | the directories: `dotenv/read/`, `dotenv/set/`, `dotenv/remove/`, `ini/read/`, `ini/set/`, `ini/remove/`, `path/dotted/`, `path/get/`, `path/set/`, `region/put/`, `region/within/`, `region/without/`, `region/carried/`, `region/owners/`, `ours/mark/` or `ours/check/` |
 | `crypto` | the head of `crates/lunarlight-crypto/tests/vectors.rs` | the directories: `key/public/`, `key/private/`, `key/takes/`, `algorithm/jws/`, `algorithm/http/`, `ecdsa/from-der/`, `ecdsa/to-der/`, `sign/`, `verify/`, `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`, `coded-open/`, `jwk-set/`, `jws/`, `vapid/key/`, `vapid/subject/`, `vapid/token/`, `parts/`, `digest/`, `bucket/` or `rollout/` |
+| `csv` | the head of `crates/lunarlight-csv/tests/vectors.rs` | the directory: `read/`, `write/` or `guard/` |
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | one kind: a report written six ways |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
 | `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | one kind: a feed read |

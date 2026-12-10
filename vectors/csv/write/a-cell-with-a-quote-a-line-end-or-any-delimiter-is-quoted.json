@@ -1,0 +1,20 @@
+{
+  "component": "csv",
+  "case": "write/a-cell-with-a-quote-a-line-end-or-any-delimiter-is-quoted",
+  "input": {
+    "rows": [
+      [
+        "a,b",
+        "a;b",
+        "a\tb",
+        "a|b",
+        "say \"hi\"",
+        "x\ny",
+        "x\ry"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "\"a,b\",\"a;b\",\"a\tb\",\"a|b\",\"say \"\"hi\"\"\",\"x\ny\",\"x\ry\"\r\n"
+  }
+}

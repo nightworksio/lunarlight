@@ -1,0 +1,19 @@
+{
+  "component": "csv",
+  "case": "write/an-empty-row-and-an-empty-cell",
+  "input": {
+    "rows": [
+      [],
+      [
+        ""
+      ],
+      [
+        "",
+        ""
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "\r\n\r\n,\r\n"
+  }
+}

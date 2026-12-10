@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-mark-on-text-is-left-out",
+  "input": {
+    "text": "\ufeffa,b"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": true,
+      "rows": [
+        { "line": 1, "cells": ["a", "b"] }
+      ]
+    }
+  }
+}

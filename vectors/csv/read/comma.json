@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/comma",
+  "input": {
+    "text": "name,amount\r\nCafé,5\r\n"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["name", "amount"] },
+        { "line": 2, "cells": ["Café", "5"] }
+      ]
+    }
+  }
+}

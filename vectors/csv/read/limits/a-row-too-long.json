@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-row-too-long",
+  "input": {
+    "text": "abc\nab,cd",
+    "limits": {
+      "row_bytes": 4
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 2
+  }
+}

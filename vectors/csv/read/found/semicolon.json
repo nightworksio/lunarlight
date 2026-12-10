@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/found/semicolon",
+  "input": {
+    "text": "naam;bedrag\n\"a;b\";-5,00\n"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ";",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["naam", "bedrag"] },
+        { "line": 2, "cells": ["a;b", "-5,00"] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/starts/carriage-return",
+  "input": {
+    "cell": "\rx"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'\rx",
+      "unguarded": "\rx"
+    }
+  }
+}

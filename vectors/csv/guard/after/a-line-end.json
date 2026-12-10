@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/after/a-line-end",
+  "input": {
+    "cell": "\r\n-1"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'\r\n-1",
+      "unguarded": "\r\n-1"
+    }
+  }
+}

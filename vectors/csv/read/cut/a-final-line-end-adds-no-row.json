@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-final-line-end-adds-no-row",
+  "input": {
+    "text": "a,b\r\nc,d\r\n"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a", "b"] },
+        { "line": 2, "cells": ["c", "d"] }
+      ]
+    }
+  }
+}

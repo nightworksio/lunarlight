@@ -1,0 +1,16 @@
+{
+  "component": "csv",
+  "case": "write/tab",
+  "input": {
+    "rows": [
+      [
+        "a",
+        "b"
+      ]
+    ],
+    "delimiter": "\t"
+  },
+  "expect": {
+    "ok": "a\tb\r\n"
+  }
+}

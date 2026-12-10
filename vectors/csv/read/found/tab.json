@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/found/tab",
+  "input": {
+    "text": "a\tb\tc\n1\t2\t3"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": "\t",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a", "b", "c"] },
+        { "line": 2, "cells": ["1", "2", "3"] }
+      ]
+    }
+  }
+}

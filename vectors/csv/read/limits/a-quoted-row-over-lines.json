@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-quoted-row-over-lines",
+  "input": {
+    "text": "abc\n\"b\nc\"",
+    "limits": {
+      "row_bytes": 4
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 2
+  }
+}

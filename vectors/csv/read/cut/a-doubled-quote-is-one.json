@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-doubled-quote-is-one",
+  "input": {
+    "text": "\"say \"\"hi\"\"\",x"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["say \"hi\"", "x"] }
+      ]
+    }
+  }
+}

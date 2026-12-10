@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/found/a-quoted-delimiter-cuts-nothing",
+  "input": {
+    "text": "\"a;b;c\",d"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a;b;c", "d"] }
+      ]
+    }
+  }
+}

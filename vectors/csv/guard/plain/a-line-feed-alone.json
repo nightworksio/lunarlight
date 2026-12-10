@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/plain/a-line-feed-alone",
+  "input": {
+    "cell": "\nx"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "\nx",
+      "unguarded": "\nx"
+    }
+  }
+}

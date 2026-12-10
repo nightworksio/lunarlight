@@ -1,0 +1,21 @@
+{
+  "component": "csv",
+  "case": "read/limits/rows-at-the-limit",
+  "input": {
+    "text": "a\nb\n",
+    "limits": {
+      "rows": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a"] },
+        { "line": 2, "cells": ["b"] }
+      ]
+    }
+  }
+}

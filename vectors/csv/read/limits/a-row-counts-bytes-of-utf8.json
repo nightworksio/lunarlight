@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-row-counts-bytes-of-utf8",
+  "input": {
+    "text": "€€",
+    "limits": {
+      "row_bytes": 5
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}

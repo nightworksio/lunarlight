@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/apostrophe/alone",
+  "input": {
+    "cell": "'"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'",
+      "unguarded": "'"
+    }
+  }
+}

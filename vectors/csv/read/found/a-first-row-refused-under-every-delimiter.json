@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/found/a-first-row-refused-under-every-delimiter",
+  "input": {
+    "text": "a;b;c;d\n",
+    "limits": {
+      "row_bytes": 4
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}

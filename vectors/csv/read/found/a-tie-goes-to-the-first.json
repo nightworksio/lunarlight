@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/found/a-tie-goes-to-the-first",
+  "input": {
+    "text": "a;b,c"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a;b", "c"] }
+      ]
+    }
+  }
+}

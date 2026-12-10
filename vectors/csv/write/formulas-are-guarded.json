@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "write/formulas-are-guarded",
+  "input": {
+    "rows": [
+      [
+        "=1+1",
+        "+31 6",
+        "-5",
+        "@SUM(A1)",
+        "＝1"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "'=1+1,'+31 6,'-5,'@SUM(A1),'＝1\r\n"
+  }
+}

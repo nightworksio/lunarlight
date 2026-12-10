@@ -1,0 +1,19 @@
+{
+  "component": "csv",
+  "case": "read/bytes/windows-1252-five-undefined-bytes",
+  "input": {
+    "hex": "780a818d8f909d",
+    "windows_1252": true
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "windows-1252",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["x"] },
+        { "line": 2, "cells": ["\u0081\u008d\u008f\u0090\u009d"] }
+      ]
+    }
+  }
+}

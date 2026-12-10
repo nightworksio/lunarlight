@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-row-and-its-carriage-return-past",
+  "input": {
+    "text": "abcd\r\n",
+    "limits": {
+      "row_bytes": 4
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}

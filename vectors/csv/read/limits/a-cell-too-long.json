@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-cell-too-long",
+  "input": {
+    "text": "ab\nab,cde",
+    "limits": {
+      "cell_bytes": 2
+    }
+  },
+  "expect": {
+    "error": "cell_too_long",
+    "line": 2
+  }
+}

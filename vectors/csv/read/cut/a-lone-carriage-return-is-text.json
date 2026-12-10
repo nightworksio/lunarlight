@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-lone-carriage-return-is-text",
+  "input": {
+    "text": "a\rb,c"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a\rb", "c"] }
+      ]
+    }
+  }
+}

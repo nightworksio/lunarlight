@@ -1,0 +1,12 @@
+{
+  "component": "csv",
+  "case": "read/bytes/utf16-lone-surrogate",
+  "input": {
+    "hex": "fffe61000a0000d8"
+  },
+  "expect": {
+    "error": "not_text",
+    "line": 2,
+    "at": 6
+  }
+}

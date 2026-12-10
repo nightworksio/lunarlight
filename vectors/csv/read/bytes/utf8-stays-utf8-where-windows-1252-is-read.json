@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/bytes/utf8-stays-utf8-where-windows-1252-is-read",
+  "input": {
+    "hex": "c3a9",
+    "windows_1252": true
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["é"] }
+      ]
+    }
+  }
+}

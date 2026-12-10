@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/apostrophe/two-before-a-formula",
+  "input": {
+    "cell": "''=1"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'''=1",
+      "unguarded": "'=1"
+    }
+  }
+}

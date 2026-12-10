@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/after/a-line-feed",
+  "input": {
+    "cell": "\n@a"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'\n@a",
+      "unguarded": "\n@a"
+    }
+  }
+}

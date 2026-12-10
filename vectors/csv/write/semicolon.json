@@ -1,0 +1,16 @@
+{
+  "component": "csv",
+  "case": "write/semicolon",
+  "input": {
+    "rows": [
+      [
+        "a",
+        "b,c"
+      ]
+    ],
+    "delimiter": ";"
+  },
+  "expect": {
+    "ok": "a;\"b,c\"\r\n"
+  }
+}

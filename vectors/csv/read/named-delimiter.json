@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/named-delimiter",
+  "input": {
+    "text": "a;b,c",
+    "delimiter": ";"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ";",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a", "b,c"] }
+      ]
+    }
+  }
+}

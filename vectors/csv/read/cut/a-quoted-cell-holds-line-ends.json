@@ -1,0 +1,18 @@
+{
+  "component": "csv",
+  "case": "read/cut/a-quoted-cell-holds-line-ends",
+  "input": {
+    "text": "a,\"b\nc\"\nd,e"
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a", "b\nc"] },
+        { "line": 3, "cells": ["d", "e"] }
+      ]
+    }
+  }
+}
