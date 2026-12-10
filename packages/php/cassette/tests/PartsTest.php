@@ -15,8 +15,8 @@ use Lunarlight\Cassette\Internal\Marked;
 use Lunarlight\Cassette\Internal\Text;
 use Lunarlight\Cassette\Internal\Writer;
 use Lunarlight\Cassette\Omission;
-use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Sent;
+use Lunarlight\Http\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -268,13 +268,13 @@ final class PartsTest extends TestCase
         );
         $response = Make::answered(200, 'hunter2', [['Set-Cookie', 'hunter2']]);
         $sent = new Sent('get', 'https://u:hunter2@a.example/', [['Authorization', 'hunter2']], 'hunter2');
-        $received = new Received(200, [['Set-Cookie', 'hunter2']], 'hunter2');
-        $left = new Received(200, [], null);
+        $received = new Response(200, [['Set-Cookie', 'hunter2']], 'hunter2');
+        $left = new Response(200, [], null);
         $shown = print_r([$request, $response, $sent, $received, $left, Body::omitted(Omission::TooLong)], true);
         self::assertStringNotContainsString('hunter2', $shown);
         self::assertStringContainsString('https://[REDACTED]@a.example/', $shown);
         self::assertStringContainsString('[body] => 7 bytes', $shown);
-        self::assertStringContainsString('[body] => not kept', $shown);
+        self::assertStringContainsString('[body] => longer than was read', $shown);
         self::assertStringContainsString('[body] => too_long', $shown);
         self::assertStringContainsString('[0] => Authorization', $shown);
         self::assertStringContainsString('[0] => Set-Cookie', $shown);
@@ -293,7 +293,7 @@ final class PartsTest extends TestCase
                     'headers' => ['Authorization'],
                     'body' => '7 bytes',
                 ],
-                ['status' => 200, 'headers' => ['Set-Cookie'], 'body' => '7 bytes'],
+                ['status' => 200, 'headers' => 1, 'body' => '7 bytes'],
                 ['body' => '7 bytes'],
             ],
             [

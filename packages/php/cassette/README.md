@@ -29,9 +29,9 @@ new NotesClient($replay)->list();
 $replay->finish(); // throws Strayed where a request was not recorded, or a recording not asked for
 ```
 
-- `Http` is what sends a `Sent` and hands back a `Received`. The
-  recorder sends through one and a replay is one, and a client of the code
-  under test is put in front of it with a few lines.
+- `Http` is what sends a `Sent` and hands back the http package's
+  `Response`. The recorder sends through one and a replay is one, and a
+  client of the code under test is put in front of it with a few lines.
 - `Recorder` keeps what it sends and what comes back. `cassette()` scrubs
   that and hands it over, and refuses with a `Refused` while a secret is
   still in it.

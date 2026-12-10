@@ -12,12 +12,12 @@ use Lunarlight\Cassette\Asked;
 use Lunarlight\Cassette\Body;
 use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
-use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Recorder;
 use Lunarlight\Cassette\Replay;
 use Lunarlight\Cassette\Scrub;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -37,7 +37,7 @@ final class HeldTest extends TestCase
     {
         $headers = [['Authorization', 'Bearer ' . self::KEY], ['Set-Cookie', 'id=' . self::KEY]];
         $sent = new Sent('POST', self::URL, $headers, 'password=' . self::KEY);
-        $received = new Received(200, $headers, '{"token":"' . self::KEY . '"}');
+        $received = new Response(200, $headers, '{"token":"' . self::KEY . '"}');
         $asked = new Asked('POST', self::URL, $headers, Body::of('password=' . self::KEY));
         $answered = new Answered(200, $headers, Body::of('{"token":"' . self::KEY . '"}'));
         $exchange = new Exchange($asked, $answered);
@@ -101,9 +101,9 @@ final class HeldTest extends TestCase
         $ignored = (string) ini_get('zend.exception_ignore_args');
         ini_set('zend.exception_ignore_args', '0');
         try {
-            (static function (Sent $sent, Received $received): never {
+            (static function (Sent $sent, Response $received): never {
                 throw new RuntimeException("{$sent->method} failed with {$received->status}");
-            })(new Sent('GET', self::URL, [['Authorization', self::KEY]], self::KEY), new Received(401, [], self::KEY));
+            })(new Sent('GET', self::URL, [['Authorization', self::KEY]], self::KEY), new Response(401, [], self::KEY));
         } catch (RuntimeException $thrown) {
             $arguments = $thrown->getTrace()[0]['args'] ?? null;
             self::assertIsArray($arguments, 'the trace holds the arguments');
@@ -125,9 +125,6 @@ final class HeldTest extends TestCase
         self::assertSame(['GET', self::URL, $headers, self::KEY], [
             $sent->method, $sent->url(), $sent->headers(), $sent->body(),
         ]);
-        $received = new Received(201, $headers, null);
-        self::assertSame([201, $headers, null], [$received->status, $received->headers(), $received->body()]);
-        self::assertSame([[], ''], [new Received(204)->headers(), new Received(204)->body()]);
         self::assertSame([[], ''], [new Sent('GET', self::URL)->headers(), new Sent('GET', self::URL)->body()]);
         $body = Body::of(self::KEY, true);
         self::assertSame([self::KEY, true, null], [$body->bytes(), $body->scrubbed, $body->omitted]);

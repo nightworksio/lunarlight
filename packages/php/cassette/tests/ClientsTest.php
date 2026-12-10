@@ -11,10 +11,10 @@ use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\Psr18;
-use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Replay;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Symfony;
+use Lunarlight\Http\Response;
 use Lunarlight\Http\Unanswered;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Request;
@@ -146,10 +146,10 @@ final class ClientsTest extends TestCase
     public function testEitherClientSendsEachHeaderAsItIsWritten(): void
     {
         $sent = [];
-        $server = new Server(static function (Sent $request) use (&$sent): Received {
+        $server = new Server(static function (Sent $request) use (&$sent): Response {
             $sent[] = $request->headers();
 
-            return new Received(204, [], '');
+            return new Response(204, [], '');
         });
         $factory = new Psr17Factory();
         new Psr18\Client($server, $factory, $factory)->sendRequest(

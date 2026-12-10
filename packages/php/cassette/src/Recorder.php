@@ -13,9 +13,11 @@ use Lunarlight\Cassette\Internal\Text;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Clock\SystemClock;
 use Lunarlight\Http\HttpError;
+use Lunarlight\Http\Response;
 use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
+use SensitiveParameterValue;
 use Throwable;
 
 /**
@@ -27,7 +29,8 @@ use Throwable;
  * itself, it takes out as well.
  *
  * Dumping it shows what it sends through, and nothing of what it recorded, which is not
- * scrubbed yet.
+ * scrubbed yet, or of the secrets it knows: both are held in a `SensitiveParameterValue`, which
+ * neither `var_export` nor a cast to an array reads.
  */
 final class Recorder implements Http
 {
@@ -42,24 +45,25 @@ final class Recorder implements Http
 
     private bool $naming = false;
 
-    /** @var list<Secret> */
-    private array $secrets = [];
+    /** The secrets it knows, out of every dump's reach. */
+    private SensitiveParameterValue $secrets;
 
     /** When the first request was made. */
     private ?DateTimeImmutable $began = null;
 
     /**
-     * Each exchange, in the order the requests were made, and null for one that has no answer yet.
-     *
-     * @var array<int, ?Exchange>
+     * Each exchange, in the order the requests were made, and null for one that has no answer yet,
+     * out of every dump's reach.
      */
-    private array $exchanges = [];
+    private SensitiveParameterValue $exchanges;
 
     /** A recorder that sends through `inner` and reads the time from `clock`, or the machine's. */
     public function __construct(private readonly Http $inner, ?Clock $clock = null)
     {
         $this->clock = $clock ?? new SystemClock();
         $this->scrub = new Scrub();
+        $this->secrets = new SensitiveParameterValue([]);
+        $this->exchanges = new SensitiveParameterValue([]);
     }
 
     /** The recorder, keeping and replacing what `scrub` says. */
@@ -93,7 +97,7 @@ final class Recorder implements Http
     public function knows(Secret ...$secrets): self
     {
         // A secret given by name is one more, and not one in place of another of that name.
-        $this->secrets = [...$this->secrets, ...array_values($secrets)];
+        $this->secrets = new SensitiveParameterValue([...$this->secrets(), ...array_values($secrets)]);
 
         return $this;
     }
@@ -103,11 +107,11 @@ final class Recorder implements Http
      * the one it wraps throws is thrown on: an {@see HttpError} is recorded as how far its request
      * got, and anything else as {@see Unanswered::Broken}.
      */
-    public function send(Sent $request): Received
+    public function send(Sent $request): Response
     {
         // A request is recorded where it was made, and not where it was answered.
-        $index = \count($this->exchanges);
-        $this->exchanges[] = null;
+        $index = \count($this->exchanges());
+        $this->record($index, null);
         $began = $this->clock->now();
         $this->began ??= $began;
         $asked = $this->asked($request);
@@ -115,11 +119,11 @@ final class Recorder implements Http
             $received = $this->inner->send($request);
         } catch (Throwable $error) {
             $failure = $error instanceof HttpError ? $error->unanswered : Unanswered::Broken;
-            $this->exchanges[$index] = $this->exchange($asked, $failure, $began);
+            $this->record($index, $this->exchange($asked, $failure, $began));
 
             throw $error;
         }
-        $this->exchanges[$index] = $this->exchange($asked, self::answered($received), $began);
+        $this->record($index, $this->exchange($asked, self::answered($received), $began));
 
         return $received;
     }
@@ -132,10 +136,10 @@ final class Recorder implements Http
     public function cassette(): Cassette
     {
         $recorded = new Cassette(
-            array_values(array_filter($this->exchanges, static fn(?Exchange $exchange): bool => $exchange !== null)),
+            array_values(array_filter($this->exchanges(), static fn(?Exchange $exchange): bool => $exchange !== null)),
             $this->began ?? $this->clock->now(),
         );
-        $values = array_map(static fn(Secret $secret): string => $secret->expose(), $this->secrets);
+        $values = array_map(static fn(Secret $secret): string => $secret->expose(), $this->secrets());
         $scrub = $this->scrub->knowing(...$values);
         try {
             // As its file holds it, so that the one read and this one are equal, and within the
@@ -171,6 +175,28 @@ final class Recorder implements Http
     public function __unserialize(#[SensitiveParameter] array $data): never
     {
         throw new LogicException('a recorder is not unserialised: make it with new Recorder');
+    }
+
+    /** @return list<Secret> the secrets it knows, in the order it was told them */
+    private function secrets(): array
+    {
+        /** @var list<Secret> */
+        return $this->secrets->getValue();
+    }
+
+    /** @return array<int, ?Exchange> each exchange, and null for one that has no answer yet */
+    private function exchanges(): array
+    {
+        /** @var array<int, ?Exchange> */
+        return $this->exchanges->getValue();
+    }
+
+    /** Records `exchange` as the one at `index`: null where its request has no answer yet. */
+    private function record(int $index, ?Exchange $exchange): void
+    {
+        $exchanges = $this->exchanges();
+        $exchanges[$index] = $exchange;
+        $this->exchanges = new SensitiveParameterValue($exchanges);
     }
 
     private function exchange(Asked $request, Answered|Unanswered $answer, DateTimeImmutable $began): Exchange
@@ -210,7 +236,7 @@ final class Recorder implements Http
     /** `text` with a marker for each secret in it, by name where that was asked for. */
     private function marked(#[SensitiveParameter] string $text): string
     {
-        $longest = $this->secrets;
+        $longest = $this->secrets();
         usort(
             $longest,
             static fn(Secret $one, Secret $other): int => \strlen($other->expose()) <=> \strlen($one->expose()),
@@ -226,7 +252,7 @@ final class Recorder implements Http
     }
 
     /** What the client handed on, with its headers as UTF-8. A body it did not keep is too long. */
-    private static function answered(Received $received): Answered
+    private static function answered(Response $received): Answered
     {
         $body = $received->body();
 

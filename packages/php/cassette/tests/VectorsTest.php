@@ -11,11 +11,11 @@ use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Matching;
 use Lunarlight\Cassette\ReadError;
-use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Replay;
 use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Strayed;
 use Lunarlight\Http\HttpError;
+use Lunarlight\Http\Response;
 use Lunarlight\Http\Unanswered;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Input;
@@ -185,7 +185,7 @@ final class VectorsTest extends VectorsTestCase
     }
 
     /** @return array{status: int, body: ?string} */
-    private static function received(Received $response): array
+    private static function received(Response $response): array
     {
         return ['status' => $response->status, 'body' => $response->body()];
     }

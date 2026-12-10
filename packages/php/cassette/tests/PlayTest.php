@@ -15,7 +15,6 @@ use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Matching;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\ReadError;
-use Lunarlight\Cassette\Received;
 use Lunarlight\Cassette\Recorder;
 use Lunarlight\Cassette\Refused;
 use Lunarlight\Cassette\Replay;
@@ -24,6 +23,7 @@ use Lunarlight\Cassette\Sent;
 use Lunarlight\Cassette\Strayed;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Http\HttpError;
+use Lunarlight\Http\Response;
 use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Files;
@@ -41,9 +41,9 @@ final class PlayTest extends TestCase
     /** What the Rust crate records of the same conversation. */
     private const string FILE = 'crates/lunarlight-cassette/tests/recording/notes.cassette';
 
-    private static function answer(string $body): Received
+    private static function answer(string $body): Response
     {
-        return new Received(200, [['Content-Type', 'a/b']], $body);
+        return new Response(200, [['Content-Type', 'a/b']], $body);
     }
 
     /** A GET of `url` that carries the key, as the code under test sends it. */
@@ -65,7 +65,7 @@ final class PlayTest extends TestCase
 
     private static function unanswered(Replay $replay, Sent $request): HttpError
     {
-        $error = self::failure(static fn(): Received => $replay->send($request));
+        $error = self::failure(static fn(): Response => $replay->send($request));
         self::assertInstanceOf(HttpError::class, $error);
 
         return $error;
@@ -99,7 +99,7 @@ final class PlayTest extends TestCase
         $server = Server::scripted(self::answer('["' . self::KEY . '"]'), $timedOut);
         $recorder = new Recorder($server, self::stopped())->knows(Secret::of(self::KEY));
         self::assertSame('["' . self::KEY . '"]', $recorder->send(self::asking())->body());
-        self::assertSame($timedOut, self::failure(static fn(): Received => $recorder->send(self::asking())));
+        self::assertSame($timedOut, self::failure(static fn(): Response => $recorder->send(self::asking())));
         $made = $recorder->cassette();
         $file = $made->toJson();
         self::assertSame(Files::read(Files::repository(self::FILE)), $file);
@@ -122,7 +122,7 @@ final class PlayTest extends TestCase
     public function testANameAndATimeAreWrittenWhereThatWasAskedFor(): void
     {
         $clock = self::stopped();
-        $slow = new Server(static function () use ($clock): Received {
+        $slow = new Server(static function () use ($clock): Response {
             $clock->advance(48);
 
             return self::answer('');
@@ -157,7 +157,7 @@ final class PlayTest extends TestCase
     {
         foreach ([-5 => 0, 0xFFFF_FFFF => 0xFFFF_FFFF, 0x1_0000_0000 => 0] as $step => $latency) {
             $clock = self::stopped();
-            $moving = new Server(static function () use ($clock, $step): Received {
+            $moving = new Server(static function () use ($clock, $step): Response {
                 $clock->advance($step);
 
                 return self::answer('');
@@ -171,7 +171,7 @@ final class PlayTest extends TestCase
     public function testALatencyIsInWholeMilliseconds(): void
     {
         $clock = new StoppedClock(new DateTimeImmutable('2027-01-15T08:00:00.999Z'));
-        $recorder = new Recorder(new Server(static function () use ($clock): Received {
+        $recorder = new Recorder(new Server(static function () use ($clock): Response {
             $clock->advance(2);
 
             return self::answer('');
@@ -216,7 +216,7 @@ final class PlayTest extends TestCase
     {
         $clock = self::stopped();
         $began = $clock->now();
-        $slow = new Server(static function () use ($clock): Received {
+        $slow = new Server(static function () use ($clock): Response {
             $clock->advance(5000);
 
             return self::answer('');
@@ -233,7 +233,7 @@ final class PlayTest extends TestCase
         // A client that waits for one answer while it asks for another.
         $recorder = new Recorder(Server::scripted(), self::stopped());
         $seen = new ArrayObject();
-        $waiting = new Server(static function (Sent $request) use (&$recorder, $seen): Received {
+        $waiting = new Server(static function (Sent $request) use (&$recorder, $seen): Response {
             if ($request->method === 'POST') {
                 $recorder->send(new Sent('GET', self::NOTES));
                 $seen->exchangeArray(self::methods($recorder->cassette()));
@@ -270,7 +270,7 @@ final class PlayTest extends TestCase
             $recorder = new Recorder(Server::scripted($error), self::stopped());
             self::assertSame(
                 $error,
-                self::failure(static fn(): Received => $recorder->send(new Sent('GET', self::NOTES))),
+                self::failure(static fn(): Response => $recorder->send(new Sent('GET', self::NOTES))),
             );
             self::assertSame($kind, $recorder->cassette()->exchanges[0]->answer, $error->getMessage());
         }
@@ -279,7 +279,7 @@ final class PlayTest extends TestCase
     public function testWhatTheClientDidNotKeepIsLeftOutAndWhatIsNoTextIsMadeText(): void
     {
         $recorder = new Recorder(
-            Server::scripted(new Received(200, [['Content-Type', "b\xFF"]], null)),
+            Server::scripted(new Response(200, [['Content-Type', "b\xFF"]], null)),
             self::stopped(),
         );
         $recorder->send(new Sent('GET', self::NOTES . "?\xFF", [['X-A', "a\xFFb"]]));
@@ -424,10 +424,10 @@ final class PlayTest extends TestCase
         self::assertStringNotContainsString(self::KEY, $shown);
         self::assertStringContainsString('Authorization', $shown);
         self::assertStringContainsString('15 bytes', $shown);
-        $received = print_r(new Received(200, [['Set-Cookie', self::KEY]], self::KEY), true);
+        $received = print_r(new Response(200, [['Set-Cookie', self::KEY]], self::KEY), true);
         self::assertStringNotContainsString(self::KEY, $received);
         self::assertStringContainsString('15 bytes', $received);
-        self::assertStringContainsString('not kept', print_r(new Received(200, [], null), true));
+        self::assertStringContainsString('longer than was read', print_r(new Response(200, [], null), true));
     }
 
     /**
