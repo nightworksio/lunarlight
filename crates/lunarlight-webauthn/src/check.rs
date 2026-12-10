@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use lunarlight_cbor::{Document, Limits};
 use lunarlight_crypto::{Algorithm, Digest, PublicKey, Verifier};
 
-use crate::attestation::{AttestationObject, Signed, checked, holds};
+use crate::attestation::{AttestationObject, Signed, Trust, checked, holds};
 use crate::auth_data::AuthenticatorData;
 use crate::ceremony::Ceremony;
 use crate::client_data::{CREATE, GET};
@@ -118,7 +118,9 @@ impl RelyingParty {
     /// the relying party refuses; the passkey's id is at most
     /// [`MOST_ID_BYTES`] and the one the response names; its algorithm is
     /// taken and its key read; and the attestation is in a format read
-    /// here, allowed, and holds.
+    /// here, allowed, and holds, as [`Kind::AttestationStatement`] to
+    /// [`Kind::NoRoot`] say, its chain checked to the roots the relying
+    /// party gives for its format at `now`.
     ///
     /// # Errors
     ///
@@ -154,15 +156,25 @@ impl RelyingParty {
         if !self.formats.contains(&format) {
             return Err(Kind::FormatNotAllowed.into());
         }
-        let message = signed_over(&object.auth_data, &response.client_data);
+        let client_hash = Digest::of(&response.client_data);
         let signed = Signed {
-            message: &message,
+            auth_data: &object.auth_data,
+            client_hash: client_hash.as_bytes(),
+            rp_id_hash: data.rp_id_hash(),
+            id: attested.id(),
+            aaguid: attested.aaguid(),
             key: &key,
             // A key read names its algorithm, so this is never the 0 that
             // stands in for none.
             algorithm: algorithm.unwrap_or_default(),
         };
-        let attestation = checked(verifier, format, &object.statement, &signed).await?;
+        let trust = Trust {
+            roots: self.roots(format),
+            unrooted: self.unrooted,
+            keystore: self.keystore,
+            now,
+        };
+        let attestation = checked(verifier, format, &object.statement, &signed, &trust).await?;
         Ok(Registered {
             record: CredentialRecord {
                 id: attested.id().to_vec(),
@@ -229,7 +241,15 @@ impl RelyingParty {
         self.check_flags(&data, Some(record))?;
         let key = record.public_key()?;
         let message = signed_over(&response.authenticator_data, &response.client_data);
-        if !holds(verifier, &key, &message, &response.signature).await? {
+        if !holds(
+            verifier,
+            key.algorithm(),
+            key.key(),
+            &message,
+            &response.signature,
+        )
+        .await?
+        {
             return Err(Kind::Signature.into());
         }
         // An authenticator that counts nothing writes 0 each time, and both

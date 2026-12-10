@@ -36,10 +36,14 @@ lunarlight-rand.workspace = true
 # records are JSON. Each text is bounded before it is read, and the parser
 # bounds how deep it goes.
 serde_json.workspace = true
+# The hashes a TPM names its key and the ceremony with: SHA-1 for a TPM
+# made to sign with it, and SHA-256 to SHA-512.
+sha1.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 # The keys of the specification's examples, and signatures made with them.
-lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "ml-dsa", "rsa"] }
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "ml-dsa", "rsa", "sha1"] }
 # The private key an example signs with, handed over as a secret.
 lunarlight-secret.workspace = true
 # Verifiers that refuse when asked to, the random bytes a ceremony draws,

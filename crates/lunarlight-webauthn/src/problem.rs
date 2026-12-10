@@ -62,6 +62,11 @@ fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
             UNBUILT,
             "List each format once, such as none and packed.",
         ),
+        Kind::Roots => (
+            "The roots are not ones an attestation's chain is checked to.",
+            UNBUILT,
+            "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
+        ),
         Kind::Lifetime => (
             "The challenge's lifetime is out of bounds.",
             UNBUILT,
@@ -137,6 +142,7 @@ mod tests {
             (Kind::TopOrigins, UNBUILT, "framed"),
             (Kind::Algorithms, UNBUILT, "Ed448"),
             (Kind::Formats, UNBUILT, "none and packed"),
+            (Kind::Roots, UNBUILT, "reach none"),
             (Kind::Lifetime, UNBUILT, "10 minutes"),
             (Kind::User, UNBEGUN, "random bytes"),
             (Kind::Listed, UNBEGUN, "64"),

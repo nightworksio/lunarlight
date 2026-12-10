@@ -21,8 +21,8 @@
 //!   [`RelyingParty::builder`] or read from JSON by
 //!   [`RelyingParty::from_json`], and refused then where it could not hold.
 //!   Its defaults are the safe ones: the user verified
-//!   (a [`Requirement`]), only `none` and `packed` self-attestation
-//!   ([`Format`]), a ceremony in a frame of another origin refused, a
+//!   (a [`Requirement`]), only `none` and `packed` self-attestation until
+//!   roots are given, a ceremony in a frame of another origin refused, a
 //!   signature counter that must go up where one counts ([`Counter`]), and
 //!   synced passkeys taken ([`Backup`]), with the [`ALGORITHMS`] and a
 //!   challenge that stands for [`LIFETIME`] seconds.
@@ -35,6 +35,18 @@
 //! - [`RegistrationResponse`] and [`AuthenticationResponse`], what the
 //!   browser's `toJSON()` hands back, read within
 //!   [`MOST_RESPONSE_BYTES`].
+//! - Every attestation format Web Authentication defines but one
+//!   ([`Format`]): `none`; `packed`, signed by the passkey itself or by a
+//!   key a certificate vouches for; `tpm`; `android-key`; `fido-u2f`; and
+//!   `apple`. Each certificate is read by `lunarlight-crypto`'s X.509,
+//!   held to what its format requires of it, and its chain checked to the
+//!   roots the relying party gives for that format, at the moment of the
+//!   ceremony. A format that vouches by a chain alone is refused when the
+//!   relying party is built unless its roots are given or a chain that
+//!   reaches none is taken ([`Unrooted`]), and an Android key is taken only
+//!   where the phone's secure hardware keeps it ([`Keystore`]), each unless
+//!   the relying party says otherwise. `android-safetynet` is no longer
+//!   issued, and is refused as a format not read here.
 //! - [`RelyingParty::register`], which checks a registration and answers
 //!   the passkey's [`CredentialRecord`], and
 //!   [`RelyingParty::authenticate`], which checks an assertion against
@@ -54,7 +66,10 @@
 //! challenge is answered once. Signatures are checked through
 //! `lunarlight-crypto`'s [`Verifier`](lunarlight_crypto::Verifier) port,
 //! and CBOR and COSE are read by `lunarlight-cbor` and `lunarlight-crypto`
-//! within their bounds.
+//! within their bounds. A TPM made to sign with RSA over SHA-1 is checked
+//! only by a verifier that checks it, such as `lunarlight-crypto-rustcrypto`
+//! with its `sha1` feature. No certificate's revocation is looked up: the
+//! roots, and which of them the relying party still trusts, are its own.
 //!
 //! A refusal's kind is for the caller's logs. A person is shown one
 //! refusal whatever the kind: one that tells a wrong origin from a wrong
@@ -93,8 +108,8 @@ pub use check::{Authenticated, Registered};
 pub use client_data::MOST_CLIENT_DATA_BYTES;
 pub use error::{Error, Kind};
 pub use party::{
-    ALGORITHMS, Backup, Builder, Counter, FEWEST_LIFETIME, Format, LIFETIME,
-    MOST_CONFIGURATION_BYTES, MOST_LIFETIME, MOST_NAME_BYTES, RelyingParty, Requirement,
+    ALGORITHMS, Backup, Builder, Counter, FEWEST_LIFETIME, Format, Keystore, LIFETIME,
+    MOST_CONFIGURATION_BYTES, MOST_LIFETIME, MOST_NAME_BYTES, RelyingParty, Requirement, Unrooted,
 };
 pub use record::{
     Attestation, CredentialRecord, MOST_ID_BYTES, MOST_RECORD_BYTES, MOST_TRANSPORT_CHARS,

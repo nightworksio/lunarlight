@@ -78,7 +78,7 @@ fn a_member_a_record_does_not_write_is_passed_over_and_one_it_needs_is_not() {
             Some(json!(["a", "b", "c", "d", "e", "f", "g", "h", "i"])),
         ),
         ("aaguid", Some(json!("00000000000000000000000000000000"))),
-        ("format", Some(json!("tpm"))),
+        ("format", Some(json!("android-safetynet"))),
         ("attestation", Some(json!("basic"))),
         ("discoverable", Some(json!("yes"))),
     ];

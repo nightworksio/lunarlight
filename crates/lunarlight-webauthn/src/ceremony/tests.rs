@@ -202,7 +202,7 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
         ),
         format!(
             r#"{{"challenge":"{}","issued":0,"type":"registration","user":"dQ"}}"#,
-            crate::encoding::encoded(&[1; 65])
+            crate::encoding::encoded(&[1; MOST_CHALLENGE_BYTES + 1])
         ),
         format!(r#"{{"challenge":"{challenge}=","issued":0,"type":"registration","user":"dQ"}}"#),
         format!(r#"{{"challenge":"{challenge}","issued":0.5,"type":"registration","user":"dQ"}}"#),
@@ -211,7 +211,7 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
         format!(r#"{{"challenge":"{challenge}","issued":0,"type":"registration"}}"#),
         format!(
             r#"{{"challenge":"{challenge}","issued":0,"type":"registration","user":"{}"}}"#,
-            crate::encoding::encoded(&[1; 65])
+            crate::encoding::encoded(&[1; MOST_CHALLENGE_BYTES + 1])
         ),
         format!(r#"{{"challenge":"{challenge}","issued":0,"type":"authentication"}}"#),
         format!(

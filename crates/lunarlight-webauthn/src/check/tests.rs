@@ -465,13 +465,22 @@ fn a_registration_is_refused_for_its_key() {
 #[test]
 fn a_registration_is_refused_for_its_format() {
     let data = auth_data(&SELF);
+    // A format's name is matched as it is written.
+    assert_eq!(
+        refused(
+            &party(""),
+            &SELF,
+            &registration(&SELF, "TPM", &[0xa0], &data)
+        ),
+        "unsupported_format"
+    );
     assert_eq!(
         refused(
             &party(""),
             &SELF,
             &registration(&SELF, "tpm", &[0xa0], &data)
         ),
-        "unsupported_format"
+        "format_not_allowed"
     );
     assert_eq!(
         refused(
@@ -537,7 +546,7 @@ fn a_registration_is_refused_for_its_statement() {
         refused(&party, &SELF, &packed(&eddsa)),
         "attestation_algorithm"
     );
-    // With a certificate, which no root is given for.
+    // With a certificate that is not one.
     let chained = [
         &[0xa3][..],
         &signed[1..],
@@ -546,7 +555,7 @@ fn a_registration_is_refused_for_its_statement() {
         &bytes(&[0x30]),
     ]
     .concat();
-    assert_eq!(refused(&party, &SELF, &packed(&chained)), "no_root");
+    assert_eq!(refused(&party, &SELF, &packed(&chained)), "certificate");
     // A signature of another message, and one that is not DER.
     let mut wrong = signed.clone();
     let last = wrong.len() - 1;

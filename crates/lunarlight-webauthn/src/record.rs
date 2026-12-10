@@ -25,6 +25,12 @@ pub const MOST_TRANSPORT_CHARS: usize = 32;
 pub const MOST_RECORD_BYTES: usize = 16 * 1024;
 
 /// What the authenticator's attestation vouched for.
+///
+/// With the format beside it, it is the attestation type Web
+/// Authentication names: `packed` and `fido-u2f` certified are Basic or
+/// `AttCA` attestation, which only knowledge of the model tells apart,
+/// `tpm` certified is `AttCA`, `android-key` certified is Basic, and
+/// `apple` certified is Anonymization CA.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Attestation {
@@ -33,11 +39,22 @@ pub enum Attestation {
     /// That the authenticator holds the passkey's private key, which it
     /// signed the attestation with, and nothing of what it is.
     SelfSigned,
+    /// That the authenticator is of a model one of the relying party's
+    /// roots vouches for, by a chain of certificates to it.
+    Certified,
+    /// That a certificate was made for the authenticator's key, by a chain
+    /// that reaches none of the relying party's roots, which it allowed.
+    Uncertified,
 }
 
 impl Attestation {
     /// Every attestation.
-    pub const ALL: [Self; 2] = [Self::None, Self::SelfSigned];
+    pub const ALL: [Self; 4] = [
+        Self::None,
+        Self::SelfSigned,
+        Self::Certified,
+        Self::Uncertified,
+    ];
 
     /// Its name in a record.
     #[must_use]
@@ -45,6 +62,8 @@ impl Attestation {
         match self {
             Self::None => "none",
             Self::SelfSigned => "self",
+            Self::Certified => "certified",
+            Self::Uncertified => "uncertified",
         }
     }
 }

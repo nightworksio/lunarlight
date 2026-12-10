@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use lunarlight_crypto::x509::{ChainError, X509Error};
 use lunarlight_crypto::{CryptoError, KeyError};
 
 /// What was wrong.
@@ -31,6 +32,11 @@ pub enum Kind {
     Algorithms,
     /// No format is given, or one is given twice or is not one read here.
     Formats,
+    /// A root is not a certificate read here or is given twice, roots are
+    /// given for a format that is not allowed or has no chain, or a format
+    /// that has only chains is allowed with no roots while a chain that
+    /// reaches none is refused.
+    Roots,
     /// A challenge is asked to stand for less than
     /// [`FEWEST_LIFETIME`](crate::FEWEST_LIFETIME) seconds or more than
     /// [`MOST_LIFETIME`](crate::MOST_LIFETIME).
@@ -105,14 +111,42 @@ pub enum Kind {
     FormatNotAllowed,
     /// The attestation statement is not written as its format writes one.
     AttestationStatement,
-    /// The attestation statement names another algorithm than the
-    /// passkey's.
+    /// A certificate of the attestation cannot be read, as
+    /// [`Error::certificate_error`] says.
+    Certificate,
+    /// The attestation's own certificate is not what its format requires
+    /// of one.
+    AttestationCertificate,
+    /// The attestation's certificate names another authenticator's model
+    /// than the authenticator data does.
+    Aaguid,
+    /// The attestation statement names an algorithm that is not the
+    /// passkey's where it must be, does not fit the key that signed it, or
+    /// is not one its format signs with.
     AttestationAlgorithm,
-    /// The attestation is by a certificate that reaches none of the
-    /// relying party's roots.
-    NoRoot,
+    /// The TPM's description of the key it holds cannot be read.
+    PubArea,
+    /// The key the attestation vouches for is not the passkey's.
+    AttestedKey,
+    /// What the TPM signed cannot be read, or is not of this key and this
+    /// ceremony.
+    CertInfo,
+    /// The certificate Apple made for the passkey is of another ceremony.
+    Nonce,
+    /// The Android key's description cannot be read, is of another
+    /// ceremony, or is of a key any app may use or that was not made to
+    /// sign.
+    KeyDescription,
+    /// The Android key is kept in software, which the relying party does
+    /// not take.
+    Software,
     /// The attestation's signature does not hold.
     AttestationSignature,
+    /// The attestation's certificates are not a chain, as
+    /// [`Error::chain_error`] says.
+    Chain,
+    /// The attestation's chain reaches none of the relying party's roots.
+    NoRoot,
     /// The assertion's signature does not hold.
     Signature,
     /// The signature counter did not go up, as a passkey that was copied
@@ -135,6 +169,7 @@ impl Kind {
             Self::TopOrigins => "top_origins",
             Self::Algorithms => "algorithms",
             Self::Formats => "formats",
+            Self::Roots => "roots",
             Self::Lifetime => "lifetime",
             Self::User => "user",
             Self::Listed => "listed",
@@ -164,9 +199,19 @@ impl Kind {
             Self::UnsupportedFormat => "unsupported_format",
             Self::FormatNotAllowed => "format_not_allowed",
             Self::AttestationStatement => "attestation_statement",
+            Self::Certificate => "certificate",
+            Self::AttestationCertificate => "attestation_certificate",
+            Self::Aaguid => "aaguid",
             Self::AttestationAlgorithm => "attestation_algorithm",
-            Self::NoRoot => "no_root",
+            Self::PubArea => "pub_area",
+            Self::AttestedKey => "attested_key",
+            Self::CertInfo => "cert_info",
+            Self::Nonce => "nonce",
+            Self::KeyDescription => "key_description",
+            Self::Software => "software",
             Self::AttestationSignature => "attestation_signature",
+            Self::Chain => "chain",
+            Self::NoRoot => "no_root",
             Self::Signature => "signature",
             Self::Counter => "counter",
             Self::Unverifiable => "unverifiable",
@@ -191,6 +236,9 @@ impl Kind {
             }
             Self::Formats => {
                 "the formats are none, or one is given twice or is not an attestation format read here"
+            }
+            Self::Roots => {
+                "a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none"
             }
             Self::Lifetime => {
                 "a challenge stands for 30 seconds at the least and 10 minutes at most"
@@ -237,13 +285,27 @@ impl Kind {
             Self::AttestationStatement => {
                 "the attestation statement is not written as its format writes one"
             }
+            Self::Certificate => "a certificate of the attestation cannot be read",
+            Self::AttestationCertificate => {
+                "the attestation's certificate is not what its format requires"
+            }
+            Self::Aaguid => {
+                "the attestation's certificate names another model than the authenticator data"
+            }
             Self::AttestationAlgorithm => {
-                "the attestation statement names another algorithm than the passkey's"
+                "the attestation statement's algorithm is not the passkey's, its key's or its format's"
             }
-            Self::NoRoot => {
-                "the attestation's certificate reaches none of the relying party's roots"
+            Self::PubArea => "the TPM's description of the key cannot be read",
+            Self::AttestedKey => "the key the attestation vouches for is not the passkey's",
+            Self::CertInfo => "what the TPM signed is not of this key and this ceremony",
+            Self::Nonce => "the certificate Apple made for the passkey is of another ceremony",
+            Self::KeyDescription => {
+                "the Android key's description is unreadable, of another ceremony, or of a key not kept for signing for this relying party"
             }
+            Self::Software => "the Android key is kept in software",
             Self::AttestationSignature => "the attestation's signature does not hold",
+            Self::Chain => "the attestation's certificates are not a chain",
+            Self::NoRoot => "the attestation's chain reaches none of the relying party's roots",
             Self::Signature => "the signature does not hold",
             Self::Counter => "the signature counter did not go up",
             Self::Unverifiable => "the verifier would not check the signature",
@@ -275,6 +337,10 @@ enum Cause {
     Key(KeyError),
     /// The verifier would not check a signature.
     Crypto(CryptoError),
+    /// A certificate of the attestation could not be read.
+    Certificate(X509Error),
+    /// The attestation's certificates are not a chain.
+    Chain(ChainError),
 }
 
 impl Error {
@@ -296,6 +362,23 @@ impl Error {
         Self {
             kind: Kind::Unverifiable,
             cause: Some(Cause::Crypto(error)),
+        }
+    }
+
+    /// A certificate of the attestation could not be read, as `error`
+    /// says.
+    pub(crate) const fn certificate(error: X509Error) -> Self {
+        Self {
+            kind: Kind::Certificate,
+            cause: Some(Cause::Certificate(error)),
+        }
+    }
+
+    /// The attestation's certificates are not a chain, as `error` says.
+    pub(crate) const fn chain(error: ChainError) -> Self {
+        Self {
+            kind: Kind::Chain,
+            cause: Some(Cause::Chain(error)),
         }
     }
 
@@ -333,11 +416,34 @@ impl Error {
         }
     }
 
+    /// Why a certificate of the attestation could not be read, where that
+    /// is the reason.
+    #[must_use]
+    pub const fn certificate_error(&self) -> Option<X509Error> {
+        match &self.cause {
+            Some(Cause::Certificate(error)) => Some(*error),
+            _ => None,
+        }
+    }
+
+    /// The rule of a chain the attestation's certificates broke, where that
+    /// is the reason. A chain that reaches no root is
+    /// [`Kind::NoRoot`], which a relying party may allow.
+    #[must_use]
+    pub const fn chain_error(&self) -> Option<ChainError> {
+        match &self.cause {
+            Some(Cause::Chain(error)) => Some(*error),
+            _ => None,
+        }
+    }
+
     /// The refusal it passes on, as an error of its own.
     fn cause(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match &self.cause {
             Some(Cause::Key(error)) => Some(error),
             Some(Cause::Crypto(error)) => Some(error),
+            Some(Cause::Certificate(error)) => Some(error),
+            Some(Cause::Chain(error)) => Some(error),
             None => None,
         }
     }

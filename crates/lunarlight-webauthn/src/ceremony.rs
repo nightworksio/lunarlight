@@ -26,8 +26,10 @@ pub const CHALLENGE_LENGTH: usize = 32;
 /// at least 16 random ones.
 pub const FEWEST_CHALLENGE_BYTES: usize = 16;
 
-/// The most bytes of a challenge read back.
-pub const MOST_CHALLENGE_BYTES: usize = 64;
+/// The most bytes of a challenge read back: Web Authentication's own
+/// example of ES512 is issued a challenge of 128, and relying parties
+/// have issued more.
+pub const MOST_CHALLENGE_BYTES: usize = 256;
 
 /// The most passkeys a ceremony names: a person has a few, and a list of
 /// more is a list nobody chose.
@@ -271,8 +273,16 @@ impl RelyingParty {
             return Err(Kind::User.into());
         }
         let challenge = drawn(random, excluded.len())?;
+        // Unless an attestation's chain is checked, the browser is asked
+        // to hand none over, which spares the person the question whether
+        // to tell the relying party what their authenticator is.
+        let conveyance = if self.wants_chains() {
+            "direct"
+        } else {
+            "none"
+        };
         let options = json!({
-            "attestation": "none",
+            "attestation": conveyance,
             "authenticatorSelection": {
                 "requireResidentKey": self.discoverable == crate::Requirement::Required,
                 "residentKey": self.discoverable.name(),

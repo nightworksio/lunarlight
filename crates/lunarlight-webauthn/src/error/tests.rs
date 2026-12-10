@@ -1,17 +1,19 @@
 use std::error::Error as _;
 
+use lunarlight_crypto::x509::{Certificate, ChainError, X509Error};
 use lunarlight_crypto::{Algorithm, PublicKey, Reason};
 
 use super::*;
 
 /// Every kind, in the order a ceremony is checked in.
-const KINDS: [(Kind, &str); 41] = [
+const KINDS: [(Kind, &str); 52] = [
     (Kind::Configuration, "configuration"),
     (Kind::RpId, "rp_id"),
     (Kind::Origins, "origins"),
     (Kind::TopOrigins, "top_origins"),
     (Kind::Algorithms, "algorithms"),
     (Kind::Formats, "formats"),
+    (Kind::Roots, "roots"),
     (Kind::Lifetime, "lifetime"),
     (Kind::User, "user"),
     (Kind::Listed, "listed"),
@@ -41,9 +43,19 @@ const KINDS: [(Kind, &str); 41] = [
     (Kind::UnsupportedFormat, "unsupported_format"),
     (Kind::FormatNotAllowed, "format_not_allowed"),
     (Kind::AttestationStatement, "attestation_statement"),
+    (Kind::Certificate, "certificate"),
+    (Kind::AttestationCertificate, "attestation_certificate"),
+    (Kind::Aaguid, "aaguid"),
     (Kind::AttestationAlgorithm, "attestation_algorithm"),
-    (Kind::NoRoot, "no_root"),
+    (Kind::PubArea, "pub_area"),
+    (Kind::AttestedKey, "attested_key"),
+    (Kind::CertInfo, "cert_info"),
+    (Kind::Nonce, "nonce"),
+    (Kind::KeyDescription, "key_description"),
+    (Kind::Software, "software"),
     (Kind::AttestationSignature, "attestation_signature"),
+    (Kind::Chain, "chain"),
+    (Kind::NoRoot, "no_root"),
     (Kind::Signature, "signature"),
     (Kind::Counter, "counter"),
     (Kind::Unverifiable, "unverifiable"),
@@ -59,6 +71,10 @@ fn each_kind_has_its_own_name_and_says_what_is_wrong() {
         assert_eq!(error.to_string(), kind.to_string());
         assert!(error.source().is_none());
         assert_eq!((error.key_error(), error.crypto()), (None, None));
+        assert_eq!(
+            (error.certificate_error(), error.chain_error()),
+            (None, None)
+        );
         assert!(!said.contains(&kind.to_string()), "{kind:?}");
         said.push(kind.to_string());
     }
@@ -86,4 +102,34 @@ fn a_key_or_a_verifier_that_refused_says_its_own_reason() {
         format!("{}: {refused}", Kind::Unverifiable)
     );
     assert_eq!(error.source().unwrap().to_string(), refused.to_string());
+}
+
+#[test]
+fn a_certificate_or_a_chain_that_was_refused_says_its_own_reason() {
+    let unread = Certificate::read(&[0x30, 0x00]).unwrap_err();
+    let error = Error::certificate(unread);
+    assert_eq!(error.reason(), Kind::Certificate);
+    assert_eq!(error.certificate_error(), Some(unread));
+    assert_eq!(
+        (error.key_error(), error.crypto(), error.chain_error()),
+        (None, None, None)
+    );
+    assert_eq!(
+        error.to_string(),
+        format!("{}: {unread}", Kind::Certificate)
+    );
+    assert_eq!(error.source().unwrap().to_string(), unread.to_string());
+    assert_eq!(unread, X509Error::Malformed);
+    let error = Error::chain(ChainError::Unsigned);
+    assert_eq!(error.reason(), Kind::Chain);
+    assert_eq!(error.chain_error(), Some(ChainError::Unsigned));
+    assert_eq!(error.certificate_error(), None);
+    assert_eq!(
+        error.to_string(),
+        format!("{}: {}", Kind::Chain, ChainError::Unsigned)
+    );
+    assert_eq!(
+        error.source().unwrap().to_string(),
+        ChainError::Unsigned.to_string()
+    );
 }

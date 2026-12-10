@@ -21,3 +21,94 @@ fn an_attestation_object_is_its_format_statement_and_data() {
         Kind::AttestationObject
     );
 }
+
+/// The statement `cbor` holds, read with the names `names`, or the kind
+/// it is refused with.
+fn statement(cbor: &str, names: &[&str]) -> Result<(), &'static str> {
+    let bytes = hex(cbor);
+    let document = Document::read(&bytes, Limits::new()).unwrap();
+    Statement::read(&document.root(), names)
+        .map(|_| ())
+        .map_err(|error| error.kind())
+}
+
+#[test]
+fn a_statement_s_members_are_each_its_format_s_and_of_its_type() {
+    let every = ["ver", "alg", "x5c", "sig", "certInfo", "pubArea"];
+    // {"alg": -7, "sig": h'00', "ver": "2.0", "x5c": [h'00', h'01'],
+    //  "pubArea": h'', "certInfo": h''}
+    let whole = "a663616c67266373696741006376657263322e3063783563824100410167707562\
+                 41726561406863657274496e666f40";
+    assert_eq!(statement(whole, &every), Ok(()));
+    let bytes = hex(whole);
+    let document = Document::read(&bytes, Limits::new()).unwrap();
+    let read = Statement::read(&document.root(), &every).unwrap();
+    assert_eq!(read.alg, Some(-7));
+    assert_eq!(read.sig, Some(&[0][..]));
+    assert_eq!(read.ver, Some("2.0"));
+    let x5c = read.x5c.unwrap();
+    assert_eq!((x5c.own, &x5c.above[..]), (&[0][..], &[&[1][..]][..]));
+    assert_eq!(
+        (read.cert_info, read.pub_area),
+        (Some(&[][..]), Some(&[][..]))
+    );
+    // A member its format does not name.
+    assert_eq!(statement(whole, &every[..5]), Err("attestation_statement"));
+    // Each member of another type.
+    for (name, value) in [
+        ("63616c67", "4100"),
+        ("63736967", "00"),
+        ("63766572", "00"),
+        ("63783563", "4100"),
+        ("6863657274496e666f", "00"),
+        ("6770756241726561", "00"),
+    ] {
+        assert_eq!(
+            statement(&format!("a1{name}{value}"), &every),
+            Err("attestation_statement"),
+            "{name}"
+        );
+    }
+    assert_eq!(statement("a1006100", &every), Err("attestation_statement"));
+    assert_eq!(statement("80", &every), Err("attestation_statement"));
+}
+
+#[test]
+fn a_chain_holds_one_to_ten_certificates_each_bytes() {
+    let chain_of = |cbor: &str| {
+        let bytes = hex(cbor);
+        let document = Document::read(&bytes, Limits::new()).unwrap();
+        chain(&document.root()).map(|x5c| 1 + x5c.above.len())
+    };
+    assert_eq!(chain_of("8140"), Some(1));
+    assert_eq!(chain_of(&format!("8a{}", "40".repeat(10))), Some(10));
+    assert_eq!(chain_of(&format!("8b{}", "40".repeat(11))), None);
+    assert_eq!(chain_of("80"), None);
+    assert_eq!(chain_of("8100"), None);
+    assert_eq!(chain_of("824000"), None);
+    assert_eq!(chain_of("40"), None);
+}
+
+#[test]
+fn an_attestation_algorithm_fits_its_key_and_sha_1_only_where_a_tpm_signs() {
+    let rsa = PublicKey::rsa(&[0xc5; 256], &[1, 0, 1]).unwrap();
+    assert_eq!(
+        signing_algorithm(-257, &rsa, false).unwrap(),
+        Algorithm::RsaPkcs1Sha256
+    );
+    assert_eq!(
+        signing_algorithm(-65535, &rsa, true).unwrap(),
+        Algorithm::RsaPkcs1Sha1
+    );
+    for (alg, sha1) in [
+        (-65535, false),
+        (-7, true),
+        (-999, true),
+        (i128::from(i64::MAX) + 1, true),
+    ] {
+        assert_eq!(
+            signing_algorithm(alg, &rsa, sha1).unwrap_err().kind(),
+            "attestation_algorithm"
+        );
+    }
+}

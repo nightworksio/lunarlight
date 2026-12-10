@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::configuration;
+use crate::testing::{configuration, root};
 
 /// The kind a configuration with `more` members is refused with.
 fn refused(more: &str) -> &'static str {
@@ -166,11 +166,100 @@ fn each_setting_is_named_as_the_options_and_a_configuration_name_it() {
         assert_eq!(rule.name(), name);
         assert_eq!(Backup::named(name), Some(rule));
     }
-    for (format, name) in [(Format::None, "none"), (Format::Packed, "packed")] {
+    for (format, name, chained) in [
+        (Format::None, "none", false),
+        (Format::Packed, "packed", false),
+        (Format::Tpm, "tpm", true),
+        (Format::AndroidKey, "android-key", true),
+        (Format::FidoU2f, "fido-u2f", true),
+        (Format::Apple, "apple", true),
+    ] {
         assert_eq!(format.name(), name);
         assert_eq!(Format::named(name), Some(format));
+        assert_eq!(format.chained(), chained, "{name}");
+    }
+    for (rule, name) in [
+        (Unrooted::Refused, "refused"),
+        (Unrooted::Allowed, "allowed"),
+    ] {
+        assert_eq!(rule.name(), name);
+        assert_eq!(Unrooted::named(name), Some(rule));
+    }
+    for (rule, name) in [
+        (Keystore::Hardware, "hardware"),
+        (Keystore::Software, "software"),
+    ] {
+        assert_eq!(rule.name(), name);
+        assert_eq!(Keystore::named(name), Some(rule));
     }
     assert_eq!(Requirement::named("Required"), None);
     assert_eq!(Requirement::named(""), None);
-    assert_eq!(Format::named("tpm"), None);
+    assert_eq!(Format::named("android-safetynet"), None);
+}
+
+#[test]
+fn a_format_s_roots_are_its_own_and_are_given_once() {
+    let party = RelyingParty::builder("example.org", "Example")
+        .origin("https://example.org")
+        .formats(&[Format::None, Format::Packed, Format::Tpm])
+        .roots(Format::Tpm, &[root()])
+        .roots(Format::Packed, &[root()])
+        .roots(Format::Packed, &[])
+        .build()
+        .unwrap();
+    assert_eq!(party.roots(Format::Tpm), [root()]);
+    assert_eq!(party.roots(Format::Packed), []);
+    assert_eq!(party.roots(Format::Apple), []);
+    assert_eq!(party.unrooted, Unrooted::Refused);
+    assert_eq!(party.keystore, Keystore::Hardware);
+    let built = |builder: Builder| builder.build().map(|_| ()).map_err(|error| error.kind());
+    let base = || RelyingParty::builder("example.org", "Example").origin("https://example.org");
+    assert_eq!(built(base().roots(Format::None, &[root()])), Err("roots"));
+    assert_eq!(built(base().roots(Format::Apple, &[root()])), Err("roots"));
+    assert_eq!(
+        built(base().roots(Format::Packed, &[root(), root()])),
+        Err("roots")
+    );
+    assert_eq!(built(base().formats(&[Format::FidoU2f])), Err("roots"));
+    assert_eq!(
+        built(
+            base()
+                .formats(&[Format::FidoU2f])
+                .unrooted(Unrooted::Allowed)
+                .keystore(Keystore::Software)
+        ),
+        Ok(())
+    );
+    // A format is checked before its roots.
+    assert_eq!(
+        built(
+            base()
+                .formats(&[Format::None, Format::None])
+                .roots(Format::None, &[root()])
+        ),
+        Err("formats")
+    );
+}
+
+#[test]
+fn the_browser_is_asked_for_the_attestation_only_where_a_chain_is_checked() {
+    let wants = |more: &str| party_of(more).wants_chains();
+    assert!(!wants(""));
+    assert!(!wants(r#""formats":["packed"]"#));
+    assert!(wants(r#""unrooted":"allowed""#));
+    assert!(!wants(r#""unrooted":"allowed","formats":["none"]"#));
+    assert!(wants(r#""formats":["none","apple"],"unrooted":"allowed""#));
+    let root = crate::testing::ROOT;
+    let packed = format!(r#""roots":{{"packed":["{}"]}}"#, standard(root));
+    assert!(wants(&packed));
+}
+
+/// The relying party of the examples with `more` members.
+fn party_of(more: &str) -> RelyingParty {
+    RelyingParty::from_json(configuration(more).as_bytes()).unwrap()
+}
+
+/// The bytes `hex` writes, in base64 with padding.
+fn standard(hex: &str) -> String {
+    STANDARD.encode(crate::testing::hex(hex))
 }

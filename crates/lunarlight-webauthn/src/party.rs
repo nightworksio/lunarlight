@@ -1,6 +1,9 @@
 //! The relying party: who asks for passkeys, on which pages, and what it
 //! takes from them.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use lunarlight_crypto::x509::Certificate;
 use lunarlight_crypto::{Algorithm, KeyKind};
 use serde_json::{Map, Value};
 
@@ -24,8 +27,10 @@ pub const LIFETIME: u32 = 300;
 /// keeps 64 and cuts the rest, so this bounds only what is written.
 pub const MOST_NAME_BYTES: usize = 1024;
 
-/// The most bytes a configuration's JSON is read from.
-pub const MOST_CONFIGURATION_BYTES: usize = 64 * 1024;
+/// The most bytes a configuration's JSON is read from: room for the
+/// hundreds of roots a relying party that takes every certified model's
+/// attestation is given.
+pub const MOST_CONFIGURATION_BYTES: usize = 1024 * 1024;
 
 /// The algorithms a relying party takes unless it says otherwise, in the
 /// order an authenticator is asked to prefer them: Ed25519, ECDSA on P-256
@@ -118,6 +123,11 @@ impl Backup {
 }
 
 /// An attestation format: how an authenticator says what it is.
+///
+/// Each but `none` vouches for the passkey by a chain of certificates to
+/// a root the relying party gives for that format, and `packed` may also
+/// be signed by the passkey itself. `android-safetynet` is not read: it
+/// is no longer issued, and is refused as a format not read here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Format {
@@ -125,13 +135,31 @@ pub enum Format {
     /// browser took what it said away.
     None,
     /// The authenticator signs with the passkey itself, which says only
-    /// that it holds the key.
+    /// that it holds the key, or with a key a certificate vouches for.
     Packed,
+    /// A Trusted Platform Module, such as a Windows computer's, signs a
+    /// description of the key it holds.
+    Tpm,
+    /// An Android phone's secure hardware certifies the key, and the
+    /// certificate describes it.
+    AndroidKey,
+    /// A security key of the FIDO U2F protocol signs what it registers.
+    FidoU2f,
+    /// Apple certifies the key, with a certificate that names the
+    /// ceremony.
+    Apple,
 }
 
 impl Format {
     /// Every format read here.
-    pub const ALL: [Self; 2] = [Self::None, Self::Packed];
+    pub const ALL: [Self; 6] = [
+        Self::None,
+        Self::Packed,
+        Self::Tpm,
+        Self::AndroidKey,
+        Self::FidoU2f,
+        Self::Apple,
+    ];
 
     /// Its name, as an attestation object's `fmt` writes it.
     #[must_use]
@@ -139,6 +167,78 @@ impl Format {
         match self {
             Self::None => "none",
             Self::Packed => "packed",
+            Self::Tpm => "tpm",
+            Self::AndroidKey => "android-key",
+            Self::FidoU2f => "fido-u2f",
+            Self::Apple => "apple",
+        }
+    }
+
+    /// Whether it vouches by a chain of certificates alone, which a root
+    /// must be given for.
+    #[must_use]
+    pub const fn chained(self) -> bool {
+        !matches!(self, Self::None | Self::Packed)
+    }
+}
+
+/// Whether an attestation whose chain reaches none of the relying party's
+/// roots is taken.
+///
+/// A chain that reaches none still says the authenticator holds a key a
+/// certificate was made for, and its certificates are checked as a chain;
+/// it says nothing a root vouches for, so the record says it is
+/// uncertified.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Unrooted {
+    /// It is refused.
+    #[default]
+    Refused,
+    /// It is taken, and the record says it is uncertified.
+    Allowed,
+}
+
+impl Unrooted {
+    /// Every rule.
+    pub const ALL: [Self; 2] = [Self::Refused, Self::Allowed];
+
+    /// Its name in a configuration.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Refused => "refused",
+            Self::Allowed => "allowed",
+        }
+    }
+}
+
+/// Where an Android key may be kept for its attestation to be taken.
+///
+/// A key the phone's secure hardware keeps cannot be copied out of it; a
+/// key the operating system keeps in software can, by whoever controls
+/// the phone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Keystore {
+    /// Only in the phone's secure hardware: its trusted environment or a
+    /// secure chip of its own.
+    #[default]
+    Hardware,
+    /// In software too.
+    Software,
+}
+
+impl Keystore {
+    /// Every rule.
+    pub const ALL: [Self; 2] = [Self::Hardware, Self::Software];
+
+    /// Its name in a configuration.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Hardware => "hardware",
+            Self::Software => "software",
         }
     }
 }
@@ -147,6 +247,8 @@ lunarlight_named::named!(Requirement);
 lunarlight_named::named!(Counter);
 lunarlight_named::named!(Backup);
 lunarlight_named::named!(Format);
+lunarlight_named::named!(Unrooted);
+lunarlight_named::named!(Keystore);
 
 /// A relying party: its id, the origins its pages and apps are at, and
 /// what it takes from a passkey.
@@ -164,6 +266,9 @@ pub struct RelyingParty {
     pub(crate) discoverable: Requirement,
     pub(crate) algorithms: Vec<i64>,
     pub(crate) formats: Vec<Format>,
+    pub(crate) roots: Vec<(Format, Vec<Certificate>)>,
+    pub(crate) unrooted: Unrooted,
+    pub(crate) keystore: Keystore,
     pub(crate) counter: Counter,
     pub(crate) backup: Backup,
     pub(crate) lifetime: u32,
@@ -180,9 +285,11 @@ impl RelyingParty {
     /// A relying party whose id is `id`, the domain its passkeys are for,
     /// and whose name a browser shows is `name`, with the defaults: the
     /// user verified, a passkey kept where it can be found, the
-    /// [`ALGORITHMS`], `none` and `packed` self-attestation, a counter that
-    /// must go up where one counts, synced passkeys taken, and a challenge
-    /// that stands for [`LIFETIME`] seconds. It has no origin yet.
+    /// [`ALGORITHMS`], `none` and `packed` self-attestation, no roots, an
+    /// attestation whose chain reaches none refused, an Android key only
+    /// where its secure hardware keeps it, a counter that must go up where
+    /// one counts, synced passkeys taken, and a challenge that stands for
+    /// [`LIFETIME`] seconds. It has no origin yet.
     pub fn builder(id: &str, name: &str) -> Builder {
         Builder {
             party: Self {
@@ -194,6 +301,9 @@ impl RelyingParty {
                 discoverable: Requirement::Preferred,
                 algorithms: ALGORITHMS.to_vec(),
                 formats: vec![Format::None, Format::Packed],
+                roots: Vec::new(),
+                unrooted: Unrooted::default(),
+                keystore: Keystore::default(),
                 counter: Counter::default(),
                 backup: Backup::default(),
                 lifetime: LIFETIME,
@@ -204,7 +314,9 @@ impl RelyingParty {
     /// The relying party a configuration's JSON describes: an object with
     /// `id`, `name` and `origins`, and, each where the default is not
     /// wanted, `top_origins`, `user_verification`, `discoverable`,
-    /// `algorithms` (COSE numbers), `formats`, `counter`, `backup` and
+    /// `algorithms` (COSE numbers), `formats`, `roots` (an object of each
+    /// format's roots, a list of certificates in DER, each in base64 with
+    /// its padding), `unrooted`, `keystore`, `counter`, `backup` and
     /// `lifetime` (seconds).
     ///
     /// # Errors
@@ -254,6 +366,26 @@ impl RelyingParty {
         &self.algorithms
     }
 
+    /// The roots a chain of `format` is checked to.
+    #[must_use]
+    pub fn roots(&self, format: Format) -> &[Certificate] {
+        self.roots
+            .iter()
+            .find(|(given, _)| *given == format)
+            .map_or(&[], |(_, roots)| roots)
+    }
+
+    /// Whether a format it takes can vouch by a chain, so that the options
+    /// ask the browser to hand the authenticator's attestation over as it
+    /// was made.
+    pub(crate) fn wants_chains(&self) -> bool {
+        self.formats.iter().any(|format| {
+            format.chained()
+                || (*format == Format::Packed
+                    && (!self.roots(*format).is_empty() || self.unrooted == Unrooted::Allowed))
+        })
+    }
+
     /// Whether it takes a passkey whose key is for `algorithm`.
     pub(crate) fn takes(&self, algorithm: Algorithm) -> bool {
         self.algorithms
@@ -263,7 +395,7 @@ impl RelyingParty {
 }
 
 /// The members of a configuration, in the order they are read in.
-const MEMBERS: [&str; 11] = [
+const MEMBERS: [&str; 14] = [
     "id",
     "name",
     "origins",
@@ -272,6 +404,9 @@ const MEMBERS: [&str; 11] = [
     "discoverable",
     "algorithms",
     "formats",
+    "roots",
+    "unrooted",
+    "keystore",
     "counter",
     "backup",
     "lifetime",
@@ -306,6 +441,9 @@ fn configured(builder: Builder, name: &str, value: &Value) -> Result<Builder, Er
             }
             builder.formats(&formats)
         }
+        "roots" => roots(builder, value)?,
+        "unrooted" => builder.unrooted(Unrooted::named(word()?).ok_or(Kind::Configuration)?),
+        "keystore" => builder.keystore(Keystore::named(word()?).ok_or(Kind::Configuration)?),
         "counter" => builder.counter(Counter::named(word()?).ok_or(Kind::Configuration)?),
         "backup" => builder.backup(Backup::named(word()?).ok_or(Kind::Configuration)?),
         // A lifetime past what a `u32` holds is past the most there is,
@@ -314,6 +452,32 @@ fn configured(builder: Builder, name: &str, value: &Value) -> Result<Builder, Er
             u32::try_from(value.as_u64().ok_or(Kind::Configuration)?).unwrap_or(u32::MAX),
         ),
     })
+}
+
+/// `builder`, with the roots a configuration's `roots` gives: an object of
+/// lists, each named by a format, its certificates in DER in base64 with
+/// padding. The formats are read in the order [`Format::ALL`] names them,
+/// whatever order they are written in, so that of two roots that are
+/// wrong the same one is named in every language.
+fn roots(mut builder: Builder, value: &Value) -> Result<Builder, Error> {
+    let members = value.as_object().ok_or(Kind::Configuration)?;
+    if members.keys().any(|name| Format::named(name).is_none()) {
+        return Err(Kind::Roots.into());
+    }
+    for format in Format::ALL {
+        let Some(listed) = members.get(format.name()) else {
+            continue;
+        };
+        let mut read = Vec::new();
+        for written in texts(listed)? {
+            let der = STANDARD
+                .decode(written)
+                .map_err(|_| Error::new(Kind::Roots))?;
+            read.push(Certificate::read(&der).map_err(|_| Error::new(Kind::Roots))?);
+        }
+        builder = builder.roots(format, &read);
+    }
+    Ok(builder)
 }
 
 /// The text of the member `name`, where it has one.
@@ -385,6 +549,31 @@ impl Builder {
         self
     }
 
+    /// The same relying party, checking a chain of `format` to `roots`, in
+    /// place of any it was given for that format. A chain is checked to the
+    /// roots of its own format alone.
+    pub fn roots(mut self, format: Format, roots: &[Certificate]) -> Self {
+        self.party.roots.retain(|(given, _)| *given != format);
+        if !roots.is_empty() {
+            self.party.roots.push((format, roots.to_vec()));
+        }
+        self
+    }
+
+    /// The same relying party, treating an attestation whose chain reaches
+    /// none of its roots as `unrooted` says.
+    pub const fn unrooted(mut self, unrooted: Unrooted) -> Self {
+        self.party.unrooted = unrooted;
+        self
+    }
+
+    /// The same relying party, taking an Android key where `keystore` says
+    /// it may be kept.
+    pub const fn keystore(mut self, keystore: Keystore) -> Self {
+        self.party.keystore = keystore;
+        self
+    }
+
     /// The same relying party, treating a counter that did not go up as
     /// `counter` says.
     pub const fn counter(mut self, counter: Counter) -> Self {
@@ -412,8 +601,8 @@ impl Builder {
     /// The first of these that is wrong: [`Kind::RpId`], the id is not a
     /// domain in lower case; [`Kind::User`], the name is empty or longer
     /// than [`MOST_NAME_BYTES`]; [`Kind::Origins`], [`Kind::TopOrigins`],
-    /// [`Kind::Algorithms`] and [`Kind::Formats`], as each says; and
-    /// [`Kind::Lifetime`].
+    /// [`Kind::Algorithms`], [`Kind::Formats`] and [`Kind::Roots`], as each
+    /// says; and [`Kind::Lifetime`].
     pub fn build(self) -> Result<RelyingParty, Error> {
         let party = self.party;
         if !is_domain(&party.id) {
@@ -437,6 +626,23 @@ impl Builder {
         }
         if party.formats.is_empty() || !listed_once(&party.formats, |_| true) {
             return Err(Kind::Formats.into());
+        }
+        // A root given where no chain is read, or for a format that is not
+        // taken, is a mistake the caller would not see otherwise; and a
+        // format that vouches by a chain alone, with no root to check it
+        // to, takes nothing unless the caller takes what reaches none.
+        let misplaced = party.roots.iter().any(|(format, roots)| {
+            *format == Format::None
+                || !party.formats.contains(format)
+                || !listed_once(roots, |_| true)
+        });
+        let rootless = party.formats.iter().any(|format| {
+            format.chained()
+                && party.roots(*format).is_empty()
+                && party.unrooted == Unrooted::Refused
+        });
+        if misplaced || rootless {
+            return Err(Kind::Roots.into());
         }
         if !(FEWEST_LIFETIME..=MOST_LIFETIME).contains(&party.lifetime) {
             return Err(Kind::Lifetime.into());
