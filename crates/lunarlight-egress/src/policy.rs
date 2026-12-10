@@ -226,12 +226,15 @@ pub enum SpecialUse {
 
 /// The proxy requests and connections go through.
 ///
-/// A proxy resolves names itself, so the addresses a request was checked for
-/// are not the ones it ends up at. A policy that names a proxy therefore has
-/// to allow internal addresses, and leaves keeping requests out of them to
-/// the proxy; an adapter refuses any other. A connection goes through it as
-/// a tunnel, which HTTP's `CONNECT` asks the proxy for, so what is said over
-/// it is the proxy's to carry and not to read.
+/// A proxy asked for a name resolves it itself, so the addresses a request
+/// was checked for are not the ones it ends up at. An adapter that asks its
+/// proxy for names therefore takes a policy that names one only where it
+/// allows internal addresses, and leaves keeping requests out of them to the
+/// proxy. A connection goes through it as a tunnel, which HTTP's `CONNECT`
+/// asks the proxy for, so what is said over it is the proxy's to carry and
+/// not to read; an adapter that asks for the tunnel to the address it
+/// checked keeps the policy through the proxy, and takes one whatever it
+/// says of internal addresses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Proxy {
     /// None, whatever the environment says.
