@@ -94,9 +94,9 @@ final class VectorsTest extends VectorsTestCase
     {
         $cases = array_keys(self::vectors());
         foreach ([
-            'algorithm/jws/', 'algorithm/http/', 'algorithm/cose/', 'der/', 'cose-key/', 'key/public/', 'key/private/', 'key/takes/', 'ecdsa/from-der/',
-            'ecdsa/to-der/', 'jwk-set/', 'jws/', 'claims/', 'vapid/key/', 'vapid/subject/', 'parts/', 'digest/',
-            'bucket/', 'rollout/',
+            'algorithm/jws/', 'algorithm/http/', 'algorithm/cose/', 'der/', 'cose-key/', 'key/public/', 'key/private/',
+            'key/takes/', 'ecdsa/from-der/', 'ecdsa/to-der/', 'jwk-set/', 'jws/', 'claims/', 'vapid/key/',
+            'vapid/subject/', 'parts/', 'digest/', 'bucket/', 'rollout/',
         ] as $part) {
             self::assertNotEmpty(
                 array_filter($cases, static fn(string $case): bool => str_starts_with($case, $part)),
@@ -279,7 +279,10 @@ final class VectorsTest extends VectorsTestCase
     /**
      * What `der/` answers: the elements the reader hands out one after another, and what it left.
      *
-     * @return array{elements: list<array{class: string, constructed: bool, number: int, content: string}>, rest: string}
+     * @return array{
+     *     elements: list<array{class: string, constructed: bool, number: int, content: string}>,
+     *     rest: string,
+     * }
      */
     private static function der(string $bytes): array
     {

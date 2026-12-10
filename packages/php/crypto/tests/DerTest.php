@@ -20,7 +20,10 @@ final class DerTest extends TestCase
     public function testATagSaysItsClassItsFormAndItsNumber(): void
     {
         $tag = Der::explicit(3);
-        self::assertSame([TagClass::Context, true, 3], [Der::tagClass($tag), Der::tagConstructed($tag), Der::tagNumber($tag)]);
+        self::assertSame(
+            [TagClass::Context, true, 3],
+            [Der::tagClass($tag), Der::tagConstructed($tag), Der::tagNumber($tag)],
+        );
         self::assertSame(Der::tag(TagClass::Context, false, 1), Der::implicit(1));
         self::assertSame(Der::tag(TagClass::Universal, true, 16), Der::SEQUENCE);
         self::assertSame(Der::CONTEXT_0, Der::explicit(0));
@@ -58,7 +61,10 @@ final class DerTest extends TestCase
         self::assertSame("\x80", Der::unsignedOf("\x00\x80"));
         self::assertNull(Der::unsignedOf(null));
         $element = new Der("\x02\x01\x05")->any();
-        self::assertSame([Der::INTEGER, "\x05", "\x02\x01\x05"], [$element?->tag, $element?->content, $element?->encoded]);
+        self::assertSame(
+            [Der::INTEGER, "\x05", "\x02\x01\x05"],
+            [$element?->tag, $element?->content, $element?->encoded],
+        );
     }
 
     public function testAnMlDsaKeyIsAsLongAsItsParameterSetSays(): void
@@ -71,11 +77,16 @@ final class DerTest extends TestCase
             $key->toPkcs1(),
         ]);
         self::assertSame(
-            ['kind' => 'ml_dsa', 'parameters' => KeyKind::MlDsa44, 'key' => str_repeat("\3", PublicKey::ML_DSA_44_LENGTH)],
+            [
+                'kind' => 'ml_dsa',
+                'parameters' => KeyKind::MlDsa44,
+                'key' => str_repeat("\3", PublicKey::ML_DSA_44_LENGTH),
+            ],
             $key->material(),
         );
         self::assertTrue(PublicKey::fromSpki($key->toSpki())->equals($key));
-        foreach ([[KeyKind::MlDsa65, 1312, 'invalid'], [KeyKind::Ed25519, 32, 'unsupported']] as [$kind, $length, $reason]) {
+        $refused = [[KeyKind::MlDsa65, 1312, 'invalid'], [KeyKind::Ed25519, 32, 'unsupported']];
+        foreach ($refused as [$kind, $length, $reason]) {
             try {
                 PublicKey::mlDsa($kind, str_repeat("\3", $length));
                 self::fail('the key was made');

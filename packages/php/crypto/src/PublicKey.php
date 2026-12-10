@@ -18,8 +18,9 @@ use SensitiveParameter;
  * It is read from a `SubjectPublicKeyInfo`, an RSA key's PKCS#1, either of those in PEM, a JWK
  * ({@see Jwk}) or a COSE key ({@see PublicKey::fromCose()}), and it is written back as each of them
  * but the last. Two keys are equal where they are the same key, however each was written. An
- * ML-DSA key has no JWK here, as JWS names no algorithm of it. Its numbers are the key's to publish, so a dump shows its kind
- * and its size and nothing more only because they say nothing to a reader.
+ * ML-DSA key has no JWK here, as JWS names no algorithm of it. Its numbers are the key's to
+ * publish, so a dump shows its kind and its size and nothing more only because they say nothing to
+ * a reader.
  */
 final readonly class PublicKey
 {
@@ -36,7 +37,11 @@ final readonly class PublicKey
     public const int ML_DSA_87_LENGTH = 2592;
 
     /** The content of the object identifier of each kind of ML-DSA key (RFC 9881). */
-    private const array ML_DSA = ['ml_dsa_44' => Der::ML_DSA_44, 'ml_dsa_65' => Der::ML_DSA_65, 'ml_dsa_87' => Der::ML_DSA_87];
+    private const array ML_DSA = [
+        'ml_dsa_44' => Der::ML_DSA_44,
+        'ml_dsa_65' => Der::ML_DSA_65,
+        'ml_dsa_87' => Der::ML_DSA_87,
+    ];
 
     /** How deep a COSE key is read: a map, and an array in it, its `key_ops`. */
     private const int COSE_DEPTH = 2;
@@ -494,7 +499,10 @@ final readonly class PublicKey
                 $this->toPkcs1() ?? '',
             ],
             $curve !== null => [Der::oid(Der::EC_PUBLIC_KEY) . Der::oid($curve->oid()), $this->numbers[0]],
-            $this->kind->mlDsaLength() !== null => [Der::oid(self::ML_DSA[$this->kind->value] ?? ''), $this->numbers[0]],
+            $this->kind->mlDsaLength() !== null => [
+                Der::oid(self::ML_DSA[$this->kind->value] ?? ''),
+                $this->numbers[0],
+            ],
             default => [Der::oid(Der::ED25519), $this->numbers[0]],
         };
 

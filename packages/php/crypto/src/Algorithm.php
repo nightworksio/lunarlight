@@ -225,8 +225,16 @@ enum Algorithm
     {
         return match ($this) {
             self::RsaPkcs1Sha1 => 'sha1',
-            self::HmacSha256, self::RsaPkcs1Sha256, self::RsaPssSha256, self::EcdsaP256Sha256, self::EcdsaP384Sha256 => 'sha256',
-            self::HmacSha384, self::RsaPkcs1Sha384, self::RsaPssSha384, self::EcdsaP384Sha384, self::EcdsaP256Sha384 => 'sha384',
+            self::HmacSha256,
+            self::RsaPkcs1Sha256,
+            self::RsaPssSha256,
+            self::EcdsaP256Sha256,
+            self::EcdsaP384Sha256 => 'sha256',
+            self::HmacSha384,
+            self::RsaPkcs1Sha384,
+            self::RsaPssSha384,
+            self::EcdsaP384Sha384,
+            self::EcdsaP256Sha384 => 'sha384',
             self::HmacSha512, self::RsaPkcs1Sha512, self::RsaPssSha512, self::Ed25519 => 'sha512',
             self::MlDsa44, self::MlDsa65, self::MlDsa87 => 'shake256',
         };

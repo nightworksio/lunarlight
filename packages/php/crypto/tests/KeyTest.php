@@ -72,7 +72,10 @@ final class KeyTest extends TestCase
         }
         $unnamed = array_map(
             static fn(Algorithm $algorithm): string => $algorithm->name(),
-            array_values(array_filter(Algorithm::cases(), static fn(Algorithm $algorithm): bool => $algorithm->jws() === null)),
+            array_values(array_filter(
+                Algorithm::cases(),
+                static fn(Algorithm $algorithm): bool => $algorithm->jws() === null,
+            )),
         );
         self::assertSame(['RS1', 'ES384 on P-256', 'ES256 on P-384', 'ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'], $unnamed);
         foreach ($unnamed as $name) {
@@ -113,7 +116,10 @@ final class KeyTest extends TestCase
         }
         self::assertSame(
             [Algorithm::RsaPkcs1Sha1, Algorithm::MlDsa44, Algorithm::MlDsa65, Algorithm::MlDsa87],
-            array_values(array_filter(Algorithm::cases(), static fn(Algorithm $algorithm): bool => !$algorithm->signs())),
+            array_values(array_filter(
+                Algorithm::cases(),
+                static fn(Algorithm $algorithm): bool => !$algorithm->signs(),
+            )),
         );
     }
 
@@ -757,7 +763,10 @@ final class KeyTest extends TestCase
             'no exponent' => ['encoding', Der::write(Der::SEQUENCE, "\x02\x01\x00\x02\x01\x01")],
             'a modulus too long' => [
                 'too_large',
-                Der::write(Der::SEQUENCE, "\x02\x01\x00" . Der::integer(str_repeat("\1", 2049)) . str_repeat("\x02\x01\x01", 7)),
+                Der::write(
+                    Der::SEQUENCE,
+                    "\x02\x01\x00" . Der::integer(str_repeat("\1", 2049)) . str_repeat("\x02\x01\x01", 7),
+                ),
             ],
             'a zero modulus' => ['invalid', Der::write(Der::SEQUENCE, "\x02\x01\x00" . str_repeat("\x02\x01\x00", 8))],
             'too large' => ['too_large', str_repeat("\0", PublicKey::MOST_KEY_BYTES + 1)],
@@ -795,7 +804,8 @@ final class KeyTest extends TestCase
             $length = $kind->curve()?->length() ?? 0;
             $point = "\x04" . str_pad($ec['x'], $length, "\0", STR_PAD_LEFT)
                 . str_pad($ec['y'], $length, "\0", STR_PAD_LEFT);
-            $sec1 = Der::write(Der::SEQUENCE, "\x02\x01\x01" . Der::write(Der::OCTET_STRING, str_pad($ec['d'], $length, "\0", STR_PAD_LEFT))
+            $private = Der::write(Der::OCTET_STRING, str_pad($ec['d'], $length, "\0", STR_PAD_LEFT));
+            $sec1 = Der::write(Der::SEQUENCE, "\x02\x01\x01" . $private
                 . Der::write(Der::CONTEXT_0, Der::oid($kind->curve()?->oid() ?? ''))
                 . Der::write(Der::CONTEXT_1, Der::write(Der::BIT_STRING, "\0{$point}")));
             self::assertSame($kind, PrivateKey::fromSec1(Secret::of($sec1))->kind());
