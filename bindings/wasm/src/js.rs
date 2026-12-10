@@ -373,11 +373,13 @@ mod webhook {
     }
 
     /// The ID token `request` presents, as JSON, checked against the rules
-    /// it states.
+    /// it states. A build with `webhook` alone has none, so a Worker that
+    /// verifies vendors' deliveries carries no check of an ID token.
     ///
     /// # Errors
     ///
     /// An `Error` of the kind of the refusal, or of kind `request`.
+    #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen(js_name = checkIdToken)]
     pub fn check_id_token(request: &str) -> Result<IdToken, JsValue> {
         webhook::check_id_token(request)
@@ -387,9 +389,11 @@ mod webhook {
 
     /// An ID token that was checked. What it says is asked for, and never
     /// shown.
+    #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen]
     pub struct IdToken(webhook::IdToken);
 
+    #[cfg(feature = "webhook-id-token")]
     #[wasm_bindgen]
     impl IdToken {
         /// `{ "issuer", "subject", "proven" }`, as JSON.

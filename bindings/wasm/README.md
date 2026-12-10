@@ -15,17 +15,19 @@ carries follows from what each one is:
 | Component | In the module | Why |
 |-----------|---------------|-----|
 | `redact` | yes | An engine: the TS package answers on its own, and the module is the faster way to the same answers. The redactor, the gate, the spellings, the values learned and the matching by shape are all in it. |
-| `webhook` | yes | An engine: the TS package verifies and signs on WebCrypto, and the module answers the same, an ID token's check included. |
+| `webhook` | yes | An engine: the TS package verifies, checks an ID token and signs on WebCrypto, and the module answers the same. |
 | `statement` | yes | An engine: the TS package reads every format with its own reader, and the module reads the same, sooner. A Worker that reads bank exports takes one or the other. |
 | `messageformat` | no | An engine whose TS package is the engine on its own, in pure TS: the module carries no glue for it. |
 | `locale`, `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `crypto`, `oauth`, `mail`, `gateway`, `forge`, `activitypub`, `cassette`, `doctor` | no | Values, formats, and requests that wait on a network, small and fast in TS. Their packages are pure TS: crossing into the module would cost more than the work. |
 | every other component | no | Rust only (ADR-0007). |
 
-So the features are `redact`, `webhook` and `statement`, and `webhook-sign`,
-which is `webhook` with the signer of a delivery and the reader of a private
-key that it needs. A Worker that only verifies builds `webhook` and carries
-neither; the TS package then signs with its own code. All four are on by
-default.
+So the features are `redact`, `webhook` and `statement`, and two parts of
+`webhook`: `webhook-id-token`, which is `webhook` with the check of an ID
+token against the rules a caller states, and `webhook-sign`, which is
+`webhook` with the signer of a delivery and the reader of a private key that
+it needs. A Worker that verifies vendors' deliveries builds `webhook` and
+carries neither; the TS package then checks an ID token and signs with its
+own code. All five are on by default.
 
 ## Size
 
@@ -44,7 +46,8 @@ nor whoever built it.
 | Build | Budget, gzipped |
 |-------|-----------------|
 | `redact` | 290 000 bytes |
-| `webhook` | 227 000 bytes |
+| `webhook` | 239 500 bytes |
+| `webhook-id-token` | 244 500 bytes |
 | `webhook-sign` | 275 000 bytes |
 | `statement` | 165 000 bytes |
 | `redact` + `webhook` | 445 000 bytes (SPEC 2.3) |
@@ -67,8 +70,9 @@ feature of the same name. A failure is an `Error` whose
 
 - `versions()` answers, as JSON, the engines the build carries, each with
   its version: `{ "redact": "0.1.0" }`. A package hands its work only to a
-  module that carries its engine at its own version. `webhook-sign` is named
-  beside `webhook` where the build signs.
+  module that carries its engine at its own version. `webhook-id-token` is
+  named beside `webhook` where the build checks an ID token, and
+  `webhook-sign` where it signs.
 - `new Redactor(rules)` takes the rules as JSON: `marker`, `keys` (`sets`,
   `named`, `holding`, `ending`), `shapes` and `known`. `text(text)` and
   `value(json)` answer JSON with the result and its report, and
@@ -100,11 +104,12 @@ feature of the same name. A failure is an `Error` whose
   delivery by a vendor's name or by a scheme, `verifyToken(request)` a pushed
   token against the keys it is given, and a `Verified` answers what was proven
   with `proven()`: the proof, the id, and until when its signed time is
-  accepted. `checkIdToken(request)` holds an OpenID Connect ID token to the
-  rules the request states, and its `IdToken` answers `said()` (the issuer,
-  the subject and what was proven), a `claim(name)` a pattern reads, and the
-  `verified()` that `once` takes; nothing it says is shown otherwise. `once(verified, seen, until)` accepts a verified delivery once,
-  asking `seen.insert(id, until)` of the host's store, and leaves `verified`
+  accepted. In a build with `webhook-id-token`, `checkIdToken(request)`
+  holds an OpenID Connect ID token to the rules the request states, and its
+  `IdToken` answers `said()` (the issuer, the subject and what was proven), a
+  `claim(name)` a pattern reads, and the `verified()` that `once` takes;
+  nothing it says is shown otherwise. `once(verified, seen, until)` accepts a
+  verified delivery once, asking `seen.insert(id, until)` of the host's store, and leaves `verified`
   to its caller. A store's failure is never quoted: what it says may hold a
   credential. In a build with `webhook-sign`, `sign(request, body)` writes
   the headers that sign a delivery as its vendor would, with a shared key or
@@ -117,7 +122,8 @@ feature of the same name. A failure is an `Error` whose
 
 `build.sh <features>` builds the module with the features named, into
 `target/wasm-bindgen/<features>`. A feature is an engine, `redact`; a part of
-one, `webhook-sign`; or the layer whose engines it turns on, `engines`. The
+one, `webhook-id-token` or `webhook-sign`; or the layer whose engines it turns
+on, `engines`. The
 default is every engine with its parts, which is what a release attaches:
 `just wasm redact` builds a variant and says where it is. It needs the
 `wasm32-unknown-unknown` target, the `wasm-bindgen` command of the version

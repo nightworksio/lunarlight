@@ -7,8 +7,11 @@
 //! - `redact`: a redactor made from rules, its text, value and stream, and
 //!   the values learned while the process runs, the gate, the spellings of a
 //!   value and the matching by shape beside it;
-//! - `webhook`: verifying a delivery or a pushed token, checking an ID token
-//!   against the rules a caller states, and accepting either once;
+//! - `webhook`: verifying a delivery or a pushed token, and accepting either
+//!   once;
+//! - `webhook-id-token`: `webhook`, and checking an ID token against the
+//!   rules a caller states, which a Worker that verifies vendors' deliveries
+//!   leaves out;
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
 //!   which a Worker that only verifies leaves out;
 //! - `statement`: detecting and reading a bank's export, and its self-check.
@@ -28,7 +31,8 @@
 //! a package hands its work only to a module that answers as its own code
 //! does, and keeps its own code for any other. A part of an engine that is
 //! a feature of its own, as `webhook-sign` is, is named beside it, so the
-//! package signs with its own code where the module carries no signer.
+//! package signs with its own code where the module carries no signer, and
+//! checks an ID token with its own where it carries no `webhook-id-token`.
 //!
 //! The engines answer the shared vectors through this module, by
 //! `vectors.sh`. Off `wasm32-unknown-unknown` the module has no glue, and
@@ -54,6 +58,8 @@ pub fn versions() -> String {
         "statement",
         #[cfg(feature = "webhook")]
         "webhook",
+        #[cfg(feature = "webhook-id-token")]
+        "webhook-id-token",
         #[cfg(feature = "webhook-sign")]
         "webhook-sign",
     ])
@@ -71,6 +77,7 @@ mod tests {
                 "redact": version,
                 "statement": version,
                 "webhook": version,
+                "webhook-id-token": version,
                 "webhook-sign": version,
             })
         );

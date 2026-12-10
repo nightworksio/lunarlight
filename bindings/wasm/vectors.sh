@@ -16,13 +16,14 @@ cd "$(dirname "$0")/../.."
 
 # In bytes, gzipped. A budget is raised on purpose, in the change that needs
 # it. Each is the size of the build and 5% more. Most of redact
-# is the regex compiler its callers' patterns need, and Aho-Corasick. Webhook
-# holds the check of an ID token as well, and webhook-sign the signer and the
-# reader of a private key beside it.
+# is the regex compiler its callers' patterns need, and Aho-Corasick.
+# webhook-id-token holds the rules of an ID token and their claim patterns
+# beside webhook, and webhook-sign the signer and the reader of a private key.
 budget() {
   case "$1" in
     redact) echo 290000 ;;
     webhook) echo 239500 ;;
+    webhook-id-token) echo 244500 ;;
     webhook-sign) echo 275000 ;;
     statement) echo 165000 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
@@ -42,7 +43,7 @@ fi
 pnpm --dir packages/ts --recursive run build > /dev/null
 
 failed=0
-for features in redact webhook webhook-sign statement redact,webhook; do
+for features in redact webhook webhook-id-token webhook-sign statement redact,webhook; do
   built="$(bindings/wasm/build.sh "$features")"
   size="$(gzip -9 -c "${built}/engines_bg.wasm" | wc -c | tr -d ' ')"
   most="$(budget "$features")"
@@ -50,10 +51,14 @@ for features in redact webhook webhook-sign statement redact,webhook; do
   if [[ "$size" -gt "$most" ]]; then
     failed=1
   fi
-  # A part of an engine, as webhook-sign is, is run through by its package's
-  # own vectors script, which signs every signed vector again through it.
-  if [[ "$features" != *,* && "$features" != *-* ]]; then
-    node packages/ts/tools/wasm.ts "$features" "$built" ${workerd[@]+"${workerd[@]}"} || failed=1
-  fi
+  # A part of an engine that answers vectors of its own, as webhook-id-token
+  # does, is run through with every vector of its engine, which the build
+  # without it passes over the part's cases of. Signing, webhook-sign, is run
+  # through by its package's own vectors script, which signs every signed
+  # vector again through it.
+  case "$features" in
+    *,* | webhook-sign) ;;
+    *) node packages/ts/tools/wasm.ts "${features%%-*}" "$built" ${workerd[@]+"${workerd[@]}"} || failed=1 ;;
+  esac
 done
 exit "$failed"

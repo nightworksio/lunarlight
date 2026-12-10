@@ -20,11 +20,15 @@ crate-type = ["cdylib", "rlib"]
 # them, so a release carries every engine, and the suite, clippy and the
 # coverage floor read every line. A variant is `just wasm redact`.
 [features]
-default = ["engines", "webhook-sign"]
+default = ["engines", "webhook-id-token", "webhook-sign"]
 engines = ["redact", "statement", "webhook"]
 redact = ["lunarlight-bridge/redact"]
 statement = ["lunarlight-bridge/statement"]
 webhook = ["lunarlight-bridge/webhook"]
+# The check of an ID token, or of a bearer token, against the rules a caller
+# states. A Worker that verifies vendors' deliveries alone leaves it out, and
+# the package checks a token with its own code.
+webhook-id-token = ["webhook", "lunarlight-bridge/webhook-id-token"]
 # The sending side of webhook, so a sender signs with the engine as a
 # receiver verifies with it. A Worker that only verifies leaves it out, and
 # carries no signer and no reader of private keys.
