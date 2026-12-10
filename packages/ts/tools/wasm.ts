@@ -25,12 +25,12 @@ if (!(ENGINES as readonly unknown[]).includes(engine) || given === undefined) {
 }
 const name = engine as Engine;
 const directory = resolve(given);
-const vectors = held(name);
 
 const glue = (await import(pathToFileURL(join(directory, 'engines.js')).href)) as Engines & {
     initSync(options: { module: BufferSource }): unknown;
 };
 glue.initSync({ module: readFileSync(join(directory, 'engines_bg.wasm')) });
+const vectors = carried(held(name));
 report('node', await failures(vectors, answering(name, glue)));
 await refusedByTheOthers();
 
@@ -65,6 +65,25 @@ function held(engine: Engine): Vector[] {
                   },
               };
     });
+}
+
+/**
+ * The vectors of a part of the engine the build carries. A build may leave out a part, as one with
+ * `webhook` and without `webhook-id-token` leaves out the check of an ID token, and the package
+ * answers that part with its own code: its cases are passed over here, and the build with the part
+ * answers them.
+ */
+function carried(all: Vector[]): Vector[] {
+    if (glue.checkIdToken !== undefined) {
+        return all;
+    }
+    const kept = all.filter((vector) => !('id_token' in vector.input));
+    if (kept.length < all.length) {
+        console.log(
+            `wasm ${name}: passes over ${all.length - kept.length} cases of webhook-id-token, which the build leaves out`,
+        );
+    }
+    return kept;
 }
 
 async function inWorkerd(from: string): Promise<string[]> {
