@@ -17,14 +17,15 @@ use SensitiveParameter;
 
 /**
  * The flow that keeps a comment on an issue or a pull request up to date: the first, oldest first,
- * that carries its marker is edited to its text, or left as it is where it holds it already, and
- * where none does within the limits its comments are listed within, one is made. It finds null
- * where the forge has no such issue, pull request or repository, or shows none to the token.
+ * that its author wrote and that carries its marker is edited to its text, or left as it is where it
+ * holds it already, and where none does within the limits its comments are listed within, one is
+ * made. It finds null where the forge has no such issue, pull request or repository, or shows none
+ * to the token.
  *
  * The marker is written at the end of the text, on a line of its own, as an HTML comment, which the
- * forges show nothing of. Anyone who may comment may write it too, so a caller that can say who
- * writes the comment says so with {@see Keeping::by()}, and a comment of anyone else is not taken
- * for it.
+ * forges show nothing of. Anyone who may comment may write it too, so only a comment of the account
+ * the flow is told writes it is taken for it: a marker in anyone else's is passed over, and their
+ * comment is never edited.
  *
  * @implements Flow<?Kept>
  */
@@ -51,22 +52,13 @@ final class Keeping implements Flow
         private readonly Repository $repository,
         private readonly On $on,
         #[SensitiveParameter]
+        private readonly string $author,
+        #[SensitiveParameter]
         private readonly string $marker,
         #[SensitiveParameter]
         private readonly string $body,
         private readonly Listing $list,
-        #[SensitiveParameter]
-        private readonly ?string $author = null,
     ) {}
-
-    /**
-     * The same flow, taking only a comment `login` wrote for the one it keeps: the account whose
-     * token the flow is run with.
-     */
-    public function by(#[SensitiveParameter] string $login): self
-    {
-        return new self($this->repository, $this->on, $this->marker, $this->body, $this->list, $login);
-    }
 
     public function start(): Request
     {
@@ -128,9 +120,7 @@ final class Keeping implements Flow
     /** Whether `comment` is the one kept. */
     private function holds(Comment $comment): bool
     {
-        $author = $this->author === null || $comment->author()?->login() === $this->author;
-
-        return $author && str_contains($comment->body(), $this->marker);
+        return $comment->author()?->login() === $this->author && str_contains($comment->body(), $this->marker);
     }
 
     /**

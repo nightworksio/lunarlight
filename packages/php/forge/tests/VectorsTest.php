@@ -304,10 +304,7 @@ final class VectorsTest extends VectorsTestCase
             $issue === null && \is_int($pull) => On::pull($pull),
             default => throw new RuntimeException('a comment is kept on an issue or a pull request'),
         };
-        $keeping = $repository->keepComment($on, $keep->text('marker'), $keep->text('body'));
-        $by = $keep->maybe('by');
-
-        return $by === null ? $keeping : $keeping->by($by);
+        return $repository->keepComment($on, $keep->text('by'), $keep->text('marker'), $keep->text('body'));
     }
 
     /** @return Flow<mixed> */

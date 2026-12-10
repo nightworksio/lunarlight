@@ -79,7 +79,7 @@ final class ChecksTest extends TestCase
         self::assertInstanceOf(Required::class, $required);
         self::assertSame(['c'], $required->checks());
         $answers = ['[]', '{"id":1,"body":"t","created_at":"2026-01-01T00:00:00Z"}'];
-        $kept = Api::gitlab()->repository('a/b')->keepComment(On::issue(1), 'r', 't')->run(
+        $kept = Api::gitlab()->repository('a/b')->keepComment(On::issue(1), 'bot', 'r', 't')->run(
             static function () use (&$answers): Response {
                 return new Response(200, [], array_shift($answers));
             },
@@ -110,7 +110,7 @@ final class ChecksTest extends TestCase
         $github = Api::github()->repository('a/b');
         foreach (['', ' ', 'a--b', '-a', 'a-', 'a<b', 'a>b', "a\nb", "a\rb", str_repeat('m', 1025)] as $marker) {
             try {
-                $github->keepComment(On::issue(1), $marker, 't');
+                $github->keepComment(On::issue(1), 'bot', $marker, 't');
                 self::fail("kept by {$marker}");
             } catch (ForgeError $error) {
                 self::assertSame(Kind::BadName, $error->reason());
@@ -118,15 +118,23 @@ final class ChecksTest extends TestCase
         }
         self::assertSame(
             'https://api.github.com/repos/a/b/issues/1/comments?per_page=100',
-            $github->keepComment(On::issue(1), str_repeat('m', 1024), 't')->start()->url->expose(),
+            $github->keepComment(On::issue(1), 'bot', str_repeat('m', 1024), 't')->start()->url->expose(),
         );
         $pull = On::pull(3);
         self::assertSame([true, 3], [$pull->pull, $pull->number]);
         try {
-            $github->keepComment(On::issue(-1), 'r', 't');
+            $github->keepComment(On::issue(-1), 'bot', 'r', 't');
             self::fail('kept on a number less than none');
         } catch (ForgeError $error) {
             self::assertSame(Kind::BadName, $error->reason());
+        }
+        foreach (['', ' ', "\t\n"] as $author) {
+            try {
+                $github->keepComment(On::issue(1), $author, 'r', 't');
+                self::fail("kept as {$author}");
+            } catch (ForgeError $error) {
+                self::assertSame(Kind::BadName, $error->reason());
+            }
         }
     }
 }

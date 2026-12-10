@@ -77,10 +77,11 @@ $made = $repository->openIssue(new NewIssue('It broke')->body('Here is how.'))->
   in `said()`; `requiredChecks` reads what a branch `Required`, GitHub's
   branch protection and its rulesets together, each check once; and
   `keepComment` keeps a comment `On` an issue or a pull request up to date:
-  the first that carries its marker, as an HTML comment, is edited in place
-  or left as it is, and one is made where none is within the listing's
-  limits. `by()` takes only a comment the caller's own account wrote, as
-  anyone who may comment may write the marker too.
+  the first that its author, the caller's own account, wrote and that
+  carries its marker, as an HTML comment, is edited in place or left as it
+  is, and one is made where none is within the listing's limits. Anyone who
+  may comment may write the marker too, so a comment of anyone else is
+  passed over and never edited.
 - A refusal is a `ForgeError` with the `kind()` it has in every language,
   and `reason()` as a `Kind`: a rate limit reached is told from a token
   refused, with how long to wait where the forge says, by its

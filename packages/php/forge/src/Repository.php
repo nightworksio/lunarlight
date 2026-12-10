@@ -575,15 +575,19 @@ final readonly class Repository
 
     /**
      * The flow that keeps the comment `marker` names on what it is `on` up to date with `text`, which
-     * is written with the marker after it.
+     * is written with the marker after it, as the account `author`: the one whose token the flow is
+     * run with, and the only one whose comment it edits.
      *
      * @throws ForgeError {@see Kind::Empty} where `text` is blank, and {@see Kind::BadName} where the
-     *                    number is less than none or larger than {@see Repository::MOST_NUMBER}, or
-     *                    the marker is blank, longer than {@see Repository::MOST_NAME}, on more than
-     *                    one line, holds `--`, `<` or `>`, or starts or ends with `-`
+     *                    number is less than none or larger than {@see Repository::MOST_NUMBER}, the
+     *                    author is blank, or the marker is blank, longer than
+     *                    {@see Repository::MOST_NAME}, on more than one line, holds `--`, `<` or `>`,
+     *                    or starts or ends with `-`
      */
     public function keepComment(
         On $on,
+        #[SensitiveParameter]
+        string $author,
         #[SensitiveParameter]
         string $marker,
         #[SensitiveParameter]
@@ -593,7 +597,7 @@ final readonly class Repository
             throw new ForgeError(Kind::Empty);
         }
         $number = self::numbered($on->number);
-        if (!self::marked($marker)) {
+        if (self::blank($author) || !self::marked($marker)) {
             throw new ForgeError(Kind::BadName);
         }
         $forge = $this->forge();
@@ -607,7 +611,7 @@ final readonly class Repository
         $line = "<!-- {$marker} -->";
         $list = new Listing($this, $this->url . $tail, Comment::page(...));
 
-        return new Keeping($this, $on, $line, "{$text}\n\n{$line}", $list);
+        return new Keeping($this, $on, $author, $line, "{$text}\n\n{$line}", $list);
     }
 
     /**
