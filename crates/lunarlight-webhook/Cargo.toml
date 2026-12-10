@@ -17,6 +17,10 @@ problem = ["dep:lunarlight-problem"]
 # one, through the `Signer` the caller hands over. Off by default, so that a
 # receiver, a wasm module above all, carries no code that signs.
 sign = []
+# The check of an ID token, or of a bearer token, against the rules a caller
+# states: `openid::Rules`. Off by default, so that a receiver of vendors'
+# deliveries, a wasm module above all, carries no check it never calls.
+id-token = []
 
 [dependencies]
 base16ct.workspace = true
