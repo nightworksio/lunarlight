@@ -50,7 +50,9 @@
 //! 1.0.2`, Renovate's `Update dependency left-pad to v2.0.1` and the forms
 //! of the bots beside them. A title that is no bot's is `None`, never an
 //! error, and [`Bump::step`] reads the two versions in a scheme the caller
-//! names, for the size of the step.
+//! names, for the size of the step. [`Bumps::read`] reads every package a
+//! bot's commit message bumps, from its text and from the metadata block
+//! Dependabot appends, and says where the two disagree.
 //!
 //! # Bounds
 //!
@@ -88,6 +90,7 @@
 
 mod composer;
 mod error;
+mod message;
 mod number;
 mod pep440;
 #[cfg(feature = "problem")]
@@ -100,6 +103,7 @@ mod version;
 
 pub use composer::Composer;
 pub use error::Error;
+pub use message::{Bumps, Evidence, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES, MOST_UPDATES, Update};
 pub use pep440::Pep440;
 pub use semver::SemVer;
 pub use standing::{Standing, Step};

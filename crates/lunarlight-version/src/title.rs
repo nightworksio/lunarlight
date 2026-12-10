@@ -180,7 +180,7 @@ impl Bump {
 
 /// `title` without the tags, the conventional commit's type and the gitmoji
 /// before a bot's form, in any order and as many as there are.
-fn opened(title: &str) -> Option<&str> {
+pub(crate) fn opened(title: &str) -> Option<&str> {
     let mut rest = title;
     loop {
         let before = rest.len();
@@ -258,7 +258,7 @@ fn suffix_left_out(to: &str) -> &str {
 
 /// `written` as a version, without a `v` before a digit, where it is one a
 /// bot writes: with a digit, and no space unless it is a requirement.
-fn version(written: &str, requirement: bool) -> Option<String> {
+pub(crate) fn version(written: &str, requirement: bool) -> Option<String> {
     let written = written.trim_matches(' ');
     if !written.bytes().any(|byte| byte.is_ascii_digit()) || (!requirement && written.contains(' '))
     {
@@ -272,7 +272,7 @@ fn version(written: &str, requirement: bool) -> Option<String> {
 }
 
 /// Whether `text` starts with the ASCII `words`, in either case.
-fn starts(text: &str, words: &str) -> bool {
+pub(crate) fn starts(text: &str, words: &str) -> bool {
     text.as_bytes()
         .get(..words.len())
         .is_some_and(|start| start.eq_ignore_ascii_case(words.as_bytes()))
@@ -289,7 +289,7 @@ fn ends(text: &str, words: &str) -> bool {
 /// Where the ASCII `words` first stand in `text`, in either case. A byte of
 /// ASCII is never inside a character of UTF-8, so the place is a boundary
 /// of one.
-fn find(text: &str, words: &str) -> Option<usize> {
+pub(crate) fn find(text: &str, words: &str) -> Option<usize> {
     text.as_bytes()
         .windows(words.len())
         .position(|window| window.eq_ignore_ascii_case(words.as_bytes()))

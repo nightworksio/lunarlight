@@ -31,6 +31,17 @@
 //!   bytes. A version is as the title writes it, but for a `v` before a
 //!   digit, which is left off.
 //!
+//! - `message/…`: `input` is `{ "message" }`, a commit message. `expect` is
+//!   `{ "ok": { "group", "declared", "updates" } }`, or `{ "ok": null }` for
+//!   a message that is no bot's: `group` and `declared` are what a group's
+//!   subject names and counts, `null` where it says none, and each of
+//!   `updates` is `{ "package", "from", "to", "dependency_type",
+//!   "update_type", "group", "evidence" }`, those of the metadata block
+//!   `null` where it holds none. `evidence` is `text`, `metadata`, `both` or
+//!   `text_over_metadata`, the last where the text and the block give
+//!   different versions and the text's stand. A message past 262144 bytes is
+//!   none, and no more than 256 updates are kept.
+//!
 //! An error is its kind: `empty`, `too_long`, `syntax`, `leading_zero` or
 //! `too_large`.
 //!
@@ -59,7 +70,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_version::{Bump, Error, Limits, Scheme, Version};
+    use lunarlight_version::{Bump, Bumps, Error, Limits, Scheme, Version};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -204,9 +215,33 @@ mod runner {
         })) })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Message {
+        message: String,
+    }
+
+    fn messaged(input: Json) -> Json {
+        let Message { message } = serde_json::from_value(input).unwrap();
+        json!({ "ok": Bumps::read(&message).map(|bumps| json!({
+            "group": bumps.group,
+            "declared": bumps.declared,
+            "updates": bumps.updates.iter().map(|update| json!({
+                "package": update.bump.package,
+                "from": update.bump.from,
+                "to": update.bump.to,
+                "dependency_type": update.dependency_type,
+                "update_type": update.update_type,
+                "group": update.group,
+                "evidence": update.evidence.name(),
+            })).collect::<Vec<_>>(),
+        })) })
+    }
+
     fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("bump") => bumped(input),
+            Some("message") => messaged(input),
             Some("read") => read(input),
             Some("compare") => compare(input, case),
             Some("mixed") => mixed(input),

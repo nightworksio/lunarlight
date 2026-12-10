@@ -52,7 +52,9 @@ and the one it goes to, from Dependabot's `Bump serde from 1.0.1 to
 1.0.2`, Renovate's `Update dependency left-pad to v2.0.1` and the forms
 of the bots beside them. A title that is no bot's is `None`, never an
 error, and `Bump::step` reads the two versions in a scheme the caller
-names, for the size of the step.
+names, for the size of the step. `Bumps::read` reads every package a
+bot's commit message bumps, from its text and from the metadata block
+Dependabot appends, and says where the two disagree.
 
 ## Bounds
 
