@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-file-without-its-content",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"type\": \"file\", \"sha\": \"s\", \"size\": 5, \"content\": null}"
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}
