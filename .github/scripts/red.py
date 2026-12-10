@@ -9,9 +9,10 @@ push to next for the gate promote.py waits on, since a batch is pushed
 there and main takes only what passed, and a run on main for the rest; a
 scheduled one is red too where it had no scheduled run within its window,
 which is how a schedule GitHub turned off, or one that stopped starting,
-is noticed. The issue lists every one, red or ticked off, with each failed
-job, its link and the first errors its log holds, and it is closed when all
-are green.
+is noticed. next is red too where it does not hold main, behind it or apart
+from it, which promote.py leaves for a person to set right. The issue lists
+every one, red or ticked off, with each failed job, its link and the first
+errors its log holds, and it is closed when all are green.
 
 A workflow's runs are told apart where one kind cannot answer for another:
 a push does not clear what a nightly run of ci found, since the nightly
@@ -195,7 +196,27 @@ def entries(api, now: datetime.datetime) -> list[Entry]:
                 last = f"since {scheduled[0]['created_at']}" if scheduled else "at all"
                 found.append(Entry(key, True, f"- [ ] **{key}**: no scheduled run {last}, "
                                               f"and its window is {hours} h"))
+    found.append(standing(api))
     return found
+
+
+def standing(api) -> Entry:
+    """Whether next holds main, as promote.py needs it to move main."""
+    key = "next holds main"
+    try:
+        answer = api.get(f"compare/{promote.MAIN}...{promote.NEXT}")
+    except urllib.error.HTTPError as refused:
+        if refused.code != 404:
+            raise
+        return Entry(key, True, f"- [ ] **{key}**: there is no branch {promote.NEXT}")
+    status = answer["status"]
+    if status in ("identical", "ahead"):
+        return Entry(key, False, f"- [x] **{key}**: next is {answer['ahead_by']} commits past main")
+    stands = "behind" if status == "behind" else "apart"
+    said = (f"next is {answer['behind_by']} commits behind main" if stands == "behind" else
+            f"next and main are apart, {answer['ahead_by']} commits on next and {answer['behind_by']} on main "
+            f"that the other does not hold")
+    return Entry(key, True, f"- [ ] **{key}**: {said}, so main is not moved: {promote.ADVICE[stands]}")
 
 
 def body(found: list[Entry]) -> str:

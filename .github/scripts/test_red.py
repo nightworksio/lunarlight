@@ -29,8 +29,9 @@ class Fake:
     """The API, answered from `runs` (workflow to its runs, newest first),
     `jobs` (run id to its jobs) and `issues`; what is written is kept."""
 
-    def __init__(self, runs=None, jobs=None, issues=None, label=True):
+    def __init__(self, runs=None, jobs=None, issues=None, label=True, standing=None):
         self.repository = REPOSITORY
+        self.standing = standing or {"status": "identical", "ahead_by": 0, "behind_by": 0}
         self.runs, self.jobs, self.issues, self.label = runs or {}, jobs or {}, issues or [], label
         self.written: list[tuple[str, str, dict]] = []
 
@@ -42,6 +43,10 @@ class Fake:
                                       if item["event"] == event and item["head_branch"] == branch]}
         if found := re.fullmatch(r"actions/runs/(\d+)/jobs\?filter=latest&per_page=100", path):
             return {"jobs": self.jobs.get(int(found.group(1)), [])}
+        if path == "compare/main...next":
+            if isinstance(self.standing, Exception):
+                raise self.standing
+            return self.standing
         if path == "issues?labels=ci-red&state=open&per_page=10":
             return self.issues
         raise AssertionError(f"red.py asked for {path}")
@@ -127,6 +132,24 @@ class Reading(unittest.TestCase):
         self.assertEqual(reds(Fake(runs)), ["kit push"])
         runs["codeql"].insert(0, run(23, "push", "failure", "2026-12-09T11:30:00Z"))
         self.assertEqual(reds(Fake(runs)), ["codeql push", "kit push"])
+
+    def test_next_that_does_not_hold_main_is_red_and_says_what_to_do(self):
+        def line(standing) -> str:
+            return next(entry for entry in red.entries(Fake(green(), standing=standing), NOW)
+                        if entry.key == "next holds main").line
+        self.assertEqual(line({"status": "ahead", "ahead_by": 3, "behind_by": 0}),
+                         "- [x] **next holds main**: next is 3 commits past main")
+        self.assertEqual(reds(Fake(green(), standing={"status": "ahead", "ahead_by": 3, "behind_by": 0})), [])
+        behind = {"status": "behind", "ahead_by": 0, "behind_by": 2}
+        self.assertEqual(reds(Fake(green(), standing=behind)), ["next holds main"])
+        self.assertIn("next is 2 commits behind main, so main is not moved: main took commits", line(behind))
+        apart = line({"status": "diverged", "ahead_by": 4, "behind_by": 1})
+        self.assertIn("next and main are apart, 4 commits on next and 1 on main", apart)
+        self.assertIn("main is never forced", apart)
+        gone = urllib.error.HTTPError("u", 404, "Not Found", None, None)
+        self.assertEqual(line(gone), "- [ ] **next holds main**: there is no branch next")
+        with self.assertRaises(urllib.error.HTTPError):
+            line(urllib.error.HTTPError("u", 500, "Server Error", None, None))
 
     def test_a_schedule_that_did_not_run_in_its_window_is_red(self):
         runs = green()
