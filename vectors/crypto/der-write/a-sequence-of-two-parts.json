@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "der-write/a-sequence-of-two-parts",
+  "input": {
+    "tag": {
+      "class": "universal",
+      "constructed": true,
+      "number": 16
+    },
+    "parts": [
+      "020101",
+      "0500"
+    ]
+  },
+  "expect": {
+    "ok": "30050201010500"
+  }
+}

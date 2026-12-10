@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "der-write/an-rsa-exponent",
+  "input": {
+    "integer": "010001"
+  },
+  "expect": {
+    "ok": "0203010001"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/an-rsa-private-key",
+  "input": {
+    "label": "RSA PRIVATE KEY",
+    "der": "AQ=="
+  },
+  "expect": {
+    "error": "private"
+  }
+}

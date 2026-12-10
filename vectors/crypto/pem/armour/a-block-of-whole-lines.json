@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-block-of-whole-lines",
+  "input": {
+    "label": "X509 CRL",
+    "der": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "expect": {
+    "ok": "-----BEGIN X509 CRL-----\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n-----END X509 CRL-----\n"
+  }
+}

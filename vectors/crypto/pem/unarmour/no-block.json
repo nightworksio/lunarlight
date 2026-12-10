@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/no-block",
+  "input": {
+    "text": "AQ=="
+  },
+  "expect": {
+    "error": "armour"
+  }
+}

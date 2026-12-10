@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/a-body-not-in-base64",
+  "input": {
+    "text": "-----BEGIN CERTIFICATE-----\nnot base64!\n-----END CERTIFICATE-----\n"
+  },
+  "expect": {
+    "error": "armour"
+  }
+}

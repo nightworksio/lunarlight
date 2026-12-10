@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-label-with-a-hyphen",
+  "input": {
+    "label": "X-CUSTOM",
+    "der": "AQ=="
+  },
+  "expect": {
+    "ok": "-----BEGIN X-CUSTOM-----\nAQ==\n-----END X-CUSTOM-----\n"
+  }
+}

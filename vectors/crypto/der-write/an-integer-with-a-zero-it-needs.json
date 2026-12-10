@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "der-write/an-integer-with-a-zero-it-needs",
+  "input": {
+    "integer": "0080"
+  },
+  "expect": {
+    "ok": "02020080"
+  }
+}

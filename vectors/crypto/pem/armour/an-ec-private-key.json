@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/an-ec-private-key",
+  "input": {
+    "label": "EC PRIVATE KEY",
+    "der": "AQ=="
+  },
+  "expect": {
+    "error": "private"
+  }
+}

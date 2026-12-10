@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-label-not-in-ascii",
+  "input": {
+    "label": "CERTIFICATÉ",
+    "der": "AQ=="
+  },
+  "expect": {
+    "error": "label"
+  }
+}

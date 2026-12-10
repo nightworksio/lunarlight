@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-label-with-two-spaces",
+  "input": {
+    "label": "PUBLIC  KEY",
+    "der": "AQ=="
+  },
+  "expect": {
+    "error": "label"
+  }
+}

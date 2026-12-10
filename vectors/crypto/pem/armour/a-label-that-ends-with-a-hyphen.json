@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-label-that-ends-with-a-hyphen",
+  "input": {
+    "label": "CERTIFICATE-",
+    "der": "AQ=="
+  },
+  "expect": {
+    "error": "label"
+  }
+}

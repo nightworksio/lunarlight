@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/headers",
+  "input": {
+    "text": "-----BEGIN CERTIFICATE-----\nProc-Type: 4,ENCRYPTED\n\nAQ==\n-----END CERTIFICATE-----\n"
+  },
+  "expect": {
+    "error": "armour"
+  }
+}

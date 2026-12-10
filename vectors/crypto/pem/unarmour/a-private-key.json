@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/a-private-key",
+  "input": {
+    "text": "-----BEGIN PRIVATE KEY-----\nAQ==\n-----END PRIVATE KEY-----\n"
+  },
+  "expect": {
+    "error": "private"
+  }
+}

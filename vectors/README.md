@@ -192,7 +192,7 @@ validator, and is written from the row.
 | `codegen` | the head of `crates/lunarlight-codegen/tests/vectors.rs` | the directory: `words/`, `casing/`, `reserved/`, `unreserved/`, `identifier/`, `literal/` or `writer/` |
 | `codeowners` | [`codeowners/README.md`](codeowners/README.md) | the directory: `read/`, `compiled/` or `owners/` |
 | `config` | the head of `crates/lunarlight-config/tests/vectors.rs` | the directories: `dotenv/read/`, `dotenv/set/`, `dotenv/remove/`, `ini/read/`, `ini/set/`, `ini/remove/`, `path/dotted/`, `path/get/`, `path/set/`, `region/put/`, `region/within/`, `region/without/`, `region/carried/`, `region/owners/`, `ours/mark/` or `ours/check/`, or any of them below `where/`, which asks for the refusal in full |
-| `crypto` | the head of `crates/lunarlight-crypto/tests/vectors.rs` | the directories: `key/public/`, `key/private/`, `key/takes/`, `algorithm/jws/`, `algorithm/http/`, `algorithm/cose/`, `der/`, `cose-key/`, `ecdsa/from-der/`, `ecdsa/to-der/`, `sign/`, `verify/`, `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`, `coded-open/`, `jwk-set/`, `jws/`, `claims/`, `x509/read/`, `x509/chain/`, `x5c/`, `vapid/key/`, `vapid/subject/`, `vapid/token/`, `parts/`, `digest/`, `bucket/` or `rollout/` |
+| `crypto` | the head of `crates/lunarlight-crypto/tests/vectors.rs` | the directories: `key/public/`, `key/private/`, `key/takes/`, `algorithm/jws/`, `algorithm/http/`, `algorithm/cose/`, `der/`, `der-write/`, `pem/armour/`, `pem/unarmour/`, `cose-key/`, `ecdsa/from-der/`, `ecdsa/to-der/`, `sign/`, `verify/`, `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`, `coded-open/`, `jwk-set/`, `jws/`, `claims/`, `x509/read/`, `x509/chain/`, `x5c/`, `vapid/key/`, `vapid/subject/`, `vapid/token/`, `parts/`, `digest/`, `bucket/` or `rollout/` |
 | `csv` | the head of `crates/lunarlight-csv/tests/vectors.rs` | the directory: `read/`, `write/` or `guard/` |
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | one kind: a report written six ways |
 | `egress` | the head of `crates/lunarlight-egress/tests/vectors.rs` | the directory: `dial/` or `handshake/` |
@@ -228,7 +228,7 @@ validator, and is written from the row.
 | `statement` | [`statement/README.md`](statement/README.md) | `input.op`: `detect`, `read`, `check` or `options` |
 | `token` | [`token/README.md`](token/README.md) | the directories: `mint/`, `read/`, `once/`, `hash/of/`, `hash/read/` or `random/` |
 | `units` | the head of `crates/lunarlight-units/tests/vectors.rs` | the directories: `write/`, `read/`, `duration/read/`, `duration/write/`, `rate/read/` or `rate/exceeds/` |
-| `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `mixed/`, `bump/` or `message/` |
+| `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `mixed/` or `bump/` |
 | `webauthn` | the head of `crates/lunarlight-webauthn/tests/vectors.rs` | the directory: `configuration/`, `registration-options/`, `authentication-options/`, `registration/`, `authentication/`, `record/` or `ceremony/` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid` or `id_token` |
 | `webpush` | the head of `crates/lunarlight-webpush/tests/vectors.rs` | the directory: `endpoint/`, `topic/`, `subscription/`, `request/` or `answer/` |

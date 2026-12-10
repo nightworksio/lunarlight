@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "der-write/a-tag-of-128-in-three-bytes",
+  "input": {
+    "tag": {
+      "class": "context",
+      "constructed": true,
+      "number": 128
+    },
+    "parts": []
+  },
+  "expect": {
+    "ok": "bf810000"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/with-lines-of-another-length",
+  "input": {
+    "text": "-----BEGIN CERTIFICATE-----\nAAEC\r\nAwQF\n-----END CERTIFICATE-----"
+  },
+  "expect": {
+    "ok": {
+      "label": "CERTIFICATE",
+      "der": "AAECAwQF"
+    }
+  }
+}

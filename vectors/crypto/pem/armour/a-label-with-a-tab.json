@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-label-with-a-tab",
+  "input": {
+    "label": "PUBLIC\tKEY",
+    "der": "AQ=="
+  },
+  "expect": {
+    "error": "label"
+  }
+}

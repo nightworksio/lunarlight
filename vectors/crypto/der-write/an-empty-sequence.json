@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "der-write/an-empty-sequence",
+  "input": {
+    "tag": {
+      "class": "universal",
+      "constructed": true,
+      "number": 16
+    },
+    "parts": []
+  },
+  "expect": {
+    "ok": "3000"
+  }
+}

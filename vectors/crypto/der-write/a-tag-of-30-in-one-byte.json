@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "der-write/a-tag-of-30-in-one-byte",
+  "input": {
+    "tag": {
+      "class": "application",
+      "constructed": false,
+      "number": 30
+    },
+    "parts": [
+      "78"
+    ]
+  },
+  "expect": {
+    "ok": "5e0178"
+  }
+}

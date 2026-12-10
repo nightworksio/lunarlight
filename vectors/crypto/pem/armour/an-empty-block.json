@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/an-empty-block",
+  "input": {
+    "label": "CERTIFICATE REQUEST",
+    "der": ""
+  },
+  "expect": {
+    "ok": "-----BEGIN CERTIFICATE REQUEST-----\n-----END CERTIFICATE REQUEST-----\n"
+  }
+}

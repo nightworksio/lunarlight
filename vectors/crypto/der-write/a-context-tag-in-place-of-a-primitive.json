@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "der-write/a-context-tag-in-place-of-a-primitive",
+  "input": {
+    "tag": {
+      "class": "context",
+      "constructed": false,
+      "number": 1
+    },
+    "parts": [
+      "0004"
+    ]
+  },
+  "expect": {
+    "ok": "81020004"
+  }
+}

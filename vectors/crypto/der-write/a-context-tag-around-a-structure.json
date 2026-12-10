@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "der-write/a-context-tag-around-a-structure",
+  "input": {
+    "tag": {
+      "class": "context",
+      "constructed": true,
+      "number": 0
+    },
+    "parts": [
+      "020102"
+    ]
+  },
+  "expect": {
+    "ok": "a003020102"
+  }
+}

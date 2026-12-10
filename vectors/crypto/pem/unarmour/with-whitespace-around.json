@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/with-whitespace-around",
+  "input": {
+    "text": "\n  -----BEGIN PUBLIC KEY-----\nAQID\n-----END PUBLIC KEY-----\n\n\n"
+  },
+  "expect": {
+    "ok": {
+      "label": "PUBLIC KEY",
+      "der": "AQID"
+    }
+  }
+}

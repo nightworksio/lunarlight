@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-label-that-names-a-private-key-and-is-not-allowed",
+  "input": {
+    "label": "PRIVATE  KEY",
+    "der": "AQ=="
+  },
+  "expect": {
+    "error": "label"
+  }
+}

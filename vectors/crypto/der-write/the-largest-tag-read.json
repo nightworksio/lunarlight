@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "der-write/the-largest-tag-read",
+  "input": {
+    "tag": {
+      "class": "context",
+      "constructed": false,
+      "number": 268435455
+    },
+    "parts": [
+      ""
+    ]
+  },
+  "expect": {
+    "ok": "9fffffff7f00"
+  }
+}

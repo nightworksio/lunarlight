@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/a-certificate",
+  "input": {
+    "text": "-----BEGIN CERTIFICATE-----\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v\nMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5f\nYGFiYw==\n-----END CERTIFICATE-----\n"
+  },
+  "expect": {
+    "ok": {
+      "label": "CERTIFICATE",
+      "der": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiYw=="
+    }
+  }
+}

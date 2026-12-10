@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "der-write/a-tag-of-31-in-two-bytes",
+  "input": {
+    "tag": {
+      "class": "private",
+      "constructed": false,
+      "number": 31
+    },
+    "parts": [
+      "78"
+    ]
+  },
+  "expect": {
+    "ok": "df1f0178"
+  }
+}

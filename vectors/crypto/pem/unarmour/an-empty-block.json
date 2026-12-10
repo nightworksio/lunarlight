@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/an-empty-block",
+  "input": {
+    "text": "-----BEGIN X509 CRL-----\n-----END X509 CRL-----\n"
+  },
+  "expect": {
+    "ok": {
+      "label": "X509 CRL",
+      "der": ""
+    }
+  }
+}

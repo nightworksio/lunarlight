@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/an-empty-label",
+  "input": {
+    "label": "",
+    "der": "AQ=="
+  },
+  "expect": {
+    "ok": "-----BEGIN -----\nAQ==\n-----END -----\n"
+  }
+}

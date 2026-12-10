@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/a-body-with-text-after-its-padding",
+  "input": {
+    "text": "-----BEGIN CERTIFICATE-----\nAQ==AQ==\n-----END CERTIFICATE-----\n"
+  },
+  "expect": {
+    "error": "armour"
+  }
+}
