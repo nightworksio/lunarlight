@@ -8,6 +8,7 @@ use Lunarlight\Cassette\Cassette;
 use Lunarlight\Cassette\Internal\Credentials;
 use Lunarlight\Cassette\Internal\Document;
 use Lunarlight\Cassette\Internal\Marked;
+use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Scrub;
 use Lunarlight\Tools\Tables;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,6 +28,7 @@ final class TablesTest extends TestCase
         yield 'named members' => ['NAMED', Document::NAMED];
         yield 'longest name' => ['MOST_MARKER_CHARS', Marked::MOST_MARKER_CHARS];
         yield 'longest body' => ['MOST_BODY_BYTES', Scrub::MOST_BODY_BYTES];
+        yield 'default limits' => ['LIMITS', ['bytes' => new Limits()->mostBytes()]];
     }
 
     #[DataProvider('constants')]
