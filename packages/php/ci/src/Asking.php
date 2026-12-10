@@ -44,7 +44,7 @@ final readonly class Asking implements Flow
     }
 
     /** @return Done<Secret> */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         return new Done($this->read($response));
     }
@@ -58,7 +58,7 @@ final readonly class Asking implements Flow
      *                      with the token as text where the CI writes it; and as
      *                      {@see IdToken::checked()} refuses the token
      */
-    public function read(Response $response): Secret
+    public function read(#[SensitiveParameter] Response $response): Secret
     {
         try {
             $body = $response->jsonBody(MediaReading::Lenient);
