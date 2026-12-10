@@ -169,3 +169,23 @@ fn an_assertion_that_cannot_be_written_is_refused() {
             .is_ok()
     );
 }
+
+/// An assertion is issued at the whole second its moment is in, rounded
+/// down, so that half a second before 1970 is in the last second before it,
+/// as every other time written in whole seconds counts it.
+#[test]
+fn an_assertion_counts_its_seconds_down_before_1970_too() {
+    for (second, nanosecond, issued) in [
+        (-1, -500_000_000, -2),
+        (0, -500_000_000, -1),
+        (-1, 0, -1),
+        (0, 500_000_000, 0),
+    ] {
+        let at = Timestamp::new(second, nanosecond).unwrap();
+        let input = client(at).signing_input(Algorithm::HmacSha256).unwrap();
+        let (_, claims) = input.split_once('.').unwrap();
+        let claims = decoded(claims);
+        assert_eq!(claims["iat"], json!(issued), "{at}");
+        assert_eq!(claims["exp"], json!(issued + 300), "{at}");
+    }
+}

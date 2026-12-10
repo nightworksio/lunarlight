@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use jiff::Timestamp;
+use lunarlight_clock::whole_second;
 use lunarlight_crypto::{Algorithm, Signer, SigningKey, jws};
 use lunarlight_json::New;
 use lunarlight_secret::Secret;
@@ -40,7 +41,8 @@ impl Assertion {
     /// For a client's proof the issuer and the subject are both its id,
     /// and the audience is the token endpoint (RFC 7523, section 3). The
     /// lifetime a service takes is its own to say, and is short: Google
-    /// takes an hour at most.
+    /// takes an hour at most. It is issued at the whole second `at` is in,
+    /// counted from 1970 and rounded down, before 1970 too.
     #[must_use]
     pub fn new(
         issuer: &str,
@@ -118,7 +120,7 @@ impl Assertion {
                 return Err(setting());
             }
         }
-        let issued = self.issued.as_second();
+        let issued = whole_second(self.issued);
         let ends = i64::try_from(self.lasts.as_secs())
             .ok()
             .and_then(|lasts| issued.checked_add(lasts))
