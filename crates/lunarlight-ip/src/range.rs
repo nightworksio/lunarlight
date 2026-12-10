@@ -129,12 +129,16 @@ impl Range {
     /// address before it, `::fffe:ffff:ffff`: the last it holds.
     #[must_use]
     pub fn last(&self) -> IpAddr {
+        // Every bit of `first` past the prefix is clear, as each range is
+        // made, so `first | !mask` and `first ^ !mask` are one address. The
+        // last is written as every bit but those of the prefix `first`
+        // leaves clear, which no other operator answers alike.
         match self.first {
-            IpAddr::V4(first) => {
-                IpAddr::V4(Ipv4Addr::from_bits(first.to_bits() | !mask_v4(self.prefix)))
-            }
+            IpAddr::V4(first) => IpAddr::V4(Ipv4Addr::from_bits(
+                !(!first.to_bits() & mask_v4(self.prefix)),
+            )),
             IpAddr::V6(first) => {
-                let last = Ipv6Addr::from_bits(first.to_bits() | !mask_v6(self.prefix));
+                let last = Ipv6Addr::from_bits(!(!first.to_bits() & mask_v6(self.prefix)));
                 if self.prefix < MAPPED_BITS && last.to_ipv4_mapped().is_some() {
                     IpAddr::V6(BEFORE_MAPPED)
                 } else {
