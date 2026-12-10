@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Ci\Tests;
 
+use LogicException;
 use Lunarlight\Ci\Ask;
 use Lunarlight\Ci\Asking;
 use Lunarlight\Ci\Ci;
@@ -58,6 +59,20 @@ final class IdTokenTest extends TestCase
         $token = self::jwt('{}');
         $variables = new Variables(['GITLAB_CI' => 'true', 'T' => $token]);
         self::assertSame(['names' => ['GITLAB_CI', 'T']], $variables->__debugInfo());
+        $dumps = [var_export($variables, true), print_r((array) $variables, true), (string) json_encode($variables)];
+        foreach ($dumps as $shown) {
+            self::assertStringNotContainsString($token, $shown);
+        }
+        try {
+            serialize($variables);
+            self::fail('serialised');
+        } catch (LogicException) {
+        }
+        try {
+            unserialize(\sprintf('O:%d:"%s":0:{}', \strlen(Variables::class), Variables::class));
+            self::fail('unserialised');
+        } catch (LogicException) {
+        }
         $held = IdToken::find($variables, new Ask(variable: 'T'));
         self::assertInstanceOf(Secret::class, $held);
         $asking = self::asked();
