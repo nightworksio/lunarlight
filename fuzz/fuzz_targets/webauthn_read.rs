@@ -7,7 +7,12 @@
 //! let it. Authenticator data that reads holds what its flags say and
 //! nothing after it; a record and a ceremony read back are written again as
 //! themselves; a registration taken answers the passkey its data attests,
-//! and a sign-in taken never lets the counter go down.
+//! and a sign-in taken never lets the counter go down. An attestation object
+//! is also checked by a relying party that takes every format, each chained
+//! to section 16.1's root or to none, so that the bytes reach each format's
+//! readers of certificates, a TPM's structures and an Android key's
+//! description; one it takes in a format of chains alone says what its chain
+//! reached.
 
 #![no_main]
 
@@ -19,8 +24,8 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 use lunarlight_testkit::answered;
 use lunarlight_webauthn::{
-    AuthenticationResponse, AuthenticatorData, Ceremony, CredentialRecord, MOST_ID_BYTES,
-    RegistrationResponse, RelyingParty,
+    Attestation, AuthenticationResponse, AuthenticatorData, Ceremony, CredentialRecord,
+    MOST_ID_BYTES, RegistrationResponse, RelyingParty,
 };
 
 /// Why a ceremony that has not answered at once is a finding: nothing here
@@ -33,6 +38,21 @@ const RECORD: &str = r#"{"aaguid":"8446ccb9-ab1d-b374-750b-2367ff6f3a1f","algori
 const SIGNING_IN: &str = r#"{"allowed":[],"challenge":"OcDnUhQXulTUPo3JUXT0I97pvzzYBP9tZchXyav01Ag","issued":1800000000,"type":"authentication"}"#;
 const REGISTERING: &str = r#"{"challenge":"AMMPt4UxxGTStncdq417YDwBFi8vpIa-pw8oOuVW4TA","issued":1800000000,"type":"registration","user":"dXNlcg"}"#;
 const PARTY: &str = r#"{"id":"example.org","name":"Example","origins":["https://example.org"],"user_verification":"discouraged","formats":["none","packed"]}"#;
+/// Section 16.1's root, the attestation CA of Web Authentication's
+/// examples, which is no credential: DER, in base64 with its padding.
+const ROOT: &str = "MIICBzCCAa2gAwIBAgIRAO1/kF2L0LQU0XhJExcKkLYwCgYIKoZIzj0EAwIwYjEeMBwGA1UEAwwVV2ViQXV0aG4gdGVzdCB2ZWN0b3JzMQwwCgYDVQQKDANXM0MxJTAjBgNVBAsMHEF1dGhlbnRpY2F0b3IgQXR0ZXN0YXRpb24gQ0ExCzAJBgNVBAYTAkFBMCAXDTI0MDEwMTAwMDAwMFoYDzMwMjQwMTAxMDAwMDAwWjBiMR4wHAYDVQQDDBVXZWJBdXRobiB0ZXN0IHZlY3RvcnMxDDAKBgNVBAoMA1czQzElMCMGA1UECwwcQXV0aGVudGljYXRvciBBdHRlc3RhdGlvbiBDQTELMAkGA1UEBhMCQUEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQyaTAOX/e2mQFfcM+AqHY79wW8LirwwbOc/3GLfDWIDKMPMZB42RsDOJoAb9/IodzYTt+gfTCqE0dKJIoNq1uqo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQURa/3FbDdeGdB/umW68FlR6OTGx4wCgYIKoZIzj0EAwIDSAAwRQIgSDBjtrsI3Mg9ozoCwR0vQiAxdok1VNE4xhSjaQhyTMgCIQD17yyRLUUAs+L1tZHQYiSR6fIg39H5c07EhLt+kIh2Yw==";
+
+/// A relying party that takes every format, its chains checked to `ROOT`,
+/// or taken where they reach none.
+fn every_format() -> String {
+    let roots = ["packed", "tpm", "android-key", "fido-u2f", "apple"]
+        .map(|format| format!(r#""{format}":["{ROOT}"]"#))
+        .join(",");
+    format!(
+        r#"{{"id":"example.org","name":"Example","origins":["https://example.org"],"user_verification":"discouraged","formats":["none","packed","tpm","android-key","fido-u2f","apple"],"roots":{{{roots}}},"unrooted":"allowed","keystore":"software"}}"#
+    )
+}
+
 const CREATE: &str = r#"{"type":"webauthn.create","challenge":"AMMPt4UxxGTStncdq417YDwBFi8vpIa-pw8oOuVW4TA","origin":"https://example.org"}"#;
 const GET: &str = r#"{"type":"webauthn.get","challenge":"OcDnUhQXulTUPo3JUXT0I97pvzzYBP9tZchXyav01Ag","origin":"https://example.org"}"#;
 
@@ -58,6 +78,7 @@ struct Case {
     signature: Vec<u8>,
     handle: Option<Vec<u8>>,
     client: bool,
+    every_format: bool,
 }
 
 fuzz_target!(|case: Case| {
@@ -87,6 +108,8 @@ fuzz_target!(|case: Case| {
     }
 
     let party = RelyingParty::from_json(PARTY.as_bytes()).expect("the party of the examples");
+    let every_format =
+        RelyingParty::from_json(every_format().as_bytes()).expect("the party of every format");
     let now = Timestamp::from_second(1_800_000_000).expect("a moment");
     // The fuzzer's bytes as an attestation object, and as the client data
     // where it asks, the id the one its data attests where it attests one.
@@ -101,9 +124,20 @@ fuzz_target!(|case: Case| {
     };
     let registering = Ceremony::from_json(REGISTERING.as_bytes()).expect("a ceremony");
     let response = RegistrationResponse::new(&id, client, &case.data);
-    match answered(party.register(&Yes, &registering, &response, now)).expect(WAITED) {
+    let registering_with = if case.every_format {
+        &every_format
+    } else {
+        &party
+    };
+    match answered(registering_with.register(&Yes, &registering, &response, now)).expect(WAITED) {
         Ok(registered) => {
             assert!(registered.record().id().len() <= MOST_ID_BYTES);
+            if registered.record().format().chained() {
+                assert!(matches!(
+                    registered.attestation(),
+                    Attestation::Certified | Attestation::Uncertified
+                ));
+            }
             let written = registered.record().to_json();
             let again = CredentialRecord::from_json(written.as_bytes());
             assert_eq!(again.as_ref(), Ok(registered.record()));

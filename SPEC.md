@@ -627,8 +627,9 @@ lunarlight/
   message, held to what a push service takes), `webauthn_read` (any
   authenticator data, attestation object, response, ceremony, record and
   configuration read within bounds, and any registration and sign-in made
-  of them checked against a verifier that takes every signature, a counter
-  never going down), `registry_read` (any answer of each registry to a
+  of them checked against a verifier that takes every signature, by a
+  relying party that takes every format too, a counter never going down),
+  `registry_read` (any answer of each registry to a
   package's versions, read back or not, its branches and a namespace's
   listing, each request below the API and what is found within its
   bounds) and `ci_read` (any workflow,
