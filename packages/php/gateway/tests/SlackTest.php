@@ -13,6 +13,7 @@ use Lunarlight\Http\Response;
 use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -220,6 +221,7 @@ final class SlackTest extends TestCase
             . 'bytes","acceptsResponsePayload":true,"retryAttempt":2,"retryReason":"timeout"}';
         self::assertSame($shown, json_encode($envelope));
         self::assertSame($shown, json_encode($envelope->__debugInfo()));
+        self::assertStringNotContainsString('"a"', Dumps::of($envelope));
         $plain = $session->received(Time::at(5), 1, '{"type":"x","envelope_id":"e-2","retry_reason":""}');
         self::assertSame(
             '{"id":"e-2","kind":"x","payload":"4 '

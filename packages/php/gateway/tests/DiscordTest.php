@@ -18,6 +18,7 @@ use Lunarlight\Gateway\Discord\Settings;
 use Lunarlight\Gateway\GatewayError;
 use Lunarlight\Gateway\Limits;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\TestCase;
 use Random\Randomizer;
 use ReflectionClassConstant;
@@ -262,6 +263,7 @@ final class DiscordTest extends TestCase
             ['name' => 'MESSAGE_CREATE', 'sequence' => null, 'data' => '14 bytes'],
             $dispatch->__debugInfo(),
         );
+        self::assertStringNotContainsString('token', Dumps::of($dispatch));
         $ready = self::held()->received(self::at(20), '{"op":0,"s":5,"t":"READY"}');
         self::assertSame('{"name":"READY","sequence":5,"data":"4 bytes"}', json_encode($ready[0]->dispatch));
         self::assertSame(

@@ -7,6 +7,7 @@ namespace Lunarlight\Gateway\Slack;
 use JsonSerializable;
 use Lunarlight\Bytes\Text;
 use SensitiveParameter;
+use SensitiveParameterValue;
 use Stringable;
 
 /**
@@ -15,21 +16,27 @@ use Stringable;
  *
  * The payload is the JSON Slack wrote, as it wrote it. It holds whatever the delivery carries, a
  * `response_url` that answers as the app among it, so its string, its JSON and a dump of it show
- * its length and never what it says.
+ * its length and never what it says. It is held in a `SensitiveParameterValue`, which neither
+ * `var_export` nor a cast to an array reads into, and an envelope is not serialised.
  */
 final readonly class Envelope implements JsonSerializable, Stringable
 {
+    /** The payload, out of every dump's reach. */
+    private SensitiveParameterValue $payload;
+
     /** @internal */
     public function __construct(
         #[SensitiveParameter]
         private string $id,
         private string $kind,
         #[SensitiveParameter]
-        private string $payload,
+        string $payload,
         private bool $accepts,
         private int $attempt,
         private ?string $reason,
-    ) {}
+    ) {
+        $this->payload = new SensitiveParameterValue($payload);
+    }
 
     /** The id the acknowledgement names. */
     public function id(): string
@@ -46,7 +53,8 @@ final readonly class Envelope implements JsonSerializable, Stringable
     /** The payload, the JSON Slack wrote, or `null` where it wrote none. */
     public function payload(): string
     {
-        return $this->payload;
+        /** @var string */
+        return $this->payload->getValue();
     }
 
     /** Whether the acknowledgement may carry an answer, as for a slash command. */
@@ -74,7 +82,7 @@ final readonly class Envelope implements JsonSerializable, Stringable
     public function __toString(): string
     {
         return 'Envelope { id: ' . Text::debugQuoted($this->id) . ', kind: ' . Text::debugQuoted($this->kind)
-            . ', payload: ' . \strlen($this->payload) . ' bytes, accepts_response_payload: '
+            . ', payload: ' . \strlen($this->payload()) . ' bytes, accepts_response_payload: '
             . ($this->accepts ? 'true' : 'false')
             . ", retry_attempt: {$this->attempt}, retry_reason: "
             . ($this->reason === null ? 'None' : 'Some(' . Text::debugQuoted($this->reason) . ')') . ' }';
@@ -97,7 +105,7 @@ final readonly class Envelope implements JsonSerializable, Stringable
         return [
             'id' => $this->id,
             'kind' => $this->kind,
-            'payload' => \strlen($this->payload) . ' bytes',
+            'payload' => \strlen($this->payload()) . ' bytes',
             'acceptsResponsePayload' => $this->accepts,
             'retryAttempt' => $this->attempt,
             'retryReason' => $this->reason,
