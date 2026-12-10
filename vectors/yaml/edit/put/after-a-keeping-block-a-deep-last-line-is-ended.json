@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-keeping-block-a-deep-last-line-is-ended",
+  "input": {
+    "text": "a: |+\n  x\n\n  ",
+    "path": [
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a: |+\n  x\n\n  \nb: 1\n"
+  }
+}

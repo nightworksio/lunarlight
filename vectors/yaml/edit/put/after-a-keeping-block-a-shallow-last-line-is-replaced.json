@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-keeping-block-a-shallow-last-line-is-replaced",
+  "input": {
+    "text": "a: |+\n  x\n ",
+    "path": [
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a: |+\n  x\nb: 1\n"
+  }
+}

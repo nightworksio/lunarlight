@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-a-keeping-block-a-last-line-with-a-tab-is-ended",
+  "input": {
+    "text": "a: |+\n  x\n  \t",
+    "path": [
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a: |+\n  x\n  \t\nb: 1\n"
+  }
+}

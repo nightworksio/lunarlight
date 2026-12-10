@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-an-empty-keeping-block-a-last-line-after-a-break-is-replaced",
+  "input": {
+    "text": "-\n   :        >+\n            \n   ",
+    "path": [
+      "0",
+      "new"
+    ],
+    "value": "\u0001é😀"
+  },
+  "expect": {
+    "ok": "-\n   :        >+\n            \n   new: \"\\x01é😀\"\n"
+  }
+}

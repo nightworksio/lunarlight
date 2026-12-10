@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/put/after-an-empty-keeping-block-its-only-line-is-ended",
+  "input": {
+    "text": "a: >+\n  ",
+    "path": [
+      "b"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "ok": "a: >+\n  \nb: 1\n"
+  }
+}
