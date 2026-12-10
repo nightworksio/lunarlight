@@ -67,6 +67,15 @@ fuzz_target!(|data: &[u8]| {
                 Ok(vec![address])
             }
         }
+        // A name with an empty label names no host, whatever else it is.
+        None if host
+            .strip_suffix('.')
+            .unwrap_or(host)
+            .split('.')
+            .any(str::is_empty) =>
+        {
+            Err(Inward::Nameless)
+        }
         None => match special_use(host).or_else(|| customary(host)) {
             Some(listed) => Err(Inward::SpecialUse(listed)),
             None => Ok(vec![OUTSIDE]),
