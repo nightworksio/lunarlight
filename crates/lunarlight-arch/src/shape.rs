@@ -13,8 +13,10 @@
 //!   `reason()`, and has no public field: what went wrong and where is read
 //!   through methods, so a field can change without breaking its users.
 //! - A crate's fixed bound is a public constant named `MOST_<WHAT>`, never
-//!   `MAX_…`, `…_MAX`, `LIMIT_…` or `…_LIMIT`, so a user learns one word
-//!   for it in every component.
+//!   `MAX_…`, `…_MAX`, `LIMIT_…`, `…_LIMIT`, `…_MOST`, `…_CEILING`,
+//!   `LONGEST_…` or `DEEPEST_…`, so a user learns one word for it in every
+//!   component. A default named after the one setting it is the default of,
+//!   such as `LONGEST` or `MOST` alone, names no bound of its own.
 //! - What a caller may set is a `Limits` of one shape, as the `limits`
 //!   module says: private bounds, `new()` and `Default`, a setter named
 //!   after each bound and a `most_` that answers it.
@@ -659,14 +661,16 @@ fn quotes(all: &[Item]) -> Vec<Finding> {
 }
 
 /// The name of a crate's fixed bound written as a maximum or a limit:
-/// `MOST_BYTES` for `MAX_BYTES`, `LIMIT_BYTES`, `BYTES_MAX` or
-/// `BYTES_LIMIT`. `None` for any other name.
+/// `MOST_BYTES` for `MAX_BYTES`, `LIMIT_BYTES`, `LONGEST_BYTES`,
+/// `DEEPEST_BYTES`, `BYTES_MAX`, `BYTES_LIMIT`, `BYTES_MOST` or
+/// `BYTES_CEILING`. `None` for any other name, and for one of those words
+/// alone.
 fn most(name: &str) -> Option<String> {
-    ["MAX_", "LIMIT_"]
+    ["MAX_", "LIMIT_", "LONGEST_", "DEEPEST_"]
         .iter()
         .find_map(|prefix| name.strip_prefix(prefix))
         .or_else(|| {
-            ["_MAX", "_LIMIT"]
+            ["_MAX", "_LIMIT", "_MOST", "_CEILING"]
                 .iter()
                 .find_map(|suffix| name.strip_suffix(suffix))
         })
