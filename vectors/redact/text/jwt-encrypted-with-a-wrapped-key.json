@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/jwt-encrypted-with-a-wrapped-key",
+  "input": {
+    "text": "\"ey<>JhbGciOiJSU0EtT0FFUC0yNTYiLCJlbmMiOiJBMjU2R0NNIn0.ZW5jcnlwdGVkLWtleQ.aXYtb2YtdHdlbHZl.Y2lwaGVydGV4dA.dGFnLW9mLXNpeHRlZW4\""
+  },
+  "expect": {
+    "ok": {
+      "text": "\"[REDACTED]\"",
+      "report": {
+        "shape:jwt": 1
+      }
+    }
+  }
+}

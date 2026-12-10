@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/jwt-encrypted-near-misses",
+  "input": {
+    "text": "ey<>JhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..aXYtb2YtdHdlbHZl.Y2lwaGVydGV4dA ey<>JhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0.a2V5..Y2lwaGVy.dGFn ey<>JhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..aXY.Y2lwaGVy."
+  },
+  "expect": {
+    "ok": {
+      "text": "ey<>JhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..aXYtb2YtdHdlbHZl.Y2lwaGVydGV4dA ey<>JhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0.a2V5..Y2lwaGVy.dGFn ey<>JhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..aXY.Y2lwaGVy.",
+      "report": {}
+    }
+  }
+}
