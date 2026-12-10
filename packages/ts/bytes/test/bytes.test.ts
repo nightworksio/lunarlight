@@ -5,6 +5,7 @@ import {
     base64,
     counts,
     debugQuoted,
+    first,
     fromBase64,
     fromLenientBase64,
     hex,
@@ -22,6 +23,7 @@ import {
     textOf,
     utf8,
     validUpTo,
+    wellFormed,
 } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
@@ -58,6 +60,18 @@ test('a text is longer than a bound by its bytes of UTF-8', () => {
         true,
     ]);
     expect(longerThan(at(0x1f600), 3)).toBe(true);
+});
+
+test('a text is cut after its first characters, and read with a replacement for half a character', () => {
+    expect([first('abc', 0), first('abc', 2), first('abc', 9), first('', 1)]).toEqual([
+        '',
+        'ab',
+        'abc',
+        '',
+    ]);
+    expect(first(`${at(0x1f600)}${at(0x1f600)}b`, 1)).toBe(at(0x1f600));
+    expect(first(`a${at(0x1f600)}`, 2)).toBe(`a${at(0x1f600)}`);
+    expect(wellFormed(`a\ud800${at(0x1f600)}\udc00`)).toBe(`a\ufffd${at(0x1f600)}\ufffd`);
 });
 
 test('bytes are read strictly or with replacements, and a mark in front is kept', () => {

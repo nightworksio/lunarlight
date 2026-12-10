@@ -14,6 +14,7 @@ export { hex, Sha256, sha256 } from './sha256.ts';
 export {
     type Bytes,
     debugQuoted,
+    first,
     joined,
     longerThan,
     lossy,
@@ -23,4 +24,5 @@ export {
     upper,
     utf8,
     validUpTo,
+    wellFormed,
 } from './text.ts';

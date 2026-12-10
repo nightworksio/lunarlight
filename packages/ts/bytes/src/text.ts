@@ -23,6 +23,27 @@ export function longerThan(text: string, most: number): boolean {
     return text.length > most || utf8(text).length > most;
 }
 
+/** Every half of a character a text holds, which the other half does not follow or precede. */
+const HALVES = /[\uD800-\uDFFF]/gu;
+
+/**
+ * `text` as its UTF-8 reads: each half of a character, which no UTF-8 can hold, as U+FFFD, as Rust
+ * holds a string and every implementation here reads a text.
+ */
+export function wellFormed(text: string): string {
+    return text.replace(HALVES, '\uFFFD');
+}
+
+/**
+ * At most the first `most` characters of `text`, each a code point as Rust counts one. They are
+ * within twice as many code units, and a pair the slice cuts in two falls after them.
+ */
+export function first(text: string, most: number): string {
+    return Array.from(text.slice(0, 2 * most))
+        .slice(0, most)
+        .join('');
+}
+
 /** The text `bytes` are, or nothing where they are no UTF-8. */
 export function textOf(bytes: Uint8Array): string | undefined {
     try {

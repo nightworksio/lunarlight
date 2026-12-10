@@ -2,16 +2,13 @@
 // read it with serde_json, so that a key set, a header, a token's claims and a subscription get the
 // same answer in every language.
 
-import { textOf } from './text.ts';
+import { textOf, wellFormed } from './text.ts';
 
 /** The most lists and objects one value may be nested in, as serde_json reads JSON. */
 export const JSON_DEPTH = 127;
 
 /** Half of a character, which the other half does not follow or precede. */
 const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
-
-/** Every half of a character a text holds as itself. */
-const HALVES = /[\uD800-\uDFFF]/gu;
 
 /** Thrown by the reviver at what serde_json refuses, and caught before it leaves. */
 class Refused extends Error {}
@@ -29,7 +26,7 @@ class Refused extends Error {}
  * UTF-8 can, is read as U+FFFD.
  */
 export function jsonTree(json: string | Uint8Array): [unknown] | undefined {
-    const text = typeof json === 'string' ? json.replace(HALVES, '\uFFFD') : textOf(json);
+    const text = typeof json === 'string' ? wellFormed(json) : textOf(json);
     if (text === undefined || tooDeep(text)) {
         return undefined;
     }
