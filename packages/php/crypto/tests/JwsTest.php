@@ -22,6 +22,7 @@ use Lunarlight\Crypto\Limits;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\SharedKey;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\TestCase;
 
 /** A JWK set read as the crate reads one, and a JWS read, checked and written. */
@@ -184,13 +185,15 @@ final class JwsTest extends TestCase
 
     public function testATokenIsReadIntoItsParts(): void
     {
-        $written = self::token('{"alg":"HS256","kid":"one"}', '{"sub":"someone"}', 'good');
+        $written = self::token('{"alg":"HS256","kid":"one","x-hidden":"aside"}', '{"sub":"someone"}', 'good');
         $read = Compact::read($written);
         self::assertSame(substr($written, 0, (int) strrpos($written, '.')), $read->signingInput());
         self::assertSame(['{"sub":"someone"}', 'good'], [$read->payload(), $read->signature()]);
         self::assertSame(['one', 'HS256', null], [$read->keyId(), $read->member('alg'), $read->member('nope')]);
         self::assertSame(['alg' => 'HS256', 'kid' => 'one', 'payload' => '[REDACTED]'], $read->__debugInfo());
-        foreach ([print_r($read, true), var_export($read, true), print_r((array) $read, true)] as $shown) {
+        self::assertSame('aside', $read->member('x-hidden'));
+        foreach ([print_r($read, true), Dumps::of($read)] as $shown) {
+            self::assertStringNotContainsString('aside', $shown);
             self::assertStringNotContainsString('someone', $shown);
             self::assertStringNotContainsString('good', $shown);
             self::assertStringNotContainsString(Base64Url::encoded('{"sub":"someone"}'), $shown);

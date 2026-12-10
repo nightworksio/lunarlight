@@ -39,15 +39,15 @@ final readonly class Compact
     public const int MOST_SIGNATURE_BYTES = PublicKey::MOST_RSA_BITS / 8;
 
     /**
-     * What the signature is made over, the payload and the signature, by those names, held where
-     * neither `var_export` nor a cast to an array reads them.
+     * The header, what the signature is made over, the payload and the signature, by those names,
+     * held where neither `var_export` nor a cast to an array reads them.
      */
     private SensitiveParameterValue $parts;
 
     /** @param array<mixed> $header */
     private function __construct(
         #[SensitiveParameter]
-        private array $header,
+        array $header,
         #[SensitiveParameter]
         string $signed,
         #[SensitiveParameter]
@@ -56,6 +56,7 @@ final readonly class Compact
         string $signature,
     ) {
         $this->parts = new SensitiveParameterValue([
+            'header' => $header,
             'signed' => $signed,
             'payload' => $payload,
             'signature' => $signature,
@@ -103,7 +104,7 @@ final readonly class Compact
     /** The header's member `name`, where it is text. */
     public function member(string $name): ?string
     {
-        $value = $this->header[$name] ?? null;
+        $value = $this->parts()['header'][$name] ?? null;
 
         return \is_string($value) ? $value : null;
     }
@@ -158,7 +159,7 @@ final readonly class Compact
     {
         $named = $this->member('alg');
         $algorithm = $named === null ? null : Algorithm::fromJws($named);
-        if (\array_key_exists('crit', $this->header)
+        if (\array_key_exists('crit', $this->parts()['header'])
             || $algorithm === null
             || !\in_array($algorithm, $accepted, true)
         ) {
@@ -225,13 +226,25 @@ final readonly class Compact
         }
     }
 
-    /** The part `name` of the token: `signed`, `payload` or `signature`. */
+    /**
+     * The part `name` of the token.
+     *
+     * @param 'signed'|'payload'|'signature' $name
+     */
     private function part(string $name): string
     {
-        /** @var array<string, string> $parts */
-        $parts = $this->parts->getValue();
+        return $this->parts()[$name];
+    }
 
-        return $parts[$name];
+    /**
+     * What {@see Compact::$parts} keeps: the header, as its JSON object reads, and each part.
+     *
+     * @return array{header: array<mixed>, signed: string, payload: string, signature: string}
+     */
+    private function parts(): array
+    {
+        /** @var array{header: array<mixed>, signed: string, payload: string, signature: string} */
+        return $this->parts->getValue();
     }
 
     /**
