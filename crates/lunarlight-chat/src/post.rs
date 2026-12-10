@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use lunarlight_http::IdempotencyKey;
 
 use crate::error::{Error, Kind};
+use crate::mention::Mention;
 
 /// The schemes a post's link may have: the web's, in lower case, as
 /// `lunarlight_markdown::chat` keeps a link to them as one.
@@ -33,6 +34,7 @@ pub struct Post {
     color: Option<u32>,
     time: Option<Timestamp>,
     key: Option<IdempotencyKey>,
+    mentions: Vec<Mention>,
 }
 
 impl Post {
@@ -58,6 +60,7 @@ impl Post {
             color: None,
             time: None,
             key: None,
+            mentions: Vec::new(),
         })
     }
 
@@ -118,6 +121,17 @@ impl Post {
         }
     }
 
+    /// The same post, mentioning `mention` in its first message: pinging
+    /// the person or the group it names, as its vendor writes a mention.
+    /// Nobody is mentioned that the post does not name here, whatever its
+    /// title and its text say. Each is held to the vendor's shape when the
+    /// post is cut, and named once however often it is given.
+    #[must_use]
+    pub fn mention(mut self, mention: Mention) -> Self {
+        self.mentions.push(mention);
+        self
+    }
+
     /// The title, on one line.
     #[must_use]
     pub fn title(&self) -> &str {
@@ -146,6 +160,12 @@ impl Post {
     #[must_use]
     pub const fn at(&self) -> Option<Timestamp> {
         self.time
+    }
+
+    /// Whom it mentions, in the order they were named.
+    #[must_use]
+    pub fn mentions(&self) -> &[Mention] {
+        &self.mentions
     }
 
     /// The key it is sent under, where it has one.

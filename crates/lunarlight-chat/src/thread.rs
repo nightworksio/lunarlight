@@ -8,9 +8,12 @@ use lunarlight_markdown::chat::{Measure, Message, Part};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::error::{Error, Kind};
+use crate::mention::{self, Mention};
 use crate::post::Post;
 use crate::target::Target;
-use crate::vendor::{MOST_DISCORD_EMBED_CHARS, MOST_SLACK_SECTION_CHARS, Vendor};
+use crate::vendor::{
+    MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_EMBED_CHARS, MOST_SLACK_SECTION_CHARS, Vendor,
+};
 use crate::write::{self, Ids};
 
 /// What a title that is cut short ends with.
@@ -37,6 +40,72 @@ pub(crate) struct Head {
     pub(crate) color: Option<u32>,
     /// The time of what is told.
     pub(crate) time: Option<Timestamp>,
+    /// Whom the first message mentions, each held to the vendor.
+    pub(crate) mentions: Vec<Mention>,
+}
+
+/// The text of one message in the vendor's markup, and its HTML where the
+/// vendor reads HTML beside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Text {
+    body: String,
+    html: Option<String>,
+}
+
+impl Text {
+    /// The text `message` is.
+    fn of(message: &Message) -> Self {
+        Self {
+            body: message.body().to_owned(),
+            html: message.html().map(ToOwned::to_owned),
+        }
+    }
+
+    /// The text, in the vendor's markup.
+    pub(crate) fn body(&self) -> &str {
+        &self.body
+    }
+
+    /// The HTML beside it, where there is one.
+    pub(crate) fn html(&self) -> Option<&str> {
+        self.html.as_deref()
+    }
+
+    /// Its length as `measure` counts it, its HTML with it.
+    fn size(&self, measure: Measure) -> usize {
+        measure
+            .count(&self.body)
+            .saturating_add(self.html.as_deref().map_or(0, |html| measure.count(html)))
+    }
+
+    /// The same text, ended with `…` to say that more was cut off: after
+    /// its last character, or on a line of its own after a code block's
+    /// closing fence, which no other character may follow; in the HTML
+    /// inside its last paragraph, or as a paragraph of its own.
+    fn ended(&self) -> Self {
+        let fenced = self
+            .body
+            .lines()
+            .next_back()
+            .is_some_and(|line| line.starts_with("```"));
+        let body = if fenced || self.body.is_empty() {
+            [self.body.as_str(), ELLIPSIS]
+                .into_iter()
+                .filter(|piece| !piece.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+        } else {
+            format!("{}{ELLIPSIS}", self.body)
+        };
+        let html = self.html.as_deref().map(|html| {
+            let html = html.trim_end();
+            match html.strip_suffix("</p>") {
+                Some(open) => format!("{open}{ELLIPSIS}</p>"),
+                None => format!("{html}<p>{ELLIPSIS}</p>"),
+            }
+        });
+        Self { body, html }
+    }
 }
 
 /// A post cut into the messages a vendor takes: the first carries its title
@@ -49,7 +118,7 @@ pub(crate) struct Head {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thread {
     pub(crate) head: Head,
-    pub(crate) parts: Vec<Message>,
+    pub(crate) parts: Vec<Text>,
     pub(crate) key: Option<IdempotencyKey>,
 }
 
@@ -77,7 +146,7 @@ impl Thread {
     /// the link aside.
     #[must_use]
     pub fn text(&self, index: usize) -> Option<&str> {
-        self.parts.get(index).map(Message::body)
+        self.parts.get(index).map(Text::body)
     }
 
     /// The title, shortened where it was longer than its limit, as it
@@ -114,18 +183,24 @@ impl Target {
     /// then at a line, a word and a grapheme, into the fewest messages each
     /// within the [`Limits`](crate::Limits): its text within its bound, and
     /// the whole message, as it is sent, within the vendor's. The first
-    /// message carries the title and the link beside its text.
+    /// message carries the title, the link and the post's mentions beside
+    /// its text. A target that is [`single`](Target::single) keeps the
+    /// first message alone, its text ended with `…` where the rest was cut
+    /// off.
     ///
     /// # Errors
     ///
     /// [`Kind::Markdown`] where the Markdown is not read, as
     /// [`Error::markdown`] says; [`Kind::TooNarrow`] where the title cannot
     /// keep a grapheme beside its `…`, or a piece that is never cut, the
-    /// title, the link or a grapheme of the text, does not fit a message;
-    /// [`Kind::TooManyParts`] where the text takes more messages than the
-    /// limits allow.
+    /// title, the link, the mentions or a grapheme of the text, does not
+    /// fit a message; [`Kind::TooManyParts`] where the text takes more
+    /// messages than the limits allow; [`Kind::BadMention`] and
+    /// [`Kind::TooManyMentions`] where a mention is not one the vendor
+    /// writes, or there are more than it takes.
     pub fn cut(&self, post: &Post) -> Result<Thread, Error> {
         let vendor = self.vendor;
+        let mentions = mention::held(post.mentions(), vendor)?;
         let profile = vendor.profile().limits(self.limits.markdown_limits());
         let most = self.limits.most_title().unwrap_or_else(|| vendor.title());
         let plain = shortened(post.title(), most, vendor.measure())
@@ -146,18 +221,36 @@ impl Target {
             link,
             color: post.color_value(),
             time: post.at(),
+            mentions,
         };
         let key = post.idempotency_key().cloned();
-        let fits = |message: &Message, part: Part| self.fits(&head, message, part == Part::First);
-        let parts = profile
-            .chunk_fitting(post.markdown(), fits)
+        // One message alone keeps the room its `…` takes, and anything after
+        // it, which is cut off, fits.
+        let single = self.single;
+        let fits = |text: &Text, part: Part| match (single, part) {
+            (true, Part::First) => self.fits(&head, &text.ended(), true),
+            (true, Part::Later) => true,
+            (false, part) => self.fits(&head, text, part == Part::First),
+        };
+        let cut = profile
+            .chunk_fitting(post.markdown(), |message, part| {
+                fits(&Text::of(message), part)
+            })
             .map_err(|error| Error::unreadable(&error, vendor))?;
+        let mut parts: Vec<Text> = cut.iter().map(Text::of).collect();
+        if single {
+            let more = parts.len() > 1;
+            parts.truncate(1);
+            if more {
+                parts = parts.iter().map(Text::ended).collect();
+            }
+        }
         // A text of nothing is one part the cut never measures, so each part
         // is held to its bounds once more, as it is sent.
-        let measured = parts.iter().enumerate().all(|(index, part)| {
-            let part_of = if index == 0 { Part::First } else { Part::Later };
-            fits(part, part_of)
-        });
+        let measured = parts
+            .iter()
+            .enumerate()
+            .all(|(index, part)| self.fits(&head, part, index == 0));
         if !measured {
             return Err(Error::of(Kind::TooNarrow, vendor));
         }
@@ -172,7 +265,7 @@ impl Target {
     /// within its bound, the fields of its vendor within theirs, and the
     /// whole message within the vendor's bound, each as the vendor counts
     /// it.
-    fn fits(&self, head: &Head, part: &Message, first: bool) -> bool {
+    fn fits(&self, head: &Head, part: &Text, first: bool) -> bool {
         let vendor = self.vendor;
         let measure = vendor.measure();
         let text = if first {
@@ -184,23 +277,32 @@ impl Target {
         if !within(text, part.size(measure)) {
             return false;
         }
+        let mentioned = write::mentioned(head);
         let fields = match vendor {
-            // The link is a section of its own, held to a section's bound.
+            // The link and the mentions are each a section of their own,
+            // held to a section's bound.
             Vendor::Slack => {
+                let most = self.limits.most_rest().unwrap_or(MOST_SLACK_SECTION_CHARS);
                 !first
-                    || head.link.as_ref().is_none_or(|(_, link)| {
-                        let most = self.limits.most_rest().unwrap_or(MOST_SLACK_SECTION_CHARS);
-                        link.size(Measure::Chars) <= most
-                    })
+                    || (head
+                        .link
+                        .as_ref()
+                        .is_none_or(|(_, link)| link.size(Measure::Chars) <= most)
+                        && Measure::Chars.count(&mentioned) <= most)
             }
             // The title and the description of an embed are counted
-            // together.
+            // together, and the mentions are the message's content.
             Vendor::Discord => {
+                let most = self
+                    .limits
+                    .most_rest()
+                    .unwrap_or(MOST_DISCORD_CONTENT_CHARS);
                 !first
-                    || Measure::Chars
+                    || (Measure::Chars
                         .count(&head.plain)
                         .saturating_add(part.size(Measure::Chars))
                         <= MOST_DISCORD_EMBED_CHARS
+                        && Measure::Chars.count(&mentioned) <= most)
             }
             Vendor::Teams | Vendor::Matrix | Vendor::Mastodon => true,
         };

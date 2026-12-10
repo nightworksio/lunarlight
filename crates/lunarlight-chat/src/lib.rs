@@ -17,7 +17,8 @@
 //! What is here:
 //!
 //! - [`Post`], what is said: a title, a text in Markdown, and the link it
-//!   leads to, with the colour and the time a vendor that shows them shows.
+//!   leads to, with the colour and the time a vendor that shows them shows,
+//!   and each [`Mention`] of a person or a group it pings.
 //! - [`Target`], where it is said and how: an incoming webhook of Slack,
 //!   Discord or Teams, whose URL is a credential, Slack's Web API or a
 //!   Discord bot posting to a channel, a Matrix room, or a Mastodon
@@ -27,7 +28,8 @@
 //!   `lunarlight_markdown`'s chat profiles, and cuts it into a [`Thread`]
 //!   of messages that each fit, measured as each is sent. A text that is
 //!   too long is continued in the messages after the first, as a reply in
-//!   the thread where the vendor threads.
+//!   the thread where the vendor threads, or, where the target is
+//!   [`single`](Target::single), cut off with `…` in one message.
 //! - [`Target::request`] writes the request for one message of the thread,
 //!   with the ids of the messages before it where the vendor threads by
 //!   them, and [`Target::read`] reads the vendor's answer into [`Posted`],
@@ -36,9 +38,11 @@
 //!   credential refused, a webhook or a channel that is gone, a message
 //!   too large and a vendor that is down apart.
 //!
-//! Whatever the Markdown says, nothing posted mentions anyone: the text is
-//! written inert, as `lunarlight_markdown::chat` writes it, and Discord is
-//! told to mention nobody besides.
+//! Whatever the Markdown says, nothing posted mentions anyone the post does
+//! not name: the title and the text are written inert, as
+//! `lunarlight_markdown::chat` writes them, and each mention the post names
+//! is written by this crate alone, in the vendor's own form. Discord and
+//! Matrix are told to ping exactly those, and no one else.
 //!
 //! A webhook's URL and every token is a [`Secret`](lunarlight_secret::Secret),
 //! which no `Debug` shows; a request carries it, and its `Debug` and
@@ -55,6 +59,7 @@
 mod answer;
 mod error;
 mod limits;
+mod mention;
 mod post;
 #[cfg(feature = "problem")]
 mod problem;
@@ -69,6 +74,7 @@ mod write;
 pub use answer::{MOST_ANSWER_BYTES, MOST_CODE, MOST_ID_BYTES, Posted};
 pub use error::{Error, Kind};
 pub use limits::{Limits, MOST_PARTS};
+pub use mention::{MOST_MENTION_NAME_CHARS, MOST_MENTIONS, Mention, Whom};
 pub use post::Post;
 pub use target::{DISCORD_API, MOST_PLACE_BYTES, SLACK_API, Statuses, Target, Visibility};
 pub use thread::Thread;

@@ -21,6 +21,11 @@ impl Explain for Error {
                 UNASKED,
                 "Give the post a title, and a link that is https:// or http:// with its address percent-encoded.",
             ),
+            Kind::BadMention | Kind::TooManyMentions => (
+                "The post mentions someone the chat cannot mention.",
+                UNASKED,
+                "Name each person or group by the chat's own id for them, a group only on Slack and Discord, no one on Mastodon, and at most 100 of them.",
+            ),
             Kind::BadUrl | Kind::BadPlace | Kind::BadLanguage => (
                 "The webhook, the API, the channel, the room or the language is not one a request is written for.",
                 UNASKED,
@@ -93,6 +98,16 @@ mod tests {
         for (error, what, means) in [
             (Error::new(Kind::NoTitle), "The post's title", UNASKED),
             (Error::new(Kind::BadLink), "The post's title", UNASKED),
+            (
+                Error::of(Kind::BadMention, Vendor::Teams),
+                "The post mentions",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::TooManyMentions, Vendor::Discord),
+                "The post mentions",
+                UNASKED,
+            ),
             (
                 Error::of(Kind::BadUrl, Vendor::Teams),
                 "The webhook, the API",

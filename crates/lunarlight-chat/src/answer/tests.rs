@@ -352,8 +352,8 @@ fn a_discord_refusal_is_read_by_its_code_and_its_wait() {
 }
 
 #[test]
-fn a_teams_matrix_and_mastodon_refusal_is_read_by_its_code_and_its_wait() {
-    let [.., teams, matrix, mastodon] = targets();
+fn a_teams_refusal_is_read_by_its_code_and_its_wait() {
+    let [.., teams, _, _] = targets();
     for (target, response, expected) in [
         (
             &teams,
@@ -375,6 +375,20 @@ fn a_teams_matrix_and_mastodon_refusal_is_read_by_its_code_and_its_wait() {
             (Kind::RateLimited, None, Some(Duration::from_secs(7))),
         ),
         (&teams, answer(413, &[], ""), (Kind::TooLarge, None, None)),
+    ] {
+        let (kind, code, wait) = expected;
+        assert_eq!(
+            refused(target, &response),
+            (kind, code.map(ToOwned::to_owned), wait),
+            "{response:?}"
+        );
+    }
+}
+
+#[test]
+fn a_matrix_and_mastodon_refusal_is_read_by_its_code_and_its_wait() {
+    let [.., matrix, mastodon] = targets();
+    for (target, response, expected) in [
         (
             &matrix,
             answer(

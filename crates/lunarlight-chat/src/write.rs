@@ -8,9 +8,11 @@
 use lunarlight_json::New;
 use lunarlight_markdown::chat::{Measure, Message};
 
+use crate::mention::Whom;
+
 use crate::answer::MOST_ID_BYTES;
 use crate::target::{Target, Way};
-use crate::thread::Head;
+use crate::thread::{Head, Text};
 use crate::vendor::Vendor;
 
 /// The content type of an Adaptive Card attachment.
@@ -63,7 +65,7 @@ impl Ids {
 
 /// The body of `part` of a thread headed by `head`, the first message of it
 /// where `first`, for `target`, naming the messages and the key `ids` holds.
-pub(crate) fn body(target: &Target, head: &Head, part: &Message, first: bool, ids: &Ids) -> String {
+pub(crate) fn body(target: &Target, head: &Head, part: &Text, first: bool, ids: &Ids) -> String {
     let text = part.body();
     let html = part.html().unwrap_or_default();
     let title = head.title.body();
@@ -75,12 +77,14 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Message, first: bool, id
     match target.vendor {
         Vendor::Slack => {
             let fallback = joined(first, title, text, link.map(Message::body), BREAK);
+            let fallback = with_mentions(fallback, head, first, BREAK);
             slack(head, text, link, place, ids, &fallback, first)
         }
         Vendor::Discord => discord(head, text, place.is_some(), ids, first),
         Vendor::Teams => teams(head, text, link, first),
         Vendor::Matrix => {
             let body = joined(first, title, text, link.map(Message::body), BREAK);
+            let body = with_mentions(body, head, first, BREAK);
             let heading = format!(
                 "<h4>{}</h4>",
                 head.title.html().unwrap_or_default().trim_end()
@@ -92,7 +96,13 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Message, first: bool, id
                 link.and_then(Message::html).map(str::trim_end),
                 "\n",
             );
-            matrix(&body, &formatted, ids)
+            let pills: Vec<String> = head.mentions.iter().map(crate::Mention::pill).collect();
+            let formatted = if first && !pills.is_empty() {
+                format!("{formatted}\n<p>{}</p>", pills.join(" "))
+            } else {
+                formatted
+            };
+            matrix(head, &body, &formatted, first, ids)
         }
         Vendor::Mastodon => {
             let status = joined(
@@ -105,6 +115,36 @@ pub(crate) fn body(target: &Target, head: &Head, part: &Message, first: bool, id
             mastodon(target, &status, ids)
         }
     }
+}
+
+/// The mentions of a thread headed by `head`, each as its vendor's text
+/// writes it, parted by spaces; nothing where it mentions no one.
+pub(crate) fn mentioned(head: &Head) -> String {
+    head.mentions
+        .iter()
+        .map(|mention| mention.written(head.vendor))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `text` with the mentions of the thread headed by `head` after it,
+/// parted by `between`, where it is the first message and mentions anyone.
+fn with_mentions(text: String, head: &Head, first: bool, between: &str) -> String {
+    let mentioned = mentioned(head);
+    match (first, mentioned.is_empty(), text.is_empty()) {
+        (true, false, false) => format!("{text}{between}{mentioned}"),
+        (true, false, true) => mentioned,
+        _ => text,
+    }
+}
+
+/// The ids of the mentions of `head` that name `whom`.
+fn ids_of(head: &Head, whom: Whom) -> Vec<&str> {
+    head.mentions
+        .iter()
+        .filter(|mention| mention.whom() == whom)
+        .map(crate::Mention::id)
+        .collect()
 }
 
 /// The title, the text and the link of a first message, each that is not
@@ -135,8 +175,9 @@ fn section(text: &str) -> New<'_> {
     ])
 }
 
-/// A Slack message: a header of the title, a section of the text and one of
-/// the link for the first, a section of the text for a later one, and the
+/// A Slack message: a header of the title, a section of the text, one of
+/// the link and one of the mentions for the first, a section of the text
+/// for a later one, and the
 /// text the notification shows beside them. The links it holds are not
 /// unfurled, so that it shows nothing it does not say
 /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>).
@@ -169,6 +210,10 @@ fn slack(
     if first && let Some(link) = link {
         blocks.push(section(link.body()));
     }
+    let mentioned = mentioned(head);
+    if first && !mentioned.is_empty() {
+        blocks.push(section(&mentioned));
+    }
     let mut members = Vec::new();
     if let Some(channel) = channel {
         members.push(("channel", New::String(channel)));
@@ -186,14 +231,19 @@ fn slack(
 }
 
 /// A Discord message: an embed of the title, the text, the link, the colour
-/// and the time for the first, the text as content for a later one, each
-/// mentioning nobody whatever its text holds
+/// and the time for the first, with the post's mentions as its content,
+/// the text as content for a later one. Each may ping the users and the
+/// roles the first mentions and no one else, whatever its text holds
 /// (<https://discord.com/developers/docs/resources/message#allowed-mentions-object>).
 /// A bot's message carries a nonce, so that one sent twice is taken once.
 fn discord(head: &Head, text: &str, bot: bool, ids: &Ids, first: bool) -> String {
     let color = head.color.map(|color| color.to_string());
     let time = head.time.map(|at| at.to_string());
+    let mentioned = mentioned(head);
     let mut members = Vec::new();
+    if first && !mentioned.is_empty() {
+        members.push(("content", New::String(&mentioned)));
+    }
     if first {
         let mut embed = vec![("title", New::String(&head.plain))];
         if !text.is_empty() {
@@ -212,10 +262,15 @@ fn discord(head: &Head, text: &str, bot: bool, ids: &Ids, first: bool) -> String
     } else {
         members.push(("content", New::String(text)));
     }
-    members.push((
-        "allowed_mentions",
-        New::Object(vec![("parse", New::Array(Vec::new()))]),
-    ));
+    let mut allowed = vec![("parse", New::Array(Vec::new()))];
+    let (users, roles) = (ids_of(head, Whom::User), ids_of(head, Whom::Role));
+    if first && !users.is_empty() {
+        allowed.push(("users", New::strings(&users)));
+    }
+    if first && !roles.is_empty() {
+        allowed.push(("roles", New::strings(&roles)));
+    }
+    members.push(("allowed_mentions", New::Object(allowed)));
     let nonce = ids
         .key
         .as_deref()
@@ -238,8 +293,10 @@ fn block(text: &str) -> New<'_> {
 }
 
 /// A Teams message: one Adaptive Card of the title, large and bold, the
-/// text and the link for the first, of the text for a later one, in the
-/// message activity a Workflows webhook takes.
+/// text, the link and the mentions for the first, of the text for a later
+/// one, in the message activity a Workflows webhook takes. A mention is
+/// `<at>` and its name in the card's text, and an entity naming whom it
+/// pings (<https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format#mention-support-within-adaptive-cards>).
 fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String {
     let mut body = Vec::new();
     if first {
@@ -257,12 +314,47 @@ fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String
     if first && let Some(link) = link {
         body.push(block(link.body()));
     }
-    let card = New::Object(vec![
+    let mentioned = mentioned(head);
+    let written: Vec<String> = head
+        .mentions
+        .iter()
+        .map(|mention| mention.written(Vendor::Teams))
+        .collect();
+    let entities: Vec<New<'_>> = head
+        .mentions
+        .iter()
+        .zip(&written)
+        .map(|(mention, text)| {
+            New::Object(vec![
+                ("type", New::String("mention")),
+                ("text", New::String(text)),
+                (
+                    "mentioned",
+                    New::Object(vec![
+                        ("id", New::String(mention.id())),
+                        ("name", New::String(mention.shown())),
+                    ]),
+                ),
+            ])
+        })
+        .collect();
+    let mentions = first && !entities.is_empty();
+    if mentions {
+        body.push(block(&mentioned));
+    }
+    let mut card = vec![
         ("$schema", New::String(CARD_SCHEMA)),
         ("type", New::String("AdaptiveCard")),
         ("version", New::String(CARD_VERSION)),
         ("body", New::Array(body)),
-    ]);
+    ];
+    if mentions {
+        card.push((
+            "msteams",
+            New::Object(vec![("entities", New::Array(entities))]),
+        ));
+    }
+    let card = New::Object(card);
     New::Object(vec![
         ("type", New::String("message")),
         (
@@ -277,17 +369,24 @@ fn teams(head: &Head, text: &str, link: Option<&Message>, first: bool) -> String
     .compact()
 }
 
-/// A Matrix message: its plain body and its HTML, mentioning nobody
+/// A Matrix message: its plain body and its HTML, mentioning the users the
+/// first names, as pills and in its `m.mentions`, and no one else
 /// (<https://spec.matrix.org/latest/client-server-api/#user-and-room-mentions>),
 /// and for a later one its place in the thread the first opened, a reply
 /// to the one before it for a client that shows no threads.
-fn matrix(body: &str, formatted: &str, ids: &Ids) -> String {
+fn matrix(head: &Head, body: &str, formatted: &str, first: bool, ids: &Ids) -> String {
+    let users = ids_of(head, Whom::User);
+    let mentions = if first && !users.is_empty() {
+        New::Object(vec![("user_ids", New::strings(&users))])
+    } else {
+        New::Object(Vec::new())
+    };
     let mut members = vec![
         ("msgtype", New::String("m.text")),
         ("body", New::String(body)),
         ("format", New::String(MATRIX_HTML)),
         ("formatted_body", New::String(formatted)),
-        ("m.mentions", New::Object(Vec::new())),
+        ("m.mentions", mentions),
     ];
     if let (Some(root), Some(before)) = (&ids.root, &ids.before) {
         members.push((
@@ -336,7 +435,7 @@ fn mastodon(target: &Target, status: &str, ids: &Ids) -> String {
 /// whole length more for each is never less than Mastodon's. The post's
 /// link stands between blank lines and is one address, which Mastodon
 /// counts as the length, or, where it does not read it as one, as its own.
-pub(crate) fn counted(target: &Target, head: &Head, part: &Message, first: bool) -> usize {
+pub(crate) fn counted(target: &Target, head: &Head, part: &Text, first: bool) -> usize {
     let statuses = &target.statuses;
     let url = statuses.url_length();
     let text = joined(first, head.title.body(), part.body(), None, BREAK);

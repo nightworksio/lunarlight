@@ -182,3 +182,116 @@ fn each_message_is_keyed_by_the_post_s_key_and_its_place() {
     let unkeyed = target.cut(&post("t", &markdown)).unwrap();
     assert_eq!(unkeyed.part_key(0), None);
 }
+
+#[test]
+fn a_mention_its_vendor_does_not_write_is_refused() {
+    let mastodon = Target::mastodon(
+        "https://m.example",
+        Secret::new("t".to_owned()),
+        Statuses::new(),
+    )
+    .unwrap();
+    let error = mastodon
+        .cut(&post("t", "").mention(crate::Mention::user("@a@m.example")))
+        .unwrap_err();
+    assert_eq!(error.reason(), Kind::BadMention);
+}
+
+#[test]
+fn mentions_too_many_for_their_section_are_too_narrow() {
+    let target = slack().limits(Limits::new().rest(20));
+    let post = post("t", "")
+        .mention(crate::Mention::user("U0123ABCD"))
+        .mention(crate::Mention::user("U0123ABCE"));
+    assert_eq!(target.cut(&post).unwrap_err().reason(), Kind::TooNarrow);
+    let discord = Target::discord_webhook(Secret::new(
+        "https://discord.com/api/webhooks/1/x".to_owned(),
+    ))
+    .unwrap()
+    .limits(Limits::new().rest(8));
+    let post = Post::new("t", "")
+        .unwrap()
+        .mention(crate::Mention::user("123456"));
+    assert_eq!(discord.cut(&post).unwrap_err().reason(), Kind::TooNarrow);
+}
+
+#[test]
+fn a_single_target_cuts_a_post_to_one_message_ended_with_an_ellipsis() {
+    let target = slack().limits(Limits::new().first(12)).single();
+    assert!(target.is_single());
+    assert!(!slack().is_single());
+    let thread = target
+        .cut(&post("t", "one two three four five six"))
+        .unwrap();
+    assert_eq!(thread.len(), 1);
+    assert_eq!(thread.text(0), Some("one two\u{2026}"));
+    let whole = target.cut(&post("t", "one two")).unwrap();
+    assert_eq!(whole.text(0), Some("one two"));
+    let many = slack()
+        .limits(Limits::new().first(5).rest(5).parts(1))
+        .single();
+    assert_eq!(
+        many.cut(&post("t", &["a"; 30].join("\n\n"))).unwrap().len(),
+        1
+    );
+}
+
+#[test]
+fn an_ellipsis_never_follows_a_code_block_s_fence_on_its_line() {
+    let fenced = Text {
+        body: "```\ncode\n```".to_owned(),
+        html: None,
+    };
+    assert_eq!(fenced.ended().body(), "```\ncode\n```\n\u{2026}");
+    let empty = Text {
+        body: String::new(),
+        html: Some(String::new()),
+    };
+    assert_eq!(
+        empty.ended(),
+        Text {
+            body: "\u{2026}".to_owned(),
+            html: Some("<p>\u{2026}</p>".to_owned()),
+        }
+    );
+    let paragraph = Text {
+        body: "a".to_owned(),
+        html: Some("<p>a</p>\n".to_owned()),
+    };
+    assert_eq!(paragraph.ended().html(), Some("<p>a\u{2026}</p>"));
+    let list = Text {
+        body: "- a".to_owned(),
+        html: Some("<ul>\n<li>a</li>\n</ul>".to_owned()),
+    };
+    assert_eq!(
+        list.ended(),
+        Text {
+            body: "- a\u{2026}".to_owned(),
+            html: Some("<ul>\n<li>a</li>\n</ul><p>\u{2026}</p>".to_owned()),
+        }
+    );
+}
+
+#[test]
+fn a_single_matrix_message_ends_its_text_and_its_html() {
+    let target = Target::matrix(
+        "https://m.example",
+        Secret::new("t".to_owned()),
+        "!r:m.example",
+    )
+    .unwrap()
+    .limits(Limits::new().first(30))
+    .single();
+    let thread = target
+        .cut(&post("t", "one two three four five six seven"))
+        .unwrap();
+    assert_eq!(thread.len(), 1);
+    let part = &thread.parts[0];
+    assert!(part.body().ends_with('\u{2026}'), "{part:?}");
+    assert!(
+        part.html()
+            .is_some_and(|html| html.ends_with("\u{2026}</p>")),
+        "{part:?}"
+    );
+    assert!(part.size(Measure::Bytes) <= 30);
+}

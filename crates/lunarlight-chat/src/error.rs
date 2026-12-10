@@ -38,6 +38,13 @@ pub enum Kind {
     /// The target cannot do what is asked of it: a base set for a webhook,
     /// whose URL is whole, or a thread cut for another vendor.
     Unsupported,
+    /// A mention is not written as the vendor writes one, or names what
+    /// the vendor mentions none of: a role on Matrix or Teams, anyone on
+    /// Mastodon.
+    BadMention,
+    /// A post names more than [`MOST_MENTIONS`](crate::MOST_MENTIONS)
+    /// mentions.
+    TooManyMentions,
     /// The Markdown cannot be read: [`Error::markdown`] says why.
     Markdown,
     /// A piece of the post that is never cut, a grapheme, a link, the
@@ -83,6 +90,8 @@ impl Kind {
             Self::BadLanguage => "bad_language",
             Self::BadId => "bad_id",
             Self::Unsupported => "unsupported",
+            Self::BadMention => "bad_mention",
+            Self::TooManyMentions => "too_many_mentions",
             Self::Markdown => "markdown",
             Self::TooNarrow => "too_narrow",
             Self::TooManyParts => "too_many_parts",
@@ -114,6 +123,8 @@ impl fmt::Display for Kind {
             Self::BadLanguage => "the language is not two or three lower-case letters",
             Self::BadId => "the id of an earlier message is not one the vendor gives",
             Self::Unsupported => "the target cannot do what is asked of it",
+            Self::BadMention => "a mention is not one the vendor writes",
+            Self::TooManyMentions => "the post names more mentions than a message takes",
             Self::Markdown => "the Markdown cannot be read",
             Self::TooNarrow => {
                 "a piece of the post that is never cut is longer than a message may be"
@@ -268,8 +279,8 @@ impl Error {
         self.markdown
     }
 
-    /// How many messages the post was cut into, and how many it may be,
-    /// where that is the reason.
+    /// How many messages the post was cut into, or how many mentions it
+    /// names, and how many it may, where that is the reason.
     #[must_use]
     pub const fn sizes(&self) -> Option<(usize, usize)> {
         self.sizes
@@ -304,7 +315,11 @@ impl fmt::Display for Error {
             write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;
         }
         if let Some((count, most)) = self.sizes {
-            write!(f, ": it is {count} messages, and may be {most}")?;
+            let what = match self.kind {
+                Kind::TooManyMentions => "mentions",
+                _ => "messages",
+            };
+            write!(f, ": it is {count} {what}, and may be {most}")?;
         }
         Ok(())
     }

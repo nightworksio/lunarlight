@@ -207,6 +207,7 @@ pub struct Target {
     pub(crate) agent: Option<String>,
     pub(crate) limits: Limits,
     pub(crate) statuses: Statuses,
+    pub(crate) single: bool,
 }
 
 impl Target {
@@ -218,6 +219,7 @@ impl Target {
             agent: None,
             limits: Limits::new(),
             statuses: Statuses::new(),
+            single: false,
         }
     }
 
@@ -392,6 +394,24 @@ impl Target {
     #[must_use]
     pub fn limits(self, limits: Limits) -> Self {
         Self { limits, ..self }
+    }
+
+    /// The same, cutting each post to one message: where its text does not
+    /// fit, as much of it as fits, ended with `…`, and nothing after it. A
+    /// target continues a text in the messages after the first unless it is
+    /// single.
+    #[must_use]
+    pub fn single(self) -> Self {
+        Self {
+            single: true,
+            ..self
+        }
+    }
+
+    /// Whether it cuts each post to one message.
+    #[must_use]
+    pub const fn is_single(&self) -> bool {
+        self.single
     }
 
     /// The vendor.

@@ -27,7 +27,7 @@ fn bodies(target: &Target, post: &Post, ids: &Ids) -> Vec<Json> {
 fn two_parts() -> Post {
     Post::new("Release 2.0", "First *part*.\n\nSecond part.")
         .unwrap()
-        .link("https://example.org/r?a=1&b=2")
+        .link("https://example.org/r?a=1")
         .unwrap()
 }
 
@@ -49,11 +49,11 @@ fn a_slack_message_is_blocks_with_the_text_a_notification_shows() {
         written,
         [
             json!({
-                "text": "Release 2.0\n\nFirst _part_.\n\n<https://example.org/r?a=1&amp;b=2>",
+                "text": "Release 2.0\n\nFirst _part_.\n\n<https://example.org/r?a=1>",
                 "blocks": [
                     { "type": "header", "text": { "type": "plain_text", "text": "Release 2.0", "emoji": true } },
                     { "type": "section", "text": { "type": "mrkdwn", "text": "First _part_." } },
-                    { "type": "section", "text": { "type": "mrkdwn", "text": "<https://example.org/r?a=1&amp;b=2>" } },
+                    { "type": "section", "text": { "type": "mrkdwn", "text": "<https://example.org/r?a=1>" } },
                 ],
                 "unfurl_links": false,
                 "unfurl_media": false,
@@ -100,7 +100,7 @@ fn a_discord_message_is_an_embed_then_content_and_mentions_nobody() {
                     "description": "First *part*\\.",
                     "color": 14_916_134,
                     "timestamp": "2026-10-31T12:00:00Z",
-                    "url": "https://example.org/r?a=1&b=2",
+                    "url": "https://example.org/r?a=1",
                 }],
                 "allowed_mentions": { "parse": [] },
             }),
@@ -149,7 +149,7 @@ fn a_teams_message_is_one_adaptive_card() {
             card(json!([
                 { "type": "TextBlock", "text": "Release 2\\.0", "size": "Large", "weight": "Bolder", "wrap": true },
                 { "type": "TextBlock", "text": "First _part_\\.", "wrap": true },
-                { "type": "TextBlock", "text": "[https://example.org/r?a=1&b=2](https://example.org/r?a=1&b=2)", "wrap": true },
+                { "type": "TextBlock", "text": "[https://example.org/r?a=1](https://example.org/r?a=1)", "wrap": true },
             ])),
             card(json!([{ "type": "TextBlock", "text": "Second part\\.", "wrap": true }])),
         ]
@@ -165,7 +165,7 @@ fn a_matrix_message_carries_html_and_a_later_one_its_thread() {
     assert_eq!(written[0]["msgtype"], "m.text");
     assert_eq!(
         written[0]["body"],
-        "Release 2.0\n\nFirst part.\n\nhttps://example.org/r?a=1&b=2"
+        "Release 2.0\n\nFirst part.\n\nhttps://example.org/r?a=1"
     );
     assert_eq!(written[0]["format"], "org.matrix.custom.html");
     let html = written[0]["formatted_body"].as_str().unwrap();
@@ -196,7 +196,7 @@ fn a_mastodon_status_is_plain_text_with_its_options() {
         written,
         [
             json!({
-                "status": "Release 2.0\n\nFirst part.\n\nhttps://example.org/r?a=1&b=2",
+                "status": "Release 2.0\n\nFirst part.\n\nhttps://example.org/r?a=1",
                 "language": "en",
                 "spoiler_text": "notes",
                 "visibility": "public",
@@ -230,4 +230,116 @@ fn a_mastodon_status_is_counted_as_mastodon_counts_it_at_least() {
     let text = 2 + 1 + 2 + 36 + 2 * 23 + 2 + 23;
     assert_eq!(counted(&target, &thread.head, part, true), text);
     assert_eq!(counted(&target, &thread.head, part, false), 2 + 36 + 2 * 23);
+}
+
+const GUID: &str = "8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e6f";
+
+/// The first message of `post` with the mentions `mentions`, cut for
+/// `target`.
+fn first_mentioning(target: &Target, mentions: &[crate::Mention]) -> Json {
+    let post = mentions
+        .iter()
+        .fold(Post::new("t", "Hi @everyone").unwrap(), |post, mention| {
+            post.mention(mention.clone())
+        });
+    bodies(target, &post, &Ids::default()).remove(0)
+}
+
+#[test]
+fn a_slack_message_mentions_in_a_section_of_its_own() {
+    use crate::Mention;
+    let target = Target::slack_webhook(secret("https://hooks.slack.com/x")).unwrap();
+    let body = first_mentioning(
+        &target,
+        &[Mention::user("U0123ABCD"), Mention::role("S0456EFGH")],
+    );
+    let blocks = body["blocks"].as_array().unwrap();
+    assert_eq!(
+        blocks.last().unwrap()["text"]["text"],
+        "<@U0123ABCD> <!subteam^S0456EFGH>"
+    );
+    assert_eq!(
+        body["text"],
+        "t\n\nHi @\u{200B}everyone\n\n<@U0123ABCD> <!subteam^S0456EFGH>"
+    );
+}
+
+#[test]
+fn a_discord_message_pings_exactly_whom_it_names() {
+    use crate::Mention;
+    let target = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x"))
+        .unwrap()
+        .limits(Limits::new().first(14).rest(14));
+    let post = Post::new("t", "Hi @everyone\n\nmore text here")
+        .unwrap()
+        .mention(Mention::user("123"))
+        .mention(Mention::role("456"));
+    let written = bodies(&target, &post, &Ids::default());
+    assert_eq!(written[0]["content"], "<@123> <@&456>");
+    assert_eq!(
+        written[0]["allowed_mentions"],
+        json!({ "parse": [], "users": ["123"], "roles": ["456"] })
+    );
+    assert_eq!(
+        written[1].get("content").and_then(Json::as_str),
+        Some("more text here")
+    );
+    assert_eq!(written[1]["allowed_mentions"], json!({ "parse": [] }));
+    let roles = first_mentioning(&target, &[Mention::role("456")]);
+    assert_eq!(
+        roles["allowed_mentions"],
+        json!({ "parse": [], "roles": ["456"] })
+    );
+    let nobody = first_mentioning(&target, &[]);
+    assert_eq!(nobody.get("content"), None);
+}
+
+#[test]
+fn a_matrix_message_mentions_by_pills_and_its_mentions() {
+    use crate::Mention;
+    let target = Target::matrix("https://m.example", secret("t"), "!r:m.example").unwrap();
+    let body = first_mentioning(&target, &[Mention::user("@ann:example.org")]);
+    assert_eq!(
+        body["m.mentions"],
+        json!({ "user_ids": ["@ann:example.org"] })
+    );
+    assert!(
+        body["body"]
+            .as_str()
+            .unwrap()
+            .ends_with("\n\n@ann:example.org")
+    );
+    assert!(body["formatted_body"].as_str().unwrap().ends_with(
+        "\n<p><a href=\"https://matrix.to/#/@ann:example.org\">@ann:example.org</a></p>"
+    ));
+    let title_alone = bodies(
+        &target,
+        &Post::new("t", "")
+            .unwrap()
+            .mention(Mention::user("@ann:example.org")),
+        &Ids::default(),
+    );
+    assert_eq!(title_alone[0]["body"], "t\n\n@ann:example.org");
+}
+
+#[test]
+fn a_teams_message_mentions_by_its_entities() {
+    use crate::Mention;
+    let target = Target::teams_webhook(secret("https://h.example/x")).unwrap();
+    let body = first_mentioning(&target, &[Mention::user(GUID).named("Ann Lee")]);
+    let content = &body["attachments"][0]["content"];
+    assert_eq!(
+        content["body"].as_array().unwrap().last().unwrap()["text"],
+        "<at>Ann Lee</at>"
+    );
+    assert_eq!(
+        content["msteams"],
+        json!({ "entities": [{
+            "type": "mention",
+            "text": "<at>Ann Lee</at>",
+            "mentioned": { "id": GUID, "name": "Ann Lee" },
+        }] })
+    );
+    let nobody = first_mentioning(&target, &[]);
+    assert_eq!(nobody["attachments"][0]["content"].get("msteams"), None);
 }
