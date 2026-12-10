@@ -636,9 +636,6 @@ importers:
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
-      '@nightworksio/lunarlight-json':
-        specifier: workspace:^
-        version: link:../json
       '@nightworksio/lunarlight-problem':
         specifier: workspace:^
         version: link:../problem

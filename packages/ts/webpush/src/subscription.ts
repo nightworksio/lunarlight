@@ -1,23 +1,17 @@
 // What a browser hands its application when it subscribes to pushes.
 
+import { jsonObject, longerThan } from '@nightworksio/lunarlight-bytes';
 import {
     AgreementPublicKey,
     AuthSecret,
     KeyError,
     Subscription as Keys,
 } from '@nightworksio/lunarlight-crypto';
-import { JsonError, Limits, parse } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { MOST_SUBSCRIPTION_BYTES } from './bounds.ts';
 import { Endpoint } from './endpoint.ts';
 import { WebPushError } from './error.ts';
-
-/**
- * How many arrays and objects may be open at once in a subscription's JSON, as the Rust crate's
- * reader reads it: 127, and no more.
- */
-const DEPTH = 127;
 
 /** The name the auth secret is held under, where the caller gives none. */
 const AUTH = 'auth';
@@ -67,14 +61,13 @@ export class Subscription {
      * values.
      */
     static fromJson(json: string): Subscription {
-        // The text is held to the bounds and the grammar first, by the reader that keeps to Rust's;
-        // what it says is then read as `JSON.parse` keeps a member written twice, the last.
-        try {
-            parse(json, new Limits().bytes(MOST_SUBSCRIPTION_BYTES).depth(DEPTH));
-        } catch (error) {
-            throw error instanceof JsonError ? new WebPushError('subscription') : error;
+        // Read as the Rust crate reads it, with serde_json: within its depth, with half a character
+        // escaped and a number past the largest there is refused, and the last of a member
+        // written twice kept.
+        if (longerThan(json, MOST_SUBSCRIPTION_BYTES)) {
+            throw new WebPushError('subscription');
         }
-        const object = member(JSON.parse(json) as unknown, undefined);
+        const object = jsonObject(json);
         const keys = member(object, 'keys');
         const endpoint = member(object, 'endpoint');
         const p256dh = member(keys, 'p256dh');
@@ -90,16 +83,14 @@ export class Subscription {
     }
 }
 
-/** The member `name` of `value` where it is an object, or `value` itself where no name is given. */
-function member(value: unknown, name: string | undefined): unknown {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-        return undefined;
-    }
-    return name === undefined
-        ? value
-        : Object.hasOwn(value, name)
-          ? (value as Record<string, unknown>)[name]
-          : undefined;
+/** The member `name` of `value` where it is an object that has one of its own. */
+function member(value: unknown, name: string): unknown {
+    return typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        Object.hasOwn(value, name)
+        ? (value as Record<string, unknown>)[name]
+        : undefined;
 }
 
 /** `text` without the `=` base64 pads it with. */

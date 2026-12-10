@@ -109,8 +109,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
     webhook: 9_100,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
-    // reads them, and the answer; the token, the seal and the JSON's bounds are `crypto`'s,
-    // `crypto-rustcrypto`'s and `json`'s.
+    // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
+    // and the JSON is read by `bytes`.
     webpush: 3_500,
     // The scanner and the parser of the whole syntax, written again so that every text is read and
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
