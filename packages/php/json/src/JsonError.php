@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Json;
 
+use Lunarlight\Bytes\Lines;
 use RuntimeException;
 use SensitiveParameter;
 
@@ -32,10 +33,7 @@ final class JsonError extends RuntimeException
         ?int $limit = null,
     ) {
         $this->kind = $reason->value;
-        $before = substr($text, 0, $at);
-        // A `\r` whose `\n` follows is one end with it, even where the `\n` is the byte itself.
-        $this->textLine = 1 + substr_count($before, "\n") + substr_count($before, "\r")
-            - substr_count(substr($text, 0, $at + 1), "\r\n");
+        $this->textLine = Lines::lineOf($text, $at);
         parent::__construct("line {$this->textLine}: {$reason->says($limit)}");
     }
 }
