@@ -3,11 +3,11 @@
 // says is believed, and then the claims are held to the rules in the order of the OpenID Connect
 // Core 1.0 checks (3.1.3.7).
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { jsonTree, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Algorithm } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
-import { hex, json } from './bytes.ts';
+import { hex } from './bytes.ts';
 import { LAST, secondsOf } from './clock.ts';
 import { field, held } from './delivery.ts';
 import { asked, read, setOf, signed } from './openid.ts';
@@ -201,7 +201,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     const rules = rulesOf(check);
     const keys = setOf(check.jwks);
     const token = read(check.token.expose(), WHAT);
-    const claims = json(token.payload());
+    const claims = jsonTree(token.payload())?.[0];
     if (!isObject(claims)) {
         malformed();
     }

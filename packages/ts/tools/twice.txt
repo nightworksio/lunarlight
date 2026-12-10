@@ -43,10 +43,6 @@ packages/ts/webhook/src/id-token.ts:isObject
 packages/ts/crypto-rustcrypto/test/workerd.ts:cases
 packages/ts/crypto/test/workerd.ts:cases
 
-# Q13.5: the strict JSON reader, in bytes, bounds its depth once.
-packages/ts/crypto/src/jwk.ts:tooDeep
-packages/ts/webhook/src/bytes.ts:tooDeep
-
 # Q13.5: hex is read once, in bytes; the tests call it.
 packages/ts/crypto/test/answer.ts:unhex
 packages/ts/webhook/test/signed.ts:bytesOf

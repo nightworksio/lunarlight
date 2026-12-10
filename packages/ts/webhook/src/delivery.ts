@@ -1,10 +1,10 @@
 // What a delivery carries, read by its vendor's row and not yet believed.
 
-import { type Bytes, fromBase64, joined, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, fromBase64, joined, jsonTree, utf8 } from '@nightworksio/lunarlight-bytes';
 import { formFields } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
-import { cut, hex, json, unhex } from './bytes.ts';
+import { cut, hex, unhex } from './bytes.ts';
 import type { Carried, KeyForm, Row } from './catalogue.ts';
 import { LAST } from './clock.ts';
 import { Refused } from './refused.ts';
@@ -132,7 +132,7 @@ function carried(carried: Carried, headers: Received, body: Uint8Array): [string
     if (as !== 'field') {
         return [header, one(headers, header)];
     }
-    return [header, field(json(body), header) ?? one([], header)];
+    return [header, field(jsonTree(body)?.[0], header) ?? one([], header)];
 }
 
 /** What the JSON `value` has in its field `name`, if it is an object. */

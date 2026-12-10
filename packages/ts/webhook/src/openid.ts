@@ -1,3 +1,4 @@
+import { jsonTree } from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     Compact,
@@ -8,7 +9,7 @@ import {
 } from '@nightworksio/lunarlight-crypto';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
-import { cut, json } from './bytes.ts';
+import { cut } from './bytes.ts';
 import { secondsOf } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused } from './refused.ts';
@@ -68,7 +69,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
         refused(new JwsError('malformed'), HEADER);
     }
     const token = read(written, HEADER);
-    const claims = json(token.payload()) ?? refused(new JwsError('malformed'), HEADER);
+    const claims = jsonTree(token.payload())?.[0] ?? refused(new JwsError('malformed'), HEADER);
     // Before the key is looked for, so no token can choose how it is checked.
     const algorithm = asked(() => token.algorithm([ALGORITHM]), HEADER);
     if (token.keyId() === undefined) {
