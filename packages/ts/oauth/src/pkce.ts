@@ -1,6 +1,6 @@
 // The secrets a client keeps while a browser is away: the PKCE verifier and the state.
 
-import { sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Random, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
@@ -20,9 +20,6 @@ export const MOST_VERIFIER_CHARS = 128;
  * something carried through the browser, which belongs in the client's own session.
  */
 export const MOST_STATE_CHARS = 512;
-
-/** Fills its bytes with random ones, or throws where it has none to give. */
-export type Random = (bytes: Uint8Array<ArrayBuffer>) => void;
 
 /** The host's source of random bytes. */
 const HOST: Random = (bytes) => {

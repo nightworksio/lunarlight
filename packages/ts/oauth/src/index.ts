@@ -40,13 +40,7 @@ export { type Details, Failure, type Reason } from './failure.ts';
 export { Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, tokenType } from './grant.ts';
 export { Held, LONGEST, MARGIN } from './held.ts';
 export type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
-export {
-    DRAWN_BYTES,
-    MOST_STATE_CHARS,
-    MOST_VERIFIER_CHARS,
-    type Random,
-    State,
-    Verifier,
-} from './pkce.ts';
+export type { Random } from '@nightworksio/lunarlight-bytes';
+export { DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier } from './pkce.ts';
 export { JwkSigner, type Signer, Unsigned, type UnsignedKind } from './signer.ts';
 export { Token } from './token.ts';
