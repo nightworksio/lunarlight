@@ -39,7 +39,8 @@ final class Cutter
         bool $first = false,
     ): array {
         $found = [];
-        $row = new Row(1);
+        // The line the row being read starts on, and the cells it has so far.
+        [$start, $cells] = [1, []];
         $cell = '';
         // Whether the reader is inside quotes, and whether this cell opened with one.
         [$quoted, $opened] = [false, false];
@@ -68,27 +69,27 @@ final class Cutter
                 if ($glyph === "\n" && str_ends_with($cell, "\r")) {
                     $cell = substr($cell, 0, -1);
                 }
-                $row->cells[] = $cell;
+                $cells[] = $cell;
                 [$cell, $opened] = ['', false];
                 if ($glyph === "\n") {
-                    $found[] = $row;
+                    $found[] = new Row($start, $cells);
                     if ($first) {
                         return $found;
                     }
-                    $row = new Row($line);
+                    [$start, $cells] = [$line, []];
                     $length = 0;
                 }
             } else {
                 $cell .= $glyph;
             }
-            self::held($found, $length, $cell, $row, $limits);
+            self::held($found, $length, $cell, $start, $limits);
         }
         if ($quoted) {
-            throw new CsvError(Reason::Unclosed, $row->line);
+            throw new CsvError(Reason::Unclosed, $start);
         }
-        if ($cell !== '' || $row->cells !== [] || $opened) {
-            $row->cells[] = $cell;
-            $found[] = $row;
+        if ($cell !== '' || $cells !== [] || $opened) {
+            $cells[] = $cell;
+            $found[] = new Row($start, $cells);
         }
         if (\count($found) > $limits->mostRows()) {
             throw new CsvError(Reason::TooManyRows, limit: $limits->mostRows());
@@ -98,7 +99,7 @@ final class Cutter
     }
 
     /**
-     * Throws where what is read so far passes a limit.
+     * Throws where what is read so far passes a limit, in the row that starts on line `start`.
      *
      * @param list<Row> $found
      *
@@ -110,17 +111,17 @@ final class Cutter
         int $length,
         #[SensitiveParameter]
         string $cell,
-        Row $row,
+        int $start,
         Limits $limits,
     ): void {
         if (\count($found) > $limits->mostRows()) {
             throw new CsvError(Reason::TooManyRows, limit: $limits->mostRows());
         }
         if ($length > $limits->mostRowBytes()) {
-            throw new CsvError(Reason::RowTooLong, $row->line, limit: $limits->mostRowBytes());
+            throw new CsvError(Reason::RowTooLong, $start, limit: $limits->mostRowBytes());
         }
         if (\strlen($cell) > $limits->mostCellBytes()) {
-            throw new CsvError(Reason::CellTooLong, $row->line, limit: $limits->mostCellBytes());
+            throw new CsvError(Reason::CellTooLong, $start, limit: $limits->mostCellBytes());
         }
     }
 }

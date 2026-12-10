@@ -135,7 +135,7 @@ final readonly class Reading
             } catch (CsvError) {
                 continue;
             }
-            $count = \count($rows[0]->cells ?? []);
+            $count = \count(($rows[0] ?? null)?->cells() ?? []);
             if ($count > $most) {
                 [$best, $most] = [$delimiter, $count];
             }

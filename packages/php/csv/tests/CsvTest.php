@@ -109,11 +109,11 @@ final class CsvTest extends TestCase
         foreach ([[$low, Encoding::Utf16Le], [$high, Encoding::Utf16Be]] as [$bytes, $encoding]) {
             $table = new Reading()->read($bytes);
             self::assertSame([$encoding, true, "\t"], [$table->encoding(), $table->marked(), $table->delimiter()]);
-            self::assertSame(["\u{1F469}", 'c'], $table->rows()[1]->cells);
+            self::assertSame(["\u{1F469}", 'c'], $table->rows()[1]->cells());
         }
         // The last character of two bytes of UTF-8, the first of three, and the last of three.
         $widths = new Reading()->read("\xFE\xFF\x07\xFF\x08\x00\xFF\xFF");
-        self::assertSame("\u{7FF}\u{800}\u{FFFF}", $widths->rows()[0]->cells[0]);
+        self::assertSame("\u{7FF}\u{800}\u{FFFF}", $widths->rows()[0]->cells()[0]);
         self::assertSame([], new Reading()->read("\xFF\xFE")->rows());
     }
 
@@ -150,13 +150,13 @@ final class CsvTest extends TestCase
         $high = implode('', array_map(chr(...), range(0x80, 0xFF)));
         $table = new Reading()->windows1252()->read($high);
         self::assertSame(Encoding::Windows1252, $table->encoding());
-        $read = $table->rows()[0]->cells[0];
+        $read = $table->rows()[0]->cells()[0];
         self::assertSame(
             "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8D}Ž\u{8F}\u{90}‘’“”•–—˜™š›œ\u{9D}žŸ\u{A0}",
             implode('', \array_slice(self::characters($read), 0, 33)),
         );
         self::assertStringEndsWith('þÿ', $read);
-        self::assertSame("a\x7F", new Reading()->windows1252()->read("a\x7F")->rows()[0]->cells[0]);
+        self::assertSame("a\x7F", new Reading()->windows1252()->read("a\x7F")->rows()[0]->cells()[0]);
     }
 
     public function testARowAnswersItsCellsAndWhetherItHoldsAnything(): void
@@ -230,11 +230,11 @@ final class CsvTest extends TestCase
         self::assertSame("a\u{FEFF}", $writer->cell("a\u{FEFF}"));
         // The bytes a fuzzer found: UTF-16 whose first character after its mark is a second mark.
         $table = new Reading()->delimiter("\t")->read("\xFE\xFF\xFE\xFF\xD1\xD5\xEF\xBB\xBF\xBB");
-        $first = $table->rows()[0]->cells;
+        $first = $table->rows()[0]->cells();
         self::assertSame(["\u{FEFF}\u{D1D5}\u{EFBB}\u{BFBB}"], $first);
         $again = new Reading()->delimiter(',')->text($writer->row($first));
         self::assertFalse($again->marked());
-        self::assertSame($first, $again->rows()[0]->cells);
+        self::assertSame($first, $again->rows()[0]->cells());
     }
 
     public function testEveryCellReadsBackAsItWasWritten(): void
@@ -255,7 +255,7 @@ final class CsvTest extends TestCase
             $file = Writer::MARK . $header . $writer->row($cells);
             $table = new Reading()->text($file);
             self::assertSame($delimiter->value, $table->delimiter());
-            self::assertSame($cells, array_map(Guard::unguarded(...), $table->rows()[1]->cells));
+            self::assertSame($cells, array_map(Guard::unguarded(...), $table->rows()[1]->cells()));
         }
     }
 

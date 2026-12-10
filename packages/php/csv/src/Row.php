@@ -24,6 +24,12 @@ final class Row
         public array $cells = [],
     ) {}
 
+    /** @return list<string> Its cells, without their quotes, in the order of the row. */
+    public function cells(): array
+    {
+        return $this->cells;
+    }
+
     /** The cell at `index`, from 0, or the empty text where the row is shorter. */
     public function cell(int $index): string
     {

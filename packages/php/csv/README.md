@@ -17,7 +17,7 @@ use Lunarlight\Csv\Writer;
 
 $table = new Reading()->read("\xEF\xBB\xBFnaam;bedrag\r\nCafé;-5\r\n");
 $table->delimiter();                 // ';', the one that cuts the first row the most
-$table->rows()[1]->cells;            // ['Café', '-5']
+$table->rows()[1]->cells();          // ['Café', '-5']
 $table->rows()[1]->line;             // 2
 
 new Reading()->limits(new Limits()->rows(10))->windows1252()->read($export);

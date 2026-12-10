@@ -68,7 +68,7 @@ final class VectorsTest extends VectorsTestCase
             'encoding' => $table->encoding()->value,
             'marked' => $table->marked(),
             'rows' => array_map(
-                static fn(Row $row): array => ['line' => $row->line, 'cells' => $row->cells],
+                static fn(Row $row): array => ['line' => $row->line, 'cells' => $row->cells()],
                 $table->rows(),
             ),
         ]];
