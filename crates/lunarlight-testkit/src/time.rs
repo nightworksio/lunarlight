@@ -143,6 +143,39 @@ impl FakeTimer {
     }
 }
 
+impl FakeTimer {
+    /// What `work` answers, run here on the test's own thread: whenever all
+    /// of it waits, as much time passes as the next wait needs and no more,
+    /// as [`run`](Self::run) lets it.
+    ///
+    /// For a test of a component that waits on a [`Timer`], which needs no
+    /// runtime to be run this way.
+    ///
+    /// # Errors
+    ///
+    /// Where `work` waits for something no wait of this clock ends: it would
+    /// never answer.
+    pub fn ran<F: Future>(&self, work: F) -> Result<F::Output, crate::StillWaiting> {
+        let mut work = pin!(work);
+        loop {
+            let woken = Arc::new(Woken {
+                yet: AtomicBool::new(false),
+                waker: Waker::noop().clone(),
+            });
+            let waker = Waker::from(Arc::clone(&woken));
+            if let Poll::Ready(answer) = work.as_mut().poll(&mut Context::from_waker(&waker)) {
+                return Ok(answer);
+            }
+            // Work that woke itself is not waiting: it gave others a turn.
+            if woken.yet.load(Ordering::SeqCst) {
+                continue;
+            }
+            let next = self.0.next().ok_or(crate::StillWaiting)?;
+            self.0.advance(next);
+        }
+    }
+}
+
 /// A waker that notes whether it was used.
 struct Woken {
     yet: AtomicBool,

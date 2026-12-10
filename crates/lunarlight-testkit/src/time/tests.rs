@@ -171,3 +171,34 @@ fn work_is_gone_on_with_when_another_s_wait_is_over() {
     }
     assert_eq!(clock.now(), at(3));
 }
+
+#[test]
+fn work_is_run_here_with_its_waits_let_pass_and_what_waits_for_nothing_is_said_to() {
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
+    let mut yielded = false;
+    // A turn given to others, as a runtime's `yield_now` gives one.
+    let turn = std::future::poll_fn(|context| {
+        if yielded {
+            return Poll::Ready(());
+        }
+        yielded = true;
+        context.waker().wake_by_ref();
+        Poll::Pending
+    });
+    let work = async {
+        turn.await;
+        timer.sleep(SECOND).await;
+        timer.sleep(SECOND * 2).await;
+        7
+    };
+    assert_eq!(timer.ran(work), Ok(7));
+    assert_eq!(clock.now(), at(3));
+    assert_eq!(timer.waits(), [SECOND, SECOND * 2]);
+    assert_eq!(timer.ran(std::future::ready(1)), Ok(1));
+    assert_eq!(
+        timer.ran(std::future::pending::<()>()),
+        Err(crate::StillWaiting)
+    );
+    assert_eq!(clock.now(), at(3));
+}
