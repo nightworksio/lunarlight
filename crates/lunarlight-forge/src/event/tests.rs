@@ -313,8 +313,9 @@ fn a_push_is_cut_short_where_the_forge_lists_fewer_than_were_pushed() {
     assert!(hub(Forge::Forgejo, 5, Some(9)).cut_short());
     assert!(!hub(Forge::Forgejo, 5, Some(5)).cut_short());
     assert!(!hub(Forge::Forgejo, 25, None).cut_short());
-    assert!(hub(Forge::GitHub, 20, None).cut_short());
-    assert!(!hub(Forge::GitHub, 19, None).cut_short());
+    assert!(hub(Forge::GitHub, GITHUB_PUSHED, None).cut_short());
+    assert!(!hub(Forge::GitHub, GITHUB_PUSHED - 1, None).cut_short());
+    assert!(!hub(Forge::GitHub, 25, None).cut_short());
     // Gitea's `total_commits` is read wherever it is written.
     assert!(hub(Forge::GitHub, 2, Some(3)).cut_short());
 }

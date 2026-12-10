@@ -49,9 +49,13 @@ pub const MOST_EVENT_BYTES: usize = 25 << 20;
 pub const MOST_PUSHED: usize = 2_048;
 
 /// The most commits GitHub lists in a push, where the caller sets no
-/// other. GitHub says nothing of how many were pushed, so a push that
-/// lists this many may have been cut short.
-pub const GITHUB_PUSHED: usize = 20;
+/// other: "The array includes a maximum of 2048 commits", as GitHub's
+/// documentation of the `push` event says
+/// (<https://docs.github.com/en/webhooks/webhook-events-and-payloads#push>).
+/// GitHub says nothing of how many were pushed, so a push that lists this
+/// many may have been cut short. The 20 its REST API's timeline of events
+/// lists is that API's, not a delivery's.
+pub const GITHUB_PUSHED: usize = 2_048;
 
 /// The header GitHub names a delivery's event in.
 const GITHUB_EVENT: &str = "x-github-event";
