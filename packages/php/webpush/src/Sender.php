@@ -101,7 +101,7 @@ final readonly class Sender
         if ($message->ttl < 0 || $message->ttl > Message::MOST_TTL) {
             throw new WebPushError(Kind::Ttl);
         }
-        $payload = $message->payload;
+        $payload = $message->payload();
         if ($payload !== null
             && ($message->padding < 0 || \strlen($payload) > Coding::MOST_PUSH_BYTES - $message->padding)) {
             throw new WebPushError(Kind::TooLong);
