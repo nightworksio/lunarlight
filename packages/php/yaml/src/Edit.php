@@ -261,7 +261,7 @@ final class Edit
             if (trim(substr($text, $line), ' ') === '' && !Walker::alike($text, $text . $break)) {
                 $at = $line;
             } else {
-                $lines .= $break;
+                $lines = $break;
             }
         }
         $indent = $column;

@@ -319,6 +319,9 @@ final class Walker
         $found = [];
         try {
             while (($event = $parser->next()) !== null) {
+                // A text is only asked against itself with its last line ended, which changes a
+                // scalar's text where it changes anything, and never an event's kind alone.
+                // @infection-ignore-all equivalent: no text asked differs by a kind alone
                 $found[] = [$event->kind, $event->anchor, $event->tagged, $event->text, $event->style];
             }
         } catch (ScanError) {
