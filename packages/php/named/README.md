@@ -26,8 +26,9 @@ suggestion, since a far guess misleads more than none.
   Unicode scalar values, never of bytes, so a name of accented letters
   drifts no further than one of ASCII. Only ASCII's letters are compared
   without their case: Unicode's full folding differs with the version
-  of Unicode each language has. Of names equally near, the first listed
-  is the one, so the order of the list says which to rather suggest.
+  of Unicode each language has. Of names equally near, one the misspelt
+  name is the start of wins, `KiB` over `kB` for `Ki`, and then the
+  first listed, so the order of the list says which to rather suggest.
 - `Budget::standard()` allows one edit, or one for every three
   characters of a longer name; `Budget::of($fewest, $lettersPerEdit)`
   any other, and `allows` says how many edits it allows a name.

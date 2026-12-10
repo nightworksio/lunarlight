@@ -59,6 +59,18 @@ final class NearestTest extends TestCase
         self::assertNull(Nearest::to($name, $known));
     }
 
+    public function testOfEquallyNearNamesOneTheNameBeginsWinsAndThenTheFirst(): void
+    {
+        self::assertSame('KiB', Nearest::to('Ki', ['kB', 'KiB']));
+        self::assertSame('GiB', Nearest::to('gi', ['GB', 'GiB', 'Gib']));
+        self::assertSame('may', Nearest::to('max', ['may', 'mix']));
+        self::assertSame('abcdefg', Nearest::to('abcdef', ['abcdefg', 'abcdxf']));
+        self::assertSame('abcdxf', Nearest::to('abcdef', ['abcdefgh', 'abcdxf']));
+        self::assertSame('abcdefg', Nearest::to('abcdef', ['abcdxf', 'abcdefgh', 'abcdefg']));
+        self::assertSame('abcdefg', Nearest::to('abcdef', ['abcdefg', 'abcdeg']));
+        self::assertSame('ab', Nearest::to('ab', ['ab', 'abc']));
+    }
+
     public function testKnownNamesAreReadAsTheyComeAndTheFirstOfEqualsIsTheOne(): void
     {
         $known = (static function () {

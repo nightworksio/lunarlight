@@ -29,9 +29,11 @@ final class Nearest
      *
      * Letters are compared without their case, ASCII's alone: a name typed in another case is the
      * commonest slip there is, and Unicode's full folding differs with the version of Unicode each
-     * language has, and would give each another answer. Where two names are equally near, the
-     * first in `known` is the one: the caller orders `known` to say which it would rather suggest.
-     * The name is answered as `known` writes it.
+     * language has, and would give each another answer. Where two names are equally near, one that
+     * `name` is the start of wins, compared without ASCII's case: whoever typed `Ki` meant `KiB` and
+     * not `kB`, since the letters typed are the ones meant and the slip is in what was left out. Of
+     * names still equal, the first in `known` is the one: the caller orders `known` to say which it
+     * would rather suggest. The name is answered as `known` writes it.
      *
      * No name is compared further than the budget: one whose length alone differs by more is
      * passed over uncounted, and a count stops once every way on is over it, so a long name costs
@@ -48,6 +50,7 @@ final class Nearest
     ): ?string {
         $asked = self::folded($name);
         $most = ($budget ?? Budget::standard())->allowed(\count($asked));
+        // The name found, how many edits it is from `name`, and whether `name` is the start of it.
         $found = null;
         foreach ($known as $candidate) {
             $letters = self::folded($candidate);
@@ -58,16 +61,23 @@ final class Nearest
             if ($edits === null) {
                 continue;
             }
-            $found = $candidate;
-            // Only a nearer name is taken after this one, so the first of equals stays; none is
-            // nearer than none at all.
+            $begun = \array_slice($letters, 0, \count($asked)) === $asked;
+            // Of names equally near, one `name` begins wins over one it does not, as `KiB` over `kB`
+            // for `Ki`.
+            if ($found !== null && $edits === $found[1] && ($found[2] || !$begun)) {
+                continue;
+            }
+            $found = [$candidate, $edits, $begun];
+            // After a name `name` begins, only a nearer one is taken, so the first of equals stays;
+            // after any other, an equally near one that `name` begins is taken too. None is nearer
+            // than none at all, and a name of none is one `name` begins.
             if ($edits === 0) {
                 break;
             }
-            $most = $edits - 1;
+            $most = $begun ? $edits - 1 : $edits;
         }
 
-        return $found;
+        return $found[0] ?? null;
     }
 
     /**
