@@ -1,6 +1,6 @@
 /**
- * Sizes in bytes, read and written in decimal and binary units, each by its own symbol, as the Rust
- * crate `lunarlight-units` reads and writes them.
+ * Sizes in bytes, read and written in decimal and binary units, each by its own symbol, and lengths
+ * of time and rates in words, as the Rust crate `lunarlight-units` reads and writes them.
  *
  * A copy that divides by 1024 and still writes `GB` shows 1.5 GB as 1.4 GB. Here `kB`, `MB`, `GB`,
  * `TB`, `PB` and `EB` are steps of 1000 and `KiB`, `MiB`, `GiB`, `TiB`, `PiB` and `EiB` steps of
@@ -12,9 +12,26 @@
  * - {@link read}: a number and a symbol to a `bigint` count, the nearest byte, refusing a spelling
  *   that could mean another size, and a bare letter unless {@link Bare} says what it means.
  * - {@link UnitsError}, which holds its kind and nothing of the text.
+ * - {@link readDuration} and {@link writeDuration}: a length of time in milliseconds, read from a
+ *   whole number and a symbol, `ms`, `s`, `m`, `h`, `d` or `w`, and written in the largest unit
+ *   that holds it whole; {@link Rate}, a count, a slash and a unit, `120/m`. A symbol in another
+ *   case is refused, since `M` is a month to some programs, and a {@link TimeError} says why.
  */
 
 export { KINDS, type Reason, UnitsError, meantSays } from './error.ts';
 export { type Bare, MOST_BYTES, MOST_FRACTION_DIGITS, MOST_TEXT_BYTES, read } from './read.ts';
 export { STEP, type System, type Unit, UNITS, UNITS_OF, bytesOf } from './unit.ts';
+export {
+    MOST_MILLISECONDS,
+    Rate,
+    TIME_KINDS,
+    TIME_UNITS,
+    TimeError,
+    type TimeReason,
+    type TimeUnit,
+    millisecondsOf,
+    readDuration,
+    readTimeUnit,
+    writeDuration,
+} from './time.ts';
 export { MOST_PLACES, Places, Written, write } from './write.ts';

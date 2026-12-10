@@ -128,8 +128,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The form of a token read and written as the Rust crate does, the ring of keys and the claims;
     // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'.
     token: 3_700,
-    // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words.
-    units: 1_700,
+    // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words, and
+    // lengths of time and rates with theirs, near 800 of it.
+    units: 2_600,
     // With what it hands the wasm module, the check of an ID token, and the signer; a token and
     // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
     webhook: 9_100,

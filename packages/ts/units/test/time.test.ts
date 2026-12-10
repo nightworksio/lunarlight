@@ -1,0 +1,88 @@
+// What the vectors of lengths of time and rates do not ask: the API around the answers, and that
+// the bounds, the units and each kind's words are the Rust crate's.
+import { expect, test } from 'vitest';
+
+import { tables } from '../../tools/files.ts';
+import {
+    MOST_MILLISECONDS,
+    MOST_TEXT_BYTES,
+    Rate,
+    TIME_KINDS,
+    TIME_UNITS,
+    TimeError,
+    meantSays,
+    millisecondsOf,
+    readDuration,
+    readTimeUnit,
+    writeDuration,
+} from '../src/index.ts';
+
+test("the bound, the units and each kind's words are the Rust crate's", () => {
+    expect(tables('units')['TIME']).toEqual({
+        KINDS: TIME_KINDS,
+        MOST_MILLISECONDS,
+        UNITS: TIME_UNITS.map((unit) => [unit, millisecondsOf(unit)]),
+    });
+});
+
+test('a length is written in its largest whole unit and read back', () => {
+    for (const text of ['250ms', '45s', '30m', '12h', '90d', '2w', '1500ms', '61s', '0s']) {
+        expect(writeDuration(readDuration(text))).toBe(text);
+    }
+    expect(writeDuration(60_000.9)).toBe('1m');
+    expect(writeDuration(0.5)).toBe('0s');
+    expect(writeDuration(MOST_MILLISECONDS)).toBe('9007199254740991ms');
+});
+
+test('a length this cannot write is refused', () => {
+    for (const asked of [-1, Number.NaN, Number.POSITIVE_INFINITY, MOST_MILLISECONDS + 2]) {
+        expect(() => writeDuration(asked)).toThrow(RangeError);
+    }
+});
+
+test('a text that is no length says why, and names the symbol a slip meant', () => {
+    const refused = (text: string): TimeError => {
+        try {
+            readDuration(text);
+        } catch (error) {
+            if (error instanceof TimeError) {
+                return error;
+            }
+            throw error;
+        }
+        throw new Error(`${text} was read`);
+    };
+    const hh = refused('5hh');
+    expect([hh.kind, hh.meant, hh.message]).toEqual([
+        'unit',
+        'h',
+        `the unit is none of ms, s, m, h, d and w${meantSays('h')}`,
+    ]);
+    expect(hh.name).toBe('TimeError');
+    expect(refused('5min').meant).toBeUndefined();
+    expect(refused('30M').kind).toBe('ambiguous');
+    // The Kelvin sign is no ASCII letter, so it is the number's fault, as it is the crate's.
+    expect(refused('30\u212a').kind).toBe('number');
+    expect(refused('0'.repeat(MOST_TEXT_BYTES) + 's').kind).toBe('too_long');
+    expect(refused(' ').message).toBe('the text holds no length of time or rate');
+});
+
+test('a unit is read by its symbol alone', () => {
+    for (const unit of TIME_UNITS) {
+        expect(readTimeUnit(unit)).toBe(unit);
+    }
+    expect(() => readTimeUnit('')).toThrow(new TimeError('unit'));
+    expect(() => readTimeUnit('W')).toThrow(new TimeError('ambiguous'));
+});
+
+test('a rate is read, written as it was read, and compared by what it allows', () => {
+    const rate = Rate.read(' 007 / h ');
+    expect([rate.count, rate.per, rate.toString()]).toEqual([7, 'h', '7/h']);
+    const perMinute = Rate.read('120/m');
+    expect(Rate.read('3/s').exceeds(perMinute)).toBe(true);
+    expect(Rate.read('2/s').exceeds(perMinute)).toBe(false);
+    expect(perMinute.exceeds(Rate.read('7199/h'))).toBe(true);
+    expect(Rate.read('4294967295/ms').exceeds(Rate.read('4294967295/w'))).toBe(true);
+    expect(() => Rate.read('0/m')).toThrow(new TimeError('zero'));
+    expect(() => Rate.read('120')).toThrow(new TimeError('rate'));
+});

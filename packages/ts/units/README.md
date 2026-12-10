@@ -41,3 +41,29 @@ A count of bytes is a `bigint`: a `number` holds no whole number past
 rounds a size another way. `write` takes a `number` that is a safe
 integer as well. A size read is at most `MOST_BYTES`, 2⁶³ − 1, the
 bound in every language.
+
+Lengths of time and rates are read and written by the same rules, each
+unit by one symbol: `ms`, `s`, `m`, `h`, `d` and `w`.
+
+```ts
+import { Rate, readDuration, writeDuration } from '@nightworksio/lunarlight-units';
+
+readDuration('30m'); // 1800000, in milliseconds
+writeDuration(5_400_000); // '90m', the largest unit that holds it whole
+writeDuration(0); // '0s'
+readDuration('30M'); // throws TimeError, ambiguous: a month to some programs
+readDuration('5hh'); // throws TimeError, unit, whose meant is 'h'
+Rate.read('120/m').exceeds(Rate.read('3/s')); // false
+```
+
+- `readDuration` takes a whole number and a symbol, with ASCII white
+  space around both and between them, and answers milliseconds. A
+  fraction (`1.5h`), a number with no unit, a symbol in another case
+  and a length of more than `MOST_MILLISECONDS`, 2⁵³ − 1, are refused;
+  a slip of a symbol is refused with the symbol it meant.
+- `writeDuration` writes a whole number of milliseconds in the largest
+  unit that holds it whole, so `readDuration` reads it back.
+- `Rate.read` takes a count from 1 to 2³² − 1, a slash and a unit, and
+  `toString` writes it as it was read, `120/m` and not `2/s`; `exceeds`
+  says whether it allows more than another over any length of time.
+- A `TimeError` says why by its `kind`, and holds nothing of the text.

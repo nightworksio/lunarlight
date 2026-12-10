@@ -27,7 +27,9 @@ const MIB = 1n << 20n;
 const GIB = 1n << 30n;
 
 test("the bounds, the units and each kind's words are the Rust crate's", () => {
-    const { KINDS: kinds, UNITS: units, MEANT: meant, ...bounds } = tables('units');
+    // TIME is the lengths of time's, which `time.test.ts` holds to the crate.
+    const { KINDS: kinds, UNITS: units, MEANT: meant, TIME: time, ...bounds } = tables('units');
+    expect(time).toBeTypeOf('object');
     expect(meant).toBe(meantSays('{meant}'));
     expect(bounds).toEqual({
         MOST_BYTES: MOST_BYTES.toString(),
