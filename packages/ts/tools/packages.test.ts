@@ -2,10 +2,10 @@
 //
 // Each package's dependencies are judged against the table that places every component in its
 // layer, as the architecture crate's test writes it into its `tables.json` for the packages, and
-// as PHP's `PackagesTest` reads it too: the layers in order, the layer of each component, and the
-// component each adapter carries out. A package may need a component in a lower layer, and the
-// packages that are no component and have no crate, which every package may need, at the version
-// of the workspace. An adapter is in the layer of the component it carries out, and needs that
+// as PHP's `PackagesTest` reads it too: the layers in order, the layer of each component, the
+// component each adapter carries out, and the components of its own layer each component may need.
+// A package may need a component in a lower layer or one of those, and the packages that are no
+// component and have no crate, which every package may need, at the version of the workspace. An adapter is in the layer of the component it carries out, and needs that
 // component. Nothing from outside Lunarlight is needed when a package runs: what it is built and
 // tested with is the root's.
 import { readFileSync } from 'node:fs';
@@ -37,6 +37,8 @@ interface Table {
     readonly COMPONENTS: Readonly<Record<string, string>>;
     /** The component each runtime adapter carries out, by the adapter. */
     readonly ADAPTERS: Readonly<Record<string, string>>;
+    /** The components of its own layer each component may need, by the component. */
+    readonly SIBLINGS: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -73,7 +75,10 @@ export function refusal(component: string, needed: string, version: unknown): st
     }
     const layer = (of: string) =>
         BELOW_EVERY_LAYER.includes(of) ? -1 : (placed.get(of) ?? Number.MAX_SAFE_INTEGER);
+    // A component of its own layer is needed only where the table lists it beside the component.
+    const sibling = table.SIBLINGS[component]?.includes(name) === true;
     if (
+        !sibling &&
         layer(name) >= (BELOW_EVERY_LAYER.includes(component) ? -1 : (placed.get(component) ?? 0))
     ) {
         return `${name} is not in a layer below ${component}`;
@@ -150,6 +155,20 @@ const requirements: readonly [string, string, string, unknown, string | undefine
         '@nightworksio/lunarlight-secret',
         WORKSPACE,
         undefined,
+    ],
+    [
+        'a component of its own layer the table lists beside it',
+        'units',
+        '@nightworksio/lunarlight-named',
+        WORKSPACE,
+        undefined,
+    ],
+    [
+        'a component of its own layer the table does not list beside it',
+        'named',
+        '@nightworksio/lunarlight-units',
+        WORKSPACE,
+        'units is not in a layer below named',
     ],
     ['what the packages share', 'secret', '@nightworksio/lunarlight-bytes', WORKSPACE, undefined],
     [
