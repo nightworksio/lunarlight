@@ -43,9 +43,8 @@
 //! A length of time is counted in whole milliseconds, the smallest unit,
 //! and is at most [`MOST_MILLISECONDS`], the most every language holds as
 //! a whole number, so no language reads a length another cannot. Every text
-//! is held to [`MOST_TEXT_BYTES`](crate::MOST_TEXT_BYTES) before it is
-//! read, and an error is the kind of fault alone, holding nothing of the
-//! text.
+//! is held to [`MOST_TEXT_BYTES`] before it is read, and an error is the
+//! kind of fault alone, holding nothing of the text.
 
 use core::fmt;
 use core::num::NonZeroU32;
