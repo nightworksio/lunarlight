@@ -1,0 +1,11 @@
+{
+  "component": "ip",
+  "case": "range/around/translated-64",
+  "input": {
+    "address": "::ffff:0:0:fbfb",
+    "prefix": 64
+  },
+  "expect": {
+    "ok": "::/64"
+  }
+}
