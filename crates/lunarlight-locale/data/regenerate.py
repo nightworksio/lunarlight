@@ -4,8 +4,9 @@
     curl -sS https://www.iana.org/assignments/language-subtag-registry/language-subtag-registry |
         python3 crates/lunarlight-locale/data/regenerate.py
 
-IANA releases the registry into the public domain (CC0 1.0). Its date is the first line of
-each file. README.md says what the lines hold.
+IANA releases the registry into the public domain (CC0 1.0). The first line of each file names
+the registry, as IANA does, and its date, which is how .github/scripts/pins.py tells that a newer
+registry is out. README.md says what the lines hold.
 """
 
 import string
@@ -47,9 +48,13 @@ def bitmap(subtags):
 WITHDRAWN = {"sh"}
 
 
+# The registry's name, as IANA's address of it writes it.
+NAME = "language-subtag-registry"
+
+
 def write(name, date, lines):
     text = "".join(f"{kind} {' '.join(names)}\n" for kind, names in lines.items())
-    Path(__file__).with_name(name).write_text(f"date {date}\n{text}")
+    Path(__file__).with_name(name).write_text(f"{NAME} {date}\n{text}")
 
 
 def main():

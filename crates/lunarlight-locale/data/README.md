@@ -2,7 +2,9 @@
 
 `canonical.txt` and `subtags.txt` hold what this crate uses of the
 [IANA language subtag registry](https://www.iana.org/assignments/language-subtag-registry).
-Their first line is the registry's own date. IANA releases it under CC0 1.0.
+Their first line names the registry as IANA does, and its date, which
+`.github/scripts/pins.py` compares with IANA's own. IANA releases it under
+CC0 1.0.
 
 `likely.txt`, `aliases.txt` and `names.txt` hold what it uses of
 [CLDR](https://cldr.unicode.org/) 49, from the files
