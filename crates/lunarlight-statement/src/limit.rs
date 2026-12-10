@@ -20,22 +20,22 @@ pub struct Limits {
     /// The most bytes a file may have. Everything a reader builds is a
     /// bounded multiple of this, because nothing in a file expands: no
     /// entity is resolved and no reference is followed.
-    pub bytes: usize,
+    bytes: usize,
     /// The most bytes one line of a CSV or an MT940 file may have. A CSV row
     /// is held whole as its cells, so the longest line decides the peak.
-    pub line: usize,
+    line: usize,
     /// The most lines an MT940 or a CODA file may have. A file of nothing
     /// but newlines is small and still has to be walked.
-    pub lines: usize,
+    lines: usize,
     /// The most bytes one MT940 field may gather over its continuation
     /// lines. A narrative runs to a few hundred.
-    pub field: usize,
+    field: usize,
     /// The most entries a file may hold. A busy account books about 2,700 a
     /// year, so the default is seven years of one.
-    pub entries: usize,
+    entries: usize,
     /// The deepest an XML document may nest. A CAMT entry is about ten
     /// elements deep.
-    pub depth: usize,
+    depth: usize,
 }
 
 /// The reader's own limits.
