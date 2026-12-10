@@ -298,10 +298,17 @@ function lines(text: string): string[] {
 }
 
 /**
- * A JWT, withheld by its shape: a header and a payload in base64url, each a JSON object and so
- * starting `eyJ`, the `{"` it encodes, where no base64url stands before it, joined by dots to every
- * base64url and dot after them, the signature and the parts of an encrypted token. A service that
- * refuses a bearer token says so with the token in its sentence, with no name in front of it.
+ * A signed JWT, withheld by its shape: a header and a payload in base64url, each a JSON object
+ * opening `{"`, as every JOSE library writes one, and so starting `eyJ`, where no base64url stands
+ * before it, joined by dots to every base64url and dot after them, the signature and anything a
+ * token of more parts carries past it. A service that refuses a bearer token says so with the token
+ * in its sentence, with no name in front of it.
+ *
+ * An encrypted JWT is not matched: its second part is the encrypted key, random bytes, or nothing
+ * at all where the key is agreed beforehand (`dir`), so only its header has a shape. Nor is a
+ * header or payload whose JSON opens with white space, as `{ "` does, which encodes as `eyAi`: no
+ * JOSE library writes one, and a start widened to every encoding of `{` would take in words of
+ * prose.
  */
 const JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_.-]*/g;
 
