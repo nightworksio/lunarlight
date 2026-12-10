@@ -29,7 +29,8 @@ Guard::unguarded("'=1+1");                    // '=1+1'
 - `Reading::read` takes bytes: UTF-8 without its byte order mark, UTF-16 in
   the byte order its mark says, and with `windows1252()` bytes that are not
   UTF-8 as Windows-1252, as WHATWG's encoding standard reads it.
-  `Reading::text` takes UTF-8 read already, its mark left out too.
+  `Reading::text` takes UTF-8 read already, its mark left out too, and
+  `Reading::decode` gives the text of bytes alone, before it is cut.
 - A cell may be quoted, and then holds the delimiter, a line end or a
   doubled quote; a quote opens a cell only at its very start. A row ends at
   `\n`, with the `\r` before it.

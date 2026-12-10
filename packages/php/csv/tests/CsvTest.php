@@ -117,6 +117,17 @@ final class CsvTest extends TestCase
         self::assertSame([], new Reading()->read("\xFF\xFE")->rows());
     }
 
+    public function testTheTextOfBytesIsWhatAReadingReadsThemAs(): void
+    {
+        self::assertSame("a\nb", new Reading()->decode("\xFE\xFF\x00a\x00\n\x00b"));
+        self::assertSame('ab', new Reading()->decode("\xEF\xBB\xBFab"));
+        self::assertSame('é', new Reading()->windows1252()->decode("\xE9"));
+        $refused = self::refused(static fn() => new Reading()->decode("a\n\xE9"));
+        self::assertSame([Reason::NotText, 2, 2], [$refused->reason(), $refused->line(), $refused->at()]);
+        $large = self::refused(static fn() => new Reading()->limits(new Limits()->bytes(1))->decode('ab'));
+        self::assertSame(Reason::TooLarge, $large->reason());
+    }
+
     public function testHalfOfAPairOrOfAUnitIsRefused(): void
     {
         foreach ([

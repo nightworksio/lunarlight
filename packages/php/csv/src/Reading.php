@@ -72,6 +72,18 @@ final readonly class Reading
     }
 
     /**
+     * The text the file `bytes` hold is read as, before it is cut into rows, its byte order mark
+     * left out: for a reader that looks at the text itself, as one that tells a file's format by
+     * how it starts.
+     *
+     * @throws CsvError for more bytes than are read, or bytes that are not text
+     */
+    public function decode(#[SensitiveParameter] string $bytes): string
+    {
+        return Decoding::read($bytes, $this->limits->mostBytes(), $this->windows1252)[0];
+    }
+
+    /**
      * The rows of `text`, read already, which is UTF-8, its byte order mark left out.
      *
      * @throws CsvError for a text of more bytes than are read or that is not UTF-8, a quoted cell
