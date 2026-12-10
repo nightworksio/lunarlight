@@ -86,7 +86,7 @@ const ROWS: &[Row<u8>] = &[
     Row::new("host", 1, Role::Host),
 ];
 
-const TABLE: Table<u8> = Table {
+pub(super) const TABLE: Table<u8> = Table {
     rows: ROWS,
     workspaces: &[],
     file: "table.rs",

@@ -15,6 +15,9 @@
 //! - A crate's fixed bound is a public constant named `MOST_<WHAT>`, never
 //!   `MAX_…`, `…_MAX`, `LIMIT_…` or `…_LIMIT`, so a user learns one word
 //!   for it in every component.
+//! - What a caller may set is a `Limits` of one shape, as the `limits`
+//!   module says: private bounds, `new()` and `Default`, a setter named
+//!   after each bound and a `most_` that answers it.
 //! - A port is declared with `lunarlight_port::port!`, which writes its
 //!   twin and its forwards, and no crate but the port crate declares a
 //!   boxed future of its own: a port written by hand is a port some caller
@@ -117,6 +120,7 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             let port_crate = package.name == format!("{}port", table.prefix);
             found.extend(ports(&items, port_crate));
             found.extend(bounds(&items));
+            found.extend(limits::findings(&items));
             if package.name != format!("{}secret", table.prefix) {
                 found.extend(quotes(&items));
             }
@@ -708,6 +712,7 @@ fn bounds(all: &[Item]) -> Vec<Finding> {
 }
 
 mod explained;
+mod limits;
 
 #[cfg(test)]
 mod tests;
