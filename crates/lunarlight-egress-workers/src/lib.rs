@@ -5,7 +5,7 @@
 //! A mail server is spoken to over a stream that turns to TLS halfway, and
 //! a chat service's gateway over a WebSocket kept open for days. In a
 //! Worker the first is a socket of `cloudflare:sockets`' `connect()`, and
-//! the second a `fetch` that asks for `Upgrade: websocket`. [`client`]
+//! the second a `fetch` that asks for `Upgrade: websocket`. `client`
 //! makes both, a `lunarlight_socket` `Dialer` and `WebSockets` in one
 //! value, every connection held to a [`Policy`](lunarlight_egress::Policy)
 //! as far as a Worker lets it be. It exists on `wasm32-unknown-unknown`,
