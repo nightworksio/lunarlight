@@ -17,10 +17,18 @@ import {
     RelyingParty,
 } from '@nightworksio/lunarlight-webauthn';
 
-const party = RelyingParty.of({ id: 'example.org', name: 'Example', origins: ['https://example.org'] });
+const party = RelyingParty.of({
+    id: 'example.org',
+    name: 'Example',
+    origins: ['https://example.org'],
+});
 
 // Registering: hand the browser the options, keep the ceremony with the session.
-const begun = party.beginRegistration(new Date(), { id: handle, name: 'alice@example.org', displayName: 'Alice' });
+const begun = party.beginRegistration(new Date(), {
+    id: handle,
+    name: 'alice@example.org',
+    displayName: 'Alice',
+});
 session.ceremony = begun.ceremony.toJson();
 // ... the browser answers with what credential.toJSON() wrote:
 const registered = await party.register(
@@ -34,7 +42,12 @@ store(registered.record.toJson());
 const asked = party.beginAuthentication(new Date());
 const response = AuthenticationResponse.fromJson(body);
 const record = CredentialRecord.fromJson(lookUp(response.id));
-const signedIn = await party.authenticate(Ceremony.fromJson(session.ceremony), response, record, new Date());
+const signedIn = await party.authenticate(
+    Ceremony.fromJson(session.ceremony),
+    response,
+    record,
+    new Date(),
+);
 store(signedIn.record.toJson());
 ```
 
