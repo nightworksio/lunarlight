@@ -2,6 +2,7 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Algorithm, compact, jwsNameOf, signingInput } from '@nightworksio/lunarlight-crypto';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -10,10 +11,6 @@ import { type Signer, Unsigned } from './signer.ts';
 
 /** The claims this writes itself, which {@link Assertion.claim} may not name. */
 const REGISTERED: ReadonlySet<string> = new Set(['iss', 'sub', 'aud', 'iat', 'exp', 'jti']);
-
-/** The first and the last second a moment may be: the years -9999 and 9999. */
-const FIRST = -377_705_023_201;
-const LAST = 253_402_207_200;
 
 /** What an assertion is made of. */
 interface Parts {
@@ -113,8 +110,8 @@ export class Assertion {
             named.some((name, at) => REGISTERED.has(name) || named.indexOf(name) !== at) ||
             !Number.isSafeInteger(lasts) ||
             lasts < 0 ||
-            ends < FIRST ||
-            ends > LAST
+            ends < EARLIEST_TIMESTAMP ||
+            ends > LATEST_TIMESTAMP
         ) {
             throw new Failure('bad_setting');
         }
