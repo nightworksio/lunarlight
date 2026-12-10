@@ -2089,6 +2089,7 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-problem",
+ "lunarlight-schedule",
  "lunarlight-testkit",
  "serde",
  "serde_json",

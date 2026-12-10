@@ -230,6 +230,17 @@ impl Component {
         self.properties.push(property);
     }
 
+    /// Puts `components` before every component it holds but the zones,
+    /// as zones are read before the times written in them.
+    pub(crate) fn insert_components(&mut self, components: Vec<Self>) {
+        let at = self
+            .components
+            .iter()
+            .take_while(|component| component.name == "VTIMEZONE")
+            .count();
+        self.components.splice(at..at, components);
+    }
+
     /// Adds `component` after the components it holds.
     pub(crate) fn push_component(&mut self, component: Self) {
         self.components.push(component);

@@ -33,7 +33,10 @@
 //!   object of the parts it has: `uid`, `stamp` (a time in UTC), `sequence`,
 //!   `start`, `end`, `duration`, `summary`, `description`, `location`,
 //!   `url`, `status` (`tentative`, `confirmed` or `cancelled`),
-//!   `transparency` (`opaque` or `transparent`), `extra`, its other
+//!   `transparency` (`opaque` or `transparent`), `rules` (each rule in its
+//!   one spelling), `rdates` (each a time, or `{ "period": { "start" } }`
+//!   with `"end"` or `"duration"`), `exdates`, `recurrence_id` with
+//!   `"range": "this_and_future"` where it says so, `extra`, its other
 //!   properties, and `components`, the components it holds.
 //! - `write/…`: `input` is `{ "product", "properties", "events",
 //!   "components" }`, the last three lists that may be left out: the
@@ -43,15 +46,31 @@
 //!   `"raw"` (written as it is); `params` may be left out. An event to
 //!   write is as `events/` writes one, `uid` and `stamp` required, its
 //!   `extra` and `components` written as properties and components to
-//!   write are. `expect` is `{ "ok": <the file> }`.
+//!   write are. With `"zones"`, a list of names, the calendar is given a
+//!   `VTIMEZONE` for each zone its events name, from a database that knows
+//!   those names alone. `expect` is `{ "ok": <the file> }`.
+//! - `rule/…`: `input` is `{ "text" }`, an `RRULE`'s value, and `expect` is
+//!   `{ "ok": <its one spelling> }`.
+//! - `expand/…`: `input` is `{ "text", "zones", "from", "until" }`, a file,
+//!   the names the caller's database knows (each read from the IANA
+//!   database), and a window of instants, with `"floating"`, the zone a
+//!   time with none is read in where it is not UTC. `expect` is
+//!   `{ "ok": { "occurrences", "cut_short" } }`, each occurrence
+//!   `{ "start", "end", "recurrence_id", "summary" }`, the last two where it
+//!   has them; with `"tally": true` in `input`, `{ "ok": { "count",
+//!   "first", "last", "cut_short" } }` instead.
+//! - `vtimezone/…`: `input` is `{ "zone", "years" }`, a zone of the IANA
+//!   database and the first and last year, and `expect` is `{ "ok": <a
+//!   calendar of the product -//Example//Test//EN holding the zone's
+//!   VTIMEZONE> }`.
 //!
 //! An error is its kind, with the line it is on where it is on one:
 //! `{ "error": "syntax", "line": 3 }`. The kinds are `too_large`,
 //! `line_too_long`, `too_many_components`, `too_many_properties`,
 //! `too_many_params`, `too_deep`, `not_text`, `syntax`, `unclosed`,
-//! `mismatched`, `outside`, `empty`, `not_calendar`, `value` and
-//! `end_and_duration` for a file read, and `year`, `name` and `control` for
-//! a calendar written.
+//! `mismatched`, `outside`, `empty`, `not_calendar`, `value`,
+//! `end_and_duration` and `zone` for a file read, and `year`, `name`,
+//! `control` and `zone` for a calendar written.
 //!
 //! # Where the cases come from
 //!
@@ -61,14 +80,22 @@
 //! event's texts and times were read again with Python's `icalendar`, which
 //! answers alike but where these read a lower-case `t` or `z` in a time and
 //! pass over a `TZID` on a time in UTC.
+//!
+//! Every rule read, every expansion and every zone written was worked out
+//! by a model of its own in Python, its zones read through `zoneinfo`.
+//! Every example of RFC 5545's section 3.8.5.3 is among the expansions, and
+//! each of them, as every other case of a rule alone, was expanded again
+//! with `python-dateutil`, which answers alike but where a start the rule
+//! does not name is not counted as the first time, as RFC 5545 counts it.
 
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
     use jiff::civil::{Date, DateTime};
+    use jiff::tz::TimeZone;
     use lunarlight_ical::{
-        Calendar, Component, Duration, Error, Event, Limits, Property, Status, Transparency, When,
-        escaped, fold, unescaped,
+        Calendar, Component, Duration, Error, Event, Limits, Period, Property, Range, Rdate, Rule,
+        Status, Transparency, When, Window, escaped, fold, time_zone, unescaped,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -166,14 +193,63 @@ mod runner {
         status: Option<String>,
         transparency: Option<String>,
         #[serde(default)]
+        rules: Vec<String>,
+        #[serde(default)]
+        rdates: Vec<Added>,
+        #[serde(default)]
+        exdates: Vec<Time>,
+        recurrence_id: Option<Time>,
+        range: Option<String>,
+        #[serde(default)]
         extra: Vec<Written>,
         #[serde(default)]
         components: Vec<Part>,
     }
 
     #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Added {
+        During { period: Stretch },
+        At(Time),
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Stretch {
+        start: Time,
+        end: Option<Time>,
+        duration: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Ruled {
+        text: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Expand {
+        text: String,
+        zones: Vec<String>,
+        from: String,
+        until: String,
+        floating: Option<String>,
+        #[serde(default)]
+        tally: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Zoned {
+        zone: String,
+        years: [i16; 2],
+    }
+
+    #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Write {
+        zones: Option<Vec<String>>,
         product: String,
         #[serde(default)]
         properties: Vec<Written>,
@@ -274,6 +350,23 @@ mod runner {
         }
     }
 
+    fn rdate_json(rdate: &Rdate) -> Json {
+        match rdate {
+            Rdate::At(when) => time_json(when),
+            Rdate::During(period) => {
+                let mut stretch = Map::new();
+                stretch.insert("start".to_owned(), time_json(period.start()));
+                if let Some(end) = period.end() {
+                    stretch.insert("end".to_owned(), time_json(end));
+                }
+                if let Some(duration) = period.duration() {
+                    stretch.insert("duration".to_owned(), json!(duration.to_string()));
+                }
+                json!({ "period": stretch })
+            }
+        }
+    }
+
     fn event_json(event: &Event) -> Json {
         let mut answer = Map::new();
         let mut put = |key: &str, value: Option<Json>| {
@@ -306,6 +399,34 @@ mod runner {
                 .transparency()
                 .map(|transparency| json!(transparency.word().to_lowercase())),
         );
+        put(
+            "rules",
+            (!event.rules().is_empty()).then(|| {
+                json!(
+                    event
+                        .rules()
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                )
+            }),
+        );
+        put(
+            "rdates",
+            (!event.rdates().is_empty())
+                .then(|| json!(event.rdates().iter().map(rdate_json).collect::<Vec<_>>())),
+        );
+        put(
+            "exdates",
+            (!event.exdates().is_empty())
+                .then(|| json!(event.exdates().iter().map(time_json).collect::<Vec<_>>())),
+        );
+        if let Some((id, range)) = event.recurrence_id() {
+            put("recurrence_id", Some(time_json(id)));
+            if range == Range::ThisAndFuture {
+                put("range", Some(json!("this_and_future")));
+            }
+        }
         put(
             "extra",
             (!event.extra().is_empty())
@@ -429,6 +550,32 @@ mod runner {
                 .unwrap();
             made = made.with_transparency(transparency);
         }
+        for rule in &happening.rules {
+            made = made.with_rule(Rule::parse(rule).unwrap());
+        }
+        for added in &happening.rdates {
+            made = made.with_rdate(match added {
+                Added::At(at) => Rdate::At(time(at)),
+                Added::During { period } => Rdate::During(match (&period.end, &period.duration) {
+                    (Some(end), None) => Period::ending(time(&period.start), time(end)),
+                    (None, Some(duration)) => {
+                        Period::lasting(time(&period.start), Duration::parse(duration).unwrap())
+                    }
+                    _ => panic!("a period has one of end and duration"),
+                }),
+            });
+        }
+        for exdate in &happening.exdates {
+            made = made.with_exdate(time(exdate));
+        }
+        if let Some(id) = &happening.recurrence_id {
+            let range = match happening.range.as_deref() {
+                None => Range::This,
+                Some("this_and_future") => Range::ThisAndFuture,
+                Some(other) => panic!("{other}: no such range"),
+            };
+            made = made.with_recurrence_id(time(id), range);
+        }
         let made = happening
             .extra
             .iter()
@@ -484,9 +631,83 @@ mod runner {
                     calendar.with_component(component(part))
                 })
             })
+            .and_then(|calendar| match &input.zones {
+                Some(names) => calendar.with_time_zones(known(names)),
+                None => Ok(calendar),
+            })
             .and_then(|calendar| calendar.write());
         match written {
             Ok(text) => json!({ "ok": text }),
+            Err(error) => refused(error),
+        }
+    }
+
+    /// A lookup that knows the zones `names` names, from the database
+    /// `jiff` bundles, and no other.
+    fn known(names: &[String]) -> impl Fn(&str) -> Option<TimeZone> + '_ {
+        |name: &str| {
+            names
+                .iter()
+                .any(|known| known == name)
+                .then(|| TimeZone::get(name).unwrap())
+        }
+    }
+
+    fn rule(input: Json) -> Json {
+        let input: Ruled = serde_json::from_value(input).unwrap();
+        match Rule::parse(&input.text) {
+            Ok(rule) => json!({ "ok": rule.to_string() }),
+            Err(error) => refused(error),
+        }
+    }
+
+    fn occurrence_json(occurrence: &lunarlight_ical::Occurrence) -> Json {
+        let mut answer = Map::new();
+        answer.insert("start".to_owned(), time_json(occurrence.start()));
+        answer.insert("end".to_owned(), time_json(occurrence.end()));
+        if let Some(id) = occurrence.recurrence_id() {
+            answer.insert("recurrence_id".to_owned(), time_json(id));
+        }
+        if let Some(summary) = occurrence.event().summary() {
+            answer.insert("summary".to_owned(), json!(summary));
+        }
+        Json::Object(answer)
+    }
+
+    fn expand(input: Json) -> Json {
+        let input: Expand = serde_json::from_value(input).unwrap();
+        let mut window = Window::new(input.from.parse().unwrap(), input.until.parse().unwrap());
+        if let Some(zone) = &input.floating {
+            window = window.floating(TimeZone::get(zone).unwrap());
+        }
+        let answer = Calendar::read(input.text.as_bytes(), Limits::new())
+            .and_then(|calendar| calendar.occurrences(&window, known(&input.zones)));
+        match answer {
+            Ok(expansion) if input.tally => {
+                let found = expansion.occurrences();
+                json!({ "ok": {
+                    "count": found.len(),
+                    "first": occurrence_json(found.first().unwrap()),
+                    "last": occurrence_json(found.last().unwrap()),
+                    "cut_short": expansion.cut_short(),
+                }})
+            }
+            Ok(expansion) => json!({ "ok": {
+                "occurrences": expansion.occurrences().iter().map(occurrence_json).collect::<Vec<_>>(),
+                "cut_short": expansion.cut_short(),
+            }}),
+            Err(error) => refused(error),
+        }
+    }
+
+    fn vtimezone(input: Json) -> Json {
+        let input: Zoned = serde_json::from_value(input).unwrap();
+        let zone = TimeZone::get(&input.zone).unwrap();
+        let [first, last] = input.years;
+        match time_zone(&input.zone, &zone, first..=last) {
+            Ok(component) => json!({
+                "ok": Calendar::new("-//Example//Test//EN").with_component(component).write().unwrap()
+            }),
             Err(error) => refused(error),
         }
     }
@@ -508,6 +729,9 @@ mod runner {
             Some("read") => read(input),
             Some("events") => events(input),
             Some("write") => write(input),
+            Some("rule") => rule(input),
+            Some("expand") => expand(input),
+            Some("vtimezone") => vtimezone(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

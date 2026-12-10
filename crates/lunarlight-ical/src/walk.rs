@@ -1,0 +1,580 @@
+//! The wall-clock times a rule names from a start, period by period, within
+//! a bound of work.
+//!
+//! A rule is read on the wall clock of its start, as RFC 5545 asks: a
+//! weekly meeting at nine stays at nine when the clocks change. So its times
+//! are found here as wall clocks, and placed in a zone by the caller.
+//!
+//! Each period of the rule (a year, a month, a week, a day, or for a rule
+//! of hours, minutes or seconds a day of them) is taken in turn, every
+//! `INTERVAL`-th one from the start's. Its days are every day of the period
+//! that passes each `BY` part about days, which is the same as RFC 5545's
+//! expanding and limiting, once its defaults from the start are set: a
+//! yearly rule with no day named is on the start's month and day of the
+//! month, a monthly one on the start's day of the month, a weekly one on the
+//! start's weekday. Its times of day are those `BYHOUR`, `BYMINUTE` and
+//! `BYSECOND` name, the start's where they name none. `BYSETPOS` then picks
+//! out of the period's times in order, without their ever being listed.
+//!
+//! The work is bounded whatever the rule: a walk ends once it has named
+//! [`MOST_TIMES`] times, or once the days of the periods it has examined
+//! would pass a 400-year cycle of the calendar, [`CYCLE`] days, and then
+//! says it was cut short. A period's days are its year's, month's or week's,
+//! or the one day, and a rule of hours, minutes or seconds examines each day
+//! that holds a period it counts. A rule that names a day there is none
+//! of, as the 30th of February, is walked to that bound and no further.
+
+use jiff::civil::DateTime;
+
+use crate::days::{
+    CYCLE, DAY, civil, from_civil, month_length, of_wall, to_wall, weekday, year_length,
+};
+use crate::rule::{Frequency, Rule};
+
+/// The most times one walk names before it is cut short.
+pub(crate) const MOST_TIMES: usize = 10_000;
+
+/// What a walk found: the times in order, from the start on, and whether a
+/// bound of work ended it before its rule or its window did.
+#[derive(Debug, Default)]
+pub(crate) struct Walked {
+    pub(crate) times: Vec<DateTime>,
+    pub(crate) cut_short: bool,
+}
+
+/// Where a walk ends: the times it may not pass.
+pub(crate) struct Ends<'a> {
+    /// The last day a time may be on, from 1970: a walk passes no period
+    /// that starts after it.
+    pub(crate) last_day: i64,
+    /// The day to start from where the rule has no `COUNT`: the walk takes
+    /// the period that holds it first, rather than the start's.
+    pub(crate) skip_to: Option<i64>,
+    /// Whether a time is past the rule's `UNTIL`.
+    pub(crate) past_until: &'a dyn Fn(DateTime) -> bool,
+}
+
+/// What a step of a walk says.
+enum Step {
+    Go,
+    Done,
+    CutShort,
+}
+
+/// The times `rule` names from `start`, a day's start being one at
+/// midnight, within `ends`. The start is the first time of the recurrence
+/// whether the rule names it or not, and counts toward its `COUNT`; it is
+/// not among the times answered.
+pub(crate) fn walk(rule: &Rule, start: DateTime, ends: &Ends<'_>) -> Walked {
+    let mut walk = Walk::new(rule, start, ends);
+    match rule.frequency() {
+        Frequency::Secondly | Frequency::Minutely | Frequency::Hourly => walk.within_days(),
+        _ => walk.periods(),
+    }
+    walk.walked
+}
+
+/// A walk under way.
+struct Walk<'a> {
+    rule: &'a Rule,
+    ends: &'a Ends<'a>,
+    /// The start, as seconds from 1970 on its wall clock.
+    start: i64,
+    start_day: i64,
+    /// The times found so far, the start counted, for `COUNT`.
+    counted: u64,
+    /// The days of the periods examined so far.
+    examined: i64,
+    /// The rule's days, its defaults set.
+    filter: Filter,
+    walked: Walked,
+}
+
+/// The `BY` parts about days, with the defaults from the start.
+struct Filter {
+    frequency: Frequency,
+    months: Vec<i64>,
+    weeks: Vec<i64>,
+    year_days: Vec<i64>,
+    month_days: Vec<i64>,
+    /// Each weekday, Monday as 0, with its ordinal or 0 for every one.
+    days: Vec<(i64, i64)>,
+    week_start: i64,
+}
+
+impl Filter {
+    fn new(rule: &Rule, start_day: i64) -> Self {
+        let (_, start_month, start_date) = civil(start_day);
+        let widen = |values: &[i8]| values.iter().map(|value| i64::from(*value)).collect();
+        let mut filter = Self {
+            frequency: rule.frequency(),
+            months: rule
+                .months()
+                .iter()
+                .map(|month| i64::from(*month))
+                .collect(),
+            weeks: widen(rule.weeks()),
+            year_days: rule.year_days().iter().map(|day| i64::from(*day)).collect(),
+            month_days: widen(rule.month_days()),
+            days: rule
+                .days()
+                .iter()
+                .map(|day| {
+                    (
+                        i64::from(day.weekday().to_monday_zero_offset()),
+                        i64::from(day.ordinal().unwrap_or(0)),
+                    )
+                })
+                .collect(),
+            week_start: i64::from(rule.week_start().to_monday_zero_offset()),
+        };
+        let named = !(filter.weeks.is_empty()
+            && filter.year_days.is_empty()
+            && filter.month_days.is_empty()
+            && filter.days.is_empty());
+        if !named {
+            match filter.frequency {
+                Frequency::Yearly => {
+                    if filter.months.is_empty() {
+                        filter.months = vec![start_month];
+                    }
+                    filter.month_days = vec![start_date];
+                }
+                Frequency::Monthly => filter.month_days = vec![start_date],
+                Frequency::Weekly => filter.days = vec![(weekday(start_day), 0)],
+                _ => {}
+            }
+        }
+        filter
+    }
+
+    /// Whether the day `day` passes every part.
+    fn passes(&self, day: i64) -> bool {
+        let (year, month, date) = civil(day);
+        let month_first = from_civil(year, month, 1);
+        let month_last = month_first.saturating_add(month_length(year, month).saturating_sub(1));
+        let year_first = from_civil(year, 1, 1);
+        let year_day = day.saturating_sub(year_first).saturating_add(1);
+        let from_end = |at: i64, length: i64| at.saturating_sub(length).saturating_sub(1);
+        if !self.months.is_empty() && !self.months.contains(&month) {
+            return false;
+        }
+        if !self.weeks.is_empty() && !self.in_weeks(day, year) {
+            return false;
+        }
+        if !self.year_days.is_empty()
+            && !self.year_days.contains(&year_day)
+            && !self
+                .year_days
+                .contains(&from_end(year_day, year_length(year)))
+        {
+            return false;
+        }
+        if !self.month_days.is_empty()
+            && !self.month_days.contains(&date)
+            && !self
+                .month_days
+                .contains(&from_end(date, month_length(year, month)))
+        {
+            return false;
+        }
+        if self.days.is_empty() {
+            return true;
+        }
+        // An nth weekday is counted in its month, or in its year where a
+        // yearly rule names no month.
+        let (first, last) = if self.frequency == Frequency::Yearly && self.months.is_empty() {
+            (
+                year_first,
+                year_first.saturating_add(year_length(year).saturating_sub(1)),
+            )
+        } else {
+            (month_first, month_last)
+        };
+        let nth = day.saturating_sub(first).div_euclid(7).saturating_add(1);
+        let nth_from_end = last.saturating_sub(day).div_euclid(7).saturating_add(1);
+        let today = weekday(day);
+        self.days.iter().any(|(weekday, ordinal)| {
+            *weekday == today
+                && (*ordinal == 0 || *ordinal == nth || *ordinal == nth_from_end.saturating_neg())
+        })
+    }
+
+    /// The first day of week 1 of `year`: the day the week starts on, of
+    /// the week that holds the 4th of January, so that it has at least four
+    /// days of the year.
+    fn week_one(&self, year: i64) -> i64 {
+        let fourth = from_civil(year, 1, 4);
+        fourth.saturating_sub(
+            weekday(fourth)
+                .saturating_sub(self.week_start)
+                .rem_euclid(7),
+        )
+    }
+
+    /// Whether `day`, of the calendar year `year`, is in a week `BYWEEKNO`
+    /// names. A day is in the week of the year its week belongs to, which
+    /// for the first and last days of a year may be the year before or
+    /// after, and a negative week counts back from that year's last.
+    fn in_weeks(&self, day: i64, year: i64) -> bool {
+        let mut owner = year;
+        if day < self.week_one(year) {
+            owner = year.saturating_sub(1);
+        } else if day >= self.week_one(year.saturating_add(1)) {
+            owner = year.saturating_add(1);
+        }
+        let first = self.week_one(owner);
+        let weeks = self
+            .week_one(owner.saturating_add(1))
+            .saturating_sub(first)
+            .div_euclid(7);
+        let week = day.saturating_sub(first).div_euclid(7).saturating_add(1);
+        let back = week.saturating_sub(weeks).saturating_sub(1);
+        self.weeks.contains(&week) || self.weeks.contains(&back)
+    }
+}
+
+/// The values of `named`, or `fallback` where it names none, as numbers. A
+/// second of 60 is left out, as no clock shows one.
+fn or_else(named: &[u8], fallback: impl IntoIterator<Item = i64>) -> Vec<i64> {
+    if named.is_empty() {
+        fallback.into_iter().collect()
+    } else {
+        named
+            .iter()
+            .map(|value| i64::from(*value))
+            .filter(|value| *value < 60)
+            .collect()
+    }
+}
+
+/// The ones of `values` `positions` name, counted from one and from the
+/// end where negative, in order and each once: `BYSETPOS` over a list of
+/// `count` things the caller holds by place.
+fn positioned(positions: &[i16], count: usize) -> Vec<usize> {
+    let count = i64::try_from(count).unwrap_or(i64::MAX);
+    let mut places: Vec<usize> = positions
+        .iter()
+        .filter_map(|position| {
+            let position = i64::from(*position);
+            let place = if position > 0 {
+                position.saturating_sub(1)
+            } else {
+                count.saturating_add(position)
+            };
+            (0..count)
+                .contains(&place)
+                .then(|| usize::try_from(place).ok())
+                .flatten()
+        })
+        .collect();
+    places.sort_unstable();
+    places.dedup();
+    places
+}
+
+impl<'a> Walk<'a> {
+    fn new(rule: &'a Rule, start: DateTime, ends: &'a Ends<'a>) -> Self {
+        let start = of_wall(start);
+        let start_day = start.div_euclid(DAY);
+        Self {
+            rule,
+            ends,
+            start,
+            start_day,
+            counted: 1,
+            examined: 0,
+            filter: Filter::new(rule, start_day),
+            walked: Walked::default(),
+        }
+    }
+
+    /// Offers the time `seconds` from 1970 on the wall clock, and says
+    /// whether to go on.
+    fn offer(&mut self, seconds: i64) -> Step {
+        if seconds < self.start {
+            return Step::Go;
+        }
+        if seconds.div_euclid(DAY) > self.ends.last_day {
+            return Step::Done;
+        }
+        let Some(wall) = to_wall(seconds) else {
+            return Step::Done;
+        };
+        if (self.ends.past_until)(wall) {
+            return Step::Done;
+        }
+        if seconds == self.start {
+            return Step::Go;
+        }
+        if let Some(count) = self.rule.count()
+            && self.counted >= u64::from(count)
+        {
+            return Step::Done;
+        }
+        if self.walked.times.len() >= MOST_TIMES {
+            return Step::CutShort;
+        }
+        self.walked.times.push(wall);
+        self.counted = self.counted.saturating_add(1);
+        Step::Go
+    }
+
+    /// Whether to stop before a period that starts on `first_day` and is
+    /// `length` days long, which are counted as examined where it is not;
+    /// a stop for the bound of work is written down.
+    fn stops_before(&mut self, first_day: i64, length: i64) -> bool {
+        if first_day > self.ends.last_day {
+            return true;
+        }
+        let examined = self.examined.saturating_add(length);
+        if examined > CYCLE {
+            self.walked.cut_short = true;
+            return true;
+        }
+        self.examined = examined;
+        false
+    }
+
+    /// The times of day of a rule of days, weeks, months or years, as
+    /// seconds from midnight, in order: midnight alone for a day's start.
+    fn times_of_day(&self) -> Vec<i64> {
+        let start = self.start.rem_euclid(DAY);
+        let hours = or_else(self.rule.hours(), [start.div_euclid(3600)]);
+        let minutes = or_else(self.rule.minutes(), [start.rem_euclid(3600).div_euclid(60)]);
+        let seconds = or_else(self.rule.seconds(), [start.rem_euclid(60)]);
+        let mut times = Vec::new();
+        for hour in &hours {
+            for minute in &minutes {
+                for second in &seconds {
+                    times.push(
+                        hour.saturating_mul(3600)
+                            .saturating_add(minute.saturating_mul(60))
+                            .saturating_add(*second),
+                    );
+                }
+            }
+        }
+        times
+    }
+
+    /// The first day of the `index`-th period from 1970's, how many days
+    /// it has, and those of them that pass the rule's parts about days.
+    fn period(&self, index: i64) -> (i64, i64, Vec<i64>) {
+        let (first, length) = match self.rule.frequency() {
+            Frequency::Yearly => (from_civil(index, 1, 1), year_length(index)),
+            Frequency::Monthly => {
+                let (year, month) = (index.div_euclid(12), index.rem_euclid(12).saturating_add(1));
+                (from_civil(year, month, 1), month_length(year, month))
+            }
+            Frequency::Weekly => (
+                index.saturating_mul(7).saturating_add(self.week_offset()),
+                7,
+            ),
+            _ => (index, 1),
+        };
+        let days = (first..first.saturating_add(length))
+            .filter(|day| self.filter.passes(*day))
+            .collect();
+        (first, length, days)
+    }
+
+    /// The day of the week a week starts on, as the days from 1 January
+    /// 1970 to the first day of a week before it, so that the `index`-th
+    /// week starts on `7 * index` plus this.
+    fn week_offset(&self) -> i64 {
+        self.filter.week_start.saturating_sub(3).rem_euclid(7)
+    }
+
+    /// The index of the period that holds the day `day`.
+    fn index_of(&self, day: i64) -> i64 {
+        let (year, month, _) = civil(day);
+        match self.rule.frequency() {
+            Frequency::Yearly => year,
+            Frequency::Monthly => year
+                .saturating_mul(12)
+                .saturating_add(month.saturating_sub(1)),
+            Frequency::Weekly => day.saturating_sub(self.week_offset()).div_euclid(7),
+            _ => day,
+        }
+    }
+
+    /// The walk of a rule of days, weeks, months or years: period by
+    /// period, the days of each with its times of day, `BYSETPOS` picking
+    /// out of them by place.
+    fn periods(&mut self) {
+        let times = self.times_of_day();
+        let interval = i64::from(self.rule.interval());
+        let first = self.index_of(self.start_day);
+        let mut index = first;
+        if let (None, Some(skip)) = (self.rule.count(), self.ends.skip_to) {
+            let ahead = self
+                .index_of(skip)
+                .saturating_sub(first)
+                .div_euclid(interval);
+            index = first.saturating_add(ahead.max(0).saturating_mul(interval));
+        }
+        loop {
+            let (first_day, length, days) = self.period(index);
+            if self.stops_before(first_day, length) {
+                return;
+            }
+            let count = days.len().saturating_mul(times.len());
+            let places: Vec<usize> = if self.rule.positions().is_empty() {
+                (0..count).collect()
+            } else {
+                positioned(self.rule.positions(), count)
+            };
+            for place in places {
+                let day = days.get(place.checked_div(times.len()).unwrap_or(0));
+                let time = times.get(place.checked_rem(times.len()).unwrap_or(0));
+                let (Some(day), Some(time)) = (day, time) else {
+                    continue;
+                };
+                match self.offer(day.saturating_mul(DAY).saturating_add(*time)) {
+                    Step::Go => {}
+                    Step::Done => return,
+                    Step::CutShort => {
+                        self.walked.cut_short = true;
+                        return;
+                    }
+                }
+            }
+            index = index.saturating_add(interval);
+        }
+    }
+
+    /// The periods of a day a rule of hours, minutes or seconds names, by
+    /// their place in the day, in order, and the times within a period it
+    /// takes, as seconds from the period's start, `BYSETPOS` applied.
+    fn day_periods(&self, unit: i64) -> (Vec<i64>, Vec<i64>) {
+        let start = self.start.rem_euclid(DAY);
+        let every = |to: i64| 0..to;
+        let hours = or_else(self.rule.hours(), every(24));
+        let minutes = if unit <= 60 {
+            or_else(self.rule.minutes(), every(60))
+        } else {
+            or_else(self.rule.minutes(), [start.rem_euclid(3600).div_euclid(60)])
+        };
+        let seconds = if unit == 1 {
+            or_else(self.rule.seconds(), every(60))
+        } else {
+            or_else(self.rule.seconds(), [start.rem_euclid(60)])
+        };
+        // The periods of a day the rule names, by their place in the day,
+        // and the times within one, as seconds from its start.
+        let mut periods = Vec::new();
+        let mut within = Vec::new();
+        for hour in &hours {
+            for minute in &minutes {
+                for second in &seconds {
+                    let at = hour
+                        .saturating_mul(3600)
+                        .saturating_add(minute.saturating_mul(60))
+                        .saturating_add(*second);
+                    periods.push(at.div_euclid(unit));
+                    if *hour == hours.first().copied().unwrap_or(0) {
+                        within.push(at.rem_euclid(unit));
+                    }
+                }
+            }
+        }
+        periods.dedup();
+        within.sort_unstable();
+        within.dedup();
+        let places = if self.rule.positions().is_empty() {
+            (0..within.len()).collect()
+        } else {
+            positioned(self.rule.positions(), within.len())
+        };
+        let picked: Vec<i64> = places
+            .iter()
+            .filter_map(|place| within.get(*place).copied())
+            .collect();
+        (periods, picked)
+    }
+
+    /// The walk of a rule of hours, minutes or seconds: day by day, each day
+    /// that passes the `BY` parts about days, its periods those whose place
+    /// counts a whole number of intervals from the start's, `BYSETPOS`
+    /// picking out of each period's times.
+    fn within_days(&mut self) {
+        let unit: i64 = match self.rule.frequency() {
+            Frequency::Secondly => 1,
+            Frequency::Minutely => 60,
+            _ => 3600,
+        };
+        let per_day = DAY.div_euclid(unit);
+        let (periods, picked) = self.day_periods(unit);
+        let interval = i64::from(self.rule.interval());
+        let first_place = self.start.div_euclid(unit);
+        // The periods of a day by their remainder over the interval, so that
+        // a day's are found at once: a period counts a whole number of
+        // intervals from the start's where its remainder is the one the day
+        // asks for. An interval longer than a day leaves a day one place at
+        // most, which is looked for alone.
+        let buckets: Option<Vec<Vec<i64>>> = (interval <= per_day).then(|| {
+            let mut buckets = vec![Vec::new(); usize::try_from(interval).unwrap_or(0)];
+            for period in &periods {
+                let remainder = usize::try_from(period.rem_euclid(interval)).unwrap_or(0);
+                if let Some(bucket) = buckets.get_mut(remainder) {
+                    bucket.push(*period);
+                }
+            }
+            buckets
+        });
+        let mut day = self.start_day;
+        if let (None, Some(skip)) = (self.rule.count(), self.ends.skip_to) {
+            day = day.max(skip);
+        }
+        loop {
+            if self.stops_before(day, 1) {
+                return;
+            }
+            let day_place = day.saturating_mul(per_day);
+            let wanted = first_place.saturating_sub(day_place).rem_euclid(interval);
+            if self.filter.passes(day) {
+                let aligned: &[i64] = match &buckets {
+                    Some(buckets) => usize::try_from(wanted)
+                        .ok()
+                        .and_then(|wanted| buckets.get(wanted))
+                        .map_or(&[], Vec::as_slice),
+                    None if periods.binary_search(&wanted).is_ok() => std::slice::from_ref(&wanted),
+                    None => &[],
+                };
+                for place in aligned.iter().copied() {
+                    for offset in &picked {
+                        let at = day_place
+                            .saturating_add(place)
+                            .saturating_mul(unit)
+                            .saturating_add(*offset);
+                        match self.offer(at) {
+                            Step::Go => {}
+                            Step::Done => return,
+                            Step::CutShort => {
+                                self.walked.cut_short = true;
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            day = if buckets.is_some() {
+                day.saturating_add(1)
+            } else {
+                // On to the day of the next place that counts.
+                let next = day_place.saturating_add(per_day);
+                let behind = next.saturating_sub(first_place).rem_euclid(interval);
+                let place = if behind == 0 {
+                    next
+                } else {
+                    next.saturating_add(interval.saturating_sub(behind))
+                };
+                place.div_euclid(per_day)
+            };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

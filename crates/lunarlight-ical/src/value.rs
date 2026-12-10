@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use jiff::civil::{Date, DateTime};
 use jiff::tz::Offset;
 
-use crate::tree::Property;
+use crate::tree::{Param, Property};
 
 /// When something starts or ends, in one of the four forms RFC 5545 writes.
 ///
@@ -43,8 +43,16 @@ impl When {
     /// time in UTC is passed over, as the `Z` already says which moment it
     /// is.
     pub(crate) fn read(property: &Property) -> Option<Self> {
-        let kind = property.find_param("VALUE").map(crate::tree::Param::value);
-        let value = property.value();
+        Self::read_value(
+            property.value(),
+            property.find_param("VALUE").map(Param::value),
+            property.find_param("TZID").map(Param::value),
+        )
+    }
+
+    /// The time `value` writes, with the `VALUE` and `TZID` its property
+    /// has, as [`read`](Self::read) says.
+    pub(crate) fn read_value(value: &str, kind: Option<&str>, zone: Option<&str>) -> Option<Self> {
         let date_only = match kind {
             None => value.len() == 8,
             Some(kind) if kind.eq_ignore_ascii_case("DATE") => true,
@@ -54,17 +62,44 @@ impl When {
         if date_only {
             return date(value).map(Self::Date);
         }
+        match (Self::bare(value)?, zone) {
+            (Self::Floating(wall), None) => Some(Self::Floating(wall)),
+            (Self::Floating(wall), Some(zone)) if !zone.is_empty() => Some(Self::Zoned {
+                wall,
+                zone: zone.to_owned(),
+            }),
+            (Self::Utc(moment), _) => Some(Self::Utc(moment)),
+            _ => None,
+        }
+    }
+
+    /// Whether it is a whole day.
+    #[must_use]
+    pub const fn is_date(&self) -> bool {
+        matches!(self, Self::Date(_))
+    }
+
+    /// The time `value` writes with no parameter to say its form, as an
+    /// `UNTIL` does: a day where it is eight digits, else a date-time, in
+    /// UTC where it ends in `Z`.
+    pub(crate) fn bare(value: &str) -> Option<Self> {
+        if value.len() == 8 {
+            return date(value).map(Self::Date);
+        }
         let (wall, utc) = date_time(value)?;
         if utc {
             return Offset::UTC.to_timestamp(wall).ok().map(Self::Utc);
         }
-        match property.find_param("TZID") {
-            Some(zone) if zone.value().is_empty() => None,
-            Some(zone) => Some(Self::Zoned {
-                wall,
-                zone: zone.value().to_owned(),
-            }),
-            None => Some(Self::Floating(wall)),
+        Some(Self::Floating(wall))
+    }
+
+    /// The time it is on the clock it is read by, with no zone: the day at
+    /// midnight, the wall clock, or the moment on UTC's wall clock.
+    pub(crate) fn wall(&self) -> DateTime {
+        match self {
+            Self::Date(day) => day.to_datetime(jiff::civil::Time::midnight()),
+            Self::Floating(wall) | Self::Zoned { wall, .. } => *wall,
+            Self::Utc(moment) => Offset::UTC.to_datetime(*moment),
         }
     }
 
@@ -81,6 +116,90 @@ impl When {
                 Property::raw(name, &written_date_time(*wall)?).with_param("TZID", [zone.as_str()])
             }
         })
+    }
+}
+
+/// A stretch of time, as `RDATE` and `FREEBUSY` write one: a start and an
+/// end, or a start and a length.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Period {
+    start: When,
+    end: Option<When>,
+    duration: Option<Duration>,
+}
+
+impl Period {
+    /// From `start` to `end`, before which it lasts.
+    #[must_use]
+    pub const fn ending(start: When, end: When) -> Self {
+        Self {
+            start,
+            end: Some(end),
+            duration: None,
+        }
+    }
+
+    /// From `start`, for `duration`.
+    #[must_use]
+    pub const fn lasting(start: When, duration: Duration) -> Self {
+        Self {
+            start,
+            end: None,
+            duration: Some(duration),
+        }
+    }
+
+    /// The period `value` writes, `start/end` or `start/duration`, each
+    /// time a date-time, in the zone `zone` names where it has one; nothing
+    /// where it is not one, or where its length is negative.
+    pub(crate) fn read(value: &str, zone: Option<&str>) -> Option<Self> {
+        let (start, rest) = value.split_once('/')?;
+        let start = When::read_value(start, Some("DATE-TIME"), zone)?;
+        if rest.starts_with(['P', 'p', '+']) {
+            let duration = Duration::parse(rest).filter(|duration| !duration.negative())?;
+            return Some(Self::lasting(start, duration));
+        }
+        let end = When::read_value(rest, Some("DATE-TIME"), zone)?;
+        Some(Self::ending(start, end))
+    }
+
+    /// When it starts.
+    #[must_use]
+    pub const fn start(&self) -> &When {
+        &self.start
+    }
+
+    /// When it ends, where it is written with its end.
+    #[must_use]
+    pub const fn end(&self) -> Option<&When> {
+        self.end.as_ref()
+    }
+
+    /// How long it lasts, where it is written with its length.
+    #[must_use]
+    pub const fn duration(&self) -> Option<Duration> {
+        self.duration
+    }
+
+    /// `start/end` or `start/duration`, each time with no parameter, or
+    /// nothing where a time is outside the years 0 to 9999.
+    pub(crate) fn written(&self) -> Option<String> {
+        let start = written_bare(&self.start)?;
+        match (&self.end, self.duration) {
+            (Some(end), _) => Some(format!("{start}/{}", written_bare(end)?)),
+            (None, Some(duration)) => Some(format!("{start}/{duration}")),
+            (None, None) => None,
+        }
+    }
+}
+
+/// `when` written with no parameter, as an `UNTIL` is: `20261224`,
+/// `20261224T090000` or `20261224T080000Z`, a zoned time as its wall clock.
+pub(crate) fn written_bare(when: &When) -> Option<String> {
+    match when {
+        When::Date(day) => written_date(*day),
+        When::Floating(wall) | When::Zoned { wall, .. } => written_date_time(*wall),
+        When::Utc(moment) => written_utc(*moment),
     }
 }
 
@@ -109,7 +228,7 @@ fn written_date(day: Date) -> Option<String> {
 }
 
 /// The number `digits` writes, ASCII digits alone, at least one.
-fn number(digits: &str) -> Option<u32> {
+pub(crate) fn number(digits: &str) -> Option<u32> {
     if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }

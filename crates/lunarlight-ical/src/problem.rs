@@ -35,6 +35,11 @@ impl Explain for Error {
                 UNWRITTEN,
                 "Name each component, property and parameter with letters, digits and -.",
             ),
+            Kind::Zone => (
+                READ,
+                UNREAD,
+                "Define the zone in the file with a VTIMEZONE, or name one the time zone database has.",
+            ),
             Kind::Year => (
                 WRITE,
                 UNWRITTEN,

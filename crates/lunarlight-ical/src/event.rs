@@ -6,8 +6,9 @@ use std::fmt;
 use jiff::Timestamp;
 
 use crate::error::{Error, Kind};
-use crate::tree::{Component, Property};
-use crate::value::{Duration, When, written_utc};
+use crate::rule::Rule;
+use crate::tree::{Component, Param, Property};
+use crate::value::{Duration, Period, When, written_utc};
 
 /// The name of an event's component.
 pub(crate) const EVENT: &str = "VEVENT";
@@ -61,6 +62,38 @@ impl Transparency {
     }
 }
 
+/// A time an event happens at beside those its rules name, `RDATE`: a
+/// start, which lasts as long as the event does, or a period of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Rdate {
+    /// It happens at this time, for its usual length.
+    At(When),
+    /// It happens for this period.
+    During(Period),
+}
+
+impl Rdate {
+    /// When it starts.
+    #[must_use]
+    pub const fn start(&self) -> &When {
+        match self {
+            Self::At(when) => when,
+            Self::During(period) => period.start(),
+        }
+    }
+}
+
+/// Which times of a recurring event an override, a `VEVENT` with a
+/// `RECURRENCE-ID`, replaces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Range {
+    /// The one time its `RECURRENCE-ID` names.
+    This,
+    /// That time and every later one, `RANGE=THISANDFUTURE`: each moved by
+    /// as much as the override moves its own, and as long as it is.
+    ThisAndFuture,
+}
+
 /// The one of `all` whose word `value` is, in any case.
 fn worded<T: Copy>(all: &[T], word: impl Fn(T) -> &'static str, value: &str) -> Option<T> {
     all.iter()
@@ -92,6 +125,10 @@ pub struct Event {
     url: Option<String>,
     status: Option<Status>,
     transparency: Option<Transparency>,
+    rules: Vec<Rule>,
+    rdates: Vec<Rdate>,
+    exdates: Vec<When>,
+    recurrence_id: Option<(When, Range)>,
     extra: Vec<Property>,
     components: Vec<Component>,
     line: Option<usize>,
@@ -187,6 +224,38 @@ impl Event {
         self
     }
 
+    /// The same event, repeating as `rule` says as well as by any rule it
+    /// has.
+    #[must_use]
+    pub fn with_rule(mut self, rule: Rule) -> Self {
+        self.rules.push(rule);
+        self
+    }
+
+    /// The same event, happening at `rdate` as well.
+    #[must_use]
+    pub fn with_rdate(mut self, rdate: Rdate) -> Self {
+        self.rdates.push(rdate);
+        self
+    }
+
+    /// The same event, not happening at `exdate`, which its rules or its
+    /// `RDATE`s name.
+    #[must_use]
+    pub fn with_exdate(mut self, exdate: When) -> Self {
+        self.exdates.push(exdate);
+        self
+    }
+
+    /// The same event as an override of the time `recurrence_id` of the
+    /// recurring event with its `UID`, and of the later ones as `range`
+    /// says.
+    #[must_use]
+    pub fn with_recurrence_id(mut self, recurrence_id: When, range: Range) -> Self {
+        self.recurrence_id = Some((recurrence_id, range));
+        self
+    }
+
     /// The same event with `property` after its other properties, written
     /// after the ones it is typed by.
     #[must_use]
@@ -220,6 +289,7 @@ impl Event {
                 event.extra.push(property.clone());
             }
         }
+        event.recurrence_matches(component)?;
         if event.end.is_some() && event.duration.is_some() {
             let line = component
                 .find_all("DTEND")
@@ -229,6 +299,47 @@ impl Event {
             return Err(Error::at(Kind::EndAndDuration, line));
         }
         Ok(event)
+    }
+
+    /// Refuses the times it recurs by where they are not of its start's
+    /// kind, a day or a date-time, as RFC 5545 asks: a day it is not on, or
+    /// a time on a day that has none, would be a guess. A rule needs a
+    /// start, and a rule of a day's event names no time of day.
+    fn recurrence_matches(&self, component: &Component) -> Result<(), Error> {
+        let date = self.start.as_ref().map(When::is_date);
+        let first = |name: &str| component.find_all(name).find_map(Property::line);
+        let rule_fits = |rule: &Rule| match date {
+            None => false,
+            Some(false) => true,
+            Some(true) => {
+                !rule.frequency().within_a_day()
+                    && rule.hours().is_empty()
+                    && rule.minutes().is_empty()
+                    && rule.seconds().is_empty()
+            }
+        };
+        if !self.rules.iter().all(rule_fits) {
+            return Err(Error::at(Kind::Value, first("RRULE")));
+        }
+        let fits = |when: &When| date.is_none_or(|date| when.is_date() == date);
+        let rdates_fit = self.rdates.iter().all(|rdate| match rdate {
+            Rdate::At(when) => fits(when),
+            Rdate::During(_) => date == Some(false),
+        });
+        if !rdates_fit {
+            return Err(Error::at(Kind::Value, first("RDATE")));
+        }
+        if !self.exdates.iter().all(fits) {
+            return Err(Error::at(Kind::Value, first("EXDATE")));
+        }
+        if !self
+            .recurrence_id
+            .as_ref()
+            .is_none_or(|(when, _)| fits(when))
+        {
+            return Err(Error::at(Kind::Value, first("RECURRENCE-ID")));
+        }
+        Ok(())
     }
 
     /// Reads `property` into the part it types, and answers whether it
@@ -253,6 +364,44 @@ impl Event {
                     return Err(refused());
                 }
                 self.duration = Some(Duration::parse(property.value()).ok_or_else(refused)?);
+                true
+            }
+            "RRULE" => {
+                self.rules
+                    .push(Rule::parse(property.value()).map_err(|_| refused())?);
+                true
+            }
+            "RDATE" | "EXDATE" => {
+                let kind = property.find_param("VALUE").map(Param::value);
+                let zone = property.find_param("TZID").map(Param::value);
+                let period = kind.is_some_and(|kind| kind.eq_ignore_ascii_case("PERIOD"));
+                for value in property.value().split(',') {
+                    if property.name() == "EXDATE" {
+                        let when = When::read_value(value, kind, zone).ok_or_else(refused)?;
+                        self.exdates.push(when);
+                    } else if period {
+                        let period = Period::read(value, zone).ok_or_else(refused)?;
+                        self.rdates.push(Rdate::During(period));
+                    } else {
+                        let when = When::read_value(value, kind, zone).ok_or_else(refused)?;
+                        self.rdates.push(Rdate::At(when));
+                    }
+                }
+                true
+            }
+            "RECURRENCE-ID" => {
+                let range = match property.find_param("RANGE").map(Param::value) {
+                    None => Range::This,
+                    Some(range) if range.eq_ignore_ascii_case("THISANDFUTURE") => {
+                        Range::ThisAndFuture
+                    }
+                    Some(_) => return Err(refused()),
+                };
+                if self.recurrence_id.is_some() {
+                    return Err(refused());
+                }
+                let when = When::read(property).ok_or_else(refused)?;
+                self.recurrence_id = Some((when, range));
                 true
             }
             "UID" => fill(&mut self.uid, || Some(property.as_text())),
@@ -301,6 +450,13 @@ impl Event {
                 &written_utc(stamp).ok_or_else(refused)?,
             )));
         }
+        if let Some((when, range)) = &self.recurrence_id {
+            let mut property = when.property("RECURRENCE-ID").ok_or_else(refused)?;
+            if *range == Range::ThisAndFuture {
+                property = property.with_param("RANGE", ["THISANDFUTURE"]);
+            }
+            add(Some(property));
+        }
         for (name, when) in [("DTSTART", &self.start), ("DTEND", &self.end)] {
             if let Some(when) = when {
                 add(Some(when.property(name).ok_or_else(refused)?));
@@ -309,6 +465,18 @@ impl Event {
         add(self
             .duration
             .map(|duration| Property::raw("DURATION", &duration.to_string())));
+        for rule in &self.rules {
+            add(Some(Property::raw("RRULE", &rule.to_string())));
+        }
+        for rdate in &self.rdates {
+            add(Some(match rdate {
+                Rdate::At(when) => when.property("RDATE").ok_or_else(refused)?,
+                Rdate::During(period) => period_property(period).ok_or_else(refused)?,
+            }));
+        }
+        for exdate in &self.exdates {
+            add(Some(exdate.property("EXDATE").ok_or_else(refused)?));
+        }
         for (name, text) in [
             ("SUMMARY", &self.summary),
             ("DESCRIPTION", &self.description),
@@ -404,6 +572,34 @@ impl Event {
         self.transparency
     }
 
+    /// The rules it repeats by, `RRULE`, in order.
+    #[must_use]
+    pub fn rules(&self) -> &[Rule] {
+        &self.rules
+    }
+
+    /// The times it happens at beside its rules', `RDATE`, in order.
+    #[must_use]
+    pub fn rdates(&self) -> &[Rdate] {
+        &self.rdates
+    }
+
+    /// The times its rules and `RDATE`s name that it does not happen at,
+    /// `EXDATE`, in order.
+    #[must_use]
+    pub fn exdates(&self) -> &[When] {
+        &self.exdates
+    }
+
+    /// Which time of a recurring event it replaces, `RECURRENCE-ID`, and
+    /// whether the later ones too.
+    #[must_use]
+    pub fn recurrence_id(&self) -> Option<(&When, Range)> {
+        self.recurrence_id
+            .as_ref()
+            .map(|(when, range)| (when, *range))
+    }
+
     /// Every property it is not typed by, and every typed one that could
     /// not be read, as written, in order.
     #[must_use]
@@ -424,6 +620,16 @@ impl Event {
     }
 }
 
+/// The `RDATE` that writes `period`: `VALUE=PERIOD`, with the `TZID` of
+/// its start where it has one.
+fn period_property(period: &Period) -> Option<Property> {
+    let property = Property::raw("RDATE", &period.written()?).with_param("VALUE", ["PERIOD"]);
+    Some(match period.start() {
+        When::Zoned { zone, .. } => property.with_param("TZID", [zone.as_str()]),
+        _ => property,
+    })
+}
+
 /// Fills `slot` with what `read` answers, where it is empty and `read`
 /// answers, and says whether it did.
 fn fill<T>(slot: &mut Option<T>, read: impl FnOnce() -> Option<T>) -> bool {
@@ -441,6 +647,10 @@ impl fmt::Debug for Event {
             .field("start", &self.start.is_some())
             .field("end", &self.end.is_some())
             .field("duration", &self.duration.is_some())
+            .field("rules", &self.rules.len())
+            .field("rdates", &self.rdates.len())
+            .field("exdates", &self.exdates.len())
+            .field("recurrence_id", &self.recurrence_id.is_some())
             .field("extra", &self.extra.len())
             .field("components", &self.components.len())
             .field("line", &self.line)

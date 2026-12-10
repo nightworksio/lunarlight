@@ -182,6 +182,38 @@ fn nothing_an_event_says_is_shown() {
     let event = Event::new("secret-uid", Timestamp::UNIX_EPOCH).with_summary("password hunter2");
     assert_eq!(
         format!("{event:?}"),
-        "Event { start: false, end: false, duration: false, extra: 0, components: 0, line: None, .. }"
+        "Event { start: false, end: false, duration: false, rules: 0, rdates: 0, exdates: 0, recurrence_id: false, extra: 0, components: 0, line: None, .. }"
     );
+}
+
+#[test]
+fn the_times_an_event_recurs_by_are_typed_and_written_back() {
+    use crate::{Duration, Period, Range, Rdate, Rule};
+    let at = |text: &str| When::Utc(text.parse().unwrap());
+    let stamp = "2026-01-01T00:00:00Z".parse().unwrap();
+    let event = Event::new("r@example.com", stamp)
+        .with_start(at("2026-01-05T09:00:00Z"))
+        .with_rule(Rule::parse("FREQ=WEEKLY;COUNT=3").unwrap())
+        .with_rdate(Rdate::At(at("2026-01-07T09:00:00Z")))
+        .with_rdate(Rdate::During(Period::lasting(
+            at("2026-01-08T09:00:00Z"),
+            Duration::new(false, 0, 900),
+        )))
+        .with_exdate(at("2026-01-12T09:00:00Z"))
+        .with_recurrence_id(at("2026-01-05T09:00:00Z"), Range::ThisAndFuture);
+    let component = event.to_component().unwrap();
+    let read = Event::read(&component).unwrap();
+    assert_eq!(read.rules(), event.rules());
+    assert_eq!(read.rdates(), event.rdates());
+    assert_eq!(read.exdates(), event.exdates());
+    assert_eq!(
+        read.recurrence_id(),
+        Some((&at("2026-01-05T09:00:00Z"), Range::ThisAndFuture))
+    );
+    assert_eq!(read.rdates()[1].start(), &at("2026-01-08T09:00:00Z"));
+    let far = Event::new("f", stamp).with_rdate(Rdate::During(Period::ending(
+        at("2026-01-08T09:00:00Z"),
+        When::Date(jiff::civil::date(10_000 - 1, 1, 1)),
+    )));
+    assert!(far.to_component().is_ok());
 }

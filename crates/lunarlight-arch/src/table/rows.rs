@@ -200,7 +200,8 @@ pub(super) const ROWS: &[Component] = &[
     // VAPID token and push sealer.
     core("lunarlight-webpush", Layer::Engines),
     // iCalendar files read within bounds and written, their events placed
-    // by `jiff`'s days, wall clocks and moments.
+    // by `jiff`'s days, wall clocks and moments, and their recurrences
+    // expanded over `schedule`'s zones.
     core("lunarlight-ical", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     adapter(

@@ -64,6 +64,9 @@ pub enum Kind {
     /// An event has both a `DTEND` and a `DURATION`, which RFC 5545 forbids,
     /// so there is no telling which one it ends by.
     EndAndDuration,
+    /// A `TZID` names a zone the file does not define and the caller's
+    /// database does not have.
+    Zone,
     /// A time to be written is outside the years 0 to 9999, which four
     /// digits write.
     Year,
@@ -96,6 +99,7 @@ impl Kind {
             Self::Several => "several",
             Self::Value => "value",
             Self::EndAndDuration => "end_and_duration",
+            Self::Zone => "zone",
             Self::Year => "year",
             Self::Name => "name",
             Self::Control => "control",
@@ -148,6 +152,7 @@ impl fmt::Display for Kind {
             Self::Several => "the file holds more than one calendar",
             Self::Value => "a value cannot be read or written as its type",
             Self::EndAndDuration => "an event has both an end and a duration",
+            Self::Zone => "a time zone is neither defined nor known",
             Self::Year => "a time is outside the years 0 to 9999",
             Self::Name => "a name is not letters, digits and -",
             Self::Control => "a value holds a control character",

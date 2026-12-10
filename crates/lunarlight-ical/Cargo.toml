@@ -18,8 +18,14 @@ problem = ["dep:lunarlight-problem"]
 # Days, wall-clock times and moments, which an event is placed by.
 jiff.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# A wall-clock time placed in a zone, the times the clocks skip read as RFC
+# 5545 reads them.
+lunarlight-schedule.workspace = true
 
 [dev-dependencies]
+# The zones the tests and the vectors read, from the database `jiff` bundles,
+# so that every machine reads the same rules.
+jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 # Every vector answered, and every wrong answer named at once, and the tables
 # the twins read, written.
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }

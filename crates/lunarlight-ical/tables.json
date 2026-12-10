@@ -65,6 +65,10 @@
       "an event has both an end and a duration"
     ],
     [
+      "zone",
+      "a time zone is neither defined nor known"
+    ],
+    [
       "year",
       "a time is outside the years 0 to 9999"
     ],
@@ -79,9 +83,12 @@
   ],
   "MOST_BYTES": 16777216,
   "MOST_COMPONENTS": 50000,
+  "MOST_DAYS_EXAMINED": 146097,
   "MOST_DEPTH": 8,
   "MOST_LINE_BYTES": 262144,
   "MOST_LINE_OCTETS": 75,
+  "MOST_OCCURRENCES": 10000,
   "MOST_PARAMS": 1000000,
-  "MOST_PROPERTIES": 200000
+  "MOST_PROPERTIES": 200000,
+  "MOST_TIMES_OF_A_RULE": 10000
 }

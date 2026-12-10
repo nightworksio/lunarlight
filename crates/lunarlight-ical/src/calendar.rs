@@ -2,12 +2,17 @@
 
 use std::fmt;
 
+use jiff::tz::TimeZone;
+
 use crate::error::{Error, Kind};
 use crate::event::{EVENT, Event};
+use crate::expand::{Expansion, Window, expand};
 use crate::limits::Limits;
 use crate::read::{CALENDAR, components};
 use crate::tree::{Component, Property};
+use crate::vtimezone::{time_zone, years_named};
 use crate::write::written;
+use crate::zone::TIME_ZONE;
 
 /// A calendar: its own properties, such as who made it, and the events and
 /// other components it holds.
@@ -103,6 +108,66 @@ impl Calendar {
             .filter(|component| component.name() == EVENT)
             .map(Event::read)
             .collect()
+    }
+
+    /// The same calendar with a `VTIMEZONE` for each zone its events'
+    /// `TZID`s name that it does not define, from the zone `lookup`
+    /// answers for the name, covering the years the events' times in it
+    /// are written in, a rule's `UNTIL` among them: see [`time_zone`]. A
+    /// rule that does not end is read past those years with the last offset
+    /// written, so a caller that writes one gives the years it needs with
+    /// [`with_component`](Self::with_component) and [`time_zone`].
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Zone`] where `lookup` does not know a name, and
+    /// [`Kind::Year`] where a time is outside the years 0 to 9999.
+    ///
+    /// [`time_zone`]: crate::time_zone
+    pub fn with_time_zones(
+        mut self,
+        lookup: impl Fn(&str) -> Option<TimeZone>,
+    ) -> Result<Self, Error> {
+        let defined: Vec<String> = self
+            .component
+            .components()
+            .iter()
+            .filter(|component| component.name() == TIME_ZONE)
+            .filter_map(|component| component.find("TZID").map(Property::as_text))
+            .collect();
+        let mut zones = Vec::new();
+        for (name, (first, last)) in years_named(&self.component) {
+            if defined.contains(&name) {
+                continue;
+            }
+            let zone = lookup(&name).ok_or_else(|| Error::whole(Kind::Zone))?;
+            zones.push(time_zone(&name, &zone, first..=last)?);
+        }
+        self.component.insert_components(zones);
+        Ok(self)
+    }
+
+    /// The times its events happen within `window`, in the order they
+    /// start: each recurrence expanded on the wall clock of its start, its
+    /// `EXDATE`s taken out and its overrides put in, each `TZID` read as the
+    /// calendar's own `VTIMEZONE` defines it, or else as `lookup` answers
+    /// for the name, such as `|name| TimeZone::get(name).ok()`.
+    ///
+    /// The work is bounded whatever the file says: see
+    /// [`Expansion::cut_short`].
+    ///
+    /// # Errors
+    ///
+    /// As [`events`](Self::events); [`Kind::Zone`] where a `TZID` names a
+    /// zone neither the calendar nor `lookup` has, on the line that names
+    /// it; and [`Kind::Value`] where a `VTIMEZONE` an event uses cannot be
+    /// read.
+    pub fn occurrences(
+        &self,
+        window: &Window,
+        lookup: impl Fn(&str) -> Option<TimeZone>,
+    ) -> Result<Expansion, Error> {
+        expand(&self.component, window, &lookup)
     }
 
     /// The file it is written as: content lines folded at 75 octets of
