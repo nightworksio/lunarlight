@@ -83,6 +83,13 @@ final class TablesTest extends TestCase
         self::assertSame($shapes, Tables::of('redact')['SHAPES'] ?? null);
     }
 
+    /** The JWT shape is the one rule the Rust crate of secrets writes, which every reader holds to. */
+    public function testTheJwtShapeIsTheSecretCratesRule(): void
+    {
+        $jwt = array_values(array_filter(Shape::STANDARD, static fn(array $shape): bool => $shape[0] === 'jwt'));
+        self::assertSame([['jwt', Tables::of('secret')['JWT'] ?? null, null]], $jwt);
+    }
+
     /** `pattern` without what only PCRE has, which changes the time it takes and not its answer. */
     private static function plain(string $pattern): string
     {
