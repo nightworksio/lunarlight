@@ -27,6 +27,7 @@ import {
     utf8,
     validUpTo,
     wellFormed,
+    widthOf,
 } from '../src/index.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
@@ -63,6 +64,22 @@ test('a text is longer than a bound by its bytes of UTF-8', () => {
         true,
     ]);
     expect(longerThan(at(0x1f600), 3)).toBe(true);
+});
+
+test('a character takes as many bytes of UTF-8 as its code point needs, at each edge', () => {
+    for (const character of [
+        '\u0000',
+        '\u007f',
+        '\u0080',
+        '\u07ff',
+        '\u0800',
+        '\uffff',
+        '\u{10000}',
+        '\u{10ffff}',
+    ]) {
+        expect(widthOf(character.codePointAt(0) ?? 0)).toBe(utf8(character).length);
+    }
+    expect(widthOf(0xd800)).toBe(utf8('\ud800').length);
 });
 
 test('a text is cut after its first characters, and read with a replacement for half a character', () => {
