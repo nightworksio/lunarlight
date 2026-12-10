@@ -92,6 +92,14 @@ class Kinds(unittest.TestCase):
                 shapes = {(i["target"], i["lock"], i["also"], i["bin"]) for _, _, i, _ in users}
                 self.assertEqual(len(shapes), 1, users)
 
+    def test_a_cache_is_saved_from_main_and_next_alone(self):
+        text = (ROOT / ".github/actions/rust-cache-save/action.yml").read_text()
+        conditions = re.findall(r"(?m)^    - if: (.*)$", text)
+        self.assertEqual(len(conditions), 2)
+        for condition in conditions:
+            self.assertTrue(condition.startswith(
+                "(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next') && "), condition)
+
     def test_no_workflow_caches_cargo_by_hand(self):
         for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
             with self.subTest(workflow=path.name):

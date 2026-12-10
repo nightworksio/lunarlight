@@ -44,7 +44,7 @@ on:
         type: string
         default: ""
       cache:
-        description: Whether the Cargo registry and the target directory are kept between runs, a cache for each tier saved from main
+        description: Whether the Cargo registry and the target directory are kept between runs, a cache for each tier saved from main and next
         type: boolean
         default: true
       everything:

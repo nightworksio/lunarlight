@@ -3,8 +3,8 @@
 # newest of its kind, so a new lockfile builds on the last one's work and
 # not from nothing. The jobs that build alike share a kind, and one of them
 # saves it, with rust-cache-save as its last step, which saves from main
-# alone: the caches of a repository share 10 GB, and a pull request's would
-# push main's out. It finds its script beside itself, so the kit's jobs use
+# and next alone: the caches of a repository share 10 GB, and a pull
+# request's would push theirs out. It finds its script beside itself, so the kit's jobs use
 # it from another repository's workflow too.
 name: rust-cache
 description: The Cargo registry and a target directory, restored for one kind of build
