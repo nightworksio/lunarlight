@@ -20,8 +20,10 @@ final class Jwts
     {
         return Pcre::replacedBy(
             '/' . Withholder::JWT . '/',
-            static fn(array $found): string => substr($found[0], 0, \strlen($found[0]) - \strlen($found[1]))
-                . $marker,
+            static fn(
+                #[SensitiveParameter]
+                array $found,
+            ): string => substr($found[0], 0, \strlen($found[0]) - \strlen($found[1])) . $marker,
             $line,
         );
     }
