@@ -374,6 +374,14 @@ final class WithholderTest extends TestCase
         self::assertTrue(Names::namesAField("pass\n"));
     }
 
+    /** Starts of token after token, finished or not, are read in time linear in the text. */
+    public function testStartsOfTokenAfterTokenAreReadInTimeLinearInTheText(): void
+    {
+        self::assertSame('[REDACTED]', Withholder::standard()->withheld(str_repeat('eyJ.a.', 100_000)));
+        $unfinished = str_repeat('eyJ..a. ', 100_000);
+        self::assertSame($unfinished, Withholder::standard()->withheld($unfinished));
+    }
+
     /**
      * A long word is read as a short one is: written like a word, it is the front of a sentence and
      * not a field's name, so a sentence after it is kept.
