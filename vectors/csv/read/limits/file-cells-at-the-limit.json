@@ -1,0 +1,22 @@
+{
+  "component": "csv",
+  "case": "read/limits/file-cells-at-the-limit",
+  "input": {
+    "text": "a,b\nc,d\ne",
+    "limits": {
+      "file_cells": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        { "line": 1, "cells": ["a", "b"] },
+        { "line": 2, "cells": ["c", "d"] },
+        { "line": 3, "cells": ["e"] }
+      ]
+    }
+  }
+}

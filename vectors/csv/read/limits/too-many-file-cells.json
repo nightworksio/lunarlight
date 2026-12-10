@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "read/limits/too-many-file-cells",
+  "input": {
+    "text": "a,b\nc,d\ne,f",
+    "limits": {
+      "file_cells": 5
+    }
+  },
+  "expect": {
+    "error": "too_many_file_cells"
+  }
+}
