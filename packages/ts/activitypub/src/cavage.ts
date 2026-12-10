@@ -3,7 +3,14 @@
 // `algorithm`, `headers`, `signature`, `created` and `expires`, made over a signing string of the
 // request's method and path and the headers it names.
 
-import { base64, type Bytes, fromBase64, longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import {
+    base64,
+    type Bytes,
+    fromBase64,
+    longerThan,
+    lower,
+    LATEST_TIMESTAMP,
+} from '@nightworksio/lunarlight-bytes';
 
 import { rfc2822 } from './date.ts';
 import { ActivityPubError } from './error.ts';
@@ -218,7 +225,7 @@ function stamp(written: string | undefined): Stamp | undefined {
     }
     const seconds = Number.parseInt(written, 10);
     // The range of a moment, as the Rust crate holds one.
-    if (seconds > 253_402_207_200) {
+    if (seconds > LATEST_TIMESTAMP) {
         throw refusal('malformed');
     }
     return { written, at: seconds * 1000 };
