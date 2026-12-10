@@ -7,9 +7,12 @@
 //! [`SocketPeer`]: a server on loopback that keeps a script, step by step,
 //! and says afterwards whether it heard what the script expects.
 //!
-//! The peer gives each case a place whose host is a name no resolver
-//! answers for, held to the server's address, so every case also shows
-//! that a connection held to addresses looks no name up.
+//! Where the adapter connects to addresses, the peer gives each case a
+//! place whose host is a name no resolver answers for, held to the
+//! server's address, so every case also shows that a connection held to
+//! addresses looks no name up. An adapter whose host looks names up
+//! itself refuses every connection held to addresses, so its peer gives a
+//! name that leads to the server, held to nothing.
 
 use lunarlight_http::UnansweredKind;
 use lunarlight_port::{Boxed, poll_once};
@@ -46,8 +49,8 @@ pub trait StreamPeer: Sync {
     /// A server that keeps `script` with the one connection made to it, TLS
     /// from its first byte where `tls`, with a certificate for the dial's
     /// host that the adapter trusts; the dial that reaches it, held to its
-    /// address; and what the server says once the script is done or it
-    /// heard anything else.
+    /// address where the adapter connects to addresses; and what the server
+    /// says once the script is done or it heard anything else.
     fn serve(&self, script: Vec<Said>, tls: bool) -> (Dial, Boxed<'static, Result<(), Failure>>);
 }
 
@@ -301,8 +304,9 @@ pub trait SocketPeer: Sync {
 
     /// A server that keeps `script` with the one socket opened to it, over
     /// TLS whose certificate the adapter trusts; the handshake that reaches
-    /// it, a `wss:` URL held to its address; and what the server says once
-    /// the script is done or it heard anything else.
+    /// it, a `wss:` URL held to its address where the adapter connects to
+    /// addresses; and what the server says once the script is done or it
+    /// heard anything else.
     fn serve(&self, script: Vec<Acts>) -> (Handshake, Boxed<'static, Result<(), Failure>>);
 }
 
