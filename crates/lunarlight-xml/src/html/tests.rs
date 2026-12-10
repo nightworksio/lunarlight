@@ -124,3 +124,21 @@ fn tree(text: &str) -> Element<'_> {
         }
     }
 }
+
+#[test]
+fn a_name_html_gives_a_character_is_told_from_one_it_does_not() {
+    for name in [
+        "amp",
+        "AMP",
+        "copy",
+        "nbsp",
+        "lt",
+        "notin",
+        "CounterClockwiseContourIntegral",
+    ] {
+        assert!(crate::html::is_reference_name(name), "{name}");
+    }
+    for name in ["", "Amp", "mystery", "amp;", "&amp", "copyx", "#38", "x26"] {
+        assert!(!crate::html::is_reference_name(name), "{name}");
+    }
+}

@@ -43,7 +43,9 @@
 //! tokens and the ends HTML implies, not the tree a browser builds:
 //! [`Reader`] says what that leaves out. The tokenizer and the table of
 //! HTML's names are most of what the crate weighs, so a reader of XML alone
-//! carries neither: [`Entities::Html`] comes with the same feature.
+//! carries neither: [`Entities::Html`] comes with the same feature, and so
+//! does [`html::is_reference_name`], which says whether a name is one of
+//! them, for a writer that has to know which `&name;` a reader decodes.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
@@ -62,7 +64,7 @@ mod encoding;
 mod error;
 mod escape;
 #[cfg(feature = "html")]
-mod html;
+pub mod html;
 mod name;
 mod node;
 mod options;

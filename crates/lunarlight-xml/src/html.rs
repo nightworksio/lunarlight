@@ -17,6 +17,9 @@
 //!
 //! Template syntax, such as `{{ $name }}`, `{% if %}` or `@lang`, is text
 //! to this reader, as it is to a browser.
+//!
+//! What is public here is [`is_reference_name`]: the reader itself is
+//! [`Reader`](crate::Reader) with [`Options::html`](crate::Options::html).
 
 mod entities;
 mod lex;
@@ -28,6 +31,21 @@ mod tree;
 
 pub(crate) use reference::reference;
 pub(crate) use tree::Html;
+
+/// Whether `name`, written without its `;`, is one HTML gives a character,
+/// as WHATWG lists them: `amp`, `copy` and `nbsp` are, and `mystery` is
+/// not. `&name;` stands for that character in HTML, and a `CommonMark` reader
+/// decodes it, as it decodes no other `&name;`, so a writer of Markdown
+/// asks this to know which `&` to escape.
+///
+/// The list is closed, so the answer for a name never changes, and case
+/// counts: `AMP` is listed, and `Amp` is not.
+#[must_use]
+pub fn is_reference_name(name: &str) -> bool {
+    entities::NAMED
+        .binary_search_by(|(listed, _)| listed.cmp(&name))
+        .is_ok()
+}
 
 #[cfg(test)]
 mod tests;
