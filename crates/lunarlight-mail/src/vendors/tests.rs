@@ -544,6 +544,13 @@ fn mailgun_is_sent_the_message_whole_with_every_recipient_beside_it() {
 }
 
 #[test]
+fn a_mailgun_key_http_basic_cannot_carry_is_not_sent() {
+    let api = Api::mailgun("mg.example.org", Secret::new("k3y\nvalue".to_owned())).unwrap();
+    let request = api.request(&message(), &Extras::new()).unwrap();
+    assert_eq!(header(&request, "Authorization"), None);
+}
+
+#[test]
 fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixteen_kib() {
     let api = Api::mailgun("mg.example.org", key()).unwrap();
     assert!(
