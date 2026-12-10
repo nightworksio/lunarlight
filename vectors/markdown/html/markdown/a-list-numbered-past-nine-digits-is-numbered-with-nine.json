@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-list-numbered-past-nine-digits-is-numbered-with-nine",
+  "input": {
+    "text": "<ol start=\"1234567890\"><li>x<li>y</ol>"
+  },
+  "expect": {
+    "ok": "999999999. x\n999999999. y"
+  }
+}

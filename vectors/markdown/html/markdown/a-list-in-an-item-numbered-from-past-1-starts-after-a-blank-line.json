@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-list-in-an-item-numbered-from-past-1-starts-after-a-blank-line",
+  "input": {
+    "text": "<ul><li>a<ol start=\"3\"><li>x<li>y</ol></ul>"
+  },
+  "expect": {
+    "ok": "- a\n\n  3. x\n  4. y"
+  }
+}

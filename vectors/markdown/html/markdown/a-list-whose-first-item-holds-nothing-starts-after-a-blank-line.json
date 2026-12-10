@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-list-whose-first-item-holds-nothing-starts-after-a-blank-line",
+  "input": {
+    "text": "a<ol><li></li><li>x<li>y</ol>"
+  },
+  "expect": {
+    "ok": "a\n\n2. x\n3. y"
+  }
+}
