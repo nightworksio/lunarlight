@@ -1,7 +1,6 @@
 //! The client a token is asked for by, and how it proves it is that client.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
+use lunarlight_http::Authorization;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::error::{Error, Reason};
@@ -127,15 +126,21 @@ impl Client {
         if id.is_empty() || secret.expose().is_empty() {
             return Err(Error::new(Reason::Setting));
         }
-        let joined = format!("{}:{}", encoded(id), encoded(secret.expose()));
-        Ok(Some(
-            SecretText::plain("Basic ").then_secret(Secret::new(STANDARD.encode(joined))),
-        ))
+        // RFC 6749, section 2.3.1: the id and the secret are each
+        // form-encoded first, so neither holds a `:` or a control character
+        // by the time HTTP Basic carries them.
+        let password = Secret::new(encoded(secret.expose()));
+        Authorization::basic_header(&encoded(id), &password)
+            .map(Some)
+            .ok_or_else(|| Error::new(Reason::Setting))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+
     use super::*;
 
     fn secret(text: &str) -> Secret<String> {
