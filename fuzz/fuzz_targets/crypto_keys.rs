@@ -19,7 +19,7 @@ use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::der::{self, Reader};
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::pem::{self, PemError};
-use lunarlight_crypto::x509::Certificate;
+use lunarlight_crypto::x509::{Certificate, Reading, X509Error};
 use lunarlight_crypto::{Algorithm, Jwk, JwkSet, Limits, PrivateKey, PublicKey};
 use lunarlight_secret::Secret;
 
@@ -162,12 +162,29 @@ fn token(text: &str) {
 }
 
 fn certificate(bytes: &[u8]) {
+    let strictly = Certificate::read_as(bytes, Reading::Strict);
     let read = match Certificate::read(bytes) {
         Ok(read) => read,
-        Err(error) => return drop(error.to_string()),
+        Err(error) => {
+            // What a lenient reading refuses, a strict one refuses too.
+            assert!(strictly.is_err());
+            return drop(error.to_string());
+        }
     };
     assert_eq!(read.der(), bytes);
     assert_eq!(Certificate::read(read.der()).as_ref(), Ok(&read));
+    // A strict reading reads the same certificate, or refuses one of the two
+    // things a lenient one takes, a negative serial number asked of first.
+    match strictly {
+        Ok(strict) => assert_eq!(strict, read),
+        Err(X509Error::NegativeSerial) => assert!(read.negative_serial()),
+        Err(error) => assert_eq!(
+            (error, read.negative_serial()),
+            (X509Error::NullParameters, false)
+        ),
+    }
+    let serial = read.serial();
+    assert!(serial.len() <= 20 && serial.first().is_some_and(|first| *first != 0));
     assert!(read.version() == 1 || read.version() == 3);
     let signed = read.signed_with(read.key());
     assert!(signed.is_none_or(|algorithm| algorithm.key() == read.key().kind()));
