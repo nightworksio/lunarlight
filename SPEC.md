@@ -595,7 +595,8 @@ lunarlight/
   holding what it wrote with every other value as it was),
   `glob_match` against a matcher worked out from the definition,
   `sse_feed` cut into chunks anywhere, `version_read` (its order is an
-  order), `schedule_read` (an expression and a window read from any
+  order, and a bump read from any title is read again from it written
+  back), `schedule_read` (an expression and a window read from any
   text, with their instants and stretches, on zones whose clocks
   change), `feed::read`, `hls_read` (any playlist read, its addresses
   where they say, and every rewrite read back), every key reader of

@@ -438,7 +438,8 @@ test = false
 doc = false
 bench = false
 
-# Every reader of `version`, and the order it gives held to what an order is.
+# Every reader of `version`, and the order it gives held to what an order is;
+# any text read as a dependency bot's title, and its bump read again.
 [[bin]]
 name = "version_read"
 path = "fuzz_targets/version_read.rs"
