@@ -61,6 +61,20 @@ export function get(
     path: readonly string[],
     limits: Limits = new Limits(),
 ): string | undefined {
+    try {
+        return got(format, text, path, limits);
+    } catch (error) {
+        throw about(error, path);
+    }
+}
+
+/** The value {@link get} answers, with an error that names the path only where its setting names none. */
+function got(
+    format: Format,
+    text: string,
+    path: readonly string[],
+    limits: Limits,
+): string | undefined {
     checked(path);
     if (format === 'dotenv') {
         return Dotenv.read(text, limits).get(only(path))?.text;
@@ -81,7 +95,7 @@ export function get(
         if (error instanceof YamlError && error.kind === 'empty') {
             return undefined;
         }
-        throw error instanceof YamlError ? ConfigError.yaml(error) : error;
+        throw error instanceof YamlError ? ConfigError.yaml(error, text) : error;
     }
     const value = at(root, path)?.value();
     if (typeof value === 'string') {
@@ -105,6 +119,45 @@ export function set(
     value: string,
     limits: Limits = new Limits(),
 ): string {
+    try {
+        return written(format, text, path, value, limits);
+    } catch (error) {
+        throw about(error, path);
+    }
+}
+
+/** The YAML refusals that are about the path a change follows, as the yaml package names them. */
+const ABOUT_A_PATH: ReadonlySet<string> = new Set([
+    'no_path',
+    'mismatch',
+    'not_scalar',
+    'shared',
+    'flow',
+]);
+
+/**
+ * `error`, about the setting at `path` where the path is what it is about: a path the format cannot
+ * name, or one a YAML edit cannot follow. A file past its bounds or YAML that does not read is
+ * about no one setting.
+ */
+function about(error: unknown, path: readonly string[]): unknown {
+    if (
+        error instanceof ConfigError &&
+        (error.reason === 'path' || (error.reason === 'yaml' && ABOUT_A_PATH.has(error.kind)))
+    ) {
+        return error.about(path);
+    }
+    return error;
+}
+
+/** The text {@link set} answers, with an error that names the path only where its setting names none. */
+function written(
+    format: Format,
+    text: string,
+    path: readonly string[],
+    value: string,
+    limits: Limits,
+): string {
     checked(path);
     if (format === 'dotenv') {
         const file = Dotenv.read(text, limits);
@@ -120,7 +173,7 @@ export function set(
     try {
         return put(text, path, kept(text, path, value, limits), limits.yamlOptions());
     } catch (error) {
-        throw error instanceof YamlError ? ConfigError.yaml(error) : error;
+        throw error instanceof YamlError ? ConfigError.yaml(error, text) : error;
     }
 }
 

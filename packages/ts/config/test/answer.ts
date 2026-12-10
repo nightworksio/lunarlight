@@ -20,16 +20,27 @@ import {
 
 /**
  * What this package answers for `input`, by its kind, a refusal as its kind and the byte and the
- * line it is at, `null` where what was asked is the reason.
+ * line it is at, `null` where what was asked is the reason; for a case of `where/`, the refusal the
+ * case after it asks for, with its column and the key path of its setting too.
  */
 export function answer(input: Fields): unknown {
+    const kind = text(input['kind']);
+    const asked = kind.startsWith('where/') ? kind.slice('where/'.length) : undefined;
     try {
-        return answered(input);
+        const found = answered({ ...input, kind: asked ?? kind });
+        if (asked !== undefined) {
+            throw new TypeError(`${kind} asks for a refusal, and was answered`);
+        }
+        return found;
     } catch (error) {
         if (!(error instanceof ConfigError)) {
             throw error;
         }
-        return { error: error.kind, at: error.at ?? null, line: error.line ?? null };
+        const place = { error: error.kind, at: error.at ?? null, line: error.line ?? null };
+        // A case of `where/` asks for all of where the refusal is.
+        return asked === undefined
+            ? place
+            : { ...place, column: error.column ?? null, path: error.path ?? null };
     }
 }
 

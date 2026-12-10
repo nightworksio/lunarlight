@@ -41,16 +41,22 @@ describe('an error', () => {
             2,
             1,
         ]);
-        expect(lines.message).toBe('line 2: the file has more than 1 lines');
+        expect(lines.message).toBe('line 2, column 1: the file has more than 1 lines');
+        expect([lines.column, lines.path]).toEqual([1, undefined]);
         const large = refusal(() => Ini.read('a\nbc', new Limits().bytes(3)));
         expect([large.kind, large.at, large.line]).toEqual(['too_large', 3, 2]);
         const wide = refusal(() => Ini.read('\u00e9\n', new Limits().bytes(2)));
-        expect([wide.kind, wide.at, wide.line]).toEqual(['too_large', 2, 1]);
-        expect(large.message).toBe('line 2: the file is longer than 3 bytes');
+        expect([wide.kind, wide.at, wide.line, wide.column]).toEqual(['too_large', 2, 1, 2]);
+        // A byte inside a character is that character's.
+        const inside = refusal(() => Ini.read('a\u00e9\n', new Limits().bytes(2)));
+        expect([inside.at, inside.column]).toEqual([2, 2]);
+        expect(large.message).toBe('line 2, column 2: the file is longer than 3 bytes');
         const asked = refusal(() => new Marker(''));
-        expect([asked.kind, asked.reason, asked.at, asked.line]).toEqual([
+        expect([asked.kind, asked.reason, asked.at, asked.line, asked.column, asked.path]).toEqual([
             'marks',
             'marks',
+            undefined,
+            undefined,
             undefined,
             undefined,
         ]);
@@ -59,6 +65,8 @@ describe('an error', () => {
             Dotenv.read('# a\nA="open\n').set('B', 'a b');
         });
         expect([open.kind, open.at, open.line, open.limit]).toEqual(['unclosed', 4, 2, undefined]);
+        expect([open.column, open.path]).toEqual([1, ['A']]);
+        expect(open.message).not.toContain('A');
         expect(asked.name).toBe('ConfigError');
     });
 
@@ -70,8 +78,20 @@ describe('an error', () => {
             5,
             2,
         ]);
-        expect(yaml.message).toBe('line 2: a mapping has a key twice');
+        expect(yaml.message).toBe('line 2, column 1: a mapping has a key twice');
+        expect([yaml.column, yaml.path]).toEqual([1, undefined]);
         expect(yaml.cause).toBeDefined();
+        // YAML's lines end at a lone `\r` too, and `\r\n` is one end.
+        const flow = refusal(() => set('yaml', 'n: \u00e9\rm: {k: 1}\r\n', ['m', 'y'], '2'));
+        expect([flow.kind, flow.line, flow.column, flow.path]).toEqual(['flow', 2, 4, ['m', 'y']]);
+        // The path names the setting at the place first, then what was asked.
+        const named = refusal(() => set('dotenv', 'A="open\nB=1\n', ['B'], 'a b'));
+        expect(named.path).toEqual(['A']);
+        expect(refusal(() => get('dotenv', 'A=1\n', ['A', 'B'])).path).toEqual(['A', 'B']);
+        expect(refusal(() => get('dotenv', 'A=1\n', ['A'], new Limits().bytes(2))).path).toBe(
+            undefined,
+        );
+        expect(refusal(() => set('yaml', '[', ['a'], 'x')).path).toBe(undefined);
         expect(refusal(() => set('yaml', '[', ['a'], 'x')).kind).toBe('syntax');
     });
 
@@ -94,7 +114,7 @@ describe('an error', () => {
             'the format cannot write the key or the section',
             'the format cannot name the path',
             "the region's body holds a line that starts as a mark",
-            'line 1: a quote nothing closes would take the value written',
+            'line 1, column 1: a quote nothing closes would take the value written',
             'what is written into one line holds a line end',
             'a list within a list has no place in an INI file',
         ]);

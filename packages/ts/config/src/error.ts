@@ -1,5 +1,6 @@
 // Why a file is not read or not changed, and where.
 
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
 /**
@@ -37,8 +38,12 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
 
 /**
  * Why a file was not read or not changed, and, where the file is the reason, at which byte of its
- * UTF-8 and on which line. It never quotes the file or what was to be written: a file of settings
- * holds credentials, and an error is the thing most often printed.
+ * UTF-8, on which line and in which column; and, where it is about one setting, the key path of
+ * that setting. It never quotes the file or what was to be written: a file of settings holds
+ * credentials, and an error is the thing most often printed. A config file is read by a person who
+ * fixes it in an editor, so the line and the column are counted from one as the editor counts them,
+ * the column in characters on the lines the format reads. The key path names a setting of the file,
+ * so the message does not write it: the caller that shows it to the file's author asks for it.
  */
 export class ConfigError extends Error {
     override readonly name = 'ConfigError';
@@ -52,49 +57,111 @@ export class ConfigError extends Error {
     readonly at: number | undefined;
     /** The line that byte is on, from 1. */
     readonly line: number | undefined;
+    /**
+     * The column that byte is in, from 1, in characters from the start of its line: a byte inside a
+     * character is that character's, and a byte past the end of the file is where it ends.
+     */
+    readonly column: number | undefined;
+    /**
+     * The key path of the setting the error is about, as the steps `get` of the path module reaches
+     * it by, where it is about one: the setting whose quote is open, or the key that was asked to be
+     * set or reached. A key in a section of an INI file is its section and then its groups; a key
+     * in no section is one step, which may hold `/`.
+     */
+    readonly path: readonly string[] | undefined;
     /** The bound the file passed, for `too_large` and `too_many_lines`. */
     readonly limit: number | undefined;
 
     /** @internal */
-    constructor(reason: Reason, place?: Place) {
+    constructor(reason: Reason, place?: Place, path?: readonly string[]) {
         const says = SAYS[reason](place?.limit);
-        super(place === undefined ? says : `line ${place.line}: ${says}`);
+        super(place === undefined ? says : `line ${place.line}, column ${place.column}: ${says}`);
         this.reason = reason;
         this.kind = reason;
         this.at = place?.at;
         this.line = place?.line;
+        this.column = place?.column;
+        this.path = path === undefined ? undefined : [...path];
         this.limit = place?.limit;
     }
 
-    /** @internal The refusal of the YAML, by the yaml package's reason, at its byte and line. */
-    static yaml(error: YamlError): ConfigError {
-        const refused = new ConfigError('yaml');
+    /**
+     * @internal The refusal of the YAML `text`, by the yaml package's reason, at its byte and line,
+     * in the column of that byte on YAML's lines, which `\n`, `\r\n` and a lone `\r` end; about
+     * the setting at `path` where the path is what it is about.
+     */
+    static yaml(error: YamlError, text: string, path?: readonly string[]): ConfigError {
+        const refused = new ConfigError('yaml', undefined, path);
+        const column = columnOf(utf8(text), error.at, true);
         Object.defineProperties(refused, {
             kind: { value: error.kind },
             at: { value: error.at },
             line: { value: error.line },
-            message: { value: error.message },
+            column: { value: column },
+            message: { value: `line ${error.line}, column ${column}: ${yamlSays(error)}` },
             cause: { value: error },
         });
         return refused;
     }
+
+    /**
+     * @internal The same error, about the setting whose key path is `path`, where it names none of
+     * its own: a setting at its place names itself first.
+     */
+    about(path: readonly string[]): this {
+        if (this.path === undefined) {
+            Object.defineProperty(this, 'path', { value: [...path] });
+        }
+        return this;
+    }
 }
 
-/** @internal Where in a file an error is: its byte of UTF-8, its line, and the bound passed. */
+/** What a refusal of the YAML says, without the place the yaml package's message starts with. */
+function yamlSays(error: YamlError): string {
+    return error.message.replace(/^line \d+: /u, '');
+}
+
+/** @internal Where in a file an error is: its byte of UTF-8, its line and column, and the bound passed. */
 export interface Place {
     readonly at: number;
     readonly line: number;
+    readonly column: number;
     readonly limit?: number;
 }
 
 /**
  * @internal The place of byte `at` of `text`'s UTF-8: its line is one more than the `\n`s before
- * it.
+ * it, and its column one more than the characters between the last of them and it.
  */
 export function placed(text: Uint8Array, at: number, limit?: number): Place {
     let line = 1;
     for (const byte of text.subarray(0, at)) {
         line += byte === 0x0a ? 1 : 0;
     }
-    return limit === undefined ? { at, line } : { at, line, limit };
+    const column = columnOf(text, at, false);
+    return limit === undefined ? { at, line, column } : { at, line, column, limit };
+}
+
+/**
+ * The column of byte `at` of `text`, from 1, in characters on its line: lines end at `\n`, and,
+ * where `everyCr`, at a lone `\r` too. A byte inside a character is that character's, and one past
+ * the end is where the text ends.
+ */
+function columnOf(text: Uint8Array, at: number, everyCr: boolean): number {
+    let end = Math.min(at, text.length);
+    while (end > 0 && end < text.length && ((text[end] ?? 0) & 0xc0) === 0x80) {
+        end -= 1;
+    }
+    let start = end;
+    for (; start > 0; start -= 1) {
+        const before = text[start - 1];
+        if (before === 0x0a || (everyCr && before === 0x0d && text[start] !== 0x0a)) {
+            break;
+        }
+    }
+    let column = 1;
+    for (const byte of text.subarray(start, end)) {
+        column += (byte & 0xc0) === 0x80 ? 0 : 1;
+    }
+    return column;
 }

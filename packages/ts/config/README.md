@@ -62,9 +62,11 @@ marker.check(written.replace('value', 'mine')).standing; // 'changed'
   `key`, `path`, `marks`, `body`, `nested`, for a list within a list in an
   INI file, or `unclosed`, where a `.env` value would close a quote an
   earlier setting leaves open or an INI line left open would take a new
-  key, or the yaml package's own kind. It says the
-  byte of UTF-8, `at`, and the line where the file is the reason, and never
-  quotes the file.
+  key, or the yaml package's own kind. It says the byte of UTF-8, `at`, the
+  `line` and the `column`, in characters on the lines the format reads, where
+  the file is the reason, and the `path` of the setting it is about where it
+  is about one, as `get` reaches it; and never quotes the file, that path
+  included, which the caller shows where it chooses.
 
 A file of settings holds credentials: a `Dotenv`, an `Ini`, a value and a
 file found to be the caller's keep their text in private fields, which no

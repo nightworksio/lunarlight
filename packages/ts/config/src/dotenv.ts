@@ -97,7 +97,7 @@ export class Dotenv {
      */
     set(key: string, value: string): void {
         if (!isKey(key)) {
-            throw new ConfigError('key');
+            throw new ConfigError('key', undefined, [key]);
         }
         const text = this.#text;
         const entry = this.#last(key);
@@ -118,9 +118,10 @@ export class Dotenv {
             // The setting that opens a quote nothing closes, and not one whose value, read, starts
             // with a quote, as `K="'"` does: nothing but such a quote changes how the settings
             // after it read.
-            const open = this.#entries.find((held) => held.open)?.start ?? text.length;
-            const at = utf8(text.slice(0, open)).length;
-            throw new ConfigError('unclosed', placed(utf8(text), at));
+            const opening = this.#entries.find((held) => held.open);
+            const at = utf8(text.slice(0, opening?.start ?? text.length)).length;
+            const path = opening === undefined ? undefined : [opening.key];
+            throw new ConfigError('unclosed', placed(utf8(text), at), path);
         }
         this.#become(read);
     }

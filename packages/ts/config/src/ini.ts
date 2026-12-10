@@ -155,11 +155,11 @@ export class Ini {
      */
     setValue(section: string | undefined, key: string, value: IniValue): void {
         if (key === '' || section === '') {
-            throw new ConfigError('key');
+            throw new ConfigError('key', undefined, steps(section, key));
         }
         const written = escaped(value);
         if (written === undefined) {
-            throw new ConfigError('nested');
+            throw new ConfigError('nested', undefined, steps(section, key));
         }
         const entry = this.#last(section, key);
         const text = this.#text;
@@ -172,8 +172,14 @@ export class Ini {
         // its own line end and took it in.
         const back = read.get(section, key);
         if (back === undefined || escaped(back) !== escaped(unescaped(written))) {
-            const taking = utf8(text.slice(0, this.#taking(at))).length;
-            throw new ConfigError('unclosed', placed(utf8(text), taking));
+            const start = this.#taking(at);
+            const taking = utf8(text.slice(0, start)).length;
+            // The line that would take it in is a setting's, or a header's or a comment's, which is no
+            // setting's.
+            const setting = this.#entries.find((entry) => entry.start === start);
+            const path =
+                setting === undefined ? undefined : steps(this.#sectionOf(setting), setting.key);
+            throw new ConfigError('unclosed', placed(utf8(text), taking), path);
         }
         this.#become(read);
     }
@@ -374,4 +380,13 @@ function entry(
         rawEnd: Math.max(raw, equals + 1 + trimmedEnd(after, /[ \t]/u).length),
         end: afterLine(text, end),
     };
+}
+
+/**
+ * The key path of the key `key` of `section`, as `get` of the path module reaches it: the section
+ * and then the key's groups, or the key whole as one step where it is in no section, since a first
+ * step of more is read as a section.
+ */
+function steps(section: string | undefined, key: string): string[] {
+    return section === undefined ? [key] : [section, ...key.split('/')];
 }
