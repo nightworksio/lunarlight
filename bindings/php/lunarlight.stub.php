@@ -183,7 +183,11 @@ namespace Lunarlight\Native\MessageFormat {
         /** @return array<string, string> */
         public function categories(): array {}
 
-        /** @return array<string, array{integers: list<string>, more_integers: bool, decimals: list<string>, more_decimals: bool}> */
+        /**
+         * @return array<string, array{
+         *     integers: list<string>, more_integers: bool, decimals: list<string>, more_decimals: bool
+         * }>
+         */
         public function samples(): array {}
     }
 
