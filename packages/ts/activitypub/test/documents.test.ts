@@ -228,10 +228,16 @@ test('a document is read as JSON within its limits, as the Rust crate reads it',
     const shallow = new Limits().depth(2);
     expect(kind(() => webfinger.Jrd.read('{"a":[[]]}', shallow))).toBe('too_deep');
     expect(kind(() => webfinger.Jrd.read('{"a":[]}', shallow))).toBe('ok');
-    expect(kind(() => webfinger.Jrd.read('{}', new Limits().depth(-1)))).toBe('too_deep');
+    expect(kind(() => webfinger.Jrd.read('{}', new Limits().depth(0)))).toBe('too_deep');
     expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(1)))).toBe('too_large');
     expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(2)))).toBe('ok');
-    expect(kind(() => webfinger.Jrd.read('', new Limits().bytes(-1)))).toBe('too_large');
+    expect(kind(() => webfinger.Jrd.read('{}', new Limits().bytes(0)))).toBe('too_large');
+    for (const wrong of [-1, 0.5]) {
+        expect(() => new Limits().bytes(wrong)).toThrow(
+            new RangeError(`a limit is a count, not ${String(wrong)}`),
+        );
+        expect(() => new Limits().depth(wrong)).toThrow(RangeError);
+    }
     expect([new Limits().mostBytes(), new Limits().mostDepth()]).toEqual([256 * 1024, 32]);
     const set = shallow.bytes(5);
     expect([set.mostBytes(), set.mostDepth()]).toEqual([5, 2]);

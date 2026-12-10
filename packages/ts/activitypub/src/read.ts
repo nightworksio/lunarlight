@@ -10,7 +10,7 @@
 // keep a different one.
 
 import type { MediaReading } from '@nightworksio/lunarlight-http';
-import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, counts, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Json,
     type JsonError,
@@ -32,24 +32,37 @@ export type Body = Uint8Array | string;
  * 256 KiB, 32 deep: far past any actor's document, and small enough that a request naming a
  * hostile document costs its reader little.
  *
- * `new Limits()` gives those, and each method that sets a bound answers new limits. A bound below
- * zero reads nothing: no document is that short or that shallow.
+ * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
 export class Limits {
     readonly #bytes: number;
     readonly #depth: number;
 
+    /**
+     * At most `bytes` bytes of a document, its arrays and objects nested at most `depth` deep.
+     *
+     * @throws {RangeError} where either is not a whole number, or is negative
+     */
     constructor(bytes: number = 256 * 1024, depth = 32) {
+        counts(bytes, depth);
         this.#bytes = bytes;
         this.#depth = depth;
     }
 
-    /** The same limits, reading at most `bytes` bytes of a document. */
+    /**
+     * The same limits, reading at most `bytes` bytes of a document.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
     bytes(bytes: number): Limits {
         return new Limits(bytes, this.#depth);
     }
 
-    /** The same limits, reading arrays and objects nested at most `depth` deep. */
+    /**
+     * The same limits, reading arrays and objects nested at most `depth` deep.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
     depth(depth: number): Limits {
         return new Limits(this.#bytes, depth);
     }
