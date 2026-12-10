@@ -6,7 +6,7 @@
 // to be one, but it is not held against the date: it says nothing the date does not, and services
 // copy examples that name the wrong one.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { days, longerThan } from '@nightworksio/lunarlight-bytes';
 
 import { trimmed } from './trim.ts';
 
@@ -91,7 +91,7 @@ function read(text: string): number | undefined {
     ) {
         return undefined;
     }
-    const at = daysOf(year, months + 1, d) * 86_400 + h * 3600 + m * 60 + Math.min(s, 59) - offset;
+    const at = days(year, months + 1, d) * 86_400 + h * 3600 + m * 60 + Math.min(s, 59) - offset;
     return at <= LAST ? at : undefined;
 }
 
@@ -102,22 +102,6 @@ function read(text: string): number | undefined {
 export function longestOf(year: number, month: number): number {
     const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
     return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
-}
-
-/** The days from 1970-01-01 to the date, by the proleptic Gregorian calendar. */
-export function daysOf(year: number, month: number, day: number): number {
-    const shifted = month <= 2 ? year - 1 : year;
-    const era = Math.floor(shifted / 400);
-    const ofEra = shifted - era * 400;
-    const ofYear = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
-    return (
-        era * 146_097 +
-        ofEra * 365 +
-        Math.floor(ofEra / 4) -
-        Math.floor(ofEra / 100) +
-        ofYear -
-        719_468
-    );
 }
 
 /**

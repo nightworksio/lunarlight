@@ -3,7 +3,9 @@
 // A service writes a moment this way in a rate limit's reset, and an API in its answers, so every
 // package that reads one reads it here and reads it alike.
 
-import { LAST, daysOf, longestOf } from './date.ts';
+import { days } from '@nightworksio/lunarlight-bytes';
+
+import { LAST, longestOf } from './date.ts';
 
 /**
  * A moment: its whole seconds since 1970, and the nanoseconds after them. Two numbers, because a
@@ -108,7 +110,7 @@ export function timestamp(text: string): Timestamp | undefined {
     ) {
         return undefined;
     }
-    const at = daysOf(y, mo, d) * 86_400 + h * 3600 + mi * 60 + Math.min(s, 59) - offset;
+    const at = days(y, mo, d) * 86_400 + h * 3600 + mi * 60 + Math.min(s, 59) - offset;
     // A year of six digits may be far past either end, and is not read: the Rust crate holds no
     // such moment.
     return at < EARLIEST_TIMESTAMP || at > LATEST_TIMESTAMP ? undefined : [at, nanosOf(found[11])];
