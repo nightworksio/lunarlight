@@ -76,7 +76,7 @@ export function read(text: string, limits: Limits): Node {
 /** The member `key` of `object`, where it is an object that has one. */
 export function member(object: Node | undefined, key: string): Node | undefined {
     return object?.kind === 'object'
-        ? object.children.findLast((child) => child.key?.name === key)
+        ? object.children.findLast((child) => child.name() === key)
         : undefined;
 }
 
