@@ -99,8 +99,10 @@ final class Size
         $parts = explode('.', $number, 2);
         $whole = $parts[0];
         $fraction = $parts[1] ?? '';
-        $decimal = static fn(#[SensitiveParameter] string $part): bool
-            => strspn($part, '0123456789') === \strlen($part);
+        $decimal = static fn(
+            #[SensitiveParameter]
+            string $part,
+        ): bool => strspn($part, '0123456789') === \strlen($part);
         if ($whole === '' || (\count($parts) === 2 && $fraction === '') || !$decimal($whole) || !$decimal($fraction)) {
             throw new UnitsError(Reason::Number);
         }
