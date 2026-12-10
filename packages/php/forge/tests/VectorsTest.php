@@ -12,7 +12,9 @@ use Lunarlight\Forge\Check;
 use Lunarlight\Forge\Comment;
 use Lunarlight\Forge\Commit;
 use Lunarlight\Forge\Committed;
+use Lunarlight\Forge\Delivery;
 use Lunarlight\Forge\Entry;
+use Lunarlight\Forge\EventLimits;
 use Lunarlight\Forge\File;
 use Lunarlight\Forge\Forge;
 use Lunarlight\Forge\ForgeError;
@@ -26,13 +28,18 @@ use Lunarlight\Forge\NewPull;
 use Lunarlight\Forge\NewRelease;
 use Lunarlight\Forge\On;
 use Lunarlight\Forge\Person;
+use Lunarlight\Forge\PullEvent;
 use Lunarlight\Forge\PullRequest;
+use Lunarlight\Forge\Push;
+use Lunarlight\Forge\PushedCommit;
 use Lunarlight\Forge\Release;
+use Lunarlight\Forge\ReleaseEvent;
 use Lunarlight\Forge\Repository;
 use Lunarlight\Forge\Required;
 use Lunarlight\Forge\Revision;
 use Lunarlight\Forge\Token;
 use Lunarlight\Forge\Which;
+use Lunarlight\Forge\WorkflowRun;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Flow;
 use Lunarlight\Http\Request;
@@ -63,7 +70,7 @@ final class VectorsTest extends VectorsTestCase
     /** What an input may hold. */
     private const array INPUTS = [
         'forge', 'api', 'http', 'path', 'project', 'repository', 'token', 'agent', 'page', 'items', 'pages', 'call',
-        'status', 'headers', 'body', 'answers',
+        'status', 'headers', 'body', 'answers', 'bytes', 'commits', 'github_pushed',
     ];
 
     private string $case = '';
@@ -86,6 +93,7 @@ final class VectorsTest extends VectorsTestCase
                 'answer' => self::answered($input),
                 'pages' => self::pages($input),
                 'flow' => self::flowed($input),
+                'event' => self::event($input),
                 default => throw new RuntimeException("no kind of case {$this->case}"),
             }];
         } catch (ForgeError $error) {
@@ -226,6 +234,79 @@ final class VectorsTest extends VectorsTestCase
                     'body' => $body === null ? null : json_decode($body, flags: JSON_THROW_ON_ERROR),
                 ];
             }, $asked),
+        ];
+    }
+
+    /**
+     * What a delivery's headers name, and its event read from its body.
+     *
+     * @return array<string, mixed>
+     */
+    private static function event(Input $input): array
+    {
+        $headers = [];
+        foreach (array_map(self::pair(...), $input->list('headers')) as [$name, $value]) {
+            $headers[$name][] = $value;
+        }
+        $named = $input->maybe('forge');
+        $delivery = $named === null
+            ? Delivery::fromHeaders($headers)
+            : Delivery::fromForge(Forge::named($named) ?? throw new RuntimeException('no such forge'), $headers);
+        $limits = new EventLimits();
+        if ($input->has('bytes')) {
+            $limits = $limits->bytes($input->number('bytes'));
+        }
+        if ($input->has('commits')) {
+            $limits = $limits->commits($input->number('commits'));
+        }
+        if ($input->has('github_pushed')) {
+            $limits = $limits->githubPushed($input->number('github_pushed'));
+        }
+        $found = $delivery->read($input->text('body'), $limits);
+
+        return [
+            'forge' => $delivery->forge()->name(),
+            'name' => $delivery->name(),
+            'kind' => $delivery->kind()->value,
+            'event' => match (true) {
+                $found === null => null,
+                $found instanceof Push => self::pushed($found),
+                $found instanceof ReleaseEvent => [
+                    'repository' => $found->repository(), 'action' => $found->action()->value,
+                    'said' => $found->said(), 'release' => self::release($found->release()),
+                ],
+                $found instanceof PullEvent => [
+                    'repository' => $found->repository(), 'action' => $found->action()->value,
+                    'said' => $found->said(), 'before' => $found->before(), 'pull' => self::pull($found->pull()),
+                ],
+                $found instanceof WorkflowRun => self::ran($found),
+            },
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function pushed(Push $push): array
+    {
+        return [
+            'repository' => $push->repository(), 'ref' => $push->reference(), 'branch' => $push->branch(),
+            'tag' => $push->tag(), 'before' => $push->before(), 'after' => $push->after(),
+            'created' => $push->created(), 'deleted' => $push->deleted(),
+            'commits' => array_map(static fn(PushedCommit $pushed): array => [
+                'commit' => self::commit($pushed->commit()), 'added' => $pushed->added(),
+                'modified' => $pushed->modified(), 'removed' => $pushed->removed(),
+            ], $push->commits()),
+            'paths' => $push->paths(), 'total' => $push->total(), 'cut_short' => $push->cutShort(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function ran(WorkflowRun $run): array
+    {
+        return [
+            'repository' => $run->repository(), 'id' => $run->id(), 'number' => $run->number(),
+            'attempt' => $run->attempt(), 'workflow' => $run->workflow(), 'event' => $run->event(),
+            'reference' => $run->reference(), 'sha' => $run->sha(), 'state' => $run->state()->value,
+            'said' => $run->said(), 'url' => $run->url(), 'title' => $run->title(),
         ];
     }
 

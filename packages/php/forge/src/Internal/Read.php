@@ -29,6 +29,9 @@ final class Read
      */
     private const int DEPTH = 127;
 
+    /** What GitLab writes after the time of day in a webhook's times, which are in UTC. */
+    private const string GITLAB_UTC = ' UTC';
+
     /** The value `body` is, read whole, where it is JSON. */
     public static function root(#[SensitiveParameter] string $body): Node
     {
@@ -132,6 +135,17 @@ final class Read
     }
 
     /**
+     * The member `name`, a number as {@see Read::number()} reads one, where it is written and is not
+     * `null`.
+     *
+     * @param array<string, Node> $members
+     */
+    public static function maybeNumber(#[SensitiveParameter] array $members, string $name): ?int
+    {
+        return self::maybe($members, $name) === null ? null : self::number($members, $name);
+    }
+
+    /**
      * The member `name`, a bool, and false where it is not written. One written as `null` is no
      * bool.
      *
@@ -211,10 +225,58 @@ final class Read
         return Moment::parse($text) ?? throw self::malformed();
     }
 
+    /**
+     * The moment `text` writes, as RFC 3339 does, with any offset, or as GitLab writes most of the
+     * times in its webhooks, a date and a time of day in UTC parted by a space and followed by
+     * ` UTC`: `2026-10-28 21:42:40 UTC`.
+     */
+    public static function hookAt(#[SensitiveParameter] string $text): Moment
+    {
+        if (str_ends_with($text, self::GITLAB_UTC)) {
+            $civil = substr($text, 0, -\strlen(self::GITLAB_UTC));
+            $space = strpos($civil, ' ');
+            if ($space !== false) {
+                return self::at(substr($civil, 0, $space) . 'T' . substr($civil, $space + 1) . 'Z');
+            }
+        }
+
+        return self::at($text);
+    }
+
+    /** The moment `text` writes as {@see Read::hookAt()} reads one, where it writes one. */
+    public static function hookAtAny(#[SensitiveParameter] ?string $text): ?Moment
+    {
+        return $text === null ? null : self::hookAt($text);
+    }
+
     /** The moment `text` writes, where it writes one. */
     public static function atAny(#[SensitiveParameter] ?string $text): ?Moment
     {
         return $text === null ? null : self::at($text);
+    }
+
+    /**
+     * The full path of the repository GitHub, Forgejo and Gitea name as `repository` in a webhook
+     * delivery.
+     *
+     * @param array<string, Node> $members
+     */
+    public static function repository(#[SensitiveParameter] array $members): string
+    {
+        return self::text(self::members(self::needed($members, 'repository'), ['full_name']), 'full_name');
+    }
+
+    /**
+     * The full path of the project GitLab names as `project` in a webhook delivery.
+     *
+     * @param array<string, Node> $members
+     */
+    public static function project(#[SensitiveParameter] array $members): string
+    {
+        return self::text(
+            self::members(self::needed($members, 'project'), ['path_with_namespace']),
+            'path_with_namespace',
+        );
     }
 
     public static function malformed(): ForgeError

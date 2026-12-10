@@ -33,9 +33,9 @@ enum Kind: string
     case TooMany = 'too_many';
     /** The forge's API cannot do what was asked of it. */
     case Unsupported = 'unsupported';
-    /** An answer is not the JSON it should be. */
+    /** An answer, or a webhook delivery's body, is not the JSON it should be. */
     case Malformed = 'malformed';
-    /** An answer's body is longer than the request reads. */
+    /** An answer's body is longer than the request reads, or a webhook delivery's than {@see EventLimits} reads. */
     case TooLong = 'too_long';
     /** A `Link` of a listing is not written as RFC 8288 says. */
     case BadLink = 'bad_link';
@@ -58,6 +58,11 @@ enum Kind: string
     case Conflict = 'conflict';
     /** What a write names is not there: the repository, the branch, or the commit a branch is made from. */
     case Missing = 'missing';
+    /**
+     * A webhook delivery's headers name no forge's event: none of `X-GitHub-Event`, `X-Gitlab-Event`,
+     * `X-Forgejo-Event` and `X-Gitea-Event`, or not the one of the forge it was read as.
+     */
+    case NotAnEvent = 'not_an_event';
     /** The forge answered with a status this does not read as an answer. */
     case Answered = 'answered';
     /** Nothing answered, as the caller's client said by an {@see Unanswered}. */
@@ -84,6 +89,7 @@ enum Kind: string
             self::NotAFile => 'what is at the path is not a file',
             self::Conflict => 'the branch holds other than the write expected',
             self::Missing => 'the repository, the branch or the commit the write names is not there',
+            self::NotAnEvent => "the delivery's headers name no forge's event",
             self::Answered => 'the forge answered with a status that is no answer to what was asked',
             self::Unanswered => 'nothing answered',
         };

@@ -21,7 +21,8 @@ final readonly class Release
         'tag_name', 'name', 'description', 'created_at', 'released_at', 'upcoming_release', '_links',
     ];
 
-    private function __construct(
+    /** @internal */
+    public function __construct(
         #[SensitiveParameter]
         private string $tag,
         private ?string $name,
@@ -39,7 +40,8 @@ final readonly class Release
     /**
      * The release `node` describes, as `forge` writes one.
      */
-    private static function read(Forge $forge, Node $node): self
+    /** @internal */
+    public static function read(Forge $forge, Node $node): self
     {
         if ($forge === Forge::GitLab) {
             $members = Read::members($node, self::LAB);

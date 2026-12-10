@@ -105,6 +105,11 @@ final class ForgeError extends RuntimeException implements Explain
                 'Nothing was written.',
                 'Make the branch, or name one that is there.',
             ],
+            Kind::NotAnEvent => [
+                "The delivery's headers name no event of a forge this reads.",
+                'Nothing of the delivery was read.',
+                "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
+            ],
             Kind::Unsupported => [
                 "The forge's API cannot do what was asked.",
                 self::UNASKED,

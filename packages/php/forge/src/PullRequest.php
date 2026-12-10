@@ -31,8 +31,12 @@ final readonly class PullRequest
         'labels',
     ];
 
-    /** @param list<string> $labels */
-    private function __construct(
+    /**
+     * @param list<string> $labels
+     *
+     * @internal
+     */
+    public function __construct(
         private int $number,
         private string $title,
         #[SensitiveParameter]
@@ -59,8 +63,10 @@ final readonly class PullRequest
 
     /**
      * The pull request `node` describes, as `forge` writes one.
+     *
+     * @internal
      */
-    private static function read(Forge $forge, Node $node): self
+    public static function read(Forge $forge, Node $node): self
     {
         return $forge === Forge::GitLab ? self::lab($node) : self::hub($forge, $node);
     }
@@ -301,13 +307,7 @@ final readonly class PullRequest
             Read::maybeText($members, 'sha'),
             Read::texts($members, 'labels'),
         ];
-        $state = match ($state) {
-            // Locked is the moment it is merged: it is open until it is.
-            'opened', 'locked' => State::Open,
-            'merged' => State::Merged,
-            'closed' => State::Closed,
-            default => throw Read::malformed(),
-        };
+        $state = self::labState($state);
 
         // `work_in_progress` is the name GitLab gave a draft before `draft`; `merge_user` is the name
         // it gives who merged, `merged_by` the one it gave before and still sends.
@@ -329,6 +329,22 @@ final readonly class PullRequest
             Read::atAny($mergedAt),
             Read::atAny($closed),
         );
+    }
+
+    /**
+     * Where a GitLab merge request whose `state` is `said` stands.
+     *
+     * @internal
+     */
+    public static function labState(string $said): State
+    {
+        return match ($said) {
+            // Locked is the moment it is merged: it is open until it is.
+            'opened', 'locked' => State::Open,
+            'merged' => State::Merged,
+            'closed' => State::Closed,
+            default => throw Read::malformed(),
+        };
     }
 
     /**

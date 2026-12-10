@@ -82,6 +82,23 @@ $made = $repository->openIssue(new NewIssue('It broke')->body('Here is how.'))->
   is, and one is made where none is within the listing's limits. Anyone who
   may comment may write the marker too, so a comment of anyone else is
   passed over and never edited.
+- `Delivery::fromHeaders` tells which forge sent a webhook delivery and
+  which `EventKind` it is, by `X-Forgejo-Event`, `X-Gitea-Event`,
+  `X-Gitlab-Event` and `X-GitHub-Event` in that order, as Forgejo and Gitea
+  send GitHub's header too and Forgejo Gitea's; `Delivery::fromForge` reads
+  one forge's alone. It takes the headers as the webhook package's
+  `Verifier` does, each value or list of values by its name. GitLab's `Push
+  Hook` and `Tag Push Hook` are both a push. `read` reads its body within
+  `EventLimits` into a `Push`, with its reference, the commits before and
+  after, its `PushedCommit`s, every path they changed and whether the forge
+  cut the list short (GitHub lists at most `EventLimits::GITHUB_PUSHED` and
+  says nothing of the rest; GitLab and Forgejo say how many were pushed), a
+  `ReleaseEvent`, a `PullEvent` or a `WorkflowRun`, each action read into
+  one with the forge's own word kept in `said()`; an event of no kind read
+  is null, its body unread. Whether the delivery came from its forge is the
+  webhook package's to verify, by the scheme of the forge its headers name
+  (`github`, `gitlab` or `forgejo_gitea`), before its body is read; a
+  header names a forge only once that holds.
 - A refusal is a `ForgeError` with the `kind()` it has in every language,
   and `reason()` as a `Kind`: a rate limit reached is told from a token
   refused, with how long to wait where the forge says, by its

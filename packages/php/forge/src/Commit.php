@@ -20,8 +20,12 @@ final readonly class Commit
         'committed_date', 'parent_ids', 'web_url',
     ];
 
-    /** @param list<string> $parents */
-    private function __construct(
+    /**
+     * @param list<string> $parents
+     *
+     * @internal
+     */
+    public function __construct(
         #[SensitiveParameter]
         private string $sha,
         private string $message,

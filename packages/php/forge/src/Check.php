@@ -47,11 +47,7 @@ final readonly class Check
             $url = Read::maybeText($members, 'html_url');
             $output = Read::maybe($members, 'output');
             $title = $output === null ? null : Read::maybeText(Read::members($output, ['title']), 'title');
-            $state = match (true) {
-                $status !== 'completed' => CheckState::Pending,
-                \in_array($conclusion, self::PASSING_RUN, true) => CheckState::Passed,
-                default => CheckState::Failed,
-            };
+            $state = self::runState($status, $conclusion);
             $checks[] = new self($name, CheckKind::Run, $state, $conclusion ?? $status, $url, $title, false);
         }
 
@@ -98,6 +94,21 @@ final readonly class Check
         }
 
         return [$checks, \count($nodes)];
+    }
+
+    /**
+     * The state of a GitHub check run, or a workflow run, that is `status`, and `conclusion` where it
+     * is done.
+     *
+     * @internal
+     */
+    public static function runState(string $status, ?string $conclusion): CheckState
+    {
+        return match (true) {
+            $status !== 'completed' => CheckState::Pending,
+            \in_array($conclusion, self::PASSING_RUN, true) => CheckState::Passed,
+            default => CheckState::Failed,
+        };
     }
 
     /** Its name: a check run's, a status's context, a GitLab job's name. A branch requires a check by this name. */
@@ -165,8 +176,12 @@ final readonly class Check
         return $state && $status ? throw Read::malformed() : ($status ? 'status' : 'state');
     }
 
-    /** The state of a status that `forge` says is `said`, which may fail where `allowed`. */
-    private static function stateFrom(Forge $forge, #[SensitiveParameter] string $said, bool $allowed): CheckState
+    /**
+     * The state of a status that `forge` says is `said`, which may fail where `allowed`.
+     *
+     * @internal
+     */
+    public static function stateFrom(Forge $forge, #[SensitiveParameter] string $said, bool $allowed): CheckState
     {
         $gitlab = $forge === Forge::GitLab;
 
