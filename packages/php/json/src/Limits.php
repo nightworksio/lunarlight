@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Json;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 
 /**
  * The most a text may be read at: how many bytes, and how many arrays and objects may be open at
@@ -22,9 +23,7 @@ final readonly class Limits
     /** @throws InvalidArgumentException where either is negative */
     public function __construct(private int $bytes = self::BYTES, private int $depth = self::DEPTH)
     {
-        if ($bytes < 0 || $depth < 0) {
-            throw new InvalidArgumentException('limits are not negative');
-        }
+        Bounds::counts($bytes, $depth);
     }
 
     /**

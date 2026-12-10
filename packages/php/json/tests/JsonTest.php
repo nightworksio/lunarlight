@@ -181,7 +181,7 @@ final class JsonTest extends TestCase
 
     public function testALimitIsNotNegative(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionObject(new InvalidArgumentException('a limit is a count, not -1'));
         new Limits()->depth(-1);
     }
 
@@ -194,8 +194,8 @@ final class JsonTest extends TestCase
 
     public function testABytesLimitIsNotNegative(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        new Limits()->bytes(-1);
+        $this->expectExceptionObject(new InvalidArgumentException('a limit is a count, not -2'));
+        new Limits()->bytes(-2);
     }
 
     public function testEachLimitIsSetAloneOnNewLimits(): void

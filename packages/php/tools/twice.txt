@@ -25,10 +25,6 @@ packages/php/codeowners/tests/GoTest.php:GoTest::anywhere
 packages/php/codeowners/tests/EdgesTest.php:EdgesTest::reads
 packages/php/codeowners/tests/GoTest.php:GoTest::reads
 
-# Not in Q13: two packages refuse a negative pair of limits the same way.
-packages/php/config/src/Limits.php:Limits::__construct
-packages/php/json/src/Limits.php:Limits::__construct
-
 # Not in Q13: crypto-rustcrypto's vector test is crypto's, written again.
 packages/php/crypto-rustcrypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
 packages/php/crypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
