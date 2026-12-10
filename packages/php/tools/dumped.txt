@@ -16,6 +16,11 @@ packages/php/gateway/src/Slack/Envelope.php:Envelope::$kind the kind of delivery
 packages/php/gateway/src/Slack/Envelope.php:Envelope::$reason why Slack delivered again, which __debugInfo shows through jsonSerialize
 packages/php/http/src/Reference.php:Reference::$scheme the scheme, which __debugInfo shows through its method
 packages/php/http/src/Request.php:Request::$headers each name with a SecretText value, which shows what __debugInfo shows
+packages/php/ical/src/Component.php:Component::$components components that each hold their properties' values out of reach
+packages/php/ical/src/Component.php:Component::$properties properties that each hold their value out of reach
+packages/php/ical/src/Event.php:Event::$components components that each hold their properties' values out of reach
+packages/php/ical/src/Event.php:Event::$extra properties that each hold their value out of reach
+packages/php/ical/src/Property.php:Property::$params parameters that each hold their values out of reach
 packages/php/json/src/Document.php:Document::$duplicates the byte spans of each key written twice, numbers alone
 packages/php/redact/src/Learned.php:Learned::$crowded a word for whether many values are held
 packages/php/redact/src/Learned.php:Learned::$marker the marker a removed value is written as

@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-ical",
+  "description": "iCalendar files read within bounds and written so that nothing in a value can start a property of its own, as the Rust crate reads and writes them",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Ical\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Ical\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh ical check",
+    "vectors": "../tools/run.sh ical vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
