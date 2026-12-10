@@ -192,8 +192,9 @@ test('a unit that is a slip of a symbol is refused with it', () => {
     const cases: [string, Bare, string][] = [
         ['10 MBB', 'refused', 'MB'],
         ['1 ZB', 'refused', 'B'],
-        // `kB` and `KiB` are each one edit from `Ki`; the first listed wins.
-        ['1 Ki', 'binary', 'kB'],
+        // `kB` and `KiB` are each one edit from `Ki`, and `Ki` begins `KiB`.
+        ['1 Ki', 'binary', 'KiB'],
+        ['5 Gi', 'refused', 'GiB'],
         ['1 K', 'binary', 'B'],
         ['1 k\ud800', 'refused', 'kB'],
     ];
