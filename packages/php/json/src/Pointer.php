@@ -6,16 +6,27 @@ namespace Lunarlight\Json;
 
 use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * A JSON Pointer (RFC 6901): the tokens on the way to a value, each a key of an object or an index
  * of an array, held as they read once their escapes are undone, as the Rust crate's `Pointer` holds
  * them. The empty pointer names the whole document.
+ *
+ * A dump shows its tokens by their count alone: they are held in a `SensitiveParameterValue`, so
+ * neither `var_export`, a cast to an array nor `json_encode` reads them, and a pointer is not
+ * serialised.
  */
 final readonly class Pointer
 {
+    /** The tokens, out of every dump's reach. */
+    private SensitiveParameterValue $parts;
+
     /** @param list<string> $parts */
-    private function __construct(#[SensitiveParameter] private array $parts) {}
+    private function __construct(#[SensitiveParameter] array $parts)
+    {
+        $this->parts = new SensitiveParameterValue($parts);
+    }
 
     /** The pointer to the whole document. */
     public static function root(): self
@@ -60,7 +71,7 @@ final readonly class Pointer
     /** The pointer one token deeper: `token` is a key or an index, as it reads. */
     public function child(#[SensitiveParameter] string $token): self
     {
-        return new self([...$this->parts, $token]);
+        return new self([...$this->tokens(), $token]);
     }
 
     /**
@@ -70,13 +81,14 @@ final readonly class Pointer
      */
     public function tokens(): array
     {
-        return $this->parts;
+        /** @var list<string> */
+        return $this->parts->getValue();
     }
 
     /** Whether it names the whole document. */
     public function isRoot(): bool
     {
-        return $this->parts === [];
+        return $this->tokens() === [];
     }
 
     /** The pointer as RFC 6901 writes it, each token escaped. */
@@ -84,13 +96,13 @@ final readonly class Pointer
     {
         return implode('', Lists::map(
             static fn(#[SensitiveParameter] string $token): string => '/' . strtr($token, ['~' => '~0', '/' => '~1']),
-            $this->parts,
+            $this->tokens(),
         ));
     }
 
     /** @return array{tokens: int} */
     public function __debugInfo(): array
     {
-        return ['tokens' => \count($this->parts)];
+        return ['tokens' => \count($this->tokens())];
     }
 }

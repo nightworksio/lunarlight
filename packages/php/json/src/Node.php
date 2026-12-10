@@ -6,13 +6,21 @@ namespace Lunarlight\Json;
 
 use Lunarlight\Bytes\Lists;
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * A value of a document, and where it stands: its kind, the bytes from its first to past its last,
  * the path to it, the key of the member it is the value of, and, for a scalar, what it says.
+ *
+ * A dump shows its kind and its span alone: the path, what it says and its children are held in a
+ * `SensitiveParameterValue` and read through their methods, so neither `var_export`, a cast to an
+ * array nor `json_encode` reads them, and a node is not serialised.
  */
 final readonly class Node
 {
+    /** The path, what it says and its children, out of every dump's reach. */
+    private SensitiveParameterValue $held;
+
     /**
      * @param 'null'|'bool'|'number'|'string'|'array'|'object' $kind
      * @param array{int, int} $span
@@ -28,14 +36,16 @@ final readonly class Node
         #[SensitiveParameter]
         public array $span,
         #[SensitiveParameter]
-        public array $path,
+        array $path,
         public ?Key $key,
         #[SensitiveParameter]
-        public string|bool|null $said,
+        string|bool|null $said,
         #[SensitiveParameter]
-        public array $children,
+        array $children,
         public bool $shadowed,
-    ) {}
+    ) {
+        $this->held = new SensitiveParameterValue([$path, $said, $children]);
+    }
 
     /**
      * The path to it from the root of its document: each key and index on the way.
@@ -44,13 +54,13 @@ final readonly class Node
      */
     public function path(): array
     {
-        return $this->path;
+        return $this->held()[0];
     }
 
     /** What a string says, a number as it is written, or a bool; null for any other value. */
     public function said(): string|bool|null
     {
-        return $this->said;
+        return $this->held()[1];
     }
 
     /**
@@ -60,14 +70,14 @@ final readonly class Node
      */
     public function children(): array
     {
-        return $this->children;
+        return $this->held()[2];
     }
 
     /** The pointer that names it, from the root of its document, as its path names it. */
     public function pointer(): Pointer
     {
         return Lists::reduce(
-            $this->path,
+            $this->path(),
             static fn(
                 Pointer $pointer,
                 #[SensitiveParameter]
@@ -84,17 +94,17 @@ final readonly class Node
     public function value(): mixed
     {
         return match ($this->kind) {
-            'array' => array_map(static fn(self $item): mixed => $item->value(), $this->children),
+            'array' => array_map(static fn(self $item): mixed => $item->value(), $this->children()),
             'object' => new JsonObject(array_column(
                 array_map(
-                    static fn(self $member): array => [$member->key->name ?? '', $member->value()],
-                    $this->children,
+                    static fn(self $member): array => [$member->key?->name() ?? '', $member->value()],
+                    $this->children(),
                 ),
                 1,
                 0,
             )),
-            'number' => new JsonNumber((string) $this->said),
-            default => $this->said,
+            'number' => new JsonNumber((string) $this->said()),
+            default => $this->said(),
         };
     }
 
@@ -106,5 +116,16 @@ final readonly class Node
     public function __debugInfo(): array
     {
         return ['kind' => $this->kind, 'span' => $this->span];
+    }
+
+    /**
+     * What {@see Node::$held} keeps: the path, what it says and its children.
+     *
+     * @return array{list<int|string>, string|bool|null, list<Node>}
+     */
+    private function held(): array
+    {
+        /** @var array{list<int|string>, string|bool|null, list<Node>} */
+        return $this->held->getValue();
     }
 }

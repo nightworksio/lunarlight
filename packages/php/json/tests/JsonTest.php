@@ -10,6 +10,8 @@ use Lunarlight\Json\JsonError;
 use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\JsonObject;
 use Lunarlight\Json\Limits;
+use Lunarlight\Json\NewValue;
+use Lunarlight\Json\Pointer;
 use Lunarlight\Json\Reason;
 use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -236,12 +238,16 @@ final class JsonTest extends TestCase
         self::assertIsArray($items);
         $number = $items[0];
         self::assertInstanceOf(JsonNumber::class, $number);
-        $shown = [$document, $root, $token, $keyed->key, $value, $number];
+        $pointer = Pointer::parse('/hunter3/1/pin');
+        $written = NewValue::array([NewValue::string('hunter2'), NewValue::object([['pin', NewValue::null()]])]);
+        $key = $keyed->key;
+        self::assertNotNull($key);
+        $shown = [$document, $root, $token, $key, $value, $number, $pointer, $written];
         foreach ($shown as $one) {
             ob_start();
             var_dump($one);
             $dumped = (string) ob_get_clean();
-            foreach ([$dumped, print_r($one, true)] as $dump) {
+            foreach ([$dumped, print_r($one, true), Dumps::of($one)] as $dump) {
                 self::assertDoesNotMatchRegularExpression('/hunter|4545|pin|true|access|refresh/', $dump);
             }
         }
@@ -251,6 +257,16 @@ final class JsonTest extends TestCase
         self::assertSame(['span' => [28, 37]], $keyed->key?->__debugInfo());
         self::assertSame(['members' => 3], $value->__debugInfo());
         self::assertSame([], $number->__debugInfo());
-        self::assertDoesNotMatchRegularExpression('/hunter|4545|pin|true|access|refresh/', Dumps::of($document));
+        self::assertSame(
+            [['hunter3'], 'hunter2', 'access_token', '4545', ['hunter3', '1', 'pin'], '["hunter2",{"pin":null}]'],
+            [
+                $keyed->path(),
+                $token->said(),
+                $token->key?->name(),
+                $number->written(),
+                $pointer->tokens(),
+                $written->compact(),
+            ],
+        );
     }
 }

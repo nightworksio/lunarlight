@@ -17,8 +17,9 @@ use SensitiveParameterValue;
 final readonly class NewValue
 {
     /**
-     * The text of a number, a string or a raw value, and an object's keys with their values, kept
-     * in a `SensitiveParameterValue`, so that neither `var_export` nor a cast to an array shows them.
+     * The text of a number, a string or a raw value, an object's keys with their values and an
+     * array's items, kept in a `SensitiveParameterValue`, so that neither `var_export` nor a cast
+     * to an array shows them.
      */
     private SensitiveParameterValue $held;
 
@@ -34,11 +35,11 @@ final readonly class NewValue
         #[SensitiveParameter]
         string $text = '',
         #[SensitiveParameter]
-        private array $items = [],
+        array $items = [],
         #[SensitiveParameter]
         array $members = [],
     ) {
-        $this->held = new SensitiveParameterValue([$text, $members]);
+        $this->held = new SensitiveParameterValue([$text, $members, $items]);
     }
 
     /** `null`. */
@@ -118,11 +119,11 @@ final readonly class NewValue
                 $written .= $next;
                 continue;
             }
-            /** @var array{string, list<array{string, NewValue}>} $held */
+            /** @var array{string, list<array{string, NewValue}>, list<NewValue>} $held */
             $held = $next->held->getValue();
-            [$text, $members] = $held;
+            [$text, $members, $items] = $held;
             $parts = [];
-            foreach ($next->kind === 'object' ? $members : $next->items as $at => $part) {
+            foreach ($next->kind === 'object' ? $members : $items as $at => $part) {
                 if ($at > 0) {
                     $parts[] = ',';
                 }
