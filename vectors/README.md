@@ -195,6 +195,7 @@ validator, and is written from the row.
 | `crypto` | the head of `crates/lunarlight-crypto/tests/vectors.rs` | the directories: `key/public/`, `key/private/`, `key/takes/`, `algorithm/jws/`, `algorithm/http/`, `algorithm/cose/`, `der/`, `cose-key/`, `ecdsa/from-der/`, `ecdsa/to-der/`, `sign/`, `verify/`, `seal/`, `open/`, `box-seal/`, `box-open/`, `box-public/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`, `coded-seal/`, `coded-open/`, `jwk-set/`, `jws/`, `claims/`, `x509/read/`, `x509/chain/`, `x5c/`, `vapid/key/`, `vapid/subject/`, `vapid/token/`, `parts/`, `digest/`, `bucket/` or `rollout/` |
 | `csv` | the head of `crates/lunarlight-csv/tests/vectors.rs` | the directory: `read/`, `write/` or `guard/` |
 | `doctor` | the head of `crates/lunarlight-doctor/tests/vectors.rs` | one kind: a report written six ways |
+| `egress` | the head of `crates/lunarlight-egress/tests/vectors.rs` | the directory: `dial/` or `handshake/` |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
 | `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | one kind: a feed read |
 | `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directory: `below/` |

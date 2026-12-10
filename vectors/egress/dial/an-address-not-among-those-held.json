@@ -1,0 +1,21 @@
+{
+  "component": "egress",
+  "case": "dial/an-address-not-among-those-held",
+  "input": {
+    "host": "192.88.99.10",
+    "port": 25,
+    "tls": false,
+    "held": [
+      "2000::7"
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "nowhere"
+  }
+}

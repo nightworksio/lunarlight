@@ -1,0 +1,25 @@
+{
+  "component": "egress",
+  "case": "handshake/unlisted",
+  "input": {
+    "url": "wss://api.out-there/",
+    "signed": false,
+    "cleartext": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": [
+        "other.out-there"
+      ],
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "unlisted"
+  }
+}

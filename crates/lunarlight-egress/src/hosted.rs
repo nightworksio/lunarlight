@@ -42,6 +42,8 @@ pub enum Unkept {
     Pins,
     /// That further certificate authorities are trusted.
     Roots,
+    /// That a certificate of the client's is shown.
+    Identity,
     /// That requests go through a proxy.
     Proxy,
 }
@@ -56,6 +58,7 @@ impl Unkept {
             Self::SpecialUse => "special_use",
             Self::Pins => "pins",
             Self::Roots => "roots",
+            Self::Identity => "identity",
             Self::Proxy => "proxy",
         }
     }
@@ -72,6 +75,8 @@ impl Unkept {
             Some(Self::Pins)
         } else if policy.roots.is_some() {
             Some(Self::Roots)
+        } else if policy.identity.is_some() {
+            Some(Self::Identity)
         } else if policy.proxy == Proxy::Direct {
             None
         } else {
@@ -91,6 +96,9 @@ impl fmt::Display for Unkept {
             }
             Self::Pins => "this host chooses the certificates it accepts, so none can be pinned",
             Self::Roots => "this host chooses the authorities it trusts, so none can be added",
+            Self::Identity => {
+                "this host makes the connection itself, so it shows no certificate of the client's"
+            }
             Self::Proxy => "this host connects by itself, so it goes through no proxy",
         })
     }
@@ -129,10 +137,11 @@ pub fn counted<T: TryFrom<u128>>(units: u128, longest: T) -> T {
 
 #[cfg(test)]
 mod tests {
-    use lunarlight_secret::SecretText;
+    use lunarlight_secret::{Secret, SecretText};
 
     use super::*;
     use crate::egress::Egress;
+    use crate::identity::Identity;
     use crate::pin::Pin;
     use crate::policy::Roots;
 
@@ -165,6 +174,11 @@ mod tests {
             ..unchecked.clone()
         };
         assert_eq!(refused(rooted), Some(Unkept::Roots));
+        let shown = Policy {
+            identity: Some(Identity::new("", Secret::new("key"))),
+            ..unchecked.clone()
+        };
+        assert_eq!(refused(shown), Some(Unkept::Identity));
         let at = Proxy::At(SecretText::plain("http://proxy.example:3128"));
         for proxy in [Proxy::Environment, at] {
             let proxied = Policy {
@@ -227,6 +241,11 @@ mod tests {
                 Unkept::Roots,
                 "roots",
                 "this host chooses the authorities it trusts, so none can be added",
+            ),
+            (
+                Unkept::Identity,
+                "identity",
+                "this host makes the connection itself, so it shows no certificate of the client's",
             ),
             (
                 Unkept::Proxy,

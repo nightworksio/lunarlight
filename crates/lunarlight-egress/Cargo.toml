@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-egress"
-description = "The policy an outbound request must pass before any client sends it"
+description = "The policy an outbound request or connection must pass before any client makes it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,10 +23,17 @@ lunarlight-ip.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
+# The ports a connection is made through, which a policy holds as it holds
+# a request.
+lunarlight-socket.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-lunarlight-testkit = { workspace = true, features = ["egress", "http"] }
+# Every vector answered, the fakes of both ports a policy stands between,
+# and each vector's input read into its own types.
+lunarlight-testkit = { workspace = true, features = ["egress", "http", "socket", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -335,7 +335,7 @@ fn the_list_holds_where_names_are_unchecked_internal_allowed_or_addresses_held()
         (
             listed.clone(),
             get("ftp://api.out-there/"),
-            "it is not an http or https address with a host",
+            "it is not a web address with a host",
         ),
     ] {
         let egress = Egress::new(&http, FakeResolver::default(), policy);
@@ -549,7 +549,7 @@ fn a_name_with_an_empty_label_is_refused_under_every_policy_unasked_and_unsent()
                     assert!(
                         refused
                             .to_string()
-                            .ends_with("it is not an http or https address with a host"),
+                            .ends_with("it is not a web address with a host"),
                         "{said}: {refused}"
                     );
                     assert_eq!(resolver.asked(), Vec::<String>::new(), "{said}");

@@ -1,5 +1,5 @@
-//! Layer 3, edges: the policy an outbound request must pass before any client
-//! sends it.
+//! Layer 3, edges: the policy an outbound request or connection must pass
+//! before any client makes it.
 //!
 //! A URL that a user or a remote service supplied can point at the inside of
 //! the network: a metadata endpoint, a loopback admin port, a private address
@@ -13,8 +13,15 @@
 //! What is here:
 //!
 //! - [`Egress`], which wraps any [`Http`](lunarlight_http::Http) and is one
-//!   itself: every request it sends has passed the policy.
+//!   itself: every request it sends has passed the policy. It is a
+//!   `lunarlight_socket` `Dialer` and `WebSockets` in the same way, where
+//!   what it wraps is one: a dial and a WebSocket's handshake pass the same
+//!   checks, and every connection it hands out writes no secret before it
+//!   is secured. [`Egress::dialing`] and [`Egress::opening`] are those
+//!   checks alone, for an application that judges a place before it keeps
+//!   it.
 //! - [`Policy`], what a request may do, with [`Proxy`], [`Roots`], [`Pin`],
+//!   [`Identity`], the certificate a client shows,
 //!   [`Hosts`], the only hosts it may lead to, and [`SpecialUse`], whether a
 //!   special-use name such as `printer.local` is refused unasked, as it is
 //!   by default.
@@ -49,6 +56,7 @@ mod destination;
 mod egress;
 mod hosted;
 mod hosts;
+mod identity;
 mod list;
 mod origins;
 pub mod outward;
@@ -62,6 +70,7 @@ mod resolver;
 pub use egress::{Egress, Following};
 pub use hosted::{NoResolver, Unkept, counted, held_to_addresses};
 pub use hosts::{Hosts, NotAHost};
+pub use identity::Identity;
 pub use list::EntryFault;
 pub use origins::{NotAnOrigin, Origins};
 pub use pin::Pin;

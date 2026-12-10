@@ -1,0 +1,19 @@
+{
+  "component": "egress",
+  "case": "handshake/special-use-name",
+  "input": {
+    "url": "wss://gateway.local/",
+    "signed": false,
+    "cleartext": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "special_use"
+  }
+}

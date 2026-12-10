@@ -1,0 +1,22 @@
+{
+  "component": "egress",
+  "case": "dial/internal-allowed",
+  "input": {
+    "host": "10.1.2.3",
+    "port": 25,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "internal_allowed",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "host": "10.1.2.3",
+      "addresses": null
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "egress",
+  "case": "handshake/held-to-what-its-name-stands-for",
+  "input": {
+    "url": "wss://api.out-there/gateway?v=10",
+    "signed": false,
+    "cleartext": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "url": "wss://api.out-there/gateway?v=10",
+      "addresses": [
+        "192.88.99.10"
+      ]
+    }
+  }
+}

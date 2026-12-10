@@ -1,0 +1,28 @@
+{
+  "component": "egress",
+  "case": "dial/special-use-looked-up",
+  "input": {
+    "host": "mail.example",
+    "port": 587,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "looked_up"
+    },
+    "names": {
+      "mail.example": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "host": "mail.example",
+      "addresses": [
+        "192.88.99.10"
+      ]
+    }
+  }
+}

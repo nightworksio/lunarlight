@@ -1,0 +1,26 @@
+{
+  "component": "egress",
+  "case": "handshake/held-already",
+  "input": {
+    "url": "wss://api.out-there/",
+    "signed": false,
+    "cleartext": false,
+    "held": [
+      "2000::7"
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "url": "wss://api.out-there/",
+      "addresses": [
+        "2000::7"
+      ]
+    }
+  }
+}

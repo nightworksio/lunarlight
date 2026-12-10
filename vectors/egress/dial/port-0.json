@@ -1,0 +1,19 @@
+{
+  "component": "egress",
+  "case": "dial/port-0",
+  "input": {
+    "host": "api.out-there",
+    "port": 0,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "port"
+  }
+}

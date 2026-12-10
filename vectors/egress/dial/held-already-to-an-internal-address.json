@@ -1,0 +1,21 @@
+{
+  "component": "egress",
+  "case": "dial/held-already-to-an-internal-address",
+  "input": {
+    "host": "api.out-there",
+    "port": 587,
+    "tls": false,
+    "held": [
+      "192.168.0.1"
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "internal"
+  }
+}

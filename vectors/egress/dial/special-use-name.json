@@ -1,0 +1,23 @@
+{
+  "component": "egress",
+  "case": "dial/special-use-name",
+  "input": {
+    "host": "printer.local",
+    "port": 25,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "printer.local": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "special_use"
+  }
+}

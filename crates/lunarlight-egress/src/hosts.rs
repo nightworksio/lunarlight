@@ -90,6 +90,18 @@ impl Hosts {
     }
 }
 
+impl Hosts {
+    /// Nothing where `host`, as a connection names it, is on the list: a
+    /// host name, or an address with or without its brackets.
+    pub(crate) fn admit_host(&self, host: &str) -> Result<(), Inward> {
+        match reached_form(host) {
+            Some(host) if self.0.contains(&host) => Ok(()),
+            Some(host) => Err(Inward::Unlisted(host)),
+            None => Err(Inward::Nameless),
+        }
+    }
+}
+
 /// `host` as a URL's host is read, in the form it is matched in.
 fn reached_form(host: &str) -> Option<String> {
     let host = list::url_host(host)?;

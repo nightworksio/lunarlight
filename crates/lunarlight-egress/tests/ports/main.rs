@@ -4,6 +4,8 @@
 //! as it is built for others, which are no unit test's.
 
 #[cfg(test)]
+mod connect;
+#[cfg(test)]
 mod egress;
 #[cfg(test)]
 mod following;

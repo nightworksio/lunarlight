@@ -1,0 +1,24 @@
+{
+  "component": "egress",
+  "case": "dial/ipv6-in-brackets",
+  "input": {
+    "host": "[2000::7]",
+    "port": 993,
+    "tls": true,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "host": "2000::7",
+      "addresses": [
+        "2000::7"
+      ]
+    }
+  }
+}

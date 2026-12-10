@@ -1,0 +1,30 @@
+{
+  "component": "egress",
+  "case": "dial/listed-in-any-case-and-rooted",
+  "input": {
+    "host": "API.Out-There.",
+    "port": 587,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": [
+        "api.out-there"
+      ],
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there.": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "host": "API.Out-There.",
+      "addresses": [
+        "192.88.99.10"
+      ]
+    }
+  }
+}

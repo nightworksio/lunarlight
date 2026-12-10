@@ -1,0 +1,22 @@
+{
+  "component": "egress",
+  "case": "handshake/internal-allowed",
+  "input": {
+    "url": "ws://10.0.0.1:8080/",
+    "signed": false,
+    "cleartext": false,
+    "held": null,
+    "policy": {
+      "outward": "internal_allowed",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "url": "ws://10.0.0.1:8080/",
+      "addresses": null
+    }
+  }
+}

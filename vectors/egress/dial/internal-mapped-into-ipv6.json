@@ -1,0 +1,19 @@
+{
+  "component": "egress",
+  "case": "dial/internal-mapped-into-ipv6",
+  "input": {
+    "host": "::ffff:127.0.0.1",
+    "port": 25,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "internal"
+  }
+}

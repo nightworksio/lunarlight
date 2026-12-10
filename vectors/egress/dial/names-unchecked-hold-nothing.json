@@ -1,0 +1,22 @@
+{
+  "component": "egress",
+  "case": "dial/names-unchecked-hold-nothing",
+  "input": {
+    "host": "api.out-there",
+    "port": 587,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "names_unchecked",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "host": "api.out-there",
+      "addresses": null
+    }
+  }
+}

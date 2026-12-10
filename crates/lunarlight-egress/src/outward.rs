@@ -48,8 +48,10 @@ pub use literal::literal;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Inward {
-    /// The URL is not an http or https one that names a host, or its name
-    /// has an empty label, as `localhost..` has, which no DNS name has.
+    /// The URL is not one that names a host by a scheme it may be sent by,
+    /// `http` and `https` for a request and `ws` and `wss` for a WebSocket,
+    /// or its name has an empty label, as `localhost..` has, which no DNS
+    /// name has.
     Nameless,
     /// The URL names a user. Readers of a URL disagree about where a user
     /// ends and the host begins, and some clients refuse one outright. A
@@ -68,6 +70,9 @@ pub enum Inward {
     /// The host, as a resolver would be asked for it, is not one the policy
     /// lists.
     Unlisted(String),
+    /// A WebSocket that is not secured would carry a secret in its
+    /// handshake, which whoever is on the path reads.
+    Cleartext,
 }
 
 impl Inward {
@@ -84,7 +89,8 @@ impl Inward {
             | Self::Nowhere
             | Self::Internal(_)
             | Self::SpecialUse(_)
-            | Self::Unlisted(_) => UnansweredKind::Refused,
+            | Self::Unlisted(_)
+            | Self::Cleartext => UnansweredKind::Refused,
         }
     }
 
@@ -100,6 +106,7 @@ impl Inward {
             Self::Internal(_) => "internal",
             Self::SpecialUse(_) => "special_use",
             Self::Unlisted(_) => "unlisted",
+            Self::Cleartext => "cleartext",
         }
     }
 }
@@ -113,7 +120,7 @@ impl Inward {
 impl fmt::Display for Inward {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Nameless => f.write_str("it is not an http or https address with a host"),
+            Self::Nameless => f.write_str("it is not a web address with a host"),
             Self::Addressed => f.write_str("it names a user, and a credential goes in a header"),
             Self::Unresolved(why) => why.fmt(f),
             Self::Nowhere => f.write_str("its host stands for no address that may be reached"),
@@ -124,6 +131,9 @@ impl fmt::Display for Inward {
                 f.write_str("its host is a special-use name, which leads nowhere on the internet")
             }
             Self::Unlisted(_) => f.write_str("its host is not one the policy lists"),
+            Self::Cleartext => {
+                f.write_str("it is not secured, so no secret is sent in its handshake")
+            }
         }
     }
 }
@@ -182,23 +192,36 @@ pub(crate) async fn checking(
     special: SpecialUse,
 ) -> Result<Request, Inward> {
     let destination = Destination::of(&request.url)?;
-    let host = destination.host();
-    let found = match (request.addresses, literal(host)) {
-        (None, _) => looked_up(resolver, host, special).await?,
-        // A client handed an address as the host connects to that address,
-        // whatever else it was told, so it has to be one of them.
-        (Some(held), Some(written)) if !held.contains(&written) => return Err(Inward::Nowhere),
-        (Some(held), Some(_)) => outside(held)?,
-        (Some(held), None) => {
-            named(host, special)?;
-            outside(held)?
-        }
-    };
+    let found = held_to(resolver, destination.host(), request.addresses, special).await?;
     Ok(Request {
         url: destination.spelled(request.url),
         addresses: Some(found),
         ..request
     })
+}
+
+/// The addresses a connection to `host` may be made to: those it is `held`
+/// to where it is, judged as they are, and otherwise those it is looked up
+/// as, with a special-use name refused or looked up as `special` says.
+///
+/// What a request and a connection alike are checked by, once each.
+pub(crate) async fn held_to(
+    resolver: &impl Resolver,
+    host: &str,
+    held: Option<Vec<IpAddr>>,
+    special: SpecialUse,
+) -> Result<Vec<IpAddr>, Inward> {
+    match (held, literal(host)) {
+        (None, _) => looked_up(resolver, host, special).await,
+        // A client handed an address as the host connects to that address,
+        // whatever else it was told, so it has to be one of them.
+        (Some(held), Some(written)) if !held.contains(&written) => Err(Inward::Nowhere),
+        (Some(held), Some(_)) => outside(held),
+        (Some(held), None) => {
+            named(host, special)?;
+            outside(held)
+        }
+    }
 }
 
 /// `request`, where the host is not written as an internal address, and with
@@ -211,17 +234,20 @@ pub(crate) async fn checking(
 /// judged by nothing at all.
 pub(crate) fn written(request: Request) -> Result<Request, Inward> {
     let destination = Destination::of(&request.url)?;
-    let host = destination.host();
-    match literal(host) {
-        Some(address) => {
-            outside(vec![address])?;
-        }
-        None => named(host, SpecialUse::Refused)?,
-    }
+    as_written(destination.host())?;
     Ok(Request {
         url: destination.spelled(request.url),
         ..request
     })
+}
+
+/// Nothing where `host`, as it is written, is no internal address and no
+/// special-use name, which is all that is judged where names go unchecked.
+pub(crate) fn as_written(host: &str) -> Result<(), Inward> {
+    match literal(host) {
+        Some(address) => outside(vec![address]).map(drop),
+        None => named(host, SpecialUse::Refused),
+    }
 }
 
 /// Nothing where `name` may be asked about: it has no empty label, it is no

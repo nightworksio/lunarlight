@@ -1,0 +1,21 @@
+{
+  "component": "egress",
+  "case": "dial/unresolved",
+  "input": {
+    "host": "api.out-there",
+    "port": 587,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": "no answer"
+    }
+  },
+  "expect": {
+    "error": "unresolved"
+  }
+}

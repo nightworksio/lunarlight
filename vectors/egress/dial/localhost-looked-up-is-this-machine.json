@@ -1,0 +1,19 @@
+{
+  "component": "egress",
+  "case": "dial/localhost-looked-up-is-this-machine",
+  "input": {
+    "host": "localhost",
+    "port": 25,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "looked_up"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "internal"
+  }
+}

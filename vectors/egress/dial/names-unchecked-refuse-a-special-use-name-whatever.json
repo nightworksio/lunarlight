@@ -1,0 +1,19 @@
+{
+  "component": "egress",
+  "case": "dial/names-unchecked-refuse-a-special-use-name-whatever",
+  "input": {
+    "host": "printer.local",
+    "port": 25,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "names_unchecked",
+      "hosts": null,
+      "special_use": "looked_up"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "special_use"
+  }
+}

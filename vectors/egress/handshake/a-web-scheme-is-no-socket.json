@@ -1,0 +1,23 @@
+{
+  "component": "egress",
+  "case": "handshake/a-web-scheme-is-no-socket",
+  "input": {
+    "url": "https://api.out-there/",
+    "signed": false,
+    "cleartext": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "nameless"
+  }
+}

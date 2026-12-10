@@ -1,0 +1,19 @@
+{
+  "component": "egress",
+  "case": "dial/a-host-that-is-no-name",
+  "input": {
+    "host": "a_b.out-there",
+    "port": 25,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "host"
+  }
+}

@@ -31,6 +31,9 @@ impl Explain for Inward {
             Self::Unlisted(_) => {
                 "Give an address on a host the policy lists, or list the host if it is meant to be reached."
             }
+            Self::Cleartext => {
+                "Give a wss:// address, or allow cleartext if nobody else is on the network."
+            }
         };
         Problem::new(
             code,
@@ -55,6 +58,9 @@ impl Explain for Unkept {
             }
             Self::Pins => "Take the pins out, or send this from a host that can keep them.",
             Self::Roots => "Take the authorities out, or send this from a host that can add them.",
+            Self::Identity => {
+                "Take the client's certificate out, or send this from a host that can show it."
+            }
             Self::Proxy => "Take the proxy out, or send this from a host that can use one.",
         };
         Problem::new(
@@ -148,7 +154,7 @@ mod tests {
         for (why, what, todo) in [
             (
                 Inward::Nameless,
-                "The address may not be reached: it is not an http or https address with a host.",
+                "The address may not be reached: it is not a web address with a host.",
                 "Give an address that starts with https:// and names a host.",
             ),
             (
@@ -181,6 +187,11 @@ mod tests {
                 "The address may not be reached: its host is not one the policy lists.",
                 "Give an address on a host the policy lists, or list the host if it is meant to be reached.",
             ),
+            (
+                Inward::Cleartext,
+                "The address may not be reached: it is not secured, so no secret is sent in its handshake.",
+                "Give a wss:// address, or allow cleartext if nobody else is on the network.",
+            ),
         ] {
             let problem = why.explain(INWARD);
             assert_eq!(problem.code(), INWARD);
@@ -211,6 +222,10 @@ mod tests {
             (
                 Unkept::Roots,
                 "Take the authorities out, or send this from a host that can add them.",
+            ),
+            (
+                Unkept::Identity,
+                "Take the client's certificate out, or send this from a host that can show it.",
             ),
             (
                 Unkept::Proxy,

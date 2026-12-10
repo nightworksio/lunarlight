@@ -1,0 +1,30 @@
+{
+  "component": "egress",
+  "case": "dial/held-to-what-its-name-stands-for",
+  "input": {
+    "host": "api.out-there",
+    "port": 587,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "host": "api.out-there",
+      "addresses": [
+        "192.88.99.10",
+        "2000::7"
+      ]
+    }
+  }
+}

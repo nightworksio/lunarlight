@@ -20,7 +20,7 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
         (
             Inward::Nameless,
             "nameless",
-            "it is not an http or https address with a host",
+            "it is not a web address with a host",
         ),
         (
             Inward::Addressed,

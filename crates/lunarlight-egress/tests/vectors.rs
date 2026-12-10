@@ -1,0 +1,180 @@
+//! The shared vectors of `vectors/egress/`, run through this crate.
+//!
+//! They hold how a policy judges a connection before it is made: a stream's
+//! dial and a WebSocket's handshake, each held to the addresses its host
+//! was checked against or refused, and why.
+//!
+//! # The shapes
+//!
+//! A policy is `{ "outward", "hosts", "special_use" }`: `outward` is `only`,
+//! `names_unchecked` or `internal_allowed`; `hosts` is the only hosts a
+//! connection may lead to, or `null` for any; `special_use` is `refused`
+//! or `looked_up`. `names` is what the resolver answers, each name with the
+//! addresses it stands for, or with a text where it cannot be looked up; a
+//! name it does not hold stands for nothing. `held` is the addresses a
+//! connection is held to before the policy sees it, or `null`. A refusal is
+//! `{ "error": <kind> }`: a dial's own `host` or `port`, or what the policy
+//! refuses it for, `nameless`, `addressed`, `unresolved`, `nowhere`,
+//! `internal`, `special_use`, `unlisted` or `cleartext`.
+//!
+//! - `dial/…`: `input` is `{ "host", "port", "tls", "held", "policy",
+//!   "names" }`. `expect` is `{ "ok": { "host", "addresses" } }`: the host
+//!   as the dial writes it, and the addresses the connection is held to, in
+//!   the order the resolver gave them, or `null` where the policy holds it
+//!   to none.
+//! - `handshake/…`: `input` is `{ "url", "signed", "cleartext", "held",
+//!   "policy", "names" }`, `signed` whether the handshake carries a secret
+//!   header. `expect` is `{ "ok": { "url", "addresses" } }`: the URL as it
+//!   is sent, and the addresses as a dial's.
+
+#[cfg(test)]
+mod runner {
+    use std::collections::BTreeMap;
+    use std::net::IpAddr;
+
+    use lunarlight_egress::{Egress, Hosts, Outward, Policy, SpecialUse};
+    use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_socket::{Dial, Handshake};
+    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::{FakeResolver, answered};
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Judged {
+        outward: String,
+        hosts: Option<Vec<String>>,
+        special_use: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Answer {
+        Addresses(Vec<IpAddr>),
+        Failing(String),
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Dialed {
+        host: String,
+        port: u16,
+        tls: bool,
+        held: Option<Vec<IpAddr>>,
+        policy: Judged,
+        names: BTreeMap<String, Answer>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Opened {
+        url: String,
+        signed: bool,
+        cleartext: bool,
+        held: Option<Vec<IpAddr>>,
+        policy: Judged,
+        names: BTreeMap<String, Answer>,
+    }
+
+    fn policy(judged: Judged) -> Policy {
+        let outward = match judged.outward.as_str() {
+            "only" => Outward::Only,
+            "names_unchecked" => Outward::NamesUnchecked,
+            "internal_allowed" => Outward::InternalAllowed,
+            other => panic!("no policy lets {other:?} out"),
+        };
+        let special_use = match judged.special_use.as_str() {
+            "refused" => SpecialUse::Refused,
+            "looked_up" => SpecialUse::LookedUp,
+            other => panic!("no policy has special-use names {other:?}"),
+        };
+        Policy {
+            outward,
+            special_use,
+            hosts: judged.hosts.map(|hosts| Hosts::new(hosts).unwrap()),
+            ..Policy::STANDARD
+        }
+    }
+
+    fn resolver(names: BTreeMap<String, Answer>) -> FakeResolver {
+        names.into_iter().fold(
+            FakeResolver::default(),
+            |resolver, (name, answer)| match answer {
+                Answer::Addresses(addresses) => resolver.with(&name, addresses),
+                Answer::Failing(why) => resolver.failing(&name, &why),
+            },
+        )
+    }
+
+    fn shown(addresses: Option<Vec<IpAddr>>) -> Json {
+        addresses.map_or(Json::Null, |addresses| {
+            addresses.iter().map(ToString::to_string).collect()
+        })
+    }
+
+    fn dial(given: Json) -> Json {
+        let given: Dialed = serde_json::from_value(given).unwrap();
+        let made = if given.tls {
+            Dial::tls(&given.host, given.port)
+        } else {
+            Dial::plain(&given.host, given.port)
+        };
+        let dial = match made {
+            Ok(mut dial) => {
+                dial.addresses = given.held;
+                dial
+            }
+            Err(refused) => return json!({ "error": refused.kind() }),
+        };
+        let egress = Egress::new((), resolver(given.names), policy(given.policy));
+        match answered(egress.dialing(dial)).unwrap() {
+            Ok(dial) => {
+                json!({ "ok": { "host": dial.host(), "addresses": shown(dial.addresses) } })
+            }
+            Err(why) => json!({ "error": why.kind() }),
+        }
+    }
+
+    fn handshake(given: Json) -> Json {
+        let given: Opened = serde_json::from_value(given).unwrap();
+        let mut handshake = Handshake::new(given.url.as_str());
+        if given.signed {
+            let token = SecretText::secret(Secret::new("tok-4f9a"));
+            handshake = handshake.header("authorization", token);
+        }
+        if given.cleartext {
+            handshake = handshake.cleartext_allowed();
+        }
+        handshake.addresses = given.held;
+        let egress = Egress::new((), resolver(given.names), policy(given.policy));
+        match answered(egress.opening(handshake)).unwrap() {
+            Ok(sent) => json!({ "ok": {
+                "url": sent.url.expose().as_str(),
+                "addresses": shown(sent.addresses),
+            } }),
+            Err(why) => json!({ "error": why.kind() }),
+        }
+    }
+
+    fn answer_case(case: &str, input: Json) -> Json {
+        match case.split_once('/') {
+            Some(("dial", _)) => dial(input),
+            Some(("handshake", _)) => handshake(input),
+            _ => panic!("{case} is no kind of case egress answers"),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/egress"),
+            "egress",
+            |vector: Vector| {
+                let answer = answer_case(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
+        .unwrap();
+    }
+}

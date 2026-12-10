@@ -1,0 +1,23 @@
+{
+  "component": "egress",
+  "case": "handshake/a-user-in-the-url",
+  "input": {
+    "url": "wss://bot@api.out-there/",
+    "signed": false,
+    "cleartext": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "addressed"
+  }
+}

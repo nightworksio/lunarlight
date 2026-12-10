@@ -1921,7 +1921,10 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",
+ "lunarlight-socket",
  "lunarlight-testkit",
+ "serde",
+ "serde_json",
  "url",
 ]
 

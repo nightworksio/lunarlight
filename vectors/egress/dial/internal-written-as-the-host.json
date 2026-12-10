@@ -1,0 +1,19 @@
+{
+  "component": "egress",
+  "case": "dial/internal-written-as-the-host",
+  "input": {
+    "host": "127.0.0.1",
+    "port": 25,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "error": "internal"
+  }
+}

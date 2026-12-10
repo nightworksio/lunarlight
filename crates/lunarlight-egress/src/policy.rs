@@ -5,6 +5,7 @@ use std::time::Duration;
 use lunarlight_secret::SecretText;
 
 use crate::hosts::Hosts;
+use crate::identity::Identity;
 use crate::pin::Pin;
 
 /// What every request an application sends is held to.
@@ -24,7 +25,7 @@ pub struct Policy {
     /// The most bytes of a response's body that are read, and never more than
     /// [`MOST_BODY_BYTES`](Self::MOST_BODY_BYTES). A request may ask for less.
     pub body_most: usize,
-    /// The proxy requests go through.
+    /// The proxy requests and connections go through.
     pub proxy: Proxy,
     /// The certificate authorities trusted beside the public ones.
     pub roots: Option<Roots>,
@@ -54,6 +55,9 @@ pub struct Policy {
     /// Whether a special-use name is refused or looked up, where internal
     /// addresses are not allowed. [`SpecialUse`] says which names are.
     pub special_use: SpecialUse,
+    /// The certificate shown to a service that asks who connects, on every
+    /// TLS connection, a request's and a stream's alike.
+    pub identity: Option<Identity>,
 }
 
 impl Policy {
@@ -76,6 +80,7 @@ impl Policy {
         redirects: 0,
         hosts: None,
         special_use: SpecialUse::Refused,
+        identity: None,
     };
 
     /// The policy with internal addresses allowed, for a stack that calls its
@@ -219,12 +224,14 @@ pub enum SpecialUse {
     LookedUp,
 }
 
-/// The proxy requests go through.
+/// The proxy requests and connections go through.
 ///
 /// A proxy resolves names itself, so the addresses a request was checked for
 /// are not the ones it ends up at. A policy that names a proxy therefore has
 /// to allow internal addresses, and leaves keeping requests out of them to
-/// the proxy; an adapter refuses any other.
+/// the proxy; an adapter refuses any other. A connection goes through it as
+/// a tunnel, which HTTP's `CONNECT` asks the proxy for, so what is said over
+/// it is the proxy's to carry and not to read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Proxy {
     /// None, whatever the environment says.
@@ -263,6 +270,7 @@ mod tests {
                 redirects: 0,
                 hosts: None,
                 special_use: SpecialUse::Refused,
+                identity: None,
             }
         );
     }

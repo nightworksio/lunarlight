@@ -1,4 +1,4 @@
-//! A client whose every request has passed the policy.
+//! A client whose every request and connection has passed the policy.
 
 use lunarlight_http::{Http, HttpError, Request, Response};
 
@@ -9,6 +9,8 @@ use crate::outward::{self, Inward};
 use crate::policy::{Outward, Policy, SpecialUse};
 use crate::redirect;
 use crate::resolver::Resolver;
+
+mod connect;
 
 /// Any [`Http`], sending only what the policy allows.
 ///
@@ -84,7 +86,9 @@ impl<H: Http, R: Resolver> Egress<H, R> {
             .await
             .map_err(|why| HttpError::new(why.unanswered(), &url, why))
     }
+}
 
+impl<C, R: Resolver> Egress<C, R> {
     /// `request`, as the policy lets it be sent, or why it may not be.
     async fn judged(&self, request: Request) -> Result<Request, Inward> {
         let request = request.within(self.policy.reads());

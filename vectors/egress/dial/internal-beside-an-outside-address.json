@@ -1,0 +1,24 @@
+{
+  "component": "egress",
+  "case": "dial/internal-beside-an-outside-address",
+  "input": {
+    "host": "api.out-there",
+    "port": 587,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "api.out-there": [
+        "192.88.99.10",
+        "10.0.0.7"
+      ]
+    }
+  },
+  "expect": {
+    "error": "internal"
+  }
+}
