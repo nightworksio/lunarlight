@@ -11,8 +11,8 @@
 //! is also checked by a relying party that takes every format, each chained
 //! to section 16.1's root or to none, so that the bytes reach each format's
 //! readers of certificates, a TPM's structures and an Android key's
-//! description; one it takes in a format of chains alone says what its chain
-//! reached.
+//! description, also as statements of a compound one; one it takes in a
+//! format of chains alone says what its chain reached.
 
 #![no_main]
 
@@ -42,14 +42,14 @@ const PARTY: &str = r#"{"id":"example.org","name":"Example","origins":["https://
 /// examples, which is no credential: DER, in base64 with its padding.
 const ROOT: &str = "MIICBzCCAa2gAwIBAgIRAO1/kF2L0LQU0XhJExcKkLYwCgYIKoZIzj0EAwIwYjEeMBwGA1UEAwwVV2ViQXV0aG4gdGVzdCB2ZWN0b3JzMQwwCgYDVQQKDANXM0MxJTAjBgNVBAsMHEF1dGhlbnRpY2F0b3IgQXR0ZXN0YXRpb24gQ0ExCzAJBgNVBAYTAkFBMCAXDTI0MDEwMTAwMDAwMFoYDzMwMjQwMTAxMDAwMDAwWjBiMR4wHAYDVQQDDBVXZWJBdXRobiB0ZXN0IHZlY3RvcnMxDDAKBgNVBAoMA1czQzElMCMGA1UECwwcQXV0aGVudGljYXRvciBBdHRlc3RhdGlvbiBDQTELMAkGA1UEBhMCQUEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQyaTAOX/e2mQFfcM+AqHY79wW8LirwwbOc/3GLfDWIDKMPMZB42RsDOJoAb9/IodzYTt+gfTCqE0dKJIoNq1uqo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQURa/3FbDdeGdB/umW68FlR6OTGx4wCgYIKoZIzj0EAwIDSAAwRQIgSDBjtrsI3Mg9ozoCwR0vQiAxdok1VNE4xhSjaQhyTMgCIQD17yyRLUUAs+L1tZHQYiSR6fIg39H5c07EhLt+kIh2Yw==";
 
-/// A relying party that takes every format, its chains checked to `ROOT`,
-/// or taken where they reach none.
+/// A relying party that takes every format, `compound` among them, its
+/// chains checked to `ROOT`, or taken where they reach none.
 fn every_format() -> String {
     let roots = ["packed", "tpm", "android-key", "fido-u2f", "apple"]
         .map(|format| format!(r#""{format}":["{ROOT}"]"#))
         .join(",");
     format!(
-        r#"{{"id":"example.org","name":"Example","origins":["https://example.org"],"user_verification":"discouraged","formats":["none","packed","tpm","android-key","fido-u2f","apple"],"roots":{{{roots}}},"unrooted":"allowed","keystore":"software"}}"#
+        r#"{{"id":"example.org","name":"Example","origins":["https://example.org"],"user_verification":"discouraged","formats":["none","packed","tpm","android-key","fido-u2f","apple","compound"],"roots":{{{roots}}},"unrooted":"allowed","keystore":"software"}}"#
     )
 }
 
