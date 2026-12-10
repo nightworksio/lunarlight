@@ -5,7 +5,7 @@
 // `crates/lunarlight-http/data/special-use.txt`, whose README says what its lines hold, and a test
 // holds this copy to it. Take a newer registry there, and copy the file in here whole.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 
 /** The sets of special-use names, a set to a line: its name, then its names. */
 export const SPECIAL_USE: string =
@@ -45,7 +45,7 @@ export function customary(name: string): string | undefined {
 
 /** The longest name of the sets `sets` that `name` is or is under. */
 function listed(name: string, sets: readonly string[]): string | undefined {
-    const unrooted = lower(name.replace(/\.+$/u, ''));
+    const unrooted = lower(trimmedEnd(name, '.'));
     let found: string | undefined;
     for (const line of SPECIAL_USE.trimEnd().split('\n')) {
         const [set = '', ...names] = line.split(' ');
