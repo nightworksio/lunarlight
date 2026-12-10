@@ -38,6 +38,7 @@ fn a_hash_is_the_sha256_of_the_token_s_utf8() {
         "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     );
     assert_eq!(Hash::of("store-reader").hex(), STORE_READER);
+    assert_eq!(Hash::of("abc").digest(), &Digest::of(b"abc"));
 }
 
 #[test]

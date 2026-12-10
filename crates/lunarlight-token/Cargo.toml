@@ -23,15 +23,14 @@ base64.workspace = true
 jiff.workspace = true
 lunarlight-clock.workspace = true
 # A token is signed and checked through the ports, so the library that
-# signs is the host's; the keys are read and checked there too.
+# signs is the host's; the keys are read and checked there too. A token is
+# kept as its SHA-256, crypto's Digest.
 lunarlight-crypto.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # The token is a secret, and the one comparison in constant time is a
 # secret's equality.
 lunarlight-secret.workspace = true
-# A token is kept as its SHA-256.
-sha2.workspace = true
 
 [dev-dependencies]
 # The ports carried out for real, so a token minted here is checked as any
