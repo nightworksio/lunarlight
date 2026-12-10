@@ -93,6 +93,29 @@ fn a_version_no_order_reaches_is_passed_over() {
         Some("4.0.15-ls124"),
         "the first of two that cannot be told apart is kept"
     );
+    let flavours = releases(
+        Scheme::Tag,
+        &[
+            ("2.11.7-builder-alpine", Some("2026-06-03T00:00:00Z")),
+            ("2.11.7-alpine", Some("2026-06-02T00:00:00Z")),
+            ("2.11.7", Some("2026-06-01T00:00:00Z")),
+            ("2.11.6", Some("2026-05-01T00:00:00Z")),
+            ("2.11-alpine", Some("2026-04-01T00:00:00Z")),
+        ],
+    );
+    assert_eq!(
+        flavours.highest(false).map(Release::version),
+        Some("2.11.7"),
+        "the release's own tag is higher than a build of it"
+    );
+    let built_last = releases(
+        Scheme::Tag,
+        &[
+            ("2.0", Some("2026-06-03T00:00:00Z")),
+            ("2.0.0-alpine", Some("2026-06-04T00:00:00Z")),
+        ],
+    );
+    assert_eq!(built_last.highest(false).map(Release::version), Some("2.0"));
     let nothing = releases(Scheme::Pep440, &[("2004d", None)]);
     assert_eq!(nothing.highest(true), None);
 }

@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 use jiff::Timestamp;
-use lunarlight_version::{Limits as VersionLimits, Scheme, Standing, Version};
+use lunarlight_version::{Limits as VersionLimits, Scheme, Standing, Step, Version};
 
 use crate::answer::Validators;
 
@@ -143,9 +143,11 @@ impl Releases {
     /// pre-release only where `pre_releases` says. A version its scheme
     /// does not read or gives no order, a Composer branch or a tag that is
     /// no version, such as `latest`, is passed over: being wrong about
-    /// which is later is what ordering is for. Of two that cannot be told
-    /// apart, as two builds of one release tagged `-ls123` and `-ls124`,
-    /// the one read first, the more recently published, is kept.
+    /// which is later is what ordering is for. Of two tags of one release
+    /// that cannot be told apart, the release's own tag, with no suffix,
+    /// is the higher, as `2.11.7` is of it and `2.11.7-alpine`; of two
+    /// with suffixes, as builds tagged `-ls123` and `-ls124`, the one read
+    /// first, the more recently published, is kept.
     #[must_use]
     pub fn highest(&self, pre_releases: bool) -> Option<&Release> {
         let mut highest: Option<(&Release, &Version)> = None;
@@ -157,7 +159,11 @@ impl Releases {
                 continue;
             }
             highest = match highest {
-                Some((_, best)) if version.against(best) != Standing::Later => highest,
+                Some((_, best))
+                    if version.against(best) != Standing::Later && !plainer(version, best) =>
+                {
+                    highest
+                }
                 _ => Some((release, version)),
             };
         }
@@ -201,6 +207,18 @@ fn ordered(version: &Version) -> bool {
         Version::Composer(composer) => !composer.is_branch(),
         Version::Tag(tag) => tag.release().is_some(),
         _ => true,
+    }
+}
+
+/// Whether `version` is the release `best` is a build of, tagged with no
+/// suffix where `best` has one: the two cannot be ordered, and the
+/// release's own tag is the one a reader of the highest means.
+fn plainer(version: &Version, best: &Version) -> bool {
+    match (version, best) {
+        (Version::Tag(tag), Version::Tag(built)) => {
+            tag.suffix().is_none() && built.suffix().is_some() && version.step(best) == Step::Build
+        }
+        _ => false,
     }
 }
 
