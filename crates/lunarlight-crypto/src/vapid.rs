@@ -36,6 +36,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
+use lunarlight_clock::whole_second;
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
@@ -330,14 +331,10 @@ impl Claims {
         if seconds == 0 || lifetime > MOST_LIFETIME {
             return Err(VapidError::Lifetime);
         }
-        // A time before 1970 holds a negative count of nanoseconds past its
-        // whole second, which is rounded down and not toward zero.
-        let floor = now
-            .as_second()
-            .saturating_sub(i64::from(now.subsec_nanosecond() < 0));
+        // A time before 1970 is in the whole second before it, not after.
         Ok(Self {
             audience: audience.to_owned(),
-            expires: floor.saturating_add(seconds),
+            expires: whole_second(now).saturating_add(seconds),
             subject: subject.clone(),
         })
     }

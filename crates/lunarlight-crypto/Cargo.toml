@@ -19,8 +19,10 @@ problem = ["dep:lunarlight-problem"]
 base16ct.workspace = true
 # How a PEM body and a JWK's members are written.
 base64.workspace = true
-# The time a VAPID token is made at, which the caller's clock gives.
+# The time a VAPID token is made at, which the caller's clock gives, and
+# the whole second it is in, which the token's expiry counts from.
 jiff.workspace = true
+lunarlight-clock.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A private or shared key is held as a secret: never printed, zeroed when
