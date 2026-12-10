@@ -51,6 +51,7 @@ final class Read
         $children = $node->kind === 'object' ? $node->children() : throw self::malformed();
         $members = [];
         foreach ($children as $member) {
+            // @infection-ignore-all equivalent: an object's member has a key
             $name = $member->key?->name() ?? '';
             if ($member->shadowed && \in_array($name, $known, true)) {
                 throw self::malformed();

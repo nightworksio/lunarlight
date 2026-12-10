@@ -43,6 +43,7 @@ final class Compact
     {
         $members = [];
         foreach ($node->children() as $member) {
+            // @infection-ignore-all equivalent: an object's member has a key
             $members[$member->key?->name() ?? ''] = $member;
         }
         uksort($members, strcmp(...));
