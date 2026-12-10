@@ -135,12 +135,17 @@ test('a clock that does not know the time accepts no token', async () => {
 });
 
 test('a clock reads within the years there are, and in whole seconds', async () => {
-    const first = Date.parse('-009999-01-02T01:59:59Z') / 1000;
-    const earliest = { iat: first, exp: first + 60 };
-    for (const at of [first * 1000, 569e12, Number.NaN]) {
-        const given = await delivery(earliest, { now: new Date(at) });
-        await expect(verifyToken(given)).resolves.toMatchObject({ proof: 'presented' });
+    const first = Date.parse('-009999-01-02T01:59:59Z');
+    // Every token is issued from 1970, ahead of the earliest instant, which a clock outside the
+    // years there are reads; and a time before 1970 is no time.
+    const since = { iat: 0, exp: 2 ** 40 };
+    await expect(verifyToken(await delivery(since, { now: new Date(0) }))).resolves.toBeDefined();
+    for (const at of [first, 569e15, Number.NaN]) {
+        const given = await delivery(since, { now: new Date(at) });
+        await expect(verifyToken(given)).rejects.toMatchObject({ timing: 'issued_ahead' });
     }
+    const before = await delivery({ iat: -1, exp: 2 ** 40 }, { now: new Date(0) });
+    await expect(verifyToken(before)).rejects.toMatchObject({ timing: 'not_whole' });
     // Before 1970 too a moment is the whole second it is in, rounded down: -60 seconds is a
     // token issued at 0 within a minute, and -60.5 seconds is the second -61, which is not.
     const early = { iat: 0, exp: 60 };
@@ -149,7 +154,7 @@ test('a clock reads within the years there are, and in whole seconds', async () 
     ).resolves.toBeDefined();
     await expect(
         verifyToken(await delivery(early, { now: new Date(-60_500) })),
-    ).rejects.toMatchObject({ kind: 'outside_tolerance' });
+    ).rejects.toMatchObject({ kind: 'outside_tolerance', timing: 'issued_ahead' });
 });
 
 test('a set of keys that is none is unusable', async () => {

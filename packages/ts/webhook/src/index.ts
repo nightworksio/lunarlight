@@ -15,9 +15,16 @@
 
 export { type Scheme, type Vendor, vendors } from './catalogue.ts';
 export type { Delivery, Key, Received, Sent } from './delivery.ts';
-export { IdToken, type IdTokenCheck, TOKEN_ALGORITHMS } from './id-token.ts';
+export {
+    IdToken,
+    type IdTokenCheck,
+    type IdTokenScreen,
+    type ScreenedIdToken,
+    TOKEN_ALGORITHMS,
+    screenIdToken,
+} from './id-token.ts';
 export type { TokenDelivery } from './openid.ts';
-export { type Kind, Refused } from './refused.ts';
+export { type Kind, Refused, type Timing } from './refused.ts';
 export {
     type Outgoing,
     PrivateKey,

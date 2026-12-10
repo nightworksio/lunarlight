@@ -14,7 +14,7 @@ import {
     one,
     trimmed,
 } from './delivery.ts';
-import { Refused } from './refused.ts';
+import { Refused, outside } from './refused.ts';
 import { holds, sha256 } from './signature.ts';
 import type { Verified } from './verified.ts';
 
@@ -131,9 +131,11 @@ function accepted({ time }: Row, { at }: Claim, now: Date): Date | null {
     if (!time || at === undefined) {
         return null;
     }
-    // A `now` that is no time is the earliest there is, and so outside of every tolerance.
-    if (Math.abs(instant(now) - at) <= time.tolerance) {
+    // A `now` that is no time is the earliest there is, and so outside of every tolerance, with
+    // every signed time ahead of it.
+    const since = instant(now) - at;
+    if (Math.abs(since) <= time.tolerance) {
         return new Date(at + time.tolerance);
     }
-    throw new Refused('outside_tolerance');
+    throw outside(since < 0 ? 'issued_ahead' : 'expired');
 }

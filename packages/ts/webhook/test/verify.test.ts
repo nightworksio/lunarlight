@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { type Delivery, type Kind, type Vendor, Refused, vendors, verify } from '../src/index.ts';
-import { KINDS } from '../src/refused.ts';
+import { KINDS, TIMING_NAMES, type Timing } from '../src/refused.ts';
 
 const body = new TextEncoder().encode('{"id":1}');
 const now = new Date('2027-01-15T08:00:00Z');
@@ -176,10 +176,17 @@ test('the catalogue and the refusals are the Rust crate’s, and say what it say
     const refusals = rust['REFUSALS'] as [Kind, string][];
     expect([...vendors].sort()).toEqual((rust['VENDORS'] as string[]).toSorted());
     expect(KINDS).toEqual(refusals.map(([kind]) => kind));
+    const timings = rust['TIMINGS'] as [Timing, string][];
+    expect(TIMING_NAMES).toEqual(timings.map(([timing]) => timing));
     for (const [kind, said] of refusals) {
-        // The Rust crate's sentence holds `{what}`, or `{reason}` for what a store said.
+        // The Rust crate's sentence holds `{what}`, or `{reason}` for what a store said, and
+        // `{timing}` for the end of the sentence of a time that is not accepted.
         const what = said.includes('{reason}') ? '{reason}' : '{what}';
-        expect(new Refused(kind, what).message, kind).toBe(said);
+        for (const [timing, ends] of timings) {
+            const refused = new Refused(kind, what, timing);
+            expect(refused.message, kind).toBe(said.replace('{timing}', ends));
+            expect(refused.timing).toBe(kind === 'outside_tolerance' ? timing : undefined);
+        }
     }
 });
 

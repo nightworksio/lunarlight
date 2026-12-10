@@ -3,10 +3,12 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
+    type IdTokenScreen,
     type Scheme,
     type Verified,
     checkIdToken,
     once,
+    screenIdToken,
     vendors,
     verify,
     verifyToken,
@@ -23,6 +25,12 @@ const KNOWN = [
     'method',
     'url',
 ];
+
+/** The places a refusal names beside its kind: which time is not accepted. */
+export function places(error: unknown): Record<string, unknown> {
+    const { timing } = error as { readonly timing?: unknown };
+    return timing === undefined ? {} : { timing };
+}
 
 /** What this package answers for the `input` of a vector. */
 export async function answer(input: Fields): Promise<unknown> {
@@ -44,20 +52,24 @@ async function presented(input: Fields): Promise<Verified> {
         'jwks',
         'issuers',
         'audiences',
+        'profile',
         'party',
         'nonce',
         'algorithms',
         'leeway',
         'max_age',
         'lifetime',
+        'fewest_rsa_bits',
         'claims',
+        'screen',
     ]);
     const seconds = (value: unknown) => (value === undefined ? undefined : Number(value));
     const now = new Date(text(input['now']));
-    const checked = await checkIdToken({
+    const profile = optional(given['profile']);
+    const rules: IdTokenScreen = {
         token: Secret.of(text(given['token'])),
-        jwks: given['jwks'],
         now,
+        profile: profile === undefined ? undefined : (profile as 'id_token' | 'jwt'),
         issuers: list(given['issuers']).map(text),
         audiences: list(given['audiences']).map(text),
         party: optional(given['party']),
@@ -71,6 +83,7 @@ async function presented(input: Fields): Promise<Verified> {
         leeway: seconds(given['leeway']),
         maxAge: seconds(given['max_age']),
         lifetime: seconds(given['lifetime']),
+        fewestRsaBits: seconds(given['fewest_rsa_bits']),
         claims:
             given['claims'] === undefined
                 ? undefined
@@ -80,7 +93,12 @@ async function presented(input: Fields): Promise<Verified> {
                           text(pattern),
                       ]),
                   ),
-    });
+    };
+    // Screened first where the input asks, and refused by the screen where it would be.
+    if (given['screen'] === true) {
+        screenIdToken(rules);
+    }
+    const checked = await checkIdToken({ ...rules, jwks: given['jwks'] });
     return seenOnce(input, checked.verified, now);
 }
 

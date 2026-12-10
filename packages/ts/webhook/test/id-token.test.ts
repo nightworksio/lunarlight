@@ -3,7 +3,14 @@ import { inspect } from 'node:util';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { beforeAll, expect, test, vi } from 'vitest';
 
-import { type IdTokenCheck, IdToken, Refused, checkIdToken, once } from '../src/index.ts';
+import {
+    type IdTokenCheck,
+    IdToken,
+    Refused,
+    checkIdToken,
+    once,
+    screenIdToken,
+} from '../src/index.ts';
 import { matches, rulesOf } from '../src/id-token.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
@@ -71,6 +78,19 @@ async function check(token: string, more: Partial<IdTokenCheck> = {}): Promise<I
         audiences: [AUDIENCE],
         ...more,
     });
+}
+
+/** The timing `token` is refused with under `more`, or its kind, or `ok`. */
+async function timing(token: string | Promise<string>, more: Partial<IdTokenCheck> = {}) {
+    return check(await token, more).then(
+        () => 'ok',
+        (error: unknown) => {
+            if (!(error instanceof Refused)) {
+                throw error;
+            }
+            return error.timing ?? error.kind;
+        },
+    );
 }
 
 /** The kind `token` is refused with under `more`, or `ok`. */
@@ -164,10 +184,16 @@ test('a token chooses no algorithm that is not accepted', async () => {
         { alg: 'HS256', kid: 'ed' },
         { alg: 'eddsa', kid: 'ed' },
         { kid: 'ed' },
-        { alg: 'EdDSA', kid: 'ed', crit: ['exp'] },
-        { alg: 'EdDSA', kid: 'ed', crit: null },
     ]) {
         expect(await kind(signed({}, head)), JSON.stringify(head)).toBe('algorithm');
+    }
+    // An extension is told for itself, whatever the algorithm.
+    for (const head of [
+        { alg: 'EdDSA', kid: 'ed', crit: ['exp'] },
+        { alg: 'EdDSA', kid: 'ed', crit: null },
+        { alg: 'none', kid: 'ed', crit: [] },
+    ]) {
+        expect(await kind(signed({}, head)), JSON.stringify(head)).toBe('critical');
     }
     expect(await kind(signed(), { algorithms: ['RsaPkcs1Sha256'] })).toBe('algorithm');
     expect(await kind(signed(), { algorithms: ['Ed25519'] })).toBe('ok');
@@ -179,7 +205,7 @@ test('a key is the one the token names, or else the only one', async () => {
     expect(await kind(unnamed)).toBe('unknown_key');
     expect(await kind(unnamed, { jwks: { keys: [] } })).toBe('unknown_key');
     expect(await kind(signed({}, { alg: 'EdDSA', kid: 'other' }))).toBe('unknown_key');
-    expect(await kind(unnamed, { jwks: { keys: [rsaKey] } })).toBe('algorithm');
+    expect(await kind(unnamed, { jwks: { keys: [rsaKey] } })).toBe('unfit_key');
     for (const jwks of [{}, [], null, undefined, { keys: {} }]) {
         expect(await kind(unnamed, { jwks })).toBe('unusable_key');
     }
@@ -189,7 +215,7 @@ test('a key is of the type the algorithm is checked with', async () => {
     const token = await signed();
     const keyed = (changes: object) => kind(token, { jwks: { keys: [{ ...edKey, ...changes }] } });
     for (const changes of [{ alg: 'RS256' }, { use: 'enc' }]) {
-        expect(await keyed(changes), JSON.stringify(changes)).toBe('algorithm');
+        expect(await keyed(changes), JSON.stringify(changes)).toBe('unfit_key');
     }
     // A key that is not read is passed over, and a token that names it names one that cannot be
     // used.
@@ -210,7 +236,77 @@ test('a key is of the type the algorithm is checked with', async () => {
     expect(await kind(rsaToken, { jwks: { keys: [{ ...rsaKey, n: 'AQAB' }] } })).toBe(
         'unusable_key',
     );
-    expect(await kind(signed({}, { alg: 'RS256', kid: 'ed' }, 'rsa'))).toBe('algorithm');
+    expect(await kind(signed({}, { alg: 'RS256', kid: 'ed' }, 'rsa'))).toBe('unfit_key');
+});
+
+test('the rules may take RSA keys from more bits, and never from fewer', async () => {
+    const token = await signed({}, { alg: 'RS256', kid: 'rsa' }, 'rsa');
+    expect(await kind(token, { fewestRsaBits: 2048 })).toBe('ok');
+    expect(await kind(token, { fewestRsaBits: 3072 })).toBe('unfit_key');
+    expect(await kind(token, { fewestRsaBits: 1024 })).toBe('ok');
+    // An Ed25519 key is no RSA key, and is not measured.
+    expect(await kind(signed(), { fewestRsaBits: 4096 })).toBe('ok');
+});
+
+test('a bearer token need not say whom it is about or when it was issued', async () => {
+    const bare = { sub: undefined, iat: undefined, nbf: undefined };
+    const jwt = { profile: 'jwt' } as const;
+    const accepted = await check(await signed(bare), jwt);
+    expect(accepted.subject()).toBeUndefined();
+    expect(accepted.issuer).toBe(ISSUER);
+    expect(await kind(signed(bare))).toBe('malformed');
+    for (const [changes, expected] of [
+        [{ sub: '' }, 'malformed'],
+        [{ sub: 7 }, 'malformed'],
+        [{ sub: 'svc' }, 'ok'],
+        [{ iat: 'then' }, 'not_whole'],
+        [{ iat: NOW + 61 }, 'issued_ahead'],
+        [{ exp: undefined }, 'no_expiry'],
+    ] as const) {
+        const answer = await timing(signed({ ...bare, ...changes }), jwt);
+        expect(answer, JSON.stringify(changes)).toBe(expected);
+    }
+    // A lifetime is counted from `iat`, so it is asked for once one is given.
+    expect(await timing(signed(bare), { ...jwt, lifetime: 3600 })).toBe('no_issue');
+    expect(await timing(signed({ sub: undefined }), { ...jwt, lifetime: 3600 })).toBe('ok');
+});
+
+test('a screen refuses with no key what the check would refuse', async () => {
+    const screen = (token: string, more: Partial<IdTokenCheck> = {}) => {
+        try {
+            return screenIdToken({
+                token: Secret.of(token),
+                now,
+                issuers: [ISSUER],
+                audiences: [AUDIENCE],
+                ...more,
+            });
+        } catch (error) {
+            return error instanceof Refused ? (error.timing ?? error.kind) : 'thrown';
+        }
+    };
+    const token = await signed();
+    expect(screen(token)).toEqual({ issuer: ISSUER, keyId: 'ed' });
+    expect(screen(await signed({}, { alg: 'EdDSA' }))).toEqual({
+        issuer: ISSUER,
+        keyId: undefined,
+    });
+    // A token signed by nobody is refused by what it says, before any key.
+    const forged = async (changes: object, head: object = { alg: 'EdDSA', kid: 'ed' }) =>
+        `${(await signed(changes, head)).split('.').slice(0, 2).join('.')}.AAAA`;
+    expect(screen(await forged({ iss: 'https://other.example' }))).toBe('wrong_issuer');
+    expect(screen(await forged({ aud: 'https://other.example' }))).toBe('wrong_audience');
+    expect(screen(await forged({ exp: NOW - 600 }))).toBe('expired');
+    expect(screen(await forged({}, { alg: 'HS256' }))).toBe('algorithm');
+    expect(screen(await forged({}, { alg: 'EdDSA', crit: [] }))).toBe('critical');
+    expect(screen('a.b')).toBe('malformed');
+    // What the screen does not ask, the check does: the nonce, how long ago the user signed in,
+    // the claims' patterns, and the signature first.
+    const policy = { nonce: 'n', maxAge: 1, claims: { repository: 'other/*' } };
+    expect(screen(await forged({}), policy)).toEqual({ issuer: ISSUER, keyId: 'ed' });
+    expect(await kind(forged({}), policy)).toBe('wrong_signature');
+    expect(screen(token, policy)).toEqual({ issuer: ISSUER, keyId: 'ed' });
+    expect(await kind(token, policy)).toBe('stale_sign_in');
 });
 
 test('a signature that does not hold is wrong', async () => {
@@ -280,34 +376,45 @@ test('a token is for audiences accepted here and no other', async () => {
 test('a token holds from when it is issued until it expires, give or take the leeway', async () => {
     const long = { lifetime: 3600 };
     const exact = { leeway: 0 };
-    for (const [changes, more, accepted] of [
-        [{ exp: undefined }, {}, false],
-        [{ iat: undefined }, {}, false],
-        [{ nbf: undefined }, {}, true],
-        [{ exp: String(NOW + 300) }, {}, false],
-        [{ exp: NOW - 60 }, {}, false],
-        [{ exp: NOW - 59, iat: NOW - 100 }, {}, true],
-        [{ iat: NOW + 61 }, {}, false],
-        [{ iat: NOW + 60, nbf: NOW }, {}, true],
-        [{ nbf: NOW + 61 }, {}, false],
-        [{ nbf: NOW + 60 }, {}, true],
-        [{ nbf: 'now' }, {}, false],
-        [{ nbf: null }, {}, false],
-        [{ nbf: 1.5 }, {}, false],
-        [{ exp: NOW + 10, iat: NOW + 11 }, {}, false],
-        [{ exp: NOW + 10, iat: NOW + 10 }, {}, true],
-        [{ iat: NOW - 10, exp: NOW + 3590 }, long, true],
-        [{ iat: NOW - 10, exp: NOW + 3591 }, long, false],
-        [{ exp: NOW }, exact, false],
-        [{ exp: NOW + 1 }, exact, true],
-        [{ iat: NOW + 1 }, exact, false],
-        [{ nbf: NOW + 1 }, exact, false],
-        [{ exp: 2 ** 53 }, {}, false],
+    for (const [changes, more, expected] of [
+        [{ exp: undefined }, {}, 'no_expiry'],
+        [{ iat: undefined }, {}, 'no_issue'],
+        [{ nbf: undefined }, {}, 'ok'],
+        [{ exp: String(NOW + 300) }, {}, 'not_whole'],
+        [{ exp: NOW - 60 }, {}, 'expired'],
+        [{ exp: NOW - 59, iat: NOW - 100 }, {}, 'ok'],
+        [{ iat: NOW + 61 }, {}, 'issued_ahead'],
+        [{ iat: NOW + 60, nbf: NOW }, {}, 'ok'],
+        [{ nbf: NOW + 61 }, {}, 'not_yet'],
+        [{ nbf: NOW + 60 }, {}, 'ok'],
+        [{ nbf: 'now' }, {}, 'not_whole'],
+        [{ nbf: null }, {}, 'not_whole'],
+        [{ nbf: 1.5 }, {}, 'not_whole'],
+        [{ iat: -1 }, {}, 'not_whole'],
+        [{ iat: -0 }, {}, 'ok'],
+        [{ iat: 0, nbf: 0 }, {}, 'ok'],
+        [{ exp: -1 }, {}, 'not_whole'],
+        [{ nbf: -1 }, {}, 'not_whole'],
+        [{ exp: NOW + 10, iat: NOW + 11 }, {}, 'backward'],
+        [{ exp: NOW + 10, iat: NOW + 10 }, {}, 'ok'],
+        [{ iat: NOW - 10, exp: NOW + 3590 }, long, 'ok'],
+        [{ iat: NOW - 10, exp: NOW + 3591 }, long, 'too_long'],
+        [{ exp: NOW }, exact, 'expired'],
+        [{ exp: NOW + 1 }, exact, 'ok'],
+        [{ iat: NOW + 1 }, exact, 'issued_ahead'],
+        [{ nbf: NOW + 1 }, exact, 'not_yet'],
+        [{ exp: 2 ** 53 }, {}, 'not_whole'],
+        // What a token lacks or does not write as a time is told before how its times stand.
+        [{ exp: NOW - 600, nbf: 'x' }, {}, 'not_whole'],
+        [{ exp: NOW - 600, iat: undefined }, {}, 'no_issue'],
+        [{ exp: NOW - 600, nbf: NOW + 600 }, {}, 'expired'],
+        [{ nbf: NOW + 600, iat: NOW + 600 }, {}, 'not_yet'],
     ] as const) {
-        const answer = await kind(signed(changes), more);
-        expect(answer, JSON.stringify(changes)).toBe(accepted ? 'ok' : 'outside_tolerance');
+        const answer = await timing(signed(changes), more);
+        expect(answer, JSON.stringify(changes)).toBe(expected);
     }
-    expect(await kind(signed(), { now: new Date(Number.NaN) })).toBe('outside_tolerance');
+    // A clock that is no time reads the earliest instant, before which every token is valid.
+    expect(await timing(signed(), { now: new Date(Number.NaN) })).toBe('not_yet');
 });
 
 test('a token accepted past the last instant there is is accepted until then', async () => {
@@ -326,40 +433,37 @@ test('a token accepted past the last instant there is is accepted until then', a
 });
 
 test('a clock outside the years there are reads as the earliest of them', async () => {
-    const first = Date.parse('-009999-01-02T01:59:59Z') / 1000;
+    const first = Date.parse('-009999-01-02T01:59:59Z');
     // A token of the year 20000 is not valid in that year, which no clock names.
     const far = 569_000_000_000;
     const later = signed({ iat: far, nbf: undefined, exp: far + 300 });
-    expect(await kind(later, { now: new Date(far * 1000) })).toBe('outside_tolerance');
-    // One issued at the earliest instant is valid then, and that is when such a clock reads.
-    const earliest = signed({ iat: first, nbf: undefined, exp: first + 300 });
-    for (const at of [first * 1000, first * 1000 - 1, far * 1000, Number.NaN, -8.64e15]) {
-        expect(await kind(earliest, { now: new Date(at) }), String(at)).toBe('ok');
+    expect(await timing(later, { now: new Date(far * 1000) })).toBe('issued_ahead');
+    // A token issued at 1970 is issued ahead of the earliest instant, which such a clock reads.
+    const since = signed({ iat: 0, nbf: undefined, exp: 2 ** 40 });
+    expect(await kind(since, { now: new Date(0) })).toBe('ok');
+    for (const at of [first, first - 1, far * 1000, Number.NaN, -8.64e15]) {
+        expect(await timing(since, { now: new Date(at) }), String(at)).toBe('issued_ahead');
     }
-    expect(await kind(earliest, { now: new Date((first + 361) * 1000) })).toBe('outside_tolerance');
     // The last instant is itself a time, and so is the one after the earliest.
     const last = Math.floor(Date.parse('9999-12-30T22:00:00.999Z') / 1000);
     const latest = signed({ iat: last, nbf: undefined, exp: last + 300 });
     expect(await kind(latest, { now: new Date('9999-12-30T22:00:00.999Z') })).toBe('ok');
-    expect(await kind(latest, { now: new Date('9999-12-30T22:00:01.000Z') })).toBe(
-        'outside_tolerance',
+    expect(await timing(latest, { now: new Date('9999-12-30T22:00:01.000Z') })).toBe(
+        'issued_ahead',
     );
 });
 
 test('before 1970 too a clock reads the whole second it is in, rounded down', async () => {
     const exact = { leeway: 0 };
-    // Half a second before 1970 is the second -1, before a token that expires at 0 has expired.
-    const expired = signed({ iat: -100, nbf: undefined, exp: 0 });
-    expect(await kind(expired, { ...exact, now: new Date(-500) })).toBe('ok');
-    expect(await kind(expired, { ...exact, now: new Date(0) })).toBe('outside_tolerance');
-    // A second and a half before it is the second -2, before a token issued at -1 is issued.
-    const issued = signed({ iat: -1, nbf: undefined, exp: 100 });
-    expect(await kind(issued, { ...exact, now: new Date(-1000) })).toBe('ok');
-    expect(await kind(issued, { ...exact, now: new Date(-1500) })).toBe('outside_tolerance');
+    // Half a second before 1970 is the second -1, before a token issued at 0 is issued.
+    const issued = signed({ iat: 0, nbf: undefined, exp: 100 });
+    expect(await timing(issued, { ...exact, now: new Date(-500) })).toBe('issued_ahead');
+    expect(await kind(issued, { ...exact, now: new Date(0) })).toBe('ok');
+    expect(await kind(issued, { ...exact, now: new Date(500) })).toBe('ok');
     // After 1970 it is the second that has begun.
     const begun = signed({ iat: 1, nbf: undefined, exp: 100 });
     expect(await kind(begun, { ...exact, now: new Date(1999) })).toBe('ok');
-    expect(await kind(begun, { ...exact, now: new Date(999) })).toBe('outside_tolerance');
+    expect(await timing(begun, { ...exact, now: new Date(999) })).toBe('issued_ahead');
 });
 
 test('a sign-in is accepted for as long as its max age and the leeway', async () => {
@@ -471,6 +575,9 @@ test('rules that cannot be read are a TypeError', () => {
         { leeway: 1.5 },
         { maxAge: Number.NaN },
         { lifetime: 2 ** 53 },
+        { fewestRsaBits: -1 },
+        { fewestRsaBits: 2048.5 },
+        { profile: 'saml' },
         { claims: { repository: 1 } },
     ]) {
         expect(
@@ -479,6 +586,7 @@ test('rules that cannot be read are a TypeError', () => {
         ).toThrow(TypeError);
     }
     expect(rulesOf(rules)).toEqual({
+        profile: 'id_token',
         issuers: [ISSUER],
         audiences: [AUDIENCE],
         party: undefined,
@@ -487,8 +595,11 @@ test('rules that cannot be read are a TypeError', () => {
         leeway: 60,
         maxAge: undefined,
         lifetime: undefined,
+        fewestRsaBits: 2041,
         claims: [],
     });
+    expect(rulesOf({ ...rules, fewestRsaBits: 1024 }).fewestRsaBits).toBe(2041);
+    expect(rulesOf({ ...rules, fewestRsaBits: 3072 }).fewestRsaBits).toBe(3072);
     expect(rulesOf({ ...rules, leeway: 0, maxAge: 0, lifetime: 0 })).toMatchObject({
         leeway: 0,
         maxAge: 0,

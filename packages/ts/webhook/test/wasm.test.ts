@@ -37,7 +37,11 @@ interface Asked {
 }
 
 /** A module that records what it is asked, and answers `proven`, or throws `failure`. */
-function fake(proven: object = { proof: 'signed', id: 'acme:1', until: null }, failure?: unknown) {
+function fake(
+    proven: object = { proof: 'signed', id: 'acme:1', until: null },
+    failure?: unknown,
+    subject: string | null = 's',
+) {
     const asked: Asked[] = [];
     const handle = { proven: () => JSON.stringify(proven) };
     const answer = () => {
@@ -60,7 +64,7 @@ function fake(proven: object = { proof: 'signed', id: 'acme:1', until: null }, f
             asked.push({ request: JSON.parse(request) });
             const verified = answer();
             return {
-                said: () => JSON.stringify({ issuer: 'i', subject: 's', proven }),
+                said: () => JSON.stringify({ issuer: 'i', subject, proven }),
                 claim: (name: string) => (name === 'repository' ? 'org/plugin' : undefined),
                 verified: () => verified,
             };
@@ -236,6 +240,8 @@ test('an ID token is handed over with its keys and its rules, and read back', as
         leeway: 0,
         maxAge: 600,
         lifetime: 3600,
+        fewestRsaBits: 3072,
+        profile: 'jwt',
         claims: { zz: 'z', repository: 'org/*' },
     });
     expect(token).toBeInstanceOf(IdToken);
@@ -251,12 +257,14 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             jwks: { keys: [] },
             issuers: ['i', 'j'],
             audiences: ['a', 'b'],
+            profile: 'jwt',
             party: 'p',
             nonce: 'n',
             algorithms: ['EdDSA'],
             leeway: 0,
             max_age: 600,
             lifetime: 3600,
+            fewest_rsa_bits: 3072,
             claims: { repository: 'org/*', zz: 'z' },
             now: '2026-01-01T00:00:00.000Z',
         },
@@ -265,8 +273,10 @@ test('an ID token is handed over with its keys and its rules, and read back', as
             jwks: null,
             issuers: ['i'],
             audiences: ['a'],
+            profile: 'id_token',
             algorithms: ['RS256', 'EdDSA'],
             leeway: 60,
+            fewest_rsa_bits: 2041,
             claims: {},
             now: '-009999-01-02T01:59:59.000Z',
         },
@@ -279,6 +289,34 @@ test('an ID token is handed over with its keys and its rules, and read back', as
     const before = asked.length;
     await expect(checkIdToken({ ...check, jwks: null, issuers: [] })).rejects.toThrow(TypeError);
     expect(asked).toHaveLength(before);
+});
+
+test('a refusal of a time by the module names which, as the package does', async () => {
+    for (const [said, timing] of [
+        ["the delivery's time is not accepted: it says no time it was issued", 'no_issue'],
+        ["the delivery's time is not accepted: it is not valid yet", 'not_yet'],
+        ["the delivery's time is not accepted: it is somewhere else", undefined],
+    ] as const) {
+        await useWasm(fake(undefined, failed('outside_tolerance', said)).module);
+        const check = {
+            token: Secret.of('t'),
+            jwks: null,
+            now: NOW,
+            issuers: ['i'],
+            audiences: ['a'],
+        };
+        const error = await checkIdToken(check).catch((thrown: unknown) => thrown);
+        expect(error).toBeInstanceOf(Refused);
+        expect(error).toMatchObject({ kind: 'outside_tolerance', timing: timing ?? 'expired' });
+    }
+});
+
+test('a token that names no one is read back with no subject', async () => {
+    const proven = { proof: 'presented', id: 'openid:ab', until: '2026-01-01T00:06:00Z' };
+    const { module } = fake(proven, undefined, null);
+    await useWasm(module);
+    const check = { token: Secret.of('t'), jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
+    expect((await checkIdToken(check)).subject()).toBeUndefined();
 });
 
 test('a refusal of an ID token by the module names the claim as the package does', async () => {

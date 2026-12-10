@@ -1,17 +1,20 @@
 // An OpenID Connect ID token, checked against the rules a caller states: who may issue it, who it is
 // for, when it holds, and what its claims have to say. Its signature is checked before anything it
 // says is believed, and then the claims are held to the rules in the order of the OpenID Connect
-// Core 1.0 checks (3.1.3.7).
+// Core 1.0 checks (3.1.3.7). The `jwt` profile holds a bearer token of RFC 7519 instead, which need
+// not name `sub` or `iat`. `screenIdToken` holds a token to its form, algorithm, issuer, audience
+// and times with no key, for a caller that fetches keys for each token, and tells whoever presents
+// a forged token which of those it passes, so it is asked for and never done by `checkIdToken`.
 
 import { bytewise, jsonTree, utf8 } from '@nightworksio/lunarlight-bytes';
-import { type Algorithm } from '@nightworksio/lunarlight-crypto';
+import { type Algorithm, type Compact } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';
 import { LAST, secondsOf } from './clock.ts';
 import { field, held } from './delivery.ts';
-import { asked, read, setOf, signed } from './openid.ts';
-import { Refused } from './refused.ts';
+import { FEWEST_RSA_BITS, asked, instant, read, setOf, signed, time } from './openid.ts';
+import { Refused, outside } from './refused.ts';
 import { sha256 } from './signature.ts';
 import type { Verified } from './verified.ts';
 
@@ -39,6 +42,12 @@ export interface IdTokenCheck {
     /** The names the issuer is known by, one or more. Each is compared as it is written. */
     readonly issuers: readonly string[];
     /**
+     * `id_token`, unless given: an ID token of OpenID Connect Core, which names whom it is about,
+     * `sub`, and when it was issued, `iat`. `jwt`: a bearer token of RFC 7519 that a service
+     * presents, which need name neither; `iat` is still asked for once a lifetime is given.
+     */
+    readonly profile?: 'id_token' | 'jwt' | undefined;
+    /**
      * The audiences a token may be for, one or more. A token for several is accepted only where
      * every one of them is here, and it names the party it was issued to.
      */
@@ -62,6 +71,12 @@ export interface IdTokenCheck {
     /** The longest, in whole seconds, a token may be valid for, from its `iat` to its `exp`. */
     readonly lifetime?: number | undefined;
     /**
+     * The fewest bits an RSA key may have to be checked with, where that is more than 2041. It only
+     * raises the floor: a smaller number leaves 2041. A key above 2041 bits and below this is
+     * `unfit_key`.
+     */
+    readonly fewestRsaBits?: number | undefined;
+    /**
      * A pattern for each claim that has to match one, by the claim's name. The pattern and the
      * claim are cut at each `/` into as many parts as each other, and each part matches its own,
      * where `*` stands for any run of characters and `?` for any one, and case counts. A claim is
@@ -70,8 +85,20 @@ export interface IdTokenCheck {
     readonly claims?: Readonly<Record<string, string>> | undefined;
 }
 
+/** An ID token and the rules it is held to with no key: those of a check, but its keys. */
+export type IdTokenScreen = Omit<IdTokenCheck, 'jwks'>;
+
+/** A token that passed {@link screenIdToken}: which keys check it. */
+export interface ScreenedIdToken {
+    /** Who issued it, as the rules name it: whose keys check it. */
+    readonly issuer: string;
+    /** The key its header names, its `kid`, or `undefined`: the only key of the issuer's set. */
+    readonly keyId: string | undefined;
+}
+
 /** The rules of a check, read and found sound. */
 export interface Rules {
+    readonly profile: 'id_token' | 'jwt';
     readonly issuers: readonly string[];
     readonly audiences: readonly string[];
     readonly party: string | undefined;
@@ -80,6 +107,7 @@ export interface Rules {
     readonly leeway: number;
     readonly maxAge: number | undefined;
     readonly lifetime: number | undefined;
+    readonly fewestRsaBits: number;
     /** Each claim and its pattern, in the order of their names' bytes. */
     readonly claims: readonly (readonly [string, string])[];
 }
@@ -104,13 +132,13 @@ export class IdToken {
      * accepted. Hand it to `once` to refuse the token a second time.
      */
     readonly verified: Verified;
-    readonly #subject: string;
+    readonly #subject: string | undefined;
     readonly #claim: (name: string) => string | undefined;
 
     /** @internal {@link checkIdToken} answers it. */
     constructor(
         issuer: string,
-        subject: string,
+        subject: string | undefined,
         claim: (name: string) => string | undefined,
         verified: Verified,
     ) {
@@ -120,8 +148,11 @@ export class IdToken {
         this.verified = verified;
     }
 
-    /** Whom it is about: its `sub`, unique within its issuer. */
-    subject(): string {
+    /**
+     * Whom it is about: its `sub`, unique within its issuer. An ID token always names one; a bearer
+     * token of the `jwt` profile may not.
+     */
+    subject(): string | undefined {
         return this.#subject;
     }
 
@@ -153,7 +184,7 @@ export class IdToken {
  * @throws `TypeError` where it names no issuer or no audience, an algorithm no token is checked
  * with, or a duration that is not a whole number of seconds.
  */
-export function rulesOf(check: IdTokenCheck): Rules {
+export function rulesOf(check: IdTokenScreen): Rules {
     const named = (given: readonly string[], what: string) => {
         if (!Array.isArray(given) || given.length === 0 || !given.every(isText)) {
             throw new TypeError(`an ID token is held to one ${what} at least, each a text`);
@@ -174,7 +205,19 @@ export function rulesOf(check: IdTokenCheck): Rules {
     if (!claims.every(([, pattern]) => isText(pattern))) {
         throw new TypeError('a claim is held to a pattern that is a text');
     }
+    const bits = (given: number | undefined) => {
+        if (given !== undefined && !(Number.isSafeInteger(given) && given >= 0)) {
+            throw new TypeError('a number of bits is a whole number, from zero');
+        }
+        return given ?? 0;
+    };
+    // Read as what it is, since a caller in JavaScript may hand over any value.
+    const profile: unknown = check.profile ?? 'id_token';
+    if (profile !== 'id_token' && profile !== 'jwt') {
+        throw new TypeError('a token is held to the profile id_token or jwt');
+    }
     return {
+        profile,
         issuers: named(check.issuers, 'issuer'),
         audiences: named(check.audiences, 'audience'),
         party: check.party,
@@ -183,6 +226,7 @@ export function rulesOf(check: IdTokenCheck): Rules {
         leeway: seconds(check.leeway) ?? LEEWAY,
         maxAge: seconds(check.maxAge),
         lifetime: seconds(check.lifetime),
+        fewestRsaBits: Math.max(FEWEST_RSA_BITS, bits(check.fewestRsaBits)),
         claims: claims.toSorted(([one], [other]) => bytewise(utf8(one), utf8(other))),
     };
 }
@@ -200,21 +244,15 @@ export function rulesOf(check: IdTokenCheck): Rules {
 export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     const rules = rulesOf(check);
     const keys = setOf(check.jwks);
-    const token = read(check.token.expose(), WHAT);
-    const claims = jsonTree(token.payload())?.[0];
-    if (!isObject(claims)) {
-        malformed();
-    }
-    // Before the key is looked for, so no token can choose how it is checked.
-    const algorithm = asked(() => token.algorithm(rules.algorithms), WHAT);
-    await signed(token, keys, algorithm, WHAT);
+    const { token, claims, algorithm } = readToken(check, rules);
+    await signed(token, keys, algorithm, WHAT, rules.fewestRsaBits);
     const input = utf8(token.signingInput());
     const until = await believed(claims, rules, secondsOf(check.now));
     // Past the last instant there is, it is accepted for as long as there is time.
     const at = Math.min(until * 1000, LAST);
     return new IdToken(
         String(field(claims, 'iss')),
-        String(field(claims, 'sub')),
+        field(claims, 'sub'),
         (name) => claimed(claims, name),
         {
             proof: 'presented',
@@ -224,8 +262,60 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     );
 }
 
+/**
+ * The token `screen` presents held to its rules with no key: its form, a critical member of its
+ * header, its algorithm, its issuer, its audience and authorized party, and its times. It answers
+ * which keys check it, and {@link checkIdToken} then checks the whole token, its signature first.
+ *
+ * Nothing here is proven. It refuses a token that cannot pass before keys are fetched or a store
+ * is read for it, and so it tells whoever presents a token which of these rules it passes, forged
+ * or not. It never asks the nonce, which it would tell, how long ago the user signed in, or the
+ * claims' patterns.
+ *
+ * @throws {@link Refused}, in the order `checkIdToken` asks the same, and `TypeError` where its
+ * rules cannot be read.
+ */
+export function screenIdToken(screen: IdTokenScreen): ScreenedIdToken {
+    const rules = rulesOf(screen);
+    const { token, claims } = readToken(screen, rules);
+    issuedBy(claims, rules);
+    meant(claims, rules);
+    timely(claims, rules, secondsOf(screen.now));
+    return { issuer: String(field(claims, 'iss')), keyId: token.keyId() };
+}
+
+/**
+ * The token `given` presents, read within its bound, its claims, which are a JSON object, and the
+ * algorithm its header names, of those `rules` accept. The algorithm is asked before a key is
+ * looked for, so no token can choose how it is checked.
+ */
+function readToken(
+    given: IdTokenScreen,
+    rules: Rules,
+): {
+    readonly token: Compact;
+    readonly claims: Readonly<Record<string, unknown>>;
+    readonly algorithm: Algorithm;
+} {
+    const token = read(given.token.expose(), WHAT);
+    const claims = jsonTree(token.payload())?.[0];
+    if (!isObject(claims)) {
+        malformed();
+    }
+    const algorithm = asked(() => token.algorithm(rules.algorithms), WHAT);
+    return { token, claims, algorithm };
+}
+
 function malformed(): never {
     throw new Refused('malformed', WHAT);
+}
+
+/** Refuses a token none of the issuers named in `rules` issued. */
+function issuedBy(claims: Readonly<Record<string, unknown>>, rules: Rules): void {
+    const issuer = field(claims, 'iss');
+    if (issuer === undefined || !rules.issuers.includes(issuer)) {
+        throw new Refused('wrong_issuer');
+    }
 }
 
 /**
@@ -237,18 +327,19 @@ async function believed(
     rules: Rules,
     now: number,
 ): Promise<number> {
-    const issuer = field(claims, 'iss');
-    if (issuer === undefined || !rules.issuers.includes(issuer)) {
-        throw new Refused('wrong_issuer');
-    }
-    // Every ID token names who it is about, and one that does not is not one.
-    if (!field(claims, 'sub')) {
+    issuedBy(claims, rules);
+    // Every ID token names who it is about, and one that does not is not one; a bearer token need
+    // not, and one that does names it as an ID token does.
+    const about = Object.hasOwn(claims, 'sub')
+        ? Boolean(field(claims, 'sub'))
+        : rules.profile === 'jwt';
+    if (!about) {
         malformed();
     }
     meant(claims, rules);
     const until = timely(claims, rules, now);
     if (rules.maxAge !== undefined) {
-        const signedIn = whole(held(claims, 'auth_time'));
+        const signedIn = instant(held(claims, 'auth_time')) ?? Number.NaN;
         // Asked this way around, what is no number is too long ago.
         if (!(now <= signedIn + rules.maxAge + rules.leeway)) {
             throw new Refused('stale_sign_in');
@@ -298,24 +389,34 @@ function meant(claims: Readonly<Record<string, unknown>>, rules: Rules): void {
 }
 
 /**
- * When the token stops being accepted, where it is valid `now`, give or take the leeway: its `exp`
- * is still ahead, its `iat` and any `nbf` are not, it expires after it was issued, and it lives no
- * longer than it may. Each is asked so that what is no number is outside the tolerance.
+ * When the token stops being accepted, where it is valid `now`, give or take the leeway: it says
+ * each time it has to as a time, its `exp` is still ahead, any `nbf` and its `iat` are not, it
+ * expires after it was issued, and it lives no longer than it may. Each is asked in that order, and
+ * the first that fails is the timing.
  */
 function timely(claims: Readonly<Record<string, unknown>>, rules: Rules, now: number): number {
-    const expires = whole(held(claims, 'exp'));
-    const issued = whole(held(claims, 'iat'));
-    const valid = held(claims, 'nbf');
+    const expires = time(claims, 'exp', 'no_expiry');
+    const issued =
+        !Object.hasOwn(claims, 'iat') && rules.profile === 'jwt' && rules.lifetime === undefined
+            ? undefined
+            : time(claims, 'iat', 'no_issue');
+    const valid = Object.hasOwn(claims, 'nbf') ? time(claims, 'nbf', 'not_whole') : undefined;
     const until = expires + rules.leeway;
     const latest = now + rules.leeway;
-    if (
-        !(now < until) ||
-        (valid !== undefined && !(whole(valid) <= latest)) ||
-        !(issued <= latest) ||
-        !(expires >= issued) ||
-        !(rules.lifetime === undefined || expires - issued <= rules.lifetime)
-    ) {
-        throw new Refused('outside_tolerance');
+    if (now >= until) {
+        throw outside('expired');
+    }
+    if (valid !== undefined && valid > latest) {
+        throw outside('not_yet');
+    }
+    if (issued !== undefined && issued > latest) {
+        throw outside('issued_ahead');
+    }
+    if (issued !== undefined && expires < issued) {
+        throw outside('backward');
+    }
+    if (issued !== undefined && rules.lifetime !== undefined && expires - issued > rules.lifetime) {
+        throw outside('too_long');
     }
     return until;
 }

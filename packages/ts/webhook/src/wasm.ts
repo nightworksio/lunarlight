@@ -9,7 +9,15 @@ import { instant, nearest } from './clock.ts';
 import { type Delivery, exposed } from './delivery.ts';
 import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
 import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
-import { KINDS, type Kind, NAMING, Refused } from './refused.ts';
+import {
+    KINDS,
+    type Kind,
+    NAMING,
+    Refused,
+    TIMING_NAMES,
+    type Timing,
+    timingSays,
+} from './refused.ts';
 import {
     type Outgoing,
     PrivateKey,
@@ -226,20 +234,25 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         jwks: check.jwks ?? null,
         issuers: rules.issuers,
         audiences: rules.audiences,
+        profile: rules.profile,
         party: rules.party,
         nonce: rules.nonce,
         algorithms: rules.algorithms.map(nameOf),
         leeway: rules.leeway,
         max_age: rules.maxAge,
         lifetime: rules.lifetime,
+        fewest_rsa_bits: rules.fewestRsaBits,
         claims: Object.fromEntries(rules.claims),
         now: named(check.now),
     };
     const checked = through(() => asked.checkIdToken(JSON.stringify(request)));
-    const { issuer, subject } = JSON.parse(checked.said()) as {
+    const said = JSON.parse(checked.said()) as {
         readonly issuer: string;
-        readonly subject: string;
+        readonly subject: string | null;
     };
+    const { issuer } = said;
+    // A bearer token that names no one is written with a subject of null.
+    const subject = said.subject ?? undefined;
     const claim = (name: string) => checked.claim(name) ?? undefined;
     return new IdToken(issuer, subject, claim, kept(checked.verified()));
 }
@@ -346,7 +359,9 @@ function refusal(kind: string, said: string): Refused | undefined {
     // The header a refusal names, which the package's own words put in their own place. Where
     // the module's words name none, they are kept as they are.
     const what = WHAT.map((form) => form.exec(said)?.[1]).find((one) => one !== undefined);
-    const refused = new Refused(kind as Kind, what);
+    // Which time is not accepted, which the module's words end with.
+    const timing = TIMING_NAMES.find((one: Timing) => said.endsWith(`: it ${timingSays(one)}`));
+    const refused = new Refused(kind as Kind, what, timing);
     if (what === undefined && NAMING.includes(kind as Kind)) {
         refused.message = said;
     }

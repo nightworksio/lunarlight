@@ -6,14 +6,14 @@ import { vectorsOf } from '../../tools/files.ts';
 import { built, counted, passing, versioned, without } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
 import { useWasm, whyNot, whyNotSigning } from '../src/index.ts';
-import { answer } from './answer.ts';
+import { answer, places } from './answer.ts';
 
 const module = await built('webhook');
 
 test('a module of another version is refused, and every vector is answered without it', async () => {
     const count = counted(versioned(module, '0.0.0-other'));
     expect(await useWasm(count.module)).toBe(false);
-    expect(await failures(vectorsOf('webhook'), passing(count, answer))).toEqual([]);
+    expect(await failures(vectorsOf('webhook'), passing(count, answer), places)).toEqual([]);
 });
 
 test('a module without the verifier is refused', async () => {

@@ -12,7 +12,7 @@ import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { cut } from './bytes.ts';
 import { secondsOf } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
-import { Refused } from './refused.ts';
+import { Refused, type Timing, outside } from './refused.ts';
 import type { Verified } from './verified.ts';
 
 /** A delivery that carries a signed token, as a Google Pub/Sub push does. */
@@ -51,7 +51,7 @@ const SKEW = 60;
  * The fewest bits of an RSA key a token is checked with: a modulus of 256 bytes without its leading
  * zeros, which is what every implementation measures.
  */
-const FEWEST_RSA_BITS = 8 * 255 + 1;
+export const FEWEST_RSA_BITS: number = 8 * 255 + 1;
 
 /**
  * Verifies that the token a delivery carries is the expected one, signed by its issuer.
@@ -107,38 +107,50 @@ export function asked<T>(ask: () => T, what: string): T {
 }
 
 /**
- * Throws the refusal of a token `crypto` refused, its form named `what`. A key that does not fit
- * the algorithm is a token signed with an algorithm its key is not for.
+ * Throws the refusal of a token `crypto` refused, its form named `what`: each of its refusals is one
+ * of its own here. Certificates that do not vouch for a key make a key that cannot be used, and a
+ * refusal `crypto` adds later is a token not in its form until it is named here.
  */
 function refused(error: JwsError, what: string): never {
     switch (error.kind) {
-        case 'malformed':
-            throw new Refused('malformed', what);
+        case 'algorithm':
+        case 'critical':
         case 'unknown_key':
+        case 'unfit_key':
         case 'unusable_key':
         case 'wrong_signature':
             throw new Refused(error.kind);
         default:
-            throw new Refused('algorithm');
+            if (error.chain !== undefined) {
+                throw new Refused('unusable_key');
+            }
+            throw new Refused('malformed', what);
     }
 }
 
 /**
  * Refuses a token none of `keys` signed under `algorithm`: the key it names, which fits the
- * algorithm, and is one worth checking with, an RSA key from {@link FEWEST_RSA_BITS} up. Leading
- * zero bytes add no bits, so a short key padded with zeros is still short. Whether an Ed25519 key's
- * bytes are a point worth checking with is the signature check's to say, which refuses one that
- * fits more than one message. A signature that is no signature names the token's place, `what`.
+ * algorithm, and is one worth checking with, an RSA key from {@link FEWEST_RSA_BITS} up, and from
+ * `fewest` up where the caller asks for more. Leading zero bytes add no bits, so a short key padded
+ * with zeros is still short. A key below the floor every implementation keeps cannot be used at
+ * all; one between it and the caller's is one the caller does not take for this, and is unfit.
+ * Whether an Ed25519 key's bytes are a point worth checking with is the signature check's to say,
+ * which refuses one that fits more than one message. A signature that is no signature names the
+ * token's place, `what`.
  */
 export async function signed(
     token: Compact,
     keys: JwkSet,
     algorithm: Algorithm,
     what: string,
+    fewest: number = FEWEST_RSA_BITS,
 ): Promise<void> {
     const key = asked(() => token.key(keys, algorithm), what);
     if (key.public()?.takesFrom(FEWEST_RSA_BITS) !== true) {
         throw new Refused('unusable_key');
+    }
+    if (key.public()?.takesFrom(fewest) !== true) {
+        throw new Refused('unfit_key');
     }
     const checking = (
         named: Algorithm,
@@ -167,15 +179,37 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
     if (!is('email', delivery.email) || held(claims, 'email_verified') !== true) {
         throw new Refused('wrong_account');
     }
+    const expires = time(claims, 'exp', 'no_expiry');
+    const issued = time(claims, 'iat', 'no_issue');
     const now = secondsOf(delivery.now);
-    const said = (name: string) => {
-        const value = held(claims, name);
-        // Judged by its value, as `1.0` and `-0` are whole, and only as far as every language
-        // reads a number exactly.
-        return Number.isSafeInteger(value) ? Number(value) : Number.NaN;
-    };
-    // Asked this way around, what is no number is outside of every tolerance.
-    if (!(now < said('exp') + SKEW && said('iat') <= now + SKEW)) {
-        throw new Refused('outside_tolerance');
+    if (now >= expires + SKEW) {
+        throw outside('expired');
     }
+    if (issued > now + SKEW) {
+        throw outside('issued_ahead');
+    }
+}
+
+/**
+ * The time `claims` says by `name`: refused as `missing` where it says none, and as `not_whole`
+ * where what it says is no time.
+ */
+export function time(claims: unknown, name: string, missing: Timing): number {
+    if (typeof claims !== 'object' || claims === null || !Object.hasOwn(claims, name)) {
+        throw outside(missing);
+    }
+    const at = instant(held(claims, name));
+    if (at === undefined) {
+        throw outside('not_whole');
+    }
+    return at;
+}
+
+/**
+ * The whole number of seconds from 1970 `value` says, judged by its value, as `1.0` and `-0` are
+ * whole, and only as far as every language reads a number exactly: none before 1970, which is no
+ * time a token is issued at.
+ */
+export function instant(value: unknown): number | undefined {
+    return Number.isSafeInteger(value) && Number(value) >= 0 ? Number(value) : undefined;
 }

@@ -7,7 +7,7 @@ import { vectorsOf } from '../../tools/files.ts';
 import { built, counted, reaching } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
 import { useWasm, whyNotSigning } from '../src/index.ts';
-import { answer } from './answer.ts';
+import { answer, places } from './answer.ts';
 import { signingFailures } from './signed.ts';
 
 vi.mock('../src/verify.ts', () => ({
@@ -31,7 +31,7 @@ vi.mock('../src/verified.ts', () => ({
 test('every vector is answered through the module, and each reaches it', async () => {
     const count = counted(await built('webhook'));
     expect(await useWasm(count.module)).toBe(true);
-    expect(await failures(vectorsOf('webhook'), reaching(count, answer))).toEqual([]);
+    expect(await failures(vectorsOf('webhook'), reaching(count, answer), places)).toEqual([]);
 });
 
 test('every delivery a vector accepts as signed is signed again through the module', async () => {
