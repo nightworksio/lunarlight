@@ -8,7 +8,7 @@ mod tables {
     use std::path::{Path, PathBuf};
 
     use lunarlight_testkit::golden::REFRESH;
-    use lunarlight_testkit::tables::{FILE, Held, Tables};
+    use lunarlight_testkit::tables::{FILE, Held, Tables, limits};
     use serde_json::json;
 
     /// The directory of the test `case`, holding `kept` as the file when it
@@ -120,6 +120,14 @@ mod tables {
                 .to_string()
                 .starts_with(&told(&nowhere, "it was not written: ")),
             "{unwritten}"
+        );
+    }
+
+    #[test]
+    fn a_crate_s_default_limits_are_its_tables() {
+        assert_eq!(
+            limits(1024, 64),
+            json!({ "LIMITS": { "bytes": 1024, "depth": 64 } })
         );
     }
 }

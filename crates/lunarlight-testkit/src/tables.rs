@@ -110,6 +110,54 @@ impl Tables {
     }
 }
 
+/// The test of a crate whose tables are its default limits alone, of
+/// bytes and of depth: `LIMITS` as `{ "bytes", "depth" }`, read from
+/// `<$limits>::new()`, which has `most_bytes` and `most_depth`. Each reader
+/// of a document with such limits writes this one test, so it is written
+/// once here, in the crate the macro is called in and of its manifest.
+///
+/// ```no_run
+/// /// A reader's bounds, as a crate's own `Limits` has them.
+/// struct Limits;
+///
+/// impl Limits {
+///     const fn new() -> Self {
+///         Self
+///     }
+///     const fn most_bytes(&self) -> usize {
+///         1024
+///     }
+///     const fn most_depth(&self) -> usize {
+///         64
+///     }
+/// }
+///
+/// lunarlight_testkit::limits_tables!(Limits);
+/// ```
+#[macro_export]
+macro_rules! limits_tables {
+    ($limits:ty) => {
+        #[test]
+        fn the_tables_are_the_constants() -> Result<(), $crate::tables::Failures> {
+            let limits = <$limits>::new();
+            $crate::tables::Tables::new(env!("CARGO_MANIFEST_DIR"))
+                .check(&$crate::tables::limits(
+                    limits.most_bytes(),
+                    limits.most_depth(),
+                ))
+                .map(|_| ())
+        }
+    };
+}
+
+/// The tables of a crate whose constants are its default limits of
+/// `bytes` and of `depth` alone, as [`limits_tables`](crate::limits_tables)
+/// checks them.
+#[must_use]
+pub fn limits(bytes: usize, depth: usize) -> Value {
+    serde_json::json!({ "LIMITS": { "bytes": bytes, "depth": depth } })
+}
+
 /// What [`Tables::check`] found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Held {
