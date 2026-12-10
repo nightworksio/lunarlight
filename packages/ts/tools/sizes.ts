@@ -64,9 +64,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,
-    // Addresses and ranges read step for step as the Rust crate reads them, and IANA's
-    // special-purpose registries, whole, which are near 900 of it.
-    ip: 3_500,
+    // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
+    // registries, whole, which are near 900 of it, and whether an address is public.
+    ip: 3_700,
     // An HTTP date, a Retry-After, a rate limit's fields, an RFC 3339 timestamp with its
     // annotations read a run at a time, the whole of a structured dictionary's reader, a host name,
     // a base, a reference resolved and the links of RFC 8288, each read byte by byte as the Rust

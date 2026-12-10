@@ -1,5 +1,6 @@
 // An IPv4 or IPv6 address, read as the Rust crate `lunarlight-ip` reads one and written as it writes
-// one, with the IPv4 address it carries and the special-purpose blocks that hold it.
+// one, with the IPv4 address it carries, the special-purpose blocks that hold it, and whether it is
+// public.
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
@@ -183,6 +184,34 @@ export class Address {
             .map(({ special }) => special);
     }
 
+    /**
+     * Whether the address is public: no registry of IANA's says it is not out on the internet, and,
+     * where it carries an IPv4 address, that address is public too, as the Rust crate's `public`
+     * answers.
+     *
+     * A block of the special-purpose registries that holds it and says it is not globally reachable
+     * refuses it, whatever a narrower block says. IPv4's multicast is not public, nor is IPv6
+     * outside `2000::/3`, the one block addresses on the internet are handed out from, nor
+     * `3ff0::/12` around the retired 6bone. An IPv6 address that carries an IPv4 one is judged by
+     * that address, as a connection to it ends there; Teredo, which lies in `2001::/23`, is judged
+     * as itself, and ISATAP by both its prefix and the IPv4 address it carries.
+     */
+    public(): boolean {
+        if (this.#bytes.length === 4) {
+            return reachable(this) && !listed(MULTICAST_V4, this);
+        }
+        const carried = this.carried();
+        if (carried === undefined || carried.form === 'teredo' || carried.form === 'isatap') {
+            return (
+                (carried?.form !== 'isatap' || carried.ipv4.public()) &&
+                listed(GLOBAL_V6, this) &&
+                !listed(RETIRED_V6, this) &&
+                reachable(this)
+            );
+        }
+        return carried.ipv4.public();
+    }
+
     /** The address as RFC 5952 recommends it be written. */
     toString(): string {
         if (this.#bytes.length === 4) {
@@ -223,6 +252,32 @@ export class Address {
             (_, at) => ((this.#bytes[2 * at] ?? 0) << 8) | (this.#bytes[2 * at + 1] ?? 0),
         );
     }
+}
+
+/**
+ * IPv4's multicast block, which IANA's IPv4 address space registry sets aside as `Multicast`: its
+ * addresses are groups, not hosts, and the special-purpose registry holds no block of them.
+ */
+const MULTICAST_V4 = '224.0.0.0/4';
+
+/** The block IANA's IPv6 address space registry hands addresses on the internet out from. */
+const GLOBAL_V6 = '2000::/3';
+
+/**
+ * The block within {@link GLOBAL_V6} around the retired 6bone, `3ffe::/16`, which IANA's registry of
+ * IPv6 global unicast assignments holds back or sets aside for documentation, and whose
+ * `3ffe:831f::/32` old stacks still use for Teredo.
+ */
+const RETIRED_V6 = '3ff0::/12';
+
+/** Whether no block of the special-purpose registries that holds `address` says it is not globally reachable. */
+function reachable(address: Address): boolean {
+    return address.special().every((block) => block.globallyReachable !== false);
+}
+
+/** Whether `range` holds `address`. */
+function listed(range: string, address: Address): boolean {
+    return Range.read(range).contains(address);
 }
 
 /** The bits of an IPv6 address before the IPv4 address it maps. */

@@ -8,7 +8,8 @@
  * answer.
  *
  * - {@link Address}, read strictly, a zone refused by a reason of its own, and written as RFC 5952
- *   recommends; what IPv4 address it carries, and which of IANA's special-purpose blocks hold it.
+ *   recommends; what IPv4 address it carries, which of IANA's special-purpose blocks hold it, and
+ *   whether it is public, by IANA's registries alone.
  * - {@link Range}, CIDR read with no bit past its prefix, masked on purpose by `around`, matching an
  *   IPv4-mapped address as the IPv4 host it maps, and `key`, the range a client is counted by.
  * - {@link IpError}, which holds its kind and nothing of the text.

@@ -77,6 +77,32 @@ test('an address says what it carries and which blocks hold it', () => {
     expect(Address.read('8.8.8.8').special()).toEqual([]);
 });
 
+test('an address is public where no registry says otherwise and what it carries is public too', () => {
+    const answer = (written: string): boolean => Address.read(written).public();
+    // The widest block that refuses decides, whatever a narrower one says.
+    expect(['192.0.0.9', '2001:1::1', '192.88.99.2'].map(answer)).toEqual([false, false, false]);
+    expect(['192.88.99.10', '2620:4f:8000::1', '8.8.8.8'].map(answer)).toEqual([true, true, true]);
+    // Multicast, and IPv6 outside 2000::/3 or within 3ff0::/12.
+    expect(['224.0.0.1', '4000::1', '3ffe::1', '2000::7'].map(answer)).toEqual([
+        false,
+        false,
+        false,
+        true,
+    ]);
+    // A carried address decides; Teredo never is; ISATAP is judged by both.
+    expect(['::ffff:10.0.0.1', '::ffff:8.8.8.8', '2002:808:808::1'].map(answer)).toEqual([
+        false,
+        true,
+        true,
+    ]);
+    expect(answer('2001:0:c058:630a::3fa7:9cf5')).toBe(false);
+    expect(
+        ['2000::5efe:192.168.0.1', '2000::5efe:192.88.99.10', 'fd00::5efe:192.88.99.10'].map(
+            answer,
+        ),
+    ).toEqual([false, true, false]);
+});
+
 test('a text longer than any address is refused by its length in UTF-8', () => {
     expect(() => Address.read('é'.repeat(23))).toThrow(new IpError('too_long'));
     expect(() => Address.read('é'.repeat(22))).toThrow(new IpError('address'));

@@ -41,6 +41,8 @@ export function answer(input: Fields): unknown {
             return Address.read(text(fields(rest, ['address'])['address']))
                 .special()
                 .map(block);
+        case 'public':
+            return Address.read(text(fields(rest, ['address'])['address'])).public();
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }

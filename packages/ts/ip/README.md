@@ -20,6 +20,7 @@ Range.read('10.0.0.1/8'); // throws an IpError whose kind is 'host_bits'
 
 Address.read('64:ff9b::192.0.2.1').carried()?.form; // 'nat64'
 Address.read('192.0.0.9').special(); // the blocks of IANA's registries that hold it
+Address.read('::ffff:10.0.0.1').public(); // false: it carries a private IPv4 address
 ```
 
 - `Address.read` takes IPv4 as four decimal numbers from 0 to 255 with no
@@ -41,5 +42,10 @@ Address.read('192.0.0.9').special(); // the blocks of IANA's registries that hol
 - `Address.special` answers every block of IANA's special-purpose address
   registries that holds the address, the widest first, with the
   registry's flags, from a copy of the crate's `data/special.txt`.
+- `Address.public` says whether the address is public, one answer from
+  IANA's registries: not where a block that holds it says it is not
+  globally reachable, not IPv4 multicast, not IPv6 outside `2000::/3` or in
+  `3ff0::/12`, and, for an IPv6 address that carries an IPv4 one, not where
+  that one is not. Teredo is never public, as all of `2001::/23` is not.
 - An `IpError` holds its kind and nothing of the text, so it may be
   printed wherever the text may not.
