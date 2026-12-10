@@ -98,10 +98,6 @@ packages/php/oauth/tests/RequestTest.php:RequestTest::kind
 packages/php/redact/src/Redactor.php:Redactor::rules
 packages/php/redact/src/Stream.php:Stream::rules
 
-# Not in Q13: redact's tests make a shape without the extension the same way.
-packages/php/redact/tests/ShapeTest.php:ShapeTest::own
-packages/php/redact/tests/SyntaxTest.php:SyntaxTest::own
-
 # Not in Q13: two tests of the tools list every package but the tools the
 # same way.
 packages/php/tools/tests/CredentialsTest.php:CredentialsTest::packages

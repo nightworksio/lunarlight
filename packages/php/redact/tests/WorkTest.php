@@ -51,6 +51,8 @@ final class WorkTest extends TestCase
         $hostile = [
             'code=', 'sig=a', 'eyJ', 'eyJaaaaaaaaaaaaa.', 'AKIA', '://a:', '://', 'authorization:', 'Bearer ',
             'machine a login ', '-----BEGIN PRIV' . 'ATE KEY', '-----BEGIN PRIV' . 'ATE KEY\n', 'aB', 'ya29.',
+            'sk-', ' sk-proj-', 'sk-ant-ab01-', 'SG.', 'SG.aaaaaaaaaaaaaaaaaaaa.', 'cfoat_', 'NL91 ', 'NL91 ABNA ',
+            'NL91ABNA', ' 1', ' 1.', '%201',
         ];
         foreach ($hostile as $part) {
             $text = str_repeat($part, intdiv(1_000_000, \strlen($part)));
@@ -83,7 +85,7 @@ final class WorkTest extends TestCase
         self::assertIsArray($parts);
         self::assertContainsOnlyString($parts);
         $parts = array_map(static fn(string $part): string => str_replace('<>', '', $part), $parts);
-        self::assertCount(54, $parts);
+        self::assertCount(60, $parts);
         foreach (['', ...$parts] as $first) {
             foreach ($parts as $second) {
                 yield $first . $second;

@@ -29,7 +29,10 @@ they are the caller's.
   without regard to case or to `_`, `-` and spaces.
 - A `Shape` is a pattern only a credential is written as. It keeps to what
   the Rust, PCRE and JavaScript engines read alike, and is refused as an
-  `InvalidRule` where it does not.
+  `InvalidRule` where it does not. With a `Checksum`, it fires only where
+  what it finds starts with a value that holds to it: `Checksum::Iban`, an
+  IBAN by its country's length and mod 97, and `Checksum::Bsn`, a Dutch BSN
+  by the 11-test. Both ship among the standard shapes, as `iban` and `bsn`.
 - A `Stream` redacts text that arrives in pieces, and answers as `text`
   does wherever the text is cut. A line longer than the longest it reads
   whole comes out as one marker.

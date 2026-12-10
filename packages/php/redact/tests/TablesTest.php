@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
+use Lunarlight\Redact\Checksum;
 use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\Internal\Fields;
 use Lunarlight\Redact\Internal\Flags;
@@ -60,6 +61,7 @@ final class TablesTest extends TestCase
         yield 'layers' => ['MOST_LAYERS', Gate::MOST_LAYERS];
         yield 'longest edge' => ['LONGEST_EDGE', KeyLines::LONGEST_EDGE];
         yield 'longest line' => ['LONGEST', Redactor::LONGEST_LINE];
+        yield 'iban lengths' => ['IBAN_LENGTHS', Checksum::IBAN_LENGTHS];
     }
 
     #[DataProvider('constants')]
@@ -68,7 +70,10 @@ final class TablesTest extends TestCase
         self::assertSame($expected, Tables::of('redact')[$name] ?? null);
     }
 
-    /** Each shape that ships, as its name, its pattern and the pattern a match must also hold. */
+    /**
+     * Each shape that ships, as its name, its pattern, the pattern a match must also hold and the
+     * checksum it must hold to.
+     */
     public function testTheShapesAreTheRustOnes(): void
     {
         $shapes = array_map(
@@ -76,6 +81,7 @@ final class TablesTest extends TestCase
                 $shape[0],
                 self::plain($shape[1]),
                 $shape[2] === null ? null : self::plain($shape[2]),
+                $shape[3]?->value,
             ],
             Shape::STANDARD,
         );
@@ -87,7 +93,7 @@ final class TablesTest extends TestCase
     public function testTheJwtShapeIsTheSecretCratesRule(): void
     {
         $jwt = array_values(array_filter(Shape::STANDARD, static fn(array $shape): bool => $shape[0] === 'jwt'));
-        self::assertSame([['jwt', Tables::of('secret')['JWT'] ?? null, null]], $jwt);
+        self::assertSame([['jwt', Tables::of('secret')['JWT'] ?? null, null, null]], $jwt);
     }
 
     /** `pattern` without what only PCRE has, which changes the time it takes and not its answer. */

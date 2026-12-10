@@ -7,6 +7,7 @@ namespace Lunarlight\Redact\Tests;
 use DateTimeImmutable;
 use Lunarlight\Clock\StoppedClock;
 use Lunarlight\Redact\Alike;
+use Lunarlight\Redact\Checksum;
 use Lunarlight\Redact\Gate;
 use Lunarlight\Redact\InvalidRule;
 use Lunarlight\Redact\Keys;
@@ -418,11 +419,18 @@ final class VectorsTest extends VectorsTestCase
                 $shape->text('name'),
                 $shape->text('pattern'),
                 $shape->maybe('proof'),
+                self::checksum($shape->maybe('checksum')),
             ),
             $rules->objects('shapes'),
         );
 
         return [$marker, $keys, $rules->has('shapes') ? $shapes : null, $known];
+    }
+
+    /** The checksum `name` names, which has to be one there is. */
+    private static function checksum(?string $name): ?Checksum
+    {
+        return $name === null ? null : Checksum::from($name);
     }
 
     private static function keys(Input $given): Keys
