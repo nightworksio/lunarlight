@@ -186,7 +186,7 @@ mod tests {
         let said = |options: &str| read_statements(MT940, options).unwrap_err().message;
         assert_eq!(
             said(r#"{ "year": 2026, "format": "MT940\u0007" }"#),
-            r#"there is no format "MT940\u{7}""#
+            r#"there is no format "MT940\u{7}"; did you mean "mt940"?"#
         );
         assert_eq!(
             said(r#"{ "year": 2026, "limits": { "pages": 1 } }"#),
