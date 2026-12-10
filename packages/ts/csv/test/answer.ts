@@ -31,6 +31,15 @@ export function answer(input: Fields): unknown {
     }
 }
 
+/**
+ * What a refusal names beside its kind: the line its row starts on or its byte is on, and the byte
+ * that is not text, each only where the refusal has one.
+ */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    const { line, at } = error as { readonly line?: number; readonly at?: number };
+    return { ...(line === undefined ? {} : { line }), ...(at === undefined ? {} : { at }) };
+}
+
 /** The table the vector's file is read into, as a vector writes it. */
 function read(input: Fields): unknown {
     let reading = new Reading();

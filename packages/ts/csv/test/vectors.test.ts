@@ -1,13 +1,8 @@
 import { expect, test } from 'vitest';
 
 import { failures } from '../../tools/vectors.ts';
-import { answer } from './answer.ts';
+import { answer, places } from './answer.ts';
 import { cases } from './cases.ts';
-
-const places = (error: unknown): Readonly<Record<string, unknown>> => {
-    const { line, at } = error as { readonly line?: number; readonly at?: number };
-    return { ...(line === undefined ? {} : { line }), ...(at === undefined ? {} : { at }) };
-};
 
 test('every vector of read/, write/ and guard/ is answered', async () => {
     const all = cases();
