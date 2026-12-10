@@ -610,7 +610,8 @@ lunarlight/
   as each forge reads it, and the owners of any path), `oci_reference`
   (an image reference, a digest and a platform read and written back), three
   of `mail` (`mail_reply`, a server's replies however the bytes are cut,
-  `mail_address`, an address, a mailbox, a message id and an attachment's
+  and a delivery over a connection that sends them, which ends, says
+  `QUIT` last and writes no secret before TLS, `mail_address`, an address, a mailbox, a message id and an attachment's
   name and type written so that each reads back as itself, and
   `mail_vendors`, any answer of each provider with any status),
   two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,

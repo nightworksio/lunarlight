@@ -485,7 +485,8 @@ test = false
 doc = false
 bench = false
 
-# `mail::Replies` over any bytes cut anywhere, and a dialogue handed them.
+# `mail::Replies` over any bytes cut anywhere, a dialogue handed them, and
+# `mail::deliver` over a connection that sends them.
 [[bin]]
 name = "mail_reply"
 path = "fuzz_targets/mail_reply.rs"
