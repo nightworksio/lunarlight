@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Cassette;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 
 /**
  * How much of a cassette is read.
@@ -28,9 +29,7 @@ final readonly class Limits
      */
     public function __construct(private int $bytes = self::BYTES)
     {
-        if ($bytes < 0) {
-            throw new InvalidArgumentException('limits are not negative');
-        }
+        Bounds::counts($bytes);
     }
 
     /**
