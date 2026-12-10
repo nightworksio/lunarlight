@@ -6,9 +6,9 @@
     "call": {
       "keep_comment": {
         "pull": 7,
+        "by": "ci[bot]",
         "marker": "report",
-        "body": "All passed.",
-        "by": "ci[bot]"
+        "body": "All passed."
       }
     },
     "answers": [

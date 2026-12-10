@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "request/keep-comment-author-blank",
+  "input": {
+    "forge": "github",
+    "call": {
+      "keep_comment": {
+        "issue": 1,
+        "by": " ",
+        "marker": "report",
+        "body": "All passed."
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

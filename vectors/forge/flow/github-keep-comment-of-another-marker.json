@@ -6,6 +6,7 @@
     "call": {
       "keep_comment": {
         "issue": 7,
+        "by": "ci[bot]",
         "marker": "report",
         "body": "All passed."
       }

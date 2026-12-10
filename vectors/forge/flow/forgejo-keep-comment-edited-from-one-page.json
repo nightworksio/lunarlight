@@ -6,6 +6,7 @@
     "call": {
       "keep_comment": {
         "pull": 7,
+        "by": "ci",
         "marker": "report",
         "body": "All passed."
       }
