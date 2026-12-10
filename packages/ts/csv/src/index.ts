@@ -6,6 +6,13 @@
 
 export { CsvError, KINDS, type Place, type Reason, says } from './error.ts';
 export { SIGNS, guarded, unguarded } from './guard.ts';
-export { Limits, MOST_BYTES, MOST_CELL_BYTES, MOST_ROW_BYTES, MOST_ROWS } from './limits.ts';
+export {
+    Limits,
+    MOST_BYTES,
+    MOST_CELL_BYTES,
+    MOST_CELLS,
+    MOST_ROW_BYTES,
+    MOST_ROWS,
+} from './limits.ts';
 export { DELIMITERS, type Encoding, Reading, Row, Table } from './read.ts';
 export { type Delimiter, MARK, Writer } from './write.ts';

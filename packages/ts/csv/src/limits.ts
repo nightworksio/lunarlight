@@ -11,11 +11,17 @@ export const MOST_ROWS = 100_000;
 /** 64 KiB of one row, as it is held once read: the longest row decides how much is held at once. */
 export const MOST_ROW_BYTES: number = 64 * 1024;
 
+/**
+ * 16 384 cells of one row, the most columns a spreadsheet holds: an empty cell is a byte of the file
+ * and a string in memory, so a row of delimiters alone is many times larger read than written.
+ */
+export const MOST_CELLS = 16_384;
+
 /** 16 KiB of one cell. */
 export const MOST_CELL_BYTES: number = 16 * 1024;
 
 /**
- * How much of a CSV file is read: its bytes, its rows, one row and one cell.
+ * How much of a CSV file is read: its bytes, its rows, one row, the cells of one row and one cell.
  *
  * A cap on a file is a cap on the file, not on what it is read into: one row of two million cells,
  * or a hundred thousand rows of one, fits under a few megabytes and is many times that in memory.
@@ -29,6 +35,7 @@ export class Limits {
     readonly #rows: number;
     readonly #rowBytes: number;
     readonly #cellBytes: number;
+    readonly #cells: number;
 
     /** @throws {RangeError} where a bound is not a whole number, or is negative */
     constructor(
@@ -36,12 +43,14 @@ export class Limits {
         rows: number = MOST_ROWS,
         rowBytes: number = MOST_ROW_BYTES,
         cellBytes: number = MOST_CELL_BYTES,
+        cells: number = MOST_CELLS,
     ) {
-        [this.#bytes, this.#rows, this.#rowBytes, this.#cellBytes] = counts(
+        [this.#bytes, this.#rows, this.#rowBytes, this.#cellBytes, this.#cells] = counts(
             bytes,
             rows,
             rowBytes,
             cellBytes,
+            cells,
         );
     }
 
@@ -51,7 +60,7 @@ export class Limits {
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     bytes(bytes: number): Limits {
-        return new Limits(bytes, this.#rows, this.#rowBytes, this.#cellBytes);
+        return new Limits(bytes, this.#rows, this.#rowBytes, this.#cellBytes, this.#cells);
     }
 
     /**
@@ -60,18 +69,18 @@ export class Limits {
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     rows(rows: number): Limits {
-        return new Limits(this.#bytes, rows, this.#rowBytes, this.#cellBytes);
+        return new Limits(this.#bytes, rows, this.#rowBytes, this.#cellBytes, this.#cells);
     }
 
     /**
      * The same limits, reading at most `bytes` of one row as it is read: each character counts its
      * bytes of UTF-8, a line end inside a quoted cell included, a doubled quote counts as the one
-     * quote it says, and of the line end that ends the row only a `\r` counts.
+     * quote it says, and the line end that ends the row, `\n` or `\r\n`, counts nothing.
      *
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     rowBytes(bytes: number): Limits {
-        return new Limits(this.#bytes, this.#rows, bytes, this.#cellBytes);
+        return new Limits(this.#bytes, this.#rows, bytes, this.#cellBytes, this.#cells);
     }
 
     /**
@@ -80,7 +89,16 @@ export class Limits {
      * @throws {RangeError} where it is not a whole number, or is negative
      */
     cellBytes(bytes: number): Limits {
-        return new Limits(this.#bytes, this.#rows, this.#rowBytes, bytes);
+        return new Limits(this.#bytes, this.#rows, this.#rowBytes, bytes, this.#cells);
+    }
+
+    /**
+     * The same limits, reading at most `cells` cells of one row.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    cells(cells: number): Limits {
+        return new Limits(this.#bytes, this.#rows, this.#rowBytes, this.#cellBytes, cells);
     }
 
     /** The most bytes of a file that are read. */
@@ -96,6 +114,11 @@ export class Limits {
     /** The most bytes of one row that are read. */
     mostRowBytes(): number {
         return this.#rowBytes;
+    }
+
+    /** The most cells of one row that are read. */
+    mostCells(): number {
+        return this.#cells;
     }
 
     /** The most bytes of one cell that are read. */

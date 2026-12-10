@@ -8,13 +8,13 @@ import { currency as named } from '../money.ts';
 import { badCurrency, noDate, notThisFormat, ok, raggedRow, sure } from '../refused.ts';
 import { collapse, decode, stated, trim } from '../text.ts';
 import { Filed } from './filed.ts';
-import type { Row } from '@nightworksio/lunarlight-csv';
+import type { Delimiter, Row } from '@nightworksio/lunarlight-csv';
 
 import { rows } from './rows.ts';
 
 /** A profile of a CSV by the places of its columns, counted from zero. */
 export interface Positional {
-    readonly delimiter: string;
+    readonly delimiter: Delimiter;
     /** The first cells of a header row some exports of it open with, or none. */
     readonly header: readonly string[];
     /** How many cells a row may have. */

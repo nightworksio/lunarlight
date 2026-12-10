@@ -3,14 +3,19 @@ import { inspect } from 'node:util';
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { decoderOf } from '@nightworksio/lunarlight-bytes';
+
+import { oldText } from '../src/read.ts';
 import {
     CsvError,
+    type Delimiter,
     DELIMITERS,
     KINDS,
     Limits,
     MARK,
     MOST_BYTES,
     MOST_CELL_BYTES,
+    MOST_CELLS,
     MOST_ROW_BYTES,
     MOST_ROWS,
     Reading,
@@ -41,6 +46,7 @@ test("the bounds, signs, delimiters, mark and kinds are the crate's own", () => 
         MARK,
         MOST_BYTES,
         MOST_CELL_BYTES,
+        MOST_CELLS,
         MOST_ROWS,
         MOST_ROW_BYTES,
         SIGNS,
@@ -68,14 +74,68 @@ test('each limit is set by its name and answered by most', () => {
     expect(() => new Limits().cellBytes(1.5)).toThrow(RangeError);
 });
 
-test('a delimiter is one character', () => {
+test('a delimiter is one of the four a reading finds', () => {
     expect(new Reading().delimiter(';').text('a;b').delimiter()).toBe(';');
-    expect(new Reading().delimiter('X').text('aXb').rows()[0]?.cells()).toEqual(['a', 'b']);
-    for (const delimiter of ['', ';;']) {
-        expect(() => new Reading().delimiter(delimiter)).toThrow(
-            new RangeError('a delimiter is one character'),
+    for (const delimiter of ['', ';;', 'X', '"', '\n', '\r']) {
+        expect(() => new Reading().delimiter(delimiter as Delimiter)).toThrow(
+            new RangeError('a delimiter is one of `,`, `;`, a tab and `|`'),
         );
     }
+});
+
+test('a quoted carriage return before the line end is a character of its cell', () => {
+    const cells = (text: string): unknown =>
+        new Reading()
+            .delimiter(',')
+            .text(text)
+            .rows()
+            .map((row) => row.cells());
+    expect(cells('"a\r"\nb')).toEqual([['a\r'], ['b']]);
+    expect(cells('"a\r"\r\nb')).toEqual([['a\r'], ['b']]);
+    expect(cells('a\r\nb')).toEqual([['a'], ['b']]);
+    expect(cells('a\r')).toEqual([['a\r']]);
+    expect(cells('a\r,b')).toEqual([['a\r', 'b']]);
+});
+
+test('a line end counts toward no bound, whether it is crlf or lf', () => {
+    for (const limits of [new Limits().rowBytes(2), new Limits().cellBytes(2)]) {
+        const reading = new Reading(limits, ',');
+        expect(reading.text('ab\n').rows()).toHaveLength(1);
+        expect(reading.text('ab\r\n').rows()).toHaveLength(1);
+        expect(reading.text('ab\r\ncd').rows()).toHaveLength(2);
+        for (const text of ['ab\r', 'ab\rc', '"ab\r"\n']) {
+            expect(() => reading.text(text)).toThrow(CsvError);
+        }
+    }
+});
+
+test('a row of more cells than are read is refused on its line', () => {
+    const three = new Reading(new Limits().cells(3), ',');
+    expect(three.text('a,b,c\nd,e,f').rows()).toHaveLength(2);
+    expect(refused(() => three.text('a\nb,c,d,e'))).toEqual(['too_many_cells', 2, undefined, 3]);
+    expect(refused(() => three.text(',,,'))).toEqual(['too_many_cells', 1, undefined, 3]);
+    const both = new Reading(new Limits().cells(3).rowBytes(3), ',');
+    expect(refused(() => both.text('a,b,c'))).toEqual(['row_too_long', 1, undefined, 3]);
+    expect(new CsvError('too_many_cells', { line: 4, most: 3 }).message).toBe(
+        'line 4: a row has more cells than are read, which is 3 cells',
+    );
+});
+
+test('a text is held to its size before it is read', () => {
+    const small = new Reading(new Limits().bytes(2));
+    expect(refused(() => small.text('\ud800\ud800'))).toEqual([
+        'too_large',
+        undefined,
+        undefined,
+        2,
+    ]);
+    expect(refused(() => small.text('\u{1f469}'))).toEqual(['too_large', undefined, undefined, 2]);
+    expect(refused(() => new Reading().text('a\n\ud800'))).toEqual(['not_text', 2, 2, undefined]);
+});
+
+test('every decoder of the runtime reads as the walk does', () => {
+    const every = Uint8Array.from({ length: 256 }, (_, at) => at);
+    expect(decoderOf('windows-1252')?.decode(every)).toBe(oldText(every));
 });
 
 test('each refusal says what, where and how much, without the file', () => {

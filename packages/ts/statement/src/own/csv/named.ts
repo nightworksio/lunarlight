@@ -19,7 +19,7 @@ import {
 } from '../refused.ts';
 import { collapse, decode, stated, trim, words } from '../text.ts';
 import { Filed } from './filed.ts';
-import type { Row } from '@nightworksio/lunarlight-csv';
+import type { Delimiter, Row } from '@nightworksio/lunarlight-csv';
 
 import { rows } from './rows.ts';
 
@@ -37,7 +37,7 @@ export type Amounts =
 
 /** A profile of a CSV that names its columns. */
 export interface Named {
-    readonly delimiter: string;
+    readonly delimiter: Delimiter;
     /** The columns whose names tell this export from another. */
     readonly signature: readonly string[];
     readonly date: string;

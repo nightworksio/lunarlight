@@ -45,14 +45,14 @@ function read(input: Fields): unknown {
     let reading = new Reading();
     const delimiter = optional(input['delimiter']);
     if (delimiter !== undefined) {
-        reading = reading.delimiter(delimiter);
+        reading = reading.delimiter(delimiter as Delimiter);
     }
     if (input['windows_1252'] === true) {
         reading = reading.windows1252();
     }
     if (input['limits'] !== undefined) {
         reading = reading.limits(
-            limits(fields(input['limits'], ['bytes', 'rows', 'row_bytes', 'cell_bytes'])),
+            limits(fields(input['limits'], ['bytes', 'rows', 'row_bytes', 'cells', 'cell_bytes'])),
         );
     }
     const [file, hex] = [optional(input['text']), optional(input['hex'])];
@@ -83,6 +83,7 @@ function limits(set: Fields): Limits {
         number('rows') ?? defaults.mostRows(),
         number('row_bytes') ?? defaults.mostRowBytes(),
         number('cell_bytes') ?? defaults.mostCellBytes(),
+        number('cells') ?? defaults.mostCells(),
     );
 }
 
