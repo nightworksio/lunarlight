@@ -17,7 +17,7 @@ use crate::manifest::{Image, Index, Manifest};
 use crate::media;
 use crate::platform::Platform;
 use crate::reference::{tag_of, target_of};
-use crate::registry::MOST_PAGE;
+use crate::registry::MOST_PAGE_BYTES;
 use crate::session::{Answer, Session};
 
 /// The statuses a registry redirects a blob with.
@@ -32,7 +32,7 @@ impl Session {
     pub fn tags(&mut self) -> Tags<'_> {
         let url = self.url(&format!(
             "/tags/list?n={}",
-            self.registry().read_within().page_tags()
+            self.registry().read_within().most_page()
         ));
         let asking = Asking::new(self, page(self, SecretText::plain(url.clone())));
         Tags {
@@ -133,7 +133,7 @@ fn page(session: &Session, url: SecretText) -> Request {
     session
         .request(Method::Get, url)
         .accepting(lunarlight_http::media::JSON)
-        .at_most(MOST_PAGE)
+        .at_most(MOST_PAGE_BYTES)
 }
 
 /// The flow of [`Session::tags`]: every tag, in the order the registry
@@ -192,7 +192,7 @@ impl Flow for Tags<'_> {
         }
         self.first = false;
         let listed = Self::listed(&response)?;
-        let full = listed.len() >= self.session.registry().read_within().page_tags();
+        let full = listed.len() >= self.session.registry().read_within().most_page();
         let last = listed.last().map(ToString::to_string);
         for tag in listed {
             if !self.seen.insert(tag.to_string()) {
@@ -212,7 +212,7 @@ impl Flow for Tags<'_> {
                 "{}/v2/{}/tags/list?n={}&last={last}",
                 self.session.registry().base(),
                 self.session.repository(),
-                self.session.registry().read_within().page_tags()
+                self.session.registry().read_within().most_page()
             )),
             None => return Ok(Step::Done(Some(std::mem::take(&mut self.found)))),
         };

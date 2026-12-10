@@ -100,6 +100,6 @@ pub use read::{Blob, Exists, Fetch, Fetched, Resolve, Resolved, Tags};
 pub use reference::{DOCKER_HUB, LATEST, MOST_NAME, MOST_REFERENCE, Reference};
 pub use registry::{
     Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, GHCR, GHCR_BLOBS, Limits,
-    MOST_BLOB, MOST_PAGE, MOST_TAGS, MOST_TOKEN, PAGE_TAGS, Registry,
+    MOST_BLOB, MOST_PAGE_BYTES, MOST_TAGS, MOST_TOKEN, PAGE_TAGS, Registry,
 };
 pub use session::{Session, TOKEN_LASTS, TOKEN_MARGIN};

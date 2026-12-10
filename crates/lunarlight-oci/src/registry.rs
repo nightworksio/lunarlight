@@ -39,7 +39,7 @@ pub const MOST_TOKEN: usize = 64 << 10;
 
 /// The most bytes of one page of a tag listing read. A busy repository's
 /// page of a thousand tags runs to tens of kilobytes.
-pub const MOST_PAGE: usize = 4 << 20;
+pub const MOST_PAGE_BYTES: usize = 4 << 20;
 
 /// The most tags a repository's listing reads, where the caller sets no
 /// other.
@@ -62,8 +62,19 @@ pub struct Limits {
     blob: usize,
 }
 
+/// [`MOST_MANIFEST`], [`MOST_TAGS`], [`PAGE_TAGS`] and [`MOST_BLOB`].
 impl Default for Limits {
     fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Limits {
+    /// The reader's own limits: [`MOST_MANIFEST`] of a manifest,
+    /// [`MOST_TAGS`] of a listing asked for [`PAGE_TAGS`] at a time, and
+    /// [`MOST_BLOB`] of a blob.
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             manifest: MOST_MANIFEST,
             tags: MOST_TAGS,
@@ -71,9 +82,7 @@ impl Default for Limits {
             blob: MOST_BLOB,
         }
     }
-}
 
-impl Limits {
     /// The same limits, reading at most `bytes` of a manifest, and never
     /// more than [`MOST_MANIFEST`], which no registry holds a manifest past.
     #[must_use]
@@ -111,25 +120,25 @@ impl Limits {
 
     /// The most bytes of a manifest read.
     #[must_use]
-    pub const fn most_manifest(&self) -> usize {
+    pub const fn most_manifest(self) -> usize {
         self.manifest
     }
 
     /// The most tags of a listing read.
     #[must_use]
-    pub const fn most_tags(&self) -> usize {
+    pub const fn most_tags(self) -> usize {
         self.tags
     }
 
-    /// How many tags a page of a listing asks for.
+    /// The most tags a page of a listing asks for.
     #[must_use]
-    pub const fn page_tags(&self) -> usize {
+    pub const fn most_page(self) -> usize {
         self.page
     }
 
     /// The most bytes of a blob read.
     #[must_use]
-    pub const fn most_blob(&self) -> usize {
+    pub const fn most_blob(self) -> usize {
         self.blob
     }
 }
@@ -232,7 +241,7 @@ impl Registry {
             redirects,
             account: None,
             agent: None,
-            limits: Limits::default(),
+            limits: Limits::new(),
             media: MediaReading::Strict,
             clock: None,
         }
@@ -253,7 +262,7 @@ impl Registry {
             redirects: Vec::new(),
             account: None,
             agent: None,
-            limits: Limits::default(),
+            limits: Limits::new(),
             media: MediaReading::Strict,
             clock: None,
         })
@@ -498,12 +507,13 @@ mod tests {
         let read = registry.read_within();
         assert_eq!(read.most_manifest(), MOST_MANIFEST);
         assert_eq!(read.most_tags(), 5);
-        assert_eq!(read.page_tags(), 1);
+        assert_eq!(read.most_page(), 1);
         assert_eq!(read.most_blob(), 9);
         assert_eq!(Limits::default().manifest(10).most_manifest(), 10);
-        assert_eq!(Limits::default().page(7).page_tags(), 7);
+        assert_eq!(Limits::default().page(7).most_page(), 7);
         assert_eq!(Limits::default().most_blob(), MOST_BLOB);
         assert_eq!(Limits::default().most_tags(), MOST_TAGS);
-        assert_eq!(Limits::default().page_tags(), PAGE_TAGS);
+        assert_eq!(Limits::default().most_page(), PAGE_TAGS);
+        assert_eq!(Limits::new(), Limits::default());
     }
 }
