@@ -36,9 +36,9 @@ whose work is another service's requests and answers; the others are in
 - `lambda`: the HTTP payload 2.0 a function URL or an API Gateway HTTP API
   hands a function, read into a `RequestPayload` within `Limits` (6 MiB,
   the most Lambda hands a function it waits for, and 128 deep), its
-  `cookies` joined by `; ` into a `cookie` header again, its body read from
-  base64 where it came in it, and written back as an event, each `cookie`
-  pair in `cookies`. `lambda::response` writes an `http::Response` as the
+  `cookies` joined by a `;` and a space into a `cookie` header again, its
+  body read from base64 where it came in it, and written back as an event,
+  each `cookie` pair in `cookies`. `lambda::response` writes an `http::Response` as the
   payload a function answers with, each `Set-Cookie` in `cookies`, every
   other header once in lower case with its values joined by `,`, and a
   body that is not UTF-8 in base64. What is written is a `SecretText`
