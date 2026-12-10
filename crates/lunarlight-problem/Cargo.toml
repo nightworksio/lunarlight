@@ -28,6 +28,9 @@ rand = ["dep:lunarlight-rand"]
 # `lunarlight_ip::Error` converts into a `Problem`, for the same reason and
 # off by default the same way.
 ip = ["dep:lunarlight-ip"]
+# `lunarlight_cbor::Error` converts into a `Problem`, for the same reason
+# and off by default the same way.
+cbor = ["dep:lunarlight-cbor"]
 
 [[bin]]
 name = "lunarlight-problem-index"
@@ -37,6 +40,7 @@ required-features = ["index"]
 [dependencies]
 # The doubling wait a `Retry` waits between its tries.
 lunarlight-backoff.workspace = true
+lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }

@@ -1553,6 +1553,7 @@ dependencies = [
  "lunarlight-aws",
  "lunarlight-backoff",
  "lunarlight-cassette",
+ "lunarlight-cbor",
  "lunarlight-ci",
  "lunarlight-clock",
  "lunarlight-codegen",
@@ -1713,6 +1714,15 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-cbor"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
  "serde",
  "serde_json",
 ]
@@ -2234,6 +2244,7 @@ name = "lunarlight-problem"
 version = "0.0.0"
 dependencies = [
  "lunarlight-backoff",
+ "lunarlight-cbor",
  "lunarlight-glob",
  "lunarlight-ip",
  "lunarlight-lines",

@@ -39,6 +39,7 @@ default = [
 # crates name them, and an adapter only by its own feature.
 base = [
   "backoff",
+  "cbor",
   "clock",
   "glob",
   "ip",
@@ -109,6 +110,7 @@ activitypub = ["dep:lunarlight-activitypub"]
 aws = ["dep:lunarlight-aws"]
 backoff = ["dep:lunarlight-backoff"]
 cassette = ["dep:lunarlight-cassette"]
+cbor = ["dep:lunarlight-cbor"]
 ci = ["dep:lunarlight-ci"]
 clock = ["dep:lunarlight-clock"]
 codegen = ["dep:lunarlight-codegen"]
@@ -172,6 +174,7 @@ port = ["dep:lunarlight-port"]
 problem = [
   "dep:lunarlight-problem",
   "lunarlight-problem/index",
+  "lunarlight-problem/cbor",
   "lunarlight-problem/glob",
   "lunarlight-problem/ip",
   "lunarlight-problem/lines",
@@ -253,6 +256,7 @@ lunarlight-activitypub = { workspace = true, optional = true }
 lunarlight-aws = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
+lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }

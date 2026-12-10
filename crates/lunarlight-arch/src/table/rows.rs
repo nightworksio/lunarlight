@@ -57,6 +57,9 @@ pub(super) const ROWS: &[Component] = &[
     // Addresses and the ranges they are listed in, read and written one
     // way, and IANA's special-purpose blocks. It names nothing.
     core("lunarlight-ip", Layer::Base),
+    // CBOR read within bounds in CTAP2's canonical form, for the keys and
+    // attestations of passkeys. It names nothing.
+    core("lunarlight-cbor", Layer::Base),
     // The plumbing every port has: the boxed future, the twin and the
     // forwards, written by one declarative macro. It names nothing, so the
     // ports of its own layer are written with it.

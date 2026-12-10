@@ -49,6 +49,9 @@
 #[cfg(feature = "backoff")]
 pub use lunarlight_backoff as backoff;
 
+#[cfg(feature = "cbor")]
+pub use lunarlight_cbor as cbor;
+
 #[cfg(feature = "clock")]
 pub use lunarlight_clock as clock;
 

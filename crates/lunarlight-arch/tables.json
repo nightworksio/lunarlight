@@ -21,6 +21,7 @@
     "aws": "Engines",
     "backoff": "Base",
     "cassette": "Proof",
+    "cbor": "Base",
     "ci": "Engines",
     "clock": "Base",
     "codegen": "Values",

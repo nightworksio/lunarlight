@@ -1,0 +1,65 @@
+{
+  "KINDS": [
+    [
+      "too_long",
+      "the CBOR is longer than is read"
+    ],
+    [
+      "truncated",
+      "the CBOR ends inside an item"
+    ],
+    [
+      "reserved",
+      "a head's additional information is one RFC 8949 reserves"
+    ],
+    [
+      "indefinite",
+      "an item's length is not given before it"
+    ],
+    [
+      "not_minimal",
+      "a head's number is not written in its fewest bytes"
+    ],
+    [
+      "tag",
+      "an item is tagged"
+    ],
+    [
+      "float",
+      "an item is a floating-point number"
+    ],
+    [
+      "simple",
+      "an item is a simple value other than false, true and null"
+    ],
+    [
+      "utf8",
+      "a text is not UTF-8"
+    ],
+    [
+      "depth",
+      "a map or an array is nested deeper than is read"
+    ],
+    [
+      "items",
+      "the CBOR holds more items than are read"
+    ],
+    [
+      "unsorted",
+      "a map's key is written before the key it follows"
+    ],
+    [
+      "duplicate_key",
+      "a map's key is written twice"
+    ],
+    [
+      "trailing",
+      "something follows the item"
+    ]
+  ],
+  "LIMITS": {
+    "bytes": 65536,
+    "depth": 16,
+    "items": 4096
+  }
+}

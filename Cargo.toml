@@ -35,6 +35,7 @@ lunarlight-backoff = { path = "crates/lunarlight-backoff" }
 # default features: a binding turns on the components it carries.
 lunarlight-bridge = { path = "bindings/bridge", default-features = false }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
+lunarlight-cbor = { path = "crates/lunarlight-cbor" }
 lunarlight-ci = { path = "crates/lunarlight-ci" }
 lunarlight-clock = { path = "crates/lunarlight-clock" }
 lunarlight-codegen = { path = "crates/lunarlight-codegen" }
