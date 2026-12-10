@@ -289,6 +289,8 @@ final class Ini
             $at = \strlen($text);
             $line = "{$gap}[{$name}]{$end}{$line}";
         } elseif ($section !== null) {
+            // The header is one of them, found above.
+            // @infection-ignore-all equivalent: the header found is one of them
             $at = $this->headers()[$header]['end'] ?? 0;
             foreach ($this->entries() as $entry) {
                 if ($entry['header'] === $header) {
