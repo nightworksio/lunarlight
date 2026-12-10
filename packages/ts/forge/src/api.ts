@@ -186,13 +186,17 @@ export class Api {
      *   {@link MOST_GITLAB_NAMES}
      */
     repository(path: string): Repository {
+        // The length is asked first, so a path of millions of slashes is never cut into its names.
+        if (longerThan(path, MOST_PATH)) {
+            throw new ForgeError('bad_repository');
+        }
         const names = path.split('/');
         const gitlab = this.#forge === 'gitlab';
         const counted = gitlab
             ? names.length >= 2 && names.length <= MOST_GITLAB_NAMES
             : names.length === 2;
         const named = names.every((name) => !['', '.', '..'].includes(name));
-        if (longerThan(path, MOST_PATH) || !counted || !named) {
+        if (!counted || !named) {
             throw new ForgeError('bad_repository');
         }
         const url = gitlab

@@ -2,7 +2,7 @@ import { inspect } from 'node:util';
 
 import { codes } from '@nightworksio/lunarlight-problem';
 import { Secret } from '@nightworksio/lunarlight-secret';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
     AGENT,
@@ -209,6 +209,15 @@ describe('an API', () => {
             [Api.github(), `a/${'b'.repeat(1024)}`],
         ] as const) {
             expect(kindOf(() => api.repository(path))).toBe('bad_repository');
+        }
+        // A path of millions of slashes is refused by its length, before it is cut into names.
+        const split = vi.spyOn(String.prototype, 'split');
+        try {
+            const slashes = '/'.repeat(20 * 1024 * 1024);
+            expect(kindOf(() => Api.gitlab().repository(slashes))).toBe('bad_repository');
+            expect(split).not.toHaveBeenCalled();
+        } finally {
+            split.mockRestore();
         }
     });
 
