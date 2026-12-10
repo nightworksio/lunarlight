@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-version",
-  "description": "What a dependency bot's pull request proposes, read from its title as the Rust crate reads it: the package and the versions it goes from and to",
+  "description": "What a dependency bot's pull request and commit message propose, read as the Rust crate reads them: the packages and the versions they go from and to",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",

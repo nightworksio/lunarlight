@@ -131,9 +131,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words, and
     // lengths of time and rates with theirs, near 800 of it.
     units: 2_600,
-    // A bot's title read into its package and its two versions, each form as the Rust crate reads
-    // it; a title's length in UTF-8 is `bytes`'.
-    version: 1_100,
+    // A bot's title read into its package and its two versions, and a bot's commit message into
+    // every package it bumps and which of its text and its metadata block says so, each form as the
+    // Rust crate reads it; a text's length in UTF-8 is `bytes`'.
+    version: 2_700,
     // With what it hands the wasm module, the check of an ID token, and the signer; a token and
     // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
     webhook: 9_100,

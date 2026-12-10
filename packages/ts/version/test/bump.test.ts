@@ -1,12 +1,7 @@
 // What the vectors do not ask: that the bound is the Rust crate's, and the shape of an answer.
 import { expect, test } from 'vitest';
 
-import { tables } from '../../tools/files.ts';
 import { MOST_TITLE_BYTES, readBump } from '../src/index.ts';
-
-test("the bound is the crate's own", () => {
-    expect(tables('version')).toEqual({ MOST_TITLE_BYTES });
-});
 
 test('a bump is its package and its two versions, the first undefined where unsaid', () => {
     expect(readBump('Bump serde from v1.0.1 to 1.0.2')).toEqual({

@@ -2,8 +2,8 @@
 
 What a dependency bot's pull request proposes, read from its title: the
 package, the version it goes from where the title says, and the version it
-goes to, as the Rust crate `lunarlight-version` reads them, which the
-shared vectors in `vectors/version/bump` hold. It needs nothing of Node's:
+goes to, and every package its commit message bumps, as the Rust crate `lunarlight-version` reads them, which the
+shared vectors in `vectors/version/bump` and `vectors/version/message` hold. It needs nothing of Node's:
 it runs in a Worker as it does in Node. The crate's readers and order of
 versions are Rust's alone.
 
@@ -35,3 +35,25 @@ readBump('Update README to v2 format'); // undefined
   a version with no digit, a version with a space outside a requirement,
   or a title longer than `MOST_TITLE_BYTES`, 1024 bytes of UTF-8. A `v`
   before a digit is left off a version, so `v2.0.1` and `2.0.1` are one.
+
+## A commit message
+
+```ts
+import { readBumps } from '@nightworksio/lunarlight-version';
+
+readBumps(message);
+// { group: 'cargo', declared: 2, updates: [
+//   { bump: { package: 'serde', from: '1.0.1', to: '1.0.2' },
+//     dependencyType: 'direct:production',
+//     updateType: 'version-update:semver-patch',
+//     group: 'cargo', evidence: 'both' }, … ] }
+```
+
+`readBumps` reads Dependabot's message into every package it bumps: the
+lines `Updates \`x\` from a to b`of a group, the sentence`Bumps [x](…) from
+a to b.`of a single update, and the`updated-dependencies:`block after a`---`line, read as the few lines Dependabot writes and never as YAML. Each
+update's`evidence`says which of the two names it:`text`, `metadata`(with no version it goes from),`both`, or `text_over_metadata`, where the
+two give different versions and the text's stand. The subject must be a
+bot's too, a title `readBump` reads, a group's title (`declared`keeps its
+count) or a list of the packages the body names. Any other message is`undefined`, so is one longer than `MOST_MESSAGE_BYTES`, 262144 bytes of
+UTF-8, and no more than `MOST_UPDATES`, 256, are kept.

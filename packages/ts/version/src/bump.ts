@@ -114,7 +114,7 @@ export function readBump(title: string): Bump | undefined {
 }
 
 /** `title` without the tags, the conventional commit's type and the gitmoji before a bot's form. */
-function opened(title: string): string | undefined {
+export function opened(title: string): string | undefined {
     let rest = title;
     for (;;) {
         const before = rest.length;
@@ -164,7 +164,7 @@ function suffixLeftOut(to: string): string {
  * `written` as a version, without a `v` before a digit, where it is one a bot writes: with a digit,
  * and no space unless it is a requirement.
  */
-function version(written: string, requirement: boolean): string | undefined {
+export function version(written: string, requirement: boolean): string | undefined {
     const trimmed = written.replace(/^ +| +$/g, '');
     if (!/[0-9]/.test(trimmed) || (!requirement && trimmed.includes(' '))) {
         return undefined;
@@ -173,7 +173,7 @@ function version(written: string, requirement: boolean): string | undefined {
 }
 
 /** Whether `text` starts with the ASCII `words`, in either case. */
-function starts(text: string, words: string): boolean {
+export function starts(text: string, words: string): boolean {
     return lower(text.slice(0, words.length)) === words;
 }
 
@@ -183,7 +183,7 @@ function ends(text: string, words: string): boolean {
 }
 
 /** Where the ASCII `words` first stand in `text`, in either case. */
-function find(text: string, words: string): number | undefined {
+export function find(text: string, words: string): number | undefined {
     const at = lower(text).indexOf(words);
     return at < 0 ? undefined : at;
 }

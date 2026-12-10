@@ -4,7 +4,7 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of bump/ is answered', async () => {
+test('every vector of bump/ and message/ is answered', async () => {
     const all = cases();
     expect(all.length).toBeGreaterThanOrEqual(62);
     expect(await failures(all, answer)).toEqual([]);
