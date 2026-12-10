@@ -12,6 +12,8 @@ one that never sleeps should not need a host that can.
 
 - `Clock` and `Timer`, the two ports, and `DynTimer`, which is
   `Timer` as a trait object for the caller that chooses one at run time.
+- `whole_second`, the whole second an instant is in, rounded down on
+  either side of 1970, as a time written in whole seconds counts it.
 - `SystemClock`, the host's own clock. It is the one thing in this crate
   that reaches outside the process, which is why the crate carries a
   `clippy.toml` of its own.

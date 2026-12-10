@@ -10,6 +10,8 @@
 //!
 //! - [`Clock`] and [`Timer`], the two ports, and [`DynTimer`], which is
 //!   `Timer` as a trait object for the caller that chooses one at run time.
+//! - [`whole_second`], the whole second an instant is in, rounded down on
+//!   either side of 1970, as a time written in whole seconds counts it.
 //! - [`SystemClock`], the host's own clock. It is the one thing in this crate
 //!   that reaches outside the process, which is why the crate carries a
 //!   `clippy.toml` of its own.
@@ -37,6 +39,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod clock;
+mod second;
 #[cfg(any(
     not(all(target_family = "wasm", target_os = "unknown")),
     feature = "js"
@@ -46,6 +49,7 @@ mod timer;
 
 pub use clock::Clock;
 pub use lunarlight_port::Boxed;
+pub use second::whole_second;
 #[cfg(any(
     not(all(target_family = "wasm", target_os = "unknown")),
     feature = "js"
