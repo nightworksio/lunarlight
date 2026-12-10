@@ -229,6 +229,8 @@ final class Text
                 );
             } elseif ($fields[0] === 'r') {
                 for ($at = $point($fields[1]); $at <= $point($fields[2]); $at += (int) $fields[3]) {
+                    // PHP adds a field of digits as the number it writes, cast or not.
+                    // @infection-ignore-all equivalent: a field of digits adds as its number
                     $small[Utf8::chr($at)] = Utf8::chr($at + (int) $fields[4]);
                 }
             }
