@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub;
 
 use InvalidArgumentException;
-use Lunarlight\Bytes\Bounds;
+use Lunarlight\Bytes\Limits as BytesLimits;
 
 /**
  * How much of a document is read: its bytes, and how deep its arrays and objects nest.
@@ -16,43 +16,21 @@ use Lunarlight\Bytes\Bounds;
  *
  * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
-final readonly class Limits
+final readonly class Limits extends BytesLimits
 {
-    /** @throws InvalidArgumentException where either is negative */
-    public function __construct(private int $bytes = 256 * 1024, private int $depth = 32)
-    {
-        Bounds::counts($bytes, $depth);
-    }
+    /** 256 KiB, the most bytes of a document read by default. */
+    public const int BYTES = 256 * 1024;
+
+    /** The deepest arrays and objects nest in a document read by default. */
+    public const int DEPTH = 32;
 
     /**
-     * The same limits, reading at most `bytes` bytes of a document.
+     * At most `bytes` bytes, at most `depth` deep.
      *
-     * @throws InvalidArgumentException where it is negative
+     * @throws InvalidArgumentException where either is negative
      */
-    public function bytes(int $bytes): self
+    public function __construct(int $bytes = self::BYTES, int $depth = self::DEPTH)
     {
-        return new self($bytes, $this->depth);
-    }
-
-    /**
-     * The same limits, reading arrays and objects nested at most `depth` deep.
-     *
-     * @throws InvalidArgumentException where it is negative
-     */
-    public function depth(int $depth): self
-    {
-        return new self($this->bytes, $depth);
-    }
-
-    /** The most bytes of a document read. */
-    public function mostBytes(): int
-    {
-        return $this->bytes;
-    }
-
-    /** The deepest arrays and objects nest in a document read. */
-    public function mostDepth(): int
-    {
-        return $this->depth;
+        parent::__construct($bytes, $depth);
     }
 }

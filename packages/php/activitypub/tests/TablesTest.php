@@ -18,5 +18,10 @@ final class TablesTest extends TestCase
             Tables::of('activitypub')['LIMITS'] ?? null,
             ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth()],
         );
+        self::assertSame(
+            Tables::of('activitypub')['LIMITS'] ?? null,
+            ['bytes' => Limits::BYTES, 'depth' => Limits::DEPTH],
+            'the default limits are named',
+        );
     }
 }
