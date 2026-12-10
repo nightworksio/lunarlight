@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-held-carriage-return-before-another-is-counted",
+  "input": {
+    "text": "a\r\r\n",
+    "limits": {
+      "row_bytes": 1
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}

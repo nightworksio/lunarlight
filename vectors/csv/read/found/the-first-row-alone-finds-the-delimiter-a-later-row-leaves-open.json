@@ -1,0 +1,11 @@
+{
+  "component": "csv",
+  "case": "read/found/the-first-row-alone-finds-the-delimiter-a-later-row-leaves-open",
+  "input": {
+    "text": "a;b\nx;\"y"
+  },
+  "expect": {
+    "error": "unclosed",
+    "line": 2
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "csv",
+  "case": "read/cut/an-empty-quoted-cell-alone-is-a-row",
+  "input": {
+    "text": "\"\""
+  },
+  "expect": {
+    "ok": {
+      "delimiter": ",",
+      "encoding": "utf-8",
+      "marked": false,
+      "rows": [
+        {
+          "line": 1,
+          "cells": [
+            ""
+          ]
+        }
+      ]
+    }
+  }
+}

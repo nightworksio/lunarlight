@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-run-passes-the-cell-before-the-row",
+  "input": {
+    "text": "ac",
+    "limits": {
+      "row_bytes": 1,
+      "cell_bytes": 0
+    }
+  },
+  "expect": {
+    "error": "cell_too_long",
+    "line": 1
+  }
+}

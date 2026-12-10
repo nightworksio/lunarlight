@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/too-many-cells-at-a-line-end",
+  "input": {
+    "text": "a,b\n",
+    "limits": {
+      "cells": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_cells",
+    "line": 1
+  }
+}

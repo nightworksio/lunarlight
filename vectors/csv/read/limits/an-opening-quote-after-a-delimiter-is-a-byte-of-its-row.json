@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/an-opening-quote-after-a-delimiter-is-a-byte-of-its-row",
+  "input": {
+    "text": "a,\"",
+    "limits": {
+      "row_bytes": 2
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}

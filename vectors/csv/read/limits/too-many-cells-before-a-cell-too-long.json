@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "read/limits/too-many-cells-before-a-cell-too-long",
+  "input": {
+    "text": "a,b,cc",
+    "limits": {
+      "cells": 1,
+      "cell_bytes": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_cells",
+    "line": 1
+  }
+}

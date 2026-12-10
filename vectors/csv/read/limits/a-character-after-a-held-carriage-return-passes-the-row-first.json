@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-character-after-a-held-carriage-return-passes-the-row-first",
+  "input": {
+    "text": "\ra",
+    "limits": {
+      "row_bytes": 1,
+      "cell_bytes": 0
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}

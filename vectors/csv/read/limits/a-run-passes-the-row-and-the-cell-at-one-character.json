@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-run-passes-the-row-and-the-cell-at-one-character",
+  "input": {
+    "text": "ab",
+    "limits": {
+      "row_bytes": 1,
+      "cell_bytes": 1
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}
