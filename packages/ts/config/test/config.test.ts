@@ -43,6 +43,8 @@ describe('an error', () => {
         expect(lines.message).toBe('line 2: the file has more than 1 lines');
         const large = refusal(() => Ini.read('a\nbc', new Limits().bytes(3)));
         expect([large.kind, large.at, large.line]).toEqual(['too_large', 3, 2]);
+        const wide = refusal(() => Ini.read('\u00e9\n', new Limits().bytes(2)));
+        expect([wide.kind, wide.at, wide.line]).toEqual(['too_large', 2, 1]);
         expect(large.message).toBe('line 2: the file is longer than 3 bytes');
         const asked = refusal(() => new Marker(''));
         expect([asked.kind, asked.reason, asked.at, asked.line]).toEqual([

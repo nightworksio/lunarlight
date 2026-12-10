@@ -22,6 +22,11 @@ export interface Line {
 export function linesOf(text: string, limits: Limits): Line[] {
     const bytes = limits.mostBytes();
     const most = limits.mostLines();
+    // Each UTF-16 code unit is at least one byte, so a text of more units than the bound is refused
+    // before it is encoded; only what reaches the bound is, for the line the error names.
+    if (text.length > bytes) {
+        throw new ConfigError('too_large', placed(utf8(text.slice(0, bytes)), bytes, bytes));
+    }
     const encoded = utf8(text);
     if (encoded.length > bytes) {
         throw new ConfigError('too_large', placed(encoded, bytes, bytes));
