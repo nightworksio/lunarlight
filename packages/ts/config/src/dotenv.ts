@@ -20,6 +20,8 @@ interface Entry {
     readonly rawEnd: number;
     /** Where the line after its last starts. */
     readonly end: number;
+    /** Whether its value opens a quote that nothing closes. */
+    readonly open: boolean;
 }
 
 /**
@@ -113,11 +115,10 @@ export class Dotenv {
         // Where the earlier setting is of the same key, it takes the value's line into its own, and
         // the value does not read back.
         if (read.get(key)?.text !== value || read.#others(key) !== this.#others(key)) {
-            // The setting whose quote is left open is the first that starts with a quote: nothing
-            // but a quote nothing closes changes how the settings after it read.
-            const open = this.#entries
-                .filter((held) => /^["']/u.test(held.value.text))
-                .reduce((first, held) => Math.min(first, held.start), text.length);
+            // The setting that opens a quote nothing closes, and not one whose value, read, starts
+            // with a quote, as `K="'"` does: nothing but such a quote changes how the settings
+            // after it read.
+            const open = this.#entries.find((held) => held.open)?.start ?? text.length;
             const at = utf8(text.slice(0, open)).length;
             throw new ConfigError('unclosed', placed(utf8(text), at));
         }
@@ -196,8 +197,18 @@ function entry(
     const quoted = closed(text, valueAt);
     if (quoted === undefined) {
         const value = unquoted(after);
+        // A value that starts with a quote and is not closed opens one.
+        const open = text[valueAt] === '"' || text[valueAt] === "'";
         return [
-            { key, value, start: line.start, raw: valueAt, rawEnd: line.content, end: line.end },
+            {
+                key,
+                value,
+                start: line.start,
+                raw: valueAt,
+                rawEnd: line.content,
+                end: line.end,
+                open,
+            },
             next,
         ];
     }
@@ -213,7 +224,15 @@ function entry(
         following++;
     }
     return [
-        { key, value, start: line.start, raw: valueAt, rawEnd: last.content, end: last.end },
+        {
+            key,
+            value,
+            start: line.start,
+            raw: valueAt,
+            rawEnd: last.content,
+            end: last.end,
+            open: false,
+        },
         following,
     ];
 }
