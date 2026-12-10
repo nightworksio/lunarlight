@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\WebPush;
 
 use Lunarlight\Http\Response;
+use SensitiveParameter;
 
 /**
  * A push service's answer to a push, read: whether it was taken, whether the subscription is gone
@@ -25,7 +26,7 @@ final readonly class Answer
     ) {}
 
     /** The answer `response`. */
-    public static function read(Response $response): self
+    public static function read(#[SensitiveParameter] Response $response): self
     {
         $status = $response->status;
         $kind = match (true) {
