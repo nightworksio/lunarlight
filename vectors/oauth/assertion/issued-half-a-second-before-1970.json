@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "assertion/issued-half-a-second-before-1970",
+  "input": {
+    "issuer": "app",
+    "subject": "app",
+    "audience": "https://server.example.com/token",
+    "issued": "1969-12-31T23:59:59.5Z",
+    "lasts": 300,
+    "id": "id-1",
+    "algorithm": "HS256",
+    "key": {
+      "kty": "oct",
+      "k": "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"
+    }
+  },
+  "expect": {
+    "ok": {
+      "signing_input": "eyJ<>hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiJhcHAiLCJzdWIiOiJhcHAiLCJhdWQiOiJodHRwczovL3NlcnZlci5leGFtcGxlLmNvbS90b2tlbiIsImlhdCI6LTEsImV4cCI6Mjk5LCJqdGkiOiJpZC0xIn0",
+      "assertion": "eyJ<>hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiJhcHAiLCJzdWIiOiJhcHAiLCJhdWQiOiJodHRwczovL3NlcnZlci5leGFtcGxlLmNvbS90b2tlbiIsImlhdCI6LTEsImV4cCI6Mjk5LCJqdGkiOiJpZC0xIn0.sDguSttpTZj_4KId9Lr9AuehcS7RwK6I7kPwrnUx2nY"
+    }
+  }
+}
