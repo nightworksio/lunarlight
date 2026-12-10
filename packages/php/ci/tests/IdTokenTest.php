@@ -59,6 +59,8 @@ final class IdTokenTest extends TestCase
         $token = self::jwt('{}');
         $variables = new Variables(['GITLAB_CI' => 'true', 'T' => $token]);
         self::assertSame(['names' => ['GITLAB_CI', 'T']], $variables->__debugInfo());
+        // A name of digits is a key PHP holds as a number, and is shown as the name it is.
+        self::assertSame(['names' => ['1']], new Variables(['1' => 'x'])->__debugInfo());
         $dumps = [var_export($variables, true), print_r((array) $variables, true), (string) json_encode($variables)];
         foreach ($dumps as $shown) {
             self::assertStringNotContainsString($token, $shown);

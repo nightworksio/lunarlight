@@ -24,7 +24,10 @@ final readonly class Variables
     /** Each value by its name, out of every dump's reach. */
     private SensitiveParameterValue $variables;
 
-    /** @param array<string, string> $variables each value by its name */
+    /**
+     * @param array<array-key, string> $variables each value by its name, as `getenv()` answers:
+     *                                            a name of digits is a key PHP holds as a number
+     */
     public function __construct(#[SensitiveParameter] array $variables)
     {
         $this->variables = new SensitiveParameterValue($variables);
@@ -56,10 +59,10 @@ final readonly class Variables
         throw new LogicException('the variables of a job are not unserialised: hand them to the constructor');
     }
 
-    /** @return array<string, string> */
+    /** @return array<array-key, string> */
     private function all(): array
     {
-        /** @var array<string, string> */
+        /** @var array<array-key, string> */
         return $this->variables->getValue();
     }
 }
