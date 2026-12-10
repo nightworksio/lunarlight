@@ -8,6 +8,10 @@ use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text as Unicode;
 use Lunarlight\Bytes\Utf8;
+use Lunarlight\Csv\CsvError;
+use Lunarlight\Csv\Limits as CsvLimits;
+use Lunarlight\Csv\Reading;
+use Lunarlight\Statement\Unreadable;
 use RuntimeException;
 use SensitiveParameter;
 
@@ -21,18 +25,6 @@ final class Text
 {
     /** The byte order mark some exports open with. It is not part of the first field. */
     private const string BOM = "\u{FEFF}";
-
-    /**
-     * What the bytes `0x80` to `0x9F` are in Windows-1252, where Latin-1 has control characters.
-     * The five that Windows-1252 leaves undefined keep the control character, as browsers read
-     * them.
-     */
-    private const array WINDOWS_1252 = [
-        "\u{20AC}", "\u{81}", "\u{201A}", "\u{192}", "\u{201E}", "\u{2026}", "\u{2020}", "\u{2021}",
-        "\u{2C6}", "\u{2030}", "\u{160}", "\u{2039}", "\u{152}", "\u{8D}", "\u{17D}", "\u{8F}",
-        "\u{90}", "\u{2018}", "\u{2019}", "\u{201C}", "\u{201D}", "\u{2022}", "\u{2013}", "\u{2014}",
-        "\u{2DC}", "\u{2122}", "\u{161}", "\u{203A}", "\u{153}", "\u{9D}", "\u{17E}", "\u{178}",
-    ];
 
     /** What a bank writes in a reference field that carries no reference. */
     private const array NO_REFERENCE = ['NOTPROVIDED', 'NONREF'];
@@ -102,27 +94,22 @@ final class Text
     }
 
     /**
-     * The text of a line-based export. A file that is valid UTF-8 is UTF-8. One that is not was
-     * written by a bank still on Windows-1252, and is read as that: every byte has a character
-     * there, so the name of a counterparty stays a name, and every language decodes it to the
-     * same text.
+     * The text of a line-based export, as the csv package reads a file. A file that opens with a
+     * byte order mark of UTF-16 is UTF-16, as a spreadsheet saves "Unicode text". One that is valid
+     * UTF-8 is UTF-8, without its byte order mark. One that is neither was written by a bank still
+     * on Windows-1252, and is read as that: every byte has a character there, so the name of a
+     * counterparty stays a name, and every language decodes it to the same text. No bound is set
+     * here: every reader admits its file to its limits first.
+     *
+     * @throws Unreadable `not_text` for UTF-16 with half of a surrogate pair or of a code unit in it
      */
     public static function decode(#[SensitiveParameter] string $bytes): string
     {
-        if (Utf8::is($bytes)) {
-            return self::withoutBom($bytes);
+        try {
+            return new Reading(new CsvLimits(bytes: PHP_INT_MAX))->windows1252()->decode($bytes);
+        } catch (CsvError) {
+            throw Refused::notText();
         }
-        $decoded = '';
-        foreach (str_split($bytes) as $byte) {
-            $code = \ord($byte);
-            $decoded .= match (true) {
-                $code < 0x80 => $byte,
-                $code < 0xA0 => self::WINDOWS_1252[$code - 0x80],
-                default => \chr(0xC0 | $code >> 6) . \chr(0x80 | $code & 0x3F),
-            };
-        }
-
-        return $decoded;
     }
 
     /**

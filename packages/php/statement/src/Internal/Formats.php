@@ -30,11 +30,32 @@ final class Formats
         'camt054' => ['xsd:camt.054.', 'BkToCstmrDbtCdtNtfctn'],
     ];
 
+    /**
+     * The text of the head of `bytes`, or nothing where it is no text. A cut through UTF-16 may part
+     * a surrogate pair, whose first half is then alone at the end: the head without that unit is
+     * read instead.
+     */
+    private static function head(#[SensitiveParameter] string $bytes, bool $cut): ?string
+    {
+        foreach ($cut ? [self::HEAD, self::HEAD - 2] : [self::HEAD] as $length) {
+            try {
+                return Text::decode(substr($bytes, 0, $length));
+            } catch (Unreadable) {
+                continue;
+            }
+        }
+
+        return null;
+    }
+
     /** The format `bytes` are in, by how they start, or nothing when it is none this package reads. */
     public static function detect(#[SensitiveParameter] string $bytes): ?string
     {
         $cut = \strlen($bytes) > self::HEAD;
-        $decoded = Text::decode(substr($bytes, 0, self::HEAD));
+        $decoded = self::head($bytes, $cut);
+        if ($decoded === null) {
+            return null;
+        }
         // What was cut off mid-line is not a line to judge by.
         $end = strrpos($decoded, "\n");
         $head = Text::trimStart($cut && $end !== false ? substr($decoded, 0, $end) : $decoded);
