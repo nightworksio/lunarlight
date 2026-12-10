@@ -144,6 +144,12 @@ final class PackagesTest extends TestCase
         yield 'a component in its own layer' => [
             'cassette', 'nightworksio/lunarlight-doctor', 'self.version', 'doctor is not in a layer below cassette',
         ];
+        yield 'a component of its own layer the table lists beside it' => [
+            'units', 'nightworksio/lunarlight-named', 'self.version', null,
+        ];
+        yield 'a component of its own layer the table does not list beside it' => [
+            'named', 'nightworksio/lunarlight-units', 'self.version', 'units is not in a layer below named',
+        ];
         yield 'a component in a higher layer' => [
             'redact', 'nightworksio/lunarlight-cassette', 'self.version', 'cassette is not in a layer below redact',
         ];
@@ -194,11 +200,33 @@ final class PackagesTest extends TestCase
         }
         $layers = array_fill_keys(self::BELOW_EVERY_LAYER, -1) + self::layers();
         $layer = $layers[$named[1]] ?? \PHP_INT_MAX;
-        if ($layer >= ($layers[$component] ?? 0)) {
+        // A component of its own layer is needed only where the table lists it beside the component.
+        $sibling = \in_array($named[1], self::siblings()[$component] ?? [], true);
+        if (!$sibling && $layer >= ($layers[$component] ?? 0)) {
             return "{$named[1]} is not in a layer below {$component}";
         }
 
         return $version === 'self.version' ? null : 'a component moves with the one that needs it';
+    }
+
+    /**
+     * The components of its own layer each component may need, as the architecture's table lists
+     * them beside it (SPEC 2.2), read from what its test writes for the packages.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function siblings(): array
+    {
+        $siblings = Tables::of('arch')['SIBLINGS'] ?? null;
+        self::assertIsArray($siblings);
+        $listed = [];
+        foreach ($siblings as $component => $named) {
+            self::assertIsArray($named);
+            self::assertContainsOnlyString($named);
+            $listed[(string) $component] = array_values($named);
+        }
+
+        return $listed;
     }
 
     /**
