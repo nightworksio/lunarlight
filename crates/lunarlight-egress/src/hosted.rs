@@ -10,8 +10,6 @@ use std::fmt;
 use std::future::{Future, ready};
 use std::net::IpAddr;
 
-use lunarlight_http::Request;
-
 use crate::policy::{Outward, Policy, Proxy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
 
@@ -106,19 +104,19 @@ impl fmt::Display for Unkept {
 
 impl std::error::Error for Unkept {}
 
-/// Why a host that looks names up itself cannot send `request` as it is,
-/// where the request is held to addresses, or nothing where it is not.
+/// Why a host that looks names up itself cannot make what is held to
+/// `addresses`, or nothing where it is held to none: the `addresses` of a
+/// request, of a dial or of a WebSocket's handshake.
 ///
-/// A request is held to addresses so that the name that was checked is the
-/// name that is reached: the client connects to those addresses and looks
+/// Each is held to addresses so that the name that was checked is the name
+/// that is reached: the client connects to those addresses and looks
 /// nothing up again. A host that makes the connection itself looks the name
-/// up once more, and one that sent the request anyway would pass over the
-/// check it was held for. So every adapter for such a host refuses it, in
-/// these words.
+/// up once more, and one that went on anyway would pass over the check it
+/// was held for. So every adapter for such a host refuses it, in these
+/// words.
 #[must_use]
-pub fn held_to_addresses(request: &Request) -> Option<&'static str> {
-    request
-        .addresses
+pub fn held_to_addresses(addresses: Option<&[IpAddr]>) -> Option<&'static str> {
+    addresses
         .is_some()
         .then_some("it is held to addresses, and this host looks names up itself")
 }
@@ -190,20 +188,13 @@ mod tests {
     }
 
     #[test]
-    fn a_request_held_to_addresses_is_one_such_a_host_cannot_send() {
-        use std::net::{IpAddr, Ipv4Addr};
+    fn what_is_held_to_addresses_is_what_such_a_host_cannot_make() {
+        use std::net::Ipv4Addr;
 
-        use lunarlight_http::Method;
-
-        let free = Request::new(Method::Get, SecretText::plain("https://api.example/"));
-        assert_eq!(held_to_addresses(&free), None);
+        assert_eq!(held_to_addresses(None), None);
         for addresses in [Vec::new(), vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]] {
-            let held = Request {
-                addresses: Some(addresses),
-                ..free.clone()
-            };
             assert_eq!(
-                held_to_addresses(&held),
+                held_to_addresses(Some(&addresses)),
                 Some("it is held to addresses, and this host looks names up itself")
             );
         }

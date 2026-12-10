@@ -33,8 +33,8 @@ What is here:
   refused, with the `EntryFault` that says what is wrong with it.
 - `Unkept` and `NoResolver`, for a host that looks names up itself,
   and so keeps less of a policy, with what every adapter for such a host
-  says alike: `held_to_addresses`, the request it cannot send, and
-  `counted`, a limit in the unit the host counts in.
+  says alike: `held_to_addresses`, the request or the connection it
+  cannot make, and `counted`, a limit in the unit the host counts in.
 - `outward`, the check on its own, for an application that judges an
   address before it stores it.
 - `Resolver`, the port a name is looked up through, with

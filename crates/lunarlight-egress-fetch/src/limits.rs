@@ -13,7 +13,7 @@ pub(crate) fn unsendable(request: &Request) -> Option<&'static str> {
         Method::Head => Some("it is a HEAD with a body, which this host does not send"),
         Method::Post | Method::Put | Method::Patch | Method::Delete => None,
     };
-    held_to_addresses(request).or(bodied)
+    held_to_addresses(request.addresses.as_deref()).or(bodied)
 }
 
 /// `limit` in the milliseconds a JavaScript timer takes. One past the longest

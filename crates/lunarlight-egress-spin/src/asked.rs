@@ -22,7 +22,7 @@ pub(crate) struct Asked {
 impl Asked {
     /// `request` in its parts, or why it cannot be sent.
     pub(crate) fn of(request: &Request) -> Result<Self, &'static str> {
-        if let Some(why) = held_to_addresses(request) {
+        if let Some(why) = held_to_addresses(request.addresses.as_deref()) {
             return Err(why);
         }
         let url = Url::parse(&request.url.expose()).map_err(|_| "its URL cannot be read")?;
