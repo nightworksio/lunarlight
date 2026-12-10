@@ -564,7 +564,8 @@ lunarlight/
   input is cut, every `statement` reader, `webhook::verify` over every
   vendor of the catalogue in one target, `egress::outward::literal`,
   `ip_read` (any text read as an address and as a range, each written back
-  and read as itself, and every range around an address holding it),
+  and read as itself, every range around an address holding it, and an
+  address that carries an IPv4 one public just where that one is),
   `lines_decode` (any bytes read as text with each of `lines`' choices,
   the text the bytes in the encoding it names and each refusal at a byte
   within them), `csv_read` (any bytes read with each of `csv`'s choices,
