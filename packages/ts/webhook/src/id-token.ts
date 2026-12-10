@@ -3,7 +3,7 @@
 // says is believed, and then the claims are held to the rules in the order of the OpenID Connect
 // Core 1.0 checks (3.1.3.7).
 
-import { jsonTree, utf8 } from '@nightworksio/lunarlight-bytes';
+import { bytewise, jsonTree, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Algorithm } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -390,16 +390,6 @@ async function same(one: string, other: string): Promise<boolean> {
         differs |= byte ^ Number(right[at]);
     }
     return differs === 0;
-}
-
-/** The order of `one` and `other` by their bytes, which is the order of their characters. */
-function bytewise(one: Uint8Array, other: Uint8Array): number {
-    const at = one.findIndex((byte, index) => byte !== other[index]);
-    if (at < 0) {
-        return one.length - other.length;
-    }
-    // The first that differs is a byte of `one`, and past the end of `other` where that is shorter.
-    return Number(one[at]) - (other[at] ?? -1);
 }
 
 function isText(value: unknown): value is string {
