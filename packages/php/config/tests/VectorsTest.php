@@ -25,10 +25,25 @@ use stdClass;
 /**
  * Each vector of `vectors/config/`, answered as the Rust crate's `tests/vectors.rs` describes them:
  * the first two directories of its case say what is asked.
+ *
+ * The cases of `where/`, an error's column and the key path of its setting, are passed over: PHP
+ * reaches them through the extension alone, and this package, which the extension replaces, does
+ * not answer them.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'config';
+
+    /** @return array<string, array{string}> */
+    #[Override]
+    public static function vectors(): array
+    {
+        return array_filter(
+            Vector::paths(self::COMPONENT),
+            static fn(string $case): bool => !str_starts_with($case, 'where/'),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
 
     /** The first two directories of the case being answered. */
     private string $kind = '';
