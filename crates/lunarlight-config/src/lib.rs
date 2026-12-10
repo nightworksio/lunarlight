@@ -95,6 +95,8 @@ pub mod path;
 #[cfg(feature = "problem")]
 mod problem;
 mod region;
+#[cfg(test)]
+mod tables;
 
 pub use dotenv::Dotenv;
 pub use error::{Error, Kind};
