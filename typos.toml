@@ -47,6 +47,9 @@ extend-ignore-re = [
     '\w*\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2})\w*',
     # A host name in Punycode.
     'xn--[0-9a-z-]+',
+    # A JWT's header or claims in base64url, which start `eyJ` as their
+    # JSON starts `{"`, so a test's piece of one is cut into no word.
+    'eyJ[A-Za-z0-9_-]*',
 ]
 
 [default.extend-words]
@@ -82,6 +85,7 @@ truE = "truE"
 fals = "fals"
 fALSE = "fALSE"
 nulll = "nulll"
+timed_ot = "timed_ot"
 n0nce = "n0nce"
 pn0t = "pn0t"
 MIGHAgEA = "MIGHAgEA"
@@ -89,3 +93,15 @@ MIGHAgEA = "MIGHAgEA"
 2Etxt = "2Etxt"
 GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS = "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS"
 vFgrIy29clF9CC_oPPsw3c5D0bs = "vFgrIy29clF9CC_oPPsw3c5D0bs"
+
+# The countries of SWIFT's IBAN Registry by their codes of ISO 3166-1, which
+# redact's crate, its tables.json and its twins list with each IBAN's length:
+# Bosnia and Herzegovina and the Faroe Islands read as misspelled words. A
+# type matches a file's name and not its path, so these are the names of
+# those files.
+[type.iban]
+extend-glob = ["checksum.rs", "checksum.ts", "Checksum.php", "tables.json"]
+
+[type.iban.extend-identifiers]
+BA = "BA"
+FO = "FO"
