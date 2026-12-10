@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-docker-digest",
+  "input": {
+    "title": "Update gcr.io/distroless/static Docker digest to 7e5c6a2"
+  },
+  "expect": {
+    "ok": {
+      "package": "gcr.io/distroless/static",
+      "from": null,
+      "to": "7e5c6a2"
+    }
+  }
+}

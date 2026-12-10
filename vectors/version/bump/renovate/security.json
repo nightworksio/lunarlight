@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/security",
+  "input": {
+    "title": "Update dependency express to v4.19.2 [SECURITY]"
+  },
+  "expect": {
+    "ok": {
+      "package": "express",
+      "from": null,
+      "to": "4.19.2"
+    }
+  }
+}

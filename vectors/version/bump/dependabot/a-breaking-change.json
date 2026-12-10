@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/a-breaking-change",
+  "input": {
+    "title": "build(deps)!: bump jiff from 0.2.1 to 1.0.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "jiff",
+      "from": "0.2.1",
+      "to": "1.0.0"
+    }
+  }
+}

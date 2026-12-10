@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-digest",
+  "input": {
+    "title": "Update actions/setup-go digest to 0c52d54"
+  },
+  "expect": {
+    "ok": {
+      "package": "actions/setup-go",
+      "from": null,
+      "to": "0c52d54"
+    }
+  }
+}

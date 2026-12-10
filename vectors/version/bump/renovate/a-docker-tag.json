@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-docker-tag",
+  "input": {
+    "title": "Update node Docker tag to v20"
+  },
+  "expect": {
+    "ok": {
+      "package": "node",
+      "from": null,
+      "to": "20"
+    }
+  }
+}

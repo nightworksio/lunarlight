@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-rust-crate",
+  "input": {
+    "title": "Update Rust crate jiff to 0.3"
+  },
+  "expect": {
+    "ok": {
+      "package": "jiff",
+      "from": null,
+      "to": "0.3"
+    }
+  }
+}

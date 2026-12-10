@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-monorepo-is-none",
+  "input": {
+    "title": "Update babel monorepo to v7.24.0"
+  },
+  "expect": {
+    "ok": null
+  }
+}

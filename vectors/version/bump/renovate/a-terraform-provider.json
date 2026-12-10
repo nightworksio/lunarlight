@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-terraform-provider",
+  "input": {
+    "title": "Update terraform aws to v5.31.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "aws",
+      "from": null,
+      "to": "5.31.0"
+    }
+  }
+}

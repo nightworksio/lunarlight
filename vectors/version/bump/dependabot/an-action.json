@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/an-action",
+  "input": {
+    "title": "Bump actions/checkout from 4 to 5"
+  },
+  "expect": {
+    "ok": {
+      "package": "actions/checkout",
+      "from": "4",
+      "to": "5"
+    }
+  }
+}

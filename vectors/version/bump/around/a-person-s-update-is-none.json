@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/around/a-person-s-update-is-none",
+  "input": {
+    "title": "Update README to v2 format"
+  },
+  "expect": {
+    "ok": null
+  }
+}

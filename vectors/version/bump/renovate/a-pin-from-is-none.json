@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-pin-from-is-none",
+  "input": {
+    "title": "Pin serde from 1 to 2"
+  },
+  "expect": {
+    "ok": null
+  }
+}

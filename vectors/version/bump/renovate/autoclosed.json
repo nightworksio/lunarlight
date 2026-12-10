@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/autoclosed",
+  "input": {
+    "title": "Update dependency eslint to v9 - autoclosed"
+  },
+  "expect": {
+    "ok": {
+      "package": "eslint",
+      "from": null,
+      "to": "9"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-dependency",
+  "input": {
+    "title": "chore(deps): update dependency left-pad to v2.0.1"
+  },
+  "expect": {
+    "ok": {
+      "package": "left-pad",
+      "from": null,
+      "to": "2.0.1"
+    }
+  }
+}

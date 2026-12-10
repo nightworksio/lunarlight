@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/in-a-directory-and-a-group",
+  "input": {
+    "title": "Bump next from 14.1.0 to 14.1.1 in /apps/site in the npm_and_yarn group"
+  },
+  "expect": {
+    "ok": {
+      "package": "next",
+      "from": "14.1.0",
+      "to": "14.1.1"
+    }
+  }
+}

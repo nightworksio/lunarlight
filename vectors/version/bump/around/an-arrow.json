@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/around/an-arrow",
+  "input": {
+    "title": "⬆️ Bump serde from 1 to 2"
+  },
+  "expect": {
+    "ok": {
+      "package": "serde",
+      "from": "1",
+      "to": "2"
+    }
+  }
+}

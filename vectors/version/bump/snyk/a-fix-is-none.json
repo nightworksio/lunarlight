@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/snyk/a-fix-is-none",
+  "input": {
+    "title": "[Snyk] Fix for 3 vulnerabilities"
+  },
+  "expect": {
+    "ok": null
+  }
+}

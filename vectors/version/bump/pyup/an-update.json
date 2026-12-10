@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/pyup/an-update",
+  "input": {
+    "title": "Update django from 1.11.2 to 1.11.3"
+  },
+  "expect": {
+    "ok": {
+      "package": "django",
+      "from": "1.11.2",
+      "to": "1.11.3"
+    }
+  }
+}

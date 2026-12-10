@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/around/a-gitmoji",
+  "input": {
+    "title": ":arrow_up: Bump serde from 1 to 2"
+  },
+  "expect": {
+    "ok": {
+      "package": "serde",
+      "from": "1",
+      "to": "2"
+    }
+  }
+}

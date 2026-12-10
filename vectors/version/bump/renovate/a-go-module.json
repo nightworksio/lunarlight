@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-go-module",
+  "input": {
+    "title": "fix(deps): update module github.com/x/y to v1.2.3"
+  },
+  "expect": {
+    "ok": {
+      "package": "github.com/x/y",
+      "from": null,
+      "to": "1.2.3"
+    }
+  }
+}

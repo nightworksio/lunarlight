@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/a-revert-is-none",
+  "input": {
+    "title": "Revert \"Bump serde from 1.0.1 to 1.0.2\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

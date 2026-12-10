@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/a-group-across-directories-is-none",
+  "input": {
+    "title": "Bump the npm_and_yarn group across 1 directory with 5 updates"
+  },
+  "expect": {
+    "ok": null
+  }
+}

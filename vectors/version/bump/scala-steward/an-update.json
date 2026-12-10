@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/scala-steward/an-update",
+  "input": {
+    "title": "Update sbt to 1.9.7"
+  },
+  "expect": {
+    "ok": {
+      "package": "sbt",
+      "from": null,
+      "to": "1.9.7"
+    }
+  }
+}

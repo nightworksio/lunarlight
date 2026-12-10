@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/security",
+  "input": {
+    "title": "[Security] Bump lodash from 4.17.15 to 4.17.19"
+  },
+  "expect": {
+    "ok": {
+      "package": "lodash",
+      "from": "4.17.15",
+      "to": "4.17.19"
+    }
+  }
+}

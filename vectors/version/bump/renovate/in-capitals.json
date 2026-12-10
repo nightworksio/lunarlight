@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/in-capitals",
+  "input": {
+    "title": "UPDATE RUST CRATE Jiff TO 0.3"
+  },
+  "expect": {
+    "ok": {
+      "package": "Jiff",
+      "from": null,
+      "to": "0.3"
+    }
+  }
+}

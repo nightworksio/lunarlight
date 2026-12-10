@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/more-after-the-version-is-none",
+  "input": {
+    "title": "Bump serde from 1.0.1 to 1.0.2 and more"
+  },
+  "expect": {
+    "ok": null
+  }
+}

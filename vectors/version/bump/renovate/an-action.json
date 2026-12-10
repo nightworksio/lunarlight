@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/an-action",
+  "input": {
+    "title": "Update actions/checkout action to v5 (major)"
+  },
+  "expect": {
+    "ok": {
+      "package": "actions/checkout",
+      "from": null,
+      "to": "5"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/around/white-space-and-capitals",
+  "input": {
+    "title": "  BUMP Serde  FROM v1.0.1\tTO V1.0.2 "
+  },
+  "expect": {
+    "ok": {
+      "package": "Serde",
+      "from": "1.0.1",
+      "to": "1.0.2"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/around/empty-is-none",
+  "input": {
+    "title": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/depfu/an-update",
+  "input": {
+    "title": "Update rubocop to version 1.50.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "rubocop",
+      "from": null,
+      "to": "1.50.0"
+    }
+  }
+}

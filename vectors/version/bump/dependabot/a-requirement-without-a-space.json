@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/a-requirement-without-a-space",
+  "input": {
+    "title": "Update pytest requirement from <7,>=6 to >=6,<9"
+  },
+  "expect": {
+    "ok": {
+      "package": "pytest",
+      "from": "<7,>=6",
+      "to": ">=6,<9"
+    }
+  }
+}

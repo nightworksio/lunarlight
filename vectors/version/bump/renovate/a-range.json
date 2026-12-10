@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-range",
+  "input": {
+    "title": "Update dependency react to ^18.3.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "react",
+      "from": null,
+      "to": "^18.3.0"
+    }
+  }
+}

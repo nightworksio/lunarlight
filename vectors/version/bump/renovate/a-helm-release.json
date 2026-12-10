@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-helm-release",
+  "input": {
+    "title": "Update helm release cert-manager to v1.14.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "cert-manager",
+      "from": null,
+      "to": "1.14.0"
+    }
+  }
+}

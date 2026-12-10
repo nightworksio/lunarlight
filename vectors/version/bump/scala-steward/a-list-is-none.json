@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/scala-steward/a-list-is-none",
+  "input": {
+    "title": "Update cats-core, cats-free to 2.7.0"
+  },
+  "expect": {
+    "ok": null
+  }
+}

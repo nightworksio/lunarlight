@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/an-image",
+  "input": {
+    "title": "Bump python from 3.11-slim to 3.12-slim in /docker"
+  },
+  "expect": {
+    "ok": {
+      "package": "python",
+      "from": "3.11-slim",
+      "to": "3.12-slim"
+    }
+  }
+}

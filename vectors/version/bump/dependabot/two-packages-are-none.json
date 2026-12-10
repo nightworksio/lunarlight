@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/two-packages-are-none",
+  "input": {
+    "title": "Bump serde and serde_json"
+  },
+  "expect": {
+    "ok": null
+  }
+}

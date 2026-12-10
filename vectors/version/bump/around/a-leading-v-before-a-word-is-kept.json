@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/around/a-leading-v-before-a-word-is-kept",
+  "input": {
+    "title": "Bump x from vnext1 to vnext2"
+  },
+  "expect": {
+    "ok": {
+      "package": "x",
+      "from": "vnext1",
+      "to": "vnext2"
+    }
+  }
+}

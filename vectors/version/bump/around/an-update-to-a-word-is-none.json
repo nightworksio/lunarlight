@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/around/an-update-to-a-word-is-none",
+  "input": {
+    "title": "Update docs to latest"
+  },
+  "expect": {
+    "ok": null
+  }
+}

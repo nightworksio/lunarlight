@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/a-requirement-with-a-space",
+  "input": {
+    "title": "Update rubocop requirement from ~> 0.80 to ~> 0.81 in /web"
+  },
+  "expect": {
+    "ok": {
+      "package": "rubocop",
+      "from": "~> 0.80",
+      "to": "~> 0.81"
+    }
+  }
+}

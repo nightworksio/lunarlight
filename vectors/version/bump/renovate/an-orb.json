@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/an-orb",
+  "input": {
+    "title": "Update circleci/node orb to v5.2.0"
+  },
+  "expect": {
+    "ok": {
+      "package": "circleci/node",
+      "from": null,
+      "to": "5.2.0"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/scala-steward/an-update-from",
+  "input": {
+    "title": "Update scalafmt-core from 3.7.14 to 3.7.15"
+  },
+  "expect": {
+    "ok": {
+      "package": "scalafmt-core",
+      "from": "3.7.14",
+      "to": "3.7.15"
+    }
+  }
+}

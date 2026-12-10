@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/in-a-group",
+  "input": {
+    "title": "build(deps): Bump crate-ci/typos from 1.52.1 to 1.52.2 in the actions group"
+  },
+  "expect": {
+    "ok": {
+      "package": "crate-ci/typos",
+      "from": "1.52.1",
+      "to": "1.52.2"
+    }
+  }
+}

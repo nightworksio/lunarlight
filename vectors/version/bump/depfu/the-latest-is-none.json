@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/depfu/the-latest-is-none",
+  "input": {
+    "title": "Update eslint to the latest version"
+  },
+  "expect": {
+    "ok": null
+  }
+}

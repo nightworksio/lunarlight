@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/in-a-directory",
+  "input": {
+    "title": "chore(deps-dev): bump @types/node from 20.11.5 to 20.11.6 in /web"
+  },
+  "expect": {
+    "ok": {
+      "package": "@types/node",
+      "from": "20.11.5",
+      "to": "20.11.6"
+    }
+  }
+}

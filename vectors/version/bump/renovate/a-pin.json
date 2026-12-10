@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/a-pin",
+  "input": {
+    "title": "Pin dependency prettier to 3.2.5"
+  },
+  "expect": {
+    "ok": {
+      "package": "prettier",
+      "from": null,
+      "to": "3.2.5"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "bump/dependabot/a-group-is-none",
+  "input": {
+    "title": "Bump the actions group with 2 updates"
+  },
+  "expect": {
+    "ok": null
+  }
+}

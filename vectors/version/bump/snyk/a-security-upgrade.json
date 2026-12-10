@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/snyk/a-security-upgrade",
+  "input": {
+    "title": "[Snyk] Security upgrade django from 3.2 to 3.2.19"
+  },
+  "expect": {
+    "ok": {
+      "package": "django",
+      "from": "3.2",
+      "to": "3.2.19"
+    }
+  }
+}

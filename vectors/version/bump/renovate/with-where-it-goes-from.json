@@ -1,0 +1,14 @@
+{
+  "component": "version",
+  "case": "bump/renovate/with-where-it-goes-from",
+  "input": {
+    "title": "Update dependency typescript from 5.3.3 to 5.4.2"
+  },
+  "expect": {
+    "ok": {
+      "package": "typescript",
+      "from": "5.3.3",
+      "to": "5.4.2"
+    }
+  }
+}
