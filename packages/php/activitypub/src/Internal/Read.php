@@ -37,12 +37,11 @@ final class Read
     /** `body` read as a JSON object within `limits`, with no key written twice. */
     public static function object(#[SensitiveParameter] string $body, Limits $limits): JsonObject
     {
-        // The bytes are held here, where a bound below zero holds no text too, so the JSON reader
-        // never finds a text longer than its bound.
+        // The bytes are held to the bound here, before the JSON reader is asked.
         if (\strlen($body) > $limits->mostBytes()) {
             throw new ActivityPubError('too_large');
         }
-        $within = new JsonLimits()->bytes($limits->mostBytes())->depth(max(0, $limits->mostDepth()));
+        $within = new JsonLimits()->bytes($limits->mostBytes())->depth($limits->mostDepth());
         try {
             $document = Json::parse($body, $within);
         } catch (JsonError $refused) {
