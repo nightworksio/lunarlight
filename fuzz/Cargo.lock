@@ -886,11 +886,13 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-backoff",
+ "lunarlight-clock",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-socket",
  "url",
  "zeroize",
 ]

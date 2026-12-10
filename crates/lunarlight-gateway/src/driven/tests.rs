@@ -1,0 +1,107 @@
+use std::future::ready;
+
+use lunarlight_secret::SecretText;
+use lunarlight_socket::WebSocket;
+use lunarlight_testkit::{FakeClock, FakeTimer, answered};
+
+use super::*;
+
+const SECOND: Duration = Duration::from_secs(1);
+
+fn at(second: i64) -> Timestamp {
+    Timestamp::from_second(second).unwrap()
+}
+
+/// A socket whose pings answer as it is told, and which receives nothing.
+struct Pinged(Option<bool>);
+
+impl WebSocket for Pinged {
+    async fn send(&mut self, _: SecretText) -> Result<(), HttpError> {
+        ready(Ok(())).await
+    }
+
+    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), HttpError> {
+        ready(Ok(())).await
+    }
+
+    async fn receive(&mut self) -> Result<Received, HttpError> {
+        pending().await
+    }
+
+    async fn ping(&mut self) -> Result<bool, HttpError> {
+        let place = SecretText::plain("wss://chat.example/");
+        let broken = HttpError::new(lunarlight_http::UnansweredKind::Broken, &place, "gone");
+        ready(self.0.ok_or(broken)).await
+    }
+
+    async fn close(&mut self, _: u16) {}
+}
+
+fn linked(ping: Option<bool>) -> Linked<u8> {
+    Linked::new(1, Box::new(Pinged(ping)), at(0))
+}
+
+#[test]
+fn a_silent_socket_is_pinged_once_and_lost_after_as_long_again() {
+    let mut link = linked(Some(true));
+    assert_eq!(link.judged(SECOND * 30), Some(at(30)));
+    assert_eq!(answered(link.alive(at(29), SECOND * 30)), Ok(true));
+    assert!(!link.pinged);
+    assert_eq!(answered(link.alive(at(30), SECOND * 30)), Ok(true));
+    assert!(link.pinged);
+    assert_eq!(link.judged(SECOND * 30), Some(at(60)));
+    assert_eq!(answered(link.alive(at(59), SECOND * 30)), Ok(true));
+    assert_eq!(answered(link.alive(at(60), SECOND * 30)), Ok(false));
+    link.heard(at(61));
+    assert!(!link.pinged);
+    assert_eq!(link.judged(SECOND * 30), Some(at(91)));
+}
+
+#[test]
+fn a_socket_that_cannot_ping_is_never_judged_and_one_whose_ping_fails_is_lost() {
+    let mut link = linked(Some(false));
+    assert_eq!(answered(link.alive(at(30), SECOND * 30)), Ok(true));
+    assert_eq!(link.judged(SECOND * 30), None);
+    assert_eq!(answered(link.alive(at(900), SECOND * 30)), Ok(true));
+    let mut link = linked(None);
+    assert_eq!(answered(link.alive(at(30), SECOND * 30)), Ok(false));
+}
+
+#[test]
+fn a_driver_waits_for_the_soonest_of_the_session_and_its_sockets() {
+    let links = [
+        linked(Some(true)),
+        Linked::new(2, Box::new(Pinged(Some(true))), at(10)),
+    ];
+    let silence = SECOND * 30;
+    assert_eq!(until(Some(at(20)), at(5), &links, silence), Some(at(20)));
+    assert_eq!(until(Some(at(40)), at(5), &links, silence), Some(at(30)));
+    assert_eq!(until(Some(at(5)), at(5), &links, silence), Some(at(30)));
+    assert_eq!(until(None, at(5), &links, silence), Some(at(30)));
+    assert_eq!(
+        until(Some(at(40)), at(5), &[] as &[Linked<u8>], silence),
+        Some(at(40))
+    );
+    assert_eq!(until(None, at(5), &[] as &[Linked<u8>], silence), None);
+}
+
+#[test]
+fn what_a_socket_received_comes_before_the_time_and_the_time_comes_where_none_did() {
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
+    let mut links = [linked(Some(true))];
+    let heard = timer
+        .ran(first(&mut links, Some(at(7)), &clock, &timer))
+        .unwrap();
+    assert!(matches!(heard, Heard::Time));
+    assert_eq!(clock.now(), at(7));
+    let late = timer
+        .ran(first(&mut links, Some(at(3)), &clock, &timer))
+        .unwrap();
+    assert!(matches!(late, Heard::Time));
+    assert_eq!(clock.now(), at(7));
+    assert_eq!(
+        timer.ran(first(&mut links, None, &clock, &timer)).err(),
+        Some(lunarlight_testkit::StillWaiting)
+    );
+}

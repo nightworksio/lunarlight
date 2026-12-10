@@ -27,6 +27,10 @@ use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
 use url::Url;
 
+mod driven;
+
+pub use driven::{Driven, Event};
+
 use crate::address::{under, wss};
 use crate::error::{Error, Reason};
 use crate::frame::{self, Limits, count, member, optional, quoted, quoted_secret, text};

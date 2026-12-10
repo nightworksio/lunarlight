@@ -24,6 +24,10 @@ use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, pars
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
 
+mod driven;
+
+pub use driven::{Driven, Event};
+
 use crate::address::{under, wss};
 use crate::error::{Error, Reason};
 use crate::frame::{self, Limits, count, member, optional, quoted, text};

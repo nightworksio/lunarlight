@@ -169,6 +169,14 @@ whose work is another service's requests and answers; the others are in
   connection before Slack ends the one it holds and switches once Slack
   greets it, waits as Slack's rate limit says, and stops where Slack
   refuses the token or Socket Mode is off.
+- `discord::Driven` and `slack::Driven` carry a session over the sockets
+  a `socket::WebSockets` opens, and Slack's requests through an `Http`,
+  waiting by the caller's `Clock` and `Timer`: they carry out each effect,
+  hand over every frame and every end of a connection, tick at the
+  deadline, and answer with the next event. A socket that cannot be
+  opened or breaks off is a lost connection; one silent for `SILENCE`
+  (thirty seconds unless told otherwise) is pinged and given up after as
+  long again. They are Rust's alone.
 - A wait before connecting again is a `backoff::Backoff`: a second,
   doubled each time the platform did not take the session up, to a
   minute, spread between half of it and all of it by a draw. A wait the

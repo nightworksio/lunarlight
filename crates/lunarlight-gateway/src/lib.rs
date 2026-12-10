@@ -40,6 +40,21 @@
 //! connecting again is over. Nothing waits inside a session, so a caller
 //! may hold many on one thread.
 //!
+//! # Driving a session over sockets
+//!
+//! [`discord::Driven`] and [`slack::Driven`] do that driving over the
+//! sockets a `lunarlight_socket::WebSockets` opens, and for Slack the
+//! requests an `Http` sends, every wait by the caller's clock and timer.
+//! Each opens and closes sockets as its session says, hands it every frame
+//! and every end of a connection, ticks it when its deadline comes, and
+//! answers the caller with the next event. A socket that cannot be opened
+//! or breaks off is a lost connection to the session, and one that says
+//! nothing for [`SILENCE`] is pinged and given up after as long again, so
+//! a connection that died without a word is found without waiting for the
+//! session's next deadline. Nothing is spawned and no runtime is named, so
+//! a driven session runs in a threaded server, in a Worker's Durable
+//! Object and in a test on fake time alike.
+//!
 //! # Waits
 //!
 //! A session waits before each connection after the first as [`Backoff`]
@@ -109,6 +124,7 @@
 
 mod address;
 pub mod discord;
+mod driven;
 mod error;
 mod frame;
 #[cfg(feature = "problem")]
@@ -119,6 +135,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
+pub use driven::SILENCE;
 pub use error::{Error, Reason};
 pub use frame::Limits;
 /// How long a session waits before it connects again, as its settings

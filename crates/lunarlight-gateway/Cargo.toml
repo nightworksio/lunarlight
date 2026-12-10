@@ -17,6 +17,8 @@ problem = ["dep:lunarlight-problem"]
 [dependencies]
 # The instant a session is told the time at, and the instants it waits for.
 jiff.workspace = true
+# The caller's clock and timer, which a driven session waits by.
+lunarlight-clock.workspace = true
 # The request that opens a Socket Mode connection, the answer it is read
 # from, and the domains an address the platform names must be under.
 lunarlight-http.workspace = true
@@ -33,6 +35,8 @@ lunarlight-backoff.workspace = true
 lunarlight-rand.workspace = true
 # Every token is held as one, and every frame that carries one.
 lunarlight-secret.workspace = true
+# The WebSockets a driven session is carried over.
+lunarlight-socket.workspace = true
 # An address the platform names, read as a WebSocket client reads it.
 url.workspace = true
 # The token is written into a frame in a buffer that is wiped once it is
@@ -40,9 +44,12 @@ url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+# A driven session raced against a test's own deadline.
+lunarlight-port.workspace = true
 # Every vector answered, and every wrong answer named at once, random bytes
-# the tests chose, and the tables the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["rand", "tables", "vectors"] }
+# the tests chose, the tables the twins read, written, and the scripted
+# sockets, requests and fake time a driven session is held over.
+lunarlight-testkit = { workspace = true, features = ["http", "rand", "socket", "tables", "vectors"] }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
