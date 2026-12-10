@@ -1,6 +1,6 @@
 // JSON Web Keys (RFC 7517), one at a time and as a set.
 
-import { type Bytes, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, counts, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -51,9 +51,7 @@ export class Limits {
      * @throws {RangeError} where either is not a whole number, or is negative
      */
     constructor(bytes: number = BYTES, keys: number = KEYS) {
-        if (![bytes, keys].every((bound) => Number.isSafeInteger(bound) && bound >= 0)) {
-            throw new RangeError('limits are whole numbers, not negative');
-        }
+        counts(bytes, keys);
         this.#bytes = bytes;
         this.#keys = keys;
     }

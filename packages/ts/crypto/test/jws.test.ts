@@ -107,7 +107,9 @@ describe('a JWK set', () => {
         const set = limits.keys(2).bytes(3);
         expect([set.mostBytes(), set.mostKeys()]).toEqual([3, 2]);
         for (const bound of [-1, 0.5, Number.NaN]) {
-            expect(() => limits.bytes(bound)).toThrow(RangeError);
+            expect(() => limits.bytes(bound)).toThrow(
+                new RangeError(`a limit is a count, not ${String(bound)}`),
+            );
             expect(() => limits.keys(bound)).toThrow(RangeError);
         }
     });
