@@ -74,9 +74,10 @@ final class Frame
     public static function member(?Node $object, #[SensitiveParameter] string $key): ?Node
     {
         $found = null;
-        foreach ($object?->kind === 'object' ? $object->children : [] as $member) {
+        foreach ($object?->kind === 'object' ? $object->children() : [] as $member) {
             if (
-                $key === /* @infection-ignore-all equivalent: every member of an object has a key */ $member->key?->name
+                $key
+                === /* @infection-ignore-all equivalent: every member of an object has a key */ $member->key?->name()
             ) {
                 $found = $member;
             }
@@ -113,7 +114,7 @@ final class Frame
      */
     public static function count(?Node $node): ?int
     {
-        $written = $node?->kind === 'number' ? $node->said : null;
+        $written = $node?->kind === 'number' ? $node->said() : null;
         if (!\is_string($written) || !ctype_digit($written)) {
             return null;
         }
@@ -132,13 +133,13 @@ final class Frame
     /** What `node` says, where it is a string. */
     public static function text(?Node $node): ?string
     {
-        return $node?->kind === 'string' && \is_string($node->said) ? $node->said : null;
+        return $node?->kind === 'string' && \is_string($node->said()) ? $node->said() : null;
     }
 
     /** What `node` says, where it is a bool. */
     public static function bool(?Node $node): ?bool
     {
-        $said = $node?->said;
+        $said = $node?->said();
 
         return \is_bool($said) ? $said : null;
     }
