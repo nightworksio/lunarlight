@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-list-an-item-starts-with-is-beside-its-marker",
+  "input": {
+    "text": "a<ul><li><ul><li>x<li>y</ul>z</ul><ol><li><ol><li>one</ol></ol>"
+  },
+  "expect": {
+    "ok": "a\n- - x\n  - y\n\nz\n\n1. 1. one"
+  }
+}

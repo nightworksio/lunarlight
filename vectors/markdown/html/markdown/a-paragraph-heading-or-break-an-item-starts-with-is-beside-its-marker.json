@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-paragraph-heading-or-break-an-item-starts-with-is-beside-its-marker",
+  "input": {
+    "text": "a<ul><li><p>p</p><li><h2>h</h2><li><br>x<li><blockquote></blockquote>y</ul>"
+  },
+  "expect": {
+    "ok": "a\n- p\n\n- ## h\n\n- x\n- y"
+  }
+}

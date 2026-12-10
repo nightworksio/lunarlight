@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-rule-an-item-starts-with-is-beside-its-marker",
+  "input": {
+    "text": "<blockquote>a<li><ul><li><hr></ul></blockquote>b<ul><li><hr></ul>"
+  },
+  "expect": {
+    "ok": "> a\n> - - ***\n\nb\n- ***"
+  }
+}

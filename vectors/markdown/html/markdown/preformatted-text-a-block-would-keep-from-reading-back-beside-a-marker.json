@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/preformatted-text-a-block-would-keep-from-reading-back-beside-a-marker",
+  "input": {
+    "text": "<ul><li><pre>-\n---\na\n--\n\n`%</pre></ul>"
+  },
+  "expect": {
+    "ok": "- `-`\\\n  `---`\\\n  `a`\\\n  `--`\\\n  \\\n  \\``%`"
+  }
+}

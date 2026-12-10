@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/a-quote-an-item-starts-with-is-beside-its-marker",
+  "input": {
+    "text": "a<ul><li><blockquote><p>q</p><ul><li>x<li>y</ul></blockquote></ul>"
+  },
+  "expect": {
+    "ok": "a\n- > q\n  >\n  > - x\n  > - y"
+  }
+}
