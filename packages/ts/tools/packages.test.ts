@@ -45,7 +45,7 @@ interface Table {
  * The layer of each component, as a number that is lower for a lower layer. An adapter is in the
  * layer of the component it carries out.
  */
-export function layers(table: Table): Map<string, number> {
+export function layers(table: Omit<Table, 'SIBLINGS'>): Map<string, number> {
     const placed = new Map<string, number>(
         Object.entries(table.COMPONENTS).map(([name, layer]) => [
             name,
