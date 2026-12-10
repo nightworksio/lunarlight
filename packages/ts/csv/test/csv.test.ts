@@ -281,6 +281,16 @@ test('the delimiter found is the one that cuts the first row into the most cells
     expect(new Reading(new Limits().rowBytes(4)).text('a;b\n').delimiter()).toBe(';');
 });
 
+test('a plain decimal number is written as it is', () => {
+    for (const cell of ['-5', '+5.5', '-0', '+00.10']) {
+        expect([guarded(cell), unguarded(cell)]).toEqual([cell, cell]);
+    }
+    for (const cell of ['-5e3', '- 5', '-5+1', '-.5', '-5.', '-5.5.5', ' -5', '-5\n', '+-5']) {
+        expect(guarded(cell)).toBe(`'${cell}`);
+    }
+    expect([guarded("'-5"), unguarded("'-5")]).toEqual(["'-5", "'-5"]);
+});
+
 test('a writer guards and quotes each cell', () => {
     const writer = new Writer();
     expect(writer.cell('Café')).toBe('Café');
@@ -305,7 +315,7 @@ test("a cell that starts with a mark is quoted, so no reader takes it for the fi
 });
 
 test('every cell reads back as it was written', () => {
-    const pieces = ['', "'", '=', ' ', '\t', '\r', '\n', 'a', '-', '＠', 'x'];
+    const pieces = ['', "'", '=', ' ', '\t', '\r', '\n', 'a', '-', '＠', '5', '.'];
     for (const first of pieces) {
         for (const second of pieces) {
             for (const third of pieces) {

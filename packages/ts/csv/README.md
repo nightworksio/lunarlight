@@ -46,7 +46,10 @@ unguarded("'=1+1"); // '=1+1'
 - `guarded` puts a `'` before a cell a spreadsheet would run: one that starts
   with a tab or a carriage return, or whose first sign after spaces, tabs and
   line ends is `=`, `+`, `-`, `@` or a full-width form of one, as OWASP
-  advises. A cell of `'`s before such a cell is guarded too, so `unguarded`
-  takes the guard off exactly where it was put on.
+  advises. A plain decimal number, an optional sign, digits, and optionally a
+  `.` and digits, is a number to a spreadsheet and runs nothing, so `-5` and
+  `+5.5` are written as they are; `-5e3`, `- 5` and `-5+1` are guarded. A
+  cell of `'`s before such a cell is guarded too, so `unguarded` takes the
+  guard off exactly where it was put on.
 - A `Table` and a `Row` keep their cells in private fields, so neither shows
   one when it is inspected, and a `CsvError` holds nothing of the file.

@@ -22,10 +22,21 @@ const SKIPPED = /^[ \t\r\n]*/;
 const GUARDS = /^'*/;
 
 /**
+ * A plain decimal number and nothing else: an optional sign, digits, and optionally a `.` and
+ * digits. A spreadsheet reads it as a number and runs nothing, and guarded it would be text, so a
+ * column of amounts would no longer add up.
+ */
+const NUMBER = /^[+-]?[0-9]+(?:\.[0-9]+)?$/;
+
+/**
  * Whether a spreadsheet would run `cell`: it starts with a tab or a carriage return, which OWASP
- * counts among the dangerous starts, or with a sign after what a spreadsheet passes over.
+ * counts among the dangerous starts, or with a sign after what a spreadsheet passes over, and it is
+ * no plain number.
  */
 function formula(cell: string): boolean {
+    if (NUMBER.test(cell)) {
+        return false;
+    }
     if (cell.startsWith('\t') || cell.startsWith('\r')) {
         return true;
     }
@@ -43,7 +54,8 @@ function guards(cell: string): boolean {
 
 /**
  * `cell` as it is written so that no spreadsheet runs it: with a `'` before it where it would run as
- * a formula, as OWASP advises, and as it is otherwise. A cell that starts with `'`s before such a
+ * a formula, as OWASP advises, and as it is otherwise. A plain decimal number, as `-5` and `+5.5`
+ * are, is written as it is: a spreadsheet reads it as a number and runs nothing. A cell that starts with `'`s before such a
  * cell is guarded too, so {@link unguarded} gives back every cell this was handed.
  */
 export function guarded(cell: string): string {
