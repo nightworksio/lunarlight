@@ -4,7 +4,8 @@
 //! the call: one issue, pull request, commit, release, file or branch, a
 //! listing of any of the first four or a tree, a comment, a pull request or
 //! a branch made, a change of one file or several written, a commit's
-//! checks, a branch's required checks, or a comment kept. The second
+//! checks, a branch's required checks, a comment kept, or a GitHub App's
+//! installation looked up, its token asked for or revoked. The second
 //! picks the status from a few a forge answers with. With a `Link`, the
 //! text up to the first newline is its value and the rest is the body;
 //! without, all of it is the body.
@@ -93,8 +94,17 @@ single!(
     lunarlight_forge::Branch,
     lunarlight_forge::Committed,
     lunarlight_forge::Required,
-    lunarlight_forge::Kept
+    lunarlight_forge::Kept,
+    lunarlight_forge::Installation,
+    lunarlight_forge::InstallationToken
 );
+
+/// A token revoked finds nothing.
+impl Found for () {
+    fn count(&self) -> Option<usize> {
+        None
+    }
+}
 
 fn repository(pick: u8) -> Repository {
     let api = match pick % 3 {
@@ -128,7 +138,13 @@ fuzz_target!(|data: &[u8]| {
     let revision = || lunarlight_forge::Revision::new(SHA);
     let one = lunarlight_forge::Change::new("m").update("a/b", b"x", revision());
     let several = one.clone().create("c", b"").delete("d", revision());
-    match (first >> 2) % 19 {
+    // A GitHub App's calls are GitHub's alone, whichever forge was picked.
+    let app = Api::github().limits(Limits::default().items(MOST).page(2));
+    let github = app.base().to_owned();
+    let narrowing = lunarlight_forge::Narrowing::new()
+        .repository("app")
+        .permission("contents", "read");
+    match (first >> 2) % 22 {
         0 => answered(repository.issue(7).unwrap(), response, &base, None),
         1 => answered(repository.pull(7).unwrap(), response, &base, None),
         2 => answered(repository.commit("abc").unwrap(), response, &base, None),
@@ -159,7 +175,7 @@ fuzz_target!(|data: &[u8]| {
         15 => answered(repository.commit_files("main", &several).unwrap(), response, &base, None),
         16 => answered(repository.checks("abc").unwrap(), response, &base, Some(MOST)),
         17 => answered(repository.required_checks("main").unwrap(), response, &base, None),
-        _ => answered(
+        18 => answered(
             repository
                 .keep_comment(lunarlight_forge::On::Pull(7), "bot", "report", "x")
                 .unwrap(),
@@ -167,5 +183,13 @@ fuzz_target!(|data: &[u8]| {
             &base,
             None,
         ),
+        19 => answered(
+            app.installation(lunarlight_forge::Installed::Owner("acme")).unwrap(),
+            response,
+            &github,
+            None,
+        ),
+        20 => answered(app.installation_token(9, &narrowing).unwrap(), response, &github, None),
+        _ => answered(app.revoke_installation_token().unwrap(), response, &github, None),
     }
 });
