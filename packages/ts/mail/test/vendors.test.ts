@@ -205,6 +205,11 @@ test('a tag or a metadata entry a provider does not take is refused', () => {
         [Api.mailgun('mg.example.org', key()), { tags: ['t'.repeat(129)] }],
         [Api.mailgun('mg.example.org', key()), { metadata: [['k', 'a\r\nb']] }],
         [Api.mailgun('mg.example.org', key()), { metadata: [['', 'v']] }],
+        [Api.mailgun('mg.example.org', key()), { tags: ['--=_form--'] }],
+        [Api.mailgun('mg.example.org', key()), { tags: ['--'] }],
+        [Api.mailgun('mg.example.org', key()), { tags: ['a=_form'] }],
+        [Api.mailgun('mg.example.org', key()), { metadata: [['k', '--=_form--']] }],
+        [Api.mailgun('mg.example.org', key()), { metadata: [['k', 'x =_form y']] }],
         [
             Api.mailgun('mg.example.org', key()),
             {
@@ -226,6 +231,14 @@ test('a tag or a metadata entry a provider does not take is refused', () => {
         tags: ['t'.repeat(1000)],
     });
     expect(fine.method).toBe('POST');
+    const dashed = Api.mailgun('mg.example.org', key()).request(message(), {
+        tags: ['-release', 'a--b', '=_for'],
+        metadata: [
+            ['k', '-'],
+            ['j', 'x--y'],
+        ],
+    });
+    expect(dashed.method).toBe('POST');
 });
 
 test('a name stays one quoted string, and none that could close it reaches a request', () => {

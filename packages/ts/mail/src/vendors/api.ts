@@ -77,9 +77,20 @@ export const MOST_SES_RECIPIENTS = 50;
 /**
  * The delimiter of the form a message is sent to Mailgun in. It holds `=_`, which no
  * quoted-printable body and no base64 holds, and no line of a message starts with `--` but a
- * boundary of its own, none of which starts with this one.
+ * boundary of its own, none of which starts with this one. Each tag and each metadata value is
+ * written at the start of a line of the form, so one that starts with `--` or holds this is
+ * refused, and no line of either is read as it either.
  */
 export const FORM_BOUNDARY = '=_form';
+
+/**
+ * Whether `value`, written at the start of a line of the form, could be read as the form's
+ * boundary: where it starts with `--` at all, or holds the boundary anywhere, since a reader that
+ * is lax about where a boundary may stand would find it there too.
+ */
+function bounding(value: string): boolean {
+    return value.startsWith('--') || value.includes(FORM_BOUNDARY);
+}
 
 /** What a request carries beside the message, where its provider takes it. */
 export interface Extras {
@@ -665,9 +676,12 @@ function mailgun(settings: Settings, message: Message, extras: Extras): HttpRequ
                 tag.length >= 1 &&
                 tag.length <= MOST_MAILGUN_TAG &&
                 /^[ -~]*$/u.test(tag) &&
+                !bounding(tag) &&
                 !tags.slice(at + 1).some((other) => asciiLower(other) === asciiLower(tag)),
         ) &&
-        metadata.every(([key, value]) => key !== '' && worded(key) && !control(value)) &&
+        metadata.every(
+            ([key, value]) => key !== '' && worded(key) && !control(value) && !bounding(value),
+        ) &&
         once(metadata, false) &&
         options.reduce((sum, [name, value]) => sum + bytesOf(name) + bytesOf(value), 0) <=
             MOST_MAILGUN_OPTIONS;
