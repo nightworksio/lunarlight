@@ -15,30 +15,39 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem", "lunarlight-egress/problem"]
 
 [dependencies]
-# A WebSocket's messages sent and received.
-futures-util.workspace = true
+# A WebSocket's handshake key, and its answer, as RFC 6455 writes them.
+base64.workspace = true
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
 # The TLS a policy asks for and the system resolver, which every native
 # adapter shares.
 lunarlight-native = { workspace = true, features = ["policy"] }
 lunarlight-problem = { workspace = true, optional = true }
+# The keys a WebSocket masks its frames with, from this machine's own
+# source unless the application hands over another.
+lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-secret.workspace = true
+# The ports, and the WebSocket frames every adapter over bytes reads and
+# writes alike.
 lunarlight-socket.workspace = true
 rustls.workspace = true
+# The hash a server answers a WebSocket's key with (RFC 6455 §4.2.2).
+sha1.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "time"] }
 tokio-rustls.workspace = true
-tokio-tungstenite.workspace = true
 # The proxy's URL read as every client reads one.
 url.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
+# The messages of the WebSocket at a test's other end, sent and received.
+futures-util.workspace = true
 lunarlight-testkit = { workspace = true, features = ["socket"] }
 rcgen.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }
 # The other end of each connection a test makes: a TLS server, and a
-# WebSocket's.
+# WebSocket's, written by others than this crate's frames, so each suite
+# holds them to another reading of RFC 6455.
 tokio-tungstenite = { workspace = true, features = ["handshake"] }
 
 [lints]

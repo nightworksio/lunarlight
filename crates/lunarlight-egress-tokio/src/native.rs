@@ -10,6 +10,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_native::Accepting;
+use lunarlight_rand::{Random, SystemRandom};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
 use rustls::pki_types::ServerName;
@@ -19,7 +20,7 @@ use tokio_rustls::TlsConnector;
 use crate::error::BuildError;
 use crate::link::Link;
 use crate::proxy::{Via, via};
-use crate::socket;
+use crate::socket::{self, Draws};
 use crate::stream::NativeStream;
 use crate::wire::Wire;
 
@@ -30,12 +31,17 @@ use crate::wire::Wire;
 /// decided before it came here, by `Egress`, which holds the dial to the
 /// addresses it checked. This keeps what the dial says of itself, and
 /// refuses one that was not checked where the policy has names checked.
+///
+/// A WebSocket's handshake key and the key each of its frames is masked
+/// with are drawn from this machine's own source of random bytes, unless
+/// it is told to [draw](Self::drawing) from another.
 #[derive(Clone)]
 pub struct Native {
     connect: Duration,
     checks: bool,
     tls: TlsConnector,
     via: Option<Via>,
+    draws: Draws,
 }
 
 impl Native {
@@ -75,7 +81,27 @@ impl Native {
             checks: policy.outward != Outward::InternalAllowed,
             tls: TlsConnector::from(Arc::new(tls)),
             via,
+            draws: Arc::new(SystemRandom),
         })
+    }
+
+    /// The same connections, a WebSocket's keys drawn from `random`.
+    ///
+    /// RFC 6455 masks every frame a client sends with a key a script in a
+    /// browser could not foretell, so a proxy that caches what passes
+    /// cannot be fooled into reading a frame as a request of its own; the
+    /// keys are as good as the source they are drawn from.
+    #[must_use]
+    pub fn drawing(self, random: impl Random + Send + 'static) -> Self {
+        Self {
+            draws: Arc::new(random),
+            ..self
+        }
+    }
+
+    /// Where a WebSocket's keys are drawn from.
+    pub(crate) fn draws(&self) -> Draws {
+        Arc::clone(&self.draws)
     }
 
     /// The bytes of a connection to where `dial` is held, secured as it

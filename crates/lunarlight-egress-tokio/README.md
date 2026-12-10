@@ -30,10 +30,20 @@ What a connection made here keeps:
 - **A secret only once secured.** A stream or a socket writes no secret
   before it is secured, unless its dial or handshake allows cleartext,
   and a secret leaves only through the write, from a buffer wiped after.
-- **A WebSocket within its bounds.** A message longer than the
-  handshake allows closes the socket with `1009` before it is held
-  whole; a ping is answered and received as a sign of life; a redirect
-  answering the handshake is refused, with its status.
+- **A WebSocket within its bounds.** Its frames are read and written by
+  `lunarlight_socket`'s `frame`, as every adapter over bytes has them: a
+  message longer than the handshake allows closes the socket with
+  `1009` before it is held whole, text that is not UTF-8 with `1007` and
+  a frame a server may not send with `1002`, each said in the error the
+  receive fails with; a ping is answered with its payload and received
+  as a sign of life; a close is echoed. Each frame sent is masked with a
+  key drawn for it, from this machine's source of random bytes or the
+  one it is told to draw from. The handshake checks
+  the server's answer to its key, takes a sub-protocol only where one
+  offered is chosen and no extension, and refuses a redirect with its
+  status. A send or a receive given up on halfway leaves the rest of its
+  frame to the next, so no frame is cut into, and every buffer that held
+  a secret or a message is wiped.
 - **The policy's proxy.** A policy that names one reaches every host
   through it, as a tunnel HTTP's `CONNECT` asks for, to the checked
   address where there is one. Where the policy checks names, there

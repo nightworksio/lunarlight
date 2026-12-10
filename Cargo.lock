@@ -1974,16 +1974,19 @@ dependencies = [
 name = "lunarlight-egress-tokio"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "futures-util",
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-native",
  "lunarlight-problem",
+ "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-socket",
  "lunarlight-testkit",
  "rcgen",
  "rustls",
+ "sha1",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",

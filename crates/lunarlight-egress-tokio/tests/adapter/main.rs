@@ -7,3 +7,5 @@ mod peer;
 mod policy;
 #[cfg(test)]
 mod proxy;
+#[cfg(test)]
+mod websocket;
