@@ -131,16 +131,12 @@ impl Written {
 
 impl fmt::Display for Written {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.whole())?;
-        if self.places > 0 {
-            write!(
-                f,
-                ".{:0width$}",
-                self.fraction(),
-                width = usize::from(self.places)
-            )?;
+        let (whole, name) = (self.whole(), self.unit.name());
+        if self.places == 0 {
+            return write!(f, "{whole} {name}");
         }
-        write!(f, " {}", self.unit.name())
+        let width = usize::from(self.places);
+        write!(f, "{whole}.{:0width$} {name}", self.fraction())
     }
 }
 
