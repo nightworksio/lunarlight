@@ -42,24 +42,30 @@ final class ConfigTest extends TestCase
     public function testTheLimitsAreAMebibyteAHundredThousandLinesAndTheYamlDefaults(): void
     {
         $limits = new Limits();
-        self::assertSame([1_048_576, 100_000], [$limits->bytes, $limits->lines]);
-        self::assertEquals(new YamlOptions(), $limits->yaml);
+        self::assertSame([1_048_576, 100_000], [$limits->mostBytes(), $limits->mostLines()]);
+        self::assertEquals(new YamlOptions(), $limits->yamlOptions());
+        $yaml = new YamlOptions(tags: true);
+        $set = $limits->bytes(3)->lines(2)->yaml($yaml);
+        self::assertSame([3, 2, $yaml], [$set->mostBytes(), $set->mostLines(), $set->yamlOptions()]);
+        $plain = $set->yaml(new YamlOptions());
+        self::assertSame([3, 2], [$plain->mostBytes(), $plain->mostLines()]);
+        self::assertSame($yaml, $set->bytes(4)->lines(5)->yamlOptions());
         $this->expectException(InvalidArgumentException::class);
-        new Limits(lines: -1);
+        $limits->lines(-1);
     }
 
     public function testANegativeByteBoundIsRefusedToo(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new Limits(-1);
+        new Limits()->bytes(-1);
     }
 
     public function testAnErrorSaysWhereTheFileIsTheReasonAndNothingWhereItIsNot(): void
     {
-        $placed = self::refusal(static fn(): Dotenv => Dotenv::read("a=1\nb=2\n", new Limits(lines: 1)));
+        $placed = self::refusal(static fn(): Dotenv => Dotenv::read("a=1\nb=2\n", new Limits()->lines(1)));
         self::assertSame(['too_many_lines', 4, 2, 1], [$placed->kind, $placed->at, $placed->textLine, $placed->limit]);
         self::assertSame('line 2: the file has more than 1 lines', $placed->getMessage());
-        $large = self::refusal(static fn(): Ini => Ini::read('abc', new Limits(2)));
+        $large = self::refusal(static fn(): Ini => Ini::read('abc', new Limits()->bytes(2)));
         self::assertSame('line 1: the file is longer than 2 bytes', $large->getMessage());
         $asked = self::refusal(static fn(): Marker => new Marker(''));
         self::assertSame(['marks', null, null], [$asked->kind, $asked->at, $asked->textLine]);

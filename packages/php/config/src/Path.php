@@ -95,7 +95,7 @@ final class Path
             };
         }
         try {
-            $root = Yaml::read($text, $limits->yaml)->root();
+            $root = Yaml::read($text, $limits->yamlOptions())->root();
         } catch (YamlError $error) {
             if ($error->reason === YamlReason::Empty) {
                 return null;
@@ -147,7 +147,7 @@ final class Path
             return $file->text();
         }
         try {
-            return Edit::put($text, $path, self::kept($text, $path, $value, $limits), $limits->yaml);
+            return Edit::put($text, $path, self::kept($text, $path, $value, $limits), $limits->yamlOptions());
         } catch (YamlError $error) {
             throw ConfigError::yaml($error);
         }
@@ -169,7 +169,7 @@ final class Path
         Limits $limits,
     ): bool|int|string {
         try {
-            $old = self::at(Yaml::read($text, $limits->yaml)->root(), $path)?->value();
+            $old = self::at(Yaml::read($text, $limits->yamlOptions())->root(), $path)?->value();
             $new = Yaml::read($value)->root()->value();
         } catch (YamlError) {
             return $value;

@@ -51,11 +51,13 @@ final class VectorsTest extends VectorsTestCase
         $limits = new Limits();
         if ($input->has('limits')) {
             $bounds = $input->object('limits');
-            $limits = new Limits(
-                $bounds->has('bytes') ? $bounds->number('bytes') : Limits::BYTES,
-                $bounds->has('lines') ? $bounds->number('lines') : Limits::LINES,
-                new \Lunarlight\Yaml\Options(tags: $bounds->any('tags') === true),
-            );
+            $limits = $limits->yaml(new \Lunarlight\Yaml\Options(tags: $bounds->any('tags') === true));
+            if ($bounds->has('bytes')) {
+                $limits = $limits->bytes($bounds->number('bytes'));
+            }
+            if ($bounds->has('lines')) {
+                $limits = $limits->lines($bounds->number('lines'));
+            }
         }
         try {
             return ['ok' => $this->answered($input, $limits)];

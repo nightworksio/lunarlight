@@ -29,15 +29,15 @@ final class Lines
      */
     public static function of(#[SensitiveParameter] string $text, Limits $limits): array
     {
-        if (\strlen($text) > $limits->bytes) {
-            throw new ConfigError(Reason::TooLarge, $text, $limits->bytes, $limits->bytes);
+        if (\strlen($text) > $limits->mostBytes()) {
+            throw new ConfigError(Reason::TooLarge, $text, $limits->mostBytes(), $limits->mostBytes());
         }
         $lines = [];
         $start = 0;
         $length = \strlen($text);
         while ($start < $length) {
-            if (\count($lines) === $limits->lines) {
-                throw new ConfigError(Reason::TooManyLines, $text, $start, $limits->lines);
+            if (\count($lines) === $limits->mostLines()) {
+                throw new ConfigError(Reason::TooManyLines, $text, $start, $limits->mostLines());
             }
             $break = strpos($text, "\n", $start);
             $end = $break === false ? $length : $break + 1;
