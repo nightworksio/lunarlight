@@ -45,9 +45,7 @@ export class Limits {
 
     /** At most `bytes` bytes, at most `depth` deep: a `RangeError` where either is no count. */
     constructor(bytes: number = BYTES, depth: number = DEPTH) {
-        counts(bytes, depth);
-        this.#bytes = bytes;
-        this.#depth = depth;
+        [this.#bytes, this.#depth] = counts(bytes, depth);
     }
 
     /** The same limits, reading at most `bytes` bytes: a `RangeError` where it is no count. */
@@ -246,9 +244,7 @@ class Reading {
         const limits = options.limits ?? new Limits();
         this.#bytes = limits.mostBytes();
         this.#depth = limits.mostDepth();
-        const values = options.values ?? VALUES;
-        counts(values);
-        this.#values = values;
+        [this.#values] = counts(options.values ?? VALUES);
         this.#tags = options.tags === true;
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
         this.#text = utf8(text);
