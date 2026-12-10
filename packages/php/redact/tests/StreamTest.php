@@ -86,10 +86,17 @@ final class StreamTest extends TestCase
         // What the package's own stream holds is PHP's memory, which is the memory asked about.
         $stream = Extension::without(static fn(): Stream => new Redactor(known: ["ab\ncd"])->stream());
         self::assertSame('', $stream->push(str_repeat('x', 64 * 1024)));
+        self::assertSame('[REDACTED]', $stream->push('x'));
+        self::assertSame(['overlong' => 1], $stream->report->toArray());
+
+        // A line of a mebibyte stands well clear of what the process takes meanwhile, as a
+        // pattern compiled for the first time or a table that grows, which can be kilobytes.
+        $mebibyte = 1024 * 1024;
+        $stream = Extension::without(static fn(): Stream => new Redactor(known: ["ab\ncd"])->stream($mebibyte));
+        self::assertSame('', $stream->push(str_repeat('x', $mebibyte)));
         $held = memory_get_usage();
         self::assertSame('[REDACTED]', $stream->push('x'));
-        self::assertGreaterThan(60_000, $held - memory_get_usage());
-        self::assertSame(['overlong' => 1], $stream->report->toArray());
+        self::assertGreaterThan($mebibyte - 64 * 1024, $held - memory_get_usage());
     }
 
     public function testALineHasNoLengthBelowZero(): void
