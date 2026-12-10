@@ -142,9 +142,11 @@ fn a_connection_that_failed_says_what_was_waited_for_and_how_it_failed() {
     let unreached = HttpError::new(UnansweredKind::Unconnected, &place, "refused");
     let error = Error::unanswered_at(None, unreached, false);
     assert_eq!(error.stage(), None);
-    assert!(error.to_string().ends_with(
-        "said nothing in time: smtp.example.org:587 could not be reached: refused"
-    ));
+    assert!(
+        error
+            .to_string()
+            .ends_with("said nothing in time: smtp.example.org:587 could not be reached: refused")
+    );
     assert_eq!(Error::new(Kind::Refused).unanswered(), None);
     assert_eq!(Error::new(Kind::Refused).connection(), None);
 }
@@ -164,11 +166,16 @@ fn every_stage_names_what_was_waited_for() {
         (Stage::Mail, "its answer to MAIL FROM"),
         (Stage::Recipient, "its answer to RCPT TO"),
         (Stage::Data, "its answer to DATA"),
-        (Stage::Message, "the message to be written, or its answer to it"),
+        (
+            Stage::Message,
+            "the message to be written, or its answer to it",
+        ),
     ] {
         let error = Error::unanswered_at(Some(stage), broken.clone(), false);
         assert!(
-            error.to_string().contains(&format!(", waiting for {awaited}: ")),
+            error
+                .to_string()
+                .contains(&format!(", waiting for {awaited}: ")),
             "{stage:?}"
         );
     }

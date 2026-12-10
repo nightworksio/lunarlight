@@ -419,7 +419,11 @@ impl Error {
     /// An error of [`Kind::Unanswered`] at `stage`: the connection failed
     /// as `connection` says, after the whole message was written where
     /// `written` is true.
-    pub(crate) fn unanswered_at(stage: Option<Stage>, connection: HttpError, written: bool) -> Self {
+    pub(crate) fn unanswered_at(
+        stage: Option<Stage>,
+        connection: HttpError,
+        written: bool,
+    ) -> Self {
         Self {
             stage,
             connection: Some(Box::new(connection)),

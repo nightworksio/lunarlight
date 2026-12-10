@@ -191,13 +191,24 @@ mod tests {
         let silent = HttpError::new(UnansweredKind::TimedOut, &place, "no reply");
         let unsent = Error::unanswered_at(Some(Stage::Greeting), silent.clone(), false);
         let problem = unsent.explain(MAIL);
-        assert!(problem.what().starts_with("The mail server could not be reached"));
+        assert!(
+            problem
+                .what()
+                .starts_with("The mail server could not be reached")
+        );
         assert_eq!(problem.means(), UNDELIVERED);
         assert_eq!(problem.detail(), Some(unsent.to_string().as_str()));
         let written = Error::unanswered_at(Some(Stage::Message), silent, true);
         let problem = written.explain(MAIL);
-        assert!(problem.what().starts_with("The mail server said nothing after"));
-        assert_eq!(problem.means(), "The message may have reached its recipients.");
+        assert!(
+            problem
+                .what()
+                .starts_with("The mail server said nothing after")
+        );
+        assert_eq!(
+            problem.means(),
+            "The message may have reached its recipients."
+        );
         assert!(problem.todo().starts_with("Check whether it arrived"));
     }
 

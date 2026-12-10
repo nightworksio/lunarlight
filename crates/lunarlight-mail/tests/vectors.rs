@@ -244,15 +244,24 @@ mod runner {
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
     struct Timing {
-        greeting_ms: Option<u64>,
-        command_ms: Option<u64>,
-        mail_ms: Option<u64>,
-        recipient_ms: Option<u64>,
-        data_ms: Option<u64>,
-        block_ms: Option<u64>,
-        end_ms: Option<u64>,
-        quit_ms: Option<u64>,
-        at_most_ms: Option<u64>,
+        #[serde(rename = "greeting_ms")]
+        greeting: Option<u64>,
+        #[serde(rename = "command_ms")]
+        command: Option<u64>,
+        #[serde(rename = "mail_ms")]
+        mail: Option<u64>,
+        #[serde(rename = "recipient_ms")]
+        recipient: Option<u64>,
+        #[serde(rename = "data_ms")]
+        data: Option<u64>,
+        #[serde(rename = "block_ms")]
+        block: Option<u64>,
+        #[serde(rename = "end_ms")]
+        end: Option<u64>,
+        #[serde(rename = "quit_ms")]
+        quit: Option<u64>,
+        #[serde(rename = "at_most_ms")]
+        at_most: Option<u64>,
     }
 
     #[derive(Deserialize)]
@@ -541,37 +550,36 @@ mod runner {
                     says: Some(says), ..
                 } => stream.answers(says),
                 Line {
-                    hears: Some(hears),
-                    ..
+                    hears: Some(hears), ..
                 } => stream.expects(&hears),
                 Line {
-                    ahead: Some(ahead),
-                    ..
+                    ahead: Some(ahead), ..
                 } => stream.ahead(ahead),
                 Line {
-                    breaks: Some(kind),
-                    ..
+                    breaks: Some(kind), ..
                 } => stream.breaks(unanswered(&kind)),
                 Line { upgrades: true, .. } => stream.upgrades(),
                 Line { silent: true, .. } => stream.silent(),
                 Line { closes: true, .. } => stream.closes(),
-                _ => panic!("a step of a server says, hears, upgrades, is ahead, silent, closes or breaks"),
+                _ => panic!(
+                    "a step of a server says, hears, upgrades, is ahead, silent, closes or breaks"
+                ),
             })
     }
 
-    fn waits(timing: Timing) -> Waits {
+    fn waits(timing: &Timing) -> Waits {
         let set = |waits: Waits, ms: Option<u64>, by: fn(Waits, Duration) -> Waits| {
             ms.map_or(waits, |ms| by(waits, Duration::from_millis(ms)))
         };
-        let waits = set(Waits::new(), timing.greeting_ms, Waits::greeting);
-        let waits = set(waits, timing.command_ms, Waits::command);
-        let waits = set(waits, timing.mail_ms, Waits::mail);
-        let waits = set(waits, timing.recipient_ms, Waits::recipient);
-        let waits = set(waits, timing.data_ms, Waits::data);
-        let waits = set(waits, timing.block_ms, Waits::block);
-        let waits = set(waits, timing.end_ms, Waits::end);
-        let waits = set(waits, timing.quit_ms, Waits::quit);
-        set(waits, timing.at_most_ms, Waits::at_most)
+        let waits = set(Waits::new(), timing.greeting, Waits::greeting);
+        let waits = set(waits, timing.command, Waits::command);
+        let waits = set(waits, timing.mail, Waits::mail);
+        let waits = set(waits, timing.recipient, Waits::recipient);
+        let waits = set(waits, timing.data, Waits::data);
+        let waits = set(waits, timing.block, Waits::block);
+        let waits = set(waits, timing.end, Waits::end);
+        let waits = set(waits, timing.quit, Waits::quit);
+        set(waits, timing.at_most, Waits::at_most)
     }
 
     fn conversation(input: Json) -> Answer {
@@ -593,8 +601,16 @@ mod runner {
             Some("silent") => dialer.silent(&dial),
             Some(other) => panic!("no dial {other}"),
         };
-        let waits = waits(input.waits);
-        let work = deliver(&dialer, &input.host, input.port, dialogue, waits, &clock, &timer);
+        let waits = waits(&input.waits);
+        let work = deliver(
+            &dialer,
+            &input.host,
+            input.port,
+            dialogue,
+            waits,
+            &clock,
+            &timer,
+        );
         let outcome = timer.ran(work).expect("a delivery ends");
         let took = clock.now().duration_since(jiff::Timestamp::UNIX_EPOCH);
         let (last, error) = match outcome {

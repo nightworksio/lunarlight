@@ -52,12 +52,6 @@ fn bye(stream: ScriptedStream) -> ScriptedStream {
     stream.expects("QUIT\r\n").answers("221 bye\r\n")
 }
 
-fn time() -> (FakeClock, FakeTimer) {
-    let clock = FakeClock::default();
-    let timer = FakeTimer::new(&clock);
-    (clock, timer)
-}
-
 /// What delivering `dialogue` to `port` through `dialer` came to, and how
 /// long it took.
 fn delivered(
@@ -66,7 +60,8 @@ fn delivered(
     dialogue: Dialogue,
     waits: Waits,
 ) -> (Result<Reply, Error>, Duration) {
-    let (clock, timer) = time();
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
     let work = deliver(dialer, HOST, port, dialogue, waits, &clock, &timer);
     let outcome = timer.ran(work).unwrap();
     let took = clock.now().duration_since(Timestamp::UNIX_EPOCH);
@@ -133,7 +128,11 @@ fn starttls_secures_the_connection_before_the_credential_and_greets_again() {
     assert_eq!(transcript[0], "open smtp.example.org:587 plain");
     assert_eq!(transcript[3], "TLS");
     assert_eq!(transcript[5], "C: AUTH PLAIN [REDACTED:PASSWORD]\r\n");
-    assert!(transcript.iter().all(|line| !line.contains("AHNlbmRlcgBzZWNyZXQ")));
+    assert!(
+        transcript
+            .iter()
+            .all(|line| !line.contains("AHNlbmRlcgBzZWNyZXQ"))
+    );
 }
 
 #[test]
@@ -164,7 +163,10 @@ fn a_greeting_that_never_comes_is_given_up_on_after_its_wait() {
         error.connection().unwrap().to_string(),
         "smtp.example.org:465 did not answer in time: nothing came within 300s"
     );
-    assert_eq!(dialer.transcript(), ["open smtp.example.org:465 tls", "CLOSE"]);
+    assert_eq!(
+        dialer.transcript(),
+        ["open smtp.example.org:465 tls", "CLOSE"]
+    );
     assert_eq!(dialer.finish(), Ok(()));
 }
 
@@ -181,20 +183,30 @@ fn the_greeting_waits_from_the_dial_so_a_dial_that_never_ends_ends_too() {
 
 #[test]
 fn a_greeting_that_comes_late_but_in_time_is_taken() {
-    let (clock, timer) = time();
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
     let stream = ScriptedStream::default()
         .answers_at(GREETING, Duration::from_mins(4), &timer)
         .expects(EHLO)
         .answers("250 smtp.example.org\r\n");
     let dialer = ScriptedDialer::default().opening(&tls(), bye(takes(stream)));
-    let work = deliver(&dialer, HOST, 465, sending(Opening::Tls), Waits::new(), &clock, &timer);
+    let work = deliver(
+        &dialer,
+        HOST,
+        465,
+        sending(Opening::Tls),
+        Waits::new(),
+        &clock,
+        &timer,
+    );
     assert_eq!(timer.ran(work).unwrap().unwrap().code(), 250);
     assert_eq!(dialer.finish(), Ok(()));
 }
 
 #[test]
 fn a_reply_waits_from_when_the_client_spoke_across_every_read_of_it() {
-    let (clock, timer) = time();
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
     let stream = ScriptedStream::default()
         .answers(GREETING)
         .expects(EHLO)
@@ -203,7 +215,15 @@ fn a_reply_waits_from_when_the_client_spoke_across_every_read_of_it() {
         .answers_at("250 2.1.0", MINUTE * 3, &timer)
         .answers_at(" ok\r\n", MINUTE * 6, &timer);
     let dialer = ScriptedDialer::default().opening(&tls(), stream);
-    let work = deliver(&dialer, HOST, 465, sending(Opening::Tls), Waits::new(), &clock, &timer);
+    let work = deliver(
+        &dialer,
+        HOST,
+        465,
+        sending(Opening::Tls),
+        Waits::new(),
+        &clock,
+        &timer,
+    );
     let error = timer.ran(work).unwrap().unwrap_err();
     assert_eq!(error.unanswered(), Some(UnansweredKind::TimedOut));
     assert_eq!(error.stage(), Some(Stage::Mail));
@@ -242,8 +262,16 @@ fn silence_after_the_message_is_waited_for_ten_minutes_and_may_have_delivered_it
 /// stage it is answered at.
 const LINES: [(&str, &str, Stage); 5] = [
     (EHLO, "250 smtp.example.org\r\n", Stage::Hello),
-    ("MAIL FROM:<releases@example.org>\r\n", "250 ok\r\n", Stage::Mail),
-    ("RCPT TO:<ops@example.org>\r\n", "250 ok\r\n", Stage::Recipient),
+    (
+        "MAIL FROM:<releases@example.org>\r\n",
+        "250 ok\r\n",
+        Stage::Mail,
+    ),
+    (
+        "RCPT TO:<ops@example.org>\r\n",
+        "250 ok\r\n",
+        Stage::Recipient,
+    ),
     ("DATA\r\n", "354 go ahead\r\n", Stage::Data),
     (DATA, "250 ok\r\n", Stage::Message),
 ];
@@ -287,14 +315,49 @@ fn every_stage_waits_as_long_as_its_waits_say() {
         .expects("AUTH PLAIN AHNlbmRlcgBzZWNyZXQ=\r\n")
         .silent();
     let cases = [
-        (silent_at(Stage::Greeting), sending(Opening::Tls), Stage::Greeting, SECOND),
-        (silent_at(Stage::Hello), sending(Opening::Tls), Stage::Hello, SECOND * 2),
-        (starttls, sending(Opening::StartTls), Stage::StartTls, SECOND * 2),
+        (
+            silent_at(Stage::Greeting),
+            sending(Opening::Tls),
+            Stage::Greeting,
+            SECOND,
+        ),
+        (
+            silent_at(Stage::Hello),
+            sending(Opening::Tls),
+            Stage::Hello,
+            SECOND * 2,
+        ),
+        (
+            starttls,
+            sending(Opening::StartTls),
+            Stage::StartTls,
+            SECOND * 2,
+        ),
         (auth, signing_in(Opening::Tls), Stage::Auth, SECOND * 2),
-        (silent_at(Stage::Mail), sending(Opening::Tls), Stage::Mail, SECOND * 3),
-        (silent_at(Stage::Recipient), sending(Opening::Tls), Stage::Recipient, SECOND * 4),
-        (silent_at(Stage::Data), sending(Opening::Tls), Stage::Data, SECOND * 5),
-        (silent_at(Stage::Message), sending(Opening::Tls), Stage::Message, SECOND * 6),
+        (
+            silent_at(Stage::Mail),
+            sending(Opening::Tls),
+            Stage::Mail,
+            SECOND * 3,
+        ),
+        (
+            silent_at(Stage::Recipient),
+            sending(Opening::Tls),
+            Stage::Recipient,
+            SECOND * 4,
+        ),
+        (
+            silent_at(Stage::Data),
+            sending(Opening::Tls),
+            Stage::Data,
+            SECOND * 5,
+        ),
+        (
+            silent_at(Stage::Message),
+            sending(Opening::Tls),
+            Stage::Message,
+            SECOND * 6,
+        ),
     ];
     for (stream, dialogue, stage, wait) in cases {
         let (dial, port) = if dialogue.opening() == Opening::Tls {
@@ -306,7 +369,11 @@ fn every_stage_waits_as_long_as_its_waits_say() {
         let (outcome, took) = delivered(&dialer, port, dialogue, waits);
         let error = outcome.unwrap_err();
         assert_eq!(error.stage(), Some(stage), "{stage:?}");
-        assert_eq!(error.unanswered(), Some(UnansweredKind::TimedOut), "{stage:?}");
+        assert_eq!(
+            error.unanswered(),
+            Some(UnansweredKind::TimedOut),
+            "{stage:?}"
+        );
         assert_eq!(took, wait, "{stage:?}");
         assert_eq!(dialer.finish(), Ok(()), "{stage:?}");
     }
@@ -442,9 +509,18 @@ fn a_place_that_cannot_be_reached_or_is_no_place_is_unanswered_before_any_stage(
     assert_eq!(dialer.finish(), Ok(()));
 
     let dialer = ScriptedDialer::default();
-    let (clock, timer) = time();
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
     for (host, port) in [("not a host", 25), (HOST, 0)] {
-        let work = deliver(&dialer, host, port, sending(Opening::Plain), Waits::new(), &clock, &timer);
+        let work = deliver(
+            &dialer,
+            host,
+            port,
+            sending(Opening::Plain),
+            Waits::new(),
+            &clock,
+            &timer,
+        );
         let error = timer.ran(work).unwrap().unwrap_err();
         assert_eq!(error.unanswered(), Some(UnansweredKind::Refused));
         assert_eq!(error.stage(), None);
@@ -540,7 +616,11 @@ fn a_message_is_written_a_block_at_a_time_each_within_its_wait() {
     let data = stuffed(&message).unwrap();
     let parts = blocks(&data);
     assert_eq!(parts.len(), 2);
-    assert!(parts.iter().all(|block| block.len() <= BLOCK && block.ends_with("\r\n")));
+    assert!(
+        parts
+            .iter()
+            .all(|block| block.len() <= BLOCK && block.ends_with("\r\n"))
+    );
     assert_eq!(parts.concat(), data);
     let mut stream = ScriptedStream::default().answers(GREETING);
     for (line, answer, at) in LINES {
@@ -572,7 +652,11 @@ fn a_block_is_cut_where_a_line_ends_and_a_line_longer_than_one_stands_alone() {
     let data = format!("a\r\n{long}\r\nb\r\n");
     assert_eq!(
         blocks(&data),
-        ["a\r\n".to_owned(), format!("{long}\r\n"), "b\r\n".to_owned()]
+        [
+            "a\r\n".to_owned(),
+            format!("{long}\r\n"),
+            "b\r\n".to_owned()
+        ]
     );
     let exact = format!("{}\r\n", "z".repeat(BLOCK - 2));
     assert_eq!(blocks(&format!("{exact}.\r\n")), [exact.as_str(), ".\r\n"]);
@@ -606,9 +690,26 @@ fn the_waits_are_rfc_5321s_and_lowered_together() {
 #[test]
 fn a_delivery_can_be_handed_to_another_thread() {
     fn sendable(_: impl Future + Send) {}
-    let (clock, timer) = time();
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
     let dialer = ScriptedDialer::default();
-    sendable(deliver(&dialer, HOST, 25, sending(Opening::Plain), Waits::new(), &clock, &timer));
+    sendable(deliver(
+        &dialer,
+        HOST,
+        25,
+        sending(Opening::Plain),
+        Waits::new(),
+        &clock,
+        &timer,
+    ));
     let dynamic: &dyn lunarlight_socket::DynDialer = &dialer;
-    sendable(deliver(dynamic, HOST, 25, sending(Opening::Plain), Waits::new(), &clock, &timer));
+    sendable(deliver(
+        dynamic,
+        HOST,
+        25,
+        sending(Opening::Plain),
+        Waits::new(),
+        &clock,
+        &timer,
+    ));
 }

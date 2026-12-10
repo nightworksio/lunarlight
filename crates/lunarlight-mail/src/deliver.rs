@@ -254,7 +254,11 @@ fn dial(host: &str, port: u16, dialogue: &Dialogue) -> Result<Dial, Error> {
     let dial = dial.map_err(|why| {
         // The host is not quoted: it is no host, and could be anything.
         let given = SecretText::plain(format!("the host given, port {port},"));
-        Error::unanswered_at(None, HttpError::new(UnansweredKind::Refused, &given, why), false)
+        Error::unanswered_at(
+            None,
+            HttpError::new(UnansweredKind::Refused, &given, why),
+            false,
+        )
     })?;
     Ok(if dialogue.allows_cleartext() {
         dial.cleartext_allowed()
@@ -371,7 +375,11 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
         let stage = dialogue.awaiting();
         let mut buffer = vec![0; MOST_READ];
         loop {
-            let read = match self.time.within(wait.until, self.stream.read(&mut buffer)).await {
+            let read = match self
+                .time
+                .within(wait.until, self.stream.read(&mut buffer))
+                .await
+            {
                 Some(Ok(0)) => {
                     let why = "the server closed the connection before its reply";
                     let error = HttpError::new(UnansweredKind::Broken, &self.place, why);
@@ -430,8 +438,10 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
         if let Some(Ok(())) = self.time.within(wait.until, quit).await {
             let mut replies = Replies::default();
             let mut buffer = vec![0; MOST_READ];
-            while let Some(Ok(read @ 1..)) =
-                self.time.within(wait.until, self.stream.read(&mut buffer)).await
+            while let Some(Ok(read @ 1..)) = self
+                .time
+                .within(wait.until, self.stream.read(&mut buffer))
+                .await
             {
                 replies.take(buffer.get(..read).unwrap_or_default());
                 if !matches!(replies.reply(), Ok(None)) {
