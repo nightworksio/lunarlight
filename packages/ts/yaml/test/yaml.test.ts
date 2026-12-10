@@ -226,9 +226,7 @@ describe('the options', () => {
 
     test('refuse a limit that is not whole, or is negative', () => {
         expect(() => new Limits().bytes(-1)).toThrow(RangeError);
-        expect(() => new Limits().depth(1.5)).toThrow(
-            'a limit is a whole number, and not negative',
-        );
+        expect(() => new Limits().depth(1.5)).toThrow('a limit is a count, not 1.5');
         expect(() => readAll('a', { values: Number.NaN })).toThrow(RangeError);
     });
 });

@@ -1,6 +1,6 @@
 // A text read as YAML, within the caller's bounds, as the Rust crate `lunarlight-yaml` reads it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { Document, type Held, type Member, type Stored } from './document.ts';
 import { type Reason, YamlError } from './error.ts';
@@ -45,8 +45,9 @@ export class Limits {
 
     /** At most `bytes` bytes, at most `depth` deep: a `RangeError` where either is no count. */
     constructor(bytes: number = BYTES, depth: number = DEPTH) {
-        this.#bytes = bound(bytes);
-        this.#depth = bound(depth);
+        counts(bytes, depth);
+        this.#bytes = bytes;
+        this.#depth = depth;
     }
 
     /** The same limits, reading at most `bytes` bytes: a `RangeError` where it is no count. */
@@ -245,7 +246,9 @@ class Reading {
         const limits = options.limits ?? new Limits();
         this.#bytes = limits.mostBytes();
         this.#depth = limits.mostDepth();
-        this.#values = bound(options.values ?? VALUES);
+        const values = options.values ?? VALUES;
+        counts(values);
+        this.#values = values;
         this.#tags = options.tags === true;
         // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
         this.#text = utf8(text);
@@ -565,12 +568,4 @@ function bytesOf(text: string): number {
         bytes += utf8Length(c);
     }
     return bytes;
-}
-
-/** `limit` where it is a limit: whole, and not negative. */
-function bound(limit: number): number {
-    if (!Number.isInteger(limit) || limit < 0) {
-        throw new RangeError('a limit is a whole number, and not negative');
-    }
-    return limit;
 }
