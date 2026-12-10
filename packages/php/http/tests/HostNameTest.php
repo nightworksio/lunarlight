@@ -83,6 +83,12 @@ final class HostNameTest extends TestCase
     public function testAListThatCannotBeReadIsAnError(): void
     {
         self::assertContains('localhost', SpecialUse::sets()['registry'] ?? []);
+        try {
+            SpecialUse::sets('../README.md');
+            self::fail('a file outside data/ is read');
+        } catch (RuntimeException $error) {
+            self::assertSame('../README.md names no file of data/', $error->getMessage());
+        }
         $this->expectExceptionObject(new RuntimeException('data/absent.txt cannot be read'));
         SpecialUse::sets('absent.txt');
     }

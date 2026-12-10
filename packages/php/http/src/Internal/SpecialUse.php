@@ -60,12 +60,16 @@ final class SpecialUse
     }
 
     /**
-     * The sets of names in `data/{file}`, by the name of each.
+     * The sets of names in `data/{file}`, by the name of each. A name with a `/` in it is refused,
+     * so that nothing outside `data/` is read.
      *
      * @return array<string, list<string>>
      */
     public static function sets(string $file = 'special-use.txt'): array
     {
+        if (str_contains($file, '/')) {
+            throw new RuntimeException("{$file} names no file of data/");
+        }
         if (!isset(self::$sets[$file])) {
             $text = @file_get_contents(\dirname(__DIR__, 2) . "/data/{$file}");
             if (!\is_string($text)) {
