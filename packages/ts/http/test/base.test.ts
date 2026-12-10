@@ -1,7 +1,7 @@
 // The cases of the Rust crate's own tests of a base, answered the same.
 import { expect, test } from 'vitest';
 
-import { Base, BaseError, type BaseFault, type Plain, originOf, split } from '../src/index.ts';
+import { Base, BaseError, type BaseFault, type Plain, led, originOf, split } from '../src/index.ts';
 
 function fault(text: string, plain: Plain = 'refused'): BaseFault | undefined {
     try {
@@ -209,4 +209,22 @@ test('a port is 16 bits, with any zeros before it', () => {
             expect.objectContaining({ kind: 'host' }),
         );
     }
+});
+
+test('a URL led to shows its origin alone', () => {
+    const shown = led('https://blobs.example/a?sig=s3cr3t');
+    expect([shown.redacted(), shown.expose()]).toEqual([
+        'https://blobs.example[REDACTED]',
+        'https://blobs.example/a?sig=s3cr3t',
+    ]);
+    for (const whole of [
+        'data:text/plain,x',
+        'https://u:p@blobs.example/a',
+        'https://Blobs.example/a',
+    ]) {
+        expect([led(whole).redacted(), led(whole).expose()]).toEqual(['[REDACTED]', whole]);
+    }
+    expect(led('https://blobs.example:8443/').redacted()).toBe(
+        'https://blobs.example:8443[REDACTED]',
+    );
 });

@@ -11,6 +11,8 @@
 // The rule is read from the text the caller gave, byte by byte, and the text is kept as written,
 // so every language refuses the same URLs and sends to the same ones.
 
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
 import { split } from './reference.ts';
 import { trimmedEnd } from './trim.ts';
 
@@ -197,6 +199,22 @@ export function originOf(url: string): string | undefined {
     const shown = trimmed === '' ? '0' : trimmed;
     const shownPort = shown === own ? '' : `:${shown}`;
     return `${scheme}://${lowered(host)}${shownPort}`;
+}
+
+/**
+ * A URL a service led to, such as a redirect's or one it handed out: its origin shown, so that an
+ * error says where it led, and the rest held as a secret, because a service signs the URLs it hands
+ * out and a signature in a query is a credential.
+ *
+ * The origin is shown where `url` begins with it as {@link originOf} writes it, as a URL parser
+ * writes a URL back. Anything else is held whole: a URL with a login in it, one written with an
+ * upper-case scheme or host, and one that is not `http` or `https`.
+ */
+export function led(url: string): SecretText {
+    const origin = originOf(url);
+    return origin !== undefined && url.startsWith(origin)
+        ? SecretText.of(origin).thenSecret(Secret.of(url.slice(origin.length)))
+        : SecretText.of(Secret.of(url));
 }
 
 /** `text` with the capitals of ASCII alone in lower case, as a URL's scheme and host compare. */
