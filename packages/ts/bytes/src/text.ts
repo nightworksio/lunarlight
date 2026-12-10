@@ -82,6 +82,27 @@ export function widthOf(point: number): number {
     return point < 0x10000 ? 3 : 4;
 }
 
+/** ASCII's white space as Rust's `trim_ascii` takes it: space, tab, line feed, form feed, return. */
+const ASCII_SPACE = ' \t\n\f\r';
+
+/**
+ * `text` without ASCII white space at either end, as Rust's `trim_ascii`, which keeps a vertical
+ * tab and every space past ASCII that `String.prototype.trim` would take off. It walks in from
+ * each end once, where a pattern anchored at the end would read a long run again from each of its
+ * characters.
+ */
+export function trimmedAscii(text: string): string {
+    let start = 0;
+    while (start < text.length && ASCII_SPACE.includes(text.charAt(start))) {
+        start += 1;
+    }
+    let end = text.length;
+    while (end > start && ASCII_SPACE.includes(text.charAt(end - 1))) {
+        end -= 1;
+    }
+    return text.slice(start, end);
+}
+
 /**
  * At most the first `most` characters of `text`, each a code point as Rust counts one. They are
  * within twice as many code units, and a pair the slice cuts in two falls after them.

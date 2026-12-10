@@ -24,6 +24,7 @@ export {
     lower,
     same,
     textOf,
+    trimmedAscii,
     trimmedEnd,
     upper,
     utf8,
