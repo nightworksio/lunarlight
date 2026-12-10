@@ -129,8 +129,8 @@ wit-bindgen = { version = "0.64", default-features = false, features = ["macros"
 # standard library has no safe form of. On 1, whose Windows bindings are the
 # `windows-sys` the graph already holds.
 rustix = { version = "1", default-features = false, features = ["std"] }
-# The host's own source of random bytes. Its
-# `wasm_js` backend is taken only by the `js` feature of `lunarlight-rand`.
+# The host's own source of random bytes, taken only by the `system` feature
+# of `lunarlight-rand`, with its `wasm_js` backend on wasm32-unknown-unknown.
 getrandom = "0.4"
 
 # Reading the dependency graph the way cargo resolves it, for the

@@ -10,25 +10,29 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# `SystemRandom` on wasm32-unknown-unknown, drawn from the JavaScript host's
-# `crypto.getRandomValues` through getrandom's `wasm_js` backend. Off by
-# default: that target has no source of its own, and only the application
-# knows whether JavaScript is beside it. It changes nothing on any other
-# target, where getrandom's `wasm_js` adds no code.
-js = ["dep:getrandom", "getrandom/wasm_js"]
+default = ["system"]
+# `SystemRandom`, the host's own generator, through getrandom. On
+# wasm32-unknown-unknown, whose only source is the JavaScript host's
+# `crypto.getRandomValues`, it puts wasm-bindgen in the build.
+system = ["dep:getrandom"]
+# The name every crate with a JavaScript host to reach gives that choice,
+# so an application that turns `js` on everywhere has `SystemRandom` on
+# wasm32-unknown-unknown too. It is `system`: getrandom's `wasm_js` adds no
+# code on any other target.
+js = ["system"]
 
 [dependencies]
 # The forwards of `Random`, written by its macro.
 lunarlight-port.workspace = true
 
-# getrandom refuses to compile for wasm32-unknown-unknown without a backend
-# chosen, so there it is a dependency only when `js` chooses one, and this
-# crate still builds for that target with its default features.
 [target.'cfg(not(all(target_family = "wasm", target_os = "unknown")))'.dependencies]
-getrandom.workspace = true
-
-[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 getrandom = { workspace = true, optional = true }
+
+# getrandom refuses to compile for wasm32-unknown-unknown without a backend
+# chosen, and the JavaScript host's is the only one that target has, so
+# there whatever turns getrandom on turns its `wasm_js` backend on with it.
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+getrandom = { workspace = true, optional = true, features = ["wasm_js"] }
 
 [lints]
 workspace = true

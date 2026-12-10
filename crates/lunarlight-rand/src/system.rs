@@ -1,17 +1,16 @@
 //! The host's randomness.
 //!
-//! This is the one file of the crate that reaches outside the process. It is
-//! compiled wherever the host has a source to draw from: every target but
-//! `wasm32-unknown-unknown`, and that one too when the `js` feature says a
-//! JavaScript host is beside it.
+//! This is the one file of the crate that reaches outside the process, and it
+//! is compiled only with the `system` feature.
 
 use crate::{Random, RandomError};
 
 /// The host's own generator, the only source trusted to back a secret.
 ///
 /// Natively this is the operating system's, on `wasm32-wasip2` it is
-/// `wasi:random`, and on `wasm32-unknown-unknown`, where this type exists
-/// only with the `js` feature, it is `crypto.getRandomValues`. Which system
+/// `wasi:random`, and on `wasm32-unknown-unknown` it is the JavaScript
+/// host's `crypto.getRandomValues`. It exists only with the `system`
+/// feature. Which system
 /// call that is on each platform is `getrandom`'s to know.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemRandom;
