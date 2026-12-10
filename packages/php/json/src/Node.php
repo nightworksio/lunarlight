@@ -97,7 +97,11 @@ final readonly class Node
             'array' => array_map(static fn(self $item): mixed => $item->value(), $this->children()),
             'object' => new JsonObject(array_column(
                 array_map(
-                    static fn(self $member): array => [$member->key?->name() ?? '', $member->value()],
+                    static fn(self $member): array => [
+                        // @infection-ignore-all equivalent: an object's member has a key
+                        $member->key?->name() ?? '',
+                        $member->value(),
+                    ],
                     $this->children(),
                 ),
                 1,
