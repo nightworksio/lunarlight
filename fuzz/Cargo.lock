@@ -829,6 +829,7 @@ dependencies = [
  "lunarlight-glob",
  "lunarlight-hls",
  "lunarlight-http",
+ "lunarlight-ical",
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-lines",
@@ -896,6 +897,13 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-secret",
+]
+
+[[package]]
+name = "lunarlight-ical"
+version = "0.0.0"
+dependencies = [
+ "jiff",
 ]
 
 [[package]]

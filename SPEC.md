@@ -540,7 +540,10 @@ lunarlight/
   `lines_decode` (any bytes read as text with each of `lines`' choices,
   the text the bytes in the encoding it names and each refusal at a byte
   within them), `csv_read` (any bytes read with each of `csv`'s choices,
-  every table written back and read as itself, its guards taken off), five of
+  every table written back and read as itself, its guards taken off),
+  `ical_read` (any bytes read as calendars within their limits, every
+  calendar and event written back and read as itself, a refusal on a line
+  the bytes have), five of
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),

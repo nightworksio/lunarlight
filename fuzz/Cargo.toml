@@ -34,6 +34,7 @@ lunarlight-forge = { path = "../crates/lunarlight-forge" }
 lunarlight-gateway = { path = "../crates/lunarlight-gateway" }
 lunarlight-glob = { path = "../crates/lunarlight-glob" }
 lunarlight-hls = { path = "../crates/lunarlight-hls" }
+lunarlight-ical = { path = "../crates/lunarlight-ical" }
 lunarlight-llm = { path = "../crates/lunarlight-llm" }
 lunarlight-http = { path = "../crates/lunarlight-http" }
 lunarlight-ip = { path = "../crates/lunarlight-ip" }
@@ -252,6 +253,15 @@ bench = false
 [[bin]]
 name = "csv_read"
 path = "fuzz_targets/csv_read.rs"
+test = false
+doc = false
+bench = false
+
+# `ical`'s reading of any bytes, within the default limits or small ones,
+# and every calendar and event read written back as itself.
+[[bin]]
+name = "ical_read"
+path = "fuzz_targets/ical_read.rs"
 test = false
 doc = false
 bench = false
