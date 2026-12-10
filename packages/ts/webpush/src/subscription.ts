@@ -93,11 +93,11 @@ function member(value: unknown, name: string): unknown {
         : undefined;
 }
 
-/** `text` without the `=` base64 pads it with. */
+/**
+ * `text` without the one or two `=` base64 pads it with. Base64 pads with no more, so a third is no
+ * padding, and is left for the key to be refused by.
+ */
 function unpadded(text: string): string {
-    let end = text.length;
-    while (end > 0 && text[end - 1] === '=') {
-        end -= 1;
-    }
-    return text.slice(0, end);
+    const once = text.endsWith('=') ? text.slice(0, -1) : text;
+    return once.endsWith('=') ? once.slice(0, -1) : once;
 }
