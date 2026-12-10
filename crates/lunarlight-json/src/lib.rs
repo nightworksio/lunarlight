@@ -89,6 +89,8 @@ mod pointer;
 mod problem;
 mod scan;
 mod style;
+#[cfg(test)]
+mod tables;
 
 pub use canonical::{Integers, quote_into, quoted};
 pub use document::{Array, Document, Key, Node, Object, Step, Value};
