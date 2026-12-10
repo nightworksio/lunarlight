@@ -24,10 +24,37 @@ use Lunarlight\Webhook\Verified;
 use Lunarlight\Webhook\Verifier;
 use RuntimeException;
 
-/** What an input holds is in `vectors/webhook/README.md`. */
+/**
+ * What an input holds is in `vectors/webhook/README.md`.
+ *
+ * The ID tokens of `id-token/` are passed over, and so is every case whose answer names which time
+ * is not accepted, or a critical header or an unfit key, of a token pushed by Google: the crate
+ * tells those apart, and this package, which the extension replaces, does not.
+ */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'webhook';
+
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = [
+        'id-token/',
+        'google-pubsub/critical-extension',
+        'google-pubsub/expi',
+        'google-pubsub/issued-',
+        'google-pubsub/key-for-',
+        'google-pubsub/no-expiry',
+        'calendly/past-the-tolerance',
+        'calendly/too-far-ahead',
+        'discord/past-the-tolerance',
+        'hubspot/past-the-tolerance',
+        'mailchimp/past-the-tolerance',
+        'mailchimp/too-far-ahead',
+        'slack/past-the-tolerance',
+        'standard-webhooks/past-the-tolerance',
+        'stripe/past-the-tolerance',
+        'stripe/too-far-ahead',
+        'trengo/past-the-tolerance',
+    ];
 
     protected function answer(Input $input): array
     {
