@@ -47,6 +47,7 @@ use Lunarlight\Http\Response;
 use Lunarlight\Http\Send;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Input;
+use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,6 +56,10 @@ use RuntimeException;
 /**
  * Each vector of `vectors/forge/`, whose shapes are written at the head of
  * `crates/lunarlight-forge/tests/vectors.rs`: the first directory of a case says what it does.
+ *
+ * The cases of `app/`, a GitHub App's JWT, installation and token, are passed over: PHP reaches
+ * them through the extension alone, and this package, which the extension replaces, does not
+ * answer them.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -74,6 +79,17 @@ final class VectorsTest extends VectorsTestCase
     ];
 
     private string $case = '';
+
+    /** @return array<string, array{string}> */
+    #[Override]
+    public static function vectors(): array
+    {
+        return array_filter(
+            Vector::paths(self::COMPONENT),
+            static fn(string $case): bool => !str_starts_with($case, 'app/'),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
 
     #[Override]
     #[DataProvider('vectors')]
