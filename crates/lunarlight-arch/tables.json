@@ -83,5 +83,52 @@
     "Harnesses",
     "Tools",
     "Tooling"
-  ]
+  ],
+  "SIBLINGS": {
+    "clock": [
+      "port"
+    ],
+    "crypto": [
+      "problem"
+    ],
+    "csv": [
+      "problem"
+    ],
+    "http": [
+      "problem"
+    ],
+    "json": [
+      "problem"
+    ],
+    "locale": [
+      "problem"
+    ],
+    "rand": [
+      "port"
+    ],
+    "schedule": [
+      "problem"
+    ],
+    "secret": [
+      "port"
+    ],
+    "shown": [
+      "lines"
+    ],
+    "sse": [
+      "problem"
+    ],
+    "units": [
+      "named"
+    ],
+    "version": [
+      "problem"
+    ],
+    "xml": [
+      "problem"
+    ],
+    "yaml": [
+      "problem"
+    ]
+  }
 }

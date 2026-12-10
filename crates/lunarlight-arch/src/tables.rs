@@ -1,8 +1,10 @@
 //! The layers the packages of the other languages are held to, written
 //! into `tables.json` for their tests to read: the layers in order, the
-//! layer of each component, and the component each runtime adapter
-//! carries out. A package may need a component of a lower layer only
-//! (SPEC 2.2), and an adapter is in the layer of what it carries out.
+//! layer of each component, the component each runtime adapter carries
+//! out, and the components of its own layer each component may name. A
+//! package may need a component of a lower layer only, and those of its
+//! own its row lists (SPEC 2.2), and an adapter is in the layer of what it
+//! carries out.
 
 use std::collections::BTreeSet;
 
@@ -38,10 +40,31 @@ fn the_tables_are_the_constants() {
             _ => None,
         })
         .collect();
+    let siblings: Map<String, Value> = COMPONENTS
+        .iter()
+        .filter(|row| row.role == Role::Core && !row.siblings.is_empty())
+        .map(|row| {
+            // An adapter a core crate names is a dev-dependency it answers
+            // its vectors with, which no package needs.
+            let core = |name: &&&str| {
+                COMPONENTS
+                    .iter()
+                    .any(|other| other.name == **name && other.role == Role::Core)
+            };
+            let named: Vec<&str> = row
+                .siblings
+                .iter()
+                .filter(core)
+                .map(|name| component(name))
+                .collect();
+            (component(row.name).to_owned(), json!(named))
+        })
+        .collect();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
             "ADAPTERS": adapters,
             "COMPONENTS": placed,
+            "SIBLINGS": siblings,
             "LAYERS": layers.iter().map(|layer| format!("{layer:?}")).collect::<Vec<_>>(),
         }))
         .unwrap();
