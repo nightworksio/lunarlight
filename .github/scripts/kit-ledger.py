@@ -14,6 +14,10 @@ mutants it left unproven named at its commit, is in <ledger>/backlog
 as whole.yml's nightly share does, each at its own commit, in
 <ledger>/proven-*. Each directory holds `commit` and a list of names, one
 to a line, as cargo-mutants writes them: `<file>:<line>:<column>: <what>`.
+Every list is read without the terminal's colours, which cargo-mutants
+writes into `--list` where CARGO_TERM_COLOR is `always`, as it is in the
+kit's workflows: `--re` matches a name as plain text, so a coloured name
+would select no mutant, and a shard would report none of those it was given.
 
 `plan` moves each name to HEAD through the diff from its commit (`remap`):
 a mutant on a line the diff leaves alone is the same mutant at its new
@@ -60,6 +64,8 @@ META = set("\\.+*?()|[]{}^$#&-~")
 # The names in one `--re` pattern.
 PER_PATTERN = 100
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+# A terminal's escape sequence (ECMA-48 CSI), as a colour is written.
+ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
 class Unreadable(Exception):
@@ -67,11 +73,12 @@ class Unreadable(Exception):
 
 
 def names(path: pathlib.Path) -> list[str]:
-    """The names a file lists, one to a line, blank lines passed over; none
-    where there is no file."""
+    """The names a file lists, one to a line, without colours, blank lines
+    passed over; none where there is no file."""
     if not path.is_file():
         return []
-    return [line.strip() for line in path.read_text().splitlines() if line.strip()]
+    plain = (ESCAPE.sub("", line).strip() for line in path.read_text().splitlines())
+    return [line for line in plain if line]
 
 
 def unique(listed: list[str]) -> list[str]:

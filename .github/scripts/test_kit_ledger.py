@@ -19,6 +19,12 @@ ledger = __import__("kit-ledger")
 
 ISOLATED = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 LIB = "".join(f"line {number}\n" for number in range(1, 11))
+# Two names as cargo-mutants 27 lists them where CARGO_TERM_COLOR is
+# `always`, as it is in the kit's workflows, and the same names as `--re`
+# reads them.
+COLOURED = ["src/lib.rs:6:5: replace \x1b[38;5;13madd\x1b[0m \x1b[35m-> i64\x1b[0m with \x1b[33m0\x1b[0m",
+            "src/lib.rs:6:7: replace \x1b[33m+\x1b[0m with \x1b[38;5;11m-\x1b[0m in \x1b[38;5;13madd\x1b[0m"]
+PLAIN = ["src/lib.rs:6:5: replace add -> i64 with 0", "src/lib.rs:6:7: replace + with - in add"]
 
 
 def git(root: pathlib.Path, *arguments: str) -> str:
@@ -163,6 +169,14 @@ class Plan(Scratch):
         ledger.plan(directory, [], every, self.root / "out")
         self.assertEqual(self.selection(), (["src/b.rs:1:1: replace kept with 0"], []))
 
+    def test_a_coloured_list_and_backlog_are_planned_as_plain_names(self):
+        coloured = [name.replace("src/lib.rs:6:", "src/b.rs:9:") for name in COLOURED]
+        directory = self.ledger_of(coloured[:1])
+        every = [name.replace("src/lib.rs:6:", "src/b.rs:9:") for name in PLAIN]
+        ledger.plan(directory, ledger.names(write(self.root / "own.txt", COLOURED[1:])),
+                    ledger.names(write(self.root / "every.txt", coloured)), self.root / "out")
+        self.assertEqual(self.selection(), ([PLAIN[1], every[0]], []))
+
     def test_without_a_ledger_the_change_alone_is_taken_once_each(self):
         own = ["src/a.rs:4:1: replace new with 0", "src/a.rs:4:1: replace new with 0"]
         ledger.plan(self.root / "nothing", own, [], self.root / "out")
@@ -224,6 +238,15 @@ class Settle(Scratch):
         self.assertIn("::error::mutant carried: a:9:1: later", said.getvalue())
         self.assertIn("| `a:4:1: w` | not reported |", self.summary.read_text())
 
+    def test_a_coloured_selection_is_proven_by_the_plain_names_a_shard_reports(self):
+        write(self.root / "selection/selected.txt", COLOURED)
+        self.results(0, caught=PLAIN[:1], missed=PLAIN[1:])
+        out = self.root / "ledger/backlog.txt"
+        with unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+            self.assertEqual(ledger.settle(self.root / "selection", self.root / "results", out), 1)
+        self.assertEqual(ledger.names(out), PLAIN[1:])
+        self.assertIn("1 missed, 0 timed out, 0 not reported", said.getvalue())
+
     def test_a_long_backlog_names_the_first_and_counts_the_rest(self):
         listed = [f"a:{line}:1: x" for line in range(1, ledger.SHOWN + 3)]
         write(self.root / "selection/carried.txt", listed)
@@ -273,6 +296,15 @@ class Mutants(Scratch):
         run = self.run_with("printf", "%s\\n", "--list", MUTANTS_SELECTED=str(selected))
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(run.stdout.splitlines(), ["--list", "--re", r"^(?:a:1:1: x \+ y)$"])
+
+    def test_a_coloured_selection_is_handed_on_as_patterns_of_the_plain_names(self):
+        selected = write(self.root / "selected.txt", COLOURED)
+        run = self.run_with("printf", "%s\\n", MUTANTS_SELECTED=str(selected))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        [flag, pattern] = run.stdout.splitlines()
+        self.assertEqual(flag, "--re")
+        for name in PLAIN:
+            self.assertTrue(re.fullmatch(pattern, name), name)
 
     def test_none_selected_runs_nothing(self):
         selected = write(self.root / "selected.txt", [])
