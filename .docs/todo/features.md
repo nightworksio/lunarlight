@@ -364,6 +364,16 @@ the architecture table lands with the crate.
       is not built and is refused as unsupported; ML-DSA is built with
       the rest, ES512 and Ed448 are not; L0 `cbor` is a component of its
       own and X.509 lives in `crypto`; all six phases, in order.
+      Confirmed after phase 4 (2026-12-10): a frame of another origin is
+      taken only where top origins are set; origins are matched exactly,
+      related ones listed rather than checked against the id; the
+      algorithms offered are Ed25519, ES256, ES384, RS256, PS256 and then
+      ML-DSA-44, 65 and 87; `android-key` takes only a key the device's
+      secure hardware attests, unless the caller opts in to keys in
+      software; a chained format listed with no roots is refused when
+      the relying party is built, unless the caller opts in; and real
+      authenticators' samples come from py_webauthn (BSD-3) or
+      SimpleWebAuthn (MIT), each with its licence beside it.
 - [ ] **P9.23 `ip`: address ranges, and special-use names.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, S) A new L0
       component, `ip`, with PHP and TS twins and vectors every language
