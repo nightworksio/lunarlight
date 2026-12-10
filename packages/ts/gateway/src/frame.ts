@@ -1,7 +1,7 @@
 // A frame read as one JSON object, as the Rust crate reads one through `lunarlight-json`, and the
 // JSON a frame is written in.
 
-import { counts, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { Limits as BytesLimits, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Document,
     JsonError,
@@ -14,6 +14,12 @@ import { GatewayError } from './error.ts';
 
 export type { Node } from '@nightworksio/lunarlight-json';
 
+/** 4 MiB, the most bytes of a frame read by default, in UTF-8. */
+export const BYTES: number = 4 * 1024 * 1024;
+
+/** The most arrays and objects inside each other read by default. */
+export const DEPTH = 128;
+
 /**
  * The most a session reads of one frame it receives: how many bytes, and how deep.
  *
@@ -25,39 +31,10 @@ export type { Node } from '@nightworksio/lunarlight-json';
  *
  * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
-export class Limits {
-    readonly #bytes: number;
-    readonly #depth: number;
-
+export class Limits extends BytesLimits {
     /** At most `bytes` bytes, at most `depth` deep: a `RangeError` where either is no count. */
-    constructor(bytes: number = 4 * 1024 * 1024, depth = 128) {
-        [this.#bytes, this.#depth] = counts(bytes, depth);
-    }
-
-    /**
-     * The same limits, reading at most `bytes` bytes of a frame, in UTF-8: a `RangeError` where it
-     * is no count.
-     */
-    bytes(bytes: number): Limits {
-        return new Limits(bytes, this.#depth);
-    }
-
-    /**
-     * The same limits, reading at most `depth` arrays and objects inside each other: a `RangeError`
-     * where it is no count.
-     */
-    depth(depth: number): Limits {
-        return new Limits(this.#bytes, depth);
-    }
-
-    /** The most bytes of a frame read, in UTF-8. */
-    mostBytes(): number {
-        return this.#bytes;
-    }
-
-    /** The most arrays and objects inside each other read. */
-    mostDepth(): number {
-        return this.#depth;
+    constructor(bytes: number = BYTES, depth: number = DEPTH) {
+        super(bytes, depth);
     }
 }
 
