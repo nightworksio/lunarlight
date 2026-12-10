@@ -12,7 +12,7 @@
 // and no event is missed.
 
 import { Backoff, share } from '@nightworksio/lunarlight-backoff';
-import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
+import { debugQuoted, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { quoted } from '@nightworksio/lunarlight-json';
 import {
     inspectedAs,
@@ -674,7 +674,7 @@ export class Session {
                 : new GatewayError('bad_payload', { offset });
         }
         const written = `{"op":${op},"d":${unspaced(data)}}`;
-        if (utf8(written).length > MOST_PAYLOAD_BYTES) {
+        if (longerThan(written, MOST_PAYLOAD_BYTES)) {
             throw new GatewayError('oversized');
         }
         const reserved = heldForBeats(state.beat.every);
