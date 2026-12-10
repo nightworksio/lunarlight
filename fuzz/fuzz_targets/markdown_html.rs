@@ -2,7 +2,9 @@
 //! three forms, and refuses HTML only for its size or its depth. One line
 //! is one line, with single spaces between its words. The Markdown, read
 //! as Markdown, holds no HTML and no link but to the web or to mail,
-//! whatever the HTML said.
+//! whatever the HTML said. Of text that holds no tag, a reader of the
+//! Markdown finds the words the HTML says, so no `&` written in it reads as
+//! a reference the HTML did not hold, and none is shown escaped.
 
 #![no_main]
 
@@ -36,12 +38,20 @@ fuzz_target!(|data: &[u8]| {
         Ok(markdown) => markdown,
         Err(error) => return within(&error),
     };
+    let plain = !text.contains('<')
+        && text
+            .bytes()
+            .all(|byte| byte == b' ' || (0x21..0x7f).contains(&byte));
     match parse(&markdown, &Options::new()) {
         Ok(document) => {
             // A walk of its own, so a deep tree does not overflow the
             // stack here.
             let mut pending: Vec<&Node> = vec![document.tree()];
+            let mut read = String::new();
             while let Some(node) = pending.pop() {
+                if let Node::Text(piece) = node {
+                    read.push_str(&piece.value);
+                }
                 match node {
                     Node::Html(_) => panic!("HTML in {markdown:?}"),
                     Node::Link(link) => assert!(
@@ -53,7 +63,12 @@ fuzz_target!(|data: &[u8]| {
                     ),
                     _ => {}
                 }
-                pending.extend(node.children().into_iter().flatten());
+                // Children in their order, the first popped first.
+                pending.extend(node.children().into_iter().flatten().rev());
+            }
+            if plain && let Ok(line) = html::line(text, limits) {
+                let words = |said: &str| said.split_whitespace().collect::<Vec<_>>().join(" ");
+                assert_eq!(words(&read), words(&line), "{markdown:?}");
             }
         }
         // Markdown may nest deeper than the HTML it is written from, by
