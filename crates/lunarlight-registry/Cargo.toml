@@ -15,9 +15,6 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# HTTP Basic credentials, which Private Packagist and a private Python index
-# take.
-base64.workspace = true
 # When each version was published, as every registry writes it.
 jiff.workspace = true
 lunarlight-http.workspace = true

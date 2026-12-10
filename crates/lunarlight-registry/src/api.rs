@@ -2,9 +2,7 @@
 //! it answers, with what credential, who asks, and how much of each answer
 //! is read.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use lunarlight_http::{Base, Method, Plain, Request, Response, media};
+use lunarlight_http::{Authorization, Base, Method, Plain, Request, Response, media};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::answer::checked;
@@ -21,7 +19,10 @@ pub const AGENT: &str = "lunarlight-registry";
 
 /// The credential a request carries to the registry.
 ///
-/// Each holds a [`Secret`], so its `Debug` shows none.
+/// Each holds a [`Secret`], so its `Debug` shows none. One sent as HTTP
+/// Basic is written as `http` writes it, and a token holding a control
+/// character, which HTTP Basic cannot carry, is not sent: the registry
+/// answers as it does a request without one.
 #[derive(Debug, Clone)]
 enum Access {
     /// A token: npm's, sent as a bearer token, or Private Packagist's,
@@ -256,9 +257,13 @@ impl Api {
         }
         let authorization = match (&self.access, self.registry) {
             (_, Registry::DockerHub) => exchanged.map(|token| bearer(token.clone())),
-            (Some(Access::Token(token)), Registry::Packagist) => Some(basic("token", token)),
+            (Some(Access::Token(token)), Registry::Packagist) => {
+                Authorization::basic_header("token", token)
+            }
             (Some(Access::Token(token)), _) => Some(bearer(token.clone())),
-            (Some(Access::Account { username, token }), _) => Some(basic(username, token)),
+            (Some(Access::Account { username, token }), _) => {
+                Authorization::basic_header(username, token)
+            }
             (None, _) => None,
         };
         match authorization {
@@ -319,17 +324,6 @@ impl Api {
 /// `token` as a bearer token's `Authorization`.
 fn bearer(token: Secret<String>) -> SecretText {
     SecretText::plain("Bearer ").then_secret(token)
-}
-
-/// `user` and `password` as HTTP Basic's `Authorization` (RFC 7617), the
-/// encoded pair held as a secret.
-fn basic(user: &str, password: &Secret<String>) -> SecretText {
-    let encoded = STANDARD.encode(format!("{user}:{}", password.expose()));
-    let held = match password.name() {
-        Some(name) => Secret::named(name, encoded),
-        None => Secret::new(encoded),
-    };
-    SecretText::plain("Basic ").then_secret(held)
 }
 
 #[cfg(test)]
