@@ -13,6 +13,7 @@ import {
     JSON_DEPTH,
     jsonObject,
     jsonTree,
+    Limits,
     longerThan,
     lossy,
     lower,
@@ -304,4 +305,21 @@ test('a bound is a count: a whole number, and not negative', () => {
             counts(1, bound);
         }).toThrow(new RangeError(`a limit is a count, not ${written}`));
     }
+});
+
+test('limits default to the reader’s own, and each setter answers new limits of its class', () => {
+    class Reader extends Limits {
+        constructor(bytes = 1024, depth = 16) {
+            super(bytes, depth);
+        }
+    }
+    const limits = new Reader();
+    expect([limits.mostBytes(), limits.mostDepth()]).toEqual([1024, 16]);
+    const set = limits.bytes(3).depth(4);
+    expect(set).toBeInstanceOf(Reader);
+    expect([set.mostBytes(), set.mostDepth()]).toEqual([3, 4]);
+    expect([set.depth(5).mostBytes(), set.depth(5).mostDepth()]).toEqual([3, 5]);
+    expect([limits.mostBytes(), limits.mostDepth()]).toEqual([1024, 16]);
+    expect(() => limits.bytes(-1)).toThrow(new RangeError('a limit is a count, not -1'));
+    expect(() => limits.depth(0.5)).toThrow(new RangeError('a limit is a count, not 0.5'));
 });

@@ -17,8 +17,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     backoff: 2_100,
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case
     // both ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json
-    // reads it, and a text cut after its first characters. Raised to hold what the packages share.
-    bytes: 2_900,
+    // reads it, a text cut after its first characters, and the bytes and the depth every reader's
+    // limits hold. Raised to hold what the packages share.
+    bytes: 3_000,
     cassette: 12_000,
     // Each CI told by its variable, the request for the run's ID token and its answer read, and the
     // JWT's claims checked; base64url is `crypto`'s, the request and the URL's checks `http`'s.
