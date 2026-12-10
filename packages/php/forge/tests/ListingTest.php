@@ -134,7 +134,7 @@ final class ListingTest extends TestCase
         $forgejo = Api::codeberg()->repository('a/b');
         self::assertSame(
             "{\"labels\":[{$most}],\"title\":\"t\"}",
-            $forgejo->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$most]))->start()->body,
+            $forgejo->openIssue(new \Lunarlight\Forge\NewIssue('t')->labelIds([$most]))->start()->body(),
         );
         foreach ([-1, $most + 1] as $id) {
             self::assertSame(

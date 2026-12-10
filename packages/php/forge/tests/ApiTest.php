@@ -237,16 +237,16 @@ final class ApiTest extends TestCase
         $release = new NewRelease('v1')->target('main')->name('One')->body("é\n\"")->draft()->prerelease();
         self::assertSame(
             '{"body":"é\n\"","draft":true,"name":"One","prerelease":true,"tag_name":"v1","target_commitish":"main"}',
-            $github->publish($release)->start()->body,
+            $github->publish($release)->start()->body(),
         );
         $pull = new NewPull('t', 'h', 'b')->body('x')->draft();
         self::assertSame(
             '{"base":"b","body":"x","draft":true,"head":"h","title":"t"}',
-            $github->openPull($pull)->start()->body,
+            $github->openPull($pull)->start()->body(),
         );
         self::assertSame(
             '{"labels":[3,4],"title":"t"}',
-            Api::codeberg()->repository('a/b')->openIssue(new NewIssue('t')->labelIds([3, 4]))->start()->body,
+            Api::codeberg()->repository('a/b')->openIssue(new NewIssue('t')->labelIds([3, 4]))->start()->body(),
         );
         self::assertStringEndsWith('/issues/1/comments', $github->commentOnIssue(1, 'hi')->start()->url->expose());
         self::assertStringEndsWith(

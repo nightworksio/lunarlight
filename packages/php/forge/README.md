@@ -26,7 +26,7 @@ $repository = Api::github()
     ->repository('acme/app');
 $send = function (Request $request): Response {
     // Send $request->method to $request->url with each of $request->headers,
-    // their values ->expose()d, and $request->body; read at most
+    // their values ->expose()d, and $request->exposedBody(); read at most
     // $request->mostBytes of the answer, and hand back a null body where it
     // is longer.
 };

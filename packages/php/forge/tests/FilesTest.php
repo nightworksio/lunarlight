@@ -122,8 +122,8 @@ final class FilesTest extends TestCase
         }
         self::assertSame(
             '{"ref":"refs/heads/b","sha":"' . str_repeat('a', 64) . '"}',
-            $github->createBranch('b', str_repeat('a', 64))->start()->body,
+            $github->createBranch('b', str_repeat('a', 64))->start()->body(),
         );
-        self::assertSame('{}', Api::gitlab()->repository('a/b')->createBranch('b', self::SHA)->start()->body);
+        self::assertSame('{}', Api::gitlab()->repository('a/b')->createBranch('b', self::SHA)->start()->body());
     }
 }
