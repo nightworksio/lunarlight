@@ -251,6 +251,7 @@ fn a_tag_says_its_class_its_form_and_its_number() {
         ["universal", "application", "context", "private"]
     );
     assert_eq!(Tag::SEQUENCE, Tag::new(Class::Universal, true, 16));
+    assert_eq!(Tag::universal(17, true), Tag::SET);
     assert!(!Tag::INTEGER.constructed());
 }
 
