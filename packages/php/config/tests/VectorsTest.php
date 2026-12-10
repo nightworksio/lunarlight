@@ -34,16 +34,8 @@ final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'config';
 
-    /** @return array<string, array{string}> */
-    #[Override]
-    public static function vectors(): array
-    {
-        return array_filter(
-            Vector::paths(self::COMPONENT),
-            static fn(string $case): bool => !str_starts_with($case, 'where/'),
-            ARRAY_FILTER_USE_KEY,
-        );
-    }
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = ['where/'];
 
     /** The first two directories of the case being answered. */
     private string $kind = '';
