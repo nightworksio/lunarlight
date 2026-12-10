@@ -744,7 +744,11 @@ the architecture table lands with the crate.
       sizes read and written in decimal (`GB`) and binary (`GiB`) units,
       each by its own name. The hard part: a copy that divides by 1024
       and still writes `GB` shows 1.5 GB as 1.4 GB, and the rounding is
-      the same in every language.
+      the same in every language. The owner's choices: a size is at most
+      2⁶³ − 1 bytes in every language, the most PHP's integer holds;
+      a size read is rounded to the nearest byte, a half up, as a size
+      written is; and `units` may name `named`, in its own layer (SPEC
+      2.2's sixth edge), so `Unit` is a `named!` set.
 - [ ] **P9.13 `csv`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, S) A new L1 component with PHP and TS twins,
       in L1 so that it reads its bytes through `lines`: `statement`'s CSV
@@ -806,7 +810,11 @@ the architecture table lands with the crate.
       then `lunarlight-bindings`, S) For a misspelt name, the nearest
       known one within an edit budget, or none, with PHP and TS packages
       for `named`, which a PHP project asks for. The hard part: the budget, counted in characters, not
-      bytes; which of two equally near names wins; and case.
+      bytes; which of two equally near names wins; and case. The owner's
+      choice: every refusal of an unknown name of a `named!` set, and of
+      `lunarlight-check`, says the nearest known name within the
+      standard budget, in all three languages, with its messages and
+      vectors.
 - [ ] **P9.19 `forge`: webhook events in one model.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) Which forge
       and which event a delivery is, from its headers, and its push,
