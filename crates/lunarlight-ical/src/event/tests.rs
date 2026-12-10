@@ -242,3 +242,12 @@ fn an_alarm_that_cannot_be_read_refuses_its_event_after_the_event_s_own_times() 
     .unwrap_err();
     assert_eq!((error.kind(), error.line()), ("value", Some(7)));
 }
+
+#[test]
+fn a_recurrence_id_of_another_kind_than_the_start_is_refused_on_its_line() {
+    let error = events(
+        "BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261224\r\nRECURRENCE-ID:20261224T090000Z\r\nEND:VEVENT",
+    )
+    .unwrap_err();
+    assert_eq!((error.kind(), error.line()), ("value", Some(4)));
+}

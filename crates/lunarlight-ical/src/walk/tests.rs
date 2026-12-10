@@ -144,4 +144,12 @@ fn a_rule_of_hours_finds_its_places_however_long_its_interval() {
     );
     assert_eq!(none.times, []);
     assert!(!none.cut_short);
+    // Every 25 hours is nine o'clock again 24 times later, and each day
+    // between holds an hour the rule counts that BYHOUR does not name.
+    let past_nine = walk(
+        &rule("FREQ=HOURLY;INTERVAL=25;BYHOUR=9"),
+        date(2026, 1, 1).at(9, 0, 0, 0),
+        &ends((2026, 2, 1), None),
+    );
+    assert_eq!(past_nine.times, [date(2026, 1, 26).at(9, 0, 0, 0)]);
 }

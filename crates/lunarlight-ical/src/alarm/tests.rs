@@ -123,6 +123,8 @@ fn a_trigger_that_cannot_be_read_is_refused_on_its_line() {
         "TRIGGER;VALUE=DATE-TIME:19980101T050000",
         "TRIGGER;VALUE=DATE-TIME:x",
         "TRIGGER;VALUE=DATE:19980101",
+        "TRIGGER;VALUE=DATE:19980101T050000Z",
+        "TRIGGER;VALUE=PERIOD:19980101T050000Z",
     ] {
         let line = Component::new(ALARM).with_property(Property::read(
             "ACTION".to_owned(),
@@ -575,4 +577,20 @@ fn a_calendar_whose_events_cannot_be_read_has_no_alarms() {
         )
         .unwrap_err();
     assert_eq!(error.kind(), "value");
+}
+
+#[test]
+fn a_repeat_past_the_last_instant_is_never_reached() {
+    let calendar = alarmed(
+        "DTSTART:99991201T000000Z",
+        &[
+            "ACTION:AUDIO",
+            "TRIGGER:PT0S",
+            "REPEAT:1",
+            "DURATION:P1000W",
+        ],
+    );
+    let (fired, cut_short) = fired_at(&calendar, "9999-11-01T00:00:00Z", "9999-12-30T22:00:00Z");
+    assert_eq!(fired, ["9999-12-01T00:00:00Z"]);
+    assert!(!cut_short);
 }

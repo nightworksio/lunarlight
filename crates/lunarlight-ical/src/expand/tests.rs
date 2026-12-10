@@ -127,3 +127,104 @@ fn a_zone_neither_knows_is_refused_on_the_line_that_names_it() {
     let error = calendar.occurrences(&window, |_| None).unwrap_err();
     assert_eq!((error.kind(), error.line()), ("zone", Some(8)));
 }
+
+#[test]
+fn a_time_past_the_last_instant_is_none_and_an_end_there_ends_it_at_its_start() {
+    // The last instant is 9999-12-30T22:00:00Z, so no wall clock of the
+    // last day of the year 9999 read in UTC is one.
+    let ends_past = event(&["DTSTART:99991230T000000", "DTEND:99991231T120000"]);
+    let expansion = ends_past
+        .occurrences(
+            &Window::new(at("9999-12-29T00:00:00Z"), Timestamp::MAX),
+            database,
+        )
+        .unwrap();
+    let occurrence = &expansion.occurrences()[0];
+    assert_eq!(expansion.occurrences().len(), 1);
+    assert_eq!(occurrence.starts(), at("9999-12-30T00:00:00Z"));
+    assert_eq!(occurrence.ends(), occurrence.starts());
+    let starts_past = event(&["DTSTART:99991231T000000"]);
+    assert_eq!(
+        starts(&starts_past, "9999-12-29T00:00:00Z", "9999-12-30T22:00:00Z"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn an_override_of_an_event_that_does_not_recur_is_answered_beside_it() {
+    let calendar = calendar(&[
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:20261224T090000Z",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "RECURRENCE-ID:20261225T090000Z",
+        "DTSTART:20261225T100000Z",
+        "END:VEVENT",
+    ]);
+    assert_eq!(
+        starts(&calendar, "2026-12-24T00:00:00Z", "2026-12-26T00:00:00Z"),
+        ["2026-12-24T09:00:00Z", "2026-12-25T10:00:00Z"]
+    );
+}
+
+#[test]
+fn an_rdate_or_an_override_past_the_last_instant_is_passed_over() {
+    let calendar = calendar(&[
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:20261224T090000",
+        "RRULE:FREQ=DAILY;COUNT=2",
+        "RDATE:99991231T000000",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "RECURRENCE-ID:99991231T000000",
+        "DTSTART:20261226T090000",
+        "END:VEVENT",
+    ]);
+    assert_eq!(
+        starts(&calendar, "2026-12-24T00:00:00Z", "2026-12-27T00:00:00Z"),
+        ["2026-12-24T09:00:00Z", "2026-12-25T09:00:00Z"]
+    );
+}
+
+#[test]
+fn a_time_an_override_moves_past_the_last_instant_is_passed_over() {
+    let calendar = calendar(&[
+        "BEGIN:VEVENT",
+        "UID:a",
+        "DTSTART:99991201T000000Z",
+        "RRULE:FREQ=DAILY",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:a",
+        "RECURRENCE-ID;RANGE=THISANDFUTURE:99991201T000000Z",
+        "DTSTART:99991229T000000Z",
+        "END:VEVENT",
+    ]);
+    assert_eq!(
+        starts(&calendar, "9999-12-01T00:00:00Z", "9999-12-30T22:00:00Z"),
+        ["9999-12-29T00:00:00Z", "9999-12-30T00:00:00Z"]
+    );
+}
+
+#[test]
+fn a_time_that_ends_before_it_starts_lasts_nothing() {
+    for lines in [
+        ["DTSTART;VALUE=DATE:20261224", "DTEND;VALUE=DATE:20261223"],
+        ["DTSTART:20261224T090000", "DURATION:-PT1H"],
+        ["DTSTART:20261224T090000Z", "DTEND:20261224T080000Z"],
+    ] {
+        let calendar = event(&lines);
+        let expansion = calendar
+            .occurrences(
+                &Window::new(at("2026-12-24T00:00:00Z"), at("2026-12-25T00:00:00Z")),
+                database,
+            )
+            .unwrap();
+        let occurrence = &expansion.occurrences()[0];
+        assert_eq!(occurrence.ends(), occurrence.starts(), "{lines:?}");
+    }
+}

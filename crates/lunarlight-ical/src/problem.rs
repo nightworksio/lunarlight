@@ -72,7 +72,7 @@ mod tests {
     use super::*;
     use jiff::Timestamp;
 
-    use crate::{Calendar, Event, Limits, Property};
+    use crate::{Calendar, Event, Limits, Property, Window};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -108,6 +108,18 @@ mod tests {
                 READ,
                 UNREAD,
                 REPAIR,
+            ),
+            (
+                Calendar::read(
+                    b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Nowhere:20261224T090000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+                    Limits::new(),
+                )
+                .unwrap()
+                .occurrences(&Window::new(Timestamp::MIN, Timestamp::MAX), |_| None)
+                .unwrap_err(),
+                READ,
+                UNREAD,
+                "Define the zone",
             ),
             (
                 written(Property::raw("A B", "")),

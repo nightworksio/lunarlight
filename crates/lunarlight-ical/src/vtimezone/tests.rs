@@ -1,7 +1,7 @@
 use jiff::tz::TimeZone;
 
 use super::{offset_written, time_zone, years_named};
-use crate::{Calendar, Limits};
+use crate::{Calendar, Limits, Property};
 
 #[test]
 fn an_offset_is_written_to_the_minute_or_the_second() {
@@ -47,6 +47,31 @@ fn the_years_of_each_zone_are_those_its_times_are_written_in() {
             ("A".to_owned(), (2026, 2028)),
             ("B".to_owned(), (2024, 2025)),
             ("C".to_owned(), (2030, 2030)),
+        ]
+    );
+}
+
+#[test]
+fn a_change_of_name_alone_is_no_change_of_the_clocks() {
+    // From February 1968 to October 1971 the clocks of Britain stayed an
+    // hour ahead of GMT all year: summer time, then standard time, at the
+    // same offset.
+    let london = TimeZone::get("Europe/London").unwrap();
+    let written = time_zone("Europe/London", &london, 1968..=1971).unwrap();
+    let observed: Vec<(&str, Option<&str>, Option<&str>)> = written
+        .components()
+        .iter()
+        .map(|observance| {
+            let value = |name: &str| observance.find(name).map(Property::value);
+            (observance.name(), value("DTSTART"), value("TZOFFSETTO"))
+        })
+        .collect();
+    assert_eq!(
+        observed,
+        [
+            ("STANDARD", Some("19680101T000000"), Some("+0000")),
+            ("DAYLIGHT", Some("19680218T020000"), Some("+0100")),
+            ("STANDARD", Some("19711031T030000"), Some("+0000")),
         ]
     );
 }

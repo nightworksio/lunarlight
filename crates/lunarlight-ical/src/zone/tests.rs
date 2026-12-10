@@ -169,3 +169,31 @@ fn a_rule_of_a_zone_walked_past_a_cycle_says_so() {
         Some(at("2000-05-31T22:00:00Z"))
     );
 }
+
+#[test]
+fn a_rule_of_a_zone_ends_at_an_until_written_as_a_wall_clock() {
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Here\r\nBEGIN:DAYLIGHT\r\n\
+                DTSTART:19700329T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\n\
+                RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU;UNTIL=20100101T000000\r\nEND:DAYLIGHT\r\n\
+                BEGIN:STANDARD\r\nDTSTART:19701025T030000\r\nTZOFFSETFROM:+0200\r\n\
+                TZOFFSETTO:+0100\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\n\
+                END:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n";
+    let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
+    let lookup = |_: &str| None;
+    let mut zones = Zones::new(
+        calendar.component(),
+        &lookup,
+        crate::days::from_civil(2004, 1, 1),
+        crate::days::from_civil(2016, 1, 1),
+    );
+    let here = zones.get("Here").unwrap().unwrap().clone();
+    assert_eq!(
+        here.instant(date(2009, 6, 1).at(0, 0, 0, 0)),
+        Some(at("2009-05-31T22:00:00Z"))
+    );
+    // No summer after the last one before the end of 2009.
+    assert_eq!(
+        here.instant(date(2010, 6, 1).at(0, 0, 0, 0)),
+        Some(at("2010-05-31T23:00:00Z"))
+    );
+}
