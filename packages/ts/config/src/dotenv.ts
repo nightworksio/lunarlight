@@ -110,7 +110,9 @@ export class Dotenv {
         const read = new Dotenv(changed, this.#limits);
         // A quote an earlier setting leaves open, which Compose refuses, would close at a quote the
         // value is written in: that setting would read otherwise, and so would every one after it.
-        if (read.#others(key) !== this.#others(key)) {
+        // Where the earlier setting is of the same key, it takes the value's line into its own, and
+        // the value does not read back.
+        if (read.get(key)?.text !== value || read.#others(key) !== this.#others(key)) {
             // The setting whose quote is left open is the first that starts with a quote: nothing
             // but a quote nothing closes changes how the settings after it read.
             const open = this.#entries
@@ -122,11 +124,15 @@ export class Dotenv {
         this.#become(read);
     }
 
-    /** Every setting but those of `key`, in order, as one text to compare. */
+    /**
+     * Every setting but the last of `key`, the one {@link Dotenv.set} writes, in order, as one text to
+     * compare: one of `key` before it is another setting, which stays as it is.
+     */
     #others(key: string): string {
+        const last = this.#entries.findLastIndex((entry) => entry.key === key);
         return JSON.stringify(
             this.#entries
-                .filter((entry) => entry.key !== key)
+                .filter((_, at) => at !== last)
                 .map((entry) => [entry.key, entry.value.text, entry.value.refers]),
         );
     }
