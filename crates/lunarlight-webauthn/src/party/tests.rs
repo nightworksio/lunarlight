@@ -173,6 +173,7 @@ fn each_setting_is_named_as_the_options_and_a_configuration_name_it() {
         (Format::AndroidKey, "android-key", true),
         (Format::FidoU2f, "fido-u2f", true),
         (Format::Apple, "apple", true),
+        (Format::Compound, "compound", false),
     ] {
         assert_eq!(format.name(), name);
         assert_eq!(Format::named(name), Some(format));
@@ -216,6 +217,17 @@ fn a_format_s_roots_are_its_own_and_are_given_once() {
     let base = || RelyingParty::builder("example.org", "Example").origin("https://example.org");
     assert_eq!(built(base().roots(Format::None, &[root()])), Err("roots"));
     assert_eq!(built(base().roots(Format::Apple, &[root()])), Err("roots"));
+    // A compound statement's chains are checked to the roots of their own
+    // formats, so none are given for it.
+    let compound = || base().formats(&[Format::Packed, Format::Compound]);
+    assert_eq!(built(compound()), Ok(()));
+    assert_eq!(
+        built(compound().roots(Format::Compound, &[root()])),
+        Err("roots")
+    );
+    // Alone, it takes nothing.
+    assert_eq!(built(base().formats(&[Format::Compound])), Err("formats"));
+    assert_eq!(built(base().formats(&[])), Err("formats"));
     assert_eq!(
         built(base().roots(Format::Packed, &[root(), root()])),
         Err("roots")
@@ -249,6 +261,9 @@ fn the_browser_is_asked_for_the_attestation_only_where_a_chain_is_checked() {
     assert!(wants(r#""unrooted":"allowed""#));
     assert!(!wants(r#""unrooted":"allowed","formats":["none"]"#));
     assert!(wants(r#""formats":["none","apple"],"unrooted":"allowed""#));
+    assert!(!wants(
+        r#""formats":["none","compound"],"unrooted":"allowed""#
+    ));
     let root = crate::testing::ROOT;
     let packed = format!(r#""roots":{{"packed":["{}"]}}"#, standard(root));
     assert!(wants(&packed));

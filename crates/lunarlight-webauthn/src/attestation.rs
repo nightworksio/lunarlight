@@ -10,6 +10,16 @@
 //! algorithm fits, what the format describes is of this key and this
 //! ceremony, the signature holds, and last the chain is checked to the
 //! relying party's roots for the format, at the moment of the ceremony.
+//!
+//! A `compound` statement is a list of 2 to [`MOST_STATEMENTS`] others,
+//! each a map of its format's name and its statement and of a format
+//! other than `compound`. Section 8.9 of Web Authentication leaves to the
+//! relying party how many must hold; here every one must, each of a
+//! format the relying party allows and checked as that format is, to its
+//! roots, so that a statement the relying party would refuse alone is
+//! not taken because another beside it holds. The list is read whole,
+//! each statement's format read and allowed in turn, before any is
+//! checked, and the record says what the most of them vouched for.
 
 use jiff::Timestamp;
 use lunarlight_cbor::{Document, Item, Limits};
@@ -18,7 +28,7 @@ use lunarlight_crypto::x509::{Certificate, ChainError, Check, MOST_CHAIN};
 use lunarlight_crypto::{Algorithm, CoseKey, Digest, KeyKind, PublicKey, Verifier};
 
 use crate::error::{Error, Kind};
-use crate::party::{Format, Keystore, Unrooted};
+use crate::party::{Format, Keystore, RelyingParty, Unrooted};
 use crate::record::Attestation;
 
 mod android;
@@ -26,6 +36,11 @@ mod apple;
 mod packed;
 mod tpm;
 mod u2f;
+
+/// The most statements a `compound` attestation carries: room for one of
+/// each kind of key an authenticator may hold, with every statement's
+/// chain checked, and no more.
+pub const MOST_STATEMENTS: usize = 4;
 
 /// The extension a certificate names its authenticator's model in
 /// (`id-fido-gen-ce-aaguid`).
@@ -45,8 +60,10 @@ pub(crate) struct AttestationObject {
 
 impl AttestationObject {
     /// The attestation object `bytes` hold: a CBOR map of `fmt`, a text,
-    /// `attStmt`, a map, and `authData`, bytes, each once and nothing else,
-    /// read within `lunarlight-cbor`'s own limits, and nothing after it.
+    /// `attStmt`, a map, or a list in its place where the format is
+    /// `compound`, and
+    /// `authData`, bytes, each once and nothing else, read within
+    /// `lunarlight-cbor`'s own limits, and nothing after it.
     pub(crate) fn read(bytes: &[u8]) -> Result<Self, Error> {
         let document = Document::read(bytes, Limits::new())
             .map_err(|_| Error::new(Kind::AttestationObject))?;
@@ -55,12 +72,17 @@ impl AttestationObject {
         for (name, value) in members {
             match name.text() {
                 Some("fmt") => format = value.text(),
-                Some("attStmt") => statement = value.map().map(|_| value.raw()),
+                Some("attStmt") => {
+                    let shape = (value.map().is_some(), value.array().is_some());
+                    statement = Some((value.raw(), shape));
+                }
                 Some("authData") => auth_data = value.bytes(),
                 _ => return Err(Kind::AttestationObject.into()),
             }
         }
-        match (format, statement, auth_data) {
+        let compound = format == Some(Format::Compound.name());
+        let statement = statement.filter(|(_, (map, list))| if compound { *list } else { *map });
+        match (format, statement.map(|(raw, _)| raw), auth_data) {
             (Some(format), Some(statement), Some(auth_data)) => Ok(Self {
                 format: format.to_owned(),
                 statement: statement.to_vec(),
@@ -168,43 +190,117 @@ fn chain<'d>(item: &Item<'d>) -> Option<X5c<'d>> {
     Some(X5c { own, above })
 }
 
+impl RelyingParty {
+    /// What a chain of `format` is checked to at `now`.
+    fn trust(&self, format: Format, now: Timestamp) -> Trust<'_> {
+        Trust {
+            roots: self.roots(format),
+            unrooted: self.unrooted,
+            keystore: self.keystore,
+            now,
+        }
+    }
+}
+
 /// Checks the statement of `format`, written as `statement`, over
-/// `signed`, its chain to what `trust` gives, and says what it vouched
-/// for.
+/// `signed`, each chain to the roots `party` gives for its format at
+/// `now`, and says what it vouched for.
 pub(crate) async fn checked<V: Verifier + ?Sized>(
     verifier: &V,
     format: Format,
     statement: &[u8],
     signed: &Signed<'_>,
-    trust: &Trust<'_>,
+    party: &RelyingParty,
+    now: Timestamp,
 ) -> Result<Attestation, Error> {
     let document = Document::read(statement, Limits::new())
         .map_err(|_| Error::new(Kind::AttestationStatement))?;
     let root = document.root();
+    if format != Format::Compound {
+        return single(verifier, format, &root, signed, &party.trust(format, now)).await;
+    }
+    let mut vouched = Attestation::None;
+    for (format, statement) in compound(&root, party)? {
+        let trust = party.trust(format, now);
+        let attested = single(verifier, format, &statement, signed, &trust).await?;
+        if attested.strength() > vouched.strength() {
+            vouched = attested;
+        }
+    }
+    Ok(vouched)
+}
+
+/// The statements of the `compound` statement `root`, each with its
+/// format: a list of 2 to [`MOST_STATEMENTS`] maps of `fmt`, a text, and
+/// `attStmt`, a map, each once and nothing else, each of a format read
+/// here that is not `compound` and that `party` allows.
+fn compound<'d>(root: &Item<'d>, party: &RelyingParty) -> Result<Vec<(Format, Item<'d>)>, Error> {
+    let items = root.array().ok_or(Kind::AttestationStatement)?;
+    if !(2..=MOST_STATEMENTS).contains(&items.len()) {
+        return Err(Kind::AttestationStatement.into());
+    }
+    let mut statements = Vec::with_capacity(items.len());
+    for item in items {
+        let members = item.map().ok_or(Kind::AttestationStatement)?;
+        let (mut name, mut statement) = (None, None);
+        for (member, value) in members {
+            match member.text() {
+                Some("fmt") => name = value.text(),
+                Some("attStmt") => statement = value.map().map(|_| value),
+                _ => return Err(Kind::AttestationStatement.into()),
+            }
+        }
+        let (Some(name), Some(statement)) = (name, statement) else {
+            return Err(Kind::AttestationStatement.into());
+        };
+        let format = Format::named(name).ok_or(Kind::UnsupportedFormat)?;
+        if format == Format::Compound {
+            return Err(Kind::AttestationStatement.into());
+        }
+        if !party.formats.contains(&format) {
+            return Err(Kind::FormatNotAllowed.into());
+        }
+        statements.push((format, statement));
+    }
+    Ok(statements)
+}
+
+/// Checks the statement `root` of `format`, which is not `compound`, over
+/// `signed`, its chain to what `trust` gives, and says what it vouched
+/// for.
+async fn single<V: Verifier + ?Sized>(
+    verifier: &V,
+    format: Format,
+    root: &Item<'_>,
+    signed: &Signed<'_>,
+    trust: &Trust<'_>,
+) -> Result<Attestation, Error> {
     match format {
-        Format::None => {
-            Statement::read(&root, &[])?;
+        // `compound` never comes here, as `checked` takes it apart into
+        // statements of other formats, and would hold none of its own.
+        Format::None | Format::Compound => {
+            Statement::read(root, &[])?;
             Ok(Attestation::None)
         }
         Format::Packed => {
-            let statement = Statement::read(&root, &["alg", "sig", "x5c"])?;
+            let statement = Statement::read(root, &["alg", "sig", "x5c"])?;
             packed::checked(verifier, &statement, signed, trust).await
         }
         Format::Tpm => {
             let names = ["ver", "alg", "x5c", "sig", "certInfo", "pubArea"];
-            let statement = Statement::read(&root, &names)?;
+            let statement = Statement::read(root, &names)?;
             tpm::checked(verifier, &statement, signed, trust).await
         }
         Format::AndroidKey => {
-            let statement = Statement::read(&root, &["alg", "sig", "x5c"])?;
+            let statement = Statement::read(root, &["alg", "sig", "x5c"])?;
             android::checked(verifier, &statement, signed, trust).await
         }
         Format::FidoU2f => {
-            let statement = Statement::read(&root, &["sig", "x5c"])?;
+            let statement = Statement::read(root, &["sig", "x5c"])?;
             u2f::checked(verifier, &statement, signed, trust).await
         }
         Format::Apple => {
-            let statement = Statement::read(&root, &["x5c"])?;
+            let statement = Statement::read(root, &["x5c"])?;
             apple::checked(verifier, &statement, signed, trust).await
         }
     }

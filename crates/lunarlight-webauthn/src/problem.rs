@@ -60,12 +60,12 @@ fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
         Kind::Formats => (
             "The attestation formats are not ones read here.",
             UNBUILT,
-            "List each format once, such as none and packed.",
+            "List each format once, such as none and packed, and compound only beside the formats its statements are in.",
         ),
         Kind::Roots => (
             "The roots are not ones an attestation's chain is checked to.",
             UNBUILT,
-            "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
+            "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none or compound; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
         ),
         Kind::Lifetime => (
             "The challenge's lifetime is out of bounds.",

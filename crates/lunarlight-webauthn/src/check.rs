@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use lunarlight_cbor::{Document, Limits};
 use lunarlight_crypto::{Algorithm, Digest, PublicKey, Verifier};
 
-use crate::attestation::{AttestationObject, Signed, Trust, checked, holds};
+use crate::attestation::{AttestationObject, Signed, checked, holds};
 use crate::auth_data::AuthenticatorData;
 use crate::ceremony::Ceremony;
 use crate::client_data::{CREATE, GET};
@@ -168,13 +168,7 @@ impl RelyingParty {
             // stands in for none.
             algorithm: algorithm.unwrap_or_default(),
         };
-        let trust = Trust {
-            roots: self.roots(format),
-            unrooted: self.unrooted,
-            keystore: self.keystore,
-            now,
-        };
-        let attestation = checked(verifier, format, &object.statement, &signed, &trust).await?;
+        let attestation = checked(verifier, format, &object.statement, &signed, self, now).await?;
         Ok(Registered {
             record: CredentialRecord {
                 id: attested.id().to_vec(),

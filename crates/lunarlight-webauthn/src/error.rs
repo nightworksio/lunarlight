@@ -30,10 +30,12 @@ pub enum Kind {
     /// No algorithm is given, or one is given twice or is not one a
     /// passkey signs with here.
     Algorithms,
-    /// No format is given, or one is given twice or is not one read here.
+    /// No format is given but `compound`, or one is given twice or is not
+    /// one read here.
     Formats,
     /// A root is not a certificate read here or is given twice, roots are
-    /// given for a format that is not allowed or has no chain, or a format
+    /// given for a format that is not allowed or reads no chain itself,
+    /// `none` and `compound`, or a format
     /// that has only chains is allowed with no roots while a chain that
     /// reaches none is refused.
     Roots,
@@ -105,11 +107,16 @@ pub enum Kind {
     Algorithm,
     /// The passkey's public key cannot be read, or is too short to trust.
     PublicKey,
-    /// The attestation's format is not one read here.
+    /// The attestation's format, or that of a statement of a `compound`
+    /// one, is not one read here.
     UnsupportedFormat,
-    /// The attestation's format is not one the relying party allows.
+    /// The attestation's format, or that of a statement of a `compound`
+    /// one, is not one the relying party allows.
     FormatNotAllowed,
-    /// The attestation statement is not written as its format writes one.
+    /// The attestation statement is not written as its format writes one:
+    /// a `compound` one holds 2 to
+    /// [`MOST_STATEMENTS`](crate::MOST_STATEMENTS) statements, each of a
+    /// format other than `compound`.
     AttestationStatement,
     /// A certificate of the attestation cannot be read, as
     /// [`Error::certificate_error`] says.
@@ -235,7 +242,7 @@ impl Kind {
                 "the algorithms are none, or one is given twice or is not one a passkey signs with here"
             }
             Self::Formats => {
-                "the formats are none, or one is given twice or is not an attestation format read here"
+                "the formats are none but compound, or one is given twice or is not an attestation format read here"
             }
             Self::Roots => {
                 "a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none"

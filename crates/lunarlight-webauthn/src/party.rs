@@ -124,10 +124,12 @@ impl Backup {
 
 /// An attestation format: how an authenticator says what it is.
 ///
-/// Each but `none` vouches for the passkey by a chain of certificates to
-/// a root the relying party gives for that format, and `packed` may also
-/// be signed by the passkey itself. `android-safetynet` is not read: it
-/// is no longer issued, and is refused as a format not read here.
+/// Each but `none` and `compound` vouches for the passkey by a chain of
+/// certificates to a root the relying party gives for that format, and
+/// `packed` may also be signed by the passkey itself. `compound` carries
+/// statements of the other formats, each checked as its own format is.
+/// `android-safetynet` is not read: it is no longer issued, and is
+/// refused as a format not read here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Format {
@@ -148,17 +150,21 @@ pub enum Format {
     /// Apple certifies the key, with a certificate that names the
     /// ceremony.
     Apple,
+    /// Two or more statements of the other formats, each of which must
+    /// hold, and each of a format the relying party allows.
+    Compound,
 }
 
 impl Format {
     /// Every format read here.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::None,
         Self::Packed,
         Self::Tpm,
         Self::AndroidKey,
         Self::FidoU2f,
         Self::Apple,
+        Self::Compound,
     ];
 
     /// Its name, as an attestation object's `fmt` writes it.
@@ -171,6 +177,7 @@ impl Format {
             Self::AndroidKey => "android-key",
             Self::FidoU2f => "fido-u2f",
             Self::Apple => "apple",
+            Self::Compound => "compound",
         }
     }
 
@@ -178,7 +185,14 @@ impl Format {
     /// must be given for.
     #[must_use]
     pub const fn chained(self) -> bool {
-        !matches!(self, Self::None | Self::Packed)
+        !matches!(self, Self::None | Self::Packed | Self::Compound)
+    }
+
+    /// Whether a chain of certificates is ever read in it, so that a root
+    /// can be given for it: in `compound` each statement's chain is
+    /// checked to the roots of that statement's own format.
+    const fn reads_chains(self) -> bool {
+        !matches!(self, Self::None | Self::Compound)
     }
 }
 
@@ -624,7 +638,13 @@ impl Builder {
         {
             return Err(Kind::Algorithms.into());
         }
-        if party.formats.is_empty() || !listed_once(&party.formats, |_| true) {
+        // `compound` holds statements of the other formats, so with no
+        // other format it takes nothing.
+        let alone = party
+            .formats
+            .iter()
+            .all(|format| *format == Format::Compound);
+        if alone || !listed_once(&party.formats, |_| true) {
             return Err(Kind::Formats.into());
         }
         // A root given where no chain is read, or for a format that is not
@@ -632,7 +652,7 @@ impl Builder {
         // format that vouches by a chain alone, with no root to check it
         // to, takes nothing unless the caller takes what reaches none.
         let misplaced = party.roots.iter().any(|(format, roots)| {
-            *format == Format::None
+            !format.reads_chains()
                 || !party.formats.contains(format)
                 || !listed_once(roots, |_| true)
         });

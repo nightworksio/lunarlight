@@ -30,7 +30,9 @@ pub const MOST_RECORD_BYTES: usize = 16 * 1024;
 /// Authentication names: `packed` and `fido-u2f` certified are Basic or
 /// `AttCA` attestation, which only knowledge of the model tells apart,
 /// `tpm` certified is `AttCA`, `android-key` certified is Basic, and
-/// `apple` certified is Anonymization CA.
+/// `apple` certified is Anonymization CA. A `compound` attestation
+/// vouched for what the most of its statements did, in the order
+/// none, self-signed, uncertified, certified, as each of them held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Attestation {
@@ -64,6 +66,18 @@ impl Attestation {
             Self::SelfSigned => "self",
             Self::Certified => "certified",
             Self::Uncertified => "uncertified",
+        }
+    }
+
+    /// How much it vouches for, for the record of a `compound`
+    /// attestation: a chain that reaches no root still says a certificate
+    /// was made for the key, which a self-signed statement does not.
+    pub(crate) const fn strength(self) -> u8 {
+        match self {
+            Self::None => 0,
+            Self::SelfSigned => 1,
+            Self::Uncertified => 2,
+            Self::Certified => 3,
         }
     }
 }

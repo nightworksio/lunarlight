@@ -39,8 +39,10 @@ What is here:
   `MOST_RESPONSE_BYTES`.
 - Every attestation format Web Authentication defines but one
   (`Format`): `none`; `packed`, signed by the passkey itself or by a
-  key a certificate vouches for; `tpm`; `android-key`; `fido-u2f`; and
-  `apple`. Each certificate is read by `lunarlight-crypto`'s X.509,
+  key a certificate vouches for; `tpm`; `android-key`; `fido-u2f`;
+  `apple`; and `compound`, 2 to `MOST_STATEMENTS` statements of the
+  others, every one of which must hold and be of a format the relying
+  party allows. Each certificate is read by `lunarlight-crypto`'s X.509,
   held to what its format requires of it, and its chain checked to the
   roots the relying party gives for that format, at the moment of the
   ceremony. A format that vouches by a chain alone is refused when the

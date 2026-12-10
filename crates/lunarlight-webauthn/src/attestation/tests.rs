@@ -113,12 +113,18 @@ fn an_attestation_algorithm_fits_its_key_and_sha_1_only_where_a_tpm_signs() {
     }
 }
 
-#[test]
-fn a_statement_that_is_no_cbor_is_refused_before_its_format_is_asked() {
-    let key = PublicKey::from_cose(&crate::testing::hex(
+/// The passkey of section 16.2, which the statements here are about.
+fn signed_key() -> CoseKey {
+    PublicKey::from_cose(&crate::testing::hex(
         "a5010203262001215820afefa16f97ca9b2d23eb86ccb64098d20db90856062eb249c33a9b672f26df61225820930a56b87a2fca66334b03458abf879717c12cc68ed73290af2e2664796b9220",
     ))
-    .unwrap();
+    .unwrap()
+}
+
+/// What checking the statement `cbor` of `format` answers, for a relying
+/// party with `more` in its configuration.
+fn attested(format: Format, cbor: &str, more: &str) -> Result<Attestation, &'static str> {
+    let key = signed_key();
     let signed = Signed {
         auth_data: &[],
         client_hash: &[],
@@ -128,18 +134,112 @@ fn a_statement_that_is_no_cbor_is_refused_before_its_format_is_asked() {
         key: &key,
         algorithm: -7,
     };
-    let trust = Trust {
-        roots: &[],
-        unrooted: Unrooted::Refused,
-        keystore: Keystore::Hardware,
-        now: crate::testing::now(),
-    };
-    let refused = crate::testing::run(checked(
+    let party = crate::testing::party(more);
+    crate::testing::run(checked(
         &crate::testing::verifier(),
-        Format::None,
-        &[0xff],
+        format,
+        &hex(cbor),
         &signed,
-        &trust,
-    ));
-    assert_eq!(refused.unwrap_err().kind(), "attestation_statement");
+        &party,
+        crate::testing::now(),
+    ))
+    .map_err(|error| error.kind())
+}
+
+#[test]
+fn a_statement_that_is_no_cbor_is_refused_before_its_format_is_asked() {
+    assert_eq!(
+        attested(Format::None, "ff", ""),
+        Err("attestation_statement")
+    );
+    assert_eq!(
+        attested(Format::Compound, "ff", ""),
+        Err("attestation_statement")
+    );
+}
+
+/// `{"fmt": <name>, "attStmt": {}}`, in CBOR's hex, for a name shorter
+/// than 24 bytes.
+fn empty_of(name: &str) -> String {
+    let head = 0x60 | u8::try_from(name.len()).unwrap();
+    let named = base16ct::lower::encode_string(name.as_bytes());
+    format!("a263666d74{head:02x}{named}6761747453746d74a0")
+}
+
+#[test]
+fn a_compound_statement_is_two_to_four_statements_each_of_a_format_allowed() {
+    let allowed = r#""formats":["none","packed","compound"]"#;
+    let none = empty_of("none");
+    let list = |count: usize, item: &str| {
+        let head = 0x80 | u8::try_from(count).unwrap();
+        format!("{head:02x}{}", item.repeat(count))
+    };
+    for count in [2, MOST_STATEMENTS] {
+        assert_eq!(
+            attested(Format::Compound, &list(count, &none), allowed),
+            Ok(Attestation::None),
+            "{count}"
+        );
+    }
+    for count in [0, 1, MOST_STATEMENTS + 1] {
+        assert_eq!(
+            attested(Format::Compound, &list(count, &none), allowed),
+            Err("attestation_statement"),
+            "{count}"
+        );
+    }
+    let refused = |second: &str| attested(Format::Compound, &format!("82{none}{second}"), allowed);
+    for (second, kind) in [
+        // Not a map, a map of no format, one with a member more, a format
+        // that is no text, and a statement that is no map.
+        ("a0".to_owned(), "attestation_statement"),
+        ("80".to_owned(), "attestation_statement"),
+        ("a16761747453746d74a0".to_owned(), "attestation_statement"),
+        (
+            "a363666d74646e6f6e656761747453746d74a061780a".to_owned(),
+            "attestation_statement",
+        ),
+        (
+            "a263666d74016761747453746d74a0".to_owned(),
+            "attestation_statement",
+        ),
+        (
+            "a263666d74646e6f6e656761747453746d7480".to_owned(),
+            "attestation_statement",
+        ),
+        // A statement of a format of its own, of none read here, and of one
+        // the relying party does not allow.
+        (empty_of("compound"), "attestation_statement"),
+        (empty_of("android-safetynet"), "unsupported_format"),
+        (empty_of("apple"), "format_not_allowed"),
+        // A statement of none that holds a member.
+        (
+            "a263666d74646e6f6e656761747453746d74a163736967f6".to_owned(),
+            "attestation_statement",
+        ),
+    ] {
+        assert_eq!(refused(&second), Err(kind), "{second}");
+    }
+    // Each is read and allowed before any is checked.
+    let unread = format!(
+        "83a263666d74646e6f6e656761747453746d74a163736967f6{none}{}",
+        empty_of("tpm")
+    );
+    assert_eq!(
+        attested(Format::Compound, &unread, allowed),
+        Err("format_not_allowed")
+    );
+}
+
+#[test]
+fn an_attestation_s_strength_orders_what_it_vouches_for() {
+    let order = [
+        Attestation::None,
+        Attestation::SelfSigned,
+        Attestation::Uncertified,
+        Attestation::Certified,
+    ];
+    for pair in order.windows(2) {
+        assert!(pair[0].strength() < pair[1].strength(), "{pair:?}");
+    }
 }
