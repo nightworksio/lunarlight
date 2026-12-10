@@ -22,6 +22,9 @@ the Rust crates do:
 - `days` and `civil`: the days from 1 January 1970 to a date of the
   proleptic Gregorian calendar, negative before it, and the date a count of
   days is, for any year and in whole numbers.
+- `Random`: a source of random bytes, which fills the bytes it is given or
+  throws where it has none to give: what a package that draws bytes takes in
+  place of the host's own.
 - `counts`: the bounds a reader's `Limits` is given, where each is a count,
   a whole number and not negative, as Rust's `usize` is; a `RangeError`
   where one is not.
