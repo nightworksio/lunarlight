@@ -152,6 +152,14 @@ export class Limits {
         return this.#page ?? pageOf(forge);
     }
 
+    /**
+     * The most items a page of a listing asks for, where it is set; `undefined` for each forge's
+     * own number, which {@link Limits.pageOn} answers.
+     */
+    mostPage(): number | undefined {
+        return this.#page;
+    }
+
     /** The most items of a listing read. */
     mostItems(): number {
         return this.#items;

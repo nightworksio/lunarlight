@@ -115,6 +115,11 @@ describe('an API', () => {
             [100, 1, 1, 9],
         );
         expect(limits.page(0).pageOn('gitlab')).toBe(1);
+        expect([limits.mostPage(), set.mostPage(), limits.page(30).mostPage()]).toEqual([
+            undefined,
+            100,
+            30,
+        ]);
         expect(limits.answer(-1).mostAnswer()).toBe(0);
         expect(Api.github().limits(set).readWithin()).toBe(set);
     });
