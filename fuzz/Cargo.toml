@@ -565,7 +565,8 @@ bench = false
 
 # `units`' reader of a size, under each meaning of a bare letter, and each
 # size it reads written in both systems to every number of places and read
-# back as near as they hold.
+# back as near as they hold; the same text read as a length of time and as
+# a rate, each written and read back as itself.
 [[bin]]
 name = "units_read"
 path = "fuzz_targets/units_read.rs"

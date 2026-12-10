@@ -7,10 +7,19 @@
 //! sizes, which round past the most, are refused as too large. A text it
 //! refuses is refused by the kind its text calls for, and a unit refused
 //! with the symbol it meant names one there is.
+//!
+//! The same text read as a length of time is at most the most milliseconds,
+//! and written in its largest whole unit reads back as itself; read as a
+//! rate it counts at least one and is written in a form that reads back as
+//! itself, and neither of two equal rates exceeds the other. Each refusal
+//! is by the kind its text calls for, and a slip names a symbol there is.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use core::time::Duration;
+
+use lunarlight_units::time::{self, MOST_MILLISECONDS, Rate};
 use lunarlight_units::{Bare, Error, MOST_BYTES, MOST_TEXT_BYTES, Places, System, read, write};
 
 fuzz_target!(|data: &[u8]| {
@@ -31,7 +40,36 @@ fuzz_target!(|data: &[u8]| {
             Err(error) => refused_for(text, error),
         }
     }
+    match time::read(text) {
+        Ok(length) => {
+            let milliseconds = u64::try_from(length.as_millis()).expect("at most 2⁵³ − 1");
+            assert!(milliseconds <= MOST_MILLISECONDS);
+            assert_eq!(time::read(&time::write(length)), Ok(length), "{text:?}");
+            assert_eq!(Duration::from_millis(milliseconds), length);
+        }
+        Err(error) => time_refused_for(text, error),
+    }
+    match Rate::read(text) {
+        Ok(rate) => {
+            assert_eq!(Rate::read(&rate.to_string()), Ok(rate), "{text:?}");
+            assert!(!rate.exceeds(&rate));
+        }
+        Err(error) => time_refused_for(text, error),
+    }
 });
+
+/// Every promise a refusal of `text` as a length of time or a rate keeps.
+fn time_refused_for(text: &str, refused: time::Error) {
+    match refused {
+        time::Error::TooLong => assert!(text.len() > MOST_TEXT_BYTES),
+        time::Error::Empty => assert!(text.trim_ascii().is_empty()),
+        time::Error::Rate => assert!(!text.contains('/')),
+        time::Error::Unit {
+            meant: Some(meant),
+        } => assert!(time::Unit::named(meant).is_some(), "{meant}"),
+        _ => assert!(text.len() <= MOST_TEXT_BYTES && !text.trim_ascii().is_empty()),
+    }
+}
 
 /// A size written in each system, to each number of places, read back.
 fn written(bytes: u64) {
