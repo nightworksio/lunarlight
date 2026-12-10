@@ -136,17 +136,56 @@ fn link_span(rest: &str) -> Option<usize> {
     (allowed(url) && !url.contains(char::is_whitespace)).then_some(end.saturating_add(1))
 }
 
+/// The length of the link at the start of `rest` where it is one shown
+/// under its own target, `[text](url)`: its text, read as a Markdown dialect
+/// reads text, is the target as it reads that, and holds no mark.
 fn shown_link_span(rest: &str) -> Option<usize> {
     let inner = rest.strip_prefix('[')?;
     let close = inner.find("](")?;
-    let url = inner.get(..close)?;
-    let after = inner
-        .get(close.saturating_add(2)..)?
-        .strip_prefix(url)?
-        .strip_prefix(')')?;
+    let text = read_text(inner.get(..close)?)?;
+    let target = inner.get(close.saturating_add(2)..)?;
+    let end = target.find(')')?;
+    let url = target.get(..end)?;
     let plain =
         !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
-    (allowed(url) && plain && !references(url)).then_some(rest.len().saturating_sub(after.len()))
+    (allowed(url) && plain && !references(url) && text == read_target(url)).then_some(
+        rest.len()
+            .saturating_sub(target.len())
+            .saturating_add(end)
+            .saturating_add(1),
+    )
+}
+
+/// `url` as a Markdown dialect reads a link's target: a backslash before
+/// an ASCII punctuation mark is that mark, and any other is itself.
+fn read_target(url: &str) -> String {
+    let mut read = String::with_capacity(url.len());
+    let mut characters = url.chars().peekable();
+    while let Some(character) = characters.next() {
+        match characters.next_if(|next| character == '\\' && next.is_ascii_punctuation()) {
+            Some(escaped) => read.push(escaped),
+            None => read.push(character),
+        }
+    }
+    read
+}
+
+/// `text` as a Markdown dialect reads a link's text, its escapes undone,
+/// or nothing where an ASCII punctuation mark but `@` stands with no
+/// backslash before it, which the dialect could read as a mark or a
+/// reference.
+fn read_text(text: &str) -> Option<String> {
+    let mut read = String::with_capacity(text.len());
+    let mut characters = text.chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' => read.push(characters.next().filter(char::is_ascii_punctuation)?),
+            '@' => read.push(character),
+            mark if mark.is_ascii_punctuation() => return None,
+            _ => read.push(character),
+        }
+    }
+    Some(read)
 }
 
 /// Whether `url`, a link's target as a Markdown dialect reads it, holds a

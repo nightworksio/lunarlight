@@ -260,6 +260,7 @@ impl Writer<'_> {
         let text = self.buffers.pop().unwrap_or_default();
         let url = self.links.pop().unwrap_or_default();
         let bare = text.is_empty() || text == self.escape(&url);
+        let shown = self.shown(&url);
         let url = self.target(&url);
         let link = match self.profile.links {
             Links::Piped | Links::Bracketed if bare => format!("<{url}>"),
@@ -267,8 +268,8 @@ impl Writer<'_> {
             Links::Bracketed => format!("{text} (<{url}>)"),
             Links::Spelled if bare => url,
             Links::Spelled => format!("{text} ({url})"),
-            Links::Shown if bare => format!("[{url}]({url})"),
-            Links::Shown => format!("{text} ([{url}]({url}))"),
+            Links::Shown if bare => format!("[{shown}]({url})"),
+            Links::Shown => format!("{text} ([{shown}]({url}))"),
         };
         self.push(&link);
         self.spaced = bare && self.profile.links == Links::Spelled;
@@ -287,6 +288,20 @@ impl Writer<'_> {
             (Escape::Backslash, Links::Bracketed | Links::Piped) | (Escape::Neutral, _) => {
                 url.to_owned()
             }
+        }
+    }
+
+    /// `url` as the profile writes it for the text of a link shown under
+    /// its own target, so that what the reader sees is where the link
+    /// leads. A Markdown dialect reads emphasis, struck text and character
+    /// references in a link's text, so there every mark is behind a
+    /// backslash, and the text reads as the target does. Its sigils are
+    /// left whole, as they are in the target: a break would show another
+    /// address than the one the link opens.
+    fn shown(&self, url: &str) -> String {
+        match self.profile.escape {
+            Escape::Backslash => backslashed(url, &[]),
+            Escape::Entities | Escape::Neutral => self.target(url),
         }
     }
 

@@ -41,7 +41,9 @@ pub enum Links {
     Spelled,
     /// Its text, then in parentheses its target linked under its own
     /// target: `text ([url](url))`. A link whose text is its target is
-    /// `[url](url)`.
+    /// `[url](url)`. Where text is escaped with backslashes, so is the
+    /// target shown as the link's text, so that what the reader sees is
+    /// the target the link opens and no mark in it is read as emphasis.
     Shown,
 }
 

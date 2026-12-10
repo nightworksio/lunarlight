@@ -52,14 +52,14 @@ fn markdown_becomes_plain_text_with_links_spelled_out() {
 fn markdown_becomes_a_dialect_that_shows_each_link_under_its_own_target() {
     assert_eq!(
         body(SAMPLE, &shown()),
-        "**Added**\n\nSome **bold**\\, _em_\\, gone and code\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x \\= 1 \\< 2\\;\n\nthe release ([https://example.org/r](https://example.org/r)) and [https://example.org/auto](https://example.org/auto)\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend"
+        "**Added**\n\nSome **bold**\\, _em_\\, gone and code\\.\n\n- one\n- two\n  - nested\n\n1. first\n2. second\n\n> quoted\n> line\n\nlet x \\= 1 \\< 2\\;\n\nthe release ([https\\:\\/\\/example\\.org\\/r](https://example.org/r)) and [https\\:\\/\\/example\\.org\\/auto](https://example.org/auto)\n\n\\<b\\>raw\\<\\/b\\> bad a\\_b\\*c\n\n───\n\nend"
     );
     assert_eq!(
         body(
             "[a](https://example.org/a_b) <https://example.org/c>",
             &shown()
         ),
-        "a ([https://example.org/a_b](https://example.org/a_b)) [https://example.org/c](https://example.org/c)"
+        "a ([https\\:\\/\\/example\\.org\\/a\\_b](https://example.org/a_b)) [https\\:\\/\\/example\\.org\\/c](https://example.org/c)"
     );
 }
 
@@ -225,6 +225,68 @@ fn a_link_leads_where_its_markdown_says_on_a_target_that_reads_entities() {
     }
 }
 
+/// Each link in `written`, read back as Markdown: its target and its text.
+fn links(written: &str) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    crate::tree::walk(
+        crate::parse(written, &crate::Options::new())
+            .unwrap()
+            .tree(),
+        |node, _| {
+            if let crate::mdast::Node::Link(link) = node {
+                found.push((link.url.clone(), node.to_string()));
+            }
+        },
+    );
+    found
+}
+
+#[test]
+fn a_link_shown_under_its_target_shows_the_target_as_its_text() {
+    // Each mark a dialect reads in a link's text is in one of these.
+    for url in [
+        "https://x.example/*a*/_b_/~~c~~/d",
+        "https://x.example/a_b*c~d!e#f$g%25h+i,j-k.l:m;n=o?p@q",
+        "https://x.example/?a=1&amp;b&#42;c",
+        "https://x.example/`[x](y)`",
+    ] {
+        let written = body(&format!("[a]({url}) <{url}>"), &shown());
+        let found = links(&written);
+        assert_eq!(found.len(), 2, "{written}");
+        for (target, text) in found {
+            assert_eq!(text, target, "{written}");
+        }
+        assert_eq!(
+            inert(&shown().convert(&format!("[a]({url})")).unwrap(), &shown()),
+            Ok(())
+        );
+    }
+    assert_eq!(
+        body("<https://x.example/*a*_b_~c~>", &shown()),
+        "[https\\:\\/\\/x\\.example\\/\\*a\\*\\_b\\_\\~c\\~](https://x.example/*a*_b_~c~)"
+    );
+    // A sigil in the text is left whole, as it is in the target.
+    assert_eq!(
+        body("<https://x.example/@a#b>", &shown()),
+        "[https\\:\\/\\/x\\.example\\/@a\\#b](https://x.example/@a#b)"
+    );
+    // A target that reads no backslash shows the target as it writes it.
+    assert_eq!(
+        body(
+            "<https://x.example/*a*>",
+            &Profile::new(Escape::Entities, Links::Shown)
+        ),
+        "[https://x.example/*a*](https://x.example/*a*)"
+    );
+    assert_eq!(
+        body(
+            "<https://x.example/*a*>",
+            &Profile::new(Escape::Neutral, Links::Shown)
+        ),
+        "[https://x.example/*a*](https://x.example/*a*)"
+    );
+}
+
 #[test]
 fn a_link_leads_where_its_markdown_says_in_a_markdown_dialect() {
     // `&amp;lt;` is read as `&lt;`, which a dialect would read as `<`.
@@ -232,20 +294,15 @@ fn a_link_leads_where_its_markdown_says_in_a_markdown_dialect() {
     let written = body(source, &shown());
     assert_eq!(
         written,
-        "a ([https://x.example/?q=1\\&lt;b=2&c=3](https://x.example/?q=1\\&lt;b=2&c=3))"
+        "a ([https\\:\\/\\/x\\.example\\/\\?q\\=1\\&lt\\;b\\=2\\&c\\=3](https://x.example/?q=1\\&lt;b=2&c=3))"
     );
-    let mut targets = Vec::new();
-    crate::tree::walk(
-        crate::parse(&written, &crate::Options::new())
-            .unwrap()
-            .tree(),
-        |node, _| {
-            if let crate::mdast::Node::Link(link) = node {
-                targets.push(link.url.clone());
-            }
-        },
+    assert_eq!(
+        links(&written),
+        [(
+            "https://x.example/?q=1&lt;b=2&c=3".to_owned(),
+            "https://x.example/?q=1&lt;b=2&c=3".to_owned()
+        )]
     );
-    assert_eq!(targets, ["https://x.example/?q=1&lt;b=2&c=3"]);
     assert_eq!(
         body(source, &Profile::new(Escape::Backslash, Links::Spelled)),
         "a (https://x.example/?q=1\\&lt;b=2&c=3)"
@@ -467,18 +524,29 @@ fn the_oracle_refuses_what_could_mention_or_link() {
     );
     assert!(
         inert(
-            &text("[https://a.example/&lt;](https://a.example/&lt;)"),
+            &text("[https\\:\\/\\/a\\.example\\/\\&lt\\;](https://a.example/&lt;)"),
             &shown()
         )
         .is_err()
     );
     assert_eq!(
         inert(
-            &text("[https://a.example/\\&lt;&b](https://a.example/\\&lt;&b)"),
+            &text("[https\\:\\/\\/a\\.example\\/\\&lt\\;\\&b](https://a.example/\\&lt;&b)"),
             &shown()
         ),
         Ok(())
     );
+    // A shown text is read as a dialect reads text: a mark in it with no
+    // backslash, or one it reads as another address, is refused.
+    for unread in [
+        "[https://a.example/\\&lt;&b](https://a.example/\\&lt;&b)",
+        "[https\\:\\/\\/a\\.example\\/*b*](https://a.example/*b*)",
+        "[https\\:\\/\\/a\\.example\\/\\b](https://a.example/b)",
+        "[https\\:\\/\\/a\\.example\\/\\&b](https://a.example/b)",
+        "[https\\:\\/\\/a\\.example\\/\\](https://a.example/)",
+    ] {
+        assert!(inert(&text(unread), &shown()).is_err(), "{unread}");
+    }
     assert!(inert(&text("#tag"), &plain()).is_err());
     assert!(inert(&text("\u{FF20}everyone"), &backslash()).is_err());
     assert!(inert(&text("<https://a.example>"), &shown()).is_err());
@@ -493,7 +561,10 @@ fn the_oracle_refuses_what_could_mention_or_link() {
         .is_err()
     );
     assert_eq!(
-        inert(&text("[https://a.example](https://a.example) b"), &shown()),
+        inert(
+            &text("[https\\:\\/\\/a\\.example](https://a.example) b"),
+            &shown()
+        ),
         Ok(())
     );
     let masked = Message {
