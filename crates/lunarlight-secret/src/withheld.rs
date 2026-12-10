@@ -38,14 +38,17 @@
 //! be made by withholding them, so every such error withholds by the same rule.
 
 pub(crate) mod address;
+mod jwt;
 pub(crate) mod names;
 mod quoted;
 
 pub use address::login;
+pub use jwt::JWT;
 pub use names::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, is_secret, plain_name};
 pub use quoted::Quoted;
 
 use crate::secret::REDACTED;
+use jwt::jwt_in;
 
 /// The rules of this module, with the marker a project shows in place of a value.
 ///
@@ -440,101 +443,22 @@ impl<'a> Withholder<'a> {
 }
 
 impl Withholder<'_> {
-    /// `text` with each JWT in it withheld.
+    /// `text` with each JWT in it withheld, as [`JWT`] tells one.
     ///
-    /// A service that refuses a bearer token says so with the token in its sentence, and
-    /// a JWT turns up there bare, with no name in front of it to say what it is. Its
-    /// shape says it alone. A signed JWT is a header and a payload in base64url, each a
-    /// JSON object opening `{"`, as every JOSE library writes one, and so starting `eyJ`,
-    /// joined by dots to the signature after them. An encrypted JWT is such a header and
-    /// four parts after it, each after a dot: the encrypted key, which is empty where the
-    /// key is agreed beforehand (`dir`), the initialization vector, the ciphertext and the
-    /// tag, none of which has a shape of its own, so five parts are what tell it. No word
-    /// of a sentence has either shape, so this rule fires in prose where the others wait
-    /// for a name.
-    ///
-    /// A header or payload whose JSON opens with white space, as `{ "` does, which
-    /// encodes as `eyAi`, is not matched: no JOSE library writes one, and a start widened
-    /// to every encoding of `{` would take in words of prose.
+    /// A JWT turns up bare in a sentence, with no name in front of it to say what it
+    /// is, and its shape says it alone. No word of a sentence has that shape, so this
+    /// rule fires in prose where the others wait for a name.
     fn without_tokens(&self, text: &str) -> String {
         let mut shown = String::new();
-        let mut rest = text;
-        while let Some((start, end)) = jwt_in(rest) {
-            shown.push_str(rest.get(..start).unwrap_or_default());
+        let mut at = 0;
+        while let Some(token) = jwt_in(text, at) {
+            shown.push_str(text.get(at..token.start).unwrap_or_default());
             shown.push_str(self.marker);
-            rest = rest.get(end..).unwrap_or_default();
+            at = token.end;
         }
-        shown.push_str(rest);
+        shown.push_str(text.get(at..).unwrap_or_default());
         shown
     }
-}
-
-/// Whether `byte` is one base64url writes.
-const fn is_base64url(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
-}
-
-/// How many of the bytes at the start of `text` base64url writes.
-fn base64url_run(text: &str) -> usize {
-    text.bytes().take_while(|&byte| is_base64url(byte)).count()
-}
-
-/// Where the first JWT in `text` starts and ends: a run of base64url that starts `eyJ`
-/// where no base64url stands before it and a dot, then either another such run and a
-/// dot, as a signed one has, or the four parts of an encrypted one; and every base64url
-/// and dot after that, so that nothing a token carries past them is left showing.
-///
-/// Each start is read for at most five parts, so a part is read again from no more
-/// than the few starts before it, and the time stays linear in the text.
-fn jwt_in(text: &str) -> Option<(usize, usize)> {
-    // A start that runs on from a word is passed over before its run is read, so that a
-    // long run of `eyJ` is read once, and not again from each of its starts.
-    text.match_indices("eyJ")
-        .filter(|&(start, _)| {
-            start
-                .checked_sub(1)
-                .and_then(|before| text.as_bytes().get(before))
-                .is_none_or(|&byte| !is_base64url(byte))
-        })
-        .find_map(|(start, _)| {
-            let header = text.get(start..)?;
-            let dot = base64url_run(header);
-            let second = header.get(dot..)?.strip_prefix('.')?;
-            let after = signed(second).or_else(|| encrypted(second))?;
-            let rest = after
-                .bytes()
-                .take_while(|&byte| is_base64url(byte) || byte == b'.')
-                .count();
-            Some((
-                start,
-                text.len().checked_sub(after.len())?.checked_add(rest)?,
-            ))
-        })
-}
-
-/// What follows a signed JWT's payload and the dot after it, where `payload`, the text
-/// after its header's dot, is one: a run of base64url that starts `eyJ`.
-fn signed(payload: &str) -> Option<&str> {
-    let run = payload
-        .strip_prefix("eyJ")
-        .map(|_| base64url_run(payload))?;
-    payload.get(run..)?.strip_prefix('.')
-}
-
-/// The tag of an encrypted JWT and what follows it, where `key`, the text after its
-/// header's dot, starts one: a run of base64url, empty or not, then the initialization
-/// vector and the ciphertext, each a dot and a run that is not empty, then a dot and the
-/// tag, a run that is not empty either.
-fn encrypted(key: &str) -> Option<&str> {
-    let mut rest = key.get(base64url_run(key)..)?.strip_prefix('.')?;
-    for _ in 0..2 {
-        let run = base64url_run(rest);
-        if run == 0 {
-            return None;
-        }
-        rest = rest.get(run..)?.strip_prefix('.')?;
-    }
-    (base64url_run(rest) > 0).then_some(rest)
 }
 
 /// One line of prose as it is safe to show, with [`REDACTED`] in place of each

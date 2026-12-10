@@ -14,3 +14,27 @@ pub(crate) fn now<F: Future>(future: F) -> F::Output {
 pub(crate) fn a_credential() -> String {
     ["abcdef", "1234", "567890"].concat()
 }
+
+/// What a text is made of to come near a JWT and not be one, or be one: a
+/// header, a payload and a signature of the shortest and of a usual length,
+/// one a character too short, the dots between them, and the escapes and
+/// bytes that may stand before one. Every text of up to four of them, read by
+/// the JWT rule's pattern and by the withholder's scanner, finds the same
+/// tokens; the twins read the list from `tables.json` and do the same.
+pub(crate) const JWT_PIECES: [&str; 15] = [
+    "eyJ",
+    "eyJhbGciOiIifQ",
+    "eyJhbGciOiIif",
+    "eyJhbGciOiJIUzI1NiJ9",
+    "eyJzdWIiOiJ4In0",
+    "c2ln",
+    ".",
+    "..",
+    "\\n",
+    "\\x",
+    "%0A",
+    "%0",
+    "a",
+    " ",
+    "-",
+];

@@ -2287,6 +2287,7 @@ dependencies = [
  "base16ct",
  "lunarlight-port",
  "lunarlight-testkit",
+ "regex",
  "serde",
  "serde_json",
  "zeroize",
