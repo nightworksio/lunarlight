@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/the-quotes-around-a-cell-are-bytes-of-its-row",
+  "input": {
+    "text": "\"\"\n",
+    "limits": {
+      "row_bytes": 1
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}

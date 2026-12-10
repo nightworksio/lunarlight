@@ -1,0 +1,14 @@
+{
+  "component": "csv",
+  "case": "read/limits/an-opening-quote-is-a-byte-of-its-row",
+  "input": {
+    "text": "\"",
+    "limits": {
+      "row_bytes": 0
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}
