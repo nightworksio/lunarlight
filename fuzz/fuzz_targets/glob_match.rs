@@ -76,12 +76,16 @@ fuzz_target!(|data: &[u8]| {
         if glob.is_literal() {
             assert_eq!(matched, path == glob.base(), "{written:?} {path:?}");
         }
-        let small = plain && written.len() <= SMALL && path.len() <= SMALL;
+        let apart = |text: &str| !text.contains('\u{e000}');
+        let small = plain
+            && written.len() <= SMALL
+            && path.len() <= SMALL
+            && (segments || (apart(written) && apart(path)));
         if !matched {
             if small {
                 let kept = !confined || stays_below(path).is_ok();
                 assert!(
-                    !(kept && reference(written, path, deep, segments)),
+                    !(kept && checked(written, path, deep, segments)),
                     "{written:?} {path:?}"
                 );
             }
@@ -100,29 +104,32 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(path.split('/').count(), depth, "{written:?} {path:?}");
         }
         if small {
-            assert!(reference(written, path, deep, segments), "{written:?} {path:?}");
+            assert!(checked(written, path, deep, segments), "{written:?} {path:?}");
         }
     }
 });
 
-/// Whether `text` matches `glob` as one segment, or one name, by trying
-/// every split.
-fn segment(glob: &[char], text: &[char]) -> bool {
-    match glob.split_first() {
-        None => text.is_empty(),
-        Some(('*', rest)) => (0..=text.len()).any(|at| segment(rest, &text[at..])),
-        Some(('?', rest)) => !text.is_empty() && segment(rest, &text[1..]),
-        Some((wanted, rest)) => text.first() == Some(wanted) && segment(rest, &text[1..]),
+/// Whether `path` matches `glob` as the slow matcher says: over a name,
+/// as one segment, each `/` turned into a character neither holds, and
+/// `**` as a run of stars.
+fn checked(glob: &str, path: &str, deep: bool, segments: bool) -> bool {
+    if segments {
+        return reference(glob, path, deep);
     }
+    let apart = |text: &str| text.replace('/', "\u{e000}");
+    reference(&apart(glob), &apart(path), false)
 }
 
 /// Whether `path` matches `glob`, worked out from the definition one
-/// segment at a time and by trying every split, or over a name as one.
-fn reference(glob: &str, path: &str, deep: bool, segments: bool) -> bool {
-    if !segments {
-        let glob: Vec<char> = glob.chars().collect();
-        let text: Vec<char> = path.chars().collect();
-        return segment(&glob, &text);
+/// segment at a time and by trying every split.
+fn reference(glob: &str, path: &str, deep: bool) -> bool {
+    fn segment(glob: &[char], text: &[char]) -> bool {
+        match glob.split_first() {
+            None => text.is_empty(),
+            Some(('*', rest)) => (0..=text.len()).any(|at| segment(rest, &text[at..])),
+            Some(('?', rest)) => !text.is_empty() && segment(rest, &text[1..]),
+            Some((wanted, rest)) => text.first() == Some(wanted) && segment(rest, &text[1..]),
+        }
     }
     fn walk(globs: &[&str], paths: &[&str], deep: bool) -> bool {
         match globs.split_first() {
