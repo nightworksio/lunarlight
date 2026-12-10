@@ -58,6 +58,18 @@ fn what_cannot_be_read_says_why_and_how_the_command_is_written() {
         (&["smoke", "--manifest"], "--manifest names no file"),
         (&["smoke", "--sarif"], "--sarif names no file"),
         (&["smoke", "--typos"], "`--typos` is no option of `smoke`"),
+        (
+            &["smok"],
+            "`smok` is no tier this checks; did you mean `smoke`?",
+        ),
+        (
+            &["Smoke"],
+            "`Smoke` is no tier this checks; did you mean `smoke`?",
+        ),
+        (
+            &["smoke", "--no-typo"],
+            "`--no-typo` is no option of `smoke`; did you mean `--no-typos`?",
+        ),
     ] {
         assert_eq!(options(arguments), Err(format!("{why}\n{USAGE}")));
     }

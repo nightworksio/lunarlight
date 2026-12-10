@@ -16,6 +16,8 @@ lunarlight-ci.workspace = true
 # One report of every check, written as text, annotations, the step's
 # summary and SARIF.
 lunarlight-doctor.workspace = true
+# A tier or an option there is not is refused with the one it meant.
+lunarlight-named.workspace = true
 # The manifest of the tools' pins is JSON.
 serde_json.workspace = true
 
