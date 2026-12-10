@@ -52,7 +52,10 @@ final class Rows
     /** `refused` as the kind this package names it: a line, the lines and a field are a row, the rows and a cell. */
     public static function refused(CsvError $refused): Unreadable
     {
+        // A reason that names no line, or no bound, is one whose refusal takes neither.
+        // @infection-ignore-all equivalent: a reason without a line takes none
         $line = $refused->line() ?? 0;
+        // @infection-ignore-all equivalent: a reason without a bound takes none
         $most = $refused->most() ?? 0;
 
         return match ($refused->reason()) {
