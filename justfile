@@ -8,7 +8,7 @@ default:
 
 # Some gates of CI are not run here. The mutants take longer on a
 # developer's machine than everything else together: CI runs them on every
-# pull request and every push to main, over what changed since they last
+# pull request and every push to next, over what changed since they last
 # passed, and over the whole workspace in a week of nights, and `just
 # mutants` runs them by hand.
 # The rest each need a tool or a backend that `ci` does not ask a machine to
@@ -33,7 +33,7 @@ ci: smoke clippy test coverage msrv wasm docs unused deny advisories links secre
 # the engines from vectors/ENGINES.
 
 # The checks that take seconds and no build.
-smoke BASE='origin/main':
+smoke BASE='origin/next':
     cargo fmt --all --check
     typos
     just markdown
@@ -239,7 +239,7 @@ mutants PACKAGE='' *ARGS:
 # bring, read from a copy of HEAD, so what is not committed is not counted.
 
 # How many mutants the commits after BASE bring.
-mutants-count BASE='origin/main':
+mutants-count BASE='origin/next':
     #!/usr/bin/env bash
     set -euo pipefail
     here="$(mktemp -d)"
@@ -339,12 +339,12 @@ ts STEP='check':
     pnpm --dir packages/ts install --frozen-lockfile
     pnpm --dir packages/ts run {{STEP}}
 
-# Part of `smoke`, against origin/main: what is not pushed yet is what it
+# Part of `smoke`, against origin/next: what is not pushed yet is what it
 # reads, uncommitted work included. CI runs it on a pull request against
 # its base, and on a push against the last commit where it passed.
 
 # Fails when an engine changed since BASE and its vectors did not.
-vectors-touched BASE='origin/main':
+vectors-touched BASE='origin/next':
     .github/scripts/vectors-touched.sh {{BASE}}
 
 # Not part of `ci`, and part of CI, nightly: a time depends on the machine
@@ -359,7 +359,7 @@ bench:
 # Not part of `ci`, and part of CI, nightly and on a push for the targets of
 # what it changed (fuzz.yml): it needs the nightly toolchain and cargo-fuzz.
 # fuzz.sh says what counts as a finding, and what follows SECONDS goes to it:
-# `just fuzz-each 60 --since origin/main` runs the targets a change reaches.
+# `just fuzz-each 60 --since origin/next` runs the targets a change reaches.
 
 # Every fuzz target, for SECONDS each.
 fuzz-each SECONDS='60' *ARGS:
