@@ -1,0 +1,31 @@
+{
+  "component": "mail",
+  "case": "vendors/request/mailgun/a-recipient-spelling-a-boundary",
+  "input": {
+    "provider": "mailgun",
+    "domain": "sandbox.mailgun.org",
+    "message": {
+      "from": "Excited User <mailgun@sandbox.mailgun.org>",
+      "to": [
+        "--=_form--@example.com"
+      ],
+      "subject": "Hello",
+      "text": "Testing some Mailgun awesomeness!",
+      "id": "<1a2b3c@sandbox.mailgun.org>",
+      "date": "2026-12-09T10:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "--=_form:\r\nContent-Disposition: form-data; name=\"to\"\r\n\r\n--=_form--@example.com\r\n--=_form:\r\nContent-Disposition: form-data; name=\"message\"; filename=\"message.mime\"\r\nContent-Type: message/rfc822\r\n\r\nDate: Wed, 09 Dec 2026 10:00:00 +0000\r\nFrom: \"Excited User\" <mailgun@sandbox.mailgun.org>\r\nTo: <--=_form--@example.com>\r\nSubject: Hello\r\nMessage-ID: <1a2b3c@sandbox.mailgun.org>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nTesting some Mailgun awesomeness!\r\n\r\n--=_form:--\r\n",
+      "headers": [
+        "Content-Type: multipart/form-data; boundary=\"=_form:\"",
+        "Accept: application/json",
+        "Authorization: Basic YXBpOnRlc3Qta2V5"
+      ],
+      "method": "POST",
+      "repeatable": false,
+      "url": "https://api.mailgun.net/v3/sandbox.mailgun.org/messages.mime"
+    }
+  }
+}
