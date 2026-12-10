@@ -1,8 +1,10 @@
-//! A dial no connection can be made to, explained.
+//! A dial no connection can be made to, and a WebSocket's frame that
+//! cannot be read, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::dial::NotADial;
+use crate::frame::Fault;
 
 /// What it means that a dial was refused.
 const MEANS: &str = "No connection was made, so nothing was sent.";
@@ -20,6 +22,28 @@ impl Explain for NotADial {
             ),
         };
         Problem::new(code, what, MEANS, todo).with_detail(&self.to_string())
+    }
+}
+
+impl Explain for Fault {
+    fn explain(&self, code: Code) -> Problem {
+        let what = match self {
+            Self::Protocol { .. } => {
+                "The service sent a WebSocket frame the protocol does not allow."
+            }
+            Self::NotText => "The service sent text that is not UTF-8 over a WebSocket.",
+            Self::TooLong => "The service sent a WebSocket message longer than is taken.",
+        };
+        let todo = match self {
+            Self::TooLong => {
+                "Allow longer messages in the handshake if the service sends them, or ask it for less."
+            }
+            Self::Protocol { .. } | Self::NotText => {
+                "Check that the address is the service's WebSocket, and tell its owner if it is."
+            }
+        };
+        let means = "The socket was closed, and what it was sending was lost.";
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
 }
 
@@ -58,6 +82,40 @@ mod tests {
             );
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn each_fault_says_what_to_do() {
+        let other =
+            "Check that the address is the service's WebSocket, and tell its owner if it is.";
+        for (fault, what, todo) in [
+            (
+                Fault::Protocol {
+                    why: "a frame from the server is masked",
+                },
+                "The service sent a WebSocket frame the protocol does not allow.",
+                other,
+            ),
+            (
+                Fault::NotText,
+                "The service sent text that is not UTF-8 over a WebSocket.",
+                other,
+            ),
+            (
+                Fault::TooLong,
+                "The service sent a WebSocket message longer than is taken.",
+                "Allow longer messages in the handshake if the service sends them, or ask it for less.",
+            ),
+        ] {
+            let problem = fault.explain(UNDIALED);
+            assert_eq!(problem.what(), what);
+            assert_eq!(
+                problem.means(),
+                "The socket was closed, and what it was sending was lost."
+            );
+            assert_eq!(problem.todo(), todo);
+            assert_eq!(problem.detail(), Some(fault.to_string().as_str()));
         }
     }
 }

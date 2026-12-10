@@ -21,6 +21,12 @@ What is here:
 - `Guarded`, a stream that writes no secret before it is secured
   unless its dial allowed that, for whatever stands in front of an
   adapter.
+- `frame`, a WebSocket's frames read and written as RFC 6455 has them
+  for a client, with no connection of their own, so every adapter that
+  speaks WebSocket over bytes it reads itself keeps the same rules: a
+  message no longer than the handshake allows, text that is UTF-8, a
+  close with a code that is sent, and every buffer that held a message
+  wiped.
 - The `Dyn…` twin of each port, for the caller that chooses one at run
   time.
 
@@ -34,8 +40,9 @@ protocol waits for its next line is the protocol's to say, so a driver
 races a read against its caller's timer with `first`: every read is
 cancel-safe, and loses nothing when it is given up on.
 
-With the `problem` feature, which is off by default, a `NotADial`
-explains itself as a `lunarlight_problem::Problem`.
+With the `problem` feature, which is off by default, a `NotADial` and
+a `frame::Fault` each explain themselves as a
+`lunarlight_problem::Problem`.
 
 This crate opens nothing. An adapter connects: `lunarlight-egress`
 holds every connection to a policy as it holds every request, and its

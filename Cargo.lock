@@ -2461,6 +2461,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",
+ "zeroize",
 ]
 
 [[package]]
