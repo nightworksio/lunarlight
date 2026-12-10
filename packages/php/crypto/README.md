@@ -41,8 +41,8 @@ Algorithm::fromHttp('rsa-pss-sha512')?->key(); // KeyKind::Rsa
   and `use`. A member is base64url without padding, in the one spelling an
   encoder writes. A private RSA key is read with its primes, as every
   library signs with them, and one of more primes is refused.
-- `JwkSet::read` reads the keys an issuer publishes, within 256 KiB and 64
-  keys or the bounds given. A member it cannot read is passed over, as RFC
+- `JwkSet::read` reads the keys an issuer publishes, within `Limits`: 256
+  KiB and 64 keys, or the bounds its `bytes` and `keys` set. A member it cannot read is passed over, as RFC
   7517 allows, so one key of a new kind does not stop the others from being
   found: `skipped` counts them and `skips` says whether one of them had an
   id. `find` looks a key up by its `kid` and `only` is the one key a set

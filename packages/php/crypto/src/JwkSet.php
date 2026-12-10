@@ -17,19 +17,13 @@ use SensitiveParameterValue;
  * in a set does not stop the others from being found. {@see JwkSet::skipped()} counts them, and
  * {@see JwkSet::skips()} says whether one of them named itself by an id: a token that names such a
  * key names one that cannot be used, and not one to fetch the set again for. The set is still
- * bounded: what is passed over counts towards the most keys it holds.
+ * bounded by its {@see Limits}: what is passed over counts towards them.
  *
  * A set may hold private and shared keys, so a dump shows how many keys it holds and none of them,
  * nor the text it was read from, and it is not serialised.
  */
 final readonly class JwkSet
 {
-    /** The most bytes of JSON a set is read from, unless the caller says otherwise: 256 KiB. */
-    public const int MOST_BYTES = 256 * 1024;
-
-    /** The most keys a set holds, unless the caller says otherwise. */
-    public const int MOST_KEYS = 64;
-
     /**
      * @param list<Jwk> $keys
      * @param list<?string> $skipped the `kid` of each member that was passed over, where it wrote one
@@ -45,7 +39,7 @@ final readonly class JwkSet
     ) {}
 
     /**
-     * The keys of the set `json` holds, within `bytes` bytes and `keys` keys.
+     * The keys of the set `json` holds, within `limits`.
      *
      * @throws KeyError of {@see Reason::TooLarge} where `json` passes a limit, and of
      *                  {@see Reason::Json} where it is not a JSON object with a list of `keys`
@@ -53,17 +47,16 @@ final readonly class JwkSet
     public static function read(
         #[SensitiveParameter]
         string $json,
-        int $bytes = self::MOST_BYTES,
-        int $keys = self::MOST_KEYS,
+        Limits $limits = new Limits(),
     ): self {
-        if (\strlen($json) > $bytes) {
+        if (\strlen($json) > $limits->mostBytes()) {
             throw new KeyError(Reason::TooLarge);
         }
         $listed = Json::object($json)['keys'] ?? null;
         if (!\is_array($listed) || !array_is_list($listed) || !Json::listed($json, 'keys')) {
             throw new KeyError(Reason::Json);
         }
-        if (\count($listed) > $keys) {
+        if (\count($listed) > $limits->mostKeys()) {
             throw new KeyError(Reason::TooLarge);
         }
         $read = [];

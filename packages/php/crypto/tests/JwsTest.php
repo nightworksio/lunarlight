@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Crypto\Tests;
 
+use InvalidArgumentException;
 use LogicException;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Base64Url;
@@ -17,6 +18,7 @@ use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\JwsReason;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\KeyKind;
+use Lunarlight\Crypto\Limits;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\SharedKey;
@@ -97,9 +99,22 @@ final class JwsTest extends TestCase
         $three = json_encode(['keys' => array_fill(0, 3, ['kty' => 'oct', 'k' => self::K])], JSON_THROW_ON_ERROR);
         self::assertCount(3, JwkSet::read($three)->keys());
         self::assertSame($three, JwkSet::read($three)->exposeJson());
-        self::assertSame('too_large', self::why(static fn(): JwkSet => JwkSet::read($three, \strlen($three), 2)));
-        self::assertSame('too_large', self::why(static fn(): JwkSet => JwkSet::read($three, \strlen($three) - 1)));
-        self::assertCount(3, JwkSet::read($three, \strlen($three), 3)->keys());
+        $limits = new Limits()->bytes(\strlen($three));
+        self::assertSame('too_large', self::why(static fn(): JwkSet => JwkSet::read($three, $limits->keys(2))));
+        $short = $limits->bytes(\strlen($three) - 1);
+        self::assertSame('too_large', self::why(static fn(): JwkSet => JwkSet::read($three, $short)));
+        self::assertCount(3, JwkSet::read($three, $limits->keys(3))->keys());
+        self::assertSame([256 * 1024, 64], [new Limits()->mostBytes(), new Limits()->mostKeys()]);
+        self::assertSame([3, 2], [$limits->keys(2)->bytes(3)->mostBytes(), $limits->keys(2)->bytes(3)->mostKeys()]);
+        $negatives = [static fn(): Limits => new Limits()->bytes(-1), static fn(): Limits => new Limits()->keys(-1)];
+        foreach ($negatives as $negative) {
+            try {
+                $negative();
+                self::fail('a negative bound is refused');
+            } catch (InvalidArgumentException $error) {
+                self::assertSame('limits are not negative', $error->getMessage());
+            }
+        }
     }
 
     public function testASetIsReadAsTheCrateReadsJson(): void

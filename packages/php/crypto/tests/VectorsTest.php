@@ -15,6 +15,7 @@ use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\JwkSet;
 use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\KeyError;
+use Lunarlight\Crypto\Limits;
 use Lunarlight\Crypto\Parts;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
@@ -175,7 +176,7 @@ final class VectorsTest extends VectorsTestCase
         $limits = $input->has('limits') ? $input->object('limits') : null;
         $set = $limits === null
             ? JwkSet::read($written)
-            : JwkSet::read($written, $limits->number('bytes'), $limits->number('keys'));
+            : JwkSet::read($written, new Limits()->bytes($limits->number('bytes'))->keys($limits->number('keys')));
         $members = $input->has('set') ? $input->any('set') : null;
         $keys = $members instanceof stdClass ? ($members->keys ?? null) : null;
         $listed = \is_array($keys) ? $keys : [];
