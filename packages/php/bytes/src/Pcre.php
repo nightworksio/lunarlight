@@ -116,6 +116,19 @@ final class Pcre
     }
 
     /**
+     * What the first group of `pattern` holds in each match in `text`, in their order, and nothing
+     * for a match where the group took no part.
+     *
+     * @return list<string>
+     *
+     * @throws PcreFailed
+     */
+    public static function groups(string $pattern, #[SensitiveParameter] string $text): array
+    {
+        return preg_match_all($pattern, $text, $found) === false ? self::gaveUp() : $found[1];
+    }
+
+    /**
      * Throws PCRE's reason for the last call.
      *
      * The reason is read before {@see PcreFailed} is named: loading a class can run PCRE

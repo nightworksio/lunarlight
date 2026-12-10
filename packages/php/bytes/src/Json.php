@@ -112,11 +112,8 @@ final class Json
      */
     private static function withNul(#[SensitiveParameter] string $json): ?array
     {
-        $plain = json_decode($json, true, self::DEPTH);
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            return null;
-        }
-        $after = self::following(self::texts($plain));
+        // A text that is no JSON has no strings to read here, and is refused by the reading after.
+        $after = self::following(self::texts(json_decode($json, true, self::DEPTH)));
         $code = self::firstNotIn($after);
         if ($code === null) {
             return null;
@@ -155,34 +152,24 @@ final class Json
     }
 
     /**
-     * Each character that follows a U+FDD0 in `texts`, as a key.
+     * Each character that follows a U+FDD0 in `texts`, which is UTF-8 as JSON's strings and names
+     * are, as a key. A U+FDD0 that follows one is looked at too, so the character is looked ahead
+     * at and not taken.
      *
-     * @return array<string, true>
+     * @return array<string, int>
+     *
+     * @throws PcreFailed
      */
     private static function following(#[SensitiveParameter] string $texts): array
     {
-        $after = [];
-        $at = 0;
-        while (($found = strpos($texts, self::STAND, $at)) !== false) {
-            $at = $found + \strlen(self::STAND);
-            $lead = \ord($texts[$at] ?? "\0");
-            $length = match (true) {
-                $lead >= 0xF0 => 4,
-                $lead >= 0xE0 => 3,
-                $lead >= 0xC0 => 2,
-                default => 1,
-            };
-            $after[substr($texts, $at, $length)] = true;
-        }
-
-        return $after;
+        return array_flip(Pcre::groups('/\x{FDD0}(?=([\s\S]))/u', $texts));
     }
 
     /**
      * The first character, from U+FDD1 on and then from U+0001, that is neither U+FDD0, a
      * surrogate, nor one of `taken`; only `taken` and one more are looked at.
      *
-     * @param array<string, true> $taken
+     * @param array<string, int> $taken
      */
     private static function firstNotIn(
         #[SensitiveParameter]

@@ -125,6 +125,12 @@ final class PcreTest extends TestCase
         self::assertSame([2, 0, null], [Pcre::at('/[bc]+/', 'aabcb'), Pcre::at('/a*/', 'b'), Pcre::at('/x/', 'abc')]);
     }
 
+    public function testTheFirstGroupOfEachMatchIsFound(): void
+    {
+        self::assertSame(['b', '', 'c', '', ''], Pcre::groups('/a(b|c)?/', 'xabaacaa'));
+        self::assertSame([], Pcre::groups('/a(b)/', 'xyz'));
+    }
+
     /** @return array<string, array{Closure(string): mixed}> */
     public static function calls(): array
     {
@@ -136,6 +142,7 @@ final class PcreTest extends TestCase
             'pieces' => [static fn(string $text): mixed => Pcre::pieces(self::SLOW, $text)],
             'first pieces' => [static fn(string $text): mixed => Pcre::firstPieces(self::SLOW, $text, 2)],
             'at' => [static fn(string $text): mixed => Pcre::at(self::SLOW, $text)],
+            'groups' => [static fn(string $text): mixed => Pcre::groups(self::SLOW, $text)],
         ];
     }
 

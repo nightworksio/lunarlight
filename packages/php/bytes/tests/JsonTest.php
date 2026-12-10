@@ -97,18 +97,44 @@ final class JsonTest extends TestCase
             [(object) ["\0" => "\u{FDD0}\0", "\0\u{FDD1}" => "\u{FDD0}\u{FDD1}"]],
             Json::tree('{"\u0000":"\ufdd0\u0000","\u0000\ufdd1":"\ufdd0\ufdd1"}'),
         );
-        // U+FDD0 followed by every character to U+FFFF, so the pair is of one past it.
+        // U+FDD0 followed by every character to U+FFFF and some past it, so the pair is of one
+        // written as two surrogates whose halves both have bits set.
         $followed = '';
-        for ($code = 0xFDD1; $code <= 0xFFFF; ++$code) {
-            $followed .= Utf8::chr(0xFDD0) . Utf8::chr($code);
+        foreach ([[0xFDD1, 0xFFFF], [0x10000, 0x10400]] as [$from, $to]) {
+            for ($code = $from; $code <= $to; ++$code) {
+                $followed .= Utf8::chr(0xFDD0) . Utf8::chr($code);
+            }
         }
         self::assertEquals(
             [(object) ["\0" => 1, 'a' => $followed, "\0\0" => ["\0"]]],
             Json::tree("{\"\\u0000\":1,\"a\":\"{$followed}\",\"\\u0000\\u0000\":[\"\\u0000\"]}"),
         );
         self::assertEquals([(object) ["\0" => 1, "\u{FDEF}" => 2]], Json::tree("{\"\\u0000\":1,\"\\uFDEF\":2}"));
+        // A U+FDD0 after another is looked at too, and the names of an object each, not its last.
+        self::assertEquals(
+            [(object) ["\0" => 1, "\u{FDD0}\u{FDD0}\u{FDD1}" => 2]],
+            Json::tree('{"\u0000":1,"\ufdd0\ufdd0\ufdd1":2}'),
+        );
+        self::assertEquals(
+            [(object) ["\0" => 1, "\u{FDD0}\u{FDD1}x" => 2, 'z' => 3]],
+            Json::tree('{"\u0000":1,"\ufdd0\ufdd1x":2,"z":3}'),
+        );
         // A text that is no JSON is not read, as one without U+0000 is not.
         self::assertNull(Json::tree('{"\u0000":1,"a":"\ud800x"'));
+    }
+
+    /** A text whose U+FDD0 is followed by every character there is has no pair to stand for U+0000. */
+    public function testATextThatLeavesNoPairIsNotRead(): void
+    {
+        $every = '';
+        foreach ([[0x1, 0xD7FF], [0xE000, 0xFDCF], [0xFDD1, 0x10FFFF]] as [$from, $to]) {
+            for ($code = $from; $code <= $to; ++$code) {
+                $every .= "\u{FDD0}" . Utf8::chr($code);
+            }
+        }
+        $json = '{"\u0000":1,"a":' . json_encode($every, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . '}';
+        unset($every);
+        self::assertNull(Json::tree($json));
     }
 
     /**
