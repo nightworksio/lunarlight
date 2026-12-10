@@ -1,4 +1,4 @@
-import { counts, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, fromBase64, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
@@ -175,7 +175,7 @@ class At {
 export function read(json: string, limits: Limits = new Limits()): Recording {
     const most = limits.mostBytes();
     // A UTF-16 unit is at least one byte of UTF-8, so a text longer in units is longer in bytes.
-    if (json.length > most || utf8(json).length > most) {
+    if (longerThan(json, most)) {
         throw ReadError.tooLong(most);
     }
     const document = parsed(json);
