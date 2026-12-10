@@ -75,9 +75,13 @@ final readonly class Workflow
     {
         $found = [];
         foreach ($this->jobs as $job) {
-            $found = [...$found, ...($job->uses === null ? [] : [$job->uses])];
+            if ($job->uses !== null) {
+                $found[] = $job->uses;
+            }
             foreach ($job->steps as $step) {
-                $found = [...$found, ...($step->uses === null ? [] : [$step->uses])];
+                if ($step->uses !== null) {
+                    $found[] = $step->uses;
+                }
             }
         }
 

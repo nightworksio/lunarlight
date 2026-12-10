@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Ci\Workflow;
 
+use Lunarlight\Bytes\Lines;
 use Lunarlight\Yaml\Document;
 use Lunarlight\Yaml\Mapping;
 use Lunarlight\Yaml\Node;
@@ -22,9 +23,8 @@ use SensitiveParameter;
 final readonly class Reading
 {
     private function __construct(
-        /** The text read, to tell the line a byte is on. */
-        #[SensitiveParameter]
-        private string $text,
+        /** The lines of the text read, to tell the line a byte is on. */
+        private Lines $lines,
     ) {}
 
     /**
@@ -37,7 +37,7 @@ final readonly class Reading
     public static function of(#[SensitiveParameter] string $text, Options $options): array
     {
         try {
-            return [Yaml::read($text, $options), new self($text)];
+            return [Yaml::read($text, $options), new self(Lines::of($text))];
         } catch (YamlError $error) {
             throw new WorkflowError($error->kind, $error->textLine, $error);
         }
@@ -46,9 +46,7 @@ final readonly class Reading
     /** The line the byte `at` is on, from one: a line ends at `\n`, `\r\n` or `\r`, as YAML's do. */
     public function line(int $at): int
     {
-        $before = substr($this->text, 0, $at);
-
-        return 1 + substr_count($before, "\n") + substr_count($before, "\r") - substr_count($before, "\r\n");
+        return $this->lines->line($at);
     }
 
     public function shape(Node $node): WorkflowError

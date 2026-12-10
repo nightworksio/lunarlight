@@ -56,7 +56,9 @@ final readonly class ActionFile
     {
         $found = [];
         foreach ($this->steps as $step) {
-            $found = [...$found, ...($step->uses === null ? [] : [$step->uses])];
+            if ($step->uses !== null) {
+                $found[] = $step->uses;
+            }
         }
 
         return $found;
