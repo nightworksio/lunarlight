@@ -29,7 +29,7 @@ in Spin.
 
 | Layer | Components |
 |---|---|
-| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `ip` |
+| base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` |
 | values | `http` · `problem` · `locale` · `xml` · `json` · `yaml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `crypto` (+ an adapter) |
 | engines | `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` |
 | edges | `egress` (+ reqwest, Workers fetch, Spin adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `activitypub` |
@@ -65,6 +65,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `token` | package | package |
 | `ip` | package | package |
 | `csv` | package | package |
+| `named` | package | |
 | `glob` · `codeowners` | package | |
 | `webpush` | package | package |
 | `ci` | package | package |

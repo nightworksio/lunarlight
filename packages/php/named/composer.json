@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-named",
+  "description": "The known name a misspelt one most likely meant, within a budget of edits counted in characters",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Named\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Named\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh named check",
+    "vectors": "../tools/run.sh named vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}

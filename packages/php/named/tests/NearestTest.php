@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Named\Tests;
+
+use InvalidArgumentException;
+use Lunarlight\Named\Budget;
+use Lunarlight\Named\Nearest;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class NearestTest extends TestCase
+{
+    /** @return array<string, array{string, string, list<string>}> */
+    public static function meant(): array
+    {
+        return [
+            'the same name in another case' => ['newcode', 'newCode', ['uncovered', 'newCode', 'trees']],
+            'one edit from a short name' => ['tress', 'trees', ['runner', 'trees']],
+            'one edit from a name too short for a third of it' => ['co', 'ci', ['trees', 'ci']],
+            'two edits from a six-letter name' => ['abcxyf', 'abcdef', ['abcdef']],
+            'a third of a long name away' => ['prePshBdgt', 'prePushBudget', ['watchBudget', 'prePushBudget']],
+            'the first of two equally near' => ['max', 'may', ['may', 'mix']],
+            'the nearer of two, whatever their order' => ['abcdef', 'abcdxf', ['abxyef', 'abcdxf']],
+            'a nearer name later, and an equal one after it' => ['abcdef', 'abcdxf', ['abxyef', 'abcdxf', 'abcdyf']],
+            'a name known as it is written' => ['trees', 'trees', ['tree', 'trees', 'treess']],
+            'a name one longer' => ['abc', 'abcd', ['abcde', 'abcd']],
+            'a name two shorter, within two' => ['abcdef', 'abcd', ['abc', 'abcd']],
+            'nothing, near a name of one letter' => ['', 'a', ['ab', 'a']],
+        ];
+    }
+
+    /** @param list<string> $known */
+    #[DataProvider('meant')]
+    public function testSuggestsTheKnownNameAMisspeltOneMostLikelyMeant(string $name, string $meant, array $known): void
+    {
+        self::assertSame($meant, Nearest::to($name, $known));
+    }
+
+    /** @return array<string, array{string, list<string>}> */
+    public static function far(): array
+    {
+        return [
+            'three edits from a short name' => ['abc', ['ci']],
+            'two edits from a five-letter name' => ['abcde', ['abxye']],
+            'more than a third of a long name away' => ['preBudgetPushed', ['prePushBudget']],
+            'no name known at all' => ['workers', []],
+            'a name two longer' => ['abc', ['abcde']],
+            'a name three shorter' => ['abcdef', ['abc']],
+            'nothing, and a name of two letters' => ['', ['ab']],
+        ];
+    }
+
+    /** @param list<string> $known */
+    #[DataProvider('far')]
+    public function testSuggestsNothingWhenNoKnownNameIsClose(string $name, array $known): void
+    {
+        self::assertNull(Nearest::to($name, $known));
+    }
+
+    public function testKnownNamesAreReadAsTheyComeAndTheFirstOfEqualsIsTheOne(): void
+    {
+        $known = (static function () {
+            yield 'mix';
+            yield 'may';
+        })();
+
+        self::assertSame('mix', Nearest::to('max', $known));
+        self::assertSame('bat', Nearest::to('cat', ['bat', 'cut', 'car']));
+    }
+
+    public function testOnlyAsciiLettersAreFoldedAndTheNameIsAnsweredAsKnown(): void
+    {
+        self::assertSame('newCode', Nearest::to('NEWCODE', ['newCode']));
+        self::assertSame('MAX', Nearest::to('Max', ['MAX', 'max']));
+        self::assertSame('école', Nearest::to('ÉCOLE', ['école']));
+        self::assertNull(Nearest::to('ÀÉ', ['àé']));
+        self::assertSame('k', Nearest::to("\u{212a}", ['k']));
+        self::assertNull(Nearest::to("\u{212a}\u{212a}\u{212a}\u{212a}", ['kkkk']));
+    }
+
+    public function testTheBudgetCountsCharactersAndNotBytes(): void
+    {
+        self::assertSame('éééézz', Nearest::to('éééééé', ['éééézz']));
+        self::assertNull(Nearest::to('éééééé', ['èèèééé']));
+        self::assertSame(2, Budget::standard()->allows('éééééé'));
+        self::assertSame(1, Budget::standard()->allows('🦀🦀🦀'));
+    }
+
+    public function testTheDistanceCountsCharactersAndCase(): void
+    {
+        self::assertSame(3, Nearest::edits('kitten', 'sitting'));
+        self::assertSame(3, Nearest::edits('', 'abc'));
+        self::assertSame(3, Nearest::edits('abc', ''));
+        self::assertSame(0, Nearest::edits('', ''));
+        self::assertSame(2, Nearest::edits('flaw', 'lawn'));
+        self::assertSame(1, Nearest::edits('a', 'A'));
+        self::assertSame(1, Nearest::edits('naïve', 'naive'));
+        self::assertSame(1, Nearest::edits('🦀', '🐘'));
+    }
+
+    public function testBytesThatAreNoUtf8AreReadAsTheReplacementCharacter(): void
+    {
+        self::assertSame(0, Nearest::edits("a\xFF", "a\u{FFFD}"));
+        self::assertSame(1, Budget::standard()->allows("\xFF\xFE\xFD"));
+        self::assertSame("ab\xFF", Nearest::to('abc', ["ab\xFF"]));
+    }
+
+    public function testABudgetAllowsItsFewestOrItsShareOfTheLength(): void
+    {
+        $standard = Budget::standard();
+        self::assertSame([1, 3], [$standard->fewest(), $standard->lettersPerEdit()]);
+        self::assertSame([1, 1, 2, 2, 3], array_map(
+            $standard->allows(...),
+            ['', 'abcde', 'abcdef', 'abcdefgh', 'abcdefghi'],
+        ));
+        self::assertSame(0, Budget::of(0, 0)->allows('abcdefghi'));
+        self::assertSame(2, Budget::of(2, 0)->allows('abcdefghi'));
+        self::assertSame(2, Budget::of(0, 4)->allows('abcdefgh'));
+        self::assertSame(5, Budget::of(5, 1)->allows('abc'));
+    }
+
+    public function testATighterOrALooserBudgetMovesWhatIsNear(): void
+    {
+        self::assertNull(Nearest::to('tress', ['trees'], Budget::of(0, 0)));
+        self::assertSame('trees', Nearest::to('trees', ['trees'], Budget::of(0, 0)));
+        self::assertSame('xyz', Nearest::to('abc', ['xyz'], Budget::of(3, 0)));
+        self::assertNull(Nearest::to('abc', ['xyz'], Budget::of(2, 0)));
+        self::assertSame('abxy', Nearest::to('abcd', ['abxy'], Budget::of(0, 2)));
+    }
+
+    public function testABudgetOfANegativeCountIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Budget::of(1, -1);
+    }
+
+    public function testANegativeFewestIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Budget::of(-1, 3);
+    }
+
+    public function testALongNameFarFromEveryKnownOneIsAnsweredWithoutCountingIt(): void
+    {
+        self::assertNull(Nearest::to(str_repeat('a', 1 << 16), ['a', 'b']));
+    }
+}
