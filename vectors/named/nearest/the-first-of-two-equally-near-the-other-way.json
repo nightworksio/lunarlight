@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "nearest/the-first-of-two-equally-near-the-other-way",
+  "input": {
+    "name": "max",
+    "known": [
+      "mix",
+      "may"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "mix"
+    }
+  }
+}

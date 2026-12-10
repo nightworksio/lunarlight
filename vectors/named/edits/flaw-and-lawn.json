@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/flaw-and-lawn",
+  "input": {
+    "one": "flaw",
+    "other": "lawn"
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

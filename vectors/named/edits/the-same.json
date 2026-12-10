@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/the-same",
+  "input": {
+    "one": "same",
+    "other": "same"
+  },
+  "expect": {
+    "ok": {
+      "edits": 0
+    }
+  }
+}

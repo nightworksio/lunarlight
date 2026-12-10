@@ -1,0 +1,12 @@
+{
+  "component": "named",
+  "case": "budget/three-crabs-one",
+  "input": {
+    "name": "🦀🦀🦀"
+  },
+  "expect": {
+    "ok": {
+      "edits": 1
+    }
+  }
+}

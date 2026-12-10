@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/two-edits-from-six-letters",
+  "input": {
+    "name": "abcxyf",
+    "known": [
+      "abcdef"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "abcdef"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "budget/no-share-of-the-length",
+  "input": {
+    "name": "abcdefghi",
+    "budget": {
+      "fewest": 2,
+      "letters_per_edit": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

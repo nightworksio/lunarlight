@@ -1,0 +1,17 @@
+{
+  "component": "named",
+  "case": "nearest/the-same-name-in-another-case",
+  "input": {
+    "name": "newcode",
+    "known": [
+      "uncovered",
+      "newCode",
+      "trees"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "newCode"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/three-edits-from-six-accented-letters",
+  "input": {
+    "name": "éééééé",
+    "known": [
+      "ééézzz"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

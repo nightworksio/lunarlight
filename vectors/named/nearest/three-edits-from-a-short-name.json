@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/three-edits-from-a-short-name",
+  "input": {
+    "name": "abc",
+    "known": [
+      "ci"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

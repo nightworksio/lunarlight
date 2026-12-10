@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "budget/nothing-at-all",
+  "input": {
+    "name": "abcdefghi",
+    "budget": {
+      "fewest": 0,
+      "letters_per_edit": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": 0
+    }
+  }
+}

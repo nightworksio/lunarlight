@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/a-combining-mark-is-a-character",
+  "input": {
+    "one": "é",
+    "other": "é"
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/a-swap-is-two",
+  "input": {
+    "one": "ab",
+    "other": "ba"
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

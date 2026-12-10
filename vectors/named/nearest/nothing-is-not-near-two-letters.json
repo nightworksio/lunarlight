@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/nothing-is-not-near-two-letters",
+  "input": {
+    "name": "",
+    "known": [
+      "ab"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

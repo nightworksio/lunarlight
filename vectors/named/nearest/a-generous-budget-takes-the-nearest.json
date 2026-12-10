@@ -1,0 +1,21 @@
+{
+  "component": "named",
+  "case": "nearest/a-generous-budget-takes-the-nearest",
+  "input": {
+    "name": "rust",
+    "known": [
+      "php",
+      "ruby",
+      "rest"
+    ],
+    "budget": {
+      "fewest": 9,
+      "letters_per_edit": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "nearest": "rest"
+    }
+  }
+}

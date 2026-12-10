@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/two-astral-letters-of-six",
+  "input": {
+    "name": "🦀🦀🦀🦀🦀🦀",
+    "known": [
+      "🦁🦁🦀🦀🦀🦀"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "🦁🦁🦀🦀🦀🦀"
+    }
+  }
+}

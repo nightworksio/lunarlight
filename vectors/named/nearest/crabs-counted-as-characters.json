@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/crabs-counted-as-characters",
+  "input": {
+    "name": "🦀🦀🦀🦀🦀🦀",
+    "known": [
+      "🦀🦀🦀🦀🐘🐘"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "🦀🦀🦀🦀🐘🐘"
+    }
+  }
+}

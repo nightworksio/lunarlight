@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/accented-letters-counted-as-characters",
+  "input": {
+    "name": "éééééé",
+    "known": [
+      "éééézz"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "éééézz"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "named",
+  "case": "nearest/no-edit-allowed-and-one-made",
+  "input": {
+    "name": "tress",
+    "known": [
+      "trees"
+    ],
+    "budget": {
+      "fewest": 0,
+      "letters_per_edit": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

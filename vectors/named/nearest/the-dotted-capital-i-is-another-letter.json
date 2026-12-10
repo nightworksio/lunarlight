@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/the-dotted-capital-i-is-another-letter",
+  "input": {
+    "name": "İİİİ",
+    "known": [
+      "iiii"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

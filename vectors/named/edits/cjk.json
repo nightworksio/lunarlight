@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/cjk",
+  "input": {
+    "one": "東京都",
+    "other": "京都"
+  },
+  "expect": {
+    "ok": {
+      "edits": 1
+    }
+  }
+}

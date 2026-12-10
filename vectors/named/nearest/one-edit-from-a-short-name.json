@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "nearest/one-edit-from-a-short-name",
+  "input": {
+    "name": "tress",
+    "known": [
+      "runner",
+      "trees"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "trees"
+    }
+  }
+}

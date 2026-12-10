@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "../vector.schema.json"
+    }
+  ],
+  "description": "A vector of `vectors/named/`, in the format of `../vector.schema.json`. Its kind is told by the directories its path begins with, as the table in `vectors/README.md` names them; a runner refuses any other. What `input` and `expect.ok` hold is written in the head of `crates/lunarlight-named/tests/vectors.rs`. This file is written from that table by `cargo run -p lunarlight-arch -- vector-schema named`.",
+  "properties": {
+    "case": {
+      "description": "The case's path begins with the directory of its kind.",
+      "pattern": "^(?:edits/|budget/|nearest/)"
+    },
+    "component": {
+      "const": "named"
+    }
+  },
+  "title": "named vector"
+}

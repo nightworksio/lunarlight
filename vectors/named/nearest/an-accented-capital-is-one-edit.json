@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/an-accented-capital-is-one-edit",
+  "input": {
+    "name": "ÉCOLE",
+    "known": [
+      "école"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "école"
+    }
+  }
+}

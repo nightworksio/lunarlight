@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "nearest/no-name-known",
+  "input": {
+    "name": "workers",
+    "known": []
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

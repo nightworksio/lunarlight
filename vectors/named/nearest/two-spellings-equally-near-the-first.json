@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "nearest/two-spellings-equally-near-the-first",
+  "input": {
+    "name": "Max",
+    "known": [
+      "MAX",
+      "max"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "MAX"
+    }
+  }
+}

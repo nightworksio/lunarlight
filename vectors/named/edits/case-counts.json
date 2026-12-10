@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/case-counts",
+  "input": {
+    "one": "a",
+    "other": "A"
+  },
+  "expect": {
+    "ok": {
+      "edits": 1
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/kitten-and-sitting",
+  "input": {
+    "one": "kitten",
+    "other": "sitting"
+  },
+  "expect": {
+    "ok": {
+      "edits": 3
+    }
+  }
+}

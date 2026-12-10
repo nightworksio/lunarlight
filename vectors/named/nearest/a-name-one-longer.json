@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/a-name-one-longer",
+  "input": {
+    "name": "abc",
+    "known": [
+      "abcd"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "abcd"
+    }
+  }
+}

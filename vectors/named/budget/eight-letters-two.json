@@ -1,0 +1,12 @@
+{
+  "component": "named",
+  "case": "budget/eight-letters-two",
+  "input": {
+    "name": "abcdefgh"
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

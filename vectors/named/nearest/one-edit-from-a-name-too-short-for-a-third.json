@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "nearest/one-edit-from-a-name-too-short-for-a-third",
+  "input": {
+    "name": "co",
+    "known": [
+      "trees",
+      "ci"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "ci"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/a-byte-count-would-take-three-accents",
+  "input": {
+    "name": "éééééé",
+    "known": [
+      "èèèééé"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

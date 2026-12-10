@@ -1,0 +1,108 @@
+//! The shared vectors of `vectors/named/`, run through this crate.
+//!
+//! They hold how far apart two names are, how many edits a budget allows
+//! a name, and which known name a misspelt one most likely meant. Every
+//! count is of characters, Unicode scalar values, and never of bytes.
+//!
+//! # The shapes
+//!
+//! A budget is `{ "fewest", "letters_per_edit" }`: it allows a name of `n`
+//! characters `max(fewest, n ÷ letters_per_edit)` edits, the division
+//! rounded down, and `fewest` alone where `letters_per_edit` is 0. Where a
+//! case leaves it out, the budget is the standard one, `{ "fewest": 1,
+//! "letters_per_edit": 3 }`.
+//!
+//! - `edits/…`: `input` is `{ "one", "other" }`. `expect` is
+//!   `{ "ok": { "edits": <n> } }`, how many characters must be inserted,
+//!   removed or replaced to make `one` into `other`, case counting.
+//! - `budget/…`: `input` is `{ "name", "budget" }`, the budget left out
+//!   where it is the standard one. `expect` is `{ "ok": { "edits": <n> } }`,
+//!   how many edits the budget allows `name`.
+//! - `nearest/…`: `input` is `{ "name", "known", "budget" }`, a misspelt
+//!   name, the list of names known, and the budget, left out where it is
+//!   the standard one. `expect` is `{ "ok": { "nearest": <name> } }`, the
+//!   known name fewest edits from `name` within what the budget allows it,
+//!   as `known` writes it, or `null` where none is that near. ASCII's
+//!   letters are compared without their case, and no other letter is;
+//!   of names equally near, the first in `known` is the one.
+
+#[cfg(test)]
+mod runner {
+    use lunarlight_named::{Budget, edits, nearest};
+    use lunarlight_testkit::vectors::Vector;
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Allowance {
+        fewest: usize,
+        letters_per_edit: usize,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Pair {
+        one: String,
+        other: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Allowed {
+        name: String,
+        budget: Option<Allowance>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Misspelt {
+        name: String,
+        known: Vec<String>,
+        budget: Option<Allowance>,
+    }
+
+    fn budget(given: Option<Allowance>) -> Budget {
+        given.map_or(Budget::STANDARD, |given| {
+            Budget::new(given.fewest, given.letters_per_edit)
+        })
+    }
+
+    fn apart(input: Json) -> Json {
+        let input: Pair = serde_json::from_value(input).unwrap();
+        json!({ "ok": { "edits": edits(&input.one, &input.other) } })
+    }
+
+    fn allowed(input: Json) -> Json {
+        let input: Allowed = serde_json::from_value(input).unwrap();
+        json!({ "ok": { "edits": budget(input.budget).allows(&input.name) } })
+    }
+
+    fn meant(input: Json) -> Json {
+        let input: Misspelt = serde_json::from_value(input).unwrap();
+        let known = input.known.iter().map(String::as_str);
+        json!({ "ok": { "nearest": nearest(&input.name, known, budget(input.budget)) } })
+    }
+
+    fn answer_case(case: &str, input: Json) -> Json {
+        match case.split('/').next() {
+            Some("edits") => apart(input),
+            Some("budget") => allowed(input),
+            Some("nearest") => meant(input),
+            _ => panic!("{case}: no such kind of case"),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/named"),
+            "named",
+            |vector: Vector| {
+                let answer = answer_case(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
+        .unwrap();
+    }
+}

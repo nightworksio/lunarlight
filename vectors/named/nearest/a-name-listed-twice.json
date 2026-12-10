@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "nearest/a-name-listed-twice",
+  "input": {
+    "name": "same",
+    "known": [
+      "same",
+      "same"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "same"
+    }
+  }
+}

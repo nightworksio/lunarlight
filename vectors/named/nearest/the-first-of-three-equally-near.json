@@ -1,0 +1,17 @@
+{
+  "component": "named",
+  "case": "nearest/the-first-of-three-equally-near",
+  "input": {
+    "name": "cat",
+    "known": [
+      "bat",
+      "cut",
+      "car"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "bat"
+    }
+  }
+}

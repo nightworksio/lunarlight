@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/more-than-a-third-of-a-long-name-away",
+  "input": {
+    "name": "preBudgetPushed",
+    "known": [
+      "prePushBudget"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

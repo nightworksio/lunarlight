@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/four-byte-characters",
+  "input": {
+    "one": "🦀",
+    "other": "🐘"
+  },
+  "expect": {
+    "ok": {
+      "edits": 1
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "named",
+  "case": "budget/nothing-is-allowed-the-fewest",
+  "input": {
+    "name": ""
+  },
+  "expect": {
+    "ok": {
+      "edits": 1
+    }
+  }
+}

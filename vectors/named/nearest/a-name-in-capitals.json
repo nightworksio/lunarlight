@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/a-name-in-capitals",
+  "input": {
+    "name": "NEWCODE",
+    "known": [
+      "newCode"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "newCode"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "nearest/the-nearer-of-two-whatever-their-order",
+  "input": {
+    "name": "abcdef",
+    "known": [
+      "abxyef",
+      "abcdxf"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "abcdxf"
+    }
+  }
+}

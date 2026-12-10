@@ -1,0 +1,17 @@
+{
+  "component": "named",
+  "case": "nearest/a-name-known-as-written",
+  "input": {
+    "name": "trees",
+    "known": [
+      "tree",
+      "trees",
+      "treess"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": "trees"
+    }
+  }
+}

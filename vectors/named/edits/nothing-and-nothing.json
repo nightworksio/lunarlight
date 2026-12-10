@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/nothing-and-nothing",
+  "input": {
+    "one": "",
+    "other": ""
+  },
+  "expect": {
+    "ok": {
+      "edits": 0
+    }
+  }
+}

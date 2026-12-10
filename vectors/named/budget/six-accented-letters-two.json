@@ -1,0 +1,12 @@
+{
+  "component": "named",
+  "case": "budget/six-accented-letters-two",
+  "input": {
+    "name": "éééééé"
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

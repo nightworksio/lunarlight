@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/a-utf-16-count-would-take-three-astral-letters",
+  "input": {
+    "name": "🦀🦀🦀🦀🦀🦀",
+    "known": [
+      "🦁🦁🦁🦀🦀🦀"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

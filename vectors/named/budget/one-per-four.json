@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "budget/one-per-four",
+  "input": {
+    "name": "abcdefgh",
+    "budget": {
+      "fewest": 0,
+      "letters_per_edit": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

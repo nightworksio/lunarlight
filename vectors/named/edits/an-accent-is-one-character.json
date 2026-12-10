@@ -1,0 +1,13 @@
+{
+  "component": "named",
+  "case": "edits/an-accent-is-one-character",
+  "input": {
+    "one": "naïve",
+    "other": "naive"
+  },
+  "expect": {
+    "ok": {
+      "edits": 1
+    }
+  }
+}

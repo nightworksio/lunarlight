@@ -1,0 +1,16 @@
+{
+  "component": "named",
+  "case": "budget/the-fewest-over-the-share",
+  "input": {
+    "name": "abc",
+    "budget": {
+      "fewest": 5,
+      "letters_per_edit": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": 5
+    }
+  }
+}

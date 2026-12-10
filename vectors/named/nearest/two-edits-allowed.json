@@ -1,0 +1,19 @@
+{
+  "component": "named",
+  "case": "nearest/two-edits-allowed",
+  "input": {
+    "name": "abc",
+    "known": [
+      "xyz"
+    ],
+    "budget": {
+      "fewest": 2,
+      "letters_per_edit": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}

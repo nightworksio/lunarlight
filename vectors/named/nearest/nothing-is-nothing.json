@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/nothing-is-nothing",
+  "input": {
+    "name": "",
+    "known": [
+      ""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": ""
+    }
+  }
+}

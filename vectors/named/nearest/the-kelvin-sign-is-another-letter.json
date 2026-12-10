@@ -1,0 +1,15 @@
+{
+  "component": "named",
+  "case": "nearest/the-kelvin-sign-is-another-letter",
+  "input": {
+    "name": "KKKK",
+    "known": [
+      "kkkk"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "nearest": null
+    }
+  }
+}
