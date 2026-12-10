@@ -116,6 +116,27 @@ fn bytes_are_read_as_utf8_or_utf16_after_their_mark() {
 }
 
 #[test]
+fn the_text_of_bytes_is_what_a_reading_reads_them_as() {
+    let utf16 = b"\xFE\xFF\x00a\x00\n\x00b";
+    assert_eq!(Reading::new().decode(utf16).as_deref(), Ok("a\nb"));
+    assert!(matches!(
+        Reading::new().decode(b"\xEF\xBB\xBFab"),
+        Ok(Cow::Borrowed("ab"))
+    ));
+    assert_eq!(
+        Reading::new().windows_1252().decode(b"\xE9").as_deref(),
+        Ok("é")
+    );
+    let refused = Reading::new().decode(b"a\n\xE9").unwrap_err();
+    assert_eq!(
+        (refused.kind(), refused.line(), refused.at()),
+        ("not_text", Some(2), Some(2))
+    );
+    let large = Reading::new().limits(Limits::new().bytes(1)).decode(b"ab");
+    assert_eq!(large, Err(Error::whole(Kind::TooLarge { most: 1 })));
+}
+
+#[test]
 fn bytes_that_are_not_text_are_refused_where_they_are_unless_windows_1252_is_read() {
     let refused = Reading::new().read(b"a,b\nCaf\xE9").unwrap_err();
     assert_eq!(

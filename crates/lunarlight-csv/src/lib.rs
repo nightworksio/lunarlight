@@ -11,7 +11,8 @@
 //! - [`Reading`] reads bytes, or text already read, into a [`Table`] of
 //!   [`Row`]s, each with the line it starts on, within [`Limits`] that
 //!   bound the file, its rows, a row and a cell. It finds the delimiter
-//!   unless the caller names one.
+//!   unless the caller names one, and gives the text alone where a caller
+//!   looks at it before it is cut.
 //! - [`Writer`] writes a row, each cell guarded and quoted as it must be,
 //!   ended with `\r\n` as RFC 4180 and every spreadsheet read it.
 //!   [`MARK`] is the byte order mark that makes Excel read UTF-8.

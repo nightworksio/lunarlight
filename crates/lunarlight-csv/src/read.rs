@@ -1,8 +1,9 @@
 //! Cutting a file into rows of cells.
 
+use std::borrow::Cow;
 use std::fmt;
 
-use lunarlight_lines::{Decoding, Encoding, Ends};
+use lunarlight_lines::{Decoded, Decoding, Encoding, Ends};
 
 use crate::error::{Error, Kind};
 use crate::limits::Limits;
@@ -77,20 +78,10 @@ impl Reading {
     ///
     /// # Errors
     ///
-    /// [`Kind::TooLarge`] for more bytes than are read, counted before they
-    /// are decoded; [`Kind::NotText`] with its byte and line for bytes that
-    /// are not text; and what [`text`](Self::text) refuses.
+    /// What [`decode`](Self::decode) refuses, and what
+    /// [`text`](Self::text) refuses.
     pub fn read(&self, bytes: &[u8]) -> Result<Table, Error> {
-        let most = self.limits.most_bytes();
-        let decoding = Decoding::new(most).utf16().ends(Ends::Newline);
-        let decoding = if self.windows_1252 {
-            decoding.windows_1252()
-        } else {
-            decoding
-        };
-        let decoded = decoding
-            .decode(bytes)
-            .map_err(|error| Error::decoded(error, most))?;
+        let decoded = self.decoded(bytes)?;
         let (rows, delimiter) = self.cut(decoded.text())?;
         Ok(Table {
             rows,
@@ -98,6 +89,33 @@ impl Reading {
             encoding: decoded.encoding(),
             marked: decoded.marked(),
         })
+    }
+
+    /// The text the file `bytes` hold is read as, before it is cut into
+    /// rows, its byte order mark left out: for a reader that looks at the
+    /// text itself, as one that tells a file's format by how it starts.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::TooLarge`] for more bytes than are read, counted before they
+    /// are decoded, and [`Kind::NotText`] with its byte and line for bytes
+    /// that are not text.
+    pub fn decode<'b>(&self, bytes: &'b [u8]) -> Result<Cow<'b, str>, Error> {
+        self.decoded(bytes).map(Decoded::into_text)
+    }
+
+    /// The bytes read as text, with how they were read.
+    fn decoded<'b>(&self, bytes: &'b [u8]) -> Result<Decoded<'b>, Error> {
+        let most = self.limits.most_bytes();
+        let decoding = Decoding::new(most).utf16().ends(Ends::Newline);
+        let decoding = if self.windows_1252 {
+            decoding.windows_1252()
+        } else {
+            decoding
+        };
+        decoding
+            .decode(bytes)
+            .map_err(|error| Error::decoded(error, most))
     }
 
     /// The rows of `text`, read already, its byte order mark left out as
