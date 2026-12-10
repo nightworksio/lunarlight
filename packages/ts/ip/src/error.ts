@@ -10,7 +10,10 @@ export const KINDS: readonly (readonly [Reason, string])[] = [
     ['too_long', 'the text is longer than any address or range is written in'],
     ['zone', 'the address names a zone, which means nothing off this machine'],
     ['address', 'the text is not an IPv4 or IPv6 address as one is written'],
-    ['prefix', "the prefix is not a whole number from 0 to the address's bits"],
+    [
+        'prefix',
+        "the prefix is not a whole number from 0 to the address's bits, or from 96 for an IPv4-mapped one",
+    ],
     ['host_bits', 'the range has a bit set past its prefix'],
 ];
 

@@ -288,7 +288,7 @@ export class Range {
         if (!/^(?:0|[1-9][0-9]{0,2})$/.test(written) || prefix > bits(address)) {
             throw new IpError('prefix');
         }
-        const range = Range.around(address, prefix);
+        const range = new Range(masked(address, prefix), prefix);
         if (!range.#first.same(address)) {
             throw new IpError('host_bits');
         }
@@ -299,15 +299,26 @@ export class Range {
      * The range of `prefix` bits that holds `address`: the address with every bit past the prefix
      * cleared.
      *
-     * @throws {IpError} where `prefix` is no whole number from 0 to the address's bits
+     * An IPv4-mapped address is the IPv4 host it maps, which {@link Range.contains} matches only by
+     * an IPv4 range or one within `::ffff:0:0/96`, so no range of fewer than 96 bits holds it:
+     * `::ffff:192.0.2.77` around 64 would be `::/64`, and a ban of it would ban everyone but the
+     * client. Such a prefix is refused, and a caller that wants the client's neighbours asks around
+     * the IPv4 address it maps.
+     *
+     * @throws {IpError} where `prefix` is no whole number from 0 to the address's bits, or is
+     *   shorter than 96 for an IPv4-mapped address
      */
     static around(address: Address, prefix: number): Range {
-        if (!Number.isInteger(prefix) || prefix < 0 || prefix > bits(address)) {
+        const mapped = address.unmapped().version() !== address.version();
+        if (
+            !Number.isInteger(prefix) ||
+            prefix < 0 ||
+            prefix > bits(address) ||
+            (mapped && prefix < MAPPED_BITS)
+        ) {
             throw new IpError('prefix');
         }
-        const bytes = address.bytes();
-        const kept = mask(bytes.length, prefix);
-        return new Range(Address.ofBytes(bytes.map((byte, at) => byte & (kept[at] ?? 0))), prefix);
+        return new Range(masked(address, prefix), prefix);
     }
 
     /**
@@ -362,6 +373,13 @@ export class Range {
     toString(): string {
         return `${this.#first.toString()}/${String(this.#prefix)}`;
     }
+}
+
+/** `address` with every bit past the first `prefix` cleared. */
+function masked(address: Address, prefix: number): Address {
+    const bytes = address.bytes();
+    const kept = mask(bytes.length, prefix);
+    return Address.ofBytes(bytes.map((byte, at) => byte & (kept[at] ?? 0)));
 }
 
 /** The bits of an address of `address`'s family. */
