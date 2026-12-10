@@ -20,7 +20,7 @@ import {
     run,
 } from '@nightworksio/lunarlight-http';
 import type { Node } from '@nightworksio/lunarlight-json';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { Account } from './account.ts';
 import { checked } from './answer.ts';
@@ -540,7 +540,12 @@ export class InstallationToken {
     }
 
     /** What it holds, with its token redacted: its JSON, and what Node's inspector prints. */
-    toJSON(): unknown {
+    toJSON(): {
+        readonly token: string;
+        readonly expires: string;
+        readonly permissions: readonly (readonly [string, string])[];
+        readonly selection: string | null;
+    } {
         return {
             token: this.#token.redacted(),
             expires: this.#expires.toString(),
@@ -549,6 +554,8 @@ export class InstallationToken {
         };
     }
 }
+
+inspectedAs(InstallationToken, 'InstallationToken', (one) => one.toJSON());
 
 /** The token `body` holds. */
 function token(_: unknown, body: string): InstallationToken {
