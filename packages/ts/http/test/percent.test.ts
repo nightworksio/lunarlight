@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import {
     FORM_KEPT,
@@ -114,6 +115,17 @@ test('a field is a name and what follows its first equals sign, each decoded as 
         ['a\ufffd', '\u00e9+'],
         ['\u00e9', '\u00e9'],
     ]);
+    // Nothing escaped is read as it is written, half a character as U+FFFD, as its bytes read.
+    expect(formFields('a=\ud800&\ud83d\ude00=b&&c&=&d==')).toEqual([
+        ['a', '\ufffd'],
+        ['\u{1f600}', 'b'],
+        ['c', ''],
+        ['', ''],
+        ['d', '='],
+    ]);
+    expect(formFields(utf8('a=\ud800&\ud83d\ude00=b&&c&=&d=='))).toEqual(
+        formFields('a=\ud800&\ud83d\ude00=b&&c&=&d=='),
+    );
     // A body is cut as it is written, so half a character the other half follows encoded is whole.
     expect(formFields(Uint8Array.of(0x61, 0x3d, 0xc3, 0x25, 0x41, 0x39))).toEqual([
         ['a', '\u00e9'],

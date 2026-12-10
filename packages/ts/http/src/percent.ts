@@ -73,6 +73,18 @@ export function percentForm(bytes: Uint8Array | string): string {
  * nothing between two `&` is no field.
  */
 export function formFields(written: string | Uint8Array): [string, string][] {
+    if (typeof written === 'string' && !/[%+]/u.test(written)) {
+        // Nothing is escaped, so each field is the text as it is written, with half a character
+        // as U+FFFD, as its UTF-8 reads: cut where it is written, and neither encoded nor decoded.
+        return written
+            .replace(/[\uD800-\uDFFF]/gu, '\uFFFD')
+            .split('&')
+            .filter((field) => field !== '')
+            .map((field) => {
+                const equals = field.indexOf('=');
+                return equals < 0 ? [field, ''] : [field.slice(0, equals), field.slice(equals + 1)];
+            });
+    }
     // The form is cut where it is written and each part decoded as its bytes: a decoder of text
     // would replace half a character that the other half follows encoded. Each part is a view of
     // the bytes, so nothing is copied before it is decoded.
