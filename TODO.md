@@ -243,6 +243,42 @@ that serves every language at once.
       `wasm32-wasip2`, with its vectors run under wasmtime, for Spin and
       wasmCloud applications in any language. Size: M.
 
+- [ ] **P9.31 `units`: durations and rates in words.** (agent:
+      `lunarlight-extractor`, S) `250ms`, `45s`, `30m`, `12h`, `14d`, `2w`
+      read and written in the largest whole unit, and a rate such as
+      `5/min`, in the crate and its TS twin, with vectors; two consumers
+      carry copies.
+- [ ] **P9.32 `ip`: whether an address is public.** (agent:
+      `lunarlight-extractor`, S) One answer, from IANA's registries, with a
+      consumer's 61 addresses as vectors, in the crate and its TS twin;
+      four consumers carry copies that disagree.
+- [ ] **P9.33 `version`: dependency-bot titles.** (agent:
+      `lunarlight-extractor`, S) "Bump X from A to B" and the other bots'
+      forms read into a package and its two versions, at L1, in the crate
+      and its TS twin, with vectors.
+- [ ] **P9.34 A listing read back to where the last poll stopped.**
+      (agent: `lunarlight-extractor`, M) Page stamps per item and a cursor
+      holding validators (ETag, Last-Modified) and the ids seen, then stop,
+      over `http`, which `forge`'s listings and `feed` both use, with
+      vectors.
+- [ ] **P9.35 `aws`: Secrets Manager.** (agent: `lunarlight-extractor`, S)
+      `GetSecretValue` as a request value, signed by SigV4, and its answer
+      read into named values, each a `Secret`; Rust only.
+- [ ] **P9.36 `forge`: GraphQL requests.** (agent: `lunarlight-extractor`,
+      M) GitHub's and GitLab's GraphQL: an owner's repositories in one
+      query, merge-queue entries, their paging and the rate-limit answers
+      `pace` reads, sans-IO, with vectors.
+- [ ] **P9.37 A Durable Object store from a Worker.** (agent:
+      `lunarlight-extractor`, M) `store-durable-object` reached from a
+      Worker through a stub made in each request, the `Sql` port on the
+      Worker side.
+- [ ] **P9.38 AWS Lambda's HTTP payload 2.0.** (agent:
+      `lunarlight-extractor`, S) A Function URL's or API Gateway v2's
+      request and response values, cookies included; Rust only.
+- [ ] **P9.39 `store`: a value split over numbered keys.** (agent:
+      `lunarlight-extractor`, S) For a key-value store whose values are
+      small (Akamai EdgeKV): one value written over numbered keys and read
+      back whole, with a conformance test.
 Not now, each with what would change that:
 
 - **napi-rs for Node.** The TS packages already run the wasm build in Node.
@@ -827,9 +863,12 @@ the architecture table lands with the crate.
       as Slack's 150 characters for a title, 3000 for a section and 50
       blocks, and Discord's 2000 characters with mentions of nobody. The
       owner's choice: a second project, in another language, asks for it,
-      so it is taken. The hard part: the vendors change their limits, a
-      limit counts characters or UTF-16 units, and an incoming-webhook
-      URL is a credential.
+      so it is taken. Confirmed (2026-12-10): Matrix and Mastodon beside
+      Slack, Discord and Teams, as a consumer already posts to all five;
+      its PHP side comes through the extension (P4.0), with no pure-PHP
+      package. The hard part: the vendors change their limits, a limit
+      counts characters or UTF-16 units, and an incoming-webhook URL is a
+      credential.
 - [ ] **P9.17 `lines`: text from bytes.** (agent: `lunarlight-extractor`,
       S) Rust only: bytes read as text with a byte order mark, as UTF-16
       in either byte order, or as Windows-1252 for old exports, which
@@ -983,12 +1022,6 @@ Not now, each with what would change that:
 
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each
   is taken when the owner asks for it.
-- **Duration and rate in words, a listing read back from where a poll
-  stopped, AWS Secrets Manager reads, a public-address check with a
-  consumer's 61 addresses as vectors, a Worker-side Durable Object store,
-  dependency-bot titles, GitHub and GitLab GraphQL requests, Lambda's HTTP
-  payload 2.0, and a value split over numbered keys.** Found in a
-  consumer's code (2026-12-10); each is taken when the owner asks for it.
 
 ---
 
