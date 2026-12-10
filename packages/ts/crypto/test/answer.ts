@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`,
-// `jws/`, `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`, here
+// `jws/`, `claims/`, `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -73,6 +73,10 @@ export async function answer(input: Fields): Promise<unknown> {
     if (path.startsWith('jws/')) {
         fields(input, ['case', 'token', 'accepted', 'jwks', 'most', 'verify']);
         return jws(input);
+    }
+    if (path.startsWith('claims/')) {
+        fields(input, ['case', 'token']);
+        return Compact.read(text(input['token'])).unverifiedClaims();
     }
     if (path.startsWith('algorithm/')) {
         fields(input, ['case', 'jws', 'http']);
