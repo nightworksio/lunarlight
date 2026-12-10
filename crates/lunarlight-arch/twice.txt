@@ -66,10 +66,6 @@ crates/lunarlight-egress-fetch/tests/workerd.rs:fetch_passes_the_suite_inside_wo
 crates/lunarlight-store-d1/tests/workerd.rs:d1_passes_the_suite_inside_workerd
 crates/lunarlight-store-durable-object/tests/workerd.rs:a_durable_object_passes_the_suite_inside_workerd
 
-# Q13.9: one test certificate, written out twice.
-crates/lunarlight-egress-reqwest/src/tls/tests.rs:pem
-crates/lunarlight-store-postgres/tests/databases/server.rs:pem
-
 # Not in Q13: the two Spin examples answer a request the same way.
 crates/lunarlight-egress-spin/examples/spin_component.rs:component::answer
 crates/lunarlight-store-spin/examples/spin_component.rs:component::answer
