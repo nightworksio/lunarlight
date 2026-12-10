@@ -11,8 +11,8 @@ mod runner {
 
     use jiff::{SignedDuration, Timestamp};
     use lunarlight_redact::{
-        Alike, Builder, Gate, Keys, Learned, Redactor, Report, RuleError, Shape, Stream, TooMany,
-        spellings, spellings_in_either_case,
+        Alike, Builder, Checksum, Gate, Keys, Learned, Redactor, Report, RuleError, Shape, Stream,
+        TooMany, spellings, spellings_in_either_case,
     };
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::FakeClock;
@@ -44,10 +44,14 @@ mod runner {
             given["name"].as_str().unwrap(),
             given["pattern"].as_str().unwrap(),
         )?;
-        match given["proof"].as_str() {
-            Some(proof) => shape.proven_by(proof),
-            None => Ok(shape),
-        }
+        let shape = match given["proof"].as_str() {
+            Some(proof) => shape.proven_by(proof)?,
+            None => shape,
+        };
+        Ok(match given["checksum"].as_str() {
+            Some(name) => shape.checked_by(Checksum::named(name).unwrap()),
+            None => shape,
+        })
     }
 
     fn known(given: &Value) -> Secret<String> {

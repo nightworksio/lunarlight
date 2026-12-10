@@ -160,6 +160,191 @@ fn a_shape_stops_where_its_value_does() {
     );
 }
 
+/// A body of `length` characters for a made-up token, of the letters and
+/// digits a random one has.
+fn body(length: usize) -> String {
+    "n0tAr3alK3yF0rAny".chars().cycle().take(length).collect()
+}
+
+fn none() -> Vec<String> {
+    Vec::new()
+}
+
+#[test]
+fn a_vendors_key_is_taken_by_its_prefix_and_its_length() {
+    let keys = [
+        ("anthropic", joined("sk-<>ant-api03-") + &body(93) + "AA"),
+        ("anthropic", joined("sk-<>ant-admin01-") + &body(93) + "AA"),
+        ("anthropic", joined("sk-<>ant-oat01-") + &body(93) + "AA"),
+        ("openai", joined("sk-<>proj-") + &body(156)),
+        ("openai", joined("sk-<>admin-") + &body(60)),
+        ("openai", joined("sk-<>svcacct-") + &body(156)),
+        (
+            "openai",
+            joined("sk-<>") + &body(20) + "T3BlbkFJ" + &body(20),
+        ),
+        ("linear", joined("lin_<>api_") + &body(40)),
+        ("linear", joined("lin_<>oauth_") + &body(64)),
+        ("npm", joined("npm_<>") + &body(36)),
+        (
+            "shopify",
+            joined("shp<>at_") + &"0123456789abcdef".repeat(2),
+        ),
+        (
+            "shopify",
+            joined("shp<>rt_") + &"0123456789abcdef".repeat(2),
+        ),
+        (
+            "shopify",
+            joined("shp<>ss_") + &"0123456789abcdef".repeat(2),
+        ),
+        ("sendgrid", joined("S<>G.") + &body(22) + "." + &body(43)),
+        ("cloudflare", joined("cf<>ut_") + &body(46)),
+        ("cloudflare", joined("cf<>at_") + &body(46)),
+        ("cloudflare", joined("cf<>k_") + &body(46)),
+        ("cloudflare", joined("cf<>oat_") + &body(40)),
+    ];
+    for (name, key) in keys {
+        let shape = standard(name);
+        for line in [
+            key.clone(),
+            format!("KEY={key}"),
+            format!("\"key\": \"{key}\","),
+            format!("Authorization: {key}"),
+            format!(r"said:\n{key}"),
+            format!("key%3D{key}&a=b"),
+        ] {
+            assert_eq!(found(&shape, &line), [key.as_str()], "{name} in {line}");
+        }
+    }
+}
+
+#[test]
+fn what_only_starts_like_a_vendors_key_is_left() {
+    let near = [
+        (
+            "anthropic",
+            "export ANTHROPIC_API_KEY=sk-ant-...".to_owned(),
+        ),
+        ("anthropic", joined("sk-<>ant-api03-") + &body(19)),
+        ("anthropic", joined("sk-<>ant-") + &body(40)),
+        (
+            "openai",
+            "a task-specific tool, a desk-admin-panel-component".to_owned(),
+        ),
+        ("openai", "task-".to_owned() + &body(48)),
+        (
+            "openai",
+            "sk-admin-panel-component-wrapper-for-review".to_owned(),
+        ),
+        (
+            "openai",
+            "use sk-learn-and-its-examples-for-classification".to_owned(),
+        ),
+        ("openai", joined("sk-<>proj-") + &body(19)),
+        ("openai", joined("sk-<>") + &body(31)),
+        ("linear", joined("lin_<>api_") + &body(39)),
+        ("linear", joined("lin_<>wh_") + &body(40)),
+        (
+            "npm",
+            "npm_config_cache npm_package_name npm_lifecycle_event".to_owned(),
+        ),
+        ("npm", joined("npm_<>") + &body(35)),
+        ("shopify", joined("shp<>at_") + &body(31)),
+        ("sendgrid", "SG.example.com and SG.mail.send".to_owned()),
+        ("sendgrid", joined("S<>G.") + &body(22) + "." + &body(39)),
+        ("cloudflare", joined("cf<>ut_") + &body(39)),
+        (
+            "cloudflare",
+            "cfoat_ is what wrangler login hands out".to_owned(),
+        ),
+    ];
+    for (name, line) in near {
+        assert_eq!(found(&standard(name), &line), none(), "{name} in {line}");
+    }
+}
+
+#[test]
+fn an_iban_is_taken_where_its_checksum_holds() {
+    let iban = standard("iban");
+    for (line, taken) in [
+        ("IBAN NL91ABNA0417164300 voor", "NL91ABNA0417164300"),
+        ("IBAN: NL91 ABNA 0417 1643 00.", "NL91 ABNA 0417 1643 00"),
+        ("rekening BE68 5390 0754 7034 2026", "BE68 5390 0754 7034"),
+        (
+            "/IBAN/DE89370400440532013000/BIC/",
+            "DE89370400440532013000",
+        ),
+        (r"to:\nGB29NWBK60161331926819", "GB29NWBK60161331926819"),
+        ("iban%3DNO9386011117947", "NO9386011117947"),
+        ("NL91ABNA0417164300", "NL91ABNA0417164300"),
+    ] {
+        assert_eq!(found(&iban, line), [taken], "{line}");
+    }
+    for line in [
+        "IBAN NL91ABNA0417164301",
+        "IBAN NL00BANK0123456789",
+        "XNL91ABNA0417164300",
+        "NL91ABNA0417164300X",
+        ":25:NL91ABNA0417164300EUR",
+        "nl91abna0417164300",
+        "RF18539007547034",
+        "order AB12CDEF3456789012 shipped",
+        "NL91 ABNA 0417 1643 0012",
+    ] {
+        assert_eq!(found(&iban, line), none(), "{line}");
+    }
+}
+
+#[test]
+fn a_bsn_is_taken_where_its_eleven_test_holds() {
+    let bsn = standard("bsn");
+    for (line, taken) in [
+        ("BSN 123456782.", "123456782"),
+        ("bsn=111222333&a=b", "111222333"),
+        ("\"bsn\": \"123456782\"", "123456782"),
+        ("%20123456782", "123456782"),
+        (r"\n123456782", "123456782"),
+        ("burgerservicenummer: 123456782, geboren", "123456782"),
+        ("(123456782)", "123456782"),
+    ] {
+        assert_eq!(found(&bsn, line), [taken], "{line}");
+    }
+    for line in [
+        "order 123456789 shipped",
+        "123456782,50 euro",
+        "1.123456782",
+        "3.141592653",
+        "order-123456782",
+        "user_123456782",
+        "1234567820",
+        "12345678",
+        "a123456782",
+        "123456782ms",
+        "1234.56.782",
+        "000000000",
+    ] {
+        assert_eq!(found(&bsn, line), none(), "{line}");
+    }
+}
+
+#[test]
+fn a_checksum_keeps_its_value_and_a_proof_is_asked_of_it() {
+    let shape = Shape::new("account", "account ([A-Z0-9 ]+)")
+        .unwrap()
+        .checked_by(Checksum::Iban);
+    assert_eq!(
+        found(&shape, "account BE68 5390 0754 7034 2026"),
+        ["BE68 5390 0754 7034"]
+    );
+    let proven = shape.proven_by("^NL").unwrap();
+    assert_eq!(found(&proven, "account BE68 5390 0754 7034"), none());
+    assert_eq!(
+        found(&proven, "account NL91 ABNA 0417 1643 00"),
+        ["NL91 ABNA 0417 1643 00"]
+    );
+}
+
 /// How far a search for `pattern` looks from `at`, and where what it finds ends.
 ///
 /// The search `regex` does, one byte at a time: every way the pattern can still
@@ -231,7 +416,7 @@ fn no_shape_that_ships_looks_much_further_than_it_removes() {
     let ascii = syntax::Config::new().unicode(false).utf8(false);
     let patterns = SHAPES
         .iter()
-        .flat_map(|(_, pattern, proof)| [Some(*pattern), *proof])
+        .flat_map(|(_, pattern, proof, _)| [Some(*pattern), *proof])
         .flatten();
     for pattern in patterns {
         let nfa = NFA::compiler()
@@ -305,7 +490,7 @@ fn no_pattern_that_ships_goes_back_further_than_a_line_is_long() {
     let ascii = syntax::Config::new().unicode(false).utf8(false);
     let patterns = SHAPES
         .iter()
-        .flat_map(|(_, pattern, proof)| [Some(*pattern), *proof])
+        .flat_map(|(_, pattern, proof, _)| [Some(*pattern), *proof])
         .chain([Some(RANDOM), Some(block::WITHIN)])
         .flatten();
     for pattern in patterns {

@@ -11,7 +11,8 @@ kinds of rule that work together in a `Redactor`:
   forms and logs write it. One set of keys serves both, so a document and
   the line it was logged on lose the same values;
 - **by shape** (`Shape`): text that only a credential is written as, so
-  a token nobody registered is still caught;
+  a token nobody registered is still caught, and an IBAN or a Dutch BSN
+  whose `Checksum` holds;
 - **by value** (`Builder::known`): the exact secrets this process holds,
   which need no shape at all.
 
@@ -52,7 +53,13 @@ What it leaves:
   `\n` or `%0A`, because those are a JWT's own characters, so it is the tail
   of a longer word and a search that tried each `eyJ` in a run of them would
   read the run once for every one;
-- the lines of a private key's body with neither its first line nor its end.
+- the lines of a private key's body with neither its first line nor its end;
+- an IBAN in small letters, spaced other than in groups of four, or glued
+  to what follows it, as MT940 writes an account and its currency
+  (`:25:` and the IBAN and `EUR`), and a BSN written in groups
+  (`1234.56.782`), glued to a letter, or after a `.`, a `,`, a `-` or a
+  `_`, where it reads as part of an amount or a name;
+- a key with no prefix of its own, as Cloudflare's from before 2026.
 
 What it takes and need not:
 
@@ -63,7 +70,10 @@ What it takes and need not:
 - after a private key that never ends, the lines of one word right after it,
   and the break before the line that follows;
 - above the end of a private key that has no beginning, the lines of
-  Base64 right above it, as many as 128, whatever they encode.
+  Base64 right above it, as many as 128, whatever they encode;
+- a number of nine digits on its own that passes the 11-test, as about one
+  in eleven do, and a country's two letters, two digits and the length of
+  its IBAN in capitals that pass mod 97, as one in 97 do.
 
 ## Beside the redactor
 
