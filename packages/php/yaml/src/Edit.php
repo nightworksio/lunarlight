@@ -232,6 +232,13 @@ final class Edit
      * `text` with the keys of `path` added after the line `end` is on, at `column`, each a mapping
      * within the one before but the last, which holds `value`.
      *
+     * A text that does not end in a line end is given one before the keys, but for one whose last
+     * line is spaces alone: a block that keeps its line ends reads such a line as one of them where a
+     * line end follows it, and at the end of the text only where it is as deep as the block's lines,
+     * or where the block has no other line. Where ending the line would make it one more, it holds
+     * nothing the text says, and the keys take its place. A tab may be a block's text, and is never
+     * taken away.
+     *
      * @param list<string> $path
      */
     private static function added(
@@ -247,9 +254,15 @@ final class Edit
     ): string {
         $break = Walker::lineEnd($text);
         $at = Walker::afterLine($text, $end);
+        $after = substr($text, $at);
         $lines = '';
         if ($at === \strlen($text) && $text !== '' && !str_ends_with($text, "\n") && !str_ends_with($text, "\r")) {
-            $lines .= $break;
+            $line = max((int) strrpos("\n" . $text, "\n"), (int) strrpos("\r" . $text, "\r"));
+            if (trim(substr($text, $line), ' ') === '' && !Walker::alike($text, $text . $break)) {
+                $at = $line;
+            } else {
+                $lines .= $break;
+            }
         }
         $indent = $column;
         foreach ($path as $number => $name) {
@@ -261,6 +274,6 @@ final class Edit
             $indent += $step;
         }
 
-        return substr($text, 0, $at) . $lines . substr($text, $at);
+        return substr($text, 0, $at) . $lines . $after;
     }
 }

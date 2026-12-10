@@ -299,6 +299,35 @@ final class Walker
         return \strlen(rtrim(substr($text, 0, $end), " \t\n\r"));
     }
 
+    /**
+     * Whether two texts read as the same events, wherever each is. A text the parser refuses reads
+     * as the events before the refusal.
+     */
+    public static function alike(#[SensitiveParameter] string $one, #[SensitiveParameter] string $other): bool
+    {
+        return self::events($one) === self::events($other);
+    }
+
+    /**
+     * The events `text` reads as, without where each is, up to the first the parser refuses.
+     *
+     * @return list<array{EventKind, int, bool, string, Style}>
+     */
+    private static function events(#[SensitiveParameter] string $text): array
+    {
+        $parser = new Parser(mb_str_split($text, 1, 'UTF-8'));
+        $found = [];
+        try {
+            while (($event = $parser->next()) !== null) {
+                $found[] = [$event->kind, $event->anchor, $event->tagged, $event->text, $event->style];
+            }
+        } catch (ScanError) {
+            // What the parser refuses ends the events.
+        }
+
+        return $found;
+    }
+
     /** The line end of the text's first line, or `\n` for a text of one line. */
     public static function lineEnd(#[SensitiveParameter] string $text): string
     {

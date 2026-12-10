@@ -226,6 +226,10 @@ final class EditTest extends TestCase
         self::assertSame("\n", Walker::lineEnd('a'));
         self::assertSame("\r\n", Walker::lineEnd("a\r\n"));
         self::assertSame("\r", Walker::lineEnd("a\rb"));
+        self::assertTrue(Walker::alike('a: 1', '{a: 1}'));
+        self::assertTrue(Walker::alike('a: [1', 'a: [1, '));
+        self::assertFalse(Walker::alike('a: [1', 'a: 1'));
+        self::assertFalse(Walker::alike("a: |+\n  x\n ", "a: |+\n  x\n \n"));
     }
 
     public function testAQuotedValueKeepsTheCommentAfterIt(): void
