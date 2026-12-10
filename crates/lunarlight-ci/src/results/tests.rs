@@ -54,6 +54,7 @@ fn the_service_is_the_origin_of_its_url_asked_with_the_runtime_token() {
     assert_eq!(header(&request, "content-type"), "application/json");
     assert_eq!(header(&request, "accept"), "application/json");
     assert_eq!(request.most, MOST_ANSWER_BYTES);
+    assert_eq!(MOST_ANSWER_BYTES, 1_048_576, "a mebibyte");
     assert!(request.repeats());
     assert_eq!(
         body(&request),
@@ -227,12 +228,20 @@ fn the_service_is_named_by_the_job_s_variables() {
 fn neither_the_service_nor_an_address_shows_what_it_grants() {
     let results = results();
     let shown = format!("{results:?}");
+    assert_eq!(
+        shown,
+        r#"Results { origin: "https://results.example", .. }"#
+    );
     assert!(
         !shown.contains(&token(RUN)) && !shown.contains("run-1"),
         "{shown}"
     );
     let signed = signed();
     assert_eq!(signed.origin(), "https://blob.example");
+    assert_eq!(
+        format!("{signed:?}"),
+        r#"Signed { origin: "https://blob.example", .. }"#
+    );
     let shown = format!("{signed:?} {}", signed.upload(b"x".to_vec(), "text/plain"));
     assert!(!shown.contains("an-invented-signature"), "{shown}");
     assert_eq!(
@@ -356,6 +365,9 @@ fn what_is_kept_answers_its_id_written_as_text_or_as_a_number() {
     for unanswered in [
         r#"{"ok":true,"entry_id":"-1"}"#,
         r#"{"ok":true,"entry_id":""}"#,
+        // A sign is no digit, though Rust's own reading of a number takes
+        // a `+`.
+        r#"{"ok":true,"entry_id":"+5"}"#,
         r#"{"ok":true,"entry_id":"99999999999999999999"}"#,
         r#"{"ok":true,"entry_id":-1}"#,
         r#"{"ok":true,"entry_id":true}"#,

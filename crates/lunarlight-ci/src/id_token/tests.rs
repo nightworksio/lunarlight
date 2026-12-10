@@ -112,6 +112,13 @@ fn a_url_with_no_query_takes_the_audience_as_its_query_and_none_is_added_unasked
 fn the_request_shows_neither_its_url_nor_its_token() {
     let asking = asked(&github(&[]), &Ask::new());
     let shown = format!("{asking:?} {}", asking.request());
+    assert_eq!(
+        format!("{asking:?}"),
+        format!(
+            "Asking {{ ci: GithubActions, request: {:?}, audience: None, .. }}",
+            asking.request()
+        )
+    );
     assert!(!shown.contains("an-invented-request-token"), "{shown}");
     assert!(!shown.contains("idtoken"), "{shown}");
 }
@@ -481,5 +488,20 @@ fn every_kind_has_its_name_and_says_what_to_do() {
     assert_eq!(
         IdTokenError::new(IdTokenKind::Refused, None).to_string(),
         "the CI refused the request for an ID token"
-    );
+    ); // Each CI is told what to change in its own words: Azure's step maps
+    // its access token, any other job asks for the permission.
+    let said = |reason, ci| IdTokenError::new(reason, Some(ci)).to_string();
+    for (ci, granted, unnamed) in [
+        (
+            Ci::AzurePipelines,
+            AZURE_ACCESS_TOKEN,
+            AZURE_SERVICE_CONNECTION,
+        ),
+        (Ci::GithubActions, GITHUB_REQUEST_TOKEN, "id_tokens"),
+    ] {
+        let not_granted = said(IdTokenKind::NotGranted, ci);
+        assert!(not_granted.contains(granted), "{not_granted}");
+        let not_named = said(IdTokenKind::Unnamed, ci);
+        assert!(not_named.contains(unnamed), "{not_named}");
+    }
 }
