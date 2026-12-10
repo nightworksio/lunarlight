@@ -1,5 +1,5 @@
 //! Layer 0, base: a closed set of values, each written as one name and
-//! found again by it.
+//! found again by it, and the known name a misspelt one most likely meant.
 //!
 //! A format, a language, a casing, a forge: a component lists the values
 //! it knows as an enum, writes each as one name, the same in every language
@@ -37,19 +37,49 @@
 //! ```
 //!
 //! `ALL` stays an array and `name` a `const fn` of the set's own, so a set
-//! keeps what it had and gains only `named`: nothing has to bring a trait
-//! into scope to call it.
+//! keeps what it had and gains only `named` and `nearest`: nothing has to
+//! bring a trait into scope to call them.
+//!
+//! A name nobody knows is refused best with the name that was meant:
+//! [`nearest`] finds it among any known names, within a [`Budget`] of
+//! edits, and `Set::nearest` among a set's. A budget and a distance are
+//! counted in characters, Unicode scalar values, never in bytes; only
+//! ASCII's letters are compared without their case; and of two names
+//! equally near, the first listed is the one.
+//!
+//! ```
+//! use lunarlight_named::{Budget, nearest};
+//!
+//! let known = ["newCode", "trees", "uncovered"];
+//! assert_eq!(nearest("newcode", known, Budget::STANDARD), Some("newCode"));
+//! assert_eq!(nearest("tress", known, Budget::STANDARD), Some("trees"));
+//! assert_eq!(nearest("workers", known, Budget::STANDARD), None);
+//! ```
+//!
+//! The answers are in `vectors/named/`, for every implementation that
+//! reads them.
 
 #![forbid(unsafe_code)]
-// Nothing here counts; the lint keeps it so, as in every core crate.
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod nearest;
+
+pub use nearest::{Budget, edits, nearest};
+
+#[cfg(test)]
+mod tables;
+
 /// Writes `named` for the closed set `$set`: the value of
-/// `$set::ALL` whose `name()` is the name asked for, where one is.
+/// `$set::ALL` whose `name()` is the name asked for, where one is; and
+/// `nearest`, the value whose name a misspelt one most likely meant.
 ///
 /// Names are compared as they are written, case included: a name is the
 /// one spelling every language and every vector writes, and a second
-/// spelling taken would be a second name.
+/// spelling taken would be a second name. `nearest` is for the message
+/// that refuses a name, and never reads one: it says which name was
+/// meant, and the caller still refuses what was written.
 ///
 /// `$set` has an associated constant `ALL`, an array of every value, and a
 /// method `name(self) -> &'static str`.
@@ -62,6 +92,17 @@ macro_rules! named {
             #[must_use]
             pub fn named(name: &str) -> ::core::option::Option<Self> {
                 Self::ALL.into_iter().find(|value| value.name() == name)
+            }
+
+            /// The value whose name `name` most likely meant, within the
+            /// standard budget of edits of `lunarlight_named`, where one is
+            /// near enough: for a message that refuses `name`, never to
+            /// read it as that value.
+            #[must_use]
+            pub fn nearest(name: &str) -> ::core::option::Option<Self> {
+                let names = Self::ALL.map(|value| value.name());
+                let meant = $crate::nearest(name, names, $crate::Budget::STANDARD)?;
+                Self::ALL.into_iter().find(|value| value.name() == meant)
             }
         }
     };
@@ -97,6 +138,17 @@ mod tests {
         }
         for other in ["", "Round", "ROUND", "round ", " round", "squar", "square_"] {
             assert_eq!(Shape::named(other), None, "{other:?}");
+        }
+    }
+
+    #[test]
+    fn a_misspelt_name_finds_the_value_it_meant_and_a_far_one_none() {
+        assert_eq!(Shape::nearest("Round"), Some(Shape::Round));
+        assert_eq!(Shape::nearest("squar"), Some(Shape::Square));
+        assert_eq!(Shape::nearest("square_3"), Some(Shape::Square2));
+        assert_eq!(Shape::nearest("SQUARE"), Some(Shape::Square));
+        for far in ["", "oval", "triangle"] {
+            assert_eq!(Shape::nearest(far), None, "{far:?}");
         }
     }
 }

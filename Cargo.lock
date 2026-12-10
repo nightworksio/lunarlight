@@ -2159,6 +2159,11 @@ dependencies = [
 [[package]]
 name = "lunarlight-named"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "lunarlight-oauth"

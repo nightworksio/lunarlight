@@ -1,7 +1,7 @@
 # lunarlight-named
 
 Layer 0, base: a closed set of values, each written as one name and
-found again by it.
+found again by it, and the known name a misspelt one most likely meant.
 
 A format, a language, a casing, a forge: a component lists the values
 it knows as an enum, writes each as one name, the same in every language
@@ -39,8 +39,27 @@ assert_eq!(Shape::named("Square"), None);
 ```
 
 `ALL` stays an array and `name` a `const fn` of the set's own, so a set
-keeps what it had and gains only `named`: nothing has to bring a trait
-into scope to call it.
+keeps what it had and gains only `named` and `nearest`: nothing has to
+bring a trait into scope to call them.
+
+A name nobody knows is refused best with the name that was meant:
+`nearest` finds it among any known names, within a `Budget` of
+edits, and `Set::nearest` among a set's. A budget and a distance are
+counted in characters, Unicode scalar values, never in bytes; only
+ASCII's letters are compared without their case; and of two names
+equally near, the first listed is the one.
+
+```rust
+use lunarlight_named::{Budget, nearest};
+
+let known = ["newCode", "trees", "uncovered"];
+assert_eq!(nearest("newcode", known, Budget::STANDARD), Some("newCode"));
+assert_eq!(nearest("tress", known, Budget::STANDARD), Some("trees"));
+assert_eq!(nearest("workers", known, Budget::STANDARD), None);
+```
+
+The answers are in `vectors/named/`, for every implementation that
+reads them.
 
 ## Lunarlight
 
