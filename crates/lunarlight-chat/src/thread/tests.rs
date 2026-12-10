@@ -238,37 +238,31 @@ fn a_single_target_cuts_a_post_to_one_message_ended_with_an_ellipsis() {
 
 #[test]
 fn an_ellipsis_never_follows_a_code_block_s_fence_on_its_line() {
-    let fenced = Text {
-        body: "```\ncode\n```".to_owned(),
-        html: None,
-    };
+    let fenced = Text(Message::from_parts("```\ncode\n```".to_owned(), None));
     assert_eq!(fenced.ended().body(), "```\ncode\n```\n\u{2026}");
-    let empty = Text {
-        body: String::new(),
-        html: Some(String::new()),
-    };
+    let empty = Text(Message::from_parts(String::new(), Some(String::new())));
     assert_eq!(
         empty.ended(),
-        Text {
-            body: "\u{2026}".to_owned(),
-            html: Some("<p>\u{2026}</p>".to_owned()),
-        }
+        Text(Message::from_parts(
+            "\u{2026}".to_owned(),
+            Some("<p>\u{2026}</p>".to_owned()),
+        ))
     );
-    let paragraph = Text {
-        body: "a".to_owned(),
-        html: Some("<p>a</p>\n".to_owned()),
-    };
+    let paragraph = Text(Message::from_parts(
+        "a".to_owned(),
+        Some("<p>a</p>\n".to_owned()),
+    ));
     assert_eq!(paragraph.ended().html(), Some("<p>a\u{2026}</p>"));
-    let list = Text {
-        body: "- a".to_owned(),
-        html: Some("<ul>\n<li>a</li>\n</ul>".to_owned()),
-    };
+    let list = Text(Message::from_parts(
+        "- a".to_owned(),
+        Some("<ul>\n<li>a</li>\n</ul>".to_owned()),
+    ));
     assert_eq!(
         list.ended(),
-        Text {
-            body: "- a\u{2026}".to_owned(),
-            html: Some("<ul>\n<li>a</li>\n</ul><p>\u{2026}</p>".to_owned()),
-        }
+        Text(Message::from_parts(
+            "- a\u{2026}".to_owned(),
+            Some("<ul>\n<li>a</li>\n</ul><p>\u{2026}</p>".to_owned()),
+        ))
     );
 }
 

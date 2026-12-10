@@ -47,35 +47,27 @@ pub(crate) struct Head {
 /// The text of one message in the vendor's markup, and its HTML where the
 /// vendor reads HTML beside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Text {
-    body: String,
-    html: Option<String>,
-}
+pub(crate) struct Text(Message);
 
 impl Text {
     /// The text `message` is.
     fn of(message: &Message) -> Self {
-        Self {
-            body: message.body().to_owned(),
-            html: message.html().map(ToOwned::to_owned),
-        }
+        Self(message.clone())
     }
 
     /// The text, in the vendor's markup.
     pub(crate) fn body(&self) -> &str {
-        &self.body
+        self.0.body()
     }
 
     /// The HTML beside it, where there is one.
     pub(crate) fn html(&self) -> Option<&str> {
-        self.html.as_deref()
+        self.0.html()
     }
 
     /// Its length as `measure` counts it, its HTML with it.
     fn size(&self, measure: Measure) -> usize {
-        measure
-            .count(&self.body)
-            .saturating_add(self.html.as_deref().map_or(0, |html| measure.count(html)))
+        self.0.size(measure)
     }
 
     /// The same text, ended with `…` to say that more was cut off: after
@@ -84,27 +76,27 @@ impl Text {
     /// inside its last paragraph, or as a paragraph of its own.
     fn ended(&self) -> Self {
         let fenced = self
-            .body
+            .body()
             .lines()
             .next_back()
             .is_some_and(|line| line.starts_with("```"));
-        let body = if fenced || self.body.is_empty() {
-            [self.body.as_str(), ELLIPSIS]
+        let body = if fenced || self.body().is_empty() {
+            [self.body(), ELLIPSIS]
                 .into_iter()
                 .filter(|piece| !piece.is_empty())
                 .collect::<Vec<_>>()
                 .join("\n")
         } else {
-            format!("{}{ELLIPSIS}", self.body)
+            format!("{}{ELLIPSIS}", self.body())
         };
-        let html = self.html.as_deref().map(|html| {
+        let html = self.html().map(|html| {
             let html = html.trim_end();
             match html.strip_suffix("</p>") {
                 Some(open) => format!("{open}{ELLIPSIS}</p>"),
                 None => format!("{html}<p>{ELLIPSIS}</p>"),
             }
         });
-        Self { body, html }
+        Self(Message::from_parts(body, html))
     }
 }
 

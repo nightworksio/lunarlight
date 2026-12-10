@@ -7,6 +7,8 @@
 //! the vendor's own form, and where the vendor is told whom a message may
 //! ping, as Discord and Matrix are, it is told exactly these.
 
+use lunarlight_http::idempotency::is_uuid;
+
 use crate::error::{Error, Kind};
 use crate::vendor::{MATRIX_TO, Vendor};
 
@@ -116,7 +118,7 @@ impl Mention {
             (Vendor::Slack, Whom::Role) => slack_id(&self.id, &['S']),
             (Vendor::Discord, _) => crate::target::snowflake(&self.id),
             (Vendor::Matrix, Whom::User) => matrix_user(&self.id),
-            (Vendor::Teams, Whom::User) => guid(&self.id) && shown_name(self.shown()),
+            (Vendor::Teams, Whom::User) => is_uuid(&self.id) && shown_name(self.shown()),
             (Vendor::Matrix | Vendor::Teams, Whom::Role) | (Vendor::Mastodon, _) => false,
         }
     }
@@ -200,16 +202,6 @@ fn matrix_user(user: &str) -> bool {
                         .bytes()
                         .all(|byte| byte.is_ascii_alphanumeric() || b".-:[]".contains(&byte))
             })
-}
-
-/// Whether `id` is a GUID, as Microsoft Entra writes an object id: five
-/// groups of 8, 4, 4, 4 and 12 hexadecimal digits.
-fn guid(id: &str) -> bool {
-    let groups: Vec<&str> = id.split('-').collect();
-    groups.len() == 5
-        && groups.iter().zip([8, 4, 4, 4, 12]).all(|(group, length)| {
-            group.len() == length && group.bytes().all(|byte| byte.is_ascii_hexdigit())
-        })
 }
 
 /// Whether `name` is one a Teams mention shows as it is, in its text and
