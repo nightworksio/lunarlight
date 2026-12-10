@@ -1,6 +1,7 @@
 // A comment kept up to date: found by a marker it carries, edited in place, or made where there is
 // none.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import {
     type Flow,
     type HttpRequest,
@@ -80,8 +81,8 @@ type Stage = 'listing' | 'editing' | 'making';
  *
  * The marker is written at the end of the text, on a line of its own, as an HTML comment, which the
  * forges show nothing of. Anyone who may comment may write it too, so only a comment of the account
- * the flow is told writes it is taken for it: a marker in anyone else's is passed over, and their
- * comment is never edited.
+ * the flow is told writes it, its login in any ASCII case, is taken for it: a marker in anyone
+ * else's is passed over, and their comment is never edited.
  */
 export class Keeping implements Flow<Kept | undefined> {
     readonly #repository: Repository;
@@ -146,9 +147,18 @@ export class Keeping implements Flow<Kept | undefined> {
         return run(this, send);
     }
 
-    /** Whether `comment` is the one kept. */
+    /**
+     * Whether `comment` is the one kept. A login is compared in any ASCII case: each forge reads it
+     * so, and may answer it in a case other than the caller wrote, which would have a comment made
+     * anew on every run.
+     */
     #holds(comment: Comment): boolean {
-        return comment.author()?.login() === this.#author && comment.body().includes(this.#marker);
+        const login = comment.author()?.login();
+        return (
+            login !== undefined &&
+            lower(login) === lower(this.#author) &&
+            comment.body().includes(this.#marker)
+        );
     }
 
     /**
