@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-ical",
+  "description": "iCalendar files read within bounds and written so that nothing in a value can start a property of its own, as the Rust crate reads and writes them",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/ical"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. ical/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^"
+  }
+}

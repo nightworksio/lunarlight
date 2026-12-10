@@ -1,0 +1,339 @@
+import { inspect } from 'node:util';
+
+import { expect, test } from 'vitest';
+
+import { tables } from '../../tools/files.ts';
+import {
+    Calendar,
+    Component,
+    Duration,
+    Event,
+    IcalError,
+    KINDS,
+    Limits,
+    MOST_BYTES,
+    MOST_COMPONENTS,
+    MOST_DEPTH,
+    MOST_LINE_BYTES,
+    MOST_LINE_OCTETS,
+    MOST_PARAMS,
+    MOST_PROPERTIES,
+    Property,
+    When,
+    fold,
+    says,
+} from '../src/index.ts';
+
+const NOW = new Date('2026-12-03T10:00:00Z');
+
+/** What `run` refuses, as its kind and its line. */
+function refused(run: () => unknown): readonly [string, number | undefined] {
+    try {
+        run();
+    } catch (error) {
+        if (error instanceof IcalError) {
+            return [error.kind, error.line];
+        }
+        throw error;
+    }
+    throw new Error('nothing was refused');
+}
+
+test('the bounds and each kind are the crate tables', () => {
+    const { KINDS: kinds, ...bounds } = tables('ical');
+    expect(bounds).toEqual({
+        MOST_BYTES,
+        MOST_COMPONENTS,
+        MOST_DEPTH,
+        MOST_LINE_BYTES,
+        MOST_LINE_OCTETS,
+        MOST_PARAMS,
+        MOST_PROPERTIES,
+    });
+    expect(KINDS).toEqual(kinds);
+    expect(says('name')).toBe('a name is not letters, digits and -');
+});
+
+test('a file is written in one fixed order, with CRLF line ends, the frame first', () => {
+    const event = Event.new('a@example.nl', NOW)
+        .withStart(When.utc(new Date('2026-12-24T09:00:00Z')))
+        .withEnd(When.utc(new Date('2026-12-24T10:00:00Z')))
+        .withSummary('Kerst; borrel')
+        .withDescription('Regel 1\n\nRegel 2')
+        .withLocation('Zaal, boven')
+        .withUrl('https://example.nl/x')
+        .withStatus('CONFIRMED');
+    const file = Calendar.new('-//Voorbeeld//Website//NL')
+        .withProperty(Property.raw('METHOD', 'PUBLISH'))
+        .withProperty(Property.text('X-WR-CALNAME', 'Agenda'))
+        .withEvent(event)
+        .write();
+    expect(file).toBe(
+        [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//Voorbeeld//Website//NL',
+            'METHOD:PUBLISH',
+            'X-WR-CALNAME:Agenda',
+            'BEGIN:VEVENT',
+            'UID:a@example.nl',
+            'DTSTAMP:20261203T100000Z',
+            'DTSTART:20261224T090000Z',
+            'DTEND:20261224T100000Z',
+            'SUMMARY:Kerst\\; borrel',
+            'DESCRIPTION:Regel 1\\n\\nRegel 2',
+            'LOCATION:Zaal\\, boven',
+            'URL:https://example.nl/x',
+            'STATUS:CONFIRMED',
+            'END:VEVENT',
+            'END:VCALENDAR',
+            '',
+        ].join('\r\n'),
+    );
+});
+
+test('a text typed by a person never starts a property of its own', () => {
+    const event = Event.new('u\r\nATTENDEE:x', NOW)
+        .withSummary('t\r\nATTENDEE:mailto:x@y.nl')
+        .withLocation('Naam\r\nMETHOD:REQUEST')
+        .withProperty(Property.raw('ORGANIZER', 'mailto:o@y.nl').withParam('CN', ['o\nX-EVIL:3']));
+    const file = Calendar.new('p\r\nX-EVIL:1')
+        .withProperty(Property.raw('METHOD', 'PUBLISH'))
+        .withEvent(event)
+        .write();
+    const names = file
+        .split('\r\n')
+        .filter((line) => line !== '' && !line.startsWith(' '))
+        .map((line) => line.split(/[:;]/u)[0]);
+    expect(names).not.toContain('ATTENDEE');
+    expect(names).not.toContain('X-EVIL');
+    expect(names.filter((name) => name === 'METHOD')).toHaveLength(1);
+    const back = Calendar.read(file).events()[0];
+    expect(back?.uid()).toBe('u\nATTENDEE:x');
+    expect(back?.extra()[0]?.findParam('cn')?.value()).toBe('o\nX-EVIL:3');
+    expect(
+        refused(() =>
+            Calendar.new('p')
+                .withEvent(Event.new('u', NOW).withUrl('https://x\r\nX-EVIL:3'))
+                .write(),
+        ),
+    ).toEqual(['control', undefined]);
+});
+
+test('what is written reads back as it was, and an event ends by an end or by a duration', () => {
+    const event = Event.new('a@example.com', NOW)
+        .withSequence(7)
+        .withStart(When.zoned(2027, 3, 6, 10, 0, 0, 'Europe/Amsterdam'))
+        .withEnd(When.date(2027, 3, 7))
+        .withDuration(new Duration(false, 0, 1800))
+        .withSummary(`Bezichtiging ${'é'.repeat(80)}`)
+        .withStatus('TENTATIVE')
+        .withTransparency('TRANSPARENT')
+        .withComponent(new Component('valarm'));
+    expect(event.end()).toBeUndefined();
+    const file = Calendar.new('p').withEvent(event).write();
+    for (const line of file.split('\r\n')) {
+        expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(MOST_LINE_OCTETS);
+    }
+    const back = Calendar.read(file).events()[0];
+    expect(back?.start()).toEqual(event.start());
+    expect(back?.start()?.zone()).toBe('Europe/Amsterdam');
+    expect(back?.duration()?.toString()).toBe('PT30M');
+    expect(back?.summary()).toBe(event.summary());
+    expect([back?.status(), back?.transparency(), back?.sequence()]).toEqual([
+        'TENTATIVE',
+        'TRANSPARENT',
+        7,
+    ]);
+    expect(back?.stamp()).toEqual(NOW);
+    expect(back?.components()[0]?.name()).toBe('VALARM');
+    expect(back?.line()).toBe(4);
+    expect([back?.end(), back?.description(), back?.location(), back?.url()]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+    ]);
+    const ended = event.withEnd(When.date(2027, 3, 7));
+    expect(ended.duration()).toBeUndefined();
+    const both = new Component('VEVENT', [
+        Property.raw('DTEND', '20261224'),
+        Property.raw('DURATION', 'PT1H'),
+    ]);
+    expect(refused(() => Event.read(both))).toEqual(['end_and_duration', undefined]);
+});
+
+test('a time past four digits of years is refused when written', () => {
+    const ancient = new Date(0);
+    ancient.setUTCFullYear(-1, 5, 1);
+    for (const event of [
+        Event.new('u', ancient),
+        Event.new('u', NOW).withStart(When.date(-1, 1, 1)),
+        Event.new('u', new Date('+010000-01-01T00:00:00Z')),
+    ]) {
+        expect(refused(() => event.toComponent())).toEqual(['year', undefined]);
+    }
+});
+
+test('parts that name no time, and counts past a length, are refused', () => {
+    for (const made of [
+        () => When.date(2026, 2, 30),
+        () => When.date(10_000, 1, 1),
+        () => When.date(2026, 13, 1),
+        () => When.floating(2026, 1, 1, 24, 0, 0),
+        () => When.floating(2026, 1, 1, 0, 60, 0),
+        () => When.floating(2026, 1, 1, 0, 0, 60),
+        () => When.floating(2026, 1, 1, 0, 0, 0.5),
+        () => When.zoned(2026, 1, 1, 0, 0, 0, ''),
+        () => new Duration(false, -1, 0),
+        () => new Duration(false, 0, 4_294_967_296),
+    ]) {
+        expect(made).toThrow(RangeError);
+    }
+});
+
+test('a time has its form, and only a moment in UTC is a moment', () => {
+    const utc = When.utc(new Date('2026-12-24T09:00:00.900+01:00'));
+    expect([utc.form, utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second]).toEqual([
+        'utc',
+        2026,
+        12,
+        24,
+        8,
+        0,
+        0,
+    ]);
+    expect(utc.moment()).toEqual(new Date('2026-12-24T08:00:00Z'));
+    expect(When.utc(new Date('0050-06-01T00:00:00Z')).moment()?.getUTCFullYear()).toBe(50);
+    expect(When.date(2026, 12, 24).moment()).toBeUndefined();
+    expect(When.date(0, 2, 29).form).toBe('date');
+    expect(When.date(2026, 12, 24).zone()).toBeUndefined();
+});
+
+test('a length has its parts and one spelling', () => {
+    const duration = Duration.parse('-P2DT3S');
+    expect([duration?.negative, duration?.days, duration?.seconds]).toEqual([true, 2, 3]);
+    expect(new Duration(true, 0, 0).negative).toBe(false);
+    expect(new Duration(false, 0, 86_400).toString()).toBe('PT24H');
+    expect(Duration.parse('P1D\n')).toBeUndefined();
+});
+
+test('each limit is set by its name and answered by most', () => {
+    const limits = new Limits()
+        .bytes(1)
+        .lineBytes(2)
+        .components(3)
+        .properties(4)
+        .params(5)
+        .depth(6);
+    expect([
+        limits.mostBytes(),
+        limits.mostLineBytes(),
+        limits.mostComponents(),
+        limits.mostProperties(),
+        limits.mostParams(),
+        limits.mostDepth(),
+    ]).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(() => new Limits().depth(-1)).toThrow(RangeError);
+});
+
+test('a refusal says its line, its reason and its limit', () => {
+    let error: unknown;
+    try {
+        Calendar.read(`BEGIN:VCALENDAR\r\nX:${'a'.repeat(20)}`, new Limits().lineBytes(15));
+    } catch (caught) {
+        error = caught;
+    }
+    expect(error).toBeInstanceOf(IcalError);
+    expect((error as IcalError).message).toBe(
+        'line 2: a line is longer than is read, which is 15 bytes',
+    );
+    expect((error as IcalError).most).toBe(15);
+    for (const [kind, unit] of [
+        ['too_many_components', 'components'],
+        ['too_many_properties', 'properties'],
+        ['too_many_params', 'values'],
+        ['too_deep', 'levels'],
+        ['too_large', 'bytes'],
+    ] as const) {
+        expect(new IcalError(kind, undefined, 7).message).toBe(`${says(kind)}, which is 7 ${unit}`);
+    }
+});
+
+test('one calendar is read, more are refused where the second begins, and text is bytes of UTF-8', () => {
+    const one = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n';
+    expect(Calendar.read(one).component().name()).toBe('VCALENDAR');
+    expect(refused(() => Calendar.read(one + one))).toEqual(['several', 3]);
+    expect(Calendar.readAll(new TextEncoder().encode(one + one))).toHaveLength(2);
+    expect(refused(() => Calendar.read(`BEGIN:VCALENDAR\r\nX:a\uD800b\r\nEND:VCALENDAR`))).toEqual([
+        'not_text',
+        2,
+    ]);
+    expect(
+        Calendar.read('BEGIN:VCALENDAR\r\nX:😀\r\nEND:VCALENDAR')
+            .component()
+            .properties()[0]
+            ?.value(),
+    ).toBe('😀');
+});
+
+test('a name is held in upper case and found in any', () => {
+    const property = Property.raw('x-wr-calname', 'a').withParam('language', ['nl']);
+    const component = new Component('vevent')
+        .withProperty(property)
+        .withProperty(Property.raw('X-WR-CALNAME', 'b'));
+    expect(component.name()).toBe('VEVENT');
+    expect(component.find('X-Wr-Calname')).toBe(property);
+    expect(component.findAll('x-WR-calname')).toHaveLength(2);
+    expect(component.find('SUMMARY')).toBeUndefined();
+    expect(property.findParam('TZID')).toBeUndefined();
+    expect(property.params()[0]?.values()).toEqual(['nl']);
+    expect(Property.raw('X', '').withParam('X-NONE', []).params()[0]?.value()).toBe('');
+    expect([property.line(), component.line()]).toEqual([undefined, undefined]);
+});
+
+test('a text is escaped when its property is made and read back whole', () => {
+    const property = Property.text('SUMMARY', 'a;b,c\nd');
+    expect(property.value()).toBe('a\\;b\\,c\\nd');
+    expect(property.asText()).toBe('a;b,c\nd');
+    const list = Property.texts('CATEGORIES', ['a,b', 'c', 'é\\']);
+    expect(list.value()).toBe('a\\,b,c,é\\\\');
+    expect(list.asTexts()).toEqual(['a,b', 'c', 'é\\']);
+    expect(Property.raw('X', ',').asTexts()).toEqual(['', '']);
+});
+
+test('nothing a value says is logged or turned into JSON', () => {
+    const property = Property.text('DESCRIPTION', 'password hunter2').withParam('CN', [
+        'secret name',
+    ]);
+    const event = Event.new('secret-uid', NOW)
+        .withSummary('password hunter2')
+        .withProperty(property);
+    const calendar = Calendar.new('secret product').withEvent(event);
+    for (const value of [property, event, calendar, calendar.component(), property.params()[0]]) {
+        const shown = inspect(value, { depth: 10, showHidden: true }) + JSON.stringify(value);
+        expect(shown).not.toContain('hunter2');
+        expect(shown).not.toContain('secret');
+    }
+});
+
+test('a component nested past any stack is written', () => {
+    let component = new Component('X-0');
+    for (let level = 0; level < 2000; level += 1) {
+        component = new Component('X-1').withComponent(component);
+    }
+    expect(Calendar.new('p').withComponent(component).write().split('BEGIN:')).toHaveLength(2003);
+});
+
+test('lines are folded at 75 octets and never inside a character', () => {
+    const line = `DESCRIPTION:${'é'.repeat(100)}`;
+    const pieces = fold(line).split('\r\n');
+    expect(pieces.length).toBeGreaterThan(2);
+    expect(pieces.map((piece, index) => (index === 0 ? piece : piece.slice(1))).join('')).toBe(
+        line,
+    );
+    expect(pieces.slice(1).every((piece) => piece.startsWith(' '))).toBe(true);
+    expect(fold('a'.repeat(100))).toBe(`${'a'.repeat(75)}\r\n ${'a'.repeat(25)}`);
+    expect(fold(`${'a'.repeat(73)}😀`)).toBe(`${'a'.repeat(73)}\r\n 😀`);
+    expect(fold(`${'a'.repeat(72)}ß`)).toBe(`${'a'.repeat(72)}ß`);
+});
