@@ -214,7 +214,8 @@ final class SignerTest extends TestCase
                 [$jwk, $key] = $algorithm === Algorithm::EcdsaP256Sha256 ? $p256 : $p384;
                 $signature = self::signer($jwk)->sign($algorithm, self::INPUT);
                 self::assertSame($algorithm === Algorithm::EcdsaP256Sha256 ? 64 : 96, \strlen($signature));
-                self::assertSame(1, openssl_verify(self::INPUT, self::der($signature), $key, $hash), $algorithm->name());
+                $verified = openssl_verify(self::INPUT, self::der($signature), $key, $hash);
+                self::assertSame(1, $verified, $algorithm->name());
             } else {
                 $signature = self::signer($ed)->sign($algorithm, self::INPUT);
                 // Ed25519 signs one way alone, so the signature is the one sodium makes with the key.
