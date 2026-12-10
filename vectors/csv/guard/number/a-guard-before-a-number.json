@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/number/a-guard-before-a-number",
+  "input": {
+    "cell": "'-5"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'-5",
+      "unguarded": "'-5"
+    }
+  }
+}

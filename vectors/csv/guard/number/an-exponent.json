@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/number/an-exponent",
+  "input": {
+    "cell": "-5e3"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'-5e3",
+      "unguarded": "-5e3"
+    }
+  }
+}

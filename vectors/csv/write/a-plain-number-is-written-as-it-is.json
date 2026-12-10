@@ -1,0 +1,17 @@
+{
+  "component": "csv",
+  "case": "write/a-plain-number-is-written-as-it-is",
+  "input": {
+    "rows": [
+      [
+        "-5",
+        "+5.5",
+        "-5e3",
+        "- 5"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "-5,+5.5,'-5e3,'- 5\r\n"
+  }
+}

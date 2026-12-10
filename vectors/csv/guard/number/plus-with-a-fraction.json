@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/number/plus-with-a-fraction",
+  "input": {
+    "cell": "+5.5"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "+5.5",
+      "unguarded": "+5.5"
+    }
+  }
+}

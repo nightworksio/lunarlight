@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "guard/number/a-digit-not-ascii",
+  "input": {
+    "cell": "-٥"
+  },
+  "expect": {
+    "ok": {
+      "guarded": "'-٥",
+      "unguarded": "-٥"
+    }
+  }
+}

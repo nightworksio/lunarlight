@@ -2,12 +2,12 @@
   "component": "csv",
   "case": "guard/sign/full-width-equals",
   "input": {
-    "cell": "＝1"
+    "cell": "＝A1"
   },
   "expect": {
     "ok": {
-      "guarded": "'＝1",
-      "unguarded": "＝1"
+      "guarded": "'＝A1",
+      "unguarded": "＝A1"
     }
   }
 }
