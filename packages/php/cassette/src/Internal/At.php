@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Lunarlight\Cassette\Internal;
 
+use BackedEnum;
 use Closure;
 use Lunarlight\Cassette\ReadError;
+use Lunarlight\Named\Nearest;
 use SensitiveParameter;
 use stdClass;
 
@@ -82,6 +84,27 @@ final readonly class At
         $found = \is_string($this->value) ? $read($this->value) : null;
 
         return $found ?? $this->wrong($wanted);
+    }
+
+    /**
+     * One of the names of the enum `named`; where the text is none of them, the refusal names the
+     * one it most likely meant.
+     *
+     * @template T of BackedEnum
+     *
+     * @param class-string<T> $named
+     *
+     * @return T
+     */
+    public function name(#[SensitiveParameter] string $wanted, string $named): BackedEnum
+    {
+        if (!\is_string($this->value)) {
+            $this->wrong($wanted);
+        }
+        $names = array_map(static fn(BackedEnum $one): string => (string) $one->value, $named::cases());
+
+        return $named::tryFrom($this->value)
+            ?? throw ReadError::invalid($this->path, $wanted, Nearest::to($this->value, $names));
     }
 
     /** A whole number up to `most`. `200.0` is one: JavaScript writes no other. */

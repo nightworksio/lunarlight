@@ -30,6 +30,11 @@ final class ReadError extends RuntimeException
          * of a later version is told apart from one that is no cassette at all.
          */
         public readonly ?int $found = null,
+        /**
+         * Where a name of the format is misspelt, the one it most likely meant. It is one of the
+         * format's own names, so it quotes nothing of the file.
+         */
+        public readonly ?string $meant = null,
     ) {
         parent::__construct($message);
     }
@@ -56,9 +61,25 @@ final class ReadError extends RuntimeException
             : new self('version', "the cassette is of version {$found}, {$only}", found: $found);
     }
 
-    /** What is at `at` is not what the schema says: it has to be `wanted`. */
-    public static function invalid(#[SensitiveParameter] string $at, #[SensitiveParameter] string $wanted): self
-    {
-        return new self('invalid', "{$at} in the cassette is not {$wanted}", $at, $wanted);
+    /**
+     * What is at `at` is not what the schema says: it has to be `wanted`, and where it is a misspelt
+     * name of the format, `meant` is the one it most likely meant.
+     */
+    public static function invalid(
+        #[SensitiveParameter]
+        string $at,
+        #[SensitiveParameter]
+        string $wanted,
+        ?string $meant = null,
+    ): self {
+        $message = "{$at} in the cassette is not {$wanted}";
+
+        return new self(
+            'invalid',
+            $meant === null ? $message : "{$message}; did you mean `{$meant}`?",
+            $at,
+            $wanted,
+            meant: $meant,
+        );
     }
 }

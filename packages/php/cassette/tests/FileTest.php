@@ -47,6 +47,24 @@ final class FileTest extends TestCase
         self::fail('read');
     }
 
+    public function testAMisspeltNameIsRefusedWithTheNameItMeant(): void
+    {
+        $failed = static fn(string $failure): string => '{"version":1,"exchanges":[{"request":{"method":"GET",'
+            . '"url":"https://a","headers":[],"body":{"text":[]}},"failure":' . $failure . '}]}';
+        $misspelt = self::refusal($failed('"timed_ot"'));
+        self::assertSame(
+            'exchanges[0].failure in the cassette is not a kind of failure; did you mean `timed_out`?',
+            $misspelt->getMessage(),
+        );
+        self::assertSame('timed_out', $misspelt->meant);
+        self::assertNull(self::refusal($failed('"lost"'))->meant);
+        self::assertNull(self::refusal($failed('7'))->meant);
+        self::assertSame(
+            'exchanges[0].failure in the cassette is not a kind of failure',
+            self::refusal($failed('7'))->getMessage(),
+        );
+    }
+
     public function testAnErrorSaysWhereAndQuotesNothing(): void
     {
         self::assertCount(1, Cassette::fromJson(self::withUrl('"https://a"'))->exchanges);

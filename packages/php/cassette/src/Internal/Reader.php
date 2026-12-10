@@ -101,7 +101,7 @@ final class Reader
         $failure = $at->optional('failure');
         $answer = match (true) {
             $response !== null && $failure === null => self::answered($response),
-            $response === null && $failure !== null => $failure->text('a kind of failure', Unanswered::tryFrom(...)),
+            $response === null && $failure !== null => $failure->name('a kind of failure', Unanswered::class),
             default => $at->wrong('a request with either a response or a failure'),
         };
         [$headers, $body] = self::message($request);
@@ -207,7 +207,7 @@ final class Reader
         return match ($given[0]) {
             'text' => [Body::of(implode('', $held->list(self::piece(...))), $scrubbed), true],
             'base64' => [Body::of($held->text('bytes in base64', self::base64(...)), $scrubbed), false],
-            default => [Body::omitted($held->text('a reason to leave a body out', Omission::tryFrom(...))), false],
+            default => [Body::omitted($held->name('a reason to leave a body out', Omission::class)), false],
         };
     }
 

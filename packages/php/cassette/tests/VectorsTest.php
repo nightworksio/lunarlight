@@ -44,7 +44,9 @@ final class VectorsTest extends VectorsTestCase
         try {
             $cassette = Cassette::fromJson($text, $limits);
         } catch (ReadError $refused) {
-            return ['error' => $refused->kind];
+            return $refused->meant === null
+                ? ['error' => $refused->kind]
+                : ['error' => $refused->kind, 'meant' => $refused->meant];
         }
         // A vector that sets the limits is not held to writing the file again.
         if ($file !== null && !$limited) {

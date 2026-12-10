@@ -8,6 +8,7 @@
     "nightworksio/lunarlight-bytes": "self.version",
     "nightworksio/lunarlight-clock": "self.version",
     "nightworksio/lunarlight-http": "self.version",
+    "nightworksio/lunarlight-named": "self.version",
     "nightworksio/lunarlight-redact": "self.version",
     "nightworksio/lunarlight-secret": "self.version"
   },
