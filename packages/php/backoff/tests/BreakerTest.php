@@ -77,6 +77,9 @@ final class BreakerTest extends TestCase
         self::assertNull($closed->admit($trip, 0)->until);
         $once = new Trip(0, $trip->pause, 1);
         self::assertSame(10_000, self::asked($once, Breaker::closed(), 0, Outcome::failed(null))->openUntil());
+        $most = new Trip(Backoff::MOST_FAILURES, $trip->pause, 1);
+        $counted = self::asked($most, Breaker::closed(), 0, Outcome::failed(null));
+        self::assertSame([1, null], [$counted->failures(), $counted->openUntil()], 'the most is a count');
     }
 
     public function testARateLimitOpensItAtOnceAndALateOneExtendsThePause(): void
@@ -184,6 +187,7 @@ final class BreakerTest extends TestCase
             Target::of('é')->get(),
         ]);
         self::assertSame(7, Target::hashed(7)->get());
+        self::assertSame(0, Target::hashed(0)->get(), 'the fewest is a hash');
         self::assertSame(Target::MOST, Target::hashed(Target::MOST)->get());
     }
 

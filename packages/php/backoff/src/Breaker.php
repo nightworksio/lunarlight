@@ -209,8 +209,9 @@ final readonly class Breaker implements JsonSerializable
         if ($target !== null && $target->get() === $this->target?->get()) {
             return $this->givenBack($trial);
         }
+        // There is one failure at least, so a trip of none opens on it as a trip of one does.
         $failures = min($this->failures + 1, self::MOST_COUNT);
-        if (!$trial && $failures < max($trip->failures, 1)) {
+        if (!$trial && $failures < $trip->failures) {
             return new self($failures, $this->trips, $this->openUntil, $this->trialUntil, $target);
         }
 
