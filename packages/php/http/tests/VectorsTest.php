@@ -552,12 +552,12 @@ final class VectorsTest extends VectorsTestCase
     private static function bare(Bare $bare): array
     {
         if ($bare->kind === 'bytes') {
-            self::assertIsString($bare->value);
+            self::assertIsString($bare->value());
 
-            return ['bytes' => array_map(\ord(...), str_split($bare->value))];
+            return ['bytes' => array_map(\ord(...), str_split($bare->value()))];
         }
 
-        return [$bare->kind => $bare->value];
+        return [$bare->kind => $bare->value()];
     }
 
     /** How the vector says a media type is read: strictly where it says nothing. */

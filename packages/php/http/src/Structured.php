@@ -296,7 +296,7 @@ final class Structured
             throw $this->malformed();
         }
 
-        return new Bare('date', $number->value);
+        return new Bare('date', $number->value());
     }
 
     /**

@@ -21,6 +21,12 @@ final readonly class Bare
         public int|string|bool $value,
     ) {}
 
+    /** The value: a number, a text or the bytes, or a truth, as its kind says. */
+    public function value(): int|string|bool
+    {
+        return $this->value;
+    }
+
     /** @return array{kind: string} */
     public function __debugInfo(): array
     {
