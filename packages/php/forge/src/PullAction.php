@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge;
 
+use SensitiveParameter;
+
 /** What a pull request event did, as every forge's actions are read into one, by its name in every language. */
 enum PullAction: string
 {
@@ -31,8 +33,12 @@ enum PullAction: string
      *
      * @internal
      */
-    public static function hub(Forge $forge, string $said, PullRequest $pull): self
-    {
+    public static function hub(
+        Forge $forge,
+        #[SensitiveParameter]
+        string $said,
+        PullRequest $pull,
+    ): self {
         return match ($said) {
             'opened' => self::Opened,
             'reopened' => self::Reopened,
@@ -47,8 +53,11 @@ enum PullAction: string
      *
      * @internal
      */
-    public static function lab(string $said, bool $pushed): self
-    {
+    public static function lab(
+        #[SensitiveParameter]
+        string $said,
+        bool $pushed,
+    ): self {
         return match ($said) {
             'open' => self::Opened,
             'reopen' => self::Reopened,

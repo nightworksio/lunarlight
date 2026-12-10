@@ -33,16 +33,21 @@ final readonly class WorkflowRun
     ];
 
     private function __construct(
+        #[SensitiveParameter]
         private string $repository,
         private int $id,
         private ?int $number,
         private ?int $attempt,
+        #[SensitiveParameter]
         private ?string $workflow,
+        #[SensitiveParameter]
         private ?string $event,
         #[SensitiveParameter]
         private ?string $reference,
+        #[SensitiveParameter]
         private ?string $sha,
         private CheckState $state,
+        #[SensitiveParameter]
         private string $said,
         #[SensitiveParameter]
         private ?string $url,
@@ -121,8 +126,10 @@ final readonly class WorkflowRun
     }
 
     /** Where a Forgejo run whose status is `status` stands. */
-    private static function forgejoState(string $status): CheckState
-    {
+    private static function forgejoState(
+        #[SensitiveParameter]
+        string $status,
+    ): CheckState {
         return match ($status) {
             'success', 'skipped' => CheckState::Passed,
             'failure', 'cancelled' => CheckState::Failed,

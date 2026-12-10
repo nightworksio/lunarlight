@@ -102,8 +102,12 @@ final readonly class Check
      *
      * @internal
      */
-    public static function runState(string $status, ?string $conclusion): CheckState
-    {
+    public static function runState(
+        #[SensitiveParameter]
+        string $status,
+        #[SensitiveParameter]
+        ?string $conclusion,
+    ): CheckState {
         return match (true) {
             $status !== 'completed' => CheckState::Pending,
             \in_array($conclusion, self::PASSING_RUN, true) => CheckState::Passed,

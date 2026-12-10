@@ -18,8 +18,10 @@ final readonly class PullEvent
     ];
 
     private function __construct(
+        #[SensitiveParameter]
         private string $repository,
         private PullAction $action,
+        #[SensitiveParameter]
         private string $said,
         #[SensitiveParameter]
         private ?string $before,

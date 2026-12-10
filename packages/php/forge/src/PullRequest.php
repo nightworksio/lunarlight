@@ -336,8 +336,10 @@ final readonly class PullRequest
      *
      * @internal
      */
-    public static function labState(string $said): State
-    {
+    public static function labState(
+        #[SensitiveParameter]
+        string $said,
+    ): State {
         return match ($said) {
             // Locked is the moment it is merged: it is open until it is.
             'opened', 'locked' => State::Open,

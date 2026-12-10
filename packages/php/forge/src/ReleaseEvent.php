@@ -6,6 +6,7 @@ namespace Lunarlight\Forge;
 
 use Lunarlight\Forge\Internal\Read;
 use Lunarlight\Json\Node;
+use SensitiveParameter;
 
 /** A release event, as any of the forges describes it. */
 final readonly class ReleaseEvent
@@ -16,8 +17,10 @@ final readonly class ReleaseEvent
     ];
 
     private function __construct(
+        #[SensitiveParameter]
         private string $repository,
         private ReleaseAction $action,
+        #[SensitiveParameter]
         private string $said,
         private Release $release,
     ) {}

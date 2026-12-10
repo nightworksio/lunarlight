@@ -52,8 +52,10 @@ final readonly class Delivery
      *
      * @throws ForgeError {@see Kind::NotAnEvent} where they carry none of them
      */
-    public static function fromHeaders(#[SensitiveParameter] array $headers): self
-    {
+    public static function fromHeaders(
+        #[SensitiveParameter]
+        array $headers,
+    ): self {
         return self::named($headers, self::NAMED);
     }
 
@@ -65,12 +67,19 @@ final readonly class Delivery
      *
      * @throws ForgeError {@see Kind::NotAnEvent} where they carry none of them
      */
-    public static function fromForge(Forge $forge, #[SensitiveParameter] array $headers): self
-    {
-        return self::named(
-            $headers,
-            array_values(array_filter(self::NAMED, static fn(array $named): bool => $named[1] === $forge)),
-        );
+    public static function fromForge(
+        Forge $forge,
+        #[SensitiveParameter]
+        array $headers,
+    ): self {
+        $named = [];
+        foreach (self::NAMED as $header) {
+            if ($header[1] === $forge) {
+                $named[] = $header;
+            }
+        }
+
+        return self::named($headers, $named);
     }
 
     /**
@@ -79,8 +88,12 @@ final readonly class Delivery
      * @param array<array<?string>|string> $headers
      * @param list<array{string, Forge}> $named
      */
-    private static function named(#[SensitiveParameter] array $headers, array $named): self
-    {
+    private static function named(
+        #[SensitiveParameter]
+        array $headers,
+        #[SensitiveParameter]
+        array $named,
+    ): self {
         foreach ($named as [$header, $forge]) {
             $name = self::first($headers, $header);
             if ($name !== null && $name !== '') {
@@ -96,8 +109,12 @@ final readonly class Delivery
      *
      * @param array<array<?string>|string> $headers
      */
-    private static function first(#[SensitiveParameter] array $headers, string $wanted): ?string
-    {
+    private static function first(
+        #[SensitiveParameter]
+        array $headers,
+        #[SensitiveParameter]
+        string $wanted,
+    ): ?string {
         foreach ($headers as $name => $value) {
             if (strtolower((string) $name) === $wanted) {
                 return \is_array($value) ? (array_values($value)[0] ?? null) : $value;

@@ -22,11 +22,15 @@ final readonly class Push
      * @param list<string> $paths
      */
     private function __construct(
+        #[SensitiveParameter]
         private string $repository,
         #[SensitiveParameter]
         private string $reference,
+        #[SensitiveParameter]
         private string $before,
+        #[SensitiveParameter]
         private string $after,
+        #[SensitiveParameter]
         private array $commits,
         #[SensitiveParameter]
         private array $paths,
@@ -77,8 +81,10 @@ final readonly class Push
      *
      * @return list<string>
      */
-    private static function changed(array $commits): array
-    {
+    private static function changed(
+        #[SensitiveParameter]
+        array $commits,
+    ): array {
         $seen = [];
         $paths = [];
         foreach ($commits as $commit) {
@@ -190,14 +196,19 @@ final readonly class Push
     }
 
     /** The text after `prefix` in `reference`, where it starts with it. */
-    private static function following(string $reference, string $prefix): ?string
-    {
+    private static function following(
+        #[SensitiveParameter]
+        string $reference,
+        string $prefix,
+    ): ?string {
         return str_starts_with($reference, $prefix) ? substr($reference, \strlen($prefix)) : null;
     }
 
     /** Whether `sha` names no commit, as every forge writes that: all zeros. */
-    private static function zeros(string $sha): bool
-    {
+    private static function zeros(
+        #[SensitiveParameter]
+        string $sha,
+    ): bool {
         return $sha !== '' && trim($sha, '0') === '';
     }
 }

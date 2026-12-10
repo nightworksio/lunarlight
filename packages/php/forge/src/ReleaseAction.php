@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Forge;
 
+use SensitiveParameter;
+
 /** What a release event did, as every forge's actions are read into one, by its name in every language. */
 enum ReleaseAction: string
 {
@@ -20,8 +22,11 @@ enum ReleaseAction: string
     case Other = 'other';
 
     /** The action `forge` names `said`. */
-    public static function named(Forge $forge, string $said): self
-    {
+    public static function named(
+        Forge $forge,
+        #[SensitiveParameter]
+        string $said,
+    ): self {
         return match ([$forge, $said]) {
             [Forge::GitLab, 'create'], [Forge::GitHub, 'published'], [Forge::Forgejo, 'published'] => self::Published,
             [Forge::GitLab, 'update'], [Forge::GitHub, 'edited'], [Forge::Forgejo, 'updated'] => self::Edited,
