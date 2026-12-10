@@ -5,7 +5,7 @@ import type { Alarm } from './alarm.ts';
 import type { Event } from './event.ts';
 import { type Occurrence, Window, expand } from './expand.ts';
 import type { Component } from './tree.ts';
-import { Duration } from './value.ts';
+import { Duration, FIRST_INSTANT, LAST_INSTANT } from './value.ts';
 import { DAY } from './walk.ts';
 import { UTC, type Zone } from './zone.ts';
 
@@ -17,10 +17,6 @@ export const MOST_FIRINGS = 10_000;
  * days counted on a zone's clock is never further from the same length in seconds.
  */
 const SLACK = 3 * DAY;
-
-/** The first and the last instant the Rust crate's `jiff` holds, in seconds from 1970. */
-const FIRST_INSTANT = -377_705_023_201;
-const LAST_INSTANT = 253_402_207_200;
 
 /** An instant an alarm fires at: which alarm of which event, for which time, and which repeat. */
 export interface Firing {

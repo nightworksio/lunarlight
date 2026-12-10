@@ -4,14 +4,11 @@
 import { type BusyPeriod, BUSY_TYPES, busyTypeOf, merged } from './busy.ts';
 import { IcalError } from './error.ts';
 import { Component, Property } from './tree.ts';
-import { Period, readWhen, writtenUtc } from './value.ts';
+import { LAST_INSTANT, Period, readWhen, writtenUtc } from './value.ts';
 import { DAY } from './walk.ts';
 
 /** The name of a free/busy component. */
 export const FREE_BUSY = 'VFREEBUSY';
-
-/** The last instant the Rust crate's `jiff` holds, in seconds from 1970. */
-const LAST_INSTANT = 253_402_207_200;
 
 /** The moment `property` holds, where it is one in UTC. */
 function momentOf(property: Property): Date | undefined {
