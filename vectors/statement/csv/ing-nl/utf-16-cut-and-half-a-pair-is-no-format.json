@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/utf-16-cut-and-half-a-pair-is-no-format",
+  "input": {
+    "op": "detect",
+    "file": "utf-16-cut-and-half-a-pair-is-no-format.csv"
+  },
+  "expect": {
+    "ok": null
+  }
+}

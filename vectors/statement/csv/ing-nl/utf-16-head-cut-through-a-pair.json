@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/utf-16-head-cut-through-a-pair",
+  "input": {
+    "op": "detect",
+    "file": "utf-16-head-cut-through-a-pair.csv"
+  },
+  "expect": {
+    "ok": "ing-nl-csv"
+  }
+}

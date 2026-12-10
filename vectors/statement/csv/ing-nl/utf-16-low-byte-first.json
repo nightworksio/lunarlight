@@ -1,0 +1,57 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/utf-16-low-byte-first",
+  "input": {
+    "op": "read",
+    "format": "ing-nl-csv",
+    "file": "utf-16-low-byte-first.csv",
+    "year": 2026
+  },
+  "expect": {
+    "ok": [
+      {
+        "account": {
+          "currency": null,
+          "number": "NL45LUNA0000000001"
+        },
+        "closing": null,
+        "entries": [
+          {
+            "amount": {
+              "currency": "EUR",
+              "minor": -750
+            },
+            "bank_reference": null,
+            "booked": "2026-04-02",
+            "counterparty": {
+              "account": null,
+              "bic": null,
+              "name": "Café De Gouden Pauw"
+            },
+            "direction": "debit",
+            "end_to_end_id": null,
+            "kind": null,
+            "raw": {
+              "Af Bij": "Af",
+              "Bedrag (EUR)": "7,50",
+              "Code": "BA",
+              "Datum": "20260402",
+              "Mededelingen": "Koffie",
+              "Mutatiesoort": "Betaalautomaat",
+              "Naam / Omschrijving": "Café De Gouden Pauw",
+              "Rekening": "NL45LUNA0000000001"
+            },
+            "remittance": "Koffie",
+            "settled": null,
+            "value_date": null
+          }
+        ],
+        "id": null,
+        "opening": null,
+        "period": null,
+        "remarks": [],
+        "sequence": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/utf-16-half-a-pair",
+  "input": {
+    "op": "read",
+    "format": "ing-nl-csv",
+    "file": "utf-16-half-a-pair.csv",
+    "year": 2026
+  },
+  "expect": {
+    "error": "not_text"
+  }
+}
