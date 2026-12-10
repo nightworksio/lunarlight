@@ -331,6 +331,16 @@ fn a_time_before_1970_is_written_by_no_scheme() {
         Err(Unsigned::Time)
     );
     assert!(signed(&vendors::GITHUB, &Outgoing::new(b"", before)).is_ok());
+    // However little of a second or of a millisecond a time is short of 1970.
+    for short in [-500_000_000, -1] {
+        let before = Timestamp::new(0, short).unwrap();
+        for scheme in [&vendors::STRIPE, &vendors::HUBSPOT] {
+            assert_eq!(
+                signed(scheme, &Outgoing::new(b"", before)),
+                Err(Unsigned::Time)
+            );
+        }
+    }
     let written = signed(
         &vendors::HUBSPOT,
         &Outgoing::new(b"", at()).sent(Sent::new("POST", "https://a.example/")),

@@ -20,7 +20,7 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_clock::Clock;
+use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_secret::{REDACTED, Secret};
@@ -262,7 +262,7 @@ impl Rules {
                 at.saturating_add(seconds(max_age))
                     .saturating_add(seconds(self.leeway))
             });
-            if latest.is_none_or(|latest| now.as_second() > latest) {
+            if latest.is_none_or(|latest| whole_second(now) > latest) {
                 return Err(Refused::StaleSignIn);
             }
         }
@@ -318,7 +318,7 @@ impl Rules {
     fn timely(&self, claims: &Map<String, Value>, now: Timestamp) -> Result<Timestamp, Refused> {
         let outside = || Refused::OutsideTolerance;
         let leeway = seconds(self.leeway);
-        let now = now.as_second();
+        let now = whole_second(now);
         let expires = claims.get("exp").and_then(whole).ok_or_else(outside)?;
         let issued = claims.get("iat").and_then(whole).ok_or_else(outside)?;
         let early = claims.get("nbf").is_some_and(|valid| {

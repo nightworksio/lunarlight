@@ -7,6 +7,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
+use lunarlight_clock::whole_second;
 use lunarlight_crypto::{PrivateKey, Signer, SigningKey};
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256};
@@ -201,11 +202,13 @@ async fn signing(
     }
     let time = match scheme.time {
         None => String::new(),
+        // Before 1970 the count is below zero, which no scheme writes, however
+        // little of a second or of a millisecond it is short by.
+        Some(_) if outgoing.at < Timestamp::UNIX_EPOCH => return Err(Unsigned::Time),
         Some(time) => match time.unit {
-            Unit::Seconds => u64::try_from(outgoing.at.as_second()),
-            Unit::Milliseconds => u64::try_from(outgoing.at.as_millisecond()),
+            Unit::Seconds => whole_second(outgoing.at),
+            Unit::Milliseconds => outgoing.at.as_millisecond(),
         }
-        .map_err(|_| Unsigned::Time)?
         .to_string(),
     };
     if outgoing.sent.is_none() && Covered::addressed(scheme) {

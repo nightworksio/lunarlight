@@ -28,6 +28,7 @@
 //! the keys between as [`Refused::UnusableKey`].
 
 use jiff::Timestamp;
+use lunarlight_clock::whole_second;
 use lunarlight_crypto::jws::{Compact, JwsError};
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_http::Headers;
@@ -200,7 +201,7 @@ fn believed(claims: &Value, expected: &Expected<'_>, now: Timestamp) -> Result<(
         return Err(Refused::WrongAccount);
     }
     let seconds = |name| seconds(claims, name);
-    let now = now.as_second();
+    let now = whole_second(now);
     let current = seconds("exp").is_some_and(|expires| now < expires.saturating_add(SKEW))
         && seconds("iat").is_some_and(|issued| issued <= now.saturating_add(SKEW));
     if current {
