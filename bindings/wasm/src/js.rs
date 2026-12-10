@@ -441,8 +441,8 @@ mod webhook {
     /// `unidentified` or `unkept`, or of kind `request` where `until` is no
     /// instant.
     #[wasm_bindgen]
-    pub fn once(verified: &Verified, seen: JsValue, until: String) -> Promise {
-        let mut step = verified.0.once(&until);
+    pub fn once(verified: &Verified, seen: JsValue, until: &str) -> Promise {
+        let mut step = verified.0.once(until);
         wasm_bindgen_futures::future_to_promise(async move {
             // The bridge asks the store through its question loop, and each
             // question is put to `seen` here, where its promise is awaited.
