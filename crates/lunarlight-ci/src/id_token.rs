@@ -12,7 +12,11 @@
 //!
 //! Every token, and every token a request is asked with, is a credential:
 //! each is held as a [`Secret`], the URL a request goes to is held as one
-//! too, and no error quotes any of them.
+//! too, and no error quotes any of them. Each keeps the name of the
+//! variable it was read from, so whatever shows the request says which
+//! secret stands where. A caller that holds GitHub's request URL and token
+//! in a store of its own, rather than in the job's variables, asks with
+//! them through [`Asking::github`].
 
 use std::fmt;
 
@@ -202,20 +206,32 @@ fn github(variables: &Variables, ask: &Ask, ci: Ci) -> Result<Found, IdTokenErro
         .get(GITHUB_REQUEST_URL)
         .zip(variables.get(GITHUB_REQUEST_TOKEN))
         .ok_or_else(|| IdTokenError::new(IdTokenKind::NotGranted, Some(ci)))?;
+    let url = Secret::named(GITHUB_REQUEST_URL, url.to_owned());
+    let token = Secret::named(GITHUB_REQUEST_TOKEN, token.to_owned());
+    asked_of_github(&url, token, ask, ci).map(Found::Asked)
+}
+
+/// GitHub's request of `ci`, for its URL and its request token.
+fn asked_of_github(
+    url: &Secret<String>,
+    token: Secret<String>,
+    ask: &Ask,
+    ci: Ci,
+) -> Result<Asking, IdTokenError> {
     let mut url = endpoint(url, ci)?;
     if let Some(audience) = &ask.audience {
         url = parameter(url, "audience", audience);
     }
-    let request = Request::new(Method::Get, SecretText::secret(Secret::new(url)))
+    let request = Request::new(Method::Get, url.into())
         .accepting(media::JSON)
-        .bearer(Secret::new(token.to_owned()))
+        .bearer(token)
         .at_most(MOST_ANSWER_BYTES);
-    Ok(Found::Asked(Asking {
+    Ok(Asking {
         request,
         field: GITHUB_FIELD,
         audience: ask.audience.clone(),
         ci,
-    }))
+    })
 }
 
 /// Azure's request: a `POST` of its URL for the service connection whose
@@ -233,13 +249,13 @@ fn azure(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError> {
         .as_deref()
         .or_else(|| variables.get(AZURE_SERVICE_CONNECTION))
         .ok_or_else(|| IdTokenError::new(IdTokenKind::Unnamed, Some(ci)))?;
-    let url = endpoint(url, ci)?;
+    let url = endpoint(&Secret::named(AZURE_REQUEST_URL, url.to_owned()), ci)?;
     let url = parameter(url, "api-version", AZURE_API_VERSION);
     let url = parameter(url, "serviceConnectionId", connection);
-    let request = Request::new(Method::Post, SecretText::secret(Secret::new(url)))
+    let request = Request::new(Method::Post, url.into())
         .replacing("Content-Type", SecretText::plain(media::JSON))
         .accepting(media::JSON)
-        .bearer(Secret::new(token.to_owned()))
+        .bearer(Secret::named(AZURE_ACCESS_TOKEN, token.to_owned()))
         .at_most(MOST_ANSWER_BYTES);
     Ok(Found::Asked(Asking {
         request,
@@ -249,21 +265,46 @@ fn azure(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError> {
     }))
 }
 
+/// The URL a request goes to: the secret one it is made of, as an
+/// endpoint, and what is added to its query after it, as text.
+struct Url {
+    secret: Secret<String>,
+    query: bool,
+    added: String,
+}
+
+impl From<Url> for SecretText {
+    fn from(url: Url) -> Self {
+        Self::secret(url.secret).then(url.added)
+    }
+}
+
 /// `url` as an endpoint a token may be sent to: `https`, or plain `http`
-/// to this machine alone, as a runner on it serves.
-fn endpoint(url: &str, ci: Ci) -> Result<String, IdTokenError> {
-    Base::endpoint(url, Plain::Loopback)
-        .map(|base| base.as_str().to_owned())
-        .map_err(|_| IdTokenError::new(IdTokenKind::Address, Some(ci)))
+/// to this machine alone, as a runner on it serves. It keeps the name of
+/// the secret it was read from.
+fn endpoint(url: &Secret<String>, ci: Ci) -> Result<Url, IdTokenError> {
+    let base = Base::endpoint(url.expose(), Plain::Loopback)
+        .map_err(|_| IdTokenError::new(IdTokenKind::Address, Some(ci)))?;
+    let written = base.as_str().to_owned();
+    Ok(Url {
+        query: written.contains('?'),
+        secret: match url.name() {
+            Some(name) => Secret::named(name, written),
+            None => Secret::new(written),
+        },
+        added: String::new(),
+    })
 }
 
 /// `url` with `name=value` as its query's next parameter, or as its query
 /// where it has none, the value percent-encoded.
-fn parameter(mut url: String, name: &str, value: &str) -> String {
-    url.push(if url.contains('?') { '&' } else { '?' });
-    url.push_str(name);
-    url.push('=');
-    url.push_str(&percent::encode(value.as_bytes(), Kept::UNRESERVED));
+fn parameter(mut url: Url, name: &str, value: &str) -> Url {
+    url.added.push(if url.query { '&' } else { '?' });
+    url.query = true;
+    url.added.push_str(name);
+    url.added.push('=');
+    url.added
+        .push_str(&percent::encode(value.as_bytes(), Kept::UNRESERVED));
     url
 }
 
@@ -279,6 +320,39 @@ pub struct Asking {
 }
 
 impl Asking {
+    /// GitHub Actions' request for the run's ID token, of the request URL
+    /// and the request token a caller holds itself, such as in a store of
+    /// its own rather than in the job's variables: what [`id_token`] asks
+    /// with on GitHub Actions. Each keeps its name, which whatever shows
+    /// the request says in its place.
+    ///
+    /// ```
+    /// use lunarlight_ci::{Ask, Asking, Ci};
+    /// use lunarlight_secret::Secret;
+    ///
+    /// let url = Secret::named("TOKEN_URL", "https://token.actions.example/idtoken".to_owned());
+    /// let token = Secret::named("TOKEN", "an-invented-request-token".to_owned());
+    /// let asking = Asking::github(&url, token, &Ask::new().audience("sts.example"))?;
+    /// assert_eq!(asking.ci(), Ci::GithubActions);
+    /// let shown = format!("{:?}", asking.request());
+    /// assert!(shown.contains("[REDACTED:TOKEN_URL]?audience=sts.example"));
+    /// assert!(!shown.contains("an-invented"));
+    /// # Ok::<(), lunarlight_ci::IdTokenError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`IdTokenKind::Address`] where the URL is not `https`, or plain
+    /// `http` to this machine: the request token would go in clear to any
+    /// host.
+    pub fn github(
+        url: &Secret<String>,
+        token: Secret<String>,
+        ask: &Ask,
+    ) -> Result<Self, IdTokenError> {
+        asked_of_github(url, token, ask, Ci::GithubActions)
+    }
+
     /// The request to send: its URL and its bearer token are secrets, which
     /// its `Debug` and `Display` redact.
     #[must_use]

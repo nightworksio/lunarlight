@@ -124,6 +124,73 @@ fn the_request_shows_neither_its_url_nor_its_token() {
 }
 
 #[test]
+fn each_secret_of_a_request_is_shown_by_the_name_it_was_read_from() {
+    let asking = asked(&github(&[]), &Ask::new().audience("sts.example"));
+    let shown = format!("{:?}", asking.request());
+    assert!(
+        shown.contains("[REDACTED:ACTIONS_ID_TOKEN_REQUEST_URL]&audience=sts.example"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("[REDACTED:ACTIONS_ID_TOKEN_REQUEST_TOKEN]"),
+        "{shown}"
+    );
+    let azure = asked(&azure(&[(AZURE_SERVICE_CONNECTION, "conn")]), &Ask::new());
+    let shown = format!("{:?}", azure.request());
+    assert!(
+        shown.contains("[REDACTED:SYSTEM_OIDCREQUESTURI]?api-version=7.1&serviceConnectionId=conn"),
+        "{shown}"
+    );
+    assert!(shown.contains("[REDACTED:SYSTEM_ACCESSTOKEN]"), "{shown}");
+    assert!(!shown.contains("an-invented-access-token"), "{shown}");
+}
+
+#[test]
+fn github_is_asked_with_a_url_and_a_token_the_caller_holds() {
+    let url = Secret::named("STORED_URL", "https://token.example/idtoken".to_owned());
+    let token = || Secret::named("STORED_TOKEN", "an-invented-request-token".to_owned());
+    let asking = Asking::github(&url, token(), &Ask::new().audience("a b")).unwrap();
+    assert_eq!(asking.ci(), Ci::GithubActions);
+    let request = asking.request();
+    assert_eq!(
+        request.url.expose().as_str(),
+        "https://token.example/idtoken?audience=a%20b"
+    );
+    assert_eq!(
+        header(&request, "authorization").as_deref(),
+        Some("Bearer an-invented-request-token")
+    );
+    let shown = format!("{request:?}");
+    assert!(
+        shown.contains("[REDACTED:STORED_URL]?audience=a%20b"),
+        "{shown}"
+    );
+    assert!(shown.contains("[REDACTED:STORED_TOKEN]"), "{shown}");
+    // The request token goes to `https`, or plain `http` to this machine.
+    for (written, kind) in [
+        ("http://token.example/idtoken", Some(IdTokenKind::Address)),
+        (
+            "https://user:pass@token.example/",
+            Some(IdTokenKind::Address),
+        ),
+        ("not a url", Some(IdTokenKind::Address)),
+        ("http://127.0.0.1:8080/idtoken", None),
+    ] {
+        let url = Secret::new(written.to_owned());
+        let answer = Asking::github(&url, token(), &Ask::new());
+        assert_eq!(answer.err().map(|error| error.reason()), kind, "{written}");
+    }
+    // Unnamed, they are shown as redacted, with no name.
+    let unnamed = Secret::new("https://token.example/x".to_owned());
+    let asking = Asking::github(&unnamed, Secret::new("t".to_owned()), &Ask::new()).unwrap();
+    let shown = format!("{:?}", asking.request());
+    assert!(
+        !shown.contains("token.example") && shown.contains("[REDACTED]"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn forgejo_and_gitea_are_asked_as_github_is_where_their_runner_sets_the_variables() {
     for (marker, ci) in [
         ("FORGEJO_ACTIONS", Ci::ForgejoActions),

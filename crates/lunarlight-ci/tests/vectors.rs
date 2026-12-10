@@ -49,9 +49,12 @@
 //!   variable holds, or `{ "ok": { "request", "token" } }`: the request,
 //!   `{ "method", "url", "headers", "body" }` with its headers as `Name:
 //!   value` in order and every secret in full, and the token the answer
-//!   holds, left out where there is no answer. An error is `no_ci`,
-//!   `unsupported`, `unnamed`, `not_set`, `not_granted`, `address`,
-//!   `refused`, `too_long`, `unanswered`, `unreadable` or `audience`.
+//!   holds, left out where there is no answer. In place of `variables`,
+//!   `github` is `{ "url", "token" }`, GitHub's request URL and request
+//!   token as a caller holds them itself, asked with as GitHub Actions is,
+//!   whatever the variables say. An error is `no_ci`, `unsupported`,
+//!   `unnamed`, `not_set`, `not_granted`, `address`, `refused`,
+//!   `too_long`, `unanswered`, `unreadable` or `audience`.
 //! - `uses/…`: `input` is `{ "text" }`, a `uses:`. `expect` is `{ "ok": {
 //!   "form", "pinned", "owner", "repository", "path", "reference",
 //!   "image", "digest" } }`, `form` `action`, `local` or `docker` and each
@@ -97,8 +100,8 @@ mod runner {
         ActionFile, Options, Permissions, Step, Used, Uses, UsesError, Workflow,
     };
     use lunarlight_ci::{
-        Annotation, Ask, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest, Summary,
-        Variables, continuing, inert, masks, output,
+        Annotation, Ask, Asking, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest,
+        Summary, Variables, continuing, inert, masks, output,
     };
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
@@ -267,7 +270,15 @@ mod runner {
         if let Some(connection) = asked["service_connection"].as_str() {
             ask = ask.service_connection(connection);
         }
-        match lunarlight_ci::id_token(&variables(input), &ask).map_err(refused)? {
+        let found = match input.get("github") {
+            Some(held) => {
+                let secret = |name: &str| Secret::new(held[name].as_str().unwrap().to_owned());
+                let asking = Asking::github(&secret("url"), secret("token"), &ask);
+                Found::Asked(asking.map_err(refused)?)
+            }
+            None => lunarlight_ci::id_token(&variables(input), &ask).map_err(refused)?,
+        };
+        match found {
             Found::Held(token) => Ok(json!({ "held": token.expose().as_str() })),
             Found::Asked(asking) => {
                 let shown = request(&asking.request());
