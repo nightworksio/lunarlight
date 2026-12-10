@@ -198,6 +198,23 @@ final class JwsTest extends TestCase
         self::assertNull(Compact::read(self::token('{"alg":7}', '{}', ''))->member('alg'));
     }
 
+    public function testTheClaimsASignedTokenMakesAreReadUnverified(): void
+    {
+        $claims = static fn(string $token): mixed => self::why(
+            static fn(): array => Compact::read($token)->unverifiedClaims(),
+        );
+        self::assertSame(['aud' => 'x', 'n' => 1], $claims(self::token('{"alg":"none"}', '{"aud":"x","n":1}', 's')));
+        foreach ([
+            self::token('{"alg":"HS256"}', '{"aud":"x"}', ''),
+            self::token('{"alg":"HS256"}', '["x"]', 's'),
+            self::token('{"alg":"HS256"}', '1', 's'),
+            self::token('{"alg":"HS256"}', '{', 's'),
+            self::token('{"alg":"HS256"}', '', 's'),
+        ] as $refused) {
+            self::assertSame('malformed', $claims($refused), $refused);
+        }
+    }
+
     public function testATokenIsNotSerialised(): void
     {
         $read = Compact::read(self::token('{"alg":"HS256"}', '{}', 'good'));

@@ -123,6 +123,24 @@ final readonly class Compact
     }
 
     /**
+     * The claims the token makes of itself, its payload as a JSON object, read without its signature
+     * checked: for a party that hands a token on and has to know what it says of itself first, such
+     * as which audience it names. Nothing it says is taken on its word here: whoever the token is for
+     * checks its signature. A token with no signature at all is not taken for one.
+     *
+     * @return array<mixed>
+     *
+     * @throws JwsError of {@see JwsReason::Malformed} where the signature is empty or the payload is
+     *                  not a JSON object
+     */
+    public function unverifiedClaims(): array
+    {
+        $claims = $this->signature() === '' ? null : Json::object($this->payload());
+
+        return $claims ?? throw new JwsError(JwsReason::Malformed);
+    }
+
+    /**
      * The algorithm the header names, where it is one of `accepted` and the header marks no member
      * as critical. It is asked before a key is looked for, so that no token chooses how it is
      * checked. A name is read as {@see Algorithm::fromJws()} reads it.
