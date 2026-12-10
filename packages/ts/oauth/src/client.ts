@@ -1,7 +1,6 @@
 // The client a token is asked for by, and how it proves it is that client.
 
-import { base64, utf8 } from '@nightworksio/lunarlight-bytes';
-import { percentForm } from '@nightworksio/lunarlight-http';
+import { Authorization, percentForm } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
@@ -93,7 +92,11 @@ export class Client {
         if (this.id === '' || proof.secret.expose() === '') {
             throw new Failure('bad_setting');
         }
-        const joined = `${percentForm(this.id)}:${percentForm(proof.secret.expose())}`;
-        return SecretText.of('Basic ').thenSecret(Secret.of(base64(utf8(joined))));
+        // Each is form-encoded first (RFC 6749, section 2.3.1), so neither holds a `:` or a control
+        // character by the time HTTP Basic carries them, and the writer writes them.
+        return Authorization.basicHeader(
+            percentForm(this.id),
+            Secret.of(percentForm(proof.secret.expose())),
+        );
     }
 }
