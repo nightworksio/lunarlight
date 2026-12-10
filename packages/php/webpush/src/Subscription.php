@@ -49,8 +49,8 @@ final readonly class Subscription
     ): self {
         $read = Endpoint::of($endpoint);
         try {
-            $public = AgreementPublicKey::fromBase64url(rtrim($p256dh, '='));
-            $bare = rtrim($auth->expose(), '=');
+            $public = AgreementPublicKey::fromBase64url(self::unpadded($p256dh));
+            $bare = self::unpadded($auth->expose());
             $bare = $auth->name === null ? Secret::of($bare) : Secret::named($auth->name, $bare);
             $secret = AuthSecret::fromBase64url($bare);
         } catch (KeyError $error) {
@@ -87,5 +87,16 @@ final readonly class Subscription
         }
 
         return self::fromBase64Url($endpoint, $p256dh, Secret::named(self::AUTH, $auth));
+    }
+
+    /**
+     * `text` without the one or two `=` base64 pads it with. Base64 pads with no more, so a third is
+     * no padding, and is left for the key to be refused by.
+     */
+    private static function unpadded(#[SensitiveParameter] string $text): string
+    {
+        $once = str_ends_with($text, '=') ? substr($text, 0, -1) : $text;
+
+        return str_ends_with($once, '=') ? substr($once, 0, -1) : $once;
     }
 }
