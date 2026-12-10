@@ -30,8 +30,7 @@ export class Limits {
      * @throws {RangeError} where the bound is not a whole number, or is negative
      */
     constructor(bytes: number = BYTES) {
-        counts(bytes);
-        this.#bytes = bytes;
+        [this.#bytes] = counts(bytes);
     }
 
     /**
