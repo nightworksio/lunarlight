@@ -43,7 +43,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_lines::{Decoding, Ends, Error, Lines, Position, Unit, line_of, split};
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
@@ -147,7 +147,7 @@ mod runner {
     /// The text the vector's bytes are read as, or why they are not.
     fn decoded(input: &Input) -> Json {
         let hex = input.hex.as_deref().expect("the vector names its bytes");
-        let bytes = hex_bytes(hex);
+        let bytes = unhex(hex).expect("the bytes are hex");
         let mut decoding =
             Decoding::new(input.most.expect("the vector names a bound")).ends(input.ends.into());
         if input.utf16 {
@@ -181,15 +181,6 @@ mod runner {
                 _ => json!({ "error": error.kind() }),
             },
         }
-    }
-
-    /// The bytes `hex` writes, two digits each.
-    fn hex_bytes(hex: &str) -> Vec<u8> {
-        assert!(hex.len().is_multiple_of(2), "{hex} is hex of whole bytes");
-        (0..hex.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("hex"))
-            .collect()
     }
 
     /// The line of the vector's offset, which the index and the walk agree
