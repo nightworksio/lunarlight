@@ -507,6 +507,30 @@ the architecture table lands with the crate.
       twin, with vectors; the path left out of the message unless the
       caller asks, as P9.27 has it. The agent asks the consumers what they
       read with first, and proposes the shape.
+- [ ] **P9.41 What a consumer's next swaps need from six components.**
+      (agent: `lunarlight-extractor`, M, four batches: `crypto` and
+      `webhook`, then `glob`, then `ci`, then `xml`, `markdown` and `feed`)
+      The design is `.planning/internal/scratch/consumer-asks-s6/DESIGN.md`.
+      Taken as the default: each of an ID token's eight time refusals a
+      reason of its own, a `crit` header and an unfit key kinds of their
+      own, a CI token request's secrets keeping their names, `&` escaped
+      only before a reference CommonMark would decode, and `glob`'s
+      `overlaps()` and `literal_characters()`. Beside a kept default:
+      `glob`'s `segments(false)` and `strict(true)`, `Rules::screen` that
+      checks a token's claims without keys, a token profile where `sub`
+      and `iat` may be missing, a minimum RSA size that can only rise,
+      public PEM and DER writers, `Asking::github` with no CI detection and
+      its endpoint check kept, and `Entry::written_link()`. Refused, the
+      consumer keeping its own way: several audiences with no `azp`, a
+      lower RSA floor, a limit lifted with no bound, DER lengths not
+      written shortest, HTML written as elements read as text, a token
+      endpoint taken unchecked, audiences encoded as a form, a login in a
+      signed URL, a results URL kept with its path, U+2065 kept, and
+      summary escaping that lets autolinks through. Taken on the
+      recommendations while the owner was away (2026-12-10), each open to
+      change: a reversed class range under `strict` is an error; `glob`
+      has a `Limits` whose pattern bound a caller raises; a token's times
+      are read by value and a negative one refused.
 
 Not now, each with what would change that:
 
