@@ -501,7 +501,7 @@ lunarlight/
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
                           forge, schedule, config, llm, token, ip, ci,
-                          lines, csv, units, registry
+                          lines, csv, units, registry, socket
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -594,7 +594,10 @@ lunarlight/
   aliases multiply, and `yaml_edit`, every `set` and `put` read again
   holding what it wrote with every other value as it was),
   `glob_match` against a matcher worked out from the definition,
-  `sse_feed` cut into chunks anywhere, `version_read` (its order is an
+  `sse_feed` cut into chunks anywhere, `socket_frames` (any bytes a
+  server sends read as WebSocket frames the same however they are cut, no
+  message past its bound and nothing after a close or a fault, and a frame
+  written read back as itself), `version_read` (its order is an
   order, and a bump read from any title is read again from it written
   back), `schedule_read` (an expression and a window read from any
   text, with their instants and stretches, on zones whose clocks

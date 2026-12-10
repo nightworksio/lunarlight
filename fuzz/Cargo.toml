@@ -60,6 +60,8 @@ lunarlight-registry = { path = "../crates/lunarlight-registry" }
 lunarlight-schedule = { path = "../crates/lunarlight-schedule" }
 lunarlight-secret = { path = "../crates/lunarlight-secret" }
 lunarlight-signature = { path = "../crates/lunarlight-signature" }
+# A WebSocket's frames, read from any bytes a server sends.
+lunarlight-socket = { path = "../crates/lunarlight-socket" }
 lunarlight-sse = { path = "../crates/lunarlight-sse" }
 lunarlight-statement = { path = "../crates/lunarlight-statement" }
 # The fakes every test draws and tells the time with: a source of the bytes
@@ -407,6 +409,16 @@ bench = false
 [[bin]]
 name = "sse_feed"
 path = "fuzz_targets/sse_feed.rs"
+test = false
+doc = false
+bench = false
+
+# `socket::frame::Frames` reads any bytes a server sends the same however
+# they are cut, within its bound and nothing after a close, and a frame
+# written reads back as itself.
+[[bin]]
+name = "socket_frames"
+path = "fuzz_targets/socket_frames.rs"
 test = false
 doc = false
 bench = false

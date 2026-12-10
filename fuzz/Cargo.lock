@@ -864,6 +864,7 @@ dependencies = [
  "lunarlight-schedule",
  "lunarlight-secret",
  "lunarlight-signature",
+ "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-statement",
  "lunarlight-testkit",
