@@ -243,7 +243,12 @@ fn c(text: &str, start: usize, dialect: Dialect, numbering: &mut Numbering) -> R
         at = end;
         starred.extend(precision);
     }
-    let size = size(text, at, dialect);
+    let sizes: &[&str] = if dialect == Dialect::Apple {
+        &APPLE_SIZES
+    } else {
+        &C_SIZES
+    };
+    let size = size(text, at, sizes);
     at = after(at, size.len());
     let Some(conversion) = byte(text, at) else {
         return unterminated(text, start);
@@ -273,17 +278,20 @@ fn c(text: &str, start: usize, dialect: Dialect, numbering: &mut Numbering) -> R
     Ok(Directive::Found(placeholder, starred))
 }
 
-/// The size of a C or Apple conversion at `at`, as it is written.
-fn size(text: &str, at: usize, dialect: Dialect) -> &str {
+/// The sizes a C conversion may be written with, the longest of each
+/// beginning first.
+const C_SIZES: [&str; 18] = [
+    "hh", "ll", "h", "l", "j", "z", "Z", "t", "L", "q", "w8", "w16", "w32", "w64", "wf8", "wf16",
+    "wf32", "wf64",
+];
+
+/// The sizes an Apple conversion may be written with.
+const APPLE_SIZES: [&str; 9] = ["hh", "ll", "h", "l", "j", "z", "t", "L", "q"];
+
+/// The size of a C or Apple conversion at `at`, as it is written, of
+/// `sizes`, its dialect's.
+fn size(text: &str, at: usize, sizes: &[&'static str]) -> &'static str {
     let rest = text.get(at..).unwrap_or_default();
-    let sizes: &[&str] = match dialect {
-        Dialect::C => &[
-            "hh", "ll", "h", "l", "j", "z", "Z", "t", "L", "q", "w8", "w16", "w32", "w64", "wf8",
-            "wf16", "wf32", "wf64",
-        ],
-        Dialect::Apple => &["hh", "ll", "h", "l", "j", "z", "t", "L", "q"],
-        Dialect::Python => &[],
-    };
     sizes
         .iter()
         .find(|size| rest.starts_with(**size))
