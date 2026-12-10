@@ -4,7 +4,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::refused::Refused;
+use crate::refused::{Refused, Timing};
 use crate::seen::SeenError;
 
 /// It is for the log and the operator, and not for the answer to the
@@ -16,7 +16,18 @@ impl Explain for Refused {
                 "Copy the key from the vendor's settings again, as it is written there."
             }
             Self::Unaddressed => "Verify it with the address the vendor was given.",
-            Self::OutsideTolerance => "Check that the clock of this machine is right.",
+            Self::OutsideTolerance {
+                timing: Timing::Expired | Timing::NotYet | Timing::IssuedAhead,
+            } => "Check that the clock of this machine is right.",
+            Self::OutsideTolerance { .. } => {
+                "If the issuer did issue it, have it write each time as whole seconds from 1970, an expiry after the time it issues, and no longer a lifetime than is accepted."
+            }
+            Self::Critical => {
+                "If the issuer did issue it, have it sign without critical extensions: none is understood here."
+            }
+            Self::UnfitKey => {
+                "Check that the issuer's keys say what each is for, and that its RSA keys are as long as the rules take."
+            }
             Self::Unkept { .. } => "Check the store the accepted deliveries are kept in.",
             Self::StaleSignIn => "Have the user sign in again.",
             Self::WrongClaim { .. } => {
@@ -105,7 +116,20 @@ mod tests {
         let all = [
             (Refused::NoKey, "Copy the key"),
             (Refused::Unaddressed, "address"),
-            (Refused::OutsideTolerance, "clock"),
+            (
+                Refused::OutsideTolerance {
+                    timing: Timing::IssuedAhead,
+                },
+                "clock",
+            ),
+            (
+                Refused::OutsideTolerance {
+                    timing: Timing::NoExpiry,
+                },
+                "whole seconds",
+            ),
+            (Refused::Critical, "critical extensions"),
+            (Refused::UnfitKey, "as long as the rules take"),
             (
                 Refused::Unkept {
                     reason: SeenError::new("full"),

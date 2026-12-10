@@ -10,7 +10,7 @@ use sha2::{Digest as _, Sha256};
 
 use crate::delivery::{Delivery, Sent, key_bytes, one};
 use crate::key::{Key, Keys};
-use crate::refused::Refused;
+use crate::refused::{Refused, Timing};
 use crate::scheme::{Algorithm, Hash, Scheme};
 use crate::verified::{ProofKind, Verified};
 
@@ -110,11 +110,16 @@ async fn check(
         // The time is judged once it is known to be the vendor's, so a
         // refusal for it always means a clock or a replay.
         let tolerance = SignedDuration::from_secs(scheme.time.map_or(0, |time| time.tolerance));
-        if claim
-            .at
-            .is_some_and(|at| now.duration_since(at).abs() > tolerance)
-        {
-            return Err(Refused::OutsideTolerance);
+        if let Some(at) = claim.at {
+            let since = now.duration_since(at);
+            if since.abs() > tolerance {
+                let timing = if since.is_negative() {
+                    Timing::IssuedAhead
+                } else {
+                    Timing::Expired
+                };
+                return Err(Refused::OutsideTolerance { timing });
+            }
         }
         let proof = match algorithm {
             Algorithm::Token => ProofKind::Presented,

@@ -18,7 +18,14 @@
 //! `OKP` on the curve `Ed25519`. Every implementation refuses a key outside
 //! those bounds, as [`Refused::UnusableKey`], and a key of another type than
 //! the algorithm the token names, or one that says it is for another
-//! algorithm or use, as [`Refused::Algorithm`].
+//! algorithm or use, as [`Refused::UnfitKey`]. A header that marks a member
+//! as critical is [`Refused::Critical`]: each refusal of `crypto::jws` is
+//! one of its own here.
+//!
+//! A time a token says is a whole number of seconds from 1970, read by its
+//! value, so `1.0` and `1e9` are times and `-1` is not: a token issued
+//! before 1970 is one nobody issued. Each time that is not accepted is
+//! [`Refused::OutsideTolerance`] with the [`Timing`] that says which.
 //!
 //! A signature is checked through the `Verifier` of `crypto` the caller
 //! hands over, which takes RSA keys from [`FEWEST_RSA_BITS`] up, as
@@ -34,10 +41,10 @@ use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_http::Headers;
 use serde_json::Value;
 
-pub use id_token::{ALGORITHMS, IdToken, Rules};
+pub use id_token::{ALGORITHMS, IdToken, Rules, Screened};
 
 use crate::delivery::one;
-use crate::refused::Refused;
+use crate::refused::{Refused, Timing};
 use crate::verified::{ProofKind, Verified};
 
 mod id_token;
@@ -85,45 +92,54 @@ impl<'a> Expected<'a> {
     }
 }
 
-/// The refusal of a token `crypto::jws` refused, its form named `what`. A
-/// key that does not fit the algorithm is a token signed with an algorithm
-/// its key is not for.
+/// The refusal of a token `crypto::jws` refused, its form named `what`:
+/// each of its refusals is one of its own here. A refusal `crypto` adds
+/// later is a token not in its form until it is named here.
 fn refused(error: JwsError, what: &str) -> Refused {
+    let malformed = || Refused::Malformed {
+        what: what.to_owned(),
+    };
     match error {
-        JwsError::Malformed => Refused::Malformed {
-            what: what.to_owned(),
-        },
+        JwsError::Algorithm => Refused::Algorithm,
+        JwsError::Critical => Refused::Critical,
         JwsError::UnknownKey => Refused::UnknownKey,
-        JwsError::UnusableKey => Refused::UnusableKey,
+        JwsError::UnfitKey => Refused::UnfitKey,
+        JwsError::UnusableKey | JwsError::Chain(_) => Refused::UnusableKey,
         JwsError::WrongSignature => Refused::WrongSignature,
-        _ => Refused::Algorithm,
+        // `JwsError::Malformed`, and any refusal `crypto` adds.
+        _ => malformed(),
     }
 }
 
 /// Whether one of `keys` signed `token` under `algorithm`, as `verifier`
 /// checks it: the key the token names, which fits the algorithm, and is one
-/// worth checking with, an RSA key from [`FEWEST_RSA_BITS`] up.
+/// worth checking with, an RSA key from [`FEWEST_RSA_BITS`] up, and from
+/// `fewest` up where the caller asks for more.
 ///
 /// Leading zero bytes add no bits, and the key is measured without them: a
-/// short key padded with zeros is still short. Whether an Ed25519 key's
-/// bytes are a point worth checking with is the signature check's to say,
-/// which refuses one that fits more than one message. A signature that is
-/// no signature names the token's place, `what`.
+/// short key padded with zeros is still short. A key below the floor every
+/// implementation keeps cannot be used at all; one between it and the
+/// caller's is a key the caller does not take for this, and is unfit.
+/// Whether an Ed25519 key's bytes are a point worth checking with is the
+/// signature check's to say, which refuses one that fits more than one
+/// message. A signature that is no signature names the token's place,
+/// `what`.
 async fn signed(
     verifier: &impl Verifier,
     token: &Compact<'_>,
     keys: &JwkSet,
-    algorithm: Algorithm,
+    (algorithm, fewest): (Algorithm, usize),
     what: &str,
 ) -> Result<(), Refused> {
     let key = token
         .key(keys, algorithm)
         .map_err(|error| refused(error, what))?;
-    if !key
-        .public()
-        .is_some_and(|key| key.takes_from(FEWEST_RSA_BITS))
-    {
+    let public = key.public();
+    if !public.is_some_and(|key| key.takes_from(FEWEST_RSA_BITS)) {
         return Err(Refused::UnusableKey);
+    }
+    if !public.is_some_and(|key| key.takes_from(fewest)) {
+        return Err(Refused::UnfitKey);
     }
     token
         .verify(verifier, algorithm, key)
@@ -178,7 +194,7 @@ async fn pushed(
     if token.key_id().is_none() {
         return Err(Refused::UnknownKey);
     }
-    signed(verifier, &token, keys, algorithm, HEADER).await?;
+    signed(verifier, &token, keys, (algorithm, FEWEST_RSA_BITS), HEADER).await?;
     believed(&claims, expected, now)?;
     Ok(Verified {
         proof: ProofKind::Presented,
@@ -200,20 +216,29 @@ fn believed(claims: &Value, expected: &Expected<'_>, now: Timestamp) -> Result<(
     {
         return Err(Refused::WrongAccount);
     }
-    let seconds = |name| seconds(claims, name);
+    let outside = |timing| Refused::OutsideTolerance { timing };
+    let expires = time(claims.get("exp"), Timing::NoExpiry).map_err(outside)?;
+    let issued = time(claims.get("iat"), Timing::NoIssue).map_err(outside)?;
     let now = whole_second(now);
-    let current = seconds("exp").is_some_and(|expires| now < expires.saturating_add(SKEW))
-        && seconds("iat").is_some_and(|issued| issued <= now.saturating_add(SKEW));
-    if current {
-        Ok(())
-    } else {
-        Err(Refused::OutsideTolerance)
+    if now >= expires.saturating_add(SKEW) {
+        return Err(outside(Timing::Expired));
     }
+    if issued > now.saturating_add(SKEW) {
+        return Err(outside(Timing::IssuedAhead));
+    }
+    Ok(())
 }
 
-/// The whole number of seconds a claim says, as [`whole`] reads it.
-fn seconds(claims: &Value, name: &str) -> Option<i64> {
-    whole(claims.get(name)?)
+/// The time `claim` says, as [`instant`] reads it: `missing` where it is
+/// not there, and [`Timing::NotWhole`] where it is and is no time.
+fn time(claim: Option<&Value>, missing: Timing) -> Result<i64, Timing> {
+    instant(claim.ok_or(missing)?).ok_or(Timing::NotWhole)
+}
+
+/// The whole number of seconds from 1970 `value` says, as [`whole`] reads
+/// it: none before 1970, which is no time a token is issued at.
+fn instant(value: &Value) -> Option<i64> {
+    whole(value).filter(|seconds| *seconds >= 0)
 }
 
 /// The whole number `value` is, judged by its value and not by how it is

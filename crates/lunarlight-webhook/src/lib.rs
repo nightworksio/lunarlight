@@ -64,7 +64,7 @@ mod verified;
 pub use check::{verify, verify_sent};
 pub use delivery::Sent;
 pub use key::{Key, Keys};
-pub use refused::Refused;
+pub use refused::{Refused, Timing};
 pub use scheme::{Encoding, Hash, Scheme};
 pub use seen::{Boxed, DynSeen, Seen, SeenError};
 #[cfg(feature = "sign")]

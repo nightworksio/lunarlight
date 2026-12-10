@@ -86,7 +86,12 @@ mod runner {
     fn rules(given: &Value) -> openid::Rules {
         let texts = |name: &str| list(&given[name]).map(|text| text.as_str().unwrap());
         let (mut issuers, mut audiences) = (texts("issuers"), texts("audiences"));
-        let mut rules = openid::Rules::new(issuers.next().unwrap(), audiences.next().unwrap());
+        let (issuer, audience) = (issuers.next().unwrap(), audiences.next().unwrap());
+        let mut rules = match given["profile"].as_str() {
+            None | Some("id_token") => openid::Rules::new(issuer, audience),
+            Some("jwt") => openid::Rules::jwt(issuer, audience),
+            Some(other) => panic!("{other} is no profile"),
+        };
         rules = issuers.fold(rules, openid::Rules::with_issuer);
         rules = audiences.fold(rules, openid::Rules::with_audience);
         if let Some(party) = given["party"].as_str() {
@@ -111,6 +116,9 @@ mod runner {
         if let Some(lifetime) = seconds("lifetime") {
             rules = rules.lifetime(lifetime);
         }
+        if let Some(bits) = given["fewest_rsa_bits"].as_u64() {
+            rules = rules.fewest_rsa_bits(usize::try_from(bits).unwrap());
+        }
         given["claims"]
             .as_object()
             .into_iter()
@@ -120,12 +128,24 @@ mod runner {
             })
     }
 
-    /// The ID token an `id_token` input presents, checked at `now`.
+    /// The ID token an `id_token` input presents, checked at `now`: where
+    /// it says `screen`, screened first with no key, and refused by the
+    /// screen where it would be. A token the screen passes is checked whole;
+    /// one the check accepts, the screen always passes.
     fn id_token(given: &Value, now: Timestamp) -> Result<Verified, Refused> {
-        let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
         let written = given["token"].as_str().unwrap();
         let (rules, verifier, clock) = (rules(given), verifier(), FakeClock::at(now));
+        let screened = given["screen"].as_bool() == Some(true);
+        let screen = rules.screen(written, &clock);
+        if screened {
+            screen.as_ref().map_err(Clone::clone)?;
+        }
+        let keys = JwkSet::read(given["jwks"].to_string().as_bytes())?;
         let accepted = answered(rules.check(&verifier, written, &keys, &clock)).unwrap()?;
+        assert!(
+            screen.is_ok(),
+            "the screen refuses a token the check accepts"
+        );
         Ok(accepted.verified().clone())
     }
 
@@ -196,6 +216,9 @@ mod runner {
                         "proof": verified.proof().name(),
                         "id": verified.id(),
                     } }),
+                    Err(Refused::OutsideTolerance { timing }) => {
+                        json!({ "error": "outside_tolerance", "timing": timing.name() })
+                    }
                     Err(refused) => json!({ "error": refused.kind() }),
                 };
                 (vector.expect, answer)

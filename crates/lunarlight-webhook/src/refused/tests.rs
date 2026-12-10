@@ -24,7 +24,13 @@ fn every_refusal_has_a_kind_of_its_own_and_says_why() {
             "wrong_signature",
             "no key verifies",
         ),
-        (Refused::OutsideTolerance, "outside_tolerance", "clock"),
+        (
+            Refused::OutsideTolerance {
+                timing: Timing::Expired,
+            },
+            "outside_tolerance",
+            "time is not accepted: it was signed too long ago",
+        ),
         (Refused::Replayed, "replayed", "accepted before"),
         (Refused::Unidentified, "unidentified", "which delivery"),
         (
@@ -39,6 +45,8 @@ fn every_refusal_has_a_kind_of_its_own_and_says_why() {
         (Refused::UnknownKey, "unknown_key", "not known here"),
         (Refused::Unaddressed, "unaddressed", "address"),
         (Refused::Algorithm, "algorithm", "algorithm"),
+        (Refused::Critical, "critical", "critical"),
+        (Refused::UnfitKey, "unfit_key", "RSA keys the rules take"),
         (Refused::WrongIssuer, "wrong_issuer", "issued by"),
         (Refused::WrongAudience, "wrong_audience", "issued for"),
         (Refused::WrongAccount, "wrong_account", "another account"),
@@ -82,4 +90,29 @@ fn a_credential_the_store_quotes_is_printed_nowhere() {
 fn a_set_of_keys_that_cannot_be_read_is_a_key_that_cannot_be_used() {
     let unread = lunarlight_crypto::JwkSet::read(b"[]").unwrap_err();
     assert_eq!(Refused::from(unread), Refused::UnusableKey);
+}
+
+#[test]
+fn every_timing_has_a_name_of_its_own_and_ends_a_sentence() {
+    let names: Vec<&str> = Timing::ALL.iter().map(|timing| timing.name()).collect();
+    assert_eq!(
+        names,
+        [
+            "expired",
+            "not_yet",
+            "issued_ahead",
+            "backward",
+            "too_long",
+            "no_expiry",
+            "no_issue",
+            "not_whole"
+        ]
+    );
+    for timing in Timing::ALL {
+        let refused = Refused::OutsideTolerance { timing };
+        assert_eq!(refused.kind(), "outside_tolerance");
+        let said = refused.to_string();
+        assert!(said.ends_with(&format!(": it {timing}")), "{said}");
+        assert!(!timing.to_string().ends_with('.'), "{timing}");
+    }
 }

@@ -36,9 +36,18 @@ pub enum Refused {
     },
     /// No key that was given made the signature, or the token is another.
     WrongSignature,
-    /// The delivery is authentic, and was signed too long ago or too far
-    /// ahead. A clock that is wrong looks the same as a replay.
-    OutsideTolerance,
+    /// The delivery is authentic, and its time is not accepted, for the
+    /// reason `timing` names: signed too long ago or too far ahead, or a
+    /// token's times that do not hold. A clock that is wrong looks the same
+    /// as a replay.
+    ///
+    /// Every time is judged once the signature holds, so the reason tells
+    /// a forger nothing; [`Rules::screen`](crate::openid::Rules::screen),
+    /// which a caller asks for, is the one place it is told before.
+    OutsideTolerance {
+        /// Which of the times is not accepted.
+        timing: Timing,
+    },
     /// The delivery was accepted before.
     Replayed,
     /// Nothing in the delivery says which delivery it is, so whether it was
@@ -60,9 +69,15 @@ pub enum Refused {
     /// The scheme signs the address the delivery was sent to, and it was not
     /// given. See [`verify_sent`](crate::verify_sent).
     Unaddressed,
-    /// A token is signed with an algorithm that is not accepted, or that its
-    /// key is not for.
+    /// A token is signed with an algorithm that is not accepted.
     Algorithm,
+    /// A token's header marks a member as critical, with `crit`: it asks
+    /// for an extension that is not understood here.
+    Critical,
+    /// The key a token names is not one for the algorithm it is signed
+    /// with, by its kind, its `alg` or its `use`, or is an RSA key shorter
+    /// than the rules take ([`Rules::fewest_rsa_bits`](crate::openid::Rules::fewest_rsa_bits)).
+    UnfitKey,
     /// A token was issued by someone else.
     WrongIssuer,
     /// A token was issued for someone else.
@@ -79,6 +94,82 @@ pub enum Refused {
         /// The claim, by the name it was given a pattern under.
         what: String,
     },
+}
+
+/// Which of a delivery's times is not accepted, beside
+/// [`Refused::OutsideTolerance`].
+///
+/// A scheme that signs a time is [`Timing::Expired`] or
+/// [`Timing::IssuedAhead`]; a token's times may each be refused for one of
+/// their own, in the order they are asked: what it lacks or does not write
+/// as a time, then its expiry, its `nbf`, its `iat`, and last how its times
+/// stand to each other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Timing {
+    /// Its time, or its expiry with the leeway, is past.
+    Expired,
+    /// It is not valid yet: its `nbf` is ahead, past the leeway.
+    NotYet,
+    /// It was signed or issued ahead of this clock, past the leeway.
+    IssuedAhead,
+    /// It expires before it was issued.
+    Backward,
+    /// It is valid for longer than the rules take, from its `iat` to its
+    /// `exp`.
+    TooLong,
+    /// It says no time it expires.
+    NoExpiry,
+    /// It says no time it was issued, where one is asked for.
+    NoIssue,
+    /// A time it says is not a whole number of seconds from 1970 to
+    /// 2^53 - 1, the most every language reads exactly.
+    NotWhole,
+}
+
+impl Timing {
+    /// Every timing, in the order its variant is declared.
+    pub const ALL: [Self; 8] = [
+        Self::Expired,
+        Self::NotYet,
+        Self::IssuedAhead,
+        Self::Backward,
+        Self::TooLong,
+        Self::NoExpiry,
+        Self::NoIssue,
+        Self::NotWhole,
+    ];
+
+    /// The timing's name, in `snake_case`: the same in every language.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Expired => "expired",
+            Self::NotYet => "not_yet",
+            Self::IssuedAhead => "issued_ahead",
+            Self::Backward => "backward",
+            Self::TooLong => "too_long",
+            Self::NoExpiry => "no_expiry",
+            Self::NoIssue => "no_issue",
+            Self::NotWhole => "not_whole",
+        }
+    }
+}
+
+/// What the delivery is, after "it": a sentence's end.
+impl fmt::Display for Timing {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Expired => "was signed too long ago, or has expired",
+            Self::NotYet => "is not valid yet",
+            Self::IssuedAhead => "was signed or issued ahead of this clock",
+            Self::Backward => "expires before it was issued",
+            Self::TooLong => "is valid for longer than is accepted",
+            Self::NoExpiry => "says no time it expires",
+            Self::NoIssue => "says no time it was issued",
+            Self::NotWhole => "says a time that is not a whole number of seconds from 1970",
+        })
+    }
 }
 
 /// A set of keys that cannot be read, such as one that is not a JSON object
@@ -100,7 +191,7 @@ impl Refused {
             Self::Repeated { .. } => "repeated",
             Self::Malformed { .. } => "malformed",
             Self::WrongSignature => "wrong_signature",
-            Self::OutsideTolerance => "outside_tolerance",
+            Self::OutsideTolerance { .. } => "outside_tolerance",
             Self::Replayed => "replayed",
             Self::Unidentified => "unidentified",
             Self::Unkept { .. } => "unkept",
@@ -109,6 +200,8 @@ impl Refused {
             Self::UnknownKey => "unknown_key",
             Self::Unaddressed => "unaddressed",
             Self::Algorithm => "algorithm",
+            Self::Critical => "critical",
+            Self::UnfitKey => "unfit_key",
             Self::WrongIssuer => "wrong_issuer",
             Self::WrongAudience => "wrong_audience",
             Self::WrongAccount => "wrong_account",
@@ -126,9 +219,9 @@ impl fmt::Display for Refused {
             Self::Repeated { what } => write!(f, "the delivery carries {what} more than once"),
             Self::Malformed { what } => write!(f, "the delivery's {what} is not in its form"),
             Self::WrongSignature => f.write_str("no key verifies the delivery"),
-            Self::OutsideTolerance => f.write_str(
-                "the delivery was signed too long ago or too far ahead; check that this clock is right",
-            ),
+            Self::OutsideTolerance { timing } => {
+                write!(f, "the delivery's time is not accepted: it {timing}")
+            }
             Self::Replayed => f.write_str("the delivery was accepted before"),
             Self::Unidentified => {
                 f.write_str("nothing signed in the delivery says which delivery it is")
@@ -148,6 +241,12 @@ impl fmt::Display for Refused {
             Self::Algorithm => {
                 f.write_str("the token is signed with an algorithm that is not accepted")
             }
+            Self::Critical => f.write_str(
+                "the token marks a member of its header as critical, an extension that is not understood",
+            ),
+            Self::UnfitKey => f.write_str(
+                "the key the token names is not one for its algorithm, or is shorter than the RSA keys the rules take",
+            ),
             Self::WrongIssuer => f.write_str("the token was issued by someone else"),
             Self::WrongAudience => f.write_str("the token was issued for someone else"),
             Self::WrongAccount => f.write_str("the token was issued to another account"),

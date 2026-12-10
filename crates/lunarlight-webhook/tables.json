@@ -18,7 +18,7 @@
     ],
     [
       "outside_tolerance",
-      "the delivery was signed too long ago or too far ahead; check that this clock is right"
+      "the delivery's time is not accepted: it {timing}"
     ],
     [
       "replayed",
@@ -53,6 +53,14 @@
       "the token is signed with an algorithm that is not accepted"
     ],
     [
+      "critical",
+      "the token marks a member of its header as critical, an extension that is not understood"
+    ],
+    [
+      "unfit_key",
+      "the key the token names is not one for its algorithm, or is shorter than the RSA keys the rules take"
+    ],
+    [
       "wrong_issuer",
       "the token was issued by someone else"
     ],
@@ -75,6 +83,40 @@
     [
       "wrong_claim",
       "the token carries no accepted value of the claim {what}"
+    ]
+  ],
+  "TIMINGS": [
+    [
+      "expired",
+      "was signed too long ago, or has expired"
+    ],
+    [
+      "not_yet",
+      "is not valid yet"
+    ],
+    [
+      "issued_ahead",
+      "was signed or issued ahead of this clock"
+    ],
+    [
+      "backward",
+      "expires before it was issued"
+    ],
+    [
+      "too_long",
+      "is valid for longer than is accepted"
+    ],
+    [
+      "no_expiry",
+      "says no time it expires"
+    ],
+    [
+      "no_issue",
+      "says no time it was issued"
+    ],
+    [
+      "not_whole",
+      "says a time that is not a whole number of seconds from 1970"
     ]
   ],
   "VENDORS": [

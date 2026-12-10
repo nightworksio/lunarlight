@@ -1,12 +1,13 @@
 //! What the twins in other languages hold themselves to, written into
 //! `tables.json` for their tests to read: the name of every vendor of the
-//! catalogue, and every refusal's kind and what it says, in the order the
-//! refusals are declared, with `{what}` and `{reason}` for what they name.
+//! catalogue, every refusal's kind and what it says, in the order the
+//! refusals are declared, with `{what}`, `{reason}` and `{timing}` for what
+//! they name, and every timing's name and the end of a sentence it is.
 
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{Refused, Scheme, SeenError, vendors};
+use crate::{Refused, Scheme, SeenError, Timing, vendors};
 
 /// Every refusal, in the order its variant is declared.
 fn refusals() -> Vec<Refused> {
@@ -16,7 +17,9 @@ fn refusals() -> Vec<Refused> {
         Refused::Repeated { what: what() },
         Refused::Malformed { what: what() },
         Refused::WrongSignature,
-        Refused::OutsideTolerance,
+        Refused::OutsideTolerance {
+            timing: Timing::Expired,
+        },
         Refused::Replayed,
         Refused::Unidentified,
         Refused::Unkept {
@@ -27,6 +30,8 @@ fn refusals() -> Vec<Refused> {
         Refused::UnknownKey,
         Refused::Unaddressed,
         Refused::Algorithm,
+        Refused::Critical,
+        Refused::UnfitKey,
         Refused::WrongIssuer,
         Refused::WrongAudience,
         Refused::WrongAccount,
@@ -45,7 +50,7 @@ fn place(refused: &Refused) -> usize {
         Refused::Repeated { .. } => 1,
         Refused::Malformed { .. } => 2,
         Refused::WrongSignature => 3,
-        Refused::OutsideTolerance => 4,
+        Refused::OutsideTolerance { .. } => 4,
         Refused::Replayed => 5,
         Refused::Unidentified => 6,
         Refused::Unkept { .. } => 7,
@@ -54,12 +59,14 @@ fn place(refused: &Refused) -> usize {
         Refused::UnknownKey => 10,
         Refused::Unaddressed => 11,
         Refused::Algorithm => 12,
-        Refused::WrongIssuer => 13,
-        Refused::WrongAudience => 14,
-        Refused::WrongAccount => 15,
-        Refused::WrongNonce => 16,
-        Refused::StaleSignIn => 17,
-        Refused::WrongClaim { .. } => 18,
+        Refused::Critical => 13,
+        Refused::UnfitKey => 14,
+        Refused::WrongIssuer => 15,
+        Refused::WrongAudience => 16,
+        Refused::WrongAccount => 17,
+        Refused::WrongNonce => 18,
+        Refused::StaleSignIn => 19,
+        Refused::WrongClaim { .. } => 20,
     }
 }
 
@@ -73,7 +80,15 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "REFUSALS": refusals
                 .iter()
-                .map(|refused| [refused.kind().to_owned(), refused.to_string()])
+                .map(|refused| {
+                    let said = refused.to_string();
+                    let expired = Timing::Expired.to_string();
+                    [refused.kind().to_owned(), said.replace(&expired, "{timing}")]
+                })
+                .collect::<Vec<_>>(),
+            "TIMINGS": Timing::ALL
+                .iter()
+                .map(|timing| [timing.name().to_owned(), timing.to_string()])
                 .collect::<Vec<_>>(),
             "VENDORS": vendors::ALL.iter().map(Scheme::name).collect::<Vec<_>>(),
         }))

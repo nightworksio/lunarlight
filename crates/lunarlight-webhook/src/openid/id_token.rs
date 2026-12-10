@@ -14,6 +14,22 @@
 //! The token and its claims are credentials: [`IdToken`] shows neither, and
 //! no refusal quotes a claim. A refusal names a claim only by the name the
 //! caller gave it a pattern under.
+//!
+//! [`Rules::new`] holds a token to `OpenID` Connect Core's ID token, which
+//! names whom it is about, `sub`, and when it was issued, `iat`.
+//! [`Rules::jwt`] holds it to a bearer token of RFC 7519 that a service
+//! presents, which needs neither; `iat` is still asked for once a lifetime
+//! is stated, so that bound is never passed over.
+//!
+//! [`Rules::screen`] is for a caller that fetches keys or reads a store for
+//! each token: it holds the token to its form, its algorithm, its issuer,
+//! its audience and its times with no key, and says which keys check it, so
+//! a token that cannot pass is refused before either is done. It tells
+//! whoever presents a forged token which of those pass, and so it is asked
+//! for and never done by [`Rules::check`]; it never asks the nonce, which
+//! it would tell, nor how long ago the user signed in or the claims'
+//! patterns, which are the caller's policy. [`Screened::check`] then checks
+//! the whole token, its signature first, as [`Rules::check`] does.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -26,8 +42,8 @@ use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
-use super::{MOST, pattern, refused, signed, whole};
-use crate::refused::Refused;
+use super::{FEWEST_RSA_BITS, MOST, instant, pattern, refused, signed, time, whole};
+use crate::refused::{Refused, Timing};
 use crate::seen::Seen;
 use crate::verified::{ProofKind, Verified};
 
@@ -47,6 +63,16 @@ const LEEWAY: Duration = Duration::from_secs(60);
 /// `none` by anyone at all, so neither is here to be chosen.
 pub const ALGORITHMS: [Algorithm; 2] = [Algorithm::RsaPkcs1Sha256, Algorithm::Ed25519];
 
+/// Which claims a token has to carry besides its issuer, its audience and
+/// its expiry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Profile {
+    /// An ID token of `OpenID` Connect Core: `sub` and `iat` as well.
+    IdToken,
+    /// A bearer token of RFC 7519: neither, unless a lifetime is stated.
+    Jwt,
+}
+
 /// What an ID token has to say to be accepted.
 ///
 /// It starts from one issuer and one audience, and takes each further rule
@@ -54,6 +80,7 @@ pub const ALGORITHMS: [Algorithm; 2] = [Algorithm::RsaPkcs1Sha256, Algorithm::Ed
 /// nonce is accepted where no nonce is stated.
 #[derive(Debug, Clone)]
 pub struct Rules {
+    profile: Profile,
     issuers: Vec<String>,
     audiences: Vec<String>,
     party: Option<String>,
@@ -62,6 +89,7 @@ pub struct Rules {
     leeway: Duration,
     max_age: Option<Duration>,
     lifetime: Option<Duration>,
+    fewest_rsa_bits: usize,
     claims: BTreeMap<String, String>,
 }
 
@@ -73,15 +101,35 @@ impl Rules {
     /// itself two ways is given both, with [`Rules::with_issuer`].
     #[must_use]
     pub fn new(issuer: impl Into<String>, audience: impl Into<String>) -> Self {
+        Self::of(Profile::IdToken, issuer.into(), audience.into())
+    }
+
+    /// A bearer token of RFC 7519 `issuer` issued for `audience`, held as
+    /// [`Rules::new`] holds an ID token but that it need not name whom it
+    /// is about, `sub`, nor when it was issued, `iat`: a service presents
+    /// one for itself, and some issuers write neither.
+    ///
+    /// A `sub` it carries is text that is not empty, and an `iat` a time,
+    /// as an ID token's are. Once [`Rules::lifetime`] is stated, `iat` is
+    /// asked for, since a lifetime is counted from it.
+    #[must_use]
+    pub fn jwt(issuer: impl Into<String>, audience: impl Into<String>) -> Self {
+        Self::of(Profile::Jwt, issuer.into(), audience.into())
+    }
+
+    /// The rules of `profile` for a token `issuer` issued for `audience`.
+    fn of(profile: Profile, issuer: String, audience: String) -> Self {
         Self {
-            issuers: vec![issuer.into()],
-            audiences: vec![audience.into()],
+            profile,
+            issuers: vec![issuer],
+            audiences: vec![audience],
             party: None,
             nonce: None,
             algorithms: ALGORITHMS.to_vec(),
             leeway: LEEWAY,
             max_age: None,
             lifetime: None,
+            fewest_rsa_bits: FEWEST_RSA_BITS,
             claims: BTreeMap::new(),
         }
     }
@@ -155,6 +203,18 @@ impl Rules {
         self
     }
 
+    /// The fewest bits an RSA key may have to be checked with, where that
+    /// is more than [`FEWEST_RSA_BITS`](super::FEWEST_RSA_BITS), counted as
+    /// the module counts them. It only rises: a number below the bits
+    /// already asked for leaves them as they are, and nothing takes a key
+    /// below the floor every implementation keeps. A key above that floor
+    /// and below this one is [`Refused::UnfitKey`].
+    #[must_use]
+    pub fn fewest_rsa_bits(mut self, bits: usize) -> Self {
+        self.fewest_rsa_bits = self.fewest_rsa_bits.max(bits);
+        self
+    }
+
     /// The claim `name` has to match `pattern`: cut at each `/` into as
     /// many parts as the pattern, each part matching its own, where `*`
     /// stands for any run of characters and `?` for any one, and case
@@ -185,8 +245,9 @@ impl Rules {
     /// # Errors
     ///
     /// Why the token is refused, in the order the checks are made: its form,
-    /// its algorithm, its key, its signature, and then what it says. A key
-    /// the verifier refuses is [`Refused::UnusableKey`].
+    /// a critical member of its header, its algorithm, its key, its
+    /// signature, and then what it says. A key the verifier refuses is
+    /// [`Refused::UnusableKey`].
     pub fn check(
         &self,
         verifier: &impl Verifier,
@@ -206,27 +267,12 @@ impl Rules {
         keys: &JwkSet,
         clock: &impl Clock,
     ) -> Result<IdToken, Refused> {
-        let token = Compact::read_within(token, MOST).map_err(|error| refused(error, WHAT))?;
-        let Ok(Value::Object(claims)) = serde_json::from_slice::<Value>(token.payload()) else {
-            return Err(Refused::Malformed {
-                what: WHAT.to_owned(),
-            });
-        };
-        // Before the key is looked for, so no token can choose how it is
-        // checked.
-        let accepted: Vec<Algorithm> = self
-            .algorithms
-            .iter()
-            .copied()
-            .filter(|algorithm| ALGORITHMS.contains(algorithm))
-            .collect();
-        let algorithm = token
-            .algorithm(&accepted)
-            .map_err(|error| refused(error, WHAT))?;
-        signed(verifier, &token, keys, algorithm, WHAT).await?;
+        let (token, claims, algorithm) = self.read(token)?;
+        let floor = (algorithm, self.fewest_rsa_bits);
+        signed(verifier, &token, keys, floor, WHAT).await?;
         let until = self.believed(&claims, clock.now())?;
         let issuer = text(&claims, "iss").unwrap_or_default().to_owned();
-        let subject = text(&claims, "sub").unwrap_or_default().to_owned();
+        let subject = text(&claims, "sub").map(str::to_owned);
         let digest = lunarlight_crypto::Digest::of(token.signing_input()).hex();
         Ok(IdToken {
             issuer,
@@ -240,16 +286,88 @@ impl Rules {
         })
     }
 
+    /// The token `token` held to these rules with no key: its form, a
+    /// critical member of its header, its algorithm, its issuer, its
+    /// audience and authorized party, and its times at the time `clock`
+    /// tells. It answers which keys check it, for [`Screened::check`].
+    ///
+    /// Nothing here is proven: a token that passes the screen is checked
+    /// whole, its signature first. What it is for is to refuse a token
+    /// that cannot pass before keys are fetched or a store is read for it,
+    /// and so it tells whoever presents a token which of these rules it
+    /// passes, forged or not. It never asks the nonce, which it would tell,
+    /// how long ago the user signed in, or the claims' patterns.
+    ///
+    /// # Errors
+    ///
+    /// Why the token is refused, in the order [`Rules::check`] asks the
+    /// same: its form, a critical member, its algorithm, its issuer, its
+    /// audience, and its times.
+    pub fn screen<'a>(
+        &'a self,
+        token: &'a str,
+        clock: &impl Clock,
+    ) -> Result<Screened<'a>, Refused> {
+        let (read, claims, _) = self.read(token)?;
+        self.issued_by(&claims)?;
+        self.meant(&claims)?;
+        self.timely(&claims, clock.now())?;
+        Ok(Screened {
+            rules: self,
+            token,
+            issuer: text(&claims, "iss").unwrap_or_default().to_owned(),
+            key_id: read.key_id().map(str::to_owned),
+        })
+    }
+
+    /// The token read within its bound, its claims, which are a JSON
+    /// object, and the algorithm its header names, of those accepted here.
+    /// The algorithm is asked before a key is looked for, so no token can
+    /// choose how it is checked.
+    fn read<'t>(
+        &self,
+        token: &'t str,
+    ) -> Result<(Compact<'t>, Map<String, Value>, Algorithm), Refused> {
+        let token = Compact::read_within(token, MOST).map_err(|error| refused(error, WHAT))?;
+        let Ok(Value::Object(claims)) = serde_json::from_slice::<Value>(token.payload()) else {
+            return Err(Refused::Malformed {
+                what: WHAT.to_owned(),
+            });
+        };
+        let accepted: Vec<Algorithm> = self
+            .algorithms
+            .iter()
+            .copied()
+            .filter(|algorithm| ALGORITHMS.contains(algorithm))
+            .collect();
+        let algorithm = token
+            .algorithm(&accepted)
+            .map_err(|error| refused(error, WHAT))?;
+        Ok((token, claims, algorithm))
+    }
+
+    /// Whether one of the issuers named here issued the token.
+    fn issued_by(&self, claims: &Map<String, Value>) -> Result<(), Refused> {
+        if text(claims, "iss").is_some_and(|issuer| self.issuers.iter().any(|ours| ours == issuer))
+        {
+            Ok(())
+        } else {
+            Err(Refused::WrongIssuer)
+        }
+    }
+
     /// Whether what the token says is what these rules ask, and if so, when
     /// it stops being accepted.
     fn believed(&self, claims: &Map<String, Value>, now: Timestamp) -> Result<Timestamp, Refused> {
-        if !text(claims, "iss").is_some_and(|issuer| self.issuers.iter().any(|ours| ours == issuer))
-        {
-            return Err(Refused::WrongIssuer);
-        }
+        self.issued_by(claims)?;
         // Every ID token names who it is about, and one that does not is
-        // not one.
-        if text(claims, "sub").is_none_or(str::is_empty) {
+        // not one; a bearer token need not, and one that does names it as
+        // an ID token does.
+        let about = match claims.get("sub") {
+            None => self.profile == Profile::Jwt,
+            Some(subject) => subject.as_str().is_some_and(|subject| !subject.is_empty()),
+        };
+        if !about {
             return Err(Refused::Malformed {
                 what: WHAT.to_owned(),
             });
@@ -257,7 +375,7 @@ impl Rules {
         self.meant(claims)?;
         let until = self.timely(claims, now)?;
         if let Some(max_age) = self.max_age {
-            let signed_in = claims.get("auth_time").and_then(whole);
+            let signed_in = claims.get("auth_time").and_then(instant);
             let latest = signed_in.map(|at| {
                 at.saturating_add(seconds(max_age))
                     .saturating_add(seconds(self.leeway))
@@ -312,32 +430,101 @@ impl Rules {
     }
 
     /// When the token stops being accepted, where it is valid `now`, give
-    /// or take the leeway: its `exp` is still ahead, its `iat` and any `nbf`
-    /// are not, it expires after it was issued, and it lives no longer than
-    /// it may.
+    /// or take the leeway: it says each time it has to as a time, its
+    /// `exp` is still ahead, any `nbf` and its `iat` are not, it expires
+    /// after it was issued, and it lives no longer than it may. Each is
+    /// asked in that order, and the first that fails is the timing.
     fn timely(&self, claims: &Map<String, Value>, now: Timestamp) -> Result<Timestamp, Refused> {
-        let outside = || Refused::OutsideTolerance;
+        let outside = |timing| Refused::OutsideTolerance { timing };
         let leeway = seconds(self.leeway);
         let now = whole_second(now);
-        let expires = claims.get("exp").and_then(whole).ok_or_else(outside)?;
-        let issued = claims.get("iat").and_then(whole).ok_or_else(outside)?;
-        let early = claims.get("nbf").is_some_and(|valid| {
-            whole(valid).is_none_or(|valid| valid > now.saturating_add(leeway))
-        });
+        let expires = time(claims.get("exp"), Timing::NoExpiry).map_err(outside)?;
+        let issued = match claims.get("iat") {
+            None if self.profile == Profile::Jwt && self.lifetime.is_none() => None,
+            claim => Some(time(claim, Timing::NoIssue).map_err(outside)?),
+        };
+        let valid = claims
+            .get("nbf")
+            .map(|valid| instant(valid).ok_or(outside(Timing::NotWhole)))
+            .transpose()?;
         let until = expires.saturating_add(leeway);
-        if now >= until
-            || early
-            || issued > now.saturating_add(leeway)
-            || expires < issued
-            || self
-                .lifetime
-                .is_some_and(|lifetime| expires.saturating_sub(issued) > seconds(lifetime))
+        let latest = now.saturating_add(leeway);
+        let timing = if now >= until {
+            Some(Timing::Expired)
+        } else if valid.is_some_and(|valid| valid > latest) {
+            Some(Timing::NotYet)
+        } else if issued.is_some_and(|issued| issued > latest) {
+            Some(Timing::IssuedAhead)
+        } else if issued.is_some_and(|issued| expires < issued) {
+            Some(Timing::Backward)
+        } else if issued
+            .zip(self.lifetime)
+            .is_some_and(|(issued, lifetime)| expires.saturating_sub(issued) > seconds(lifetime))
         {
-            return Err(outside());
+            Some(Timing::TooLong)
+        } else {
+            None
+        };
+        if let Some(timing) = timing {
+            return Err(outside(timing));
         }
         // Past the last instant there is, it is accepted for as long as there
         // is time.
         Ok(Timestamp::from_second(until).unwrap_or(Timestamp::MAX))
+    }
+}
+
+/// A token that passed [`Rules::screen`], with no key: which keys check it,
+/// and the check of the whole token.
+///
+/// The token is a credential: it shows the issuer and the key it names, and
+/// nothing else.
+#[derive(Clone)]
+pub struct Screened<'a> {
+    rules: &'a Rules,
+    token: &'a str,
+    issuer: String,
+    key_id: Option<String>,
+}
+
+impl Screened<'_> {
+    /// Who issued it, as the rules name it: whose keys check it.
+    #[must_use]
+    pub fn issuer(&self) -> &str {
+        &self.issuer
+    }
+
+    /// The key its header names, its `kid`, where it names one: with none,
+    /// it is checked by the only key of the issuer's set.
+    #[must_use]
+    pub fn key_id(&self) -> Option<&str> {
+        self.key_id.as_deref()
+    }
+
+    /// The token checked whole, as [`Rules::check`] checks it: its
+    /// signature first, and then everything it says, the screen's rules
+    /// again among them, at the time `clock` tells then.
+    ///
+    /// # Errors
+    ///
+    /// As [`Rules::check`].
+    pub fn check(
+        &self,
+        verifier: &impl Verifier,
+        keys: &JwkSet,
+        clock: &impl Clock,
+    ) -> impl Future<Output = Result<IdToken, Refused>> + Send {
+        self.rules.check(verifier, self.token, keys, clock)
+    }
+}
+
+impl fmt::Debug for Screened<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Screened")
+            .field("issuer", &self.issuer)
+            .field("key_id", &self.key_id)
+            .field("token", &format_args!("{REDACTED}"))
+            .finish_non_exhaustive()
     }
 }
 
@@ -348,7 +535,7 @@ impl Rules {
 #[derive(Clone)]
 pub struct IdToken {
     issuer: String,
-    subject: String,
+    subject: Option<String>,
     claims: Map<String, Value>,
     verified: Verified,
 }
@@ -360,10 +547,11 @@ impl IdToken {
         &self.issuer
     }
 
-    /// Whom it is about: its `sub`, unique within its issuer.
+    /// Whom it is about: its `sub`, unique within its issuer. An ID token
+    /// always names one; a bearer token of [`Rules::jwt`] may not.
     #[must_use]
-    pub fn subject(&self) -> &str {
-        &self.subject
+    pub fn subject(&self) -> Option<&str> {
+        self.subject.as_deref()
     }
 
     /// Its claim `name`, as text the way a pattern reads it: a string as it
