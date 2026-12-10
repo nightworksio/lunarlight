@@ -160,11 +160,13 @@ HTTP fixtures, and `doctor` reports.
    overflow panics in a debug build and wraps in a release one: a sum is
    checked or saturating.
 
-Two conventions are kept by review, with no rule of their own: a bound a
-crate fixes is a constant named `MOST_<WHAT>`, and one a caller sets is a
-field of `Limits`; and a reader of bytes checks its length bound before it
-decodes, while a reader of a header never refuses for its bytes but skips
-the entry.
+A bound a crate fixes is a constant named `MOST_<WHAT>`, and one a caller
+sets is a bound of a `Limits`, which has one shape in every crate and twin:
+private bounds, `new()` and `Default` giving the reader's own limits, a
+setter named after each bound and a `most_<bound>()` that answers it;
+`lunarlight-arch` holds both. One convention is kept by review, with no rule
+of its own: a reader of bytes checks its length bound before it decodes,
+while a reader of a header never refuses for its bytes but skips the entry.
 7. **One answer, three languages.** Every engine component has
    `vectors/<component>/*.json`. The Rust tests, the PHP polyfill, the PHP
    extension, the TS package and the wasm build all run the same files. A
