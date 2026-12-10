@@ -13,8 +13,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `crypto-rustcrypto`.
     activitypub: 11_200,
     // The breaker with its hash of a target, the JSON it is kept as and what refuses one that is
-    // none; UTF-8 is `bytes`'.
-    backoff: 2_000,
+    // none, which quotes a kept text by its first characters; UTF-8 and the cut are `bytes`'.
+    backoff: 2_100,
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case
     // both ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json
     // reads it, and a text cut after its first characters. Raised to hold what the packages share.

@@ -165,6 +165,12 @@ test('a kept breaker that is none is refused as unreadable', () => {
         [{ failures: 0, trips: 0, trial_until_ms: 1.5 }, 'not 1.5'],
         [{ failures: 0, trips: 0, target: -1 }, 'target is a number from 0 to 4294967295'],
         [{ failures: '1', trips: 0 }, 'not "1"'],
+        [{ failures: 1n, trips: 0 }, 'not bigint'],
+        [{ failures: [1], trips: 0 }, 'not array'],
+        [{ failures: { a: 1 }, trips: 0 }, 'not object'],
+        [{ failures: true, trips: 0 }, 'not true'],
+        [{ failures: 'x'.repeat(40), trips: 0 }, `not "${'x'.repeat(32)}"…`],
+        [{ failures: 'x'.repeat(32), trips: 0 }, `not "${'x'.repeat(32)}"`],
     ];
     for (const [kept, said] of refused) {
         expect(() => Breaker.from(kept)).toThrow(UnreadableBreaker);

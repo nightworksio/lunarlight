@@ -1,7 +1,7 @@
 // A circuit breaker: a plain value a store can hold, which stops asking a service that keeps
 // failing, worked out as the Rust crate does.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { first, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { Backoff, MOST_FAILURES, checked, checkedDraw } from './backoff.ts';
 
@@ -433,8 +433,27 @@ function number(
     }
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > most) {
         throw new UnreadableBreaker(
-            `a kept breaker's ${key} is a number from 0 to ${most}, not ${JSON.stringify(value)}`,
+            `a kept breaker's ${key} is a number from 0 to ${most}, not ${shown(value)}`,
         );
     }
     return value;
+}
+
+/** The most characters of a kept text a refusal quotes. */
+const SHOWN = 32;
+
+/**
+ * How a kept value that is no count shows in a refusal: a number or a truth as it is written, a
+ * text by its first {@link SHOWN} characters, and anything else by its type, so that no store's
+ * value makes the message long, or throws as `JSON.stringify` throws at a `bigint`.
+ */
+function shown(value: unknown): string {
+    if (typeof value === 'number' || typeof value === 'boolean') {
+        return String(value);
+    }
+    if (typeof value === 'string') {
+        const cut = first(value, SHOWN);
+        return `${JSON.stringify(cut)}${cut.length < value.length ? '…' : ''}`;
+    }
+    return Array.isArray(value) ? 'array' : typeof value;
 }
