@@ -54,41 +54,18 @@ final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'crypto';
 
-    /** The cases passed over, by the start of their paths. */
-    protected const array PASSED_OVER = ['jws/critical-'];
+    /**
+     * The cases passed over, by the start of their paths: the kinds this package leaves to
+     * `nightworksio/lunarlight-crypto-rustcrypto` and to the extension.
+     */
+    protected const array PASSED_OVER = [
+        'agree/', 'agreement-public/', 'box-open/', 'box-public/', 'box-seal/', 'coded-open/', 'coded-seal/',
+        'der-write/', 'jws/critical-', 'open/', 'pem/', 'push-open/', 'push-seal/', 'seal/', 'sign/',
+        'vapid/token/', 'verify/', 'x509/chain/', 'x509/read/', 'x5c/',
+    ];
 
     /** The vector that is answered, whose place says what is asked of its input. */
     private string $case = '';
-
-    /** @return array<string, array{string}> */
-    #[Override]
-    public static function vectors(): array
-    {
-        return array_filter(
-            parent::vectors(),
-            self::ours(...),
-            ARRAY_FILTER_USE_KEY,
-        );
-    }
-
-    /** Whether the vector `case` is one this package answers. */
-    public static function ours(string $case): bool
-    {
-        return str_starts_with($case, 'algorithm/')
-            || str_starts_with($case, 'der/')
-            || str_starts_with($case, 'cose-key/')
-            || str_starts_with($case, 'key/')
-            || str_starts_with($case, 'ecdsa/')
-            || str_starts_with($case, 'jwk-set/')
-            || str_starts_with($case, 'jws/')
-            || str_starts_with($case, 'claims/')
-            || str_starts_with($case, 'vapid/key/')
-            || str_starts_with($case, 'vapid/subject/')
-            || str_starts_with($case, 'parts/')
-            || str_starts_with($case, 'digest/')
-            || str_starts_with($case, 'bucket/')
-            || str_starts_with($case, 'rollout/');
-    }
 
     #[Override]
     #[DataProvider('vectors')]
