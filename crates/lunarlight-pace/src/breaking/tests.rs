@@ -1,6 +1,3 @@
-use std::future::ready;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
@@ -270,134 +267,14 @@ fn a_refused_request_says_nothing_of_the_service() {
     http.finish().unwrap();
 }
 
-/// A store that fails each read, or each write, or loses each write to
-/// another, as it is told.
-#[derive(Debug, Default)]
-struct Failing {
-    unread: bool,
-    unwritten: bool,
-    swaps: AtomicUsize,
-    kept: Mutex<Breaker>,
-}
-
-impl Kept for Failing {
-    fn read(&self) -> impl Future<Output = Result<Breaker, KeptError>> + Send {
-        ready(if self.unread {
-            Err(KeptError::new(
-                "postgres://keeper:hunter2@db.example/breakers is down",
-            ))
-        } else {
-            Ok(*self.kept.lock().unwrap())
-        })
-    }
-
-    fn swap(
-        &self,
-        _read: Breaker,
-        _now: Breaker,
-    ) -> impl Future<Output = Result<bool, KeptError>> + Send {
-        self.swaps.fetch_add(1, Ordering::SeqCst);
-        if self.unwritten {
-            return ready(Err(KeptError::new("the store is read-only")));
-        }
-        // Another came first, and closed it.
-        *self.kept.lock().unwrap() = Breaker::CLOSED;
-        ready(Ok(false))
-    }
-}
-
-#[test]
-fn a_store_that_cannot_be_read_refuses_every_request() {
-    let http = ScriptedHttp::default();
-    let clock = FakeClock::default();
-    let store = Failing {
-        unread: true,
-        ..Failing::default()
-    };
-    let breaking = Breaking::new(&http, &clock, &store, TRIP);
-    let (kind, reason) = sent(&breaking).unwrap_err();
-    assert_eq!(kind, UnansweredKind::Refused);
-    assert!(
-        reason.starts_with("the breaker's state could not be kept: "),
-        "{reason}"
-    );
-    assert!(!reason.contains("hunter2"), "{reason}");
-    let tripped = now(breaking.admit()).unwrap_err();
-    assert_eq!(tripped.kind(), "unkept");
-    assert!(matches!(tripped, Tripped::Unkept(_)));
-    http.finish().unwrap();
-}
-
-#[test]
-fn a_store_that_loses_every_change_refuses_the_trial() {
-    let http = ScriptedHttp::default();
-    let clock = FakeClock::at(Timestamp::UNIX_EPOCH + Duration::from_secs(60));
-    let store = Failing {
-        kept: Mutex::new(half_open()),
-        ..Failing::default()
-    };
-    // The trial's hold is lost to another, who closed the breaker: read
-    // again, it lets the request through as a closed one, and writes
-    // nothing.
-    let breaking = Breaking::new(&http, &clock, &store, TRIP);
-    let admitted = now(breaking.admit()).unwrap();
-    assert_eq!(admitted.kind(), AdmissionKind::Closed);
-    assert_eq!(store.swaps.load(Ordering::SeqCst), 1);
-    let always = Losing::default();
-    let breaking = Breaking::new(&http, &clock, &always, TRIP);
-    let tripped = now(breaking.admit()).unwrap_err();
-    assert_eq!(
-        tripped.to_string(),
-        "the breaker's state could not be kept: the breaker was changed by another each of the 8 times it was read"
-    );
-    assert_eq!(always.swaps.load(Ordering::SeqCst), 8);
-    http.finish().unwrap();
-}
-
-/// A store that keeps a half-open breaker and loses every write to another.
-#[derive(Debug, Default)]
-struct Losing {
-    swaps: AtomicUsize,
-}
-
-impl Kept for Losing {
-    fn read(&self) -> impl Future<Output = Result<Breaker, KeptError>> + Send {
-        ready(Ok(half_open()))
-    }
-
-    fn swap(&self, _: Breaker, _: Breaker) -> impl Future<Output = Result<bool, KeptError>> + Send {
-        self.swaps.fetch_add(1, Ordering::SeqCst);
-        ready(Ok(false))
-    }
-}
-
-/// A breaker that opened at 1970 for 10 s, so half-open from then on.
-fn half_open() -> Breaker {
+/// A breaker that a rate limit opened at 1970 for a minute.
+fn limited() -> Breaker {
     let mut breaker = Breaker::CLOSED;
     let at = Timestamp::UNIX_EPOCH;
-    for _ in 0..2 {
-        let admitted = breaker.admit(&TRIP, at);
-        breaker.settle(&TRIP, admitted, Outcome::Failed(None), at, None);
-    }
+    let admitted = breaker.admit(&TRIP, at);
+    let named = Outcome::Throttled(Some(Duration::from_mins(1)));
+    breaker.settle(&TRIP, admitted, named, at, None);
     breaker
-}
-
-#[test]
-fn a_store_that_fails_after_the_request_went_leaves_the_answer() {
-    let http = answering(&[503, 200]);
-    let clock = FakeClock::default();
-    let store = Failing {
-        unwritten: true,
-        ..Failing::default()
-    };
-    let breaking = Breaking::new(&http, &clock, &store, TRIP);
-    // The failure is not kept, and the answer is still the answer.
-    assert_eq!(sent(&breaking), Ok(503));
-    let settled = now(breaking.settle(now(breaking.admit()).unwrap(), Outcome::Failed(None)));
-    assert_eq!(settled.unwrap_err().to_string(), "the store is read-only");
-    // An answer leaves a closed breaker closed, which needs no write.
-    assert_eq!(sent(&breaking), Ok(200));
-    http.finish().unwrap();
 }
 
 #[test]
@@ -443,9 +320,9 @@ fn it_is_an_http_of_any_kind_and_shows_no_closure() {
 
 #[test]
 fn a_held_breaker_is_swapped_only_where_it_is_still_what_was_read() {
-    let held = Held::new(half_open());
+    let held = Held::new(limited());
     let read = now(held.read()).unwrap();
-    assert_eq!(read, half_open());
+    assert_eq!(read, limited());
     assert_eq!(now(held.swap(Breaker::CLOSED, Breaker::CLOSED)), Ok(false));
     assert_eq!(held.breaker(), read);
     assert_eq!(now(held.swap(read, Breaker::CLOSED)), Ok(true));

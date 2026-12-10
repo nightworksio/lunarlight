@@ -126,9 +126,10 @@ pub use kept::{Boxed, DynKept, Held, Kept, KeptError};
 /// How far a wait the sender chose is moved, as [`Retrying::jittered`]
 /// takes it, so a caller names it from the crate it configures.
 pub use lunarlight_backoff::Jitter;
-/// The breaker [`Breaking`] keeps, when it opens, and what a request came
-/// to, as a caller names them from the crate it configures.
-pub use lunarlight_backoff::{Admission, AdmissionKind, Breaker, Outcome, Target, Trip};
+/// The breaker [`Breaking`] keeps, when it opens and the pause it waits,
+/// and what a request came to, as a caller names them from the crate it
+/// configures.
+pub use lunarlight_backoff::{Admission, AdmissionKind, Backoff, Breaker, Outcome, Target, Trip};
 pub use pace::Pace;
 pub use rate::Rate;
 pub use retry::Retry;
