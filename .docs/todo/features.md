@@ -421,7 +421,9 @@ the architecture table lands with the crate.
       `lunarlight-extractor`, S) A config error names the line, the column
       and the key path it is at, in every format `config` reads, in the
       crate and its TS twin, with vectors; two consumers carry the same
-      thing of their own today.
+      thing of their own today. Confirmed (2026-12-10): the key path is
+      left out of the message and `Debug` by default, and a caller may
+      ask for it there.
 - [ ] **P9.28 Connection ports.** (agent: `lunarlight-extractor`, M) A
       port for a TCP stream that is upgraded to TLS and one for a
       WebSocket, beside `http`'s, so `mail`'s SMTP session and `gateway`'s
@@ -456,6 +458,49 @@ the architecture table lands with the crate.
       no `getrandom`; every caller that wants it names the feature. A
       consumer's architecture rule keeps runtime code out of its core,
       which `getrandom` counts as.
+- [ ] **P9.31 `units`: durations and rates in words.** (agent:
+      `lunarlight-extractor`, S) `250ms`, `45s`, `30m`, `12h`, `14d`, `2w`
+      read and written in the largest whole unit, and a rate such as
+      `5/min`, in the crate and its TS twin, with vectors; two consumers
+      carry copies.
+- [ ] **P9.32 `ip`: whether an address is public.** (agent:
+      `lunarlight-extractor`, S) One answer, from IANA's registries, with a
+      consumer's 61 addresses as vectors, in the crate and its TS twin;
+      four consumers carry copies that disagree.
+- [ ] **P9.33 `version`: dependency-bot titles.** (agent:
+      `lunarlight-extractor`, S) "Bump X from A to B" and the other bots'
+      forms read into a package and its two versions, at L1, in the crate
+      and its TS twin, with vectors.
+- [ ] **P9.34 A listing read back to where the last poll stopped.**
+      (agent: `lunarlight-extractor`, M) Page stamps per item and a cursor
+      holding validators (ETag, Last-Modified) and the ids seen, then stop,
+      over `http`, which `forge`'s listings and `feed` both use, with
+      vectors.
+- [ ] **P9.35 `aws`: Secrets Manager.** (agent: `lunarlight-extractor`, S)
+      `GetSecretValue` as a request value, signed by SigV4, and its answer
+      read into named values, each a `Secret`; Rust only.
+- [ ] **P9.36 `forge`: GraphQL requests.** (agent: `lunarlight-extractor`,
+      M) GitHub's and GitLab's GraphQL: an owner's repositories in one
+      query, merge-queue entries, their paging and the rate-limit answers
+      `pace` reads, sans-IO, with vectors.
+- [ ] **P9.37 A Durable Object store from a Worker.** (agent:
+      `lunarlight-extractor`, M) `store-durable-object` reached from a
+      Worker through a stub made in each request, the `Sql` port on the
+      Worker side.
+- [ ] **P9.38 AWS Lambda's HTTP payload 2.0.** (agent:
+      `lunarlight-extractor`, S) A Function URL's or API Gateway v2's
+      request and response values, cookies included; Rust only.
+- [ ] **P9.39 `store`: a value split over numbered keys.** (agent:
+      `lunarlight-extractor`, S) For a key-value store whose values are
+      small (Akamai EdgeKV): one value written over numbered keys and read
+      back whole, with a conformance test.
+- [ ] **P9.40 `config`: a TOML error with its place.** (agent:
+      `lunarlight-extractor`, S) A TOML or serde error read into its line,
+      column and key path, as `config`'s own errors are, for the
+      consumers that turn them into those today, in the crate and its TS
+      twin, with vectors; the path left out of the message unless the
+      caller asks, as P9.27 has it. The agent asks the consumers what they
+      read with first, and proposes the shape.
 
 Not now, each with what would change that:
 
