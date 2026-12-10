@@ -29,6 +29,11 @@
  *   ({@link signs}); the ECDSA signature in its two forms; base64url in its one spelling; and
  *   `der`, the DER reader, with tag numbers of more than one byte. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
  *   as the Rust adapter is beside the core crate.
+ * - `x509`, an X.509 certificate read whole within bounds, and a chain of them checked through the
+ *   implementation of the ports to roots the caller gives, at the moment the caller gives: each
+ *   authority one by its constraints, each link signed under an algorithm the caller accepts (RSA
+ *   over SHA-1 only where it says so), and a critical extension not understood refused. A JWS that
+ *   carries its key's certificates in `x5c` is checked by them ({@link Compact.verifyChained}).
  */
 
 export {
@@ -69,6 +74,7 @@ export {
 } from './agreement.ts';
 export { base64url, fromBase64url } from './base64url.ts';
 export * as der from './reading.ts';
+export * as x509 from './x509.ts';
 export { signatureFromDer, signatureToDer } from './ecdsa.ts';
 export { KeyError, type Reason } from './error.ts';
 export { Jwk, JwkSet, Limits } from './jwk.ts';

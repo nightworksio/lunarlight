@@ -4,7 +4,7 @@ import { failures } from '../../tools/vectors.ts';
 import { SIGNATURES, answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every case of sign/, verify/ and vapid/token/ and every case of the agreement, the push messages and the coding is answered', async () => {
+test('every case of sign/, verify/, vapid/token/, x509/chain/ and x5c/ and every case of the agreement, the push messages and the coding is answered', async () => {
     const vectors = cases();
     for (const part of [
         ...SIGNATURES,

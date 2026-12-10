@@ -1,10 +1,10 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `cose-key/`, `key/`,
-// `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`,
-// `bucket/` and `rollout/`, here
+// `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
+// `digest/`, `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
-import { type Bytes, base64, fromBase64, hex } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, base64, fromBase64, hex, same } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
@@ -37,6 +37,7 @@ import {
     signs,
     signatureFromDer,
     signatureToDer,
+    x509,
 } from '../src/index.ts';
 
 /** What this package answers for `input`, whose `case` says what it asks. */
@@ -82,6 +83,10 @@ export async function answer(input: Fields): Promise<unknown> {
     if (path.startsWith('claims/')) {
         fields(input, ['case', 'token']);
         return Compact.read(text(input['token'])).unverifiedClaims();
+    }
+    if (path.startsWith('x509/read/')) {
+        fields(input, ['case', 'der']);
+        return certificate(bytes(input['der']));
     }
     if (path.startsWith('algorithm/')) {
         fields(input, ['case', 'jws', 'http', 'cose']);
@@ -129,6 +134,42 @@ export async function answer(input: Fields): Promise<unknown> {
     fields(input, ['case', 'curve', 'fixed']);
     const der = signatureToDer(curve(input), unhex(text(input['fixed'])));
     return der === undefined ? null : hex(der);
+}
+
+/** What `x509/read/` answers: the certificate `der` is, as the vector writes one. */
+function certificate(der: Bytes): unknown {
+    const read = x509.Certificate.read(der);
+    const attributes = (name: x509.Name): unknown[] =>
+        name.attributes().map((attribute) => [attribute.oid(), attribute.text() ?? null]);
+    // The certificate is the bytes it was read from, and each extension is found by its type.
+    if (
+        !same(read.der(), der) ||
+        read.extensions().some((extension) => read.extension(extension.oid()) !== extension)
+    ) {
+        return never();
+    }
+    const constraints = read.basicConstraints();
+    return {
+        version: read.version(),
+        serial: hex(read.serial()),
+        issuer: attributes(read.issuer()),
+        subject: attributes(read.subject()),
+        not_before: read.notBefore(),
+        not_after: read.notAfter(),
+        key: base64(read.key().toSpki()),
+        extensions: read
+            .extensions()
+            .map((extension) => [extension.oid(), extension.critical(), hex(extension.value())]),
+        basic_constraints:
+            constraints === undefined
+                ? null
+                : {
+                      authority: constraints.authority(),
+                      longest_path: constraints.longestPath() ?? null,
+                  },
+        may_sign_certificates: read.maySignCertificates(),
+        purposes: read.purposes() ?? null,
+    };
 }
 
 /** The set a vector holds, read within its limits. */

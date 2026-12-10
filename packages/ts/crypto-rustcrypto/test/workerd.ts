@@ -1,5 +1,5 @@
-// The cases `tools/workerd.ts` runs inside workerd: every case of `vectors/crypto/sign/`, `verify/`
-// and `vapid/token/`, and every case of the key agreement, the push messages and the coding, which this package answers
+// The cases `tools/workerd.ts` runs inside workerd: every case of `vectors/crypto/sign/`, `verify/`,
+// `vapid/token/`, `x509/chain/` and `x5c/`, and every case of the key agreement, the push messages and the coding, which this package answers
 // for the crypto package, as the Rust adapter answers them for the core crate. Each case carries its
 // path in its input.
 import { vectorsOf } from '../../tools/files.ts';
@@ -15,6 +15,8 @@ const OURS = [
     'coded-seal/',
     'coded-open/',
     'vapid/token/',
+    'x509/chain/',
+    'x5c/',
 ];
 
 /** Each vector this package answers. */

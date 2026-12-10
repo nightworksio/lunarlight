@@ -11,15 +11,27 @@
 // only key the set holds, and it has to fit the algorithm. A signature longer than the longest any
 // algorithm makes is no signature, which is told once the key is, so that a key that cannot be
 // used is said first.
+//
+// A token that carries its key's certificates in `x5c` (section 4.1.6) is checked by the first of
+// them, once the chain is checked to roots the caller gives: a token never chooses whom it trusts.
+// Each certificate is in base64 with its padding, as section 4.1.6 writes it, and there are at
+// most `MOST_CHAIN`.
 
-import { type Bytes, jsonObject, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type Bytes,
+    fromBase64,
+    jsonObject,
+    longerThan,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { type Algorithm, fromJws } from './algorithm.ts';
+import { type Algorithm, fromJws, keyOf } from './algorithm.ts';
 import { base64url, fromBase64url } from './base64url.ts';
 import { type Jwk, type JwkSet } from './jwk.ts';
 import type { PrivateKey, SharedKey } from './private.ts';
 import { MOST_RSA_BITS, type PublicKey } from './public.ts';
+import { Certificate, ChainError, type ChainReason, type Check, MOST_CHAIN } from './x509.ts';
 
 /**
  * The most bytes a token is read from, unless the caller says otherwise: room for a header, the
@@ -30,12 +42,21 @@ export const MOST_COMPACT_BYTES: number = 16 * 1024;
 /** The most bytes of a signature: one by the longest RSA key, longer than any other algorithm's. */
 export const MOST_SIGNATURE_BYTES: number = MOST_RSA_BITS / 8;
 
-/** Why a token is refused, by its name in every language. */
+/**
+ * Why a token is refused, by its name in every language: where the certificates it carries do not
+ * vouch for its key, the chain's own refusal.
+ */
 export type JwsReason =
-    'malformed' | 'algorithm' | 'unknown_key' | 'unfit_key' | 'unusable_key' | 'wrong_signature';
+    | 'malformed'
+    | 'algorithm'
+    | 'unknown_key'
+    | 'unfit_key'
+    | 'unusable_key'
+    | 'wrong_signature'
+    | ChainReason;
 
 /** What each refusal means. */
-const SAYS: Readonly<Record<JwsReason, string>> = {
+const SAYS: Readonly<Record<Exclude<JwsReason, ChainReason>, string>> = {
     malformed: 'the token is not a JWS in its compact form',
     algorithm:
         'the token is signed with an algorithm that is not accepted, or asks for an extension that is not understood',
@@ -51,10 +72,17 @@ export class JwsError extends Error {
     override readonly name = 'JwsError';
     /** Why, by the name a vector expects. */
     readonly kind: JwsReason;
+    /** Where the certificates the token carries do not vouch for its key, why. */
+    readonly chain: ChainError | undefined;
 
-    constructor(kind: JwsReason) {
-        super(SAYS[kind]);
-        this.kind = kind;
+    constructor(kind: Exclude<JwsReason, ChainReason> | ChainError) {
+        super(
+            kind instanceof ChainError
+                ? `the token's certificates do not vouch for its key: ${kind.message}`
+                : SAYS[kind],
+        );
+        this.kind = kind instanceof ChainError ? kind.kind : kind;
+        this.chain = kind instanceof ChainError ? kind : undefined;
     }
 }
 
@@ -255,12 +283,66 @@ export class Compact {
         if (!key.fits(algorithm)) {
             throw new JwsError('unfit_key');
         }
+        await this.#holds(verify, algorithm, key.verifying());
+    }
+
+    /**
+     * The certificates the header's `x5c` carries, the key's own first. It throws a
+     * {@link JwsError} of `unknown_key` where the header carries none, and of `malformed` where
+     * `x5c` is not a list of one to {@link MOST_CHAIN} certificates, each in base64 with its
+     * padding.
+     */
+    certificates(): Certificate[] {
+        if (!Object.hasOwn(this.#header, 'x5c')) {
+            throw new JwsError('unknown_key');
+        }
+        const listed = this.#header['x5c'];
+        if (!Array.isArray(listed) || listed.length === 0 || listed.length > MOST_CHAIN) {
+            return malformed();
+        }
+        return listed.map((written: unknown) => {
+            const der = typeof written === 'string' ? fromBase64(written) : undefined;
+            try {
+                return Certificate.read(der ?? malformed());
+            } catch {
+                return malformed();
+            }
+        });
+    }
+
+    /**
+     * That the token's signature is under `algorithm` by the key of the first certificate its
+     * `x5c` carries, once `check` finds the chain vouches for that key, as `verify` checks both.
+     * It answers that certificate, whose subject says whose key it is.
+     *
+     * It throws as {@link Compact.certificates}; a {@link JwsError} of the chain's own kind where
+     * the chain does not vouch for its key; and as {@link Compact.verify}, where the key does not
+     * fit the algorithm or does not hold.
+     */
+    async verifyChained(verify: Verify, algorithm: Algorithm, check: Check): Promise<Certificate> {
+        const chain = this.certificates();
+        try {
+            await check.verify(verify, chain);
+        } catch (error) {
+            // The check refuses a chain with nothing but the rule it breaks.
+            throw new JwsError(error as ChainError);
+        }
+        const [own] = chain as [Certificate];
+        if (own.key().kind() !== keyOf(algorithm)) {
+            throw new JwsError('unfit_key');
+        }
+        await this.#holds(verify, algorithm, own.key());
+        return own;
+    }
+
+    /** That the signature is `key`'s under `algorithm`: a signature longer than any algorithm makes is no signature. */
+    async #holds(verify: Verify, algorithm: Algorithm, key: SharedKey | PublicKey): Promise<void> {
         if (this.#signature.length > MOST_SIGNATURE_BYTES) {
             malformed();
         }
         let holds: boolean;
         try {
-            holds = await verify(algorithm, key.verifying(), utf8(this.#signed), this.signature());
+            holds = await verify(algorithm, key, utf8(this.#signed), this.signature());
         } catch {
             throw new JwsError('unusable_key');
         }

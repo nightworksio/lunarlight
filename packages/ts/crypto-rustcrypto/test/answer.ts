@@ -1,7 +1,8 @@
 // What this package answers for a case of `vectors/crypto/sign/` and `verify/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes it: the signature, or whether it holds,
 // and the refusals of the ports; every case of the agreement, the push messages and the coding;
-// and VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random.
+// VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; and the
+// chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here.
 
 import { type Bytes, base64, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
@@ -23,10 +24,11 @@ import {
     fromJws,
     vapidAuthorization,
     vapidToken,
+    x509,
 } from '@nightworksio/lunarlight-crypto';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
-import { type Fields, drawing, fields, text } from '../../tools/vectors.ts';
+import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts';
 import {
     agreed,
     agreementPublic,
@@ -50,7 +52,13 @@ const READS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** The cases of the ports that sign and verify, by how their place starts. */
-export const SIGNATURES: readonly string[] = ['sign/', 'verify/', 'vapid/token/'];
+export const SIGNATURES: readonly string[] = [
+    'sign/',
+    'verify/',
+    'vapid/token/',
+    'x509/chain/',
+    'x5c/',
+];
 
 /**
  * What this package answers for `input`. A case of a kind it does not answer is refused, rather
@@ -68,6 +76,19 @@ export async function answer(input: Fields): Promise<unknown> {
     }
     if (path.startsWith('verify/')) {
         return verified(input);
+    }
+    if (path.startsWith('x509/chain/')) {
+        return chained(fields(input, ['case', 'chain', 'roots', 'now', 'accepted', 'keys_dates']));
+    }
+    if (path.startsWith('x5c/')) {
+        fields(input, ['case', 'token', 'algorithm', 'roots', 'now']);
+        const check = new x509.Check(certificates(input['roots']), moment(input));
+        const own = await Compact.read(text(input['token'])).verifyChained(
+            verify,
+            algorithmOf(text(input['algorithm'])),
+            check,
+        );
+        return base64(own.der());
     }
     if (path.startsWith('vapid/token/')) {
         return vapid(fields(input, ['case', 'key', 'audience', 'subject', 'now', 'lifetime']));
@@ -190,6 +211,29 @@ async function verified(input: Fields): Promise<unknown> {
             ? PublicKey.fromSpki(bytes(input['spki']))
             : Jwk.read(JSON.stringify(input['key'])).verifying();
     return verify(algorithm, key, messageOf(input), bytes(input['signature']));
+}
+
+/** What `x509/chain/` answers: that the chain vouches for its key. */
+async function chained(input: Fields): Promise<unknown> {
+    let check = new x509.Check(certificates(input['roots']), moment(input));
+    if ('accepted' in input) {
+        check = check.accepting(list(input['accepted']).map((name) => algorithmOf(text(name))));
+    }
+    if (input['keys_dates'] === false) {
+        check = check.ignoringTheKeysDates();
+    }
+    await check.verify(verify, certificates(input['chain']));
+    return true;
+}
+
+/** The certificates `value` lists, each in base64. */
+function certificates(value: unknown): x509.Certificate[] {
+    return list(value).map((written) => x509.Certificate.read(bytes(written)));
+}
+
+/** The moment of a check, given in seconds since the Unix epoch. */
+function moment(input: Fields): Date {
+    return new Date(Number(input['now']) * 1000);
 }
 
 /** The message a vector signs: its bytes, or its text as it is. */

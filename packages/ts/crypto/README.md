@@ -65,7 +65,22 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   checks the signature through the `verify` of
   `@nightworksio/lunarlight-crypto-rustcrypto`, or any function of its
   shape. Each refusal is a `JwsError` of the kind the Rust crate names.
-  `signingInput`, `compact` and `sign` write a token.
+  `signingInput`, `compact` and `sign` write a token. A token that carries
+  its key's certificates in `x5c` is checked by `verifyChained`, by the
+  first of them, once an `x509.Check` finds the chain vouches for its key;
+  `certificates` reads them alone.
+- `x509.Certificate.read` reads one X.509 certificate within 16 KiB: version
+  1 or 3, its serial number, its issuer and subject as `Name`s, its dates in
+  seconds since the Unix epoch, its key as a `PublicKey`, and its
+  extensions, with the basic constraints, the key usage and the extended
+  key usage read as they are read. `x509.Check` checks a chain, the key's
+  own certificate first, to the roots the caller gives at the `Date` its
+  clock gives, through the `verify` of
+  `@nightworksio/lunarlight-crypto-rustcrypto`, and is refused by the first
+  rule it breaks, a `ChainError` of the kind the Rust crate names: RSA over
+  SHA-1 only where `accepting` names it, and the key's own dates set aside
+  only where `ignoringTheKeysDates` says so. A certificate signed under
+  RSASSA-PSS is read, and signs nothing a chain is checked with.
 - `PublicKey` is read from a `SubjectPublicKeyInfo`, PKCS#1, either in PEM,
   or a JWK, and written back as each; an ML-DSA key (`mlDsa`) has no JWK.
   `PublicKey.fromCose` reads the `COSE_Key` bytes start with, in CTAP2's
@@ -132,12 +147,14 @@ A secret's bytes leave a key only through a method whose name starts with
 `expose`, so that every place they do is found by its name.
 
 Every reader is bounded, as the crate's is: a key is read from at most
-32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits.
+32 KiB of DER or 64 KiB of text, and an RSA modulus is at most 16384 bits;
+a certificate from at most 16 KiB with 64 extensions, and a chain of at
+most ten.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
-`jwk-set/`, `jws/`, `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`,
-`bucket/` and `rollout/`; those of `sign/`,
-`verify/` and `vapid/token/` are the adapter's.
+`jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
+`digest/`, `bucket/` and `rollout/`; those of `sign/`, `verify/`,
+`x509/chain/`, `x5c/` and `vapid/token/` are the adapter's.
 Sealing and the sealed box are the ports of the crate, whose
 implementations are Rust's.
 
