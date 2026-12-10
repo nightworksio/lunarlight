@@ -1,0 +1,56 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-release-hook-update",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "User-Agent",
+        "GitLab/17.6.0"
+      ],
+      [
+        "X-Gitlab-Event",
+        "Release Hook"
+      ],
+      [
+        "X-Gitlab-Event-UUID",
+        "13792a34-cac6-4fda-95a8-c58e00a3954e"
+      ],
+      [
+        "X-Gitlab-Instance",
+        "https://gitlab.example.com"
+      ],
+      [
+        "X-Gitlab-Token",
+        "secret-token"
+      ]
+    ],
+    "body": "{\"id\": 1, \"created_at\": \"2026-10-28 21:42:40 UTC\", \"description\": \"## Changelog\\n### Features\\n* **feat(api):** detect coding agents\", \"name\": \"v1.126.0\", \"released_at\": \"2026-10-28 21:42:40 UTC\", \"tag\": \"v1.126.0\", \"object_kind\": \"release\", \"project\": {\"id\": 34675721, \"name\": \"cli\", \"web_url\": \"https://gitlab.com/gitlab-org/cli\", \"path_with_namespace\": \"gitlab-org/cli\", \"default_branch\": \"main\"}, \"url\": \"https://gitlab.com/gitlab-org/cli/-/releases/v1.126.0\", \"action\": \"update\", \"assets\": {\"count\": 0, \"links\": [], \"sources\": []}, \"commit\": {\"id\": \"4dd0d32d18361db6c1c668eb4ac691c0d6edf255\", \"short_id\": \"4dd0d32d\", \"created_at\": \"2026-10-29T07:13:38.000+10:00\", \"title\": \"Merge branch 'main-patch' into 'main'\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Release Hook",
+      "kind": "release",
+      "event": {
+        "repository": "gitlab-org/cli",
+        "action": "edited",
+        "said": "update",
+        "release": {
+          "tag": "v1.126.0",
+          "name": "v1.126.0",
+          "body": "## Changelog\n### Features\n* **feat(api):** detect coding agents",
+          "draft": false,
+          "prerelease": null,
+          "upcoming": null,
+          "url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.126.0",
+          "created": "2026-10-28T21:42:40Z",
+          "published": "2026-10-28T21:42:40Z"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "component": "forge",
+  "case": "event/body-gitlab-push-with-github-s-repository",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "User-Agent",
+        "GitLab/17.6.0"
+      ],
+      [
+        "X-Gitlab-Event",
+        "Push Hook"
+      ],
+      [
+        "X-Gitlab-Event-UUID",
+        "13792a34-cac6-4fda-95a8-c58e00a3954e"
+      ],
+      [
+        "X-Gitlab-Instance",
+        "https://gitlab.example.com"
+      ],
+      [
+        "X-Gitlab-Token",
+        "secret-token"
+      ]
+    ],
+    "body": "{\"ref\": \"refs/heads/main\", \"before\": \"0000000000000000000000000000000000000001\", \"after\": \"0000000000000000000000000000000000000002\", \"created\": false, \"deleted\": false, \"forced\": false, \"base_ref\": null, \"compare\": \"https://github.com/Codertocat/Hello-World/compare/000000000000...000000000000\", \"commits\": [], \"head_commit\": null, \"repository\": {\"id\": 186853002, \"name\": \"Hello-World\", \"full_name\": \"Codertocat/Hello-World\", \"private\": false, \"html_url\": \"https://github.com/Codertocat/Hello-World\", \"owner\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"default_branch\": \"main\"}, \"pusher\": {\"name\": \"Codertocat\", \"email\": \"21031067+Codertocat@users.noreply.github.com\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

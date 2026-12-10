@@ -1,0 +1,35 @@
+{
+  "component": "forge",
+  "case": "event/forge-named-gitea-s-header-on-forgejo",
+  "input": {
+    "headers": [
+      [
+        "X-Gitea-Event",
+        "push"
+      ]
+    ],
+    "body": "{\"secret\": \"\", \"ref\": \"refs/heads/develop\", \"before\": \"28e1879d029cb852e4844d9c718537df08844e03\", \"after\": \"bffeb74224043ba2feb48d137756c8a9331c449a\", \"compare_url\": \"http://localhost:3000/gitea/webhooks/compare/28e1879d029cb852e4844d9c718537df08844e03...bffeb74224043ba2feb48d137756c8a9331c449a\", \"commits\": [], \"total_commits\": 0, \"head_commit\": null, \"repository\": {\"id\": 1, \"owner\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"name\": \"webhooks\", \"full_name\": \"gitea/webhooks\", \"private\": false, \"fork\": false, \"html_url\": \"http://localhost:3000/gitea/webhooks\", \"clone_url\": \"http://localhost:3000/gitea/webhooks.git\", \"default_branch\": \"master\"}, \"pusher\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"sender\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}}",
+    "forge": "forgejo"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "push",
+      "kind": "push",
+      "event": {
+        "repository": "gitea/webhooks",
+        "ref": "refs/heads/develop",
+        "branch": "develop",
+        "tag": null,
+        "before": "28e1879d029cb852e4844d9c718537df08844e03",
+        "after": "bffeb74224043ba2feb48d137756c8a9331c449a",
+        "created": false,
+        "deleted": false,
+        "commits": [],
+        "paths": [],
+        "total": 0,
+        "cut_short": false
+      }
+    }
+  }
+}

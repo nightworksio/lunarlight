@@ -1,0 +1,54 @@
+{
+  "component": "forge",
+  "case": "event/github-push-tag-deleted",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "User-Agent",
+        "GitHub-Hookshot/044aadd"
+      ],
+      [
+        "X-GitHub-Delivery",
+        "72d3162e-cc78-11e3-81ab-4c9367dc0958"
+      ],
+      [
+        "X-GitHub-Event",
+        "push"
+      ],
+      [
+        "X-GitHub-Hook-ID",
+        "292430182"
+      ],
+      [
+        "X-Hub-Signature-256",
+        "sha256=d57c68ca6f92289e6987922ff26938930f6e66a2d161ef06abdf1859230aa23c"
+      ]
+    ],
+    "body": "{\"ref\": \"refs/tags/v0.1.0\", \"before\": \"ec26c3e57ca3a959ca5aad62de7213c562f8c821\", \"after\": \"0000000000000000000000000000000000000000\", \"created\": false, \"deleted\": true, \"forced\": false, \"base_ref\": null, \"compare\": \"https://github.com/Codertocat/Hello-World/compare/ec26c3e57ca3...000000000000\", \"commits\": [], \"head_commit\": null, \"repository\": {\"id\": 186853002, \"name\": \"Hello-World\", \"full_name\": \"Codertocat/Hello-World\", \"private\": false, \"html_url\": \"https://github.com/Codertocat/Hello-World\", \"owner\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}, \"default_branch\": \"main\"}, \"pusher\": {\"name\": \"Codertocat\", \"email\": \"21031067+Codertocat@users.noreply.github.com\"}, \"sender\": {\"login\": \"Codertocat\", \"id\": 21031067, \"type\": \"User\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "push",
+      "kind": "push",
+      "event": {
+        "repository": "Codertocat/Hello-World",
+        "ref": "refs/tags/v0.1.0",
+        "branch": null,
+        "tag": "v0.1.0",
+        "before": "ec26c3e57ca3a959ca5aad62de7213c562f8c821",
+        "after": "0000000000000000000000000000000000000000",
+        "created": false,
+        "deleted": true,
+        "commits": [],
+        "paths": [],
+        "total": null,
+        "cut_short": false
+      }
+    }
+  }
+}

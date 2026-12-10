@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "event/headers-empty-event-passed-over",
+  "input": {
+    "headers": [
+      [
+        "X-Forgejo-Event",
+        ""
+      ],
+      [
+        "X-Gitea-Event",
+        "release"
+      ]
+    ],
+    "body": "{\"action\": \"published\", \"release\": {\"id\": 13216583, \"tag_name\": \"v17.0.1\", \"target_commitish\": \"\", \"name\": \"v17.0.1\", \"body\": \"See https://codeberg.org/forgejo/forgejo/src/branch/forgejo/release-notes-published/17.0.1.md\", \"url\": \"https://codeberg.org/api/v1/repos/forgejo/forgejo/releases/13216583\", \"html_url\": \"https://codeberg.org/forgejo/forgejo/releases/tag/v17.0.1\", \"draft\": false, \"prerelease\": false, \"created_at\": \"2026-10-26T19:39:32+01:00\", \"published_at\": \"2026-10-26T19:39:32+01:00\", \"author\": {\"id\": 70541, \"login\": \"release-team\", \"username\": \"release-team\"}, \"assets\": []}, \"repository\": {\"id\": 73144, \"name\": \"forgejo\", \"full_name\": \"forgejo/forgejo\", \"html_url\": \"https://codeberg.org/forgejo/forgejo\", \"default_branch\": \"forgejo\"}, \"sender\": {\"id\": 70541, \"login\": \"release-team\", \"username\": \"release-team\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "release",
+      "kind": "release",
+      "event": {
+        "repository": "forgejo/forgejo",
+        "action": "published",
+        "said": "published",
+        "release": {
+          "tag": "v17.0.1",
+          "name": "v17.0.1",
+          "body": "See https://codeberg.org/forgejo/forgejo/src/branch/forgejo/release-notes-published/17.0.1.md",
+          "draft": false,
+          "prerelease": false,
+          "upcoming": null,
+          "url": "https://codeberg.org/forgejo/forgejo/releases/tag/v17.0.1",
+          "created": "2026-10-26T18:39:32Z",
+          "published": "2026-10-26T18:39:32Z"
+        }
+      }
+    }
+  }
+}

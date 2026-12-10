@@ -1,0 +1,105 @@
+{
+  "component": "forge",
+  "case": "event/gitea-push",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-GitHub-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-GitHub-Event",
+        "push"
+      ],
+      [
+        "X-GitHub-Event-Type",
+        "push"
+      ],
+      [
+        "X-Gitea-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-Gitea-Event",
+        "push"
+      ],
+      [
+        "X-Gitea-Event-Type",
+        "push"
+      ],
+      [
+        "X-Gitea-Signature",
+        "9a4fd9ca0dfd5ebd0df05b2e0b3e5f0c37a3b7f8e19d0b6cd2bd1a08da2c4f39"
+      ],
+      [
+        "X-Gogs-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-Gogs-Event",
+        "push"
+      ],
+      [
+        "X-Gogs-Event-Type",
+        "push"
+      ],
+      [
+        "X-Hub-Signature-256",
+        "sha256=9a4fd9ca0dfd5ebd0df05b2e0b3e5f0c37a3b7f8e19d0b6cd2bd1a08da2c4f39"
+      ]
+    ],
+    "body": "{\"secret\": \"\", \"ref\": \"refs/heads/develop\", \"before\": \"28e1879d029cb852e4844d9c718537df08844e03\", \"after\": \"bffeb74224043ba2feb48d137756c8a9331c449a\", \"compare_url\": \"http://localhost:3000/gitea/webhooks/compare/28e1879d029cb852e4844d9c718537df08844e03...bffeb74224043ba2feb48d137756c8a9331c449a\", \"commits\": [{\"id\": \"bffeb74224043ba2feb48d137756c8a9331c449a\", \"message\": \"Webhooks Yay!\", \"url\": \"http://localhost:3000/gitea/webhooks/commit/bffeb74224043ba2feb48d137756c8a9331c449a\", \"author\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"committer\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"verification\": null, \"timestamp\": \"2017-03-13T13:52:11-04:00\", \"added\": [], \"removed\": [], \"modified\": [\"README.md\"]}], \"total_commits\": 1, \"head_commit\": {\"id\": \"bffeb74224043ba2feb48d137756c8a9331c449a\", \"message\": \"Webhooks Yay!\", \"url\": \"http://localhost:3000/gitea/webhooks/commit/bffeb74224043ba2feb48d137756c8a9331c449a\", \"author\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"committer\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"verification\": null, \"timestamp\": \"2017-03-13T13:52:11-04:00\", \"added\": [], \"removed\": [], \"modified\": [\"README.md\"]}, \"repository\": {\"id\": 1, \"owner\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"name\": \"webhooks\", \"full_name\": \"gitea/webhooks\", \"private\": false, \"fork\": false, \"html_url\": \"http://localhost:3000/gitea/webhooks\", \"clone_url\": \"http://localhost:3000/gitea/webhooks.git\", \"default_branch\": \"master\"}, \"pusher\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"sender\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "push",
+      "kind": "push",
+      "event": {
+        "repository": "gitea/webhooks",
+        "ref": "refs/heads/develop",
+        "branch": "develop",
+        "tag": null,
+        "before": "28e1879d029cb852e4844d9c718537df08844e03",
+        "after": "bffeb74224043ba2feb48d137756c8a9331c449a",
+        "created": false,
+        "deleted": false,
+        "commits": [
+          {
+            "commit": {
+              "sha": "bffeb74224043ba2feb48d137756c8a9331c449a",
+              "message": "Webhooks Yay!",
+              "author": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": "2017-03-13T17:52:11Z"
+              },
+              "committer": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": null
+              },
+              "login": "gitea",
+              "parents": [],
+              "url": "http://localhost:3000/gitea/webhooks/commit/bffeb74224043ba2feb48d137756c8a9331c449a"
+            },
+            "added": [],
+            "modified": [
+              "README.md"
+            ],
+            "removed": []
+          }
+        ],
+        "paths": [
+          "README.md"
+        ],
+        "total": 1,
+        "cut_short": false
+      }
+    }
+  }
+}

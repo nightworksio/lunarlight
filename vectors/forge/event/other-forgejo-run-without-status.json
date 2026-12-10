@@ -1,0 +1,81 @@
+{
+  "component": "forge",
+  "case": "event/other-forgejo-run-without-status",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Forgejo-Delivery",
+        "0b6d0d1e-5d0f-4d3e-8b9f-2c1d3e4f5a6b"
+      ],
+      [
+        "X-Forgejo-Event",
+        "workflow_run_"
+      ],
+      [
+        "X-Forgejo-Event-Type",
+        "workflow_run_"
+      ],
+      [
+        "X-Forgejo-Signature",
+        "4f1d2c3b4a5968778695a4b3c2d1e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091"
+      ],
+      [
+        "X-GitHub-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-GitHub-Event",
+        "workflow_run_"
+      ],
+      [
+        "X-GitHub-Event-Type",
+        "workflow_run_"
+      ],
+      [
+        "X-Gitea-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-Gitea-Event",
+        "workflow_run_"
+      ],
+      [
+        "X-Gitea-Event-Type",
+        "workflow_run_"
+      ],
+      [
+        "X-Gitea-Signature",
+        "9a4fd9ca0dfd5ebd0df05b2e0b3e5f0c37a3b7f8e19d0b6cd2bd1a08da2c4f39"
+      ],
+      [
+        "X-Gogs-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-Gogs-Event",
+        "workflow_run_"
+      ],
+      [
+        "X-Gogs-Event-Type",
+        "workflow_run_"
+      ],
+      [
+        "X-Hub-Signature-256",
+        "sha256=9a4fd9ca0dfd5ebd0df05b2e0b3e5f0c37a3b7f8e19d0b6cd2bd1a08da2c4f39"
+      ]
+    ],
+    "body": "{\"action\": \"run_completed\", \"run\": {\"ScheduleID\": 0, \"approved_by\": 0, \"commit_sha\": \"5e9a9b3b8d4f6d1c0a2b7e8f9c1d2e3f4a5b6c7d\", \"created\": \"2026-11-17T09:58:12Z\", \"duration\": 275000000000, \"event\": \"push\", \"event_payload\": \"{}\", \"html_url\": \"https://codeberg.org/forgejo/forgejo/actions/runs/562\", \"id\": 30433, \"index_in_repo\": 562, \"is_fork_pull_request\": false, \"is_ref_deleted\": false, \"need_approval\": false, \"prettyref\": \"forgejo\", \"repository\": {\"id\": 76, \"name\": \"forgejo\", \"full_name\": \"forgejo/forgejo\", \"private\": false, \"html_url\": \"https://codeberg.org/forgejo/forgejo\"}, \"started\": \"2026-11-17T09:58:20Z\", \"status\": \"failure\", \"stopped\": \"2026-11-17T10:02:47Z\", \"title\": \"Update README.md\", \"trigger_event\": \"push\", \"trigger_user\": {\"id\": 1, \"login\": \"earl-warren\"}, \"updated\": \"2026-11-17T10:02:47Z\", \"workflow_id\": \"testing.yml\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "workflow_run_",
+      "kind": "other",
+      "event": null
+    }
+  }
+}

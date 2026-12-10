@@ -1,0 +1,221 @@
+{
+  "component": "forge",
+  "case": "event/forgejo-push-cut-short",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "X-Forgejo-Delivery",
+        "0b6d0d1e-5d0f-4d3e-8b9f-2c1d3e4f5a6b"
+      ],
+      [
+        "X-Forgejo-Event",
+        "push"
+      ],
+      [
+        "X-Forgejo-Event-Type",
+        "push"
+      ],
+      [
+        "X-Forgejo-Signature",
+        "4f1d2c3b4a5968778695a4b3c2d1e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091"
+      ],
+      [
+        "X-GitHub-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-GitHub-Event",
+        "push"
+      ],
+      [
+        "X-GitHub-Event-Type",
+        "push"
+      ],
+      [
+        "X-Gitea-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-Gitea-Event",
+        "push"
+      ],
+      [
+        "X-Gitea-Event-Type",
+        "push"
+      ],
+      [
+        "X-Gitea-Signature",
+        "9a4fd9ca0dfd5ebd0df05b2e0b3e5f0c37a3b7f8e19d0b6cd2bd1a08da2c4f39"
+      ],
+      [
+        "X-Gogs-Delivery",
+        "f6266f16-1bf3-46a5-9ea4-602e06ead473"
+      ],
+      [
+        "X-Gogs-Event",
+        "push"
+      ],
+      [
+        "X-Gogs-Event-Type",
+        "push"
+      ],
+      [
+        "X-Hub-Signature-256",
+        "sha256=9a4fd9ca0dfd5ebd0df05b2e0b3e5f0c37a3b7f8e19d0b6cd2bd1a08da2c4f39"
+      ]
+    ],
+    "body": "{\"secret\": \"\", \"ref\": \"refs/heads/forgejo\", \"before\": \"28e1879d029cb852e4844d9c718537df08844e03\", \"after\": \"bffeb74224043ba2feb48d137756c8a9331c449a\", \"compare_url\": \"http://localhost:3000/gitea/webhooks/compare/28e1879d029cb852e4844d9c718537df08844e03...bffeb74224043ba2feb48d137756c8a9331c449a\", \"commits\": [{\"id\": \"0000000000000000000000000000000000000001\", \"message\": \"Change 1\", \"url\": \"http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000001\", \"author\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"committer\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"verification\": null, \"timestamp\": \"2017-03-13T13:52:11-04:00\", \"added\": [], \"removed\": [], \"modified\": [\"web/1.go\"]}, {\"id\": \"0000000000000000000000000000000000000002\", \"message\": \"Change 2\", \"url\": \"http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000002\", \"author\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"committer\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"verification\": null, \"timestamp\": \"2017-03-13T13:52:11-04:00\", \"added\": [], \"removed\": [], \"modified\": [\"web/2.go\"]}, {\"id\": \"0000000000000000000000000000000000000003\", \"message\": \"Change 3\", \"url\": \"http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000003\", \"author\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"committer\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"verification\": null, \"timestamp\": \"2017-03-13T13:52:11-04:00\", \"added\": [], \"removed\": [], \"modified\": [\"web/3.go\"]}, {\"id\": \"0000000000000000000000000000000000000004\", \"message\": \"Change 4\", \"url\": \"http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000004\", \"author\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"committer\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"verification\": null, \"timestamp\": \"2017-03-13T13:52:11-04:00\", \"added\": [], \"removed\": [], \"modified\": [\"web/4.go\"]}, {\"id\": \"0000000000000000000000000000000000000005\", \"message\": \"Change 5\", \"url\": \"http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000005\", \"author\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"committer\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"verification\": null, \"timestamp\": \"2017-03-13T13:52:11-04:00\", \"added\": [], \"removed\": [], \"modified\": [\"web/5.go\"]}], \"total_commits\": 7, \"head_commit\": {\"id\": \"0000000000000000000000000000000000000005\", \"message\": \"Change 5\", \"url\": \"http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000005\", \"author\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"committer\": {\"name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"verification\": null, \"timestamp\": \"2017-03-13T13:52:11-04:00\", \"added\": [], \"removed\": [], \"modified\": [\"web/5.go\"]}, \"repository\": {\"id\": 1, \"owner\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"name\": \"webhooks\", \"full_name\": \"gitea/webhooks\", \"private\": false, \"fork\": false, \"html_url\": \"http://localhost:3000/gitea/webhooks\", \"clone_url\": \"http://localhost:3000/gitea/webhooks.git\", \"default_branch\": \"master\"}, \"pusher\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}, \"sender\": {\"id\": 1, \"login\": \"gitea\", \"full_name\": \"Gitea\", \"email\": \"someone@example.com\", \"username\": \"gitea\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "push",
+      "kind": "push",
+      "event": {
+        "repository": "gitea/webhooks",
+        "ref": "refs/heads/forgejo",
+        "branch": "forgejo",
+        "tag": null,
+        "before": "28e1879d029cb852e4844d9c718537df08844e03",
+        "after": "bffeb74224043ba2feb48d137756c8a9331c449a",
+        "created": false,
+        "deleted": false,
+        "commits": [
+          {
+            "commit": {
+              "sha": "0000000000000000000000000000000000000001",
+              "message": "Change 1",
+              "author": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": "2017-03-13T17:52:11Z"
+              },
+              "committer": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": null
+              },
+              "login": "gitea",
+              "parents": [],
+              "url": "http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000001"
+            },
+            "added": [],
+            "modified": [
+              "web/1.go"
+            ],
+            "removed": []
+          },
+          {
+            "commit": {
+              "sha": "0000000000000000000000000000000000000002",
+              "message": "Change 2",
+              "author": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": "2017-03-13T17:52:11Z"
+              },
+              "committer": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": null
+              },
+              "login": "gitea",
+              "parents": [],
+              "url": "http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000002"
+            },
+            "added": [],
+            "modified": [
+              "web/2.go"
+            ],
+            "removed": []
+          },
+          {
+            "commit": {
+              "sha": "0000000000000000000000000000000000000003",
+              "message": "Change 3",
+              "author": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": "2017-03-13T17:52:11Z"
+              },
+              "committer": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": null
+              },
+              "login": "gitea",
+              "parents": [],
+              "url": "http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000003"
+            },
+            "added": [],
+            "modified": [
+              "web/3.go"
+            ],
+            "removed": []
+          },
+          {
+            "commit": {
+              "sha": "0000000000000000000000000000000000000004",
+              "message": "Change 4",
+              "author": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": "2017-03-13T17:52:11Z"
+              },
+              "committer": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": null
+              },
+              "login": "gitea",
+              "parents": [],
+              "url": "http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000004"
+            },
+            "added": [],
+            "modified": [
+              "web/4.go"
+            ],
+            "removed": []
+          },
+          {
+            "commit": {
+              "sha": "0000000000000000000000000000000000000005",
+              "message": "Change 5",
+              "author": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": "2017-03-13T17:52:11Z"
+              },
+              "committer": {
+                "name": "Gitea",
+                "email": "someone@example.com",
+                "at": null
+              },
+              "login": "gitea",
+              "parents": [],
+              "url": "http://localhost:3000/gitea/webhooks/commit/0000000000000000000000000000000000000005"
+            },
+            "added": [],
+            "modified": [
+              "web/5.go"
+            ],
+            "removed": []
+          }
+        ],
+        "paths": [
+          "web/1.go",
+          "web/2.go",
+          "web/3.go",
+          "web/4.go",
+          "web/5.go"
+        ],
+        "total": 7,
+        "cut_short": true
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-tag-push-hook",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "User-Agent",
+        "GitLab/17.6.0"
+      ],
+      [
+        "X-Gitlab-Event",
+        "Tag Push Hook"
+      ],
+      [
+        "X-Gitlab-Event-UUID",
+        "13792a34-cac6-4fda-95a8-c58e00a3954e"
+      ],
+      [
+        "X-Gitlab-Instance",
+        "https://gitlab.example.com"
+      ],
+      [
+        "X-Gitlab-Token",
+        "secret-token"
+      ]
+    ],
+    "body": "{\"object_kind\": \"tag_push\", \"event_name\": \"tag_push\", \"before\": \"0000000000000000000000000000000000000000\", \"after\": \"82b3d5ae55f7080f1e6022629cdb57bfae7cccc7\", \"ref\": \"refs/tags/v1.0.0\", \"ref_protected\": true, \"checkout_sha\": \"82b3d5ae55f7080f1e6022629cdb57bfae7cccc7\", \"message\": \"Tag message\", \"user_id\": 1, \"user_name\": \"John Smith\", \"user_username\": \"jsmith\", \"user_avatar\": \"https://s.gravatar.com/avatar/d4c74594d841139328695756648b6bd6?s=8://s.gravatar.com/avatar/d4c74594d841139328695756648b6bd6?s=80\", \"project_id\": 1, \"project\": {\"id\": 1, \"name\": \"Example\", \"description\": \"\", \"web_url\": \"http://example.com/jsmith/example\", \"avatar_url\": null, \"git_ssh_url\": \"git@example.com:jsmith/example.git\", \"git_http_url\": \"http://example.com/jsmith/example.git\", \"namespace\": \"Jsmith\", \"visibility_level\": 0, \"path_with_namespace\": \"jsmith/example\", \"default_branch\": \"master\"}, \"commits\": [], \"total_commits_count\": 0, \"push_options\": {}, \"repository\": {\"name\": \"Example\", \"url\": \"ssh://git@example.com/jsmith/example.git\", \"description\": \"\", \"homepage\": \"http://example.com/jsmith/example\", \"visibility_level\": 0}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Tag Push Hook",
+      "kind": "push",
+      "event": {
+        "repository": "jsmith/example",
+        "ref": "refs/tags/v1.0.0",
+        "branch": null,
+        "tag": "v1.0.0",
+        "before": "0000000000000000000000000000000000000000",
+        "after": "82b3d5ae55f7080f1e6022629cdb57bfae7cccc7",
+        "created": true,
+        "deleted": false,
+        "commits": [],
+        "paths": [],
+        "total": 0,
+        "cut_short": false
+      }
+    }
+  }
+}
