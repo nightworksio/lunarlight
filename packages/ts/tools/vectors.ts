@@ -73,6 +73,14 @@ export function text(value: unknown): string {
     return value;
 }
 
+/** `value` as a number. */
+export function number(value: unknown): number {
+    if (typeof value !== 'number') {
+        throw new TypeError(`${JSON.stringify(value)} is no number`);
+    }
+    return value;
+}
+
 /** `value` as a text, where it was not left out. */
 export function optional(value: unknown): string | undefined {
     return value === undefined ? undefined : text(value);

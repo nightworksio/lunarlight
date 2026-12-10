@@ -5,7 +5,7 @@
 import { Backoff } from '@nightworksio/lunarlight-backoff';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     GatewayError,
     type HttpResponse,
@@ -72,14 +72,6 @@ function source(draws: number[]) {
         }
         into.set(bytes.splice(0, into.length));
     };
-}
-
-/** `value` as a number. */
-function number(value: unknown): number {
-    if (typeof value !== 'number') {
-        throw new TypeError(`${JSON.stringify(value)} is no number`);
-    }
-    return value;
 }
 
 /** The backoff and the limits the settings name, each the default where they name none. */

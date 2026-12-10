@@ -6,7 +6,7 @@ import { base64, fromBase64 } from '@nightworksio/lunarlight-bytes';
 import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     type Account,
     Api,
@@ -115,14 +115,6 @@ const CALLS = [
     'required_checks',
     'keep_comment',
 ];
-
-/** `value` as a number. */
-function number(value: unknown): number {
-    if (typeof value !== 'number') {
-        throw new TypeError(`${JSON.stringify(value)} is no number`);
-    }
-    return value;
-}
 
 /** What a delivery's headers name, and its event read from its body. */
 function event(input: Fields): unknown {

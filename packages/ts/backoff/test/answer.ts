@@ -2,7 +2,7 @@
 // head of `crates/lunarlight-backoff/tests/vectors.rs`. The kind of a case is its first directory,
 // which `cases.ts` hands over as `kind`.
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import {
     type Admission,
     Backoff,
@@ -132,12 +132,4 @@ function maybe(value: unknown): number | undefined {
 /** A share above all of a wait, which Rust's `Jitter::percent` answers with none. */
 class OutOfRange extends Error {
     readonly kind = 'out_of_range';
-}
-
-/** `value` as a number. */
-function number(value: unknown): number {
-    if (typeof value !== 'number') {
-        throw new TypeError(`${JSON.stringify(value)} is no number`);
-    }
-    return value;
 }

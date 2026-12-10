@@ -19,12 +19,6 @@ packages/ts/statement/src/own/text.ts:trimmedEnd
 packages/ts/activitypub/test/delivery.test.ts:why
 packages/ts/activitypub/test/documents.test.ts:kind
 
-# Not in Q13: three packages' tests read a vector's number the same way;
-# one helper beside the tools' vector reader.
-packages/ts/backoff/test/answer.ts:number
-packages/ts/forge/test/answer.ts:number
-packages/ts/gateway/test/answer.ts:number
-
 # Q13.5: hex is written once, in bytes, which webhook writes again.
 packages/ts/bytes/src/sha256.ts:hex
 packages/ts/webhook/src/bytes.ts:hex

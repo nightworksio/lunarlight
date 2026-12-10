@@ -2,7 +2,7 @@
 // of `crates/lunarlight-named/tests/vectors.rs`. The kind of a case is its directory, which
 // `cases.ts` hands over as `kind`.
 
-import { type Fields, fields, list, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
 import { Budget, edits, nearest } from '../src/index.ts';
 
 /** What this package answers for `input`, by its kind. */
@@ -36,10 +36,5 @@ function budgetOf(given: unknown): Budget {
         'fewest',
         'letters_per_edit',
     ]);
-    for (const count of [fewest, lettersPerEdit]) {
-        if (typeof count !== 'number') {
-            throw new TypeError(`${JSON.stringify(count)} is no number`);
-        }
-    }
-    return Budget.of(fewest as number, lettersPerEdit as number);
+    return Budget.of(number(fewest), number(lettersPerEdit));
 }

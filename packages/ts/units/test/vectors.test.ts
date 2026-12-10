@@ -21,8 +21,10 @@ test('an input this runner does not know is refused', () => {
     for (const asked of [
         { bytes: '1', system: 'octal' },
         { bytes: '1', system: 'decimal', places: 4 },
-        { bytes: '1', system: 'decimal', places: '1' },
     ]) {
         expect(() => answer({ kind: 'write', ...asked })).toThrow('asks for no size this writes');
     }
+    expect(() => answer({ kind: 'write', bytes: '1', system: 'decimal', places: '1' })).toThrow(
+        '"1" is no number',
+    );
 });
