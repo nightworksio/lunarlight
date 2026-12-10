@@ -234,16 +234,7 @@ export function unarmour(text: string): [string, Bytes] | undefined {
     if (inner.includes('-----')) {
         return undefined;
     }
-    const written = inner.replace(/[ \t\n\f\r]/g, '');
-    const quads = written.match(/.{1,4}/gsu) ?? [];
-    const parts: Bytes[] = [];
-    for (const [index, quad] of quads.entries()) {
-        const decoded = fromBase64(quad);
-        // A quad that is padded ends the block.
-        if (decoded === undefined || (index < quads.length - 1 && decoded.length < 3)) {
-            return undefined;
-        }
-        parts.push(decoded);
-    }
-    return [label, joined(parts)];
+    // The Base64 is read whole, as an encoder writes it, so padding ends the block.
+    const der = fromBase64(inner.replace(/[ \t\n\f\r]/g, ''));
+    return der === undefined ? undefined : [label, der];
 }
