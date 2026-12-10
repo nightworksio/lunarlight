@@ -208,11 +208,13 @@ describe('an assertion', () => {
         );
     });
 
-    test('counts its seconds towards 1970', () => {
+    test('counts its seconds down before 1970 too', () => {
         const claims = (when: Date) =>
             decoded(Assertion.of('a', 'b', 'c', when, 0).signingInput('HmacSha256').split('.')[1]);
-        expect(claims(new Date(-1500))).toContain('"iat":-1,');
-        expect(claims(new Date(-500))).toContain('"iat":0,');
+        expect(claims(new Date(-1500))).toContain('"iat":-2,');
+        expect(claims(new Date(-500))).toContain('"iat":-1,');
+        expect(claims(new Date(-0))).toContain('"iat":0,');
+        expect(claims(new Date(500))).toContain('"iat":0,');
     });
 
     test('is refused where it cannot be written', () => {

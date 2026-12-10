@@ -58,8 +58,8 @@ export class Assertion {
         at: Date,
         lasts: number,
     ): Assertion {
-        // Whole seconds since 1970, towards it.
-        const issued = Math.trunc(at.getTime() / 1000) + 0;
+        // The whole second `at` is in, counted from 1970 and rounded down, before 1970 too.
+        const issued = Math.floor(at.getTime() / 1000);
         return new Assertion({
             issuer,
             subject,
