@@ -56,6 +56,6 @@ final class Fetch
             throw new ActivityPubError('not_activity_json');
         }
 
-        return $response->body ?? throw new ActivityPubError('too_large');
+        return $response->body() ?? throw new ActivityPubError('too_large');
     }
 }

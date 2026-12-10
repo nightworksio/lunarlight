@@ -403,7 +403,7 @@ final readonly class Presented
         string $target,
     ): string {
         $split = Reference::split($target);
-        [$scheme, $authority, $path, $query] = [$split->scheme, $split->authority, $split->path, $split->query];
+        [$scheme, $authority, $path, $query] = [$split->scheme(), $split->authority(), $split->path(), $split->query()];
         $held = $authority ?? '';
         // A port follows the last colon after the last `]`, which closes an IPv6 literal, and the
         // host before it is not empty: it is where that colon is not the first character.
