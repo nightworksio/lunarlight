@@ -118,6 +118,40 @@ fn around_masks_every_bit_past_the_prefix() {
     assert_eq!(Range::around(ip("::"), 129), Err(Error::Prefix));
 }
 
+/// An IPv4-mapped address is the IPv4 host it maps, which no range of
+/// fewer than the 96 bits before it holds: such a range is refused rather
+/// than answered without the address in it. Other forms that carry an
+/// IPv4 address are IPv6 addresses of their own, around any prefix.
+#[test]
+fn around_a_mapped_address_holds_it_or_is_refused() {
+    let mapped = ip("::ffff:0:fbfb");
+    for prefix in 0..96 {
+        assert_eq!(
+            Range::around(mapped, prefix),
+            Err(Error::Prefix),
+            "{prefix}"
+        );
+    }
+    for prefix in 96..=128 {
+        let around = Range::around(mapped, prefix).unwrap();
+        assert!(around.contains(mapped), "{around}");
+        assert!(around.contains(ip("0.0.251.251")), "{around}");
+    }
+    assert_eq!(
+        Range::around(mapped, 96).map(|range| range.to_string()),
+        Ok("::ffff:0.0.0.0/96".to_owned())
+    );
+    for (carrier, prefix) in [("::ffff:0:0:fbfb", 64), ("::fbfb", 0), ("64:ff9b::1:2", 95)] {
+        let around = Range::around(ip(carrier), prefix).unwrap();
+        assert!(around.contains(ip(carrier)), "{around}");
+    }
+    assert_eq!(
+        Range::read("::ffff:0.0.0.0/64"),
+        Err(Error::HostBits),
+        "a range written with a bit set past its prefix is refused for that bit"
+    );
+}
+
 #[test]
 fn a_range_holds_the_addresses_that_share_its_prefix() {
     for (written, inside, outside) in [

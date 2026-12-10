@@ -24,7 +24,9 @@ pub enum Error {
     /// writes it, without brackets.
     Address,
     /// The prefix is not a whole number from 0 to the address's length in
-    /// bits, written with no zero before a digit.
+    /// bits, written with no zero before a digit, or, around an
+    /// IPv4-mapped address, is shorter than the 96 bits before the IPv4
+    /// host it maps, which no shorter range holds.
     Prefix,
     /// The range has a bit set past its prefix, as `10.0.0.1/8` has.
     HostBits,
@@ -53,7 +55,9 @@ impl fmt::Display for Error {
             Self::TooLong => "the text is longer than any address or range is written in",
             Self::Zone => "the address names a zone, which means nothing off this machine",
             Self::Address => "the text is not an IPv4 or IPv6 address as one is written",
-            Self::Prefix => "the prefix is not a whole number from 0 to the address's bits",
+            Self::Prefix => {
+                "the prefix is not a whole number from 0 to the address's bits, or from 96 for an IPv4-mapped one"
+            }
             Self::HostBits => "the range has a bit set past its prefix",
         })
     }
@@ -87,7 +91,7 @@ mod tests {
             (
                 Error::Prefix,
                 "prefix",
-                "the prefix is not a whole number from 0 to the address's bits",
+                "the prefix is not a whole number from 0 to the address's bits, or from 96 for an IPv4-mapped one",
             ),
             (
                 Error::HostBits,

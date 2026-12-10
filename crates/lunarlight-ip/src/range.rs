@@ -73,9 +73,9 @@ impl Range {
         };
         let address = read(address)?;
         let prefix = prefix_of(prefix, bits(address)).ok_or(Error::Prefix)?;
-        let range = Self::around(address, prefix)?;
-        if range.first == address {
-            Ok(range)
+        let first = masked(address, prefix);
+        if first == address {
+            Ok(Self { first, prefix })
         } else {
             Err(Error::HostBits)
         }
@@ -85,11 +85,24 @@ impl Range {
     /// every bit past the prefix cleared. `192.0.2.77` around 24 is
     /// `192.0.2.0/24`.
     ///
+    /// An IPv4-mapped address is the IPv4 host it maps, which
+    /// [`contains`](Self::contains) matches only by an IPv4 range or a
+    /// range within `::ffff:0:0/96`, so it is held by no range of fewer
+    /// than 96 bits: `::ffff:192.0.2.77` around 64 would be `::/64`, which
+    /// holds no IPv4 host, and a ban of it would ban everyone but the
+    /// client. Such a prefix is refused, and the caller that wants the
+    /// client's neighbours asks around the IPv4 address it maps.
+    ///
     /// # Errors
     ///
-    /// [`Error::Prefix`] where `prefix` is longer than the address.
+    /// [`Error::Prefix`] where `prefix` is longer than the address, or
+    /// shorter than 96 for an IPv4-mapped one.
     pub fn around(address: IpAddr, prefix: u8) -> Result<Self, Error> {
-        if prefix > bits(address) {
+        let mapped = match address {
+            IpAddr::V6(six) => six.to_ipv4_mapped().is_some(),
+            IpAddr::V4(_) => false,
+        };
+        if prefix > bits(address) || (mapped && prefix < MAPPED_BITS) {
             return Err(Error::Prefix);
         }
         Ok(Self {

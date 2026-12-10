@@ -19,7 +19,7 @@
     ],
     [
       "prefix",
-      "the prefix is not a whole number from 0 to the address's bits"
+      "the prefix is not a whole number from 0 to the address's bits, or from 96 for an IPv4-mapped one"
     ],
     [
       "host_bits",
