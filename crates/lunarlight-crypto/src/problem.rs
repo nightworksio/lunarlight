@@ -181,6 +181,9 @@ impl Explain for X509Error {
             Self::UnreadableKey => {
                 "Give a certificate of an RSA key, an EC key on P-256 or P-384, an Ed25519 key or an ML-DSA key."
             }
+            Self::NegativeSerial | Self::NullParameters => {
+                "Read the certificate leniently, as RFC 5280 asks of a reader, or have its issuer write it as RFC 5280 has an authority write one."
+            }
         };
         Problem::new(
             code,
@@ -363,6 +366,8 @@ mod tests {
             (X509Error::TooLarge, "one at a time"),
             (X509Error::Malformed, "as DER"),
             (X509Error::UnreadableKey, "an ML-DSA key"),
+            (X509Error::NegativeSerial, "leniently"),
+            (X509Error::NullParameters, "leniently"),
         ];
         for (error, todo) in certificates {
             let problem = error.explain(NO_KEY);

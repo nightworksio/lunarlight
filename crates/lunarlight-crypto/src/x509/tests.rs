@@ -325,14 +325,14 @@ fn the_algorithms_certificates_are_signed_under_are_read_with_their_keys() {
     // A `NULL` with content, and parameters where none are taken.
     draft.algorithm = sequence(&[&oid("1.2.840.113549.1.1.11"), &tlv(0x05, &[0])]);
     assert_eq!(draft.read(&rsa), Err(X509Error::Malformed));
-    draft.algorithm = sequence(&[&oid("1.2.840.10045.4.3.2"), &tlv(0x05, &[])]);
+    draft.algorithm = sequence(&[&oid("1.3.101.112"), &tlv(0x05, &[])]);
     assert_eq!(draft.read(&rsa), Err(X509Error::Malformed));
     for (named, kind) in [
         ("2.16.840.1.101.3.4.3.17", KeyKind::MlDsa44),
         ("2.16.840.1.101.3.4.3.18", KeyKind::MlDsa65),
         ("2.16.840.1.101.3.4.3.19", KeyKind::MlDsa87),
     ] {
-        let signed = Signed::of(&oid(named)).unwrap();
+        let signed = Signed::of(&oid(named), Reading::Strict).unwrap();
         assert!(signed.algorithm(kind).is_some(), "{named}");
         assert_eq!(signed.algorithm(KeyKind::Ed25519), None, "{named}");
     }
@@ -430,20 +430,106 @@ fn a_certificate_of_version_1_is_read_and_one_of_version_2_is_not() {
 }
 
 #[test]
-fn a_serial_number_is_positive_and_at_most_twenty_bytes() {
+fn a_serial_number_is_at_most_twenty_bytes_and_not_zero() {
     let mut draft = Draft::new("own", &key(7), "root");
     draft.serial = tlv(0x02, &[[0x7f].as_slice(), &[0xff; 19]].concat());
     assert_eq!(draft.certificate(&key(1)).serial().len(), 20);
     draft.serial = tlv(0x02, &[[0x00, 0x80].as_slice(), &[0xff; 19]].concat());
-    assert_eq!(draft.certificate(&key(1)).serial().len(), 20);
+    let certificate = draft.certificate(&key(1));
+    assert_eq!(certificate.serial().len(), 20);
+    assert!(!certificate.negative_serial());
     for serial in [
         [[0x01].as_slice(), &[0; 20]].concat(),
+        [[0x80].as_slice(), &[0; 20]].concat(),
+        vec![],
         vec![0x00],
-        vec![0x80],
         vec![0x00, 0x01],
+        vec![0xff, 0x80],
     ] {
         draft.serial = tlv(0x02, &serial);
         assert_eq!(draft.read(&key(1)), Err(X509Error::Malformed), "{serial:?}");
+        let strictly = Certificate::read_as(&draft.signed(&key(1)), Reading::Strict);
+        assert_eq!(strictly, Err(X509Error::Malformed), "{serial:?}");
+    }
+}
+
+#[test]
+fn a_negative_serial_number_is_read_by_its_magnitude_unless_read_strictly() {
+    let mut draft = Draft::new("own", &key(7), "root");
+    for (written, magnitude) in [
+        (vec![0xff], vec![0x01]),
+        (vec![0xff, 0x01], vec![0xff]),
+        (vec![0x80], vec![0x80]),
+        (vec![0xff, 0x7f], vec![0x81]),
+        (vec![0xfe, 0x00], vec![0x02, 0x00]),
+        (vec![0x80, 0x00, 0x00], vec![0x80, 0x00, 0x00]),
+        (
+            [[0x80].as_slice(), &[0; 19]].concat(),
+            [[0x80].as_slice(), &[0; 19]].concat(),
+        ),
+    ] {
+        draft.serial = tlv(0x02, &written);
+        let certificate = draft.certificate(&key(1));
+        assert_eq!(certificate.serial(), magnitude, "{written:?}");
+        assert!(certificate.negative_serial(), "{written:?}");
+        let strictly = Certificate::read_as(&draft.signed(&key(1)), Reading::Strict);
+        assert_eq!(strictly, Err(X509Error::NegativeSerial), "{written:?}");
+    }
+    draft.serial = tlv(0x02, &[0x01]);
+    let strictly = Certificate::read_as(&draft.signed(&key(1)), Reading::Strict).unwrap();
+    assert_eq!(strictly.serial(), [1]);
+    assert!(!strictly.negative_serial());
+}
+
+#[test]
+fn ecdsa_named_with_a_null_is_read_unless_read_strictly() {
+    let p256 = PublicKey::from_spki(&crate::testing::der_of(crate::testing::EC_SPKI)).unwrap();
+    let mut draft = Draft::new("own", &key(7), "root");
+    for (named, algorithm) in [
+        ("1.2.840.10045.4.3.2", Algorithm::EcdsaP256Sha256),
+        ("1.2.840.10045.4.3.3", Algorithm::EcdsaP256Sha384),
+    ] {
+        draft.algorithm = sequence(&[&oid(named), &tlv(0x05, &[])]);
+        let read = draft.certificate(&p256);
+        assert_eq!(read.signed_with(&p256), Some(algorithm), "{named}");
+        let strictly = Certificate::read_as(&draft.signed(&p256), Reading::Strict);
+        assert_eq!(strictly, Err(X509Error::NullParameters), "{named}");
+        // A `NULL` that holds a byte, or more after it, is no `NULL`
+        // parameter however it is read.
+        for written in [
+            sequence(&[&oid(named), &tlv(0x05, &[0])]),
+            sequence(&[&oid(named), &tlv(0x05, &[]), &tlv(0x05, &[])]),
+            sequence(&[&oid(named), &tlv(0x04, &[])]),
+        ] {
+            draft.algorithm = written;
+            for reading in [Reading::Lenient, Reading::Strict] {
+                let read = Certificate::read_as(&draft.signed(&p256), reading);
+                assert_eq!(read, Err(X509Error::Malformed), "{named} {reading:?}");
+            }
+        }
+        draft.algorithm = sequence(&[&oid(named)]);
+        let strictly = Certificate::read_as(&draft.signed(&p256), Reading::Strict);
+        assert_eq!(strictly.unwrap().signed_with(&p256), Some(algorithm));
+    }
+    // A negative serial number is asked of before the algorithm.
+    draft.serial = tlv(0x02, &[0xff]);
+    draft.algorithm = sequence(&[&oid("1.2.840.10045.4.3.2"), &tlv(0x05, &[])]);
+    let strictly = Certificate::read_as(&draft.signed(&p256), Reading::Strict);
+    assert_eq!(strictly, Err(X509Error::NegativeSerial));
+    assert_eq!(Reading::default(), Reading::Lenient);
+}
+
+#[test]
+fn a_basic_constraint_written_as_its_default_is_refused_however_it_is_read() {
+    let mut draft = Draft::new("own", &key(7), "root");
+    draft.extensions = Some(vec![extension(
+        BASIC_CONSTRAINTS,
+        true,
+        &sequence(&[&tlv(0x01, &[0x00])]),
+    )]);
+    for reading in [Reading::Lenient, Reading::Strict] {
+        let read = Certificate::read_as(&draft.signed(&key(1)), reading);
+        assert_eq!(read, Err(X509Error::Malformed), "{reading:?}");
     }
 }
 

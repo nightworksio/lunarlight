@@ -11,6 +11,15 @@
 //! key usage are read as they are read, so a certificate that writes one
 //! of them wrongly is refused whether it marks it critical or not.
 //!
+//! Two things RFC 5280 has an authority never write are read all the
+//! same, as [`Reading`] says, since real authenticators' certificates
+//! write them: a negative serial number, which section 4.1.2.2 asks a
+//! reader to handle gracefully, and ECDSA named with a `NULL` parameter,
+//! which RFC 5758 has a writer leave out. A caller that wants neither
+//! reads [`Reading::Strict`]ly. A basic constraint's default written out
+//! is refused however a certificate is read: DER leaves a default out,
+//! and a reader that took it would take two spellings of one certificate.
+//!
 //! A certificate signed under an algorithm not named in [`ACCEPTED`] or
 //! RSA over SHA-1, RSASSA-PSS among them, is read, and signs nothing a
 //! chain is checked with: no authenticator or root checked here signs
@@ -97,6 +106,27 @@ const UNDERSTOOD: [&str; 7] = [
 /// The bit of a key usage that lets a key sign certificates.
 const KEY_CERT_SIGN: u8 = 0x04;
 
+/// How a certificate is read.
+///
+/// Leniently by default, as RFC 5280 asks of a reader: a certificate from
+/// an authenticator is the authenticator's to write, and some write a
+/// negative serial number or name ECDSA with a `NULL` parameter, neither
+/// of which changes what the certificate says. A caller that holds the
+/// certificates it reads to what an authority may write reads strictly,
+/// and each of the two is refused for its own reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Reading {
+    /// As RFC 5280 has an authority write a certificate, and a negative
+    /// serial number and ECDSA named with a `NULL` parameter too.
+    #[default]
+    Lenient,
+    /// As RFC 5280 has an authority write a certificate, and nothing
+    /// else: a negative serial number is [`X509Error::NegativeSerial`],
+    /// and ECDSA named with a `NULL` parameter is
+    /// [`X509Error::NullParameters`].
+    Strict,
+}
+
 /// Why a certificate is not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -106,13 +136,19 @@ pub enum X509Error {
     TooLarge,
     /// It is not one certificate in DER with nothing after it: a part is
     /// missing, of another type or not in DER's one spelling, a version
-    /// other than 1 or 3, a serial number that is not positive or longer
-    /// than 20 bytes, an algorithm named one way outside and another inside,
+    /// other than 1 or 3, a serial number that is zero or longer than 20
+    /// bytes, an algorithm named one way outside and another inside,
     /// a date that is no date, an extension twice, or one read here that is
     /// not written as RFC 5280 writes it.
     Malformed,
     /// Its key is not one [`PublicKey`] reads.
     UnreadableKey,
+    /// Read strictly, its serial number is negative, which RFC 5280 has an
+    /// authority never write.
+    NegativeSerial,
+    /// Read strictly, it names ECDSA with a `NULL` parameter, which RFC
+    /// 5758 has a writer leave out.
+    NullParameters,
 }
 
 impl X509Error {
@@ -124,6 +160,8 @@ impl X509Error {
             Self::TooLarge => "too_large",
             Self::Malformed => "malformed",
             Self::UnreadableKey => "unreadable_key",
+            Self::NegativeSerial => "negative_serial",
+            Self::NullParameters => "null_parameters",
         }
     }
 }
@@ -134,6 +172,12 @@ impl fmt::Display for X509Error {
             Self::TooLarge => "the certificate is larger than a certificate is read from",
             Self::Malformed => "the bytes are not one X.509 certificate in DER",
             Self::UnreadableKey => "the certificate's key is not one that is read here",
+            Self::NegativeSerial => {
+                "the certificate's serial number is negative, which a strict reading refuses"
+            }
+            Self::NullParameters => {
+                "the certificate names ECDSA with a NULL parameter, which a strict reading refuses"
+            }
         })
     }
 }
@@ -237,11 +281,14 @@ enum Signed {
 
 impl Signed {
     /// The algorithm an `AlgorithmIdentifier` whose content is `content`
-    /// names. An RSA algorithm takes a `NULL` or no parameters, as RFC 4055
-    /// lets a writer write either; every other takes none.
-    fn of(content: &[u8]) -> Option<Self> {
+    /// names, read as `reading` says. An RSA algorithm takes a `NULL` or no
+    /// parameters, as RFC 4055 lets a writer write either; ECDSA takes none
+    /// and, read leniently, a `NULL`, which RFC 5758 has a writer leave out
+    /// and some authenticators write; every other takes none.
+    fn of(content: &[u8], reading: Reading) -> Result<Self, X509Error> {
         let mut reader = Reader::new(content);
-        let named = dotted(reader.element(Tag::OID)?)?;
+        let named = reader.element(Tag::OID).and_then(dotted);
+        let named = named.ok_or(X509Error::Malformed)?;
         let signed = match named.as_str() {
             "1.2.840.113549.1.1.5" => Self::RsaSha1,
             "1.2.840.113549.1.1.11" => Self::RsaSha256,
@@ -253,20 +300,28 @@ impl Signed {
             "2.16.840.1.101.3.4.3.17" => Self::MlDsa44,
             "2.16.840.1.101.3.4.3.18" => Self::MlDsa65,
             "2.16.840.1.101.3.4.3.19" => Self::MlDsa87,
-            _ => return Some(Self::Other),
+            _ => return Ok(Self::Other),
         };
         let rsa = matches!(
             signed,
             Self::RsaSha1 | Self::RsaSha256 | Self::RsaSha384 | Self::RsaSha512
         );
-        if rsa
-            && reader
-                .optional(Tag::NULL)
-                .is_some_and(|null| !null.is_empty())
-        {
-            return None;
+        let ecdsa = matches!(signed, Self::EcdsaSha256 | Self::EcdsaSha384);
+        let null = if rsa || ecdsa {
+            reader.optional(Tag::NULL)
+        } else {
+            None
+        };
+        if null.is_some_and(|null| !null.is_empty()) {
+            return Err(X509Error::Malformed);
         }
-        reader.end().map(|()| signed)
+        reader.end().ok_or(X509Error::Malformed)?;
+        // The shape is asked first, so that a parameter that is no `NULL`
+        // is malformed however a certificate is read.
+        if ecdsa && null.is_some() && reading == Reading::Strict {
+            return Err(X509Error::NullParameters);
+        }
+        Ok(signed)
     }
 
     /// The algorithm a key of the kind `key` signs under this name, where
@@ -455,6 +510,7 @@ pub struct Certificate {
     signed: Vec<u8>,
     version: u8,
     serial: Vec<u8>,
+    negative_serial: bool,
     signed_with: Signed,
     issuer: Name,
     subject: Name,
@@ -469,7 +525,8 @@ pub struct Certificate {
 }
 
 impl Certificate {
-    /// The certificate `der` is, alone.
+    /// The certificate `der` is, alone, read leniently: [`Reading`] says
+    /// what that takes.
     ///
     /// # Errors
     ///
@@ -478,6 +535,18 @@ impl Certificate {
     /// that is read here; and [`X509Error::Malformed`] where it is not one
     /// certificate as the module says.
     pub fn read(der: &[u8]) -> Result<Self, X509Error> {
+        Self::read_as(der, Reading::Lenient)
+    }
+
+    /// The certificate `der` is, alone, read as `reading` says.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Certificate::read`], and read strictly
+    /// [`X509Error::NegativeSerial`] and [`X509Error::NullParameters`],
+    /// each asked where the part it is about is read, once that part is
+    /// otherwise well written.
+    pub fn read_as(der: &[u8], reading: Reading) -> Result<Self, X509Error> {
         if der.len() > MOST_CERTIFICATE_BYTES {
             return Err(X509Error::TooLarge);
         }
@@ -497,9 +566,10 @@ impl Certificate {
                 _ => return Err(X509Error::Malformed),
             },
         };
-        let serial = tbs.unsigned().ok_or(X509Error::Malformed)?;
-        if serial.len() > MOST_SERIAL_BYTES || serial.iter().all(|byte| *byte == 0) {
-            return Err(X509Error::Malformed);
+        let serial = tbs.element(Tag::INTEGER).and_then(serial);
+        let (serial, negative_serial) = serial.ok_or(X509Error::Malformed)?;
+        if negative_serial && reading == Reading::Strict {
+            return Err(X509Error::NegativeSerial);
         }
         let inner = tbs.any().ok_or(X509Error::Malformed)?;
         // The algorithm is named inside what is signed so that no one can
@@ -507,7 +577,7 @@ impl Certificate {
         if inner.encoded() != algorithm.encoded() {
             return Err(X509Error::Malformed);
         }
-        let signed_with = Signed::of(algorithm.content()).ok_or(X509Error::Malformed)?;
+        let signed_with = Signed::of(algorithm.content(), reading)?;
         let issuer = name(&mut tbs)?;
         let (not_before, not_after) = validity(&mut tbs).ok_or(X509Error::Malformed)?;
         let subject = name(&mut tbs)?;
@@ -533,7 +603,8 @@ impl Certificate {
             der: der.to_vec(),
             signed: signed.encoded().to_vec(),
             version,
-            serial: serial.to_vec(),
+            serial,
+            negative_serial,
             signed_with,
             issuer,
             subject,
@@ -560,10 +631,19 @@ impl Certificate {
         self.version
     }
 
-    /// Its serial number, unsigned and big-endian.
+    /// Its serial number's magnitude, unsigned and big-endian, in the
+    /// fewest bytes: the number itself unless it is
+    /// [negative](Certificate::negative_serial).
     #[must_use]
     pub fn serial(&self) -> &[u8] {
         &self.serial
+    }
+
+    /// Whether its serial number is negative, which a lenient reading
+    /// takes: the number is then minus [`Certificate::serial`].
+    #[must_use]
+    pub const fn negative_serial(&self) -> bool {
+        self.negative_serial
     }
 
     /// The name of the authority that issued it.
@@ -671,6 +751,39 @@ fn parsed<T>(
         .find(|extension| extension.oid == oid)
         .map(|extension| parse(&extension.value).ok_or(X509Error::Malformed))
         .transpose()
+}
+
+/// The magnitude of the serial number whose `INTEGER` has the content
+/// `content`, in its fewest bytes, and whether it is negative: written in
+/// its fewest bytes, neither zero nor of more than [`MOST_SERIAL_BYTES`]
+/// bytes of magnitude.
+fn serial(content: &[u8]) -> Option<(Vec<u8>, bool)> {
+    let negative = content.first().is_some_and(|first| *first >= 0x80);
+    let (magnitude, negative) = if negative {
+        // DER writes a negative number in its fewest bytes: a leading
+        // `ff` only where the next byte would read as positive.
+        if let [0xff, second, ..] = content
+            && *second >= 0x80
+        {
+            return None;
+        }
+        // Its magnitude is its two's complement, taken from the last byte
+        // up; its first byte is at least `80`, so nothing carries past it.
+        let mut magnitude: Vec<u8> = content.iter().map(|byte| !byte).collect();
+        for byte in magnitude.iter_mut().rev() {
+            *byte = byte.wrapping_add(1);
+            if *byte != 0 {
+                break;
+            }
+        }
+        let start = magnitude.iter().take_while(|byte| **byte == 0).count();
+        magnitude.drain(..start);
+        (magnitude, true)
+    } else {
+        (der::unsigned(content)?.to_vec(), false)
+    };
+    let zero = magnitude.iter().all(|byte| *byte == 0);
+    (!zero && magnitude.len() <= MOST_SERIAL_BYTES).then_some((magnitude, negative))
 }
 
 /// The name the next element of `reader` is.
