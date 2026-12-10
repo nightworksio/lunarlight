@@ -105,6 +105,7 @@ final class Cutter
      * @throws CsvError
      */
     private static function held(
+        #[SensitiveParameter]
         array $found,
         int $length,
         #[SensitiveParameter]
