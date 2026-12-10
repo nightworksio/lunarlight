@@ -8,17 +8,21 @@ A signature needs a library, and which one is the host's choice: one that
 builds natively, one that builds for a component, or the host's own Web
 Crypto. So signing, verifying and sealing are ports, and the libraries
 are adapters of them. What every adapter needs alike is here, once: the
-algorithms by the names JWS and HTTP Message Signatures give them, and
-the keys, read from every form they are handed out in and checked before
-any library is asked to use them.
+algorithms by the names JWS, HTTP Message Signatures and COSE give them,
+and the keys, read from every form they are handed out in and checked
+before any library is asked to use them.
 
 What is here:
 
-- `Algorithm`, `KeyKind` and `Curve`: what signs, and with what. A
-  curve turns an ECDSA signature written as DER into the fixed length the
-  ports take, and back.
+- `Algorithm`, `KeyKind` and `Curve`: what signs, and with what,
+  ECDSA with the hash of the other curve and ML-DSA (FIPS 204) among
+  them. RSA over SHA-1 and ML-DSA are checked and never made
+  (`Algorithm::signs`). A curve turns an ECDSA signature written as
+  DER into the fixed length the ports take, and back.
 - `PublicKey`, read from a `SubjectPublicKeyInfo`, PKCS#1, PEM or a
-  JWK and written back as each, with the text its JWK thumbprint hashes.
+  JWK and written back as each, with the text its JWK thumbprint hashes,
+  and from a `COSE_Key` (`PublicKey::from_cose`), as a `CoseKey`
+  with the algorithm it names and the bytes it takes.
   `takes` says whether a signature is made or checked with it at all: an
   RSA key with an odd modulus of `FEWEST_RSA_BITS` to `MOST_RSA_BITS`
   bits and an odd exponent above 1 and at most 2^33 - 1, as every

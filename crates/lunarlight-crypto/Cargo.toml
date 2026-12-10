@@ -22,6 +22,8 @@ base64.workspace = true
 # The time a VAPID token is made at, which the caller's clock gives, and
 # the whole second it is in, which the token's expiry counts from.
 jiff.workspace = true
+# A passkey's public key, which is a `COSE_Key` in CTAP2's canonical CBOR.
+lunarlight-cbor.workspace = true
 lunarlight-clock.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

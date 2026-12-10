@@ -49,6 +49,13 @@ pub const ED_SPKI: &str = include_str!("../fixtures/rfc8037-a-spki.pem");
 pub const RFC8410_PRIVATE: &str = include_str!("../fixtures/rfc8410-private.b64");
 /// The same key as version 2, with an attribute and its public key.
 pub const RFC8410_PRIVATE_V2: &str = include_str!("../fixtures/rfc8410-private-v2.b64");
+/// An ML-DSA public key of each parameter set, as OpenSSL writes its
+/// `SubjectPublicKeyInfo`.
+pub const ML_DSA_SPKI: [&str; 3] = [
+    include_str!("../fixtures/ml-dsa-44-spki.pem"),
+    include_str!("../fixtures/ml-dsa-65-spki.pem"),
+    include_str!("../fixtures/ml-dsa-87-spki.pem"),
+];
 /// RFC 8410's Ed25519 public key.
 pub const RFC8410_PUBLIC: &str = include_str!("../fixtures/rfc8410-public.pem");
 

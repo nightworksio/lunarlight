@@ -2,7 +2,8 @@
 
 Published example keys and signatures, for the tests of this crate and of
 every implementation of its ports. None of them is a credential: each is
-printed in an RFC for anyone to test against.
+printed in an RFC for anyone to test against, or is the public half of a
+key made for these tests whose private half was not kept.
 
 | File | What it is | Source |
 |------|------------|--------|
@@ -16,6 +17,7 @@ printed in an RFC for anyone to test against.
 | `rfc7515-a2-*` | The key of `rfc7515-a2.json` as PKCS#8, PKCS#1, a `SubjectPublicKeyInfo` and a PKCS#1 public key | Written by OpenSSL from the JWK's numbers |
 | `rfc7515-a3-*` | The key of `rfc7515-a3.json` as PKCS#8, RFC 5915's `ECPrivateKey` with its curve named, and a `SubjectPublicKeyInfo` | Written by OpenSSL from the JWK's numbers |
 | `rfc8037-a-*` | The key of `rfc8037-a.json` as PKCS#8 and a `SubjectPublicKeyInfo`, its public key computed by OpenSSL | Written by OpenSSL from the seed |
+| `ml-dsa-44-spki.pem`, `ml-dsa-65-spki.pem`, `ml-dsa-87-spki.pem` | An ML-DSA public key of each parameter set as a `SubjectPublicKeyInfo` | Made by OpenSSL 3.6 (`openssl genpkey -algorithm ML-DSA-44`), the private half dropped |
 | `rfc8410-*` | An Ed25519 private key as PKCS#8 version 1, the same key as version 2 with an attribute and its public key, and a public key | RFC 8410, sections 10.1 and 10.3 |
 
 The JSON files hold the RFC's values with the line breaks it prints them

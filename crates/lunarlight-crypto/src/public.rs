@@ -13,6 +13,15 @@ use crate::pem;
 /// The bytes of an Ed25519 public key.
 pub const ED25519_LENGTH: usize = 32;
 
+/// The bytes of an ML-DSA-44 public key (FIPS 204, section 4).
+pub const ML_DSA_44_LENGTH: usize = 1312;
+
+/// The bytes of an ML-DSA-65 public key.
+pub const ML_DSA_65_LENGTH: usize = 1952;
+
+/// The bytes of an ML-DSA-87 public key.
+pub const ML_DSA_87_LENGTH: usize = 2592;
+
 /// The most bytes an RSA modulus is read with: 16384 bits, twice what any
 /// library signs with. A longer one is refused before any arithmetic is
 /// asked of it.
@@ -50,9 +59,11 @@ const UNCOMPRESSED: u8 = 0x04;
 /// others can.
 ///
 /// It is read from a `SubjectPublicKeyInfo`, an RSA key's PKCS#1, either of
-/// those in PEM, or a JWK ([`Jwk`](crate::Jwk)), and it is written back as
-/// each of them. Two keys are equal where they are the same key, however
-/// each was written.
+/// those in PEM, a JWK ([`Jwk`](crate::Jwk)) or a COSE key
+/// ([`PublicKey::from_cose`]), and it is written back as each of them but
+/// the last. Two keys are equal where they are the same key, however each
+/// was written. An ML-DSA key has no JWK here, as JWS names no algorithm
+/// of it.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct PublicKey(Public);
 
@@ -62,6 +73,7 @@ enum Public {
     Ed25519([u8; ED25519_LENGTH]),
     Rsa { modulus: Vec<u8>, exponent: Vec<u8> },
     Ec { curve: Curve, point: Vec<u8> },
+    MlDsa { kind: KeyKind, key: Vec<u8> },
 }
 
 /// The numbers a public key is, for the implementation that checks
@@ -87,6 +99,13 @@ pub enum Material<'a> {
         /// The point.
         point: &'a [u8],
     },
+    /// An ML-DSA key, as FIPS 204 encodes one: `ρ` and `t1`.
+    MlDsa {
+        /// The parameter set, as the kind of the key.
+        kind: KeyKind,
+        /// The encoded key.
+        key: &'a [u8],
+    },
 }
 
 impl PublicKey {
@@ -99,6 +118,23 @@ impl PublicKey {
         key.try_into()
             .map(|key| Self(Public::Ed25519(key)))
             .map_err(|_| Reason::Invalid.into())
+    }
+
+    /// The ML-DSA key of the kind `kind` that FIPS 204 encodes as `key`.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Unsupported`] where `kind` is not one of ML-DSA's, and
+    /// [`Reason::Invalid`] where `key` is not as long as a key of it.
+    pub fn ml_dsa(kind: KeyKind, key: &[u8]) -> Result<Self, KeyError> {
+        let length = ml_dsa_length(kind).ok_or(Reason::Unsupported)?;
+        if key.len() != length {
+            return Err(Reason::Invalid.into());
+        }
+        Ok(Self(Public::MlDsa {
+            kind,
+            key: key.to_vec(),
+        }))
     }
 
     /// The RSA key of the big-endian `modulus` and public `exponent`.
@@ -162,7 +198,7 @@ impl PublicKey {
                         value & 1 == 1 && value > 1 && value <= LARGEST_EXPONENT
                     })
             }
-            Public::Ed25519(_) | Public::Ec { .. } => true,
+            Public::Ed25519(_) | Public::Ec { .. } | Public::MlDsa { .. } => true,
         }
     }
 
@@ -232,7 +268,12 @@ impl PublicKey {
                 algorithm.end().ok_or_else(encoding)?;
                 Self::ed25519(key)
             }
-            _ => Err(Reason::Unsupported.into()),
+            other => {
+                let kind = ml_dsa_of(other).ok_or(Reason::Unsupported)?;
+                // RFC 9881 writes no parameters.
+                algorithm.end().ok_or_else(encoding)?;
+                Self::ml_dsa(kind, key)
+            }
         }
     }
 
@@ -279,6 +320,7 @@ impl PublicKey {
             Public::Ed25519(_) => KeyKind::Ed25519,
             Public::Rsa { .. } => KeyKind::Rsa,
             Public::Ec { curve, .. } => KeyKind::Ec(*curve),
+            Public::MlDsa { kind, .. } => *kind,
         }
     }
 
@@ -295,6 +337,8 @@ impl PublicKey {
                     .saturating_sub(usize::try_from(first.leading_zeros()).unwrap_or_default())
             }),
             Public::Ec { curve, .. } => curve.length().saturating_mul(8),
+            // The size OpenSSL gives an ML-DSA key: its bytes, as bits.
+            Public::MlDsa { key, .. } => key.len().saturating_mul(8),
         }
     }
 
@@ -308,6 +352,7 @@ impl PublicKey {
                 curve: *curve,
                 point,
             },
+            Public::MlDsa { kind, key } => Material::MlDsa { kind: *kind, key },
         }
     }
 
@@ -327,6 +372,10 @@ impl PublicKey {
                 ),
                 point.clone(),
             ),
+            Public::MlDsa { kind, key } => (
+                der::write(SEQUENCE, &[&oid(ml_dsa_oid(*kind))]),
+                key.clone(),
+            ),
         };
         let key = der::write(BIT_STRING, &[&[0], &key]);
         std::mem::take(&mut *der::write(SEQUENCE, &[&algorithm, &key]))
@@ -345,7 +394,7 @@ impl PublicKey {
                     &[&modulus, &exponent],
                 )))
             }
-            Public::Ed25519(_) | Public::Ec { .. } => None,
+            Public::Ed25519(_) | Public::Ec { .. } | Public::MlDsa { .. } => None,
         }
     }
 
@@ -357,36 +406,39 @@ impl PublicKey {
     }
 
     /// The key as a JWK with the members its type requires and no other, in
-    /// the order of their names and with no whitespace.
+    /// the order of their names and with no whitespace, and nothing for an
+    /// ML-DSA key, which JWS gives no form.
     ///
     /// That is the text RFC 7638 hashes for the key's thumbprint, so the
     /// SHA-256 of this text, in base64url, is the key's JWK thumbprint, the
     /// same however the key was written. A `kid`, `alg` or `use` is the
     /// caller's to add.
     #[must_use]
-    pub fn to_jwk(&self) -> String {
+    pub fn to_jwk(&self) -> Option<String> {
         let encoded = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
         match &self.0 {
-            Public::Ed25519(key) => {
-                format!(r#"{{"crv":"Ed25519","kty":"OKP","x":"{}"}}"#, encoded(key))
-            }
-            Public::Rsa { modulus, exponent } => format!(
+            Public::Ed25519(key) => Some(format!(
+                r#"{{"crv":"Ed25519","kty":"OKP","x":"{}"}}"#,
+                encoded(key)
+            )),
+            Public::Rsa { modulus, exponent } => Some(format!(
                 r#"{{"e":"{}","kty":"RSA","n":"{}"}}"#,
                 encoded(exponent),
                 encoded(modulus)
-            ),
+            )),
             Public::Ec { curve, point } => {
                 let (x, y) = point
                     .get(1..)
                     .and_then(|coordinates| coordinates.split_at_checked(curve.length()))
                     .unwrap_or_default();
-                format!(
+                Some(format!(
                     r#"{{"crv":"{}","kty":"EC","x":"{}","y":"{}"}}"#,
                     curve.jwk(),
                     encoded(x),
                     encoded(y)
-                )
+                ))
             }
+            Public::MlDsa { .. } => None,
         }
     }
 }
@@ -423,6 +475,37 @@ pub(crate) const fn curve_oid(curve: Curve) -> &'static [u8] {
     match curve {
         Curve::P256 => der::P256,
         Curve::P384 => der::P384,
+    }
+}
+
+/// The bytes of a public key of the ML-DSA parameter set `kind`, and
+/// nothing for a kind that is not one.
+pub(crate) const fn ml_dsa_length(kind: KeyKind) -> Option<usize> {
+    match kind {
+        KeyKind::MlDsa44 => Some(ML_DSA_44_LENGTH),
+        KeyKind::MlDsa65 => Some(ML_DSA_65_LENGTH),
+        KeyKind::MlDsa87 => Some(ML_DSA_87_LENGTH),
+        KeyKind::Shared | KeyKind::Rsa | KeyKind::Ec(_) | KeyKind::Ed25519 => None,
+    }
+}
+
+/// The ML-DSA parameter set the content of an object identifier names.
+fn ml_dsa_of(oid: &[u8]) -> Option<KeyKind> {
+    match oid {
+        der::ML_DSA_44 => Some(KeyKind::MlDsa44),
+        der::ML_DSA_65 => Some(KeyKind::MlDsa65),
+        der::ML_DSA_87 => Some(KeyKind::MlDsa87),
+        _ => None,
+    }
+}
+
+/// The content of the object identifier of the ML-DSA parameter set
+/// `kind`; that of ML-DSA-87 for any other, which no key of it is.
+const fn ml_dsa_oid(kind: KeyKind) -> &'static [u8] {
+    match kind {
+        KeyKind::MlDsa44 => der::ML_DSA_44,
+        KeyKind::MlDsa65 => der::ML_DSA_65,
+        _ => der::ML_DSA_87,
     }
 }
 

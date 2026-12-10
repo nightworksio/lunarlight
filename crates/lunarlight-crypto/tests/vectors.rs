@@ -285,8 +285,10 @@ mod runner {
         // again, in every form it is written in.
         assert_eq!(PublicKey::from_spki(&key.to_spki()).as_ref(), Ok(&key));
         assert_eq!(PublicKey::from_pem(&key.to_pem()).as_ref(), Ok(&key));
-        let again = Jwk::read(key.to_jwk().as_bytes()).unwrap();
-        assert_eq!(again.public(), Some(&key));
+        if let Some(jwk) = key.to_jwk() {
+            let again = Jwk::read(jwk.as_bytes()).unwrap();
+            assert_eq!(again.public(), Some(&key));
+        }
         if let Some(pkcs1) = key.to_pkcs1() {
             assert_eq!(PublicKey::from_pkcs1(&pkcs1).as_ref(), Ok(&key));
         }

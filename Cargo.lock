@@ -1809,6 +1809,7 @@ dependencies = [
  "base16ct",
  "base64 0.23.1",
  "jiff",
+ "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-port",

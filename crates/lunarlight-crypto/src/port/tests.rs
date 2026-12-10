@@ -18,7 +18,7 @@ impl Signer for Echo {
     ) -> impl Future<Output = Result<Vec<u8>, CryptoError>> + Send {
         ready(key.fitting(algorithm).map(|key| {
             [
-                algorithm.jws().as_bytes(),
+                algorithm.to_string().as_bytes(),
                 key.name().unwrap_or_default().as_bytes(),
                 message,
             ]

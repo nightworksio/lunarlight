@@ -80,7 +80,7 @@ fn rfc_8410_s_public_key_is_read() {
 #[test]
 fn the_text_a_jwk_thumbprint_hashes_is_written_as_rfc_7638_writes_it() {
     assert_eq!(
-        ed_key().to_jwk(),
+        ed_key().to_jwk().unwrap(),
         json(RFC8037)["thumbprint_input"].as_str().unwrap()
     );
     let set = json(RFC7517_A1);
@@ -88,14 +88,17 @@ fn the_text_a_jwk_thumbprint_hashes_is_written_as_rfc_7638_writes_it() {
     let n = rsa["n"].as_str().unwrap();
     let key = PublicKey::rsa(&base64url(n), &base64url("AQAB")).unwrap();
     assert_eq!(
-        key.to_jwk(),
+        key.to_jwk().unwrap(),
         format!(r#"{{"e":"AQAB","kty":"RSA","n":"{n}"}}"#)
     );
     let ec = &set["keys"][0];
     let (x, y) = (ec["x"].as_str().unwrap(), ec["y"].as_str().unwrap());
     let point = [vec![4], base64url(x), base64url(y)].concat();
     assert_eq!(
-        PublicKey::ec(Curve::P256, &point).unwrap().to_jwk(),
+        PublicKey::ec(Curve::P256, &point)
+            .unwrap()
+            .to_jwk()
+            .unwrap(),
         format!(r#"{{"crv":"P-256","kty":"EC","x":"{x}","y":"{y}"}}"#)
     );
 }
@@ -339,4 +342,66 @@ fn an_rsa_key_is_taken_within_its_bounds_alone() {
     assert!(!sized(2048, 0xff, &f4).takes_from(2049));
     assert!(ed_key().takes());
     assert!(ec_key().takes_from(usize::MAX));
+}
+
+#[test]
+fn an_ml_dsa_key_is_read_from_the_spki_openssl_writes_and_written_back_byte_for_byte() {
+    for (pem, (kind, length)) in crate::testing::ML_DSA_SPKI.into_iter().zip([
+        (KeyKind::MlDsa44, crate::ML_DSA_44_LENGTH),
+        (KeyKind::MlDsa65, crate::ML_DSA_65_LENGTH),
+        (KeyKind::MlDsa87, crate::ML_DSA_87_LENGTH),
+    ]) {
+        let key = PublicKey::from_pem(pem).unwrap();
+        assert_eq!((key.kind(), key.bits()), (kind, length.saturating_mul(8)));
+        assert_eq!(key.to_spki(), der_of(pem));
+        assert_eq!(key.to_pem(), pem);
+        assert_eq!(key.to_jwk(), None);
+        assert_eq!(key.to_pkcs1(), None);
+        assert!(key.takes());
+        let Material::MlDsa {
+            kind: named,
+            key: bytes,
+        } = key.material()
+        else {
+            panic!("an ML-DSA key");
+        };
+        assert_eq!((named, bytes.len()), (kind, length));
+        assert_eq!(PublicKey::ml_dsa(kind, bytes), Ok(key.clone()));
+        assert_eq!(
+            format!("{key:?}"),
+            format!(
+                "PublicKey {{ kind: {kind:?}, bits: {} }}",
+                length.saturating_mul(8)
+            )
+        );
+    }
+}
+
+#[test]
+fn an_ml_dsa_key_is_as_long_as_its_parameter_set_s_and_of_one() {
+    assert_eq!(
+        PublicKey::ml_dsa(KeyKind::MlDsa44, &[1; 1311]).map_err(|error| error.reason()),
+        Err(Reason::Invalid)
+    );
+    assert_eq!(
+        PublicKey::ml_dsa(KeyKind::MlDsa65, &[1; 1312]).map_err(|error| error.reason()),
+        Err(Reason::Invalid)
+    );
+    assert_eq!(
+        PublicKey::ml_dsa(KeyKind::Ed25519, &[1; 32]).map_err(|error| error.reason()),
+        Err(Reason::Unsupported)
+    );
+    // RFC 9881 writes no parameters, and a key written with some is not one.
+    let pem = crate::testing::ML_DSA_SPKI[0];
+    let der = der_of(pem);
+    let mut with_null = der.clone();
+    // The algorithm's SEQUENCE of 11 bytes, then the outer length.
+    assert_eq!(&der[4..6], &[0x30, 0x0b]);
+    with_null[5] = 0x0d;
+    with_null.splice(17..17, [0x05, 0x00]);
+    with_null[3] = with_null[3].saturating_add(2);
+    assert_eq!(
+        PublicKey::from_spki(&with_null).map_err(|error| error.reason()),
+        Err(Reason::Encoding)
+    );
 }

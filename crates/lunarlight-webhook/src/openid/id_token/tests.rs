@@ -249,7 +249,7 @@ fn a_token_chooses_no_algorithm_that_is_not_accepted() {
 
 #[test]
 fn a_token_is_signed_with_rs256_or_ed25519_by_either_of_its_names() {
-    assert_eq!(ALGORITHMS.map(Algorithm::jws), ["RS256", "EdDSA"]);
+    assert_eq!(ALGORITHMS.map(Algorithm::jws), [Some("RS256"), Some("EdDSA")]);
     // RFC 9864 names the algorithm by its curve.
     let curved = signed_by(
         &pair(),

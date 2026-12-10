@@ -436,6 +436,13 @@ pub(crate) const P256: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07]
 pub(crate) const P384: &[u8] = &[0x2b, 0x81, 0x04, 0x00, 0x22];
 /// The content of the object identifier `id-Ed25519`.
 pub(crate) const ED25519: &[u8] = &[0x2b, 0x65, 0x70];
+/// The content of the object identifier `id-ml-dsa-44` (RFC 9881).
+pub(crate) const ML_DSA_44: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11];
+/// The content of the object identifier `id-ml-dsa-65`.
+pub(crate) const ML_DSA_65: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12];
+/// The content of the object identifier `id-ml-dsa-87`.
+pub(crate) const ML_DSA_87: &[u8] = &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13];
+
 /// The tag and the length that open a DER element of `length` bytes of
 /// content, in their shortest form.
 pub(crate) fn header(tag: Tag, length: usize) -> Vec<u8> {

@@ -99,8 +99,8 @@ impl Assertion {
     ///
     /// [`Reason::Setting`] where the issuer, the subject or the audience is
     /// empty, a claim it adds is named as one it writes itself or as
-    /// another it adds, or its end is past the last second a timestamp
-    /// holds.
+    /// another it adds, its end is past the last second a timestamp
+    /// holds, or JWS gives the algorithm no name.
     pub fn signing_input(&self, algorithm: Algorithm) -> Result<String, Error> {
         let (header, claims) = self.parts(algorithm)?;
         Ok(jws::signing_input(header.as_bytes(), claims.as_bytes()))
@@ -126,10 +126,8 @@ impl Assertion {
             .and_then(|lasts| issued.checked_add(lasts))
             .filter(|ends| Timestamp::from_second(*ends).is_ok())
             .ok_or_else(setting)?;
-        let mut header = vec![
-            ("alg", New::String(algorithm.jws())),
-            ("typ", New::String("JWT")),
-        ];
+        let named = algorithm.jws().ok_or_else(setting)?;
+        let mut header = vec![("alg", New::String(named)), ("typ", New::String("JWT"))];
         header.extend(
             self.key_id
                 .as_deref()

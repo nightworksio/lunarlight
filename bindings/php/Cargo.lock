@@ -1127,6 +1127,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-cbor"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-clock"
 version = "0.0.0"
 dependencies = [
@@ -1141,6 +1145,7 @@ dependencies = [
  "base16ct",
  "base64",
  "jiff",
+ "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-port",
  "lunarlight-secret",

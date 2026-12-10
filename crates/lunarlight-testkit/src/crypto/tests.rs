@@ -39,7 +39,9 @@ fn a_signature_is_as_long_as_the_algorithm_makes_it() {
     let lengths: Vec<usize> = Algorithm::ALL.into_iter().map(signature_length).collect();
     assert_eq!(
         lengths,
-        [32, 48, 64, 256, 256, 256, 256, 256, 256, 64, 96, 64]
+        [
+            32, 48, 64, 256, 256, 256, 256, 256, 256, 256, 64, 64, 96, 96, 64, 2420, 3309, 4627
+        ]
     );
     let crypto = FakeCrypto::new();
     let key = shared(1);
@@ -477,4 +479,42 @@ fn a_box_call_that_is_told_to_fail_fails_once_and_does_nothing() {
         finished(crypto.open_box(&key, &sealed)).map(|opened| opened.expose().clone()),
         Ok(PLAIN.to_vec())
     );
+}
+
+#[test]
+fn an_algorithm_that_is_checked_and_never_made_is_checked_and_not_signed_with() {
+    let crypto = FakeCrypto::new();
+    let key = private("RSA_KEY", RSA);
+    assert_eq!(
+        finished(crypto.sign(Algorithm::RsaPkcs1Sha1, SigningKey::from(&key), MESSAGE)),
+        Err(CryptoError::Unsupported {
+            algorithm: Algorithm::RsaPkcs1Sha1
+        })
+    );
+    let public = finished(crypto.public(&key)).unwrap();
+    let signature = FakeCrypto::signature_of(Algorithm::RsaPkcs1Sha1, &public, MESSAGE);
+    assert_eq!(signature.len(), 256);
+    let checked = VerifyingKey::from(&public);
+    assert!(holds(Algorithm::RsaPkcs1Sha1, checked, MESSAGE, &signature));
+    assert!(!holds(
+        Algorithm::RsaPkcs1Sha256,
+        checked,
+        MESSAGE,
+        &signature
+    ));
+    assert!(!holds(
+        Algorithm::RsaPkcs1Sha1,
+        checked,
+        b"another",
+        &signature
+    ));
+    let ml_dsa = PublicKey::ml_dsa(KeyKind::MlDsa44, &[7; 1312]).unwrap();
+    let signature = FakeCrypto::signature_of(Algorithm::MlDsa44, &ml_dsa, MESSAGE);
+    assert_eq!(signature.len(), 2420);
+    assert!(holds(
+        Algorithm::MlDsa44,
+        VerifyingKey::from(&ml_dsa),
+        MESSAGE,
+        &signature
+    ));
 }

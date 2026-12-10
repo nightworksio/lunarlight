@@ -5,7 +5,9 @@
 //!
 //! The first byte chooses the reader. A key that is read is written back in
 //! each form it has and read again, which must give the same key: what is
-//! read and what is written agree, whatever the input.
+//! read and what is written agree, whatever the input. A COSE key is read
+//! from the start of the bytes, and the same key from those it says it
+//! took alone.
 
 #![no_main]
 
@@ -22,7 +24,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let text = String::from_utf8_lossy(bytes);
-    match choice % 10 {
+    match choice % 11 {
         0 => public(PublicKey::from_spki(bytes)),
         1 => public(PublicKey::from_pkcs1(bytes)),
         2 => public(PublicKey::from_pem(&text)),
@@ -32,6 +34,7 @@ fuzz_target!(|data: &[u8]| {
         6 => jwk(Jwk::read(bytes)),
         7 => set(JwkSet::read(bytes)),
         8 => set(JwkSet::read_within(bytes, TIGHT)),
+        9 => cose(bytes),
         _ => token(&text),
     }
 });
@@ -47,9 +50,26 @@ fn public(read: Result<PublicKey, lunarlight_crypto::KeyError>) {
     if let Some(pkcs1) = key.to_pkcs1() {
         assert_eq!(PublicKey::from_pkcs1(&pkcs1).ok(), Some(key.clone()));
     }
-    let again = Jwk::read(key.to_jwk().as_bytes()).ok();
-    assert_eq!(again.as_ref().and_then(Jwk::public), Some(&key));
+    // An ML-DSA key has no JWK.
+    if let Some(jwk) = key.to_jwk() {
+        let again = Jwk::read(jwk.as_bytes()).ok();
+        assert_eq!(again.as_ref().and_then(Jwk::public), Some(&key));
+    }
     drop(format!("{key:?} {}", key.bits()));
+}
+
+/// A COSE key read from the start of `bytes`: its algorithm fits it, and
+/// the bytes it took hold it alone.
+fn cose(bytes: &[u8]) {
+    let read = match PublicKey::from_cose(bytes) {
+        Ok(read) => read,
+        Err(error) => return drop(error.to_string()),
+    };
+    assert!(read.length() <= bytes.len());
+    assert!(read.algorithm().fits(read.key().kind()));
+    let alone = bytes.get(..read.length()).map(PublicKey::from_cose);
+    assert_eq!(alone, Some(Ok(read.clone())));
+    public(Ok(read.into_key()));
 }
 
 /// A private key read, written back as PEM and read again.

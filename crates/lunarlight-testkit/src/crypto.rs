@@ -38,7 +38,11 @@ const UNCOMPRESSED: u8 = 0x04;
 /// - A signature is as long as the algorithm's is, the same for the same
 ///   key, algorithm and message, and holds for nothing else.
 /// - A key that is not of the kind the algorithm takes is
-///   [`CryptoError::WrongKey`].
+///   [`CryptoError::WrongKey`], and an algorithm that is checked and never
+///   made ([`Algorithm::signs`]) is [`CryptoError::Unsupported`] to sign
+///   with, as with a real implementation; such a signature is still
+///   checked, so a test makes the one it checks with
+///   [`FakeCrypto::signature_of`].
 /// - A sealed value is a nonce of [`NONCE_LENGTH`] bytes, as many bytes as
 ///   the plain value has, and a tag of [`TAG_LENGTH`] bytes, and it opens
 ///   only under the same key, for the same purpose, bound to the same data
@@ -160,9 +164,15 @@ fn stand_in(key: &PrivateKey) -> Result<PublicKey, CryptoError> {
 const fn signature_length(algorithm: Algorithm) -> usize {
     match algorithm {
         Algorithm::HmacSha384 => 48,
-        Algorithm::HmacSha512 | Algorithm::Ed25519 | Algorithm::EcdsaP256Sha256 => 64,
-        Algorithm::EcdsaP384Sha384 => 96,
+        Algorithm::HmacSha512
+        | Algorithm::Ed25519
+        | Algorithm::EcdsaP256Sha256
+        | Algorithm::EcdsaP256Sha384 => 64,
+        Algorithm::EcdsaP384Sha384 | Algorithm::EcdsaP384Sha256 => 96,
         Algorithm::HmacSha256 => 32,
+        Algorithm::MlDsa44 => 2420,
+        Algorithm::MlDsa65 => 3309,
+        Algorithm::MlDsa87 => 4627,
         // RSA, whose signature is as long as the key's modulus.
         _ => RSA_BYTES,
     }
@@ -172,7 +182,7 @@ const fn signature_length(algorithm: Algorithm) -> usize {
 /// `identity`: a shared key's bytes, or a public key as it is published.
 fn signature(algorithm: Algorithm, identity: &[u8], message: &[u8]) -> Vec<u8> {
     Mixed::of("signature")
-        .part(algorithm.jws().as_bytes())
+        .part(algorithm.to_string().as_bytes())
         .part(identity)
         .part(message)
         .bytes(signature_length(algorithm))
@@ -244,6 +254,14 @@ impl FakeCrypto {
         Self::default()
     }
 
+    /// The signature it checks under `algorithm` of `message` by `key`,
+    /// which it makes for every algorithm, those it does not sign with
+    /// too: what a test of a check of RSA over SHA-1 or of ML-DSA hands in.
+    #[must_use]
+    pub fn signature_of(algorithm: Algorithm, key: &PublicKey, message: &[u8]) -> Vec<u8> {
+        signature(algorithm, &key.to_spki(), message)
+    }
+
     /// Fails the next call of any of its ports with `error`, with
     /// nothing signed, checked, sealed or opened.
     pub fn fail_next(&self, error: CryptoError) {
@@ -262,7 +280,11 @@ impl FakeCrypto {
         message: &[u8],
     ) -> Result<Vec<u8>, CryptoError> {
         self.asked()?;
-        Ok(match key.fitting(algorithm)? {
+        let key = key.fitting(algorithm)?;
+        if !algorithm.signs() {
+            return Err(CryptoError::Unsupported { algorithm });
+        }
+        Ok(match key {
             SigningKey::Shared(key) => signature(algorithm, key.secret().expose(), message),
             SigningKey::Private(key) => signature(algorithm, &stand_in(key)?.to_spki(), message),
         })
