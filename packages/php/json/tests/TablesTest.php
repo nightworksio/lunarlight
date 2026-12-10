@@ -18,5 +18,10 @@ final class TablesTest extends TestCase
             Tables::of('json')['LIMITS'] ?? null,
             ['bytes' => $limits->mostBytes(), 'depth' => $limits->mostDepth()],
         );
+        self::assertSame(
+            Tables::of('json')['LIMITS'] ?? null,
+            ['bytes' => Limits::BYTES, 'depth' => Limits::DEPTH],
+            'the default limits are named',
+        );
     }
 }

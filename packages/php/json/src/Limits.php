@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Json;
 
 use InvalidArgumentException;
-use Lunarlight\Bytes\Bounds;
+use Lunarlight\Bytes\Limits as BytesLimits;
 
 /**
  * The most a text may be read at: how many bytes, and how many arrays and objects may be open at
@@ -14,47 +14,21 @@ use Lunarlight\Bytes\Bounds;
  *
  * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
-final readonly class Limits
+final readonly class Limits extends BytesLimits
 {
+    /** A megabyte, the most bytes a text has by default. */
     public const int BYTES = 1024 * 1024;
 
+    /** The most arrays and objects open at once by default. */
     public const int DEPTH = 128;
 
-    /** @throws InvalidArgumentException where either is negative */
-    public function __construct(private int $bytes = self::BYTES, private int $depth = self::DEPTH)
-    {
-        Bounds::counts($bytes, $depth);
-    }
-
     /**
-     * The same limits, reading at most `bytes` bytes.
+     * At most `bytes` bytes, at most `depth` deep.
      *
-     * @throws InvalidArgumentException where it is negative
+     * @throws InvalidArgumentException where either is negative
      */
-    public function bytes(int $bytes): self
+    public function __construct(int $bytes = self::BYTES, int $depth = self::DEPTH)
     {
-        return new self($bytes, $this->depth);
-    }
-
-    /**
-     * The same limits, reading at most `depth` arrays and objects open at once.
-     *
-     * @throws InvalidArgumentException where it is negative
-     */
-    public function depth(int $depth): self
-    {
-        return new self($this->bytes, $depth);
-    }
-
-    /** The most bytes read. */
-    public function mostBytes(): int
-    {
-        return $this->bytes;
-    }
-
-    /** The most arrays and objects open at once. */
-    public function mostDepth(): int
-    {
-        return $this->depth;
+        parent::__construct($bytes, $depth);
     }
 }
