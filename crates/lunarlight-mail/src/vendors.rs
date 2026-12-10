@@ -42,9 +42,7 @@ pub(crate) mod error;
 mod json;
 mod raw;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use lunarlight_http::{Base, IdempotencyKey, Method, Plain, Request};
+use lunarlight_http::{Authorization, Base, IdempotencyKey, Method, Plain, Request};
 use lunarlight_secret::{Secret, SecretText};
 
 pub use error::{Error, Kind};
@@ -587,10 +585,14 @@ impl Api {
             (Some(token), Provider::Postmark) => {
                 request.header("X-Postmark-Server-Token", SecretText::secret(token.clone()))
             }
-            (Some(key), Provider::Mailgun) => request.header(
-                "Authorization",
-                SecretText::plain("Basic ").then_secret(basic(key)),
-            ),
+            // Mailgun's user is `api` and its password the key
+            // (<https://documentation.mailgun.com/docs/mailgun/api-reference/authentication>).
+            // A key holding a control character, which HTTP Basic cannot
+            // carry, is not sent, and Mailgun refuses the request.
+            (Some(key), Provider::Mailgun) => match Authorization::basic_header("api", key) {
+                Some(value) => request.header("Authorization", value),
+                None => request,
+            },
             (Some(token), _) => request.bearer(token.clone()),
             (None, _) => request,
         };
@@ -598,19 +600,6 @@ impl Api {
             Some(agent) => request.identified(agent),
             None => request,
         }
-    }
-}
-
-/// The credentials of HTTP Basic for Mailgun's user `api` and the password
-/// `key` (<https://documentation.mailgun.com/docs/mailgun/api-reference/authentication>),
-/// put together in bytes that are wiped once encoded, and named as `key`
-/// is.
-fn basic(key: &Secret<String>) -> Secret<String> {
-    let joined = zeroize::Zeroizing::new(format!("api:{}", key.expose()));
-    let encoded = STANDARD.encode(joined.as_bytes());
-    match key.name() {
-        Some(name) => Secret::named(name, encoded),
-        None => Secret::new(encoded),
     }
 }
 
