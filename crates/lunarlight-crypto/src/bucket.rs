@@ -75,7 +75,7 @@ pub fn rollout(name: &str, subject: &str, percent: u8) -> bool {
 
 impl Digest {
     /// The digest read as a number from `0` to `count - 1` with no bias, as
-    /// [the module](self) says: the first of its 32-bit words below the
+    /// the `bucket` module says: the first of its 32-bit words below the
     /// largest multiple of `count` within 2^32, by its remainder, and the
     /// words of its own SHA-256 where all eight are past it.
     #[must_use]
