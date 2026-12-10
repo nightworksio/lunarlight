@@ -134,9 +134,7 @@ export function object(body: Body, limits: Limits): JsonObject {
     if (text === undefined) {
         throw refused('not_json');
     }
-    const within = new JsonLimits()
-        .bytes(limits.mostBytes())
-        .depth(Math.max(0, limits.mostDepth()));
+    const within = new JsonLimits().bytes(limits.mostBytes()).depth(limits.mostDepth());
     let document;
     try {
         document = parse(text, within);
