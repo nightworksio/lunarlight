@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/consumer/0-ffff-0-5db8-d822",
+  "input": {
+    "address": "::ffff:0:5db8:d822"
+  },
+  "expect": {
+    "ok": true
+  }
+}

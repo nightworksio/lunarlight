@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/unlisted/8-8-8-8",
+  "input": {
+    "address": "8.8.8.8"
+  },
+  "expect": {
+    "ok": true
+  }
+}

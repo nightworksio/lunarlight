@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/ipv6/1fff-ffff-0-1",
+  "input": {
+    "address": "1fff:ffff::1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

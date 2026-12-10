@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/ipv6/fd00-ec2-0-254",
+  "input": {
+    "address": "fd00:ec2::254"
+  },
+  "expect": {
+    "ok": false
+  }
+}

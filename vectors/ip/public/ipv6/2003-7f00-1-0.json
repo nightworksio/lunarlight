@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/ipv6/2003-7f00-1-0",
+  "input": {
+    "address": "2003:7f00:1::"
+  },
+  "expect": {
+    "ok": true
+  }
+}

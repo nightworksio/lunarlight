@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/teredo/2001-0-c058-630a-0-57c0-7eee",
+  "input": {
+    "address": "2001:0:c058:630a::57c0:7eee"
+  },
+  "expect": {
+    "ok": false
+  }
+}

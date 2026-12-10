@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/spelling/0-ffff-8-8-8-8",
+  "input": {
+    "address": "::ffff:8.8.8.8"
+  },
+  "expect": {
+    "ok": true
+  }
+}

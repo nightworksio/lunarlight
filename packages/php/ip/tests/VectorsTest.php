@@ -15,10 +15,17 @@ use RuntimeException;
 /**
  * Every vector of `vectors/ip/`, whose shapes are written at the head of
  * `crates/lunarlight-ip/tests/vectors.rs`. A case's kind is told by its directory.
+ *
+ * Whether an address is public is passed over: PHP reaches it through the extension alone, and
+ * this package, which the extension replaces, does not answer it. Each kind is named, so the list
+ * empties as the package goes.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'ip';
+
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = ['public/'];
 
     protected function answer(Input $input): array
     {

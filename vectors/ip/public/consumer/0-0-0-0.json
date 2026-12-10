@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/consumer/0-0-0-0",
+  "input": {
+    "address": "0.0.0.0"
+  },
+  "expect": {
+    "ok": false
+  }
+}

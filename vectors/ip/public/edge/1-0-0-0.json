@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/edge/1-0-0-0",
+  "input": {
+    "address": "1.0.0.0"
+  },
+  "expect": {
+    "ok": true
+  }
+}

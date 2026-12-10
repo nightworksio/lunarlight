@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/carried/0-ffff-192-31-196-1",
+  "input": {
+    "address": "::ffff:192.31.196.1"
+  },
+  "expect": {
+    "ok": true
+  }
+}

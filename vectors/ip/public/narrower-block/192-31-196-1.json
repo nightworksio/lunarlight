@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/narrower-block/192-31-196-1",
+  "input": {
+    "address": "192.31.196.1"
+  },
+  "expect": {
+    "ok": true
+  }
+}

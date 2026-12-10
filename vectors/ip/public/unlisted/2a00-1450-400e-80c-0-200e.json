@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/unlisted/2a00-1450-400e-80c-0-200e",
+  "input": {
+    "address": "2a00:1450:400e:80c::200e"
+  },
+  "expect": {
+    "ok": true
+  }
+}

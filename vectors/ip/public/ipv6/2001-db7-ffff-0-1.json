@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/ipv6/2001-db7-ffff-0-1",
+  "input": {
+    "address": "2001:db7:ffff::1"
+  },
+  "expect": {
+    "ok": true
+  }
+}

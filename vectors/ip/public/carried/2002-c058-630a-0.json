@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/carried/2002-c058-630a-0",
+  "input": {
+    "address": "2002:c058:630a::"
+  },
+  "expect": {
+    "ok": true
+  }
+}

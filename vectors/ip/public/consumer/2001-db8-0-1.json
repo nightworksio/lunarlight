@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/consumer/2001-db8-0-1",
+  "input": {
+    "address": "2001:db8::1"
+  },
+  "expect": {
+    "ok": false
+  }
+}

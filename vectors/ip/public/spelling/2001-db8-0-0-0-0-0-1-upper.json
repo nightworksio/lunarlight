@@ -1,0 +1,10 @@
+{
+  "component": "ip",
+  "case": "public/spelling/2001-db8-0-0-0-0-0-1-upper",
+  "input": {
+    "address": "2001:DB8:0:0:0:0:0:1"
+  },
+  "expect": {
+    "ok": false
+  }
+}
