@@ -1,6 +1,6 @@
 // The run's own OIDC ID token, from what its CI hands the job, as the Rust crate has it.
 
-import { longerThan, textOf } from '@nightworksio/lunarlight-bytes';
+import { jsonObject, longerThan } from '@nightworksio/lunarlight-bytes';
 import { fromBase64url } from '@nightworksio/lunarlight-crypto';
 import {
     Base,
@@ -211,7 +211,7 @@ export class Asking implements Flow<Secret> {
         } catch (error) {
             throw new IdTokenError(called(error as CallError), this.ci, error as CallError);
         }
-        const token = member(object(typeof body === 'string' ? body : textOf(body)), this.#field);
+        const token = member(jsonObject(body), this.#field);
         if (typeof token !== 'string' || token === '') {
             throw new IdTokenError('unanswered', this.ci);
         }
@@ -270,24 +270,9 @@ function claimsOf(token: string): object | undefined {
     }
     const decoded = (part: string) => {
         const bytes = fromBase64url(part);
-        return object(bytes === undefined ? undefined : textOf(bytes));
+        return bytes === undefined ? undefined : jsonObject(bytes);
     };
     return decoded(parts[0] ?? '') === undefined ? undefined : decoded(parts[1] ?? '');
-}
-
-/** The object `json` holds, where it holds one. */
-function object(json: string | undefined): object | undefined {
-    if (json === undefined) {
-        return undefined;
-    }
-    try {
-        const value = JSON.parse(json) as unknown;
-        return typeof value === 'object' && value !== null && !Array.isArray(value)
-            ? value
-            : undefined;
-    } catch {
-        return undefined;
-    }
 }
 
 /** The member `name` of `value`, where it is an object that has one of its own. */
