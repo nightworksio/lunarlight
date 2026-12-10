@@ -12,17 +12,20 @@
 #![no_main]
 
 use std::future::{Future, ready};
-use std::task::Poll;
 
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
-use lunarlight_port::poll_once;
+use lunarlight_testkit::answered;
 use lunarlight_webauthn::{
     AuthenticationResponse, AuthenticatorData, Ceremony, CredentialRecord, MOST_ID_BYTES,
     RegistrationResponse, RelyingParty,
 };
+
+/// Why a ceremony that has not answered at once is a finding: nothing here
+/// waits.
+const WAITED: &str = "nothing here waits";
 
 /// Section 16.2's passkey of Web Authentication Level 3, which is no
 /// credential: a record of it, and the ceremonies of its examples.
@@ -45,14 +48,6 @@ impl Verifier for Yes {
         _: &[u8],
     ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
         ready(Ok(true))
-    }
-}
-
-/// What `future` answers, which it does the first time it is polled.
-fn answered<F: Future>(future: F) -> F::Output {
-    match poll_once(future) {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("nothing here waits"),
     }
 }
 
@@ -106,7 +101,7 @@ fuzz_target!(|case: Case| {
     };
     let registering = Ceremony::from_json(REGISTERING.as_bytes()).expect("a ceremony");
     let response = RegistrationResponse::new(&id, client, &case.data);
-    match answered(party.register(&Yes, &registering, &response, now)) {
+    match answered(party.register(&Yes, &registering, &response, now)).expect(WAITED) {
         Ok(registered) => {
             assert!(registered.record().id().len() <= MOST_ID_BYTES);
             let written = registered.record().to_json();
@@ -130,7 +125,8 @@ fuzz_target!(|case: Case| {
         &case.signature,
         case.handle.as_deref(),
     );
-    if let Ok(signed_in) = answered(party.authenticate(&Yes, &signing_in, &response, &record, now))
+    if let Ok(signed_in) =
+        answered(party.authenticate(&Yes, &signing_in, &response, &record, now)).expect(WAITED)
     {
         assert!(signed_in.record().sign_count() >= record.sign_count());
         assert_eq!(signed_in.record().id(), record.id());

@@ -14,16 +14,19 @@
 
 use std::future::{Future, ready};
 use std::net::{IpAddr, Ipv4Addr};
-use std::task::Poll;
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_egress::outward::{Inward, addresses, checked, internal, literal};
 use lunarlight_egress::{Resolver, Unresolved};
 use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Method, Request};
-use lunarlight_port::poll_once;
 use lunarlight_secret::SecretText;
+use lunarlight_testkit::answered;
 use url::{Host, Url};
+
+/// Why a future that has not answered at once is a finding: nothing here
+/// waits.
+const WAITED: &str = "nothing here waits";
 
 /// An address out on the internet, which every name stands for here.
 const OUTSIDE: IpAddr = IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1));
@@ -81,11 +84,11 @@ fuzz_target!(|data: &[u8]| {
             None => Ok(vec![OUTSIDE]),
         },
     };
-    assert_eq!(now(addresses(&Outside, host)), expected);
+    assert_eq!(answered(addresses(&Outside, host)).expect(WAITED), expected);
 
     let url = format!("http://{host}/");
     let request = Request::new(Method::Get, SecretText::plain(url.as_str()));
-    let answer = now(checked(&Outside, request));
+    let answer = answered(checked(&Outside, request)).expect(WAITED);
     let browsed = Url::parse(&url).ok().and_then(|url| match url.host()? {
         Host::Ipv4(address) => Some(IpAddr::V4(address)),
         Host::Ipv6(address) => Some(IpAddr::V6(address)),
@@ -101,11 +104,3 @@ fuzz_target!(|data: &[u8]| {
         assert!(!held.is_empty() && !held.iter().any(|address| internal(*address)));
     }
 });
-
-/// What `future` answers, which is at once: nothing here waits.
-fn now<F: Future>(future: F) -> F::Output {
-    match poll_once(future) {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("nothing here waits"),
-    }
-}
