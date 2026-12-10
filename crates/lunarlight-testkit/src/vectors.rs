@@ -96,6 +96,30 @@ pub fn without_seams(text: &str) -> String {
     text.replace(SEAM, "")
 }
 
+/// The bytes `hex` writes, two hex digits of either case for each, as a
+/// vector writes bytes under a key that says so (`vectors/README.md`), or
+/// `None` where it is not hex of whole bytes.
+///
+/// ```
+/// use lunarlight_testkit::vectors::unhex;
+///
+/// assert_eq!(unhex("00ff7Fa0"), Some(vec![0, 255, 127, 160]));
+/// assert_eq!(unhex("abc"), None);
+/// ```
+#[must_use]
+pub fn unhex(hex: &str) -> Option<Vec<u8>> {
+    let pairs = hex.as_bytes().chunks(2);
+    pairs
+        .map(|pair| match pair {
+            [high, low] if high.is_ascii_hexdigit() && low.is_ascii_hexdigit() => {
+                let digits = std::str::from_utf8(pair).ok()?;
+                u8::from_str_radix(digits, 16).ok()
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 /// The file that marks a directory of vectors the crate alone answers, and
 /// says why: a binding or a twin passes over every vector below it.
 pub const CRATE_ONLY: &str = "CRATE-ONLY.md";
@@ -253,6 +277,15 @@ impl fmt::Debug for Failures {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hex_of_whole_bytes_is_its_bytes_and_any_other_text_none() {
+        assert_eq!(unhex(""), Some(Vec::new()));
+        assert_eq!(unhex("00ff7Fa0"), Some(vec![0, 255, 127, 160]));
+        for wrong in ["0", "abc", "zz", "+1", "-1", "0g", " 1"] {
+            assert_eq!(unhex(wrong), None, "{wrong}");
+        }
+    }
+
     use super::*;
 
     #[test]
