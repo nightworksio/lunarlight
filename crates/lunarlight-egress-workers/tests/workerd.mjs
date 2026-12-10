@@ -248,13 +248,15 @@ async function listening(host, port, served) {
 }
 
 // A case's script comes to the control as its body, posted to the port of its server, and is
-// answered once the server kept it.
+// answered once the server kept it. A case that never connects, as one refused before it does, is
+// answered too, in time, so no request of the Worker's is left waiting.
 const control = createHttp(async (request, response) => {
   let body = "";
   for await (const part of request) body += part;
   const told = slot(Number(request.url.slice(1)));
   told.tell(JSON.parse(body));
-  response.end(await told.verdict);
+  const verdict = await within(told.verdict, 2 * PATIENCE, "no case connected").catch((error) => error.message);
+  response.end(verdict);
 });
 await new Promise((resolve) => control.listen(0, "127.0.0.1", resolve));
 
