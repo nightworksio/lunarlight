@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale\Tests;
 
+use Lunarlight\Bytes\Extension;
 use Lunarlight\Locale\AcceptLanguage;
 use Lunarlight\Locale\Direction;
 use Lunarlight\Locale\Fault;
@@ -283,7 +284,12 @@ final class TagTest extends TestCase
     {
         $tag = Tag::parse('nl-BE');
         self::assertSame(['Flemish', 'Vlaams'], [$tag->englishName(), $tag->ownName()]);
+        // The names are read once, by the first test that asks for one, so this one asks for an
+        // English name and an own one, and for one that is folded.
         self::assertSame('nl-BE', (string) Tag::named('VLAAMS'));
+        self::assertSame('nl-BE', (string) Tag::named('flemish'));
+        self::assertSame('nb', (string) Tag::named('NORSK BOKMAL'));
+        self::assertSame(Extension::answers('locale'), Tag::named('Dutch')?->native() !== null);
         self::assertSame(Direction::Ltr, $tag->direction());
         self::assertSame(Direction::Rtl, Tag::parse('und-IL')->direction());
         self::assertSame(Direction::Rtl, Tag::parse('qaa-Arab')->direction());

@@ -335,9 +335,12 @@ final readonly class Tag implements Stringable
      */
     public function direction(): Direction
     {
-        if ($this->native !== null) {
-            return Direction::from($this->native->direction());
-        }
+        return $this->native === null ? $this->ownDirection() : Direction::from($this->native->direction());
+    }
+
+    /** Which way the language is written, as this package reads it. */
+    private function ownDirection(): Direction
+    {
         try {
             $script = Likely::maximize($this)->script();
         } catch (TagError) {

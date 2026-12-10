@@ -156,13 +156,7 @@ enum Spelling: string
         // gettext's modifier names a script, which follows the language, or a variant, which
         // follows the rest.
         if ($modifier !== null) {
-            $script = null;
-            foreach (self::SCRIPTS as $code => $named) {
-                if (strcasecmp($named, $modifier) === 0) {
-                    $script = $code;
-                    break;
-                }
-            }
+            $script = array_flip(self::SCRIPTS)[strtolower($modifier)] ?? null;
             if ($script !== null) {
                 $subtags[] = $script;
             } elseif (Subtags::variant($modifier)) {

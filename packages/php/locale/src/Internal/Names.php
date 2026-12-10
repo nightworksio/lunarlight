@@ -67,23 +67,20 @@ final class Names
      */
     private static function name(string $kind, Tag $tag): ?string
     {
+        // A tag without a language, as `x-ours`, matches no key: each begins with a language.
         $tag = $tag->canonical();
-        $language = $tag->language();
-        if ($language === null) {
-            return null;
-        }
-        [$script, $region] = [$tag->script(), $tag->region()];
+        [$language, $script, $region] = [$tag->language(), $tag->script(), $tag->region()];
         $keys = explode(' ', Cldr::line('names', 'keys'));
         $names = explode('|', Cldr::line('names', $kind));
-        foreach ([[$script, $region], [null, $region], [$script, null], [null, null]] as $form) {
+        foreach ([[$script, $region], [$region], [$script], []] as $form) {
             $parts = Lists::filter(
                 [$language, ...$form],
                 static fn(#[SensitiveParameter] ?string $part): bool => $part !== null,
             );
-            $key = implode('-', $parts);
-            $at = array_search($key, $keys, true);
-            if (\is_int($at) && ($names[$at] ?? '') !== '') {
-                return $names[$at];
+            $at = array_search(implode('-', $parts), $keys, true);
+            $name = $at === false ? '' : $names[$at] ?? '';
+            if ($name !== '') {
+                return $name;
             }
         }
 
@@ -99,7 +96,7 @@ final class Names
         if (self::$fold === null) {
             self::$fold = [];
             foreach (explode(' ', Cldr::line('names', 'fold')) as $word) {
-                [$character, $folded] = explode('=', $word, 2) + [1 => ''];
+                [$character, $folded] = explode('=', $word);
                 self::$fold[$character] = $folded;
             }
         }
