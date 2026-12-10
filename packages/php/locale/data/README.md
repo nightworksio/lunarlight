@@ -2,7 +2,8 @@
 
 `canonical.txt` and `subtags.txt` are what this package uses of the
 [IANA language subtag registry](https://www.iana.org/assignments/language-subtag-registry),
-which IANA releases under CC0 1.0. Their first line is the registry's own date.
+which IANA releases under CC0 1.0. Their first line names the registry as IANA
+does, and its date.
 
 `likely.txt`, `aliases.txt` and `names.txt` are what it uses of
 [CLDR](https://cldr.unicode.org/)'s likely subtags, scripts, aliases and names of
