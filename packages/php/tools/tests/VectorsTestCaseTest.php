@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Tools\Tests;
 
+use LogicException;
 use Lunarlight\Tools\Files;
 use Lunarlight\Tools\Vector;
 use PHPUnit\Framework\ExpectationFailedException;
@@ -14,6 +15,24 @@ final class VectorsTestCaseTest extends TestCase
     public function testEveryVectorOfTheComponentIsRun(): void
     {
         self::assertSame(Vector::paths('redact'), Runner::vectors());
+    }
+
+    public function testARunnerPassesOverTheKindsItNamesAndNoOther(): void
+    {
+        $every = Vector::paths('redact');
+        $passed = array_filter(
+            array_keys($every),
+            static fn(string $case): bool => str_starts_with($case, 'keys/'),
+        );
+        self::assertNotSame([], $passed);
+        self::assertSame(array_diff_key($every, array_flip($passed)), PassingRunner::vectors());
+    }
+
+    public function testAKindPassedOverThatNoCaseHasIsRefused(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('redact has no case that starts with no-such-kind/');
+        AmissRunner::vectors();
     }
 
     public function testARunnerThatRunsNoCaseHasNoKind(): void

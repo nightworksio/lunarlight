@@ -20,7 +20,6 @@ use Lunarlight\Ical\Transparency;
 use Lunarlight\Ical\When;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
-use Override;
 use RuntimeException;
 
 /**
@@ -37,7 +36,7 @@ final class VectorsTest extends VectorsTestCase
     protected const string COMPONENT = 'ical';
 
     /** The cases passed over, by the start of their paths. */
-    private const array PASSED_OVER = [
+    protected const array PASSED_OVER = [
         'rule/',
         'expand/',
         'vtimezone/',
@@ -54,40 +53,6 @@ final class VectorsTest extends VectorsTestCase
         'write/a-reminder-with-an-alarm',
         'write/a-deadline-of-a-whole-day',
     ];
-
-    /** @return array<string, array{string}> */
-    #[Override]
-    public static function vectors(): array
-    {
-        return array_filter(
-            parent::vectors(),
-            static fn(string $case): bool => !self::passedOver($case),
-            ARRAY_FILTER_USE_KEY,
-        );
-    }
-
-    /** Each case passed over is a case there is, so the list holds nothing it need not. */
-    public function testEachCasePassedOverIsOneThereIs(): void
-    {
-        $cases = array_keys(parent::vectors());
-        foreach (self::PASSED_OVER as $start) {
-            self::assertNotEmpty(
-                array_filter($cases, static fn(string $case): bool => str_starts_with($case, $start)),
-                $start,
-            );
-        }
-    }
-
-    private static function passedOver(string $case): bool
-    {
-        foreach (self::PASSED_OVER as $start) {
-            if (str_starts_with($case, $start)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     protected function answer(Input $input): array
     {
