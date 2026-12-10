@@ -207,6 +207,7 @@ impl Schema {
         let mut check = Check {
             root: &self.value,
             steps,
+            enums: BTreeMap::new(),
         };
         check
             .meets(&self.value, answer, Pointer::root())
@@ -608,9 +609,41 @@ enum Miss {
 struct Check<'r> {
     root: &'r Value,
     steps: usize,
+    /// Each `enum` of the schema met so far, as a set, by where its list
+    /// is in `root`.
+    enums: BTreeMap<*const Vec<Value>, Listed<'r>>,
 }
 
-impl Check<'_> {
+/// The values of an `enum`, which are strings and perhaps `null`, as a set.
+///
+/// An answer holds as many strings as its bytes allow, each looked up in
+/// its `enum`, so a string is looked up in time that grows with the log of
+/// how many values are listed, and not with how many: a list read value by
+/// value made a 2 MiB answer against a thousand values take seconds.
+struct Listed<'r> {
+    texts: BTreeSet<&'r str>,
+    null: bool,
+}
+
+impl<'r> Listed<'r> {
+    fn of(values: &'r [Value]) -> Self {
+        Self {
+            texts: values.iter().filter_map(Value::as_str).collect(),
+            null: values.iter().any(Value::is_null),
+        }
+    }
+
+    /// Whether `value` is one of the values.
+    fn holds(&self, value: &Value) -> bool {
+        match value {
+            Value::String(text) => self.texts.contains(text.as_str()),
+            Value::Null => self.null,
+            _ => false,
+        }
+    }
+}
+
+impl<'r> Check<'r> {
     /// Whether `value`, at `at` in an answer, meets `schema`, a part of the
     /// root; the first place that does not, and the keyword it does not
     /// meet.
@@ -618,7 +651,7 @@ impl Check<'_> {
     /// It recurses once for each schema within another, which the schema's
     /// walk bounds by [`MOST_SCHEMA_DEPTH`], and takes a step each time,
     /// which the steps it has bound however the unions multiply.
-    fn meets(&mut self, schema: &Value, value: &Value, at: Pointer) -> Result<(), Miss> {
+    fn meets(&mut self, schema: &'r Value, value: &Value, at: Pointer) -> Result<(), Miss> {
         self.steps = self.steps.checked_sub(1).ok_or(Miss::Costly)?;
         let root = self.root;
         if let Some(target) = schema.get("$ref").and_then(Value::as_str) {
@@ -644,7 +677,11 @@ impl Check<'_> {
             return Err(Miss::Off(at, "type"));
         };
         if let Some(Value::Array(listed)) = schema.get("enum")
-            && !listed.contains(value)
+            && !self
+                .enums
+                .entry(std::ptr::from_ref(listed))
+                .or_insert_with(|| Listed::of(listed))
+                .holds(value)
         {
             return Err(Miss::Off(at, "enum"));
         }
@@ -676,22 +713,22 @@ impl Check<'_> {
     /// long as anything, so it is never part of a place an error names.
     fn object(
         &mut self,
-        schema: &Value,
+        schema: &'r Value,
         members: &Map<String, Value>,
         at: Pointer,
     ) -> Result<(), Miss> {
-        let empty = Map::new();
-        let properties = schema
-            .get("properties")
-            .and_then(Value::as_object)
-            .unwrap_or(&empty);
-        if let Some(missing) = properties.keys().find(|name| !members.contains_key(*name)) {
+        let properties = schema.get("properties").and_then(Value::as_object);
+        let names = || properties.into_iter().flat_map(Map::keys);
+        if let Some(missing) = names().find(|name| !members.contains_key(*name)) {
             return Err(Miss::Off(at.child(missing.as_str()), "required"));
         }
-        if members.keys().any(|name| !properties.contains_key(name)) {
+        if members
+            .keys()
+            .any(|name| !properties.is_some_and(|named| named.contains_key(name)))
+        {
             return Err(Miss::Off(at, "additionalProperties"));
         }
-        for (name, property) in properties {
+        for (name, property) in properties.into_iter().flatten() {
             let member = members.get(name).unwrap_or(&Value::Null);
             self.meets(property, member, at.clone().child(name.as_str()))?;
         }

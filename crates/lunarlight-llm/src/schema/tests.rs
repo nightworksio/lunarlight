@@ -539,3 +539,45 @@ fn an_enum_past_the_bound_is_refused_before_it_is_compared() {
         .is_ok()
     );
 }
+
+/// Each `enum` is a set for the length of a check: every value of a long
+/// list is found, wherever it is listed, a value of another type is not,
+/// and `null` only where it is listed. The same list, reached through two
+/// references, is one set, and two lists are two.
+#[test]
+fn an_answer_s_strings_are_found_in_a_long_enum_and_nothing_else_is() {
+    let values: Vec<String> = (0..500).map(|n| format!("value-{n:03}")).collect();
+    let mut schema = object(json!({
+        "first": { "type": "array", "items": { "$ref": "#/$defs/long" } },
+        "again": { "type": "array", "items": { "$ref": "#/$defs/long" } },
+        "other": { "type": ["string", "null"], "enum": ["value-000", null] },
+    }));
+    schema["$defs"] = json!({ "long": { "type": "string", "enum": values } });
+    let schema = Schema::new(schema).unwrap();
+    let answer = |first: Value, again: Value, other: Value| json!({ "first": first, "again": again, "other": other });
+    let every = json!(values);
+    assert!(
+        schema
+            .check(&answer(every.clone(), every.clone(), json!(null)))
+            .is_ok()
+    );
+    let off = |answer: Value| schema.check(&answer).unwrap_err().at().map(str::to_owned);
+    for (wrong, at) in [
+        (
+            answer(json!(["value-499", "value-500"]), json!([]), json!(null)),
+            "/first/1",
+        ),
+        (
+            answer(json!([]), json!(["value-1"]), json!("value-000")),
+            "/again/0",
+        ),
+        (answer(json!([]), json!([7]), json!(null)), "/again/0"),
+        (answer(json!([]), json!([]), json!("value-499")), "/other"),
+    ] {
+        assert_eq!(off(wrong), Some(at.to_owned()));
+    }
+    let list: Vec<Value> = values.iter().map(|value| json!(value)).collect();
+    let listed = Listed::of(&list);
+    assert!(listed.holds(&json!("value-000")) && !listed.holds(&Value::Null));
+    assert!(!listed.holds(&json!(["value-000"])));
+}
