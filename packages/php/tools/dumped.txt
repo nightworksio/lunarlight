@@ -1,0 +1,26 @@
+# The properties of a class with __debugInfo that var_export, a cast to an array and serialize
+# show, which tests/PackagesTest.php knows of. Each holds nothing a caller handed in as a secret,
+# and says why after its name. A property that is held in a SensitiveParameterValue takes its line
+# out, and no line is added for one that holds a secret: hold it out of reach instead.
+packages/php/ci/src/Asking.php:Asking::$field the name of the answer's field, the same for every token
+packages/php/ci/src/Workflow/ActionFile.php:ActionFile::$steps a repository's own file, whose steps a dump of each shows
+packages/php/ci/src/Workflow/Workflow.php:Workflow::$jobs a repository's own file, whose jobs a dump of each shows
+packages/php/ci/src/Workflow/Workflow.php:Workflow::$triggers a repository's own file, whose triggers a dump of each shows
+packages/php/crypto/src/JwkSet.php:JwkSet::$keys keys that each hold their private or shared half out of reach
+packages/php/crypto/src/JwkSet.php:JwkSet::$skipped the published ids of the keys passed over
+packages/php/crypto/src/PublicKey.php:PublicKey::$numbers a public key's numbers, which are published to be read
+packages/php/gateway/src/Discord/Dispatch.php:Dispatch::$name the event's name, which __debugInfo shows through jsonSerialize
+packages/php/gateway/src/Discord/Session.php:Session::$sent the moments frames were sent, as numbers alone
+packages/php/gateway/src/Slack/Envelope.php:Envelope::$id the id an acknowledgement names, which __debugInfo shows through jsonSerialize
+packages/php/gateway/src/Slack/Envelope.php:Envelope::$kind the kind of delivery, which __debugInfo shows through jsonSerialize
+packages/php/gateway/src/Slack/Envelope.php:Envelope::$reason why Slack delivered again, which __debugInfo shows through jsonSerialize
+packages/php/http/src/Reference.php:Reference::$scheme the scheme, which __debugInfo shows through its method
+packages/php/http/src/Request.php:Request::$headers each name with a SecretText value, which shows what __debugInfo shows
+packages/php/json/src/Document.php:Document::$duplicates the byte spans of each key written twice, numbers alone
+packages/php/redact/src/Learned.php:Learned::$crowded a word for whether many values are held
+packages/php/redact/src/Learned.php:Learned::$marker the marker a removed value is written as
+packages/php/redact/src/Learned.php:Learned::$values each a Secret, which holds its value out of reach, with until when
+packages/php/secret/src/SecretText.php:SecretText::$segments its plain pieces, which __debugInfo shows, and secrets that hold their values out of reach
+packages/php/sse/src/Parser.php:Parser::$lastEventId the last event id, which __debugInfo shows in its reconnect
+packages/php/token/src/Keys.php:Keys::$keys each key's id, with a key that holds its secret half out of reach
+packages/php/yaml/src/Node.php:Node::$tag the tag a value is written with, never the value itself
