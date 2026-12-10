@@ -418,3 +418,24 @@ fn a_scope_added_is_asked_for_beside_the_session_s_and_renews_a_narrower_token()
         "https://registry.example/token?scope=repository%3Aacme%2Fapp%3Apull%2Cpush&scope=repository%3Aacme%2Fbase%3Apull&scope=repository%3Aacme%2Fother%3Apull"
     );
 }
+
+#[test]
+fn credentials_http_basic_cannot_carry_are_not_sent() {
+    let registry = registry().credentials(Credentials::new("ro:bot", Secret::new("pw".to_owned())));
+    let mut session = Session::pull(&registry, "acme/app").unwrap();
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    let token = sent(
+        flow.answer(challenged(
+            r#"Bearer realm="https://registry.example/token""#,
+        ))
+        .unwrap(),
+    );
+    assert_eq!(header(&token, "authorization"), None);
+    let mut flow = session.manifest("v1").unwrap();
+    flow.start();
+    let refused = flow
+        .answer(challenged(r#"Basic realm="registry""#))
+        .unwrap_err();
+    assert_eq!(refused.reason(), Kind::Unauthorized);
+}
