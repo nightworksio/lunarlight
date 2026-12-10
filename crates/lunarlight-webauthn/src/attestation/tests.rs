@@ -112,3 +112,34 @@ fn an_attestation_algorithm_fits_its_key_and_sha_1_only_where_a_tpm_signs() {
         );
     }
 }
+
+#[test]
+fn a_statement_that_is_no_cbor_is_refused_before_its_format_is_asked() {
+    let key = PublicKey::from_cose(&crate::testing::hex(
+        "a5010203262001215820afefa16f97ca9b2d23eb86ccb64098d20db90856062eb249c33a9b672f26df61225820930a56b87a2fca66334b03458abf879717c12cc68ed73290af2e2664796b9220",
+    ))
+    .unwrap();
+    let signed = Signed {
+        auth_data: &[],
+        client_hash: &[],
+        rp_id_hash: &[],
+        id: &[],
+        aaguid: &[0; 16],
+        key: &key,
+        algorithm: -7,
+    };
+    let trust = Trust {
+        roots: &[],
+        unrooted: Unrooted::Refused,
+        keystore: Keystore::Hardware,
+        now: crate::testing::now(),
+    };
+    let refused = crate::testing::run(checked(
+        &crate::testing::verifier(),
+        Format::None,
+        &[0xff],
+        &signed,
+        &trust,
+    ));
+    assert_eq!(refused.unwrap_err().kind(), "attestation_statement");
+}
