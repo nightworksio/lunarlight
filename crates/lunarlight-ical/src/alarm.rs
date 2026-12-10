@@ -121,13 +121,12 @@ impl Trigger {
         match property.find_param("VALUE").map(Param::value) {
             None => relative(),
             Some(kind) if kind.eq_ignore_ascii_case("DURATION") => relative(),
-            Some(kind) if kind.eq_ignore_ascii_case("DATE-TIME") => {
-                match When::read_value(property.value(), Some(kind), None)? {
-                    When::Utc(at) => Some(Self::At(at)),
-                    _ => None,
-                }
-            }
-            Some(_) => None,
+            // Every other kind but `DATE` the value's reader refuses, and a
+            // day is no moment in UTC, so `DATE-TIME` is the one read here.
+            Some(kind) => match When::read_value(property.value(), Some(kind), None)? {
+                When::Utc(at) => Some(Self::At(at)),
+                _ => None,
+            },
         }
     }
 

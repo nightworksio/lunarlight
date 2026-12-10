@@ -257,12 +257,14 @@ fn period(kind: BusyType, value: &str) -> Option<BusyPeriod> {
     let until = match (period.end(), period.duration()) {
         (Some(When::Utc(end)), _) => *end,
         // A day is 24 hours in UTC, whose clock never changes.
+        // The longest length is far short of the seconds an `i64` holds,
+        // and a sum past the last instant is no instant.
         (None, Some(duration)) => Timestamp::from_second(
-            from.as_second().checked_add(
+            from.as_second().saturating_add(
                 i64::from(duration.days())
                     .saturating_mul(DAY)
                     .saturating_add(i64::from(duration.seconds())),
-            )?,
+            ),
         )
         .ok()?,
         _ => return None,

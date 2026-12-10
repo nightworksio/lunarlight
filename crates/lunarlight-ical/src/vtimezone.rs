@@ -18,7 +18,6 @@ use jiff::Timestamp;
 use jiff::civil::{Date, DateTime};
 use jiff::tz::{Offset, TimeZone};
 
-use crate::days::to_wall;
 use crate::error::{Error, Kind};
 use crate::tree::{Component, Property};
 use crate::value::When;
@@ -54,37 +53,36 @@ pub fn time_zone(
             .unwrap_or(Timestamp::MAX),
         None => Timestamp::MAX,
     };
-    let mut offset = i64::from(zone.to_offset(from).seconds());
-    // Each kind of change, from one offset to another, with the walls
-    // each happened at, in the order of the first of each.
-    let mut changes: BTreeMap<(i64, i64), Vec<DateTime>> = BTreeMap::new();
-    let mut order: Vec<(i64, i64)> = Vec::new();
+    let initial = zone.to_offset(from);
+    let mut offset = initial;
+    // Each kind of change, from one offset to another, in the order of the
+    // first of each: the wall it first happened at, and those it happened
+    // at again. A wall is read with the offset the change is from, which
+    // jiff holds every instant in range of a wall with.
+    let mut changes: Vec<((i64, i64), DateTime, Vec<DateTime>)> = Vec::new();
     for transition in zone.following(from) {
         if transition.timestamp() >= until {
             break;
         }
-        let to = i64::from(transition.offset().seconds());
+        let to = transition.offset();
+        // A change of name alone, or of daylight saving time alone, is no
+        // change of the clocks.
         if to == offset {
             continue;
         }
-        let Some(wall) = to_wall(transition.timestamp().as_second().saturating_add(offset)) else {
-            break;
-        };
-        let walls = changes.entry((offset, to)).or_default();
-        if walls.is_empty() {
-            order.push((offset, to));
+        let wall = offset.to_datetime(transition.timestamp());
+        let kind = (i64::from(offset.seconds()), i64::from(to.seconds()));
+        match changes.iter_mut().find(|(each, ..)| *each == kind) {
+            Some((_, _, again)) => again.push(wall),
+            None => changes.push((kind, wall, Vec::new())),
         }
-        walls.push(wall);
         offset = to;
     }
-    let initial = i64::from(zone.to_offset(from).seconds());
+    let initial = i64::from(initial.seconds());
     let mut component = Component::new(TIME_ZONE).with_property(Property::text("TZID", name));
     component = component.with_component(observance(begins, initial, initial, &[])?);
-    for key in order {
-        let walls = changes.get(&key).map_or(&[][..], Vec::as_slice);
-        if let Some((onset, rest)) = walls.split_first() {
-            component = component.with_component(observance(*onset, key.0, key.1, rest)?);
-        }
+    for ((from, to), onset, again) in changes {
+        component = component.with_component(observance(onset, from, to, &again)?);
     }
     Ok(component)
 }

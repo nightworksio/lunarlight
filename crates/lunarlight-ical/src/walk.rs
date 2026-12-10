@@ -419,19 +419,26 @@ impl<'a> Walk<'a> {
             if self.stops_before(first_day, length) {
                 return;
             }
-            let count = days.len().saturating_mul(times.len());
-            let places: Vec<usize> = if self.rule.positions().is_empty() {
-                (0..count).collect()
+            // Every time of every day of the period, in order, which
+            // `BYSETPOS` picks out of by their places.
+            let candidates: Vec<i64> = days
+                .iter()
+                .flat_map(|day| {
+                    times
+                        .iter()
+                        .map(move |time| day.saturating_mul(DAY).saturating_add(*time))
+                })
+                .collect();
+            let picked: Vec<i64> = if self.rule.positions().is_empty() {
+                candidates
             } else {
-                positioned(self.rule.positions(), count)
+                positioned(self.rule.positions(), candidates.len())
+                    .into_iter()
+                    .filter_map(|place| candidates.get(place).copied())
+                    .collect()
             };
-            for place in places {
-                let day = days.get(place.checked_div(times.len()).unwrap_or(0));
-                let time = times.get(place.checked_rem(times.len()).unwrap_or(0));
-                let (Some(day), Some(time)) = (day, time) else {
-                    continue;
-                };
-                match self.offer(day.saturating_mul(DAY).saturating_add(*time)) {
+            for at in picked {
+                match self.offer(at) {
                     Step::Go => {}
                     Step::Done => return,
                     Step::CutShort => {

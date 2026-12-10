@@ -185,10 +185,9 @@ impl Period {
     /// nothing where a time is outside the years 0 to 9999.
     pub(crate) fn written(&self) -> Option<String> {
         let start = written_bare(&self.start)?;
-        match (&self.end, self.duration) {
-            (Some(end), _) => Some(format!("{start}/{}", written_bare(end)?)),
-            (None, Some(duration)) => Some(format!("{start}/{duration}")),
-            (None, None) => None,
+        match &self.end {
+            Some(end) => Some(format!("{start}/{}", written_bare(end)?)),
+            None => self.duration.map(|duration| format!("{start}/{duration}")),
         }
     }
 }

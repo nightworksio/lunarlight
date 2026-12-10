@@ -182,6 +182,10 @@ impl Expansion {
 /// they are written in, and the override.
 type Future = (Timestamp, i64, Length, Frame, Arc<Event>);
 
+/// An override of a recurring event: its component, the event it is, and
+/// its `RECURRENCE-ID`, the time it replaces, and which times from there.
+type Override<'a> = (&'a Component, &'a Arc<Event>, &'a When, Range);
+
 /// How long each time of an event lasts.
 #[derive(Debug, Clone, Copy)]
 enum Length {
@@ -285,24 +289,25 @@ pub(crate) fn expand(
         cut_short: false,
     };
     for (index, (component, event)) in events.iter().enumerate() {
-        if event.recurrence_id().is_some() {
+        if let Some((id, _)) = event.recurrence_id() {
             // An override is answered with the event it overrides, or on
             // its own where the file has no such event.
             let master = events
                 .iter()
                 .any(|(_, each)| each.recurrence_id().is_none() && each.uid() == event.uid());
             if !master {
-                expanding.single(component, event, None)?;
+                expanding.single(component, event, event.start().unwrap_or(id), None)?;
             }
             continue;
         }
-        let overrides: Vec<(&Component, &Arc<Event>)> = events
+        let overrides: Vec<Override<'_>> = events
             .iter()
             .enumerate()
-            .filter(|(other, (_, each))| {
-                *other != index && each.recurrence_id().is_some() && each.uid() == event.uid()
+            .filter(|(other, (_, each))| *other != index && each.uid() == event.uid())
+            .filter_map(|(_, (component, each))| {
+                let (id, range) = each.recurrence_id()?;
+                Some((*component, each, id, range))
             })
-            .map(|(_, (component, each))| (*component, each))
             .collect();
         expanding.recurring(component, event, &overrides)?;
     }
@@ -460,17 +465,16 @@ impl Expanding<'_> {
     }
 
     /// The one time of an event that does not recur, or of an override,
-    /// its `RECURRENCE-ID` its start where it has no `DTSTART`.
+    /// from `start`: its `DTSTART`, or an override's `RECURRENCE-ID` where
+    /// it has none.
     fn single(
         &mut self,
         component: &Component,
         event: &Arc<Event>,
+        start: &When,
         master: Option<&Frame>,
     ) -> Result<(), Error> {
         let recurrence_id = event.recurrence_id().map(|(when, _)| when.clone());
-        let Some(start) = event.start().or(recurrence_id.as_ref()) else {
-            return Ok(());
-        };
         let frame = self.frame(component, start)?;
         let length = self.length(component, event, &frame)?;
         let read_by = master.unwrap_or(&frame);
@@ -495,16 +499,16 @@ impl Expanding<'_> {
         &mut self,
         component: &Component,
         event: &Arc<Event>,
-        overrides: &[(&Component, &Arc<Event>)],
+        overrides: &[Override<'_>],
     ) -> Result<(), Error> {
         let Some(start) = event.start() else {
             return Ok(());
         };
         if event.rules().is_empty() && event.rdates().is_empty() {
-            for (component, each) in overrides {
-                self.single(component, each, None)?;
+            for (component, each, id, _) in overrides {
+                self.single(component, each, each.start().unwrap_or(id), None)?;
             }
-            return self.single(component, event, None);
+            return self.single(component, event, start, None);
         }
         let frame = self.frame(component, start)?;
         let length = self.length(component, event, &frame)?;
@@ -555,12 +559,12 @@ impl Expanding<'_> {
             };
             let own = match rdate {
                 Rdate::At(_) => None,
-                Rdate::During(period) => match (period.end(), period.duration()) {
-                    (Some(end), _) => self.place(component, end, &frame)?.map(|end| {
+                // A period has its end or its length, and never both.
+                Rdate::During(period) => match period.end() {
+                    Some(end) => self.place(component, end, &frame)?.map(|end| {
                         Length::Exact(end.as_second().saturating_sub(at.as_second()).max(0))
                     }),
-                    (None, Some(duration)) => Some(nominal(duration)),
-                    (None, None) => None,
+                    None => period.duration().map(nominal),
                 },
             };
             times.push((at, own));
@@ -599,21 +603,18 @@ impl Expanding<'_> {
     /// for how long, in which frame and as which event.
     fn overrides(
         &mut self,
-        overrides: &[(&Component, &Arc<Event>)],
+        overrides: &[Override<'_>],
         frame: &Frame,
     ) -> Result<(Vec<Timestamp>, Vec<Future>), Error> {
         let mut replaced = Vec::new();
         let mut futures = Vec::new();
-        for (component, each) in overrides {
-            let Some((id, range)) = each.recurrence_id() else {
-                continue;
-            };
+        for &(component, each, id, range) in overrides {
             let Some(at) = self.place(component, id, frame)? else {
                 continue;
             };
             replaced.push(at);
+            let start = each.start().unwrap_or(id);
             if range == Range::ThisAndFuture {
-                let start = each.start().unwrap_or(id);
                 let own = self.frame(component, start)?;
                 let starts = self.place(component, start, &own)?;
                 let by = starts.map_or(0, |starts| {
@@ -622,7 +623,7 @@ impl Expanding<'_> {
                 let length = self.length(component, each, &own)?;
                 futures.push((at, by, length, own, Arc::clone(each)));
             }
-            self.single(component, each, Some(frame))?;
+            self.single(component, each, start, Some(frame))?;
         }
         Ok((replaced, futures))
     }
