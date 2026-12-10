@@ -231,3 +231,13 @@ describe('the ports', () => {
         expect(await why(sign('RsaPkcs1Sha256', toy, message))).toEqual(['refused', 'TOY']);
     });
 });
+
+test('an ML-DSA signature is not checked here, and RSA over SHA-1 is never made', async () => {
+    const key = PublicKey.mlDsa('ml_dsa_44', new Uint8Array(1312));
+    await expect(verify('MlDsa44', key, utf8('m'), new Uint8Array(2420))).rejects.toThrow(
+        new CryptoError('unsupported', undefined, 'MlDsa44'),
+    );
+    await expect(verify('MlDsa65', key, utf8('m'), new Uint8Array(3309))).rejects.toThrow(
+        expect.objectContaining({ kind: 'wrong_key' }),
+    );
+});

@@ -36,11 +36,14 @@ fromJws('EdDSA'); // 'Ed25519'
 keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
 ```
 
-- `Algorithm` is every algorithm JWS signs with, by the name the Rust crate
-  gives it (`'RsaPkcs1Sha256'`, `'Ed25519'`), in `ALGORITHMS`. `jwsNameOf`
-  and `fromJws` give its JWS name, `httpNameOf` and `fromHttp` the name HTTP
-  Message Signatures give it where their registry has one, `keyOf` the kind
-  of key it takes (`KeyKind`) and `hashOf` the hash it signs over.
+- `Algorithm` is every algorithm JWS, COSE and X.509 sign with, by the name
+  the Rust crate gives it (`'RsaPkcs1Sha256'`, `'Ed25519'`, `'MlDsa44'`), in
+  `ALGORITHMS`. `jwsNameOf` and `fromJws` give its JWS name where it has
+  one, `httpNameOf` and `fromHttp` the name HTTP Message Signatures give it
+  where their registry has one, `coseOf` and `fromCose` its COSE number,
+  `keyOf` the kind of key it takes (`KeyKind`), `hashOf` the hash it signs
+  over, `nameOf` the name it is shown by, and `signs` whether it is made and
+  not only checked: RSA over SHA-1 and ML-DSA are checked and never made.
 - `Jwk.read` and `Jwk.readSecret` read one JSON Web Key of type `RSA`, `EC`
   on P-256 or P-384, `OKP` on Ed25519, or `oct`, with its `kid`, `alg` and
   `use`. A member is base64url without padding, in the one spelling an
@@ -64,8 +67,11 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   shape. Each refusal is a `JwsError` of the kind the Rust crate names.
   `signingInput`, `compact` and `sign` write a token.
 - `PublicKey` is read from a `SubjectPublicKeyInfo`, PKCS#1, either in PEM,
-  or a JWK, and written back as each. Two keys are `equals` however each
-  was written. `takes` says whether a signature is made or checked with it
+  or a JWK, and written back as each; an ML-DSA key (`mlDsa`) has no JWK.
+  `PublicKey.fromCose` reads the `COSE_Key` bytes start with, in CTAP2's
+  canonical CBOR, as a `CoseKey`: the key, the algorithm its required `alg`
+  names, which fits it, and the bytes it took. Two keys are `equals` however
+  each was written. `takes` says whether a signature is made or checked with it
   at all: an RSA key with an odd modulus of 2048 to 8192 bits and an odd
   exponent above 1 and at most 2^33 - 1, as every implementation takes one
   (`takesFrom` moves the floor).
@@ -78,6 +84,9 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   `SecretBytes` or of a `Secret`'s text, is shown the same way. Each key is
   a `HoldsSecret` of `@nightworksio/lunarlight-secret`, so every key is
   shown one way.
+- `der` reads DER one element at a time, in the one spelling DER gives each,
+  with tag numbers of more than one byte; a tag is one number, its class and
+  form above 2^28 (`der.tag`, `der.explicit`, `der.implicit`).
 - `signatureFromDer` and `signatureToDer` turn an ECDSA signature between
   DER and the fixed length JWS and WebCrypto write.
 - `AgreementPublicKey` and `AgreementPrivateKey` are the halves of an ECDH

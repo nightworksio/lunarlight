@@ -1,5 +1,6 @@
-// What this package answers for a vector of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`, `jwk-set/`,
-// `jws/`, `claims/`, `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`, here
+// What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `cose-key/`, `key/`,
+// `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `vapid/key/`, `vapid/subject/`, `parts/`, `digest/`,
+// `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
@@ -23,13 +24,17 @@ import {
     Subject,
     VapidKey,
     bucket,
+    coseOf,
+    der,
     fromBase64url,
+    fromCose,
     fromHttp,
     fromJws,
     httpNameOf,
     jwsNameOf,
     keyOf,
     rollout,
+    signs,
     signatureFromDer,
     signatureToDer,
 } from '../src/index.ts';
@@ -79,11 +84,30 @@ export async function answer(input: Fields): Promise<unknown> {
         return Compact.read(text(input['token'])).unverifiedClaims();
     }
     if (path.startsWith('algorithm/')) {
-        fields(input, ['case', 'jws', 'http']);
-        const found = 'jws' in input ? fromJws(text(input['jws'])) : fromHttp(text(input['http']));
+        fields(input, ['case', 'jws', 'http', 'cose']);
+        const found =
+            'jws' in input
+                ? fromJws(text(input['jws']))
+                : 'http' in input
+                  ? fromHttp(text(input['http']))
+                  : fromCose(Number(input['cose']));
         return found === undefined
             ? null
-            : { jws: jwsNameOf(found), http: httpNameOf(found) ?? null, key: keyOf(found) };
+            : {
+                  jws: jwsNameOf(found) ?? null,
+                  http: httpNameOf(found) ?? null,
+                  cose: coseOf(found) ?? null,
+                  key: keyOf(found),
+                  signs: signs(found),
+              };
+    }
+    if (path.startsWith('der/')) {
+        fields(input, ['case', 'hex']);
+        return derRead(unhex(text(input['hex'])));
+    }
+    if (path.startsWith('cose-key/')) {
+        fields(input, ['case', 'hex']);
+        return coseKey(unhex(text(input['hex'])));
     }
     if (path.startsWith('key/public/')) {
         fields(input, ['case', 'form', 'written']);
@@ -201,11 +225,11 @@ function publicKey(form: string, written: unknown): unknown {
                 ? PublicKey.fromPkcs1(bytes(written))
                 : (Jwk.read(JSON.stringify(written)).public() ?? never());
     // A key that was read is the same key once it is written and read again, in every form.
-    const again = [
-        PublicKey.fromSpki(key.toSpki()),
-        PublicKey.fromPem(key.toPem()),
-        Jwk.read(key.toJwk()).public() ?? never(),
-    ];
+    const again = [PublicKey.fromSpki(key.toSpki()), PublicKey.fromPem(key.toPem())];
+    const jwk = key.toJwk();
+    if (jwk !== undefined) {
+        again.push(Jwk.read(jwk).public() ?? never());
+    }
     const pkcs1 = key.toPkcs1();
     if (pkcs1 !== undefined) {
         again.push(PublicKey.fromPkcs1(pkcs1));
@@ -213,7 +237,38 @@ function publicKey(form: string, written: unknown): unknown {
     if (!again.every((one) => one.equals(key))) {
         throw new TypeError('a key is another once it is written and read again');
     }
-    return { kind: key.kind(), bits: key.bits(), jwk: key.toJwk(), spki: base64(key.toSpki()) };
+    return { kind: key.kind(), bits: key.bits(), jwk: jwk ?? null, spki: base64(key.toSpki()) };
+}
+
+/** What `der/` answers: the elements the reader hands out one after another, and what it left. */
+function derRead(bytes: Bytes): unknown {
+    const reader = new der.Reader(bytes);
+    const elements: unknown[] = [];
+    for (let element = reader.any(); element !== undefined; element = reader.any()) {
+        elements.push({
+            class: der.tagClass(element.tag),
+            constructed: der.tagConstructed(element.tag),
+            number: der.tagNumber(element.tag),
+            content: hex(element.content),
+        });
+    }
+    return { elements, rest: hex(reader.rest()) };
+}
+
+/** What `cose-key/` answers: the key, its algorithm's number, and the bytes it took. */
+function coseKey(bytes: Bytes): unknown {
+    const read = PublicKey.fromCose(bytes);
+    // The bytes it took hold the same key alone.
+    const alone = PublicKey.fromCose(bytes.subarray(0, read.length()));
+    if (!alone.key().equals(read.key()) || alone.algorithm() !== read.algorithm()) {
+        throw new TypeError('the bytes a key took are another key alone');
+    }
+    return {
+        cose: coseOf(read.algorithm()) ?? null,
+        kind: read.key().kind(),
+        length: read.length(),
+        spki: base64(read.key().toSpki()),
+    };
 }
 
 async function privateKey(form: string, written: unknown): Promise<unknown> {

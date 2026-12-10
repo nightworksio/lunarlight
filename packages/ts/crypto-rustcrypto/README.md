@@ -24,9 +24,12 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
 
 - `sign` and `verify` are the `Signer` and `Verifier` ports, for every
   algorithm the crate names: HMAC under a `SharedKey`, RSASSA-PKCS1-v1_5
-  and RSASSA-PSS, ECDSA on P-256 and P-384 with `r` and `s` at the length of
-  the curve, and Ed25519. Each throws a `CryptoError` of the kind Rust
-  names: `wrong_key` for a key of another kind than the algorithm takes,
+  and RSASSA-PSS, ECDSA on P-256 and P-384 over SHA-256 or SHA-384 with `r`
+  and `s` at the length of the curve, and Ed25519; RSA over SHA-1 is
+  checked and never made. An ML-DSA signature is `unsupported` here, as
+  WebCrypto in a Worker checks none. Each throws a `CryptoError` of the kind
+  Rust names: `wrong_key` for a key of another kind than the algorithm takes,
+  `unsupported` for one that is never made,
   and `refused` for an RSA key the crypto package's key does not take, a
   private key whose public half is not its own, or one WebCrypto does not
   import. A signature that does not hold is `false`, and so is one that is

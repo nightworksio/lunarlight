@@ -35,11 +35,12 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The four languages' reserved words, each casing, the literal of each and the writer; the
     // characters that show as nothing are `shown`'s.
     codegen: 3_500,
-    // The DER and PEM of every key, the JWK reader with its strict JSON, the algorithm table, the
+    // The DER and PEM of every key, the DER reader with its tags of any number, the JWK reader
+    // with its strict JSON, a COSE key with the CBOR reader beneath it, the algorithm table, the
     // keys of an agreement and of a push subscription, the JWK set and JWS compact reader,
     // VAPID's key, contact and claims, with what each refusal says, and the digest of framed parts
     // with the buckets read from one; SHA-256 is `bytes`'.
-    crypto: 8_700,
+    crypto: 10_500,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
     // before WebCrypto is asked; ECDH on P-256, and the records of the aes128gcm coding and of a
     // push message.

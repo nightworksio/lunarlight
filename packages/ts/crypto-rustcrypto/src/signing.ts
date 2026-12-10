@@ -18,6 +18,7 @@ import {
     fits,
     hashOf,
     keyOf,
+    signs,
 } from '@nightworksio/lunarlight-crypto';
 
 import { ed25519Signed, ed25519Verifies } from './ed25519.ts';
@@ -58,8 +59,9 @@ export async function macHolds(
  * many bytes as its hash has.
  *
  * It throws a `CryptoError` of `wrong_key` where the key is not of the kind the algorithm takes,
- * and of `refused` where the key is refused: an RSA key the crypto package's key does not take, a
- * private key whose public half is not its own, or one WebCrypto does not import.
+ * of `unsupported` for an algorithm that is checked and never made (RSA over SHA-1, ML-DSA), and of
+ * `refused` where the key is refused: an RSA key the crypto package's key does not take, a private
+ * key whose public half is not its own, or one WebCrypto does not import.
  */
 export async function sign(
     algorithm: Algorithm,
@@ -69,6 +71,9 @@ export async function sign(
     const name = key.name();
     if (!fits(algorithm, kindOf(key))) {
         throw new CryptoError('wrong_key', name, algorithm);
+    }
+    if (!signs(algorithm)) {
+        throw new CryptoError('unsupported', undefined, algorithm);
     }
     const refused = new CryptoError('refused', name);
     let signature: Bytes | undefined;
@@ -96,7 +101,9 @@ export async function sign(
  * It throws a `CryptoError` of `wrong_key` where the key is not of the kind the algorithm takes,
  * and of `refused` for an RSA key that is not taken from `fewestRsaBits` up, as the crypto
  * package's key says: a caller that has promised to take what another verifier takes moves the
- * floor, as the Rust crate's `taking_rsa_from` does.
+ * floor, as the Rust crate's `taking_rsa_from` does. ECDSA over the other curve's hash and RSA over
+ * SHA-1 are checked as WebCrypto checks them; an ML-DSA signature is `unsupported` here, as
+ * WebCrypto in a Worker checks none.
  */
 export async function verify(
     algorithm: Algorithm,
@@ -119,6 +126,9 @@ export async function verify(
     }
     if (algorithm === 'Ed25519') {
         return ed25519Verifies(key, message, signature);
+    }
+    if (!signs(algorithm) && keyOf(algorithm) !== 'rsa') {
+        throw new CryptoError('unsupported', undefined, algorithm);
     }
     if (!key.takesFrom(fewestRsaBits)) {
         throw new CryptoError('refused');

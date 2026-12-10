@@ -1,9 +1,10 @@
 /**
  * The keys a signature is made and checked with, read as the Rust crate `lunarlight-crypto` reads
- * them, and the algorithms by the names JWS and HTTP Message Signatures give them.
+ * them, and the algorithms by the names JWS, HTTP Message Signatures and COSE give them.
  *
  * - {@link Jwk}, one JSON Web Key; {@link PublicKey}, read from a `SubjectPublicKeyInfo`, PKCS#1,
- *   PEM or a JWK and written back as each; {@link PrivateKey}, read from PKCS#8, PKCS#1, SEC1, PEM
+ *   PEM or a JWK and written back as each, and from a `COSE_Key` as a {@link CoseKey} with the
+ *   algorithm it names; {@link PrivateKey}, read from PKCS#8, PKCS#1, SEC1, PEM
  *   or a JWK and held as PKCS#8; and {@link SharedKey}, the secret of an HMAC. A key that cannot be
  *   read is refused when it is made, with a {@link KeyError} that names why and never the key.
  * - {@link AgreementPublicKey} and {@link AgreementPrivateKey}, the halves of an ECDH key pair on
@@ -23,8 +24,10 @@
  *   written as hex whole or half; {@link bucket}, a subject's stable bucket in an experiment, and
  *   {@link rollout}, whether a percentage rollout reaches a subject, read from one with no modulo
  *   bias.
- * - The {@link Algorithm} table, the ECDSA signature in its two forms, and base64url in its one
- *   spelling. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
+ * - The {@link Algorithm} table, with its JWS, HTTP and COSE names, ECDSA over the other curve's
+ *   hash and ML-DSA among them, and RSA over SHA-1 and ML-DSA checked and never made
+ *   ({@link signs}); the ECDSA signature in its two forms; base64url in its one spelling; and
+ *   `der`, the DER reader, with tag numbers of more than one byte. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
  *   as the Rust adapter is beside the core crate.
  */
 
@@ -34,9 +37,11 @@ export {
     type Curve,
     type Hash,
     type KeyKind,
+    coseOf,
     curveLength,
     curveOf,
     fits,
+    fromCose,
     fromHttp,
     fromJws,
     hashOf,
@@ -44,6 +49,8 @@ export {
     jwsNameOf,
     keyOf,
     kindOf,
+    nameOf,
+    signs,
 } from './algorithm.ts';
 export {
     AGREEMENT_PRIVATE_LENGTH,
@@ -61,6 +68,7 @@ export {
     Subscription,
 } from './agreement.ts';
 export { base64url, fromBase64url } from './base64url.ts';
+export * as der from './reading.ts';
 export { signatureFromDer, signatureToDer } from './ecdsa.ts';
 export { KeyError, type Reason } from './error.ts';
 export { Jwk, JwkSet, Limits } from './jwk.ts';
@@ -79,8 +87,12 @@ export {
 export { DIGEST_LENGTH, Digest, type Framing, Parts, bucket, rollout } from './parts.ts';
 export { ED25519_SEED_LENGTH, PrivateKey, SharedKey } from './private.ts';
 export {
+    CoseKey,
     ED25519_LENGTH,
     FEWEST_RSA_BITS,
+    ML_DSA_44_LENGTH,
+    ML_DSA_65_LENGTH,
+    ML_DSA_87_LENGTH,
     MOST_KEY_BYTES,
     MOST_RSA_BITS,
     MOST_RSA_BYTES,

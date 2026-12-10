@@ -5,6 +5,7 @@ import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import {
+    BIT_STRING,
     CONTEXT_0,
     CONTEXT_1,
     EC_PUBLIC_KEY,
@@ -24,6 +25,10 @@ import { naming } from '../src/error.ts';
 import {
     ALGORITHMS,
     FEWEST_RSA_BITS,
+    coseOf,
+    fromCose,
+    nameOf,
+    signs,
     Jwk,
     KeyError,
     MOST_KEY_BYTES,
@@ -77,7 +82,7 @@ describe('algorithms', () => {
     test('an algorithm is named as JWS and HTTP Message Signatures name it', () => {
         expect(fromJws('Ed25519')).toBe('Ed25519');
         expect(fromJws('EdDSA')).toBe('Ed25519');
-        expect(ALGORITHMS.map(jwsNameOf)).toEqual([
+        expect(ALGORITHMS.flatMap((algorithm) => jwsNameOf(algorithm) ?? [])).toEqual([
             'HS256',
             'HS384',
             'HS512',
@@ -92,7 +97,27 @@ describe('algorithms', () => {
             'EdDSA',
         ]);
         for (const algorithm of ALGORITHMS) {
-            expect(fromJws(jwsNameOf(algorithm))).toBe(algorithm);
+            const named = jwsNameOf(algorithm);
+            expect(named === undefined ? undefined : fromJws(named)).toBe(
+                named === undefined ? undefined : algorithm,
+            );
+        }
+        expect(ALGORITHMS.filter((algorithm) => jwsNameOf(algorithm) === undefined)).toEqual([
+            'RsaPkcs1Sha1',
+            'EcdsaP256Sha384',
+            'EcdsaP384Sha256',
+            'MlDsa44',
+            'MlDsa65',
+            'MlDsa87',
+        ]);
+        expect(ALGORITHMS.map(nameOf).slice(-6)).toEqual(
+            ['ES256', 'ES384 on P-256', 'ES256 on P-384', 'ES384', 'EdDSA', 'ML-DSA-44']
+                .concat(['ML-DSA-65', 'ML-DSA-87'])
+                .slice(-6),
+        );
+        expect(nameOf('RsaPkcs1Sha1')).toBe('RS1');
+        for (const name of ['RS1', 'ML-DSA-44', 'ES384 on P-256']) {
+            expect(fromJws(name)).toBeUndefined();
         }
         expect(fromJws('eddsa')).toBeUndefined();
         const named = ALGORITHMS.flatMap((algorithm) => httpNameOf(algorithm) ?? []);
@@ -121,15 +146,50 @@ describe('algorithms', () => {
             'rsa',
             'rsa',
             'rsa',
+            'rsa',
+            'ec_p256',
             'ec_p256',
             'ec_p384',
+            'ec_p384',
             'ed25519',
+            'ml_dsa_44',
+            'ml_dsa_65',
+            'ml_dsa_87',
         ]);
         expect(ALGORITHMS.map(hashOf).join()).toBe(
-            'SHA-256,SHA-384,SHA-512,SHA-256,SHA-384,SHA-512,SHA-256,SHA-384,SHA-512,SHA-256,SHA-384,SHA-512',
+            'SHA-256,SHA-384,SHA-512,SHA-256,SHA-384,SHA-512,SHA-1,SHA-256,SHA-384,SHA-512,SHA-256,SHA-384,SHA-256,SHA-384,SHA-512,SHAKE256,SHAKE256,SHAKE256',
         );
+        expect(fits('EcdsaP384Sha256', 'ec_p384')).toBe(true);
+        expect(fits('MlDsa44', 'ml_dsa_65')).toBe(false);
         expect(fits('EcdsaP384Sha384', 'ec_p384')).toBe(true);
         expect(fits('EcdsaP384Sha384', 'ec_p256')).toBe(false);
+    });
+
+    test('an algorithm COSE registers is numbered as it numbers it', () => {
+        const numbered = ALGORITHMS.flatMap((algorithm) => {
+            const number = coseOf(algorithm);
+            return number === undefined ? [] : [[algorithm, number] as const];
+        });
+        expect(numbered.map(([, number]) => number)).toEqual([
+            5, 6, 7, -257, -258, -259, -65535, -37, -38, -39, -7, -35, -8, -48, -49, -50,
+        ]);
+        for (const [algorithm, number] of numbered) {
+            expect(fromCose(number)).toBe(algorithm);
+        }
+        expect([fromCose(-9), fromCose(-51), fromCose(-19)]).toEqual([
+            'EcdsaP256Sha256',
+            'EcdsaP384Sha384',
+            'Ed25519',
+        ]);
+        for (const number of [0, -1, -36, -47, -52, -260, -65534, 1, 4, 8]) {
+            expect(fromCose(number)).toBeUndefined();
+        }
+        expect(ALGORITHMS.filter((algorithm) => !signs(algorithm))).toEqual([
+            'RsaPkcs1Sha1',
+            'MlDsa44',
+            'MlDsa65',
+            'MlDsa87',
+        ]);
     });
 
     test('a kind names its curve', () => {
@@ -619,7 +679,7 @@ describe('a private key', () => {
             [0xa0, 0x00],
             [],
         ]) {
-            const der = write(0x30, bytes(0x02, 0x01, 0x01, ...algorithm, ...seed, ...more));
+            const der = write(SEQUENCE, bytes(0x02, 0x01, 0x01, ...algorithm, ...seed, ...more));
             expect(PrivateKey.fromPkcs8(SecretBytes.of(der)).kind(), hex(bytes(...more))).toBe(
                 'ed25519',
             );
@@ -627,7 +687,7 @@ describe('a private key', () => {
         expect(
             PrivateKey.fromPkcs8(
                 SecretBytes.of(
-                    write(0x30, bytes(0x02, 0x01, 0x00, ...algorithm, ...seed, 0xa0, 0x00)),
+                    write(SEQUENCE, bytes(0x02, 0x01, 0x00, ...algorithm, ...seed, 0xa0, 0x00)),
                 ),
             ).kind(),
         ).toBe('ed25519');
@@ -650,7 +710,7 @@ describe('a private key', () => {
                 fromBase64url(String((jwk as Record<string, unknown>)[name])) ?? new Uint8Array(),
         );
         const integers = numbers.map(integer);
-        const pkcs1 = write(0x30, bytes(0x02, 0x01, 0x00), ...integers);
+        const pkcs1 = write(SEQUENCE, bytes(0x02, 0x01, 0x00), ...integers);
         const key = PrivateKey.fromPkcs1(SecretBytes.named('RSA', pkcs1));
         expect([key.kind(), key.name()]).toEqual(['rsa', 'RSA']);
         const pem = Secret.of(armour(pkcs1, 'RSA PRIVATE KEY'));
@@ -659,20 +719,20 @@ describe('a private key', () => {
         expect(PrivateKey.fromPkcs8(SecretBytes.of(exported)).kind()).toBe('rsa');
 
         const cases: [string, Bytes][] = [
-            ['unsupported', write(0x30, bytes(0x02, 0x01, 0x01), ...integers)],
-            ['encoding', write(0x30, bytes(0x02, 0x01, 0x02), ...integers)],
-            ['encoding', write(0x30, ...integers)],
-            ['encoding', write(0x30, bytes(0x02, 0x01, 0x00), ...integers.slice(0, 7))],
+            ['unsupported', write(SEQUENCE, bytes(0x02, 0x01, 0x01), ...integers)],
+            ['encoding', write(SEQUENCE, bytes(0x02, 0x01, 0x02), ...integers)],
+            ['encoding', write(SEQUENCE, ...integers)],
+            ['encoding', write(SEQUENCE, bytes(0x02, 0x01, 0x00), ...integers.slice(0, 7))],
             [
                 'encoding',
-                write(0x30, bytes(0x02, 0x01, 0x00), ...integers, bytes(0x02, 0x01, 0x01)),
+                write(SEQUENCE, bytes(0x02, 0x01, 0x00), ...integers, bytes(0x02, 0x01, 0x01)),
             ],
-            ['encoding', write(0x30, bytes(0x02, 0x01, 0x00, 0x05, 0x00))],
-            ['encoding', write(0x30, bytes(0x02, 0x01, 0x00, 0x02, 0x01, 0x01))],
+            ['encoding', write(SEQUENCE, bytes(0x02, 0x01, 0x00, 0x05, 0x00))],
+            ['encoding', write(SEQUENCE, bytes(0x02, 0x01, 0x00, 0x02, 0x01, 0x01))],
             [
                 'too_large',
                 write(
-                    0x30,
+                    SEQUENCE,
                     bytes(0x02, 0x01, 0x00),
                     integer(repeated(1, 2049)),
                     ...Array.from({ length: 7 }, () => bytes(0x02, 0x01, 0x01)),
@@ -681,7 +741,7 @@ describe('a private key', () => {
             [
                 'invalid',
                 write(
-                    0x30,
+                    SEQUENCE,
                     bytes(0x02, 0x01, 0x00),
                     ...Array.from({ length: 8 }, () => bytes(0x02, 0x01, 0x00)),
                 ),
@@ -723,11 +783,11 @@ describe('a private key', () => {
                     ? [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07]
                     : [0x2b, 0x81, 0x04, 0x00, 0x22];
             const sec1 = write(
-                0x30,
+                SEQUENCE,
                 bytes(0x02, 0x01, 0x01),
-                write(0x04, number('d')),
-                write(0xa0, oid(bytes(...curve))),
-                write(0xa1, write(0x03, bytes(0, 4, ...number('x'), ...number('y')))),
+                write(OCTET_STRING, number('d')),
+                write(CONTEXT_0, oid(bytes(...curve))),
+                write(CONTEXT_1, write(BIT_STRING, bytes(0, 4, ...number('x'), ...number('y')))),
             );
             expect(PrivateKey.fromSec1(SecretBytes.of(sec1)).kind()).toBe(kind);
             expect(PrivateKey.fromPem(Secret.of(armour(sec1, 'EC PRIVATE KEY'))).kind()).toBe(kind);
@@ -822,7 +882,12 @@ describe('an Ed25519 key', () => {
         expect(key.exposeEd25519Seed()).toEqual(der.subarray(-32));
 
         // Version 1, which carries the public key after the seed.
-        const v1 = write(0x30, bytes(0x02, 0x01, 0x01), der.subarray(5), bytes(0x81, 0x01, 0x00));
+        const v1 = write(
+            SEQUENCE,
+            bytes(0x02, 0x01, 0x01),
+            der.subarray(5),
+            bytes(0x81, 0x01, 0x00),
+        );
         expect(PrivateKey.fromPkcs8(SecretBytes.of(v1)).exposeEd25519Seed()).toEqual(
             der.subarray(-32),
         );

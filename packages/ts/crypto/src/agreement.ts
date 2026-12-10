@@ -4,7 +4,7 @@
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
-import { type Algorithm, type KeyKind, jwsNameOf, keyOf } from './algorithm.ts';
+import { type Algorithm, type KeyKind, keyOf, nameOf } from './algorithm.ts';
 import { fromBase64url, base64url } from './base64url.ts';
 import { KeyError } from './error.ts';
 
@@ -178,6 +178,9 @@ const KINDS: Readonly<Record<KeyKind, string>> = {
     ec_p256: 'an EC key on P-256',
     ec_p384: 'an EC key on P-384',
     ed25519: 'an Ed25519 key',
+    ml_dsa_44: 'an ML-DSA-44 key',
+    ml_dsa_65: 'an ML-DSA-65 key',
+    ml_dsa_87: 'an ML-DSA-87 key',
 };
 
 /** What each failure means, about the key it names and the algorithm it was handed for. */
@@ -185,11 +188,11 @@ const SAYS: Readonly<Record<Failure, (key: string, algorithm: Algorithm | undefi
     wrong_key: (key, algorithm) =>
         algorithm === undefined
             ? `${key} is not a key the algorithm signs or verifies with`
-            : `${key} is not a key ${jwsNameOf(algorithm)} signs or verifies with; give ${KINDS[keyOf(algorithm)]}`,
+            : `${key} is not a key ${nameOf(algorithm)} signs or verifies with; give ${KINDS[keyOf(algorithm)]}`,
     refused: (key) =>
         `${key} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with`,
     unsupported: (_, algorithm) =>
-        `no signature of ${algorithm === undefined ? 'the algorithm' : jwsNameOf(algorithm)} is made or checked here`,
+        `no signature of ${algorithm === undefined ? 'the algorithm' : nameOf(algorithm)} is made or checked here`,
     unsealable: (key) => `nothing can be sealed under ${key} here`,
     unsealed: (key) =>
         `what was sealed under ${key} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since`,

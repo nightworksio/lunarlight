@@ -99,13 +99,16 @@ export class Assertion {
      *
      * It throws `bad_setting` where the issuer, the subject or the audience is empty, a claim it
      * adds is named as one it writes itself or as another it adds, or its lifetime is no whole
-     * number of seconds that is not negative, or ends past the last second a moment may be.
+     * number of seconds that is not negative, or ends past the last second a moment may be, or
+     * JWS gives the algorithm no name.
      */
     signingInput(algorithm: Algorithm): string {
         const { issuer, subject, audience, issued, lasts, id, keyId, claims } = this.#parts;
         const named = claims.map(([name]) => name);
         const ends = issued + lasts;
+        const alg = jwsNameOf(algorithm);
         if (
+            alg === undefined ||
             [issuer, subject, audience].includes('') ||
             named.some((name, at) => REGISTERED.has(name) || named.indexOf(name) !== at) ||
             !Number.isSafeInteger(lasts) ||
@@ -116,7 +119,7 @@ export class Assertion {
             throw new Failure('bad_setting');
         }
         const header: [string, string | number][] = [
-            ['alg', jwsNameOf(algorithm)],
+            ['alg', alg],
             ['typ', 'JWT'],
         ];
         if (keyId !== undefined) {

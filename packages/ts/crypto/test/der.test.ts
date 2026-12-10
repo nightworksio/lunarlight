@@ -1,0 +1,88 @@
+// The DER reader `der` exports: tags of every class and form, numbers of more than one byte, and
+// what is not read left where it was.
+import { describe, expect, test } from 'vitest';
+
+import { INTEGER, MOST_TAG_NUMBER, write } from '../src/der.ts';
+import { CoseKey, KeyError, ML_DSA_44_LENGTH, PublicKey, der } from '../src/index.ts';
+
+const bytes = (...values: number[]): Uint8Array<ArrayBuffer> => Uint8Array.from(values);
+
+describe('a tag', () => {
+    test('says its class, its form and its number', () => {
+        const tag = der.explicit(3);
+        expect([der.tagClass(tag), der.tagConstructed(tag), der.tagNumber(tag)]).toEqual([
+            'context',
+            true,
+            3,
+        ]);
+        expect(der.implicit(1)).toBe(der.tag('context', false, 1));
+        expect(der.SEQUENCE).toBe(der.tag('universal', true, 16));
+        expect(der.tagClass(der.tag('private', false, 9))).toBe('private');
+        expect(der.tagClass(der.tag('application', true, 0))).toBe('application');
+        expect(der.tagConstructed(INTEGER)).toBe(false);
+    });
+
+    test('is written as it is read, past 30 in more than one byte', () => {
+        for (const tag of [
+            der.SEQUENCE,
+            der.explicit(0),
+            der.implicit(30),
+            der.tag('universal', false, 31),
+            der.explicit(701),
+            der.tag('application', false, 128),
+            der.tag('private', true, MOST_TAG_NUMBER),
+        ]) {
+            const reader = new der.Reader(write(tag, bytes(1, 2)));
+            expect(reader.element(tag)).toEqual(bytes(1, 2));
+            expect(reader.empty()).toBe(true);
+        }
+        expect(write(der.explicit(701))).toEqual(bytes(0xbf, 0x85, 0x3d, 0x00));
+    });
+});
+
+test('what is not read is left as it was', () => {
+    const reader = new der.Reader(bytes(0x02, 0x01, 0x80, 0x05, 0x00));
+    expect(reader.unsigned()).toBeUndefined();
+    expect(reader.version()).toBeUndefined();
+    expect(reader.rest()).toEqual(bytes(0x02, 0x01, 0x80, 0x05, 0x00));
+    expect(reader.peek()).toBe(INTEGER);
+    expect(new der.Reader(undefined).peek()).toBeUndefined();
+    expect(der.unsigned(bytes(0x00, 0x80))).toEqual(bytes(0x80));
+    expect(der.unsigned(undefined)).toBeUndefined();
+});
+
+describe('an ML-DSA key', () => {
+    test('is as long as its parameter set says, and of ML-DSA', () => {
+        const key = PublicKey.mlDsa('ml_dsa_44', new Uint8Array(ML_DSA_44_LENGTH).fill(3));
+        expect([key.kind(), key.bits(), key.toJwk(), key.toPkcs1()]).toEqual([
+            'ml_dsa_44',
+            ML_DSA_44_LENGTH * 8,
+            undefined,
+            undefined,
+        ]);
+        expect(key.material()).toEqual({
+            kind: 'ml_dsa',
+            parameters: 'ml_dsa_44',
+            key: new Uint8Array(ML_DSA_44_LENGTH).fill(3),
+        });
+        expect(() => PublicKey.mlDsa('ml_dsa_65', new Uint8Array(ML_DSA_44_LENGTH))).toThrow(
+            new KeyError('invalid'),
+        );
+        expect(() => PublicKey.mlDsa('ed25519', new Uint8Array(32))).toThrow(
+            new KeyError('unsupported'),
+        );
+    });
+
+    test('is read from a COSE key with the algorithm it names', () => {
+        const pub = new Uint8Array(ML_DSA_44_LENGTH).fill(3);
+        // {1: 7, 3: -48, -1: pub}
+        const cose = bytes(0xa3, 0x01, 0x07, 0x03, 0x38, 0x2f, 0x20, 0x59, 0x05, 0x20, ...pub);
+        const read = PublicKey.fromCose(cose);
+        expect(read).toBeInstanceOf(CoseKey);
+        expect([read.algorithm(), read.length(), read.key().kind()]).toEqual([
+            'MlDsa44',
+            cose.length,
+            'ml_dsa_44',
+        ]);
+    });
+});

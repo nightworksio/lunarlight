@@ -4,11 +4,13 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './workerd.ts';
 
-test('every vector of algorithm/, key/, ecdsa/, jwk-set/, jws/, claims/, vapid/key/, vapid/subject/, parts/, digest/, bucket/ and rollout/ is answered', async () => {
+test('every vector of algorithm/, der/, cose-key/, key/, ecdsa/, jwk-set/, jws/, claims/, vapid/key/, vapid/subject/, parts/, digest/, bucket/ and rollout/ is answered', async () => {
     const vectors = cases();
     expect(vectors.length).toBeGreaterThanOrEqual(235);
     for (const part of [
-        'algorithm/',
+        'algorithm/cose/',
+        'der/',
+        'cose-key/',
         'key/private/',
         'key/takes/',
         'ecdsa/to-der/',

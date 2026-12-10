@@ -206,3 +206,13 @@ test('a signing key whose parts do not agree signs nothing', async () => {
         kind: 'crypto',
     });
 });
+
+test('an ML-DSA key is read, and no delivery is checked with it', async () => {
+    const key = PublicKey.fromPem(
+        '-----BEGIN PUBLIC KEY-----\nMIIFMjALBglghkgBZQMEAxEDggUhALmSmAkZoU4+TBlKKLWhSmXz0v4LKXLpawdF\nQvtWrqH3KCxJof1pKiUsyU7zVNtsWHtkYm7NA9R79MMj0ygx5LSEfsNmOz4LT8Z9\nCCJKUT4SEGZmYPc9VRvC0NyVa+4PJ3a1ew7LCoSLkH9pcNEbABmH9/ZwPRwYk0CJ\nfh7AmgoUWAF0VVZwM5kTHO3ej6bTy5/fZytEvylcfdXzRK9wk5hT4Nstmmf31UaM\n7KldptSpcHtGbhZRjqhmKTImS33p4r4Mi329H4lpDBMzK9lULBWzUe2/6H2hBYl9\nnx1cCrY444MtLDnOsQdtiaKiRYJtZS4vbAFV/Vuhn4ilKKkObuq6mGRVXwPnRNGn\nu7N+sRcEpGu23i2g5PhEKIywPNkLsPHX6B8IlHl0ZWztXovFqs0h0t5MuoJIHAK0\nY17g4QkSE42YVGcqnRFphA2wKkFddBa1lzA7oWgDpUAbpOrqcFNQyzICr9e57/jD\nq9loJfDAdYRTQQZJw/YEfyDsqtcTMyfpvaDCz355dEzAG1qPjfMvAVHiBmBo3n1X\nL54DQqzgzOHTa/ff0Q0TxHqRsiSofx3cGItKNyKTyJ60izjrkJ4juEL401mLptvv\n1wTXiL/EN8/Kz4VPc6uZ6F+iBdtbgubD5k25PGBp2jxirPEC/bhVCR5C8MDm66dV\nQkhhxZsAzxsVX0nSdtWEGVVGYSV2YImpTviZ7N7xXSJOsS84yfuKvbooadBBDwSk\nIYu9wSXYrf+dgKyh/KoQ4mRvZ9p7YoDApCE9qshHD5TFimu83e9MfuL+A+SAQ56Y\nl+MCcUoLojUqm1SXZE/yU8YgMJ+G+g3/wOPkWvfLTDfTQ3isqS4ZQL06MPI4oN26\nGY/AAnqMcRRm2so4IIQDnnrQ5VahCDAgPAMCjL6p+XwCD7xx+5XiEo146k93aFNz\nwDM+y1CfI0+ScvXCgcC+XkAQr3Gx0fpIID2aEQGjk2pVC4Y6mKrlBu+WsJadVuEK\nWv8qtcKBXOdUtmj4mFQab6wTB5PHWupBFn36SaQArMjfzJ7xQchoTAXhmrraXEg7\niSInuOq1JQQdI8HWhjuAmOCBh8DWUQoTBb9rrYtUlPrsZE667gE5L1OqJL/0E2s1\n4sLzqBWQS7Fb45DpWtaER+F96APn5XatA9a7n4aSGMamOLMKthCWXmCntT6pOyx5\nCKOtNHJ7hrh0echLh37e0oNzrvqPK667HCAmhmqkJmOE1qIjgJdPBmUsTB0+30TU\nLamROjy/9gprzCGWTqM0wittOkMEDZc7LSC9du4PHNC4VAExe+UDOxQutQL19MGN\nTF3w+XSuZzHlvBg4XukNNyVlFgPx976e/2MjRa9H3wOCfMPfAwC4ERBTsoHzu4jd\ng9UUr4Y2n9gjxR5GLy6Q03XsaBwTc86M3QWGzRP+suQk5ZQTpvu789Fpa+icVbDu\nR9yjoNEV/QQrpk95zGNo1i6oKsyyEcxvPzlmKHvPJkz7CZZadua/zUw7NiJjbEkK\n7UCRVm+B6rVp6mGCBm+TQPitm6tbKnzUzW8fsHYN5mPXkVaAKHGZG9yWpn945MxR\nUMpfiVWDjh/Gc3nBPBBDPdNW3DjmH/tuv3F/zKpRHZ+McLZrK7pcpsIgtIOT5gsw\nt3a0gfANs5wFOZBn3x4zzvjDtcYL9aqvziNcvfs7lIrPmfobXuWXsWMZfBCOANBU\nRFa6q4U/d+GUlX1FUtbit15rBuf6Fy4DSIHtWkRh3wEHr/koDww=\n-----END PUBLIC KEY-----\n',
+    );
+    expect(key.kind()).toBe('ml_dsa_44');
+    await expect(key.verifies(new Uint8Array(1), new Uint8Array(2420))).rejects.toThrow(
+        expect.objectContaining({ kind: 'algorithm' }),
+    );
+});

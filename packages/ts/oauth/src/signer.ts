@@ -8,7 +8,7 @@ import {
     PublicKey,
     SharedKey,
     fits,
-    jwsNameOf,
+    nameOf,
 } from '@nightworksio/lunarlight-crypto';
 import { sign, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
@@ -90,10 +90,7 @@ export class JwkSigner implements Signer {
         // The kind of the key alone decides, as the Rust signer's: its `alg` and `use` are what a
         // verifier asks of a key it found, and this key is the caller's own.
         if (!fits(algorithm, this.#kind)) {
-            throw new Unsigned(
-                'wrong_key',
-                `the key is not a key ${jwsNameOf(algorithm)} signs with`,
-            );
+            throw new Unsigned('wrong_key', `the key is not a key ${nameOf(algorithm)} signs with`);
         }
         const refused = new Unsigned(
             'refused',

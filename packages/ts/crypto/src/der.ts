@@ -1,25 +1,85 @@
-// The DER that keys travel in, and the PEM armour around it (RFC 7468), read and written as
-// `lunarlight-crypto` reads and writes them.
+// The DER that keys and certificates travel in, and the PEM armour around keys (RFC 7468), read
+// and written as `lunarlight-crypto` reads and writes them.
 //
-// Only what the key structures need is read: one-byte tags, definite lengths in their shortest
-// form, and unsigned integers. A key reader asks for each element in the order its structure has
-// them, so nothing here recurses, and a length is checked against the bytes that are left before
-// anything is taken: no input reads past its end, however it is written.
+// A reader asks for each element in the order its structure has them, so nothing here recurses: a
+// structure inside another is read by a reader of its own, over its content. Every length is
+// checked against the bytes that are left before anything is taken, so no input reads past its
+// end, however it is written. DER gives each value one spelling, and only that one is read: a tag
+// number in its shortest form, a definite length in its shortest form, and an `INTEGER` with no
+// byte it does not need. A tag number may take more than one byte, up to `MOST_TAG_NUMBER`. What
+// is not read is left where it was, and the caller says what that means.
 
 import { type Bytes, base64, fromBase64, joined } from '@nightworksio/lunarlight-bytes';
 
-export const INTEGER = 0x02;
-export const BIT_STRING = 0x03;
-export const OCTET_STRING = 0x04;
-export const NULL = 0x05;
-export const OID = 0x06;
-export const SEQUENCE = 0x30;
+/** The class of a tag: whose numbering its number is in. */
+export type TagClass = 'universal' | 'application' | 'context' | 'private';
+
+const CLASSES: readonly TagClass[] = ['universal', 'application', 'context', 'private'];
+
+/**
+ * The largest tag number that is read: 2^28 - 1, the most four bytes of a tag's number hold. No
+ * structure numbers its fields past a few thousand, and a longer number is refused before it is
+ * read.
+ */
+export const MOST_TAG_NUMBER: number = 2 ** 28 - 1;
+
+/** What a tag's class and form are worth: it is one number, the two above its own number. */
+const FORM = 2 ** 28;
+
+/**
+ * The tag of class `tagClass` and number `number`, constructed of other elements where
+ * `constructed` says so. A tag is one number, so that two tags are the same where they are equal:
+ * its class and form above 2^28, and its own number below.
+ */
+export function tag(tagClass: TagClass, constructed: boolean, number: number): number {
+    return (CLASSES.indexOf(tagClass) * 2 + (constructed ? 1 : 0)) * FORM + number;
+}
+
+/** The context tag `[number]` around another element, as an `EXPLICIT` field is written. */
+export function explicit(number: number): number {
+    return tag('context', true, number);
+}
+
+/** The context tag `[number]` in place of a primitive element's own, as an `IMPLICIT` field is written. */
+export function implicit(number: number): number {
+    return tag('context', false, number);
+}
+
+/** The class of the tag `of`. */
+export function tagClass(of: number): TagClass {
+    return CLASSES[Math.floor(of / FORM / 2)] ?? 'private';
+}
+
+/** Whether an element of the tag `of` is constructed of other elements. */
+export function tagConstructed(of: number): boolean {
+    return Math.floor(of / FORM) % 2 === 1;
+}
+
+/** The number of the tag `of` in its class. */
+export function tagNumber(of: number): number {
+    return of % FORM;
+}
+
+export const BOOLEAN: number = tag('universal', false, 1);
+export const INTEGER: number = tag('universal', false, 2);
+export const BIT_STRING: number = tag('universal', false, 3);
+export const OCTET_STRING: number = tag('universal', false, 4);
+export const NULL: number = tag('universal', false, 5);
+export const OID: number = tag('universal', false, 6);
+export const ENUMERATED: number = tag('universal', false, 10);
+export const UTF8_STRING: number = tag('universal', false, 12);
+export const SEQUENCE: number = tag('universal', true, 16);
+export const SET: number = tag('universal', true, 17);
+export const PRINTABLE_STRING: number = tag('universal', false, 19);
+export const IA5_STRING: number = tag('universal', false, 22);
+export const UTC_TIME: number = tag('universal', false, 23);
+export const GENERALIZED_TIME: number = tag('universal', false, 24);
 /** `[0]` around a structure: the attributes of a PKCS#8 key, and the parameters of an EC private key. */
-export const CONTEXT_0 = 0xa0;
+export const CONTEXT_0: number = explicit(0);
 /** `[1]` around a structure: the public key of an EC private key, and the one some writers give a PKCS#8 key's. */
-export const CONTEXT_1 = 0xa1;
+export const CONTEXT_1: number = explicit(1);
 /** `[1]` in place of a `BIT STRING`: the public key of a PKCS#8 key as RFC 5958 writes it. */
-export const IMPLICIT_1 = 0x81;
+export const IMPLICIT_1: number = implicit(1);
 
 export const RSA_ENCRYPTION: Bytes = Uint8Array.of(
     0x2a,
@@ -36,6 +96,10 @@ export const EC_PUBLIC_KEY: Bytes = Uint8Array.of(0x2a, 0x86, 0x48, 0xce, 0x3d, 
 export const P256: Bytes = Uint8Array.of(0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07);
 export const P384: Bytes = Uint8Array.of(0x2b, 0x81, 0x04, 0x00, 0x22);
 export const ED25519: Bytes = Uint8Array.of(0x2b, 0x65, 0x70);
+/** The contents of the object identifiers `id-ml-dsa-44`, `-65` and `-87` (RFC 9881). */
+export const ML_DSA_44: Bytes = Uint8Array.of(0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11);
+export const ML_DSA_65: Bytes = Uint8Array.of(0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12);
+export const ML_DSA_87: Bytes = Uint8Array.of(0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13);
 
 /**
  * The most bytes a long-form length is written in. Four say up to 4 GiB, far beyond any key, and a
@@ -45,6 +109,44 @@ const LENGTH_BYTES = 4;
 
 const NOTHING: Bytes = new Uint8Array();
 
+/** One element that was read: its tag, its content, and the whole of its encoding. */
+export interface Element {
+    /** The element's tag. */
+    readonly tag: number;
+    /** The element's content, without its tag and its length. */
+    readonly content: Bytes;
+    /** The element as it is written, tag and length and content, which a signature over it covers. */
+    readonly encoded: Bytes;
+}
+
+/**
+ * The tag `der` starts with and the bytes it takes, where it is written in its shortest form: a
+ * number below 31 in the first byte, and a larger one in base 128 after it, in at most four bytes
+ * and with no leading group of zero.
+ */
+function tagAt(der: Bytes): [number, number] | undefined {
+    const first = der[0];
+    if (first === undefined) {
+        return undefined;
+    }
+    const form = (first >> 6) * 2 + ((first >> 5) & 1);
+    if ((first & 0x1f) !== 0x1f) {
+        return [form * FORM + (first & 0x1f), 1];
+    }
+    let number = 0;
+    for (let at = 1; at <= 4; at += 1) {
+        const byte = der[at];
+        if (byte === undefined || (at === 1 && byte === 0x80)) {
+            return undefined;
+        }
+        number = number * 128 + (byte & 0x7f);
+        if (byte < 0x80) {
+            return number >= 0x1f ? [form * FORM + number, at + 1] : undefined;
+        }
+    }
+    return undefined;
+}
+
 /** A cursor over DER, which hands out one element at a time. */
 export class Reader {
     #rest: Bytes;
@@ -53,26 +155,27 @@ export class Reader {
         this.#rest = der ?? NOTHING;
     }
 
-    /** The tag of the next element, without reading it. */
+    /** The tag of the next element, without reading it, where it can be read. */
     peek(): number | undefined {
-        return this.#rest[0];
+        return tagAt(this.#rest)?.[0];
     }
 
     /**
-     * The tag and the content of the next element. A tag whose number takes more than one byte, an
-     * indefinite length, and a length that is not in its shortest form are refused, as DER refuses
-     * them: each is a second spelling of the same key.
+     * The next element, whatever its tag. A tag number in more bytes than it needs or past
+     * `MOST_TAG_NUMBER`, an indefinite length, a length that is not in its shortest form or is
+     * longer than the bytes that are left, are each refused, and nothing is taken.
      */
-    any(): [number, Bytes] | undefined {
-        const [tag, first] = this.#rest;
-        if (tag === undefined || first === undefined || (tag & 0x1f) === 0x1f) {
+    any(): Element | undefined {
+        const found = tagAt(this.#rest);
+        const first = found === undefined ? undefined : this.#rest[found[1]];
+        if (found === undefined || first === undefined) {
             return undefined;
         }
         let length = first;
-        let start = 2;
+        let start = found[1] + 1;
         if (first >= 0x80) {
             const count = first & 0x7f;
-            const bytes = this.#rest.subarray(2, 2 + count);
+            const bytes = this.#rest.subarray(start, start + count);
             if (count === 0 || count > LENGTH_BYTES || bytes.length < count || bytes[0] === 0) {
                 return undefined;
             }
@@ -85,20 +188,24 @@ export class Reader {
         if (this.#rest.length - start < length) {
             return undefined;
         }
-        const content = this.#rest.subarray(start, start + length);
+        const element = {
+            tag: found[0],
+            content: this.#rest.subarray(start, start + length),
+            encoded: this.#rest.subarray(0, start + length),
+        };
         this.#rest = this.#rest.subarray(start + length);
-        return [tag, content];
+        return element;
     }
 
     /** The content of the next element, which must have the tag `tag`. */
     element(tag: number): Bytes | undefined {
         const before = this.#rest;
         const found = this.any();
-        if (found?.[0] !== tag) {
+        if (found?.tag !== tag) {
             this.#rest = before;
             return undefined;
         }
-        return found[1];
+        return found.content;
     }
 
     /**
@@ -115,28 +222,50 @@ export class Reader {
      * positive. A negative integer, and one with more leading bytes than it needs, are refused.
      */
     unsigned(): Bytes | undefined {
-        const content = this.element(INTEGER);
-        const [first, second] = content ?? [];
-        if (content === undefined || first === undefined || first >= 0x80) {
-            return undefined;
+        const before = this.#rest;
+        const value = unsigned(this.element(INTEGER));
+        if (value === undefined) {
+            this.#rest = before;
         }
-        if (first !== 0) {
-            return content;
-        }
-        return second !== undefined && second < 0x80 ? undefined : content.subarray(1);
+        return value;
     }
 
     /** The small integer the next `INTEGER` holds: the version of a key's structure. */
     version(): number | undefined {
+        const before = this.#rest;
         const content = this.element(INTEGER);
         const [only] = content ?? [];
-        return content?.length === 1 && only !== undefined && only < 0x80 ? only : undefined;
+        if (content?.length === 1 && only !== undefined && only < 0x80) {
+            return only;
+        }
+        this.#rest = before;
+        return undefined;
+    }
+
+    /** The bytes that have not been read. */
+    rest(): Bytes {
+        return this.#rest;
     }
 
     /** Whether every byte has been read: the end of a structure that must not be followed by anything. */
     empty(): boolean {
         return this.#rest.length === 0;
     }
+}
+
+/**
+ * The unsigned big-endian value of an `INTEGER`'s content, without the zero byte that keeps it
+ * positive. A negative integer, and one with more leading bytes than it needs, are refused.
+ */
+export function unsigned(content: Bytes | undefined): Bytes | undefined {
+    const [first, second] = content ?? [];
+    if (content === undefined || first === undefined || first >= 0x80) {
+        return undefined;
+    }
+    if (first !== 0) {
+        return content;
+    }
+    return second !== undefined && second < 0x80 ? undefined : content.subarray(1);
 }
 
 /** The content of the one element of tag `tag` that is the whole of `der`. */
@@ -151,6 +280,20 @@ export function bits(content: Bytes | undefined): Bytes | undefined {
     return content?.[0] === 0 ? content.subarray(1) : undefined;
 }
 
+/** The bytes the tag `of` is written as, in its shortest form. */
+function identifier(of: number): number[] {
+    const number = tagNumber(of);
+    const first = (Math.floor(of / FORM) >> 1) * 0x40 + (tagConstructed(of) ? 0x20 : 0);
+    if (number < 0x1f) {
+        return [first + number];
+    }
+    const groups: number[] = [];
+    for (let left = number; left > 0; left = Math.floor(left / 128)) {
+        groups.unshift((left % 128) | (groups.length === 0 ? 0 : 0x80));
+    }
+    return [first + 0x1f, ...groups];
+}
+
 /** One DER element of tag `tag` whose content is `parts` one after the other. */
 export function write(tag: number, ...parts: readonly Uint8Array[]): Bytes {
     const content = joined(parts);
@@ -159,7 +302,7 @@ export function write(tag: number, ...parts: readonly Uint8Array[]): Bytes {
         head.unshift(left % 256);
     }
     const length = content.length < 0x80 ? [content.length] : [0x80 | head.length, ...head];
-    return joined([Uint8Array.of(tag, ...length), content]);
+    return joined([Uint8Array.of(...identifier(tag), ...length), content]);
 }
 
 /** `bytes` without the zeros in front of them, which say nothing of a number. */

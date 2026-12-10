@@ -38,7 +38,7 @@ async function verified(
     input: Uint8Array<ArrayBuffer>,
     signature: Uint8Array<ArrayBuffer>,
 ) {
-    const jws = jwsNameOf(algorithm);
+    const jws = jwsNameOf(algorithm) ?? '';
     const bits = jws.slice(2);
     const schemes: Record<
         string,
@@ -84,8 +84,9 @@ describe('a JWK signer', () => {
             'P-384': await jwk({ name: 'ECDSA', namedCurve: 'P-384' }),
             Ed25519: await jwk({ name: 'Ed25519' }),
         };
-        for (const algorithm of ALGORITHMS) {
-            const jws = jwsNameOf(algorithm);
+        // An algorithm JWS does not name signs no token.
+        for (const algorithm of ALGORITHMS.filter((one) => jwsNameOf(one) !== undefined)) {
+            const jws = jwsNameOf(algorithm) ?? '';
             const key = jws.startsWith('HS')
                 ? keys.oct
                 : jws.startsWith('ES')

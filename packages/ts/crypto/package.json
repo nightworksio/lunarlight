@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-crypto",
-  "description": "The keys a signature is made and checked with, read as the Rust crate reads them: JWKs, PEM, PKCS#8, PKCS#1, SEC1 and SubjectPublicKeyInfo, and the JWS algorithms",
+  "description": "The keys a signature is made and checked with, read as the Rust crate reads them: JWKs, PEM, PKCS#8, PKCS#1, SEC1, SubjectPublicKeyInfo and COSE keys, and the JWS and COSE algorithms",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",
@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
+    "@nightworksio/lunarlight-cbor": "workspace:^",
     "@nightworksio/lunarlight-secret": "workspace:^"
   }
 }

@@ -17,6 +17,8 @@ import {
     VAPID_LIFETIME,
     VapidKey,
     fromBase64url,
+    ALGORITHMS,
+    type Algorithm,
     fromJws,
     vapidAuthorization,
     vapidToken,
@@ -116,12 +118,13 @@ async function pushed(kind: string, input: Fields): Promise<Bytes> {
  */
 async function signed(input: Fields): Promise<unknown> {
     fields(input, ['case', 'algorithm', 'key', 'message', 'text']);
-    const algorithm = fromJws(text(input['algorithm'])) ?? never();
+    const algorithm = algorithmOf(text(input['algorithm']));
     const key = Jwk.read(JSON.stringify(input['key']));
     const signing = key.signing() ?? never();
     const message = messageOf(input);
     const signature = await sign(algorithm, signing, message);
-    if (!/^(?:PS|ES)/.test(text(input['algorithm']))) {
+    // RSA-PSS and ECDSA may draw, and are checked rather than compared.
+    if (!/^(?:RsaPss|Ecdsa)/.test(algorithm)) {
         return base64(signature);
     }
     if (signing instanceof SharedKey) {
@@ -177,7 +180,7 @@ async function vapid(input: Fields): Promise<unknown> {
 /** What this package answers for a case of `verify/`: whether the signature holds. */
 async function verified(input: Fields): Promise<unknown> {
     fields(input, ['case', 'algorithm', 'key', 'message', 'text', 'signature']);
-    const algorithm = fromJws(text(input['algorithm'])) ?? never();
+    const algorithm = algorithmOf(text(input['algorithm']));
     const key = Jwk.read(JSON.stringify(input['key']));
     return verify(algorithm, key.verifying(), messageOf(input), bytes(input['signature']));
 }
@@ -194,4 +197,12 @@ function never(): never {
 
 function bytes(value: unknown): Bytes {
     return fromBase64(text(value)) ?? new Uint8Array();
+}
+
+/**
+ * The algorithm JWS names `name`, or where it names none, the one of that name in the Rust crate,
+ * which this package names it by too.
+ */
+function algorithmOf(name: string): Algorithm {
+    return fromJws(name) ?? ALGORITHMS.find((algorithm) => algorithm === name) ?? never();
 }

@@ -66,6 +66,13 @@ export class PublicKey {
      */
     async verifies(message: Bytes, signature: Bytes): Promise<boolean> {
         const kind = this.kind();
+        const algorithm = ALGORITHMS[kind];
+        if (algorithm === undefined) {
+            throw ActivityPubError.signature(
+                'algorithm',
+                'the key is of a kind no delivery is signed with',
+            );
+        }
         const curve = curveOf(kind);
         // A delivery writes an ECDSA signature as DER, which the ports take at the curve's length.
         const fixed = curve === undefined ? signature : signatureFromDer(curve, signature);
@@ -73,15 +80,18 @@ export class PublicKey {
             return false;
         }
         try {
-            return await verify(ALGORITHMS[kind], this.#key, message, fixed);
+            return await verify(algorithm, this.#key, message, fixed);
         } catch {
             throw unsupported();
         }
     }
 }
 
-/** The algorithm a delivery is signed with by a key of each kind. */
-const ALGORITHMS: Readonly<Record<KeyKind, Algorithm>> = {
+/**
+ * The algorithm a delivery is signed with by a key of each kind; none by an ML-DSA key, which the
+ * crypto package reads and no delivery is signed with.
+ */
+const ALGORITHMS: Readonly<Partial<Record<KeyKind, Algorithm>>> = {
     rsa: 'RsaPkcs1Sha256',
     ed25519: 'Ed25519',
     ec_p256: 'EcdsaP256Sha256',
@@ -142,7 +152,7 @@ function unread(): never {
 export async function sign(key: Signing, message: string): Promise<Bytes> {
     let signature: Bytes;
     try {
-        signature = await signed(ALGORITHMS[key.kind], key.key, utf8(message));
+        signature = await signed(ALGORITHMS[key.kind] ?? 'Ed25519', key.key, utf8(message));
     } catch {
         throw unsupported();
     }

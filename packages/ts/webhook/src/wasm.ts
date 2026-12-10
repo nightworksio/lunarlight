@@ -1,7 +1,7 @@
 // The public calls, which the wasm module answers where it was given one that matches this package,
 // and the package's own code otherwise. The two answer the same.
 
-import { jwsNameOf } from '@nightworksio/lunarlight-crypto';
+import { nameOf } from '@nightworksio/lunarlight-crypto';
 import { handoff, through as handed, translated } from '@nightworksio/lunarlight-handoff';
 
 import { type Scheme, type Vendor, row } from './catalogue.ts';
@@ -228,7 +228,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
         audiences: rules.audiences,
         party: rules.party,
         nonce: rules.nonce,
-        algorithms: rules.algorithms.map(jwsNameOf),
+        algorithms: rules.algorithms.map(nameOf),
         leeway: rules.leeway,
         max_age: rules.maxAge,
         lifetime: rules.lifetime,

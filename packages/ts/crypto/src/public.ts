@@ -1,13 +1,27 @@
 // A public key, read from the forms it is published in and written back.
 
 import { type Bytes, longerThan, same } from '@nightworksio/lunarlight-bytes';
+import { CborError, Document, type Entries, Limits } from '@nightworksio/lunarlight-cbor';
 
-import { type Curve, type KeyKind, curveLength, curveOf, kindOf } from './algorithm.ts';
+import {
+    type Algorithm,
+    type Curve,
+    type KeyKind,
+    curveLength,
+    curveOf,
+    fits,
+    fromCose,
+    keyOf,
+    kindOf,
+} from './algorithm.ts';
 import { base64url } from './base64url.ts';
 import {
     BIT_STRING,
     EC_PUBLIC_KEY,
     ED25519,
+    ML_DSA_44,
+    ML_DSA_65,
+    ML_DSA_87,
     NULL,
     OID,
     P256,
@@ -30,6 +44,22 @@ import { KeyError } from './error.ts';
 
 /** The bytes of an Ed25519 public key. */
 export const ED25519_LENGTH = 32;
+
+/** The bytes of an ML-DSA-44 public key (FIPS 204, section 4). */
+export const ML_DSA_44_LENGTH = 1312;
+
+/** The bytes of an ML-DSA-65 public key. */
+export const ML_DSA_65_LENGTH = 1952;
+
+/** The bytes of an ML-DSA-87 public key. */
+export const ML_DSA_87_LENGTH = 2592;
+
+/** The kinds of ML-DSA key, each with its length and the content of its object identifier. */
+const ML_DSA: readonly (readonly [KeyKind, number, Bytes])[] = [
+    ['ml_dsa_44', ML_DSA_44_LENGTH, ML_DSA_44],
+    ['ml_dsa_65', ML_DSA_65_LENGTH, ML_DSA_65],
+    ['ml_dsa_87', ML_DSA_87_LENGTH, ML_DSA_87],
+];
 
 /**
  * The most bytes an RSA modulus is read with: 16384 bits, twice what any library signs with. A
@@ -65,12 +95,14 @@ const UNCOMPRESSED = 0x04;
 /**
  * The numbers a public key is, for the implementation that checks signatures with it: an Ed25519
  * key's 32 bytes; an RSA key's modulus and public exponent, each big-endian without leading zeros;
- * or an elliptic curve key's point, `0x04` and then `x` and `y` at the full length of the curve.
+ * an elliptic curve key's point, `0x04` and then `x` and `y` at the full length of the curve; or an
+ * ML-DSA key as FIPS 204 encodes it, of the parameter set its kind names.
  */
 export type Material =
     | { readonly kind: 'ed25519'; readonly key: Bytes }
     | { readonly kind: 'rsa'; readonly modulus: Bytes; readonly exponent: Bytes }
-    | { readonly kind: 'ec'; readonly curve: Curve; readonly point: Bytes };
+    | { readonly kind: 'ec'; readonly curve: Curve; readonly point: Bytes }
+    | { readonly kind: 'ml_dsa'; readonly parameters: KeyKind; readonly key: Bytes };
 
 /** The curve the content of an object identifier names. */
 export function curveOfOid(content: Bytes): Curve {
@@ -91,9 +123,10 @@ export function oidOf(curve: Curve): Bytes {
 /**
  * A public key: what checks a signature, and what is published so that others can.
  *
- * It is read from a `SubjectPublicKeyInfo`, an RSA key's PKCS#1, either of those in PEM, or a JWK
- * ({@link Jwk}), and it is written back as each of them. Two keys are {@link PublicKey.equals}
- * where they are the same key, however each was written.
+ * It is read from a `SubjectPublicKeyInfo`, an RSA key's PKCS#1, either of those in PEM, a JWK
+ * ({@link Jwk}) or a COSE key ({@link PublicKey.fromCose}), and it is written back as each of them
+ * but the last. Two keys are {@link PublicKey.equals} where they are the same key, however each was
+ * written. An ML-DSA key has no JWK here, as JWS names no algorithm of it.
  */
 export class PublicKey {
     readonly #kind: KeyKind;
@@ -103,6 +136,77 @@ export class PublicKey {
         this.#kind = kind;
         // Copies: `slice` of a Node `Buffer` is a view of the caller's memory.
         this.#numbers = numbers.map((number) => new Uint8Array(number));
+    }
+
+    /**
+     * The ML-DSA key of the kind `kind` that FIPS 204 encodes as `key`; refused as `unsupported`
+     * where `kind` is not one of ML-DSA's, and as `invalid` where `key` is not as long as a key of
+     * it.
+     */
+    static mlDsa(kind: KeyKind, key: Bytes): PublicKey {
+        const length = ML_DSA.find(([named]) => named === kind)?.[1];
+        if (length === undefined) {
+            throw new KeyError('unsupported');
+        }
+        if (key.length !== length) {
+            throw new KeyError('invalid');
+        }
+        return new PublicKey(kind, [key]);
+    }
+
+    /**
+     * The key of the `COSE_Key` (RFC 9052, section 7) that `bytes` start with, in CTAP2's canonical
+     * CBOR, with the algorithm its `alg` names and how many bytes it takes: what follows it, such
+     * as an authenticator's extensions, is the caller's.
+     *
+     * The keys read are `EC2` on P-256 and P-384, `OKP` on Ed25519, `RSA` and `AKP` for ML-DSA,
+     * each with an `alg` that fits it, required here: a signature is checked under the algorithm
+     * the key names. Every coordinate is as long as its curve's, a point with one coordinate is
+     * `unsupported`, and a key with a private part is `invalid`; a label not read here is passed
+     * over. The bytes are read within the CBOR reader's own limits, the key nested at most two
+     * deep and in at most 64 items.
+     *
+     * It throws a `KeyError` of `too_large` past those bounds; `encoding` where the bytes are not
+     * canonical CBOR, or not a map with a `kty`, an `alg` and each member its type needs, each of
+     * its type; `unsupported` for a type, a curve or an algorithm not read here; and `invalid` where
+     * the algorithm does not fit the key or a value is not as long as the key's are.
+     */
+    static fromCose(bytes: Bytes): CoseKey {
+        let document: Document;
+        try {
+            document = Document.readPrefix(bytes, new Limits().depth(COSE_DEPTH).items(COSE_ITEMS));
+        } catch (error) {
+            const kind = error instanceof CborError ? error.kind : undefined;
+            throw new KeyError(
+                kind === 'too_long' || kind === 'depth' || kind === 'items'
+                    ? 'too_large'
+                    : 'encoding',
+            );
+        }
+        const members = document.root().map() ?? encoding();
+        const kty = coseNumber(members, 1);
+        const algorithm = fromCose(coseNumber(members, 3)) ?? unsupported();
+        let key: PublicKey;
+        switch (kty) {
+            case 2:
+                key = coseEc2(members);
+                break;
+            case 1:
+                key = coseOkp(members);
+                break;
+            case 3:
+                key = coseRsa(members);
+                break;
+            case 7:
+                key = coseAkp(members, algorithm);
+                break;
+            default:
+                return unsupported();
+        }
+        if (!fits(algorithm, key.kind())) {
+            throw new KeyError('invalid');
+        }
+        return new CoseKey(key, algorithm, document.length());
     }
 
     /** The Ed25519 key whose 32 bytes are `key`; refused as `invalid` where it is not 32 bytes long. */
@@ -177,7 +281,13 @@ export class PublicKey {
             ended(algorithm);
             return PublicKey.ed25519(key);
         }
-        throw new KeyError('unsupported');
+        const kind = ML_DSA.find(([, , content]) => same(identifier, content))?.[0];
+        if (kind === undefined) {
+            throw new KeyError('unsupported');
+        }
+        // RFC 9881 writes no parameters.
+        ended(algorithm);
+        return PublicKey.mlDsa(kind, key);
     }
 
     /** The RSA key a DER PKCS#1 `RSAPublicKey` holds (RFC 8017, appendix A.1.1). */
@@ -225,6 +335,13 @@ export class PublicKey {
             }
             case 'ec_p384':
                 return 384;
+            case 'ml_dsa_44':
+            case 'ml_dsa_65':
+            case 'ml_dsa_87': {
+                // The size OpenSSL gives an ML-DSA key: its bytes, as bits.
+                const [key = new Uint8Array()] = this.#numbers;
+                return key.length * 8;
+            }
             default:
                 return 256;
         }
@@ -277,6 +394,9 @@ export class PublicKey {
         if (this.#kind === 'rsa') {
             return { kind: 'rsa', modulus: first, exponent: second };
         }
+        if (isMlDsa(this.#kind)) {
+            return { kind: 'ml_dsa', parameters: this.#kind, key: first };
+        }
         return curve === undefined
             ? { kind: 'ed25519', key: first }
             : { kind: 'ec', curve, point: first };
@@ -304,6 +424,10 @@ export class PublicKey {
         if (this.#kind === 'rsa') {
             return [oid(RSA_ENCRYPTION), write(NULL)];
         }
+        const mlDsa = ML_DSA.find(([named]) => named === this.#kind);
+        if (mlDsa !== undefined) {
+            return [oid(mlDsa[2])];
+        }
         const curve = curveOf(this.#kind);
         return curve === undefined ? [oid(ED25519)] : [oid(EC_PUBLIC_KEY), oid(oidOf(curve))];
     }
@@ -328,10 +452,14 @@ export class PublicKey {
      * The key as a JWK with the members its type requires and no other, in the order of their names
      * and with no white space. That is the text RFC 7638 hashes for the key's thumbprint, so the
      * SHA-256 of this text, in base64url, is the key's JWK thumbprint, however the key was written.
+     * An ML-DSA key has none, which JWS gives no form.
      */
-    toJwk(): string {
+    toJwk(): string | undefined {
         const [first = new Uint8Array(), second = new Uint8Array()] = this.#numbers;
         const curve = curveOf(this.#kind);
+        if (isMlDsa(this.#kind)) {
+            return undefined;
+        }
         if (this.#kind === 'rsa') {
             return `{"e":"${base64url(second)}","kty":"RSA","n":"${base64url(first)}"}`;
         }
@@ -359,4 +487,122 @@ export function ended(reader: Reader): void {
     if (!reader.empty()) {
         encoding();
     }
+}
+
+/** Whether a key of the kind `kind` is an ML-DSA key. */
+export function isMlDsa(kind: KeyKind): boolean {
+    return ML_DSA.some(([named]) => named === kind);
+}
+
+/** A public key read from a `COSE_Key`, with the algorithm it is for and the bytes it was read from. */
+export class CoseKey {
+    readonly #key: PublicKey;
+    readonly #algorithm: Algorithm;
+    readonly #length: number;
+
+    constructor(key: PublicKey, algorithm: Algorithm, length: number) {
+        this.#key = key;
+        this.#algorithm = algorithm;
+        this.#length = length;
+    }
+
+    /** The key. */
+    key(): PublicKey {
+        return this.#key;
+    }
+
+    /** The algorithm the key is for, which fits it. */
+    algorithm(): Algorithm {
+        return this.#algorithm;
+    }
+
+    /** The bytes the key was read from, from the start of what was handed over: where what follows it begins. */
+    length(): number {
+        return this.#length;
+    }
+}
+
+/** How deep a COSE key is read: a map, and an array in it, its `key_ops`. */
+const COSE_DEPTH = 2;
+
+/** The most items a COSE key is read with: every label of an RSA private key, and room for more. */
+const COSE_ITEMS = 64;
+
+/** The COSE numbers of the curves read here. */
+const COSE_CURVES: Readonly<Record<number, Curve>> = { 1: 'P-256', 2: 'P-384' };
+const COSE_ED25519 = 6;
+
+function unsupported(): never {
+    throw new KeyError('unsupported');
+}
+
+/**
+ * The integer of the label `label`, which must be there. One that is text names something not
+ * registered, which is not read here, and so is one past what a number holds.
+ */
+function coseNumber(members: Entries, label: number): number {
+    const value = members.integer(label) ?? encoding();
+    const integer = value.integer();
+    if (integer === undefined) {
+        return value.text() === undefined ? encoding() : unsupported();
+    }
+    return integer.toNumber() ?? unsupported();
+}
+
+/** The bytes of the label `label`, which must be there. */
+function coseBytes(members: Entries, label: number): Bytes {
+    return members.integer(label)?.bytes() ?? encoding();
+}
+
+/** Refused as `invalid` where the key carries its private value under `label`. */
+function publicAlone(members: Entries, label: number): void {
+    if (members.integer(label) !== undefined) {
+        throw new KeyError('invalid');
+    }
+}
+
+/** An `EC2` key: a point on P-256 or P-384 with both its coordinates. */
+function coseEc2(members: Entries): PublicKey {
+    const curve = COSE_CURVES[coseNumber(members, -1)] ?? unsupported();
+    publicAlone(members, -4);
+    const x = coseBytes(members, -2);
+    const y = members.integer(-3) ?? encoding();
+    // `y` as a boolean is its sign alone: the point is compressed.
+    if (y.boolean() !== undefined) {
+        return unsupported();
+    }
+    const yBytes = y.bytes() ?? encoding();
+    const length = curveLength(curve);
+    if (x.length !== length || yBytes.length !== length) {
+        throw new KeyError('invalid');
+    }
+    return PublicKey.ec(curve, Uint8Array.of(UNCOMPRESSED, ...x, ...yBytes));
+}
+
+/** An `OKP` key: Ed25519's 32 bytes. */
+function coseOkp(members: Entries): PublicKey {
+    if (coseNumber(members, -1) !== COSE_ED25519) {
+        return unsupported();
+    }
+    publicAlone(members, -4);
+    return PublicKey.ed25519(coseBytes(members, -2));
+}
+
+/** An `RSA` key: its modulus and public exponent, and no private part. */
+function coseRsa(members: Entries): PublicKey {
+    for (let label = -3; label >= -12; label -= 1) {
+        publicAlone(members, label);
+    }
+    return PublicKey.rsa(coseBytes(members, -1), coseBytes(members, -2));
+}
+
+/** An `AKP` key of ML-DSA: its public value, of the parameter set the algorithm names. */
+function coseAkp(members: Entries, algorithm: Algorithm): PublicKey {
+    publicAlone(members, -2);
+    const key = coseBytes(members, -1);
+    const kind = keyOf(algorithm);
+    if (!isMlDsa(kind)) {
+        throw new KeyError('invalid');
+    }
+    return PublicKey.mlDsa(kind, key);
 }

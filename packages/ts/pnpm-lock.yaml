@@ -359,6 +359,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-cbor':
+        specifier: workspace:^
+        version: link:../cbor
       '@nightworksio/lunarlight-secret':
         specifier: workspace:^
         version: link:../secret
