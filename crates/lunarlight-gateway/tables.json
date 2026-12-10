@@ -1,4 +1,8 @@
 {
+  "LIMITS": {
+    "bytes": 4194304,
+    "depth": 128
+  },
   "discord": {
     "AFRESH_FROM": 1000,
     "AFRESH_SPREAD": 4000,

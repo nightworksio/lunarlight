@@ -8,7 +8,7 @@ use std::time::Duration;
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{discord, slack};
+use crate::{Limits, discord, slack};
 
 /// `wait` in milliseconds, the unit every twin counts a wait in.
 fn millis(wait: Duration) -> u64 {
@@ -17,8 +17,10 @@ fn millis(wait: Duration) -> u64 {
 
 #[test]
 fn the_tables_are_the_constants() {
+    let limits = Limits::new();
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
+            "LIMITS": { "bytes": limits.most_bytes(), "depth": limits.most_depth() },
             "discord": {
                 "AFRESH_FROM": millis(discord::AFRESH_FROM),
                 "AFRESH_SPREAD": millis(discord::AFRESH_SPREAD),
