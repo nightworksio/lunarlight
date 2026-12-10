@@ -109,6 +109,18 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 )];
             }
         }
+        if ($input->has('plural_samples')) {
+            // The extension answers each category's samples in the shape the vectors write them.
+            return ['ok' => self::each(
+                $input->any('plural_samples'),
+                static fn(string $kind, array $locales): object => self::texts(
+                    $locales,
+                    static fn(string $locale): object => (object) ($kind === 'cardinal'
+                        ? PluralRules::cardinal($locale)
+                        : PluralRules::ordinal($locale))->samples(),
+                ),
+            )];
+        }
         $read = static function (string $text, bool $header): PluralForms|array|null {
             try {
                 return $header ? PluralForms::fromHeader($text) : PluralForms::parse($text);
