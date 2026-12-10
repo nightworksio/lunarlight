@@ -88,7 +88,9 @@ final class ReaderTest extends TestCase
     public static function wrongFormats(): array
     {
         return [
-            'a name in capitals' => ['MT940', 'there is no format "MT940"'],
+            'a name in capitals' => ['MT940', 'there is no format "MT940"; did you mean "mt940"?'],
+            'a slip of a name' => ['paypal_csv', 'there is no format "paypal_csv"; did you mean "paypal-csv"?'],
+            'a name near none' => ['pdf', 'there is no format "pdf"'],
             'no name' => ['', 'there is no format ""'],
             'a name with what is escaped' => [
                 "mt940\n\u{200B}\"\\\x07",
@@ -101,7 +103,7 @@ final class ReaderTest extends TestCase
     public function testAFormatThereIsNotIsRefused(string $name, string $message): void
     {
         $this->expectException(ValueError::class);
-        $this->expectExceptionMessage($message);
+        $this->expectExceptionMessageMatches('/^' . preg_quote($message, '/') . '$/');
 
         Format::named($name);
     }

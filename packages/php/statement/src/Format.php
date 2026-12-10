@@ -6,6 +6,7 @@ namespace Lunarlight\Statement;
 
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Text;
+use Lunarlight\Named\Nearest;
 use Lunarlight\Native\Statement\Format as NativeFormat;
 use Lunarlight\Statement\Internal\Formats;
 use SensitiveParameter;
@@ -56,7 +57,20 @@ enum Format: string
             return self::from(NativeFormat::named($name));
         }
 
-        return self::tryFrom($name) ?? throw new ValueError('there is no format ' . Text::debugQuoted($name));
+        return self::tryFrom($name) ?? throw new ValueError(self::refusal($name));
+    }
+
+    /**
+     * The words a name there is not is refused in, as every language refuses it: the name quoted,
+     * and where it is a slip of a format's, the format it most likely meant.
+     */
+    private static function refusal(#[SensitiveParameter] string $name): string
+    {
+        $names = array_map(static fn(self $format): string => $format->value, self::cases());
+        $meant = Nearest::to($name, $names);
+        $refused = 'there is no format ' . Text::debugQuoted($name);
+
+        return $meant === null ? $refused : "{$refused}; did you mean " . Text::debugQuoted($meant) . '?';
     }
 
     /**
