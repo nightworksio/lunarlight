@@ -525,7 +525,7 @@ fn values_are_taken_apart_as_deep_as_the_deepest_and_no_deeper() {
 #[test]
 fn a_name_with_half_of_a_surrogate_pair_keeps_its_digits() {
     let facts = read(
-        r#"import a from "\ud800�"; enum E { "\udc00" = 1 }"#,
+        r#"import a from "\ud800�"; import b from "x\udbffy"; enum E { "\udc00" = 1 }"#,
         Dialect::TypeScript,
     );
     let imported: Vec<_> = facts
@@ -533,7 +533,10 @@ fn a_name_with_half_of_a_surrogate_pair_keeps_its_digits() {
         .iter()
         .map(|one| one.from.as_deref())
         .collect();
-    assert_eq!(imported, [Some("\u{fffd}d800\u{fffd}fffd")]);
+    assert_eq!(
+        imported,
+        [Some("\u{fffd}d800\u{fffd}fffd"), Some("x\u{fffd}dbffy")]
+    );
     let names: Vec<_> = facts
         .declarations
         .iter()
