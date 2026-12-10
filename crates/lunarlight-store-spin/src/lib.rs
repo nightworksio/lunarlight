@@ -47,7 +47,8 @@
 //! # What is here
 //!
 //! [`SpinKv`] is the store, over anything that has a [`Bucket`]. `Spin`, which
-//! exists only on `wasm32-wasip2`, is a store of the host's:
+//! exists only on `wasm32-wasip2`, is a store of the host's, here with the host's
+//! generator, which `lunarlight-rand` has with its `system` feature:
 //!
 //! ```ignore
 //! let store = Spin::open("default")?;

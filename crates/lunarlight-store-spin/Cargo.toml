@@ -23,6 +23,9 @@ lunarlight-store.workspace = true
 wit-bindgen.workspace = true
 
 [dev-dependencies]
+# The host's generator, which the tests and the component of the test draw
+# versionstamps from, as an application would.
+lunarlight-rand = { workspace = true, features = ["system"] }
 lunarlight-testkit = { workspace = true, features = ["lease", "rand"] }
 
 # What the component of the test is served through: the host's `wasi:http`.
