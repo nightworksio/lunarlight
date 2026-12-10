@@ -104,13 +104,21 @@ function github(variables: Variables, ask: Ask, ci: Ci): Asking {
     if (url === undefined || token === undefined) {
         throw new IdTokenError('not_granted', ci);
     }
-    const asked =
-        ask.audience === undefined
-            ? endpoint(url, ci)
-            : parameter(endpoint(url, ci), 'audience', ask.audience);
+    return askedOfGithub(
+        Secret.named(GITHUB_REQUEST_URL, url),
+        Secret.named(GITHUB_REQUEST_TOKEN, token),
+        ask,
+        ci,
+    );
+}
+
+/** GitHub's request of `ci`, for its URL and its request token. */
+function askedOfGithub(url: Secret, token: Secret, ask: Ask, ci: Ci): Asking {
+    const asked = endpoint(url, ci);
     const request: HttpRequest = {
         method: 'GET',
-        url: SecretText.of(Secret.of(asked)),
+        url:
+            ask.audience === undefined ? asked.text() : asked.with('audience', ask.audience).text(),
         headers: [['Accept', SecretText.of(JSON_TYPE)], bearer(token)],
         body: undefined,
         mostBytes: MOST_ID_TOKEN_ANSWER_BYTES,
@@ -134,35 +142,69 @@ function azure(variables: Variables, ask: Ask): Asking {
     if (connection === undefined) {
         throw new IdTokenError('unnamed', ci);
     }
-    const versioned = parameter(endpoint(url, ci), 'api-version', AZURE_API_VERSION);
+    const named = endpoint(Secret.named(AZURE_REQUEST_URL, url), ci);
+    const versioned = named.with('api-version', AZURE_API_VERSION);
     const json = SecretText.of(JSON_TYPE);
     const request: HttpRequest = {
         method: 'POST',
-        url: SecretText.of(Secret.of(parameter(versioned, 'serviceConnectionId', connection))),
-        headers: [['Content-Type', json], ['Accept', json], bearer(token)],
+        url: versioned.with('serviceConnectionId', connection).text(),
+        headers: [
+            ['Content-Type', json],
+            ['Accept', json],
+            bearer(Secret.named(AZURE_ACCESS_TOKEN, token)),
+        ],
         body: undefined,
         mostBytes: MOST_ID_TOKEN_ANSWER_BYTES,
     };
     return new Asking(request, 'oidcToken', ask.audience, ci);
 }
 
-function bearer(token: string): readonly [string, SecretText] {
-    return ['Authorization', SecretText.of('Bearer ').thenSecret(Secret.of(token))];
+function bearer(token: Secret): readonly [string, SecretText] {
+    return ['Authorization', SecretText.of('Bearer ').thenSecret(token)];
 }
 
-/** `url` as an endpoint a token may be sent to: `https`, or plain `http` to this machine alone. */
-function endpoint(url: string, ci: Ci): string {
+/**
+ * The URL a request goes to: the secret one it is made of, as an endpoint, and what is added to its
+ * query after it, as text.
+ */
+class Url {
+    readonly #secret: Secret;
+    readonly #query: boolean;
+    readonly #added: string;
+
+    constructor(secret: Secret, query: boolean, added: string) {
+        this.#secret = secret;
+        this.#query = query;
+        this.#added = added;
+    }
+
+    /** The URL with `name=value` as its query's next parameter, or as its query where it has none. */
+    with(name: string, value: string): Url {
+        const joint = this.#query ? '&' : '?';
+        return new Url(this.#secret, true, `${this.#added}${joint}${name}=${percentEncode(value)}`);
+    }
+
+    /** The URL as a request carries it: the secret, and what is added after it. */
+    text(): SecretText {
+        const secret = SecretText.of(this.#secret);
+        return this.#added === '' ? secret : secret.then(this.#added);
+    }
+}
+
+/**
+ * `url` as an endpoint a token may be sent to: `https`, or plain `http` to this machine alone. It
+ * keeps the name of the secret it was read from.
+ */
+function endpoint(url: Secret, ci: Ci): Url {
+    let written: string;
     try {
-        return Base.endpoint(url, 'loopback').toString();
+        written = Base.endpoint(url.expose(), 'loopback').toString();
     } catch {
         // `Base` refuses with a `BaseError` alone.
         throw new IdTokenError('address', ci);
     }
-}
-
-/** `url` with `name=value` as its query's next parameter, or as its query where it has none. */
-function parameter(url: string, name: string, value: string): string {
-    return `${url}${url.includes('?') ? '&' : '?'}${name}=${percentEncode(value)}`;
+    const kept = url.name === undefined ? Secret.of(written) : Secret.named(url.name, written);
+    return new Url(kept, written.includes('?'), '');
 }
 
 /**
@@ -171,6 +213,19 @@ function parameter(url: string, name: string, value: string): string {
  * printing the request does not show.
  */
 export class Asking implements Flow<Secret> {
+    /**
+     * GitHub Actions' request for the run's ID token, of the request URL and the request token a
+     * caller holds itself, such as in a store of its own rather than in the job's variables: what
+     * {@link idToken} asks with on GitHub Actions. Each keeps its name, which printing the request
+     * shows in its place.
+     *
+     * @throws IdTokenError `address` where the URL is not https, or plain http to this machine: the
+     *   request token would go in clear to any host
+     */
+    static github(url: Secret, token: Secret, ask: Ask = {}): Asking {
+        return askedOfGithub(url, token, ask, 'github_actions');
+    }
+
     /** The request to send. */
     readonly request: HttpRequest;
     /** The CI that is asked. */

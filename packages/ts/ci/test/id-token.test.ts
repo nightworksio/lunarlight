@@ -1,5 +1,7 @@
 // What the vectors do not show of the run's ID token: each CI told by its variable, what printing a
 // request shows, the flow, and how each refusal is said and explained.
+import { inspect } from 'node:util';
+
 import { base64url } from '@nightworksio/lunarlight-crypto';
 import { HttpError } from '@nightworksio/lunarlight-http';
 import { codes } from '@nightworksio/lunarlight-problem';
@@ -224,4 +226,51 @@ test('an address that is no URL at all is refused', () => {
         ACTIONS_ID_TOKEN_REQUEST_TOKEN: 't',
     };
     expect(() => idToken(plain)).toThrow(IdTokenError);
+});
+
+test('each secret of a request is shown by the name it was read from', () => {
+    const shown = inspect(
+        idToken(
+            {
+                GITHUB_ACTIONS: 'true',
+                ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.example/idtoken?api-version=2.0',
+                ACTIONS_ID_TOKEN_REQUEST_TOKEN: REQUEST_TOKEN,
+            },
+            { audience: 'sts.example' },
+        ),
+        { depth: 9 },
+    );
+    expect(shown).toContain('[REDACTED:ACTIONS_ID_TOKEN_REQUEST_URL]');
+    expect(shown).toContain('&audience=sts.example');
+    expect(shown).toContain('[REDACTED:ACTIONS_ID_TOKEN_REQUEST_TOKEN]');
+    expect(shown).not.toContain(REQUEST_TOKEN);
+    const azure = idToken({
+        TF_BUILD: 'True',
+        SYSTEM_OIDCREQUESTURI: 'https://dev.example/acme/_apis/oidctoken',
+        SYSTEM_ACCESSTOKEN: 'an-invented-access-token',
+        AZURESUBSCRIPTION_SERVICE_CONNECTION_ID: 'conn',
+    });
+    const said = inspect(azure, { depth: 9 });
+    expect(said).toContain('[REDACTED:SYSTEM_OIDCREQUESTURI]');
+    expect(said).toContain('[REDACTED:SYSTEM_ACCESSTOKEN]');
+    expect(said).not.toContain('an-invented-access-token');
+});
+
+test('github is asked with a URL and a token the caller holds', () => {
+    const url = Secret.named('STORED_URL', 'https://token.example/idtoken');
+    const token = Secret.named('STORED_TOKEN', REQUEST_TOKEN);
+    const asking = Asking.github(url, token, { audience: 'a b' });
+    expect(asking.ci).toBe('github_actions');
+    expect(asking.request.url.expose()).toBe('https://token.example/idtoken?audience=a%20b');
+    const shown = inspect(asking, { depth: 9 });
+    expect(shown).toContain('[REDACTED:STORED_URL]');
+    expect(shown).toContain('[REDACTED:STORED_TOKEN]');
+    expect(shown).not.toContain(REQUEST_TOKEN);
+    expect(Asking.github(url, token).request.url.expose()).toBe('https://token.example/idtoken');
+    for (const written of ['http://token.example/x', 'https://u:p@token.example/', 'no url']) {
+        expect(() => Asking.github(Secret.of(written), token), written).toThrow(
+            expect.objectContaining({ kind: 'address' }),
+        );
+    }
+    expect(Asking.github(Secret.of('http://127.0.0.1:8080/x'), token).ci).toBe('github_actions');
 });
