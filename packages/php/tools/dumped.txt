@@ -1,5 +1,5 @@
 # The properties of a class with __debugInfo that var_export, a cast to an array and serialize
-# show, which tests/PackagesTest.php knows of. Each holds nothing a caller handed in as a secret,
+# show, which tests/DumpedTest.php knows of. Each holds nothing a caller handed in as a secret,
 # and says why after its name. A property that is held in a SensitiveParameterValue takes its line
 # out, and no line is added for one that holds a secret: hold it out of reach instead.
 packages/php/ci/src/Asking.php:Asking::$field the name of the answer's field, the same for every token
