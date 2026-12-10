@@ -328,6 +328,44 @@ fn a_key_put_after_a_block_scalar_leaves_the_block_its_line_breaks() {
     );
 }
 
+/// A last line of white space with no line end after it is one of a
+/// keeping block's line ends where it is as deep as the block's lines, or
+/// where the block has no other line, and nothing otherwise: a key added
+/// after it ends it where it is one, and takes its place where it is not.
+#[test]
+fn a_key_put_after_a_keeping_block_leaves_the_line_the_text_ends_in_as_it_reads() {
+    let first = |text: &str| -> Option<String> {
+        let document = read(text, &Options::new()).ok()?;
+        let mut node = document.root();
+        loop {
+            node = match node.value() {
+                crate::Value::Mapping(mapping) => mapping.members().next()?.1,
+                crate::Value::Sequence(sequence) => sequence.items().next()?,
+                _ => return node.as_str().map(str::to_owned),
+            };
+        }
+    };
+    for (text, path, written) in [
+        ("a: >+\n\n  ", "b", "a: >+\n\nb: 1\n"),
+        ("a: >+\n  ", "b", "a: >+\n  \nb: 1\n"),
+        ("a: |+\n  x\n ", "b", "a: |+\n  x\nb: 1\n"),
+        ("a: |+\n  x\n\n  ", "b", "a: |+\n  x\n\n  \nb: 1\n"),
+        ("a: |+\n  x\n\t", "b", "a: |+\n  x\nb: 1\n\t"),
+        ("a: |+\n  x\n  \t", "b", "a: |+\n  x\n  \t\nb: 1\n"),
+        ("a: |\n  x\n ", "b", "a: |\n  x\n \nb: 1\n"),
+        ("a: 1\n  ", "b", "a: 1\nb: 1\n  "),
+        (
+            "-\n   :        >+\n            \n   ",
+            "0.new",
+            "-\n   :        >+\n            \n   new: 1\n",
+        ),
+    ] {
+        let put = put_in(text, path, Scalar::Integer(1)).unwrap();
+        assert_eq!(put, written, "{text:?}");
+        assert_eq!(first(&put), first(text), "{text:?}");
+    }
+}
+
 #[test]
 fn a_key_put_into_a_mapping_of_a_sequence_takes_the_column_of_its_keys() {
     let text = "- a: 1\n- b: 2\n";

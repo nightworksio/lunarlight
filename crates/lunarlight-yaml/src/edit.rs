@@ -665,12 +665,31 @@ fn says(target: &Target, value: Scalar<'_>) -> bool {
 /// `text` with the keys of `path` added after the last member of the block
 /// mapping at `place`, each a mapping within the one before but the last,
 /// which holds `value`.
+///
+/// A text that does not end in a line end is given one before the keys,
+/// but for one whose last line is spaces alone: a block that keeps its
+/// line ends reads such a line as one of them where a line end follows it,
+/// and at the end of the text only where it is as deep as the block's
+/// lines, or where the block has no other line. Where ending the line would
+/// make it one more, it holds nothing the text says, and the keys take its
+/// place. A tab may be a block's text, and is never taken away.
 fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>) -> String {
     let end = line_end(text);
-    let at = after_line(text, place.end);
+    let mut at = after_line(text, place.end);
+    let after = text.get(at..).unwrap_or_default();
     let mut lines = String::new();
     if at == text.len() && !text.is_empty() && !text.ends_with(['\n', '\r']) {
-        lines.push_str(end);
+        let last = text
+            .rfind(['\n', '\r'])
+            .map_or(0, |at| at.saturating_add(1));
+        let blank = text
+            .get(last..)
+            .is_some_and(|line| line.trim_start_matches(' ').is_empty());
+        if blank && !alike(text, &format!("{text}{end}")) {
+            at = last;
+        } else {
+            lines.push_str(end);
+        }
     }
     let mut indent = place.column;
     for (number, name) in path.iter().enumerate() {
@@ -685,8 +704,17 @@ fn added(text: &str, place: &Place, path: &[&str], value: Scalar<'_>) -> String 
         indent = indent.saturating_add(place.step);
     }
     let before = text.get(..at).unwrap_or_default();
-    let after = text.get(at..).unwrap_or_default();
     format!("{before}{lines}{after}")
+}
+
+/// Whether `one` and `other` read as the same events, wherever each is.
+fn alike(one: &str, other: &str) -> bool {
+    let events = |text| {
+        Parser::new_from_str(text)
+            .map_while(Result::ok)
+            .map(|(event, _)| event)
+    };
+    events(one).eq(events(other))
 }
 
 #[cfg(test)]
