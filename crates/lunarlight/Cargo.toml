@@ -92,6 +92,7 @@ engines = [
 ]
 edges = [
   "activitypub",
+  "chat",
   "egress",
   "files",
   "pace",
@@ -121,6 +122,7 @@ aws = ["dep:lunarlight-aws"]
 backoff = ["dep:lunarlight-backoff"]
 cassette = ["dep:lunarlight-cassette"]
 cbor = ["dep:lunarlight-cbor"]
+chat = ["dep:lunarlight-chat"]
 ci = ["dep:lunarlight-ci"]
 clock = ["dep:lunarlight-clock"]
 codegen = ["dep:lunarlight-codegen"]
@@ -194,6 +196,7 @@ problem = [
   "lunarlight-activitypub?/problem",
   "lunarlight-aws?/problem",
   "lunarlight-cassette?/problem",
+  "lunarlight-chat?/problem",
   "lunarlight-ci?/problem",
   "lunarlight-codeowners?/problem",
   "lunarlight-config?/problem",
@@ -273,6 +276,7 @@ lunarlight-aws = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
+lunarlight-chat = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }

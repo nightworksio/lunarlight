@@ -1565,6 +1565,7 @@ dependencies = [
  "lunarlight-backoff",
  "lunarlight-cassette",
  "lunarlight-cbor",
+ "lunarlight-chat",
  "lunarlight-ci",
  "lunarlight-clock",
  "lunarlight-codegen",
@@ -1750,6 +1751,23 @@ dependencies = [
  "lunarlight-doctor",
  "lunarlight-named",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-chat"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-markdown",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]

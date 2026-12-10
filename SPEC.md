@@ -194,7 +194,7 @@ L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
              store (+ store-js, store-<backend>, store-fastly-kv)
              files (+ files-std)
-             activitypub
+             activitypub · chat
 L4 proof     testkit · cassette · doctor
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · wasm (@nightworksio/lunarlight-wasm)
@@ -270,8 +270,9 @@ Each layer's components are described in a file of their own:
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `token`, `webpush`, `ical` and `webauthn`.
 - [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`, `store-js`,
-  `files`, `files-std` and `activitypub`, which stands above the engines
-  because it checks a signature through `signature`.
+  `files`, `files-std`, `activitypub`, which stands above the engines
+  because it checks a signature through `signature`, and `chat`, which
+  writes a post through `markdown`'s chat profiles.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

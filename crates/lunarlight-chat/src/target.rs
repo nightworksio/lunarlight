@@ -1,0 +1,449 @@
+//! Where a post is said, and how: a vendor, the way it is reached, and the
+//! credential that reaches it.
+
+use lunarlight_http::{Base, Plain};
+use lunarlight_secret::Secret;
+
+use crate::error::{Error, Kind};
+use crate::limits::Limits;
+use crate::vendor::Vendor;
+
+/// Slack's Web API (<https://docs.slack.dev/apis/web-api/>), where
+/// `chat.postMessage` is.
+pub const SLACK_API: &str = "https://slack.com/api";
+/// Discord's API at the version this crate writes for
+/// (<https://discord.com/developers/docs/reference#api-versioning>).
+pub const DISCORD_API: &str = "https://discord.com/api/v10";
+/// The most bytes of a channel or a room a target names.
+pub const MOST_PLACE_BYTES: usize = 255;
+/// The most digits of a Discord id, a snowflake: a 64-bit number
+/// (<https://discord.com/developers/docs/reference#snowflakes>).
+pub(crate) const SNOWFLAKE_DIGITS: usize = 20;
+
+/// The `User-Agent` a Discord bot names where the caller names none: Discord
+/// refuses a bot's request without one of this form
+/// (<https://discord.com/developers/docs/reference#user-agent>).
+const DISCORD_AGENT: &str = concat!(
+    "DiscordBot (https://github.com/nightworksio/lunarlight, ",
+    env!("CARGO_PKG_VERSION"),
+    ")"
+);
+
+/// How a target is reached.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Way {
+    /// An incoming webhook, whose URL is the credential: Slack's,
+    /// Discord's, or a Teams Workflows webhook.
+    Webhook {
+        /// The webhook's URL.
+        url: Secret<String>,
+    },
+    /// An API at `base`, reached with `token`, posting to `place`: a Slack
+    /// channel, a Discord channel, a Matrix room.
+    Api {
+        /// The API's base, with no `/` at its end.
+        base: String,
+        /// The token every request carries.
+        token: Secret<String>,
+        /// The channel or the room.
+        place: String,
+    },
+    /// A Mastodon server at `base`, reached with `token`.
+    Server {
+        /// The server's base, with no `/` at its end.
+        base: String,
+        /// The account's token.
+        token: Secret<String>,
+    },
+}
+
+/// Who sees a Mastodon status
+/// (<https://docs.joinmastodon.org/methods/statuses/#create>).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Visibility {
+    /// Everyone, on the public timelines too.
+    #[default]
+    Public,
+    /// Everyone, kept off the public timelines.
+    Unlisted,
+    /// The account's followers alone.
+    Private,
+}
+
+impl Visibility {
+    /// The visibility as the Mastodon API spells it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Public => "public",
+            Self::Unlisted => "unlisted",
+            Self::Private => "private",
+        }
+    }
+}
+
+/// How each status of a post to Mastodon is written: who sees it, the
+/// language it is in, the warning it is shown behind, and what the server
+/// counts a web address as.
+///
+/// ```
+/// use lunarlight_chat::{Statuses, Visibility};
+///
+/// let statuses = Statuses::new()
+///     .visibility(Visibility::Unlisted)
+///     .language("en")?
+///     .warning("release notes");
+/// assert_eq!(statuses.url_length(), 23);
+/// # Ok::<(), lunarlight_chat::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Statuses {
+    visibility: Visibility,
+    language: Option<String>,
+    warning: Option<String>,
+    url_length: usize,
+}
+
+impl Statuses {
+    /// Public statuses in no language named, behind no warning, on a server
+    /// that counts a web address as [`MASTODON_URL_LENGTH`](crate::MASTODON_URL_LENGTH).
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            visibility: Visibility::Public,
+            language: None,
+            warning: None,
+            url_length: crate::vendor::MASTODON_URL_LENGTH,
+        }
+    }
+
+    /// The same, seen by those `visibility` says.
+    #[must_use]
+    pub fn visibility(self, visibility: Visibility) -> Self {
+        Self { visibility, ..self }
+    }
+
+    /// The same, in the language `code` names.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadLanguage`] where `code` is not two or three lower-case
+    /// ASCII letters, as ISO 639 writes a language.
+    pub fn language(self, code: &str) -> Result<Self, Error> {
+        let written = (2..=3).contains(&code.len()) && code.bytes().all(|byte| byte.is_ascii_lowercase());
+        if !written {
+            return Err(Error::of(Kind::BadLanguage, Vendor::Mastodon));
+        }
+        Ok(Self {
+            language: Some(code.to_owned()),
+            ..self
+        })
+    }
+
+    /// The same, each status shown behind the content warning `warning`,
+    /// which Mastodon counts with the status. A warning of nothing but
+    /// white space is none.
+    #[must_use]
+    pub fn warning(self, warning: &str) -> Self {
+        let warning = warning.split_whitespace().collect::<Vec<_>>().join(" ");
+        Self {
+            warning: (!warning.is_empty()).then_some(warning),
+            ..self
+        }
+    }
+
+    /// The same, on a server that counts a web address as `characters`,
+    /// its `characters_reserved_per_url`.
+    #[must_use]
+    pub fn counting_urls_as(self, characters: usize) -> Self {
+        Self {
+            url_length: characters,
+            ..self
+        }
+    }
+
+    /// Who sees each status.
+    #[must_use]
+    pub const fn seen_by(&self) -> Visibility {
+        self.visibility
+    }
+
+    /// The language each status is in, where one is named.
+    #[must_use]
+    pub fn language_code(&self) -> Option<&str> {
+        self.language.as_deref()
+    }
+
+    /// The warning each status is shown behind, where there is one.
+    #[must_use]
+    pub fn content_warning(&self) -> Option<&str> {
+        self.warning.as_deref()
+    }
+
+    /// What the server counts a web address as.
+    #[must_use]
+    pub const fn url_length(&self) -> usize {
+        self.url_length
+    }
+}
+
+impl Default for Statuses {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Where a post is said: a vendor, the way it is reached, the credential
+/// that reaches it, and the limits each message is held to.
+///
+/// Its `Debug` shows no credential: a webhook's URL and every token is a
+/// [`Secret`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    pub(crate) vendor: Vendor,
+    pub(crate) way: Way,
+    pub(crate) agent: Option<String>,
+    pub(crate) limits: Limits,
+    pub(crate) statuses: Statuses,
+}
+
+impl Target {
+    /// A target of `vendor`, reached `way`.
+    fn reached(vendor: Vendor, way: Way) -> Self {
+        Self {
+            vendor,
+            way,
+            agent: None,
+            limits: Limits::new(),
+            statuses: Statuses::new(),
+        }
+    }
+
+    /// The incoming webhook of `vendor` at `url`.
+    fn webhook(vendor: Vendor, url: Secret<String>) -> Result<Self, Error> {
+        Base::endpoint(url.expose(), Plain::Loopback)
+            .map_err(|_| Error::of(Kind::BadUrl, vendor))?;
+        Ok(Self::reached(vendor, Way::Webhook { url }))
+    }
+
+    /// The API of `vendor` at `base`, reached with `token`, posting to
+    /// `place`.
+    fn api(
+        vendor: Vendor,
+        base: &str,
+        token: Secret<String>,
+        place: &str,
+        named: fn(&str) -> bool,
+    ) -> Result<Self, Error> {
+        if place.is_empty() || place.len() > MOST_PLACE_BYTES || !named(place) {
+            return Err(Error::of(Kind::BadPlace, vendor));
+        }
+        Ok(Self::reached(
+            vendor,
+            Way::Api {
+                base: base.to_owned(),
+                token,
+                place: place.to_owned(),
+            },
+        ))
+    }
+
+    /// A Slack incoming webhook at `url`, which Slack gives as
+    /// `https://hooks.slack.com/services/…`
+    /// (<https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/>).
+    /// A message after the first is posted after it in the channel: a
+    /// webhook cannot reply in a thread.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `url` is not `https`, or plain `http` to this
+    /// machine, or has a login or a fragment.
+    pub fn slack_webhook(url: Secret<String>) -> Result<Self, Error> {
+        Self::webhook(Vendor::Slack, url)
+    }
+
+    /// Slack's Web API at [`SLACK_API`], posting to `channel` with the bot
+    /// token `token`, granted `chat:write`, through `chat.postMessage`
+    /// (<https://docs.slack.dev/reference/methods/chat.postMessage/>). A
+    /// message after the first is a reply in its thread.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadPlace`] where `channel` is empty, longer than
+    /// [`MOST_PLACE_BYTES`], or holds a byte that is not printable ASCII.
+    pub fn slack(token: Secret<String>, channel: &str) -> Result<Self, Error> {
+        Self::api(Vendor::Slack, SLACK_API, token, channel, printable)
+    }
+
+    /// A Discord webhook at `url`, which Discord gives as
+    /// `https://discord.com/api/webhooks/…`
+    /// (<https://discord.com/developers/docs/resources/webhook#execute-webhook>).
+    /// Each message is posted with `wait=true`, so Discord answers with it
+    /// and its id is read.
+    ///
+    /// # Errors
+    ///
+    /// As [`slack_webhook`](Self::slack_webhook).
+    pub fn discord_webhook(url: Secret<String>) -> Result<Self, Error> {
+        Self::webhook(Vendor::Discord, url)
+    }
+
+    /// Discord's API at [`DISCORD_API`], posting to the channel `channel`
+    /// as the bot whose token is `token`
+    /// (<https://discord.com/developers/docs/resources/message#create-message>).
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadPlace`] where `channel` is not a Discord id: 1 to 20
+    /// digits.
+    pub fn discord(token: Secret<String>, channel: &str) -> Result<Self, Error> {
+        Self::api(Vendor::Discord, DISCORD_API, token, channel, snowflake)
+    }
+
+    /// A Teams Workflows webhook at `url`, as the workflow's trigger "When
+    /// a Teams webhook request is received" shows it
+    /// (<https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook>).
+    /// A message after the first is posted after it.
+    ///
+    /// # Errors
+    ///
+    /// As [`slack_webhook`](Self::slack_webhook).
+    pub fn teams_webhook(url: Secret<String>) -> Result<Self, Error> {
+        Self::webhook(Vendor::Teams, url)
+    }
+
+    /// The Matrix room `room` on the homeserver at `homeserver`, posted to
+    /// as the account whose access token is `token`
+    /// (<https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidsendeventtypetxnid>).
+    /// A message after the first is a reply in the thread the first opens.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `homeserver` is no base, as
+    /// [`slack_webhook`](Self::slack_webhook) refuses a URL, or has a
+    /// query; [`Kind::BadPlace`] where `room` is not a room's id, `!` and
+    /// printable ASCII, at most [`MOST_PLACE_BYTES`].
+    pub fn matrix(homeserver: &str, token: Secret<String>, room: &str) -> Result<Self, Error> {
+        let base = base(homeserver, Vendor::Matrix)?;
+        Self::api(Vendor::Matrix, &base, token, room, room_id)
+    }
+
+    /// The Mastodon account whose access token is `token`, granted
+    /// `write:statuses`, on the server at `server`, writing each status as
+    /// `statuses` says (<https://docs.joinmastodon.org/methods/statuses/#create>).
+    /// A status after the first is a reply to the one before it.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `server` is no base, as
+    /// [`matrix`](Self::matrix) refuses one.
+    pub fn mastodon(
+        server: &str,
+        token: Secret<String>,
+        statuses: Statuses,
+    ) -> Result<Self, Error> {
+        let base = base(server, Vendor::Mastodon)?;
+        Ok(Self {
+            statuses,
+            ..Self::reached(Vendor::Mastodon, Way::Server { base, token })
+        })
+    }
+
+    /// The same target, its API at `base`: Slack's or Discord's somewhere
+    /// else, such as a server on this machine that stands in for it in a
+    /// test, or another homeserver or server.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] where `base` is no base, as [`matrix`](Self::matrix)
+    /// refuses one; [`Kind::Unsupported`] for a webhook, whose URL is whole.
+    pub fn at(self, base_url: &str) -> Result<Self, Error> {
+        let vendor = self.vendor;
+        let way = match self.way {
+            Way::Webhook { .. } => return Err(Error::of(Kind::Unsupported, vendor)),
+            Way::Api { token, place, .. } => Way::Api {
+                base: base(base_url, vendor)?,
+                token,
+                place,
+            },
+            Way::Server { token, .. } => Way::Server {
+                base: base(base_url, vendor)?,
+                token,
+            },
+        };
+        Ok(Self { way, ..self })
+    }
+
+    /// The same, each request saying it is sent by `agent` in its
+    /// `User-Agent`. A Discord bot names one of its own where none is
+    /// given, as Discord asks.
+    #[must_use]
+    pub fn identified(self, agent: &str) -> Self {
+        Self {
+            agent: Some(agent.to_owned()),
+            ..self
+        }
+    }
+
+    /// The same, each message held to `limits` in place of the vendor's
+    /// own.
+    #[must_use]
+    pub fn limits(self, limits: Limits) -> Self {
+        Self { limits, ..self }
+    }
+
+    /// The vendor.
+    #[must_use]
+    pub const fn vendor(&self) -> Vendor {
+        self.vendor
+    }
+
+    /// Whether it is reached through an incoming webhook.
+    #[must_use]
+    pub const fn is_webhook(&self) -> bool {
+        matches!(self.way, Way::Webhook { .. })
+    }
+
+    /// The limits each message is held to.
+    #[must_use]
+    pub const fn held_to(&self) -> Limits {
+        self.limits
+    }
+
+    /// The `User-Agent` its requests name, where they name one.
+    pub(crate) fn agent(&self) -> Option<&str> {
+        match (&self.agent, self.vendor, &self.way) {
+            (Some(agent), _, _) => Some(agent),
+            (None, Vendor::Discord, Way::Api { .. }) => Some(DISCORD_AGENT),
+            _ => None,
+        }
+    }
+}
+
+/// `text` as the base of an API of `vendor`, with no `/` at its end.
+fn base(text: &str, vendor: Vendor) -> Result<String, Error> {
+    let base = Base::new(text, Plain::Loopback).map_err(|_| Error::of(Kind::BadUrl, vendor))?;
+    Ok(base.as_str().trim_end_matches('/').to_owned())
+}
+
+/// Whether `place` is printable ASCII, as a Slack channel's id or name is.
+fn printable(place: &str) -> bool {
+    place.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
+/// Whether `id` is written as a Discord id: digits alone, no more than a
+/// snowflake has.
+pub(crate) fn snowflake(id: &str) -> bool {
+    !id.is_empty() && id.len() <= SNOWFLAKE_DIGITS && id.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// Whether `room` is written as a Matrix room's id: `!`, then printable
+/// ASCII (<https://spec.matrix.org/latest/appendices/#room-ids>).
+fn room_id(room: &str) -> bool {
+    room.strip_prefix('!')
+        .is_some_and(|rest| !rest.is_empty() && printable(rest))
+}
+
+#[cfg(test)]
+mod tests;

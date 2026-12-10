@@ -1,0 +1,143 @@
+use lunarlight_secret::Secret;
+
+use super::*;
+use crate::{Limits, Statuses};
+
+fn slack() -> Target {
+    Target::slack_webhook(Secret::new("https://hooks.slack.com/services/x".to_owned())).unwrap()
+}
+
+fn post(title: &str, markdown: &str) -> Post {
+    Post::new(title, markdown).unwrap()
+}
+
+#[test]
+fn a_title_is_shortened_between_graphemes_with_an_ellipsis() {
+    assert_eq!(shortened("short", 5, Measure::Chars).as_deref(), Some("short"));
+    assert_eq!(shortened("a long title", 7, Measure::Chars).as_deref(), Some("a long\u{2026}"));
+    assert_eq!(shortened("\u{e9}\u{e9}\u{e9}\u{e9}", 5, Measure::Bytes).as_deref(), Some("\u{e9}\u{2026}"));
+    assert_eq!(
+        shortened("e\u{301}e\u{301}e\u{301}", 2, Measure::Graphemes).as_deref(),
+        Some("e\u{301}\u{2026}")
+    );
+    assert_eq!(shortened("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} family", 4, Measure::Chars), None);
+    assert_eq!(shortened("long", 0, Measure::Chars), None);
+    assert_eq!(shortened("long", 2, Measure::Bytes), None);
+    assert_eq!(shortened("a  b", 3, Measure::Chars).as_deref(), Some("a\u{2026}"));
+}
+
+#[test]
+fn a_short_post_is_one_message_with_its_title() {
+    let thread = slack().cut(&post("Release 2.0", "Read **all** about it.")).unwrap();
+    assert_eq!(thread.vendor(), Vendor::Slack);
+    assert_eq!(thread.len(), 1);
+    assert!(!thread.is_empty());
+    assert_eq!(thread.title(), "Release 2.0");
+    assert_eq!(thread.text(0), Some("Read *all* about it."));
+    assert_eq!(thread.text(1), None);
+}
+
+#[test]
+fn a_post_of_no_text_is_its_title_alone() {
+    let thread = slack().cut(&post("Release 2.0", "")).unwrap();
+    assert_eq!(thread.len(), 1);
+    assert_eq!(thread.text(0), Some(""));
+}
+
+#[test]
+fn a_long_text_is_continued_in_the_messages_after_the_first() {
+    let paragraph = "word ".repeat(500);
+    let markdown = [paragraph.trim_end(); 3].join("\n\n");
+    let thread = slack().cut(&post("t", &markdown)).unwrap();
+    assert_eq!(thread.len(), 3);
+    for index in 0..3 {
+        let text = thread.text(index).unwrap();
+        assert!(text.chars().count() <= MOST_SLACK_SECTION_CHARS);
+    }
+}
+
+#[test]
+fn a_title_too_long_is_shortened_to_the_vendor_s_bound() {
+    let title = "t".repeat(200);
+    let thread = slack().cut(&post(&title, "")).unwrap();
+    assert_eq!(thread.title().chars().count(), 150);
+    assert!(thread.title().ends_with('\u{2026}'));
+    let narrow = slack().limits(Limits::new().title(0));
+    assert_eq!(narrow.cut(&post(&title, "")).unwrap_err().reason(), Kind::TooNarrow);
+}
+
+#[test]
+fn a_post_cut_into_more_messages_than_it_may_be_is_refused() {
+    let markdown = ["a"; 4].join("\n\n");
+    let target = slack().limits(Limits::new().rest(1).first(1).parts(3));
+    let error = target.cut(&post("t", &markdown)).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooManyParts);
+    assert_eq!(error.sizes(), Some((4, 3)));
+    let target = slack().limits(Limits::new().rest(1).first(1).parts(4));
+    assert_eq!(target.cut(&post("t", &markdown)).unwrap().len(), 4);
+}
+
+#[test]
+fn a_piece_that_is_never_cut_and_does_not_fit_is_too_narrow() {
+    let target = slack().limits(Limits::new().first(1).rest(1));
+    let error = target.cut(&post("t", "e\u{301}")).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    let linked = post("t", "").link("https://example.org/a").unwrap();
+    let error = slack().limits(Limits::new().rest(5)).cut(&linked).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    let teams = Target::teams_webhook(Secret::new("https://h.example/x".to_owned()))
+        .unwrap()
+        .limits(Limits::new().message(100));
+    assert_eq!(teams.cut(&post("t", "")).unwrap_err().reason(), Kind::TooNarrow);
+}
+
+#[test]
+fn markdown_that_is_not_read_is_refused_by_its_own_kind() {
+    let target = slack().limits(Limits::new().markdown(lunarlight_markdown::Limits::default().bytes(3)));
+    let error = target.cut(&post("t", "four")).unwrap_err();
+    assert_eq!(error.reason(), Kind::Markdown);
+    assert!(error.markdown().is_some());
+}
+
+#[test]
+fn a_discord_embed_counts_its_title_and_its_description_together() {
+    let discord = Target::discord_webhook(Secret::new("https://discord.com/api/webhooks/1/x".to_owned()))
+        .unwrap()
+        .limits(Limits::new().first(10_000).title(1_000));
+    let title = "t".repeat(1_000);
+    let markdown = "word ".repeat(2_000);
+    let thread = discord.cut(&post(&title, markdown.trim_end())).unwrap();
+    let first = thread.text(0).unwrap().chars().count();
+    assert!(first + 1_000 <= MOST_DISCORD_EMBED_CHARS, "{first}");
+    assert!(first + 1_000 > MOST_DISCORD_EMBED_CHARS - 10, "{first}");
+}
+
+#[test]
+fn a_mastodon_status_counts_its_warning_and_every_address() {
+    let statuses = Statuses::new().warning("cw");
+    let mastodon = Target::mastodon("https://m.example", Secret::new("t".to_owned()), statuses)
+        .unwrap()
+        .limits(Limits::new().message(60));
+    let markdown = "see https://a.example now and again and again and again";
+    let thread = mastodon.cut(&post("T", markdown)).unwrap();
+    assert!(thread.len() > 1);
+    let error = mastodon.cut(&post("T", "").link(&format!("https://example.org/{}", "a".repeat(80))).unwrap()).unwrap_err();
+    assert_eq!(error.reason(), Kind::TooNarrow);
+}
+
+#[test]
+fn each_message_is_keyed_by_the_post_s_key_and_its_place() {
+    let key = IdempotencyKey::new("post-1").unwrap();
+    let markdown = ["a"; 2].join("\n\n");
+    let target = slack().limits(Limits::new().first(1).rest(1));
+    let thread = target.cut(&post("t", &markdown).key(&key)).unwrap();
+    let first = thread.part_key(0).unwrap();
+    let second = thread.part_key(1).unwrap();
+    assert_eq!(first.len(), 32);
+    assert!(first.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert_ne!(first, second);
+    let again = target.cut(&post("other words", &markdown).key(&key)).unwrap();
+    assert_eq!(again.part_key(0), Some(first));
+    let unkeyed = target.cut(&post("t", &markdown)).unwrap();
+    assert_eq!(unkeyed.part_key(0), None);
+}

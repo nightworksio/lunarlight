@@ -42,9 +42,9 @@ pub enum Layer {
     /// `config` and `messageformat` also exist in PHP and TypeScript, and
     /// `codeowners` in PHP.
     Engines,
-    /// L3: `egress`, `pace`, `store`, `files` and `activitypub`, and the
-    /// runtime adapters of `egress`, `store` and `files`. `activitypub` also
-    /// exists in PHP and TypeScript.
+    /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`, and
+    /// the runtime adapters of `egress`, `store` and `files`. `activitypub`
+    /// also exists in PHP and TypeScript.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`. `cassette` and `doctor` also
     /// exist in PHP and TypeScript.
@@ -330,8 +330,15 @@ pub const ALLOWS: &[Allows<Layer>] = &[
     Allows {
         layer: Layer::Edges,
         // `serde_json` reads and writes the requests and answers of
-        // DynamoDB's API, for `store-dynamodb`.
-        outside: &["base16ct", "jiff", "serde_json", "url"],
+        // DynamoDB's API, for `store-dynamodb`; `unicode-segmentation` says
+        // where a grapheme ends, so `chat` never shortens a title inside one.
+        outside: &[
+            "base16ct",
+            "jiff",
+            "serde_json",
+            "unicode-segmentation",
+            "url",
+        ],
     },
     Allows {
         layer: Layer::Proof,

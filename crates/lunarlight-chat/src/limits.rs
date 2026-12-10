@@ -1,0 +1,153 @@
+//! The bounds a post is cut to, the vendor's own unless the caller sets
+//! others.
+
+/// How many messages a post is cut into at most, where the caller sets no
+/// other bound: a text longer than ten messages is not one a channel reads,
+/// and a Markdown text a stranger wrote is not to flood it.
+pub const MOST_PARTS: usize = 10;
+
+/// The bounds a post is written within on a [`Target`](crate::Target).
+///
+/// Each bound is the vendor's own, as [`Vendor`](crate::Vendor) documents
+/// it, until it is set here: vendors change their limits, and a caller
+/// that learns of a change sets the new one without waiting for this
+/// crate. A bound is counted as the vendor counts it, as
+/// [`Vendor::measure`](crate::Vendor::measure) says, and one the vendor
+/// has none of is not held unless it is set.
+///
+/// ```
+/// use lunarlight_chat::Limits;
+///
+/// let limits = Limits::new().rest(1_500).parts(3);
+/// assert_eq!(limits.most_rest(), Some(1_500));
+/// assert_eq!(limits.most_first(), None);
+/// assert_eq!(limits.most_parts(), 3);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    title: Option<usize>,
+    first: Option<usize>,
+    rest: Option<usize>,
+    message: Option<usize>,
+    parts: usize,
+    markdown: lunarlight_markdown::Limits,
+}
+
+impl Limits {
+    /// The vendor's own bounds, [`MOST_PARTS`] messages at most, and the
+    /// Markdown read within `lunarlight_markdown`'s own limits.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            title: None,
+            first: None,
+            rest: None,
+            message: None,
+            parts: MOST_PARTS,
+            markdown: lunarlight_markdown::Limits::default(),
+        }
+    }
+
+    /// With the title at most `most` long; a longer one is shortened.
+    #[must_use]
+    pub const fn title(self, most: usize) -> Self {
+        Self {
+            title: Some(most),
+            ..self
+        }
+    }
+
+    /// With the text of the first message at most `most` long: on Slack, a
+    /// section's; on Discord, its embed's description; elsewhere, the text
+    /// itself.
+    #[must_use]
+    pub const fn first(self, most: usize) -> Self {
+        Self {
+            first: Some(most),
+            ..self
+        }
+    }
+
+    /// With the text of each later message at most `most` long: on Slack,
+    /// a section's, the link's in the first message among them; on
+    /// Discord, a message's content; elsewhere, the text itself.
+    #[must_use]
+    pub const fn rest(self, most: usize) -> Self {
+        Self {
+            rest: Some(most),
+            ..self
+        }
+    }
+
+    /// With each whole message at most `most` long: the bytes of the
+    /// request for Slack, Discord and Teams, of the event's content for
+    /// Matrix, and a status as Mastodon counts it, its content warning with
+    /// it.
+    #[must_use]
+    pub const fn message(self, most: usize) -> Self {
+        Self {
+            message: Some(most),
+            ..self
+        }
+    }
+
+    /// With a post cut into at most `most` messages.
+    #[must_use]
+    pub const fn parts(self, most: usize) -> Self {
+        Self {
+            parts: most,
+            ..self
+        }
+    }
+
+    /// With the Markdown read within `limits`, its bytes and its depth.
+    #[must_use]
+    pub const fn markdown(self, limits: lunarlight_markdown::Limits) -> Self {
+        Self {
+            markdown: limits,
+            ..self
+        }
+    }
+
+    /// The longest title, where it is set.
+    #[must_use]
+    pub const fn most_title(self) -> Option<usize> {
+        self.title
+    }
+
+    /// The longest text of the first message, where it is set.
+    #[must_use]
+    pub const fn most_first(self) -> Option<usize> {
+        self.first
+    }
+
+    /// The longest text of each later message, where it is set.
+    #[must_use]
+    pub const fn most_rest(self) -> Option<usize> {
+        self.rest
+    }
+
+    /// The most of a whole message, where it is set.
+    #[must_use]
+    pub const fn most_message(self) -> Option<usize> {
+        self.message
+    }
+
+    /// The most messages a post is cut into.
+    #[must_use]
+    pub const fn most_parts(self) -> usize {
+        self.parts
+    }
+
+    /// The limits the Markdown is read within.
+    #[must_use]
+    pub const fn markdown_limits(self) -> lunarlight_markdown::Limits {
+        self.markdown
+    }
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self::new()
+    }
+}

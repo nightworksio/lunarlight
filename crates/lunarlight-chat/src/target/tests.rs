@@ -1,0 +1,170 @@
+use super::*;
+
+fn secret(text: &str) -> Secret<String> {
+    Secret::new(text.to_owned())
+}
+
+#[test]
+fn a_webhook_is_an_https_url_or_plain_http_to_this_machine() {
+    for url in [
+        "https://hooks.slack.com/services/T0/B0/x",
+        "https://discord.com/api/webhooks/1/abc?thread_id=2",
+        "http://localhost:8080/hook",
+        "http://127.0.0.1/hook",
+    ] {
+        for made in [
+            Target::slack_webhook(secret(url)),
+            Target::discord_webhook(secret(url)),
+            Target::teams_webhook(secret(url)),
+        ] {
+            let target = made.unwrap();
+            assert!(target.is_webhook());
+        }
+    }
+    for url in [
+        "http://hooks.example/x",
+        "https://user:pass@hooks.example/x",
+        "https://hooks.example/x#y",
+        "hooks.example/x",
+        "https://hooks.example/a b",
+    ] {
+        let error = Target::slack_webhook(secret(url)).unwrap_err();
+        assert_eq!(error.reason(), Kind::BadUrl, "{url}");
+        assert_eq!(error.vendor(), Some(Vendor::Slack));
+    }
+}
+
+#[test]
+fn no_debug_of_a_target_shows_its_credential() {
+    let targets = [
+        Target::slack_webhook(secret("https://hooks.slack.com/services/T0/B0/hidden")).unwrap(),
+        Target::slack(secret("xoxb-hidden"), "C0123").unwrap(),
+        Target::discord(secret("hidden.bot.token"), "1566184281406177531").unwrap(),
+        Target::matrix("https://matrix.example", secret("syt_hidden"), "!room:matrix.example")
+            .unwrap(),
+        Target::mastodon("https://mastodon.example", secret("hidden"), Statuses::new()).unwrap(),
+    ];
+    for target in targets {
+        let shown = format!("{target:?}");
+        assert!(!shown.contains("hidden"), "{shown}");
+    }
+}
+
+#[test]
+fn a_channel_and_a_room_are_written_as_their_vendor_writes_them() {
+    assert!(Target::slack(secret("t"), "C0123ABC").is_ok());
+    assert!(Target::slack(secret("t"), "#general").is_ok());
+    assert!(Target::discord(secret("t"), "1").is_ok());
+    assert!(Target::discord(secret("t"), &"9".repeat(20)).is_ok());
+    assert!(Target::matrix("https://m.example", secret("t"), "!a:m.example").is_ok());
+    let refused = [
+        Target::slack(secret("t"), ""),
+        Target::slack(secret("t"), "C 1"),
+        Target::slack(secret("t"), &"C".repeat(MOST_PLACE_BYTES + 1)),
+        Target::discord(secret("t"), ""),
+        Target::discord(secret("t"), "12a"),
+        Target::discord(secret("t"), &"9".repeat(21)),
+        Target::matrix("https://m.example", secret("t"), "#alias:m.example"),
+        Target::matrix("https://m.example", secret("t"), "!"),
+        Target::matrix("https://m.example", secret("t"), "!a b:m.example"),
+    ];
+    for made in refused {
+        assert_eq!(made.unwrap_err().reason(), Kind::BadPlace);
+    }
+}
+
+#[test]
+fn a_base_is_a_url_others_are_below_with_no_slash_at_its_end() {
+    let matrix = Target::matrix("https://matrix.example/", secret("t"), "!a:b").unwrap();
+    assert_eq!(
+        matrix.way,
+        Way::Api {
+            base: "https://matrix.example".to_owned(),
+            token: secret("t"),
+            place: "!a:b".to_owned(),
+        }
+    );
+    for base in ["http://matrix.example", "https://matrix.example?x=1", "matrix.example"] {
+        assert_eq!(
+            Target::matrix(base, secret("t"), "!a:b").unwrap_err().reason(),
+            Kind::BadUrl
+        );
+        assert_eq!(
+            Target::mastodon(base, secret("t"), Statuses::new())
+                .unwrap_err()
+                .reason(),
+            Kind::BadUrl
+        );
+    }
+}
+
+#[test]
+fn an_api_is_moved_to_another_base_and_a_webhook_is_not() {
+    let slack = Target::slack(secret("t"), "C1").unwrap().at("http://127.0.0.1:9/api/").unwrap();
+    assert!(matches!(&slack.way, Way::Api { base, .. } if base == "http://127.0.0.1:9/api"));
+    let mastodon = Target::mastodon("https://a.example", secret("t"), Statuses::new())
+        .unwrap()
+        .at("https://b.example")
+        .unwrap();
+    assert!(matches!(&mastodon.way, Way::Server { base, .. } if base == "https://b.example"));
+    assert_eq!(
+        Target::slack(secret("t"), "C1").unwrap().at("ftp://x").unwrap_err().reason(),
+        Kind::BadUrl
+    );
+    let webhook = Target::teams_webhook(secret("https://h.example/x")).unwrap();
+    assert_eq!(webhook.at("https://other.example").unwrap_err().reason(), Kind::Unsupported);
+}
+
+#[test]
+fn a_discord_bot_names_itself_unless_the_caller_names_another() {
+    let bot = Target::discord(secret("t"), "1").unwrap();
+    assert_eq!(
+        bot.agent(),
+        Some(concat!(
+            "DiscordBot (https://github.com/nightworksio/lunarlight, ",
+            env!("CARGO_PKG_VERSION"),
+            ")"
+        ))
+    );
+    assert_eq!(bot.identified("Mine/1").agent(), Some("Mine/1"));
+    let hook = Target::discord_webhook(secret("https://h.example/x")).unwrap();
+    assert_eq!(hook.agent(), None);
+    assert_eq!(hook.identified("Mine/1").agent(), Some("Mine/1"));
+}
+
+#[test]
+fn a_target_answers_what_it_is() {
+    let limits = Limits::new().parts(2);
+    let target = Target::teams_webhook(secret("https://h.example/x")).unwrap().limits(limits);
+    assert_eq!(target.vendor(), Vendor::Teams);
+    assert_eq!(target.held_to(), limits);
+    assert!(!Target::slack(secret("t"), "C").unwrap().is_webhook());
+}
+
+#[test]
+fn a_status_is_written_as_the_caller_says() {
+    let statuses = Statuses::default();
+    assert_eq!(statuses.seen_by(), Visibility::Public);
+    assert_eq!(statuses.language_code(), None);
+    assert_eq!(statuses.content_warning(), None);
+    assert_eq!(statuses.url_length(), crate::MASTODON_URL_LENGTH);
+    let statuses = statuses
+        .visibility(Visibility::Private)
+        .language("nld")
+        .unwrap()
+        .warning("  spoilers\nahead ")
+        .counting_urls_as(30);
+    assert_eq!(statuses.seen_by().name(), "private");
+    assert_eq!(statuses.language_code(), Some("nld"));
+    assert_eq!(statuses.content_warning(), Some("spoilers ahead"));
+    assert_eq!(statuses.url_length(), 30);
+    assert_eq!(Statuses::new().warning(" \n").content_warning(), None);
+    for code in ["e", "engl", "EN", "e1", ""] {
+        assert_eq!(Statuses::new().language(code).unwrap_err().reason(), Kind::BadLanguage);
+    }
+    let names: Vec<&str> = [Visibility::Public, Visibility::Unlisted, Visibility::Private]
+        .iter()
+        .map(|visibility| visibility.name())
+        .collect();
+    assert_eq!(names, ["public", "unlisted", "private"]);
+}

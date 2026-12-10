@@ -1,0 +1,47 @@
+[package]
+name = "lunarlight-chat"
+description = "A post to Slack, Discord, Microsoft Teams, Matrix or Mastodon, written as the request each vendor takes within its limits, and its answer read"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The time a post tells of, which Discord shows in its embed.
+jiff.workspace = true
+# The key each message of a thread is sent under, a digest of the post's
+# key and the message's place.
+lunarlight-crypto.workspace = true
+# Each message as a request, a webhook's URL shown by its origin alone, and
+# each answer.
+lunarlight-http.workspace = true
+# Each message's body written as compact JSON, and each answer read within
+# bounds, with a key written twice noticed.
+lunarlight-json.workspace = true
+# Each vendor's markup, the text written in it inert, and cut into the
+# messages that fit.
+lunarlight-markdown.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+# Where a grapheme ends, so a title is never shortened inside one.
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+# Every vector answered, and every wrong answer named at once, the tables
+# the twins read, written, and an answer handed in and a header read of what
+# was asked.
+lunarlight-testkit = { workspace = true, features = ["http", "tables", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+# The vectors' expectations, and the bodies the tests read back.
+serde_json.workspace = true
+
+[lints]
+workspace = true

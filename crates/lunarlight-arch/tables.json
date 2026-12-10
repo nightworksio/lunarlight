@@ -22,6 +22,7 @@
     "backoff": "Base",
     "cassette": "Proof",
     "cbor": "Base",
+    "chat": "Edges",
     "ci": "Engines",
     "clock": "Base",
     "codegen": "Values",

@@ -36,6 +36,7 @@ lunarlight-backoff = { path = "crates/lunarlight-backoff" }
 lunarlight-bridge = { path = "bindings/bridge", default-features = false }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
 lunarlight-cbor = { path = "crates/lunarlight-cbor" }
+lunarlight-chat = { path = "crates/lunarlight-chat" }
 lunarlight-ci = { path = "crates/lunarlight-ci" }
 lunarlight-clock = { path = "crates/lunarlight-clock" }
 lunarlight-codegen = { path = "crates/lunarlight-codegen" }

@@ -278,6 +278,9 @@ pub(super) const ROWS: &[Component] = &[
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, which is an engine, so it stands above them.
     core("lunarlight-activitypub", Layer::Edges),
+    // A post to a chat, written in its vendor's markup through `markdown`'s
+    // chat profiles, which is an engine, so it stands above them.
+    core("lunarlight-chat", Layer::Edges),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. Its fake bucket is the host's store a

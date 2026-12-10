@@ -1,0 +1,129 @@
+//! A post that was not cut, its request not written, or its message not
+//! posted, explained.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::{Error, Kind};
+
+/// What it means that the post or the target was refused before anything
+/// was sent: the vendor was asked nothing.
+const UNASKED: &str = "Nothing was sent to the chat.";
+
+/// What it means that the vendor was asked and did not take the message:
+/// no one reads it.
+const UNPOSTED: &str = "The chat did not take the message, and no one reads it.";
+
+impl Explain for Error {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self.reason() {
+            Kind::NoTitle | Kind::BadLink => (
+                "The post's title or its link is not one a chat shows.",
+                UNASKED,
+                "Give the post a title, and a link that is https:// or http:// with its address percent-encoded.",
+            ),
+            Kind::BadUrl | Kind::BadPlace | Kind::BadLanguage => (
+                "The webhook, the API, the channel, the room or the language is not one a request is written for.",
+                UNASKED,
+                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel or a room by its id, and a language as two or three lower-case letters.",
+            ),
+            Kind::BadId | Kind::Unthreaded | Kind::NoPart | Kind::NoKey | Kind::Unsupported => (
+                "The message is asked for out of its thread.",
+                UNASKED,
+                "Send the messages of a thread in order, to the target that cut it, each with the answers to those before it, and give a Matrix post a key.",
+            ),
+            Kind::Markdown => (
+                "The post's Markdown cannot be read.",
+                UNASKED,
+                "Write the text as Markdown the reader takes, by the reason the error names.",
+            ),
+            Kind::TooNarrow | Kind::TooManyParts => (
+                "The post does not fit the messages the chat takes.",
+                UNASKED,
+                "Shorten the title, the link or the text, or raise the limits where the chat takes more.",
+            ),
+            Kind::RateLimited | Kind::Down => (
+                "The chat asks to be asked again later.",
+                UNPOSTED,
+                "Send the message again once the wait it asked for has passed.",
+            ),
+            Kind::AuthFailed => (
+                "The chat did not take the credential, or it may not post there.",
+                UNPOSTED,
+                "Give a token or a webhook the chat issued, allowed to post where the post goes.",
+            ),
+            Kind::Gone => (
+                "The webhook or the channel is gone.",
+                UNPOSTED,
+                "Stop posting to it, and give the webhook or the channel that takes its place.",
+            ),
+            Kind::TooLarge => (
+                "The chat answered that the message is larger than it takes.",
+                UNPOSTED,
+                "Lower the limits the post is cut to, since the chat takes less than they say.",
+            ),
+            Kind::Refused => (
+                "The chat refused the request.",
+                UNPOSTED,
+                "Read the chat's code for the refusal, and change the request or the target.",
+            ),
+        };
+        let problem = Problem::new(code, what, means, todo).with_detail(&self.to_string());
+        match self.retry_after() {
+            Some(wait) => problem.with_retry_after(wait),
+            None => problem,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Vendor;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        CHAT = "ACME-12" { status: 502, title: "Chat", docs: "Look at the chat." }
+    }
+
+    #[test]
+    fn each_kind_says_what_it_means_and_what_to_do() {
+        let answered = |kind| {
+            Error::of(kind, Vendor::Slack).answered(400, Some("no_service".to_owned()), None, None)
+        };
+        for (error, what, means) in [
+            (Error::new(Kind::NoTitle), "The post's title", UNASKED),
+            (Error::new(Kind::BadLink), "The post's title", UNASKED),
+            (Error::of(Kind::BadUrl, Vendor::Teams), "The webhook, the API", UNASKED),
+            (Error::of(Kind::BadPlace, Vendor::Matrix), "The webhook, the API", UNASKED),
+            (Error::of(Kind::BadLanguage, Vendor::Mastodon), "The webhook, the API", UNASKED),
+            (Error::of(Kind::Unthreaded, Vendor::Matrix), "The message is asked", UNASKED),
+            (Error::of(Kind::BadId, Vendor::Slack), "The message is asked", UNASKED),
+            (Error::of(Kind::NoPart, Vendor::Slack), "The message is asked", UNASKED),
+            (Error::of(Kind::NoKey, Vendor::Matrix), "The message is asked", UNASKED),
+            (Error::of(Kind::Unsupported, Vendor::Slack), "The message is asked", UNASKED),
+            (Error::of(Kind::Markdown, Vendor::Discord), "The post's Markdown", UNASKED),
+            (Error::of(Kind::TooNarrow, Vendor::Discord), "The post does not fit", UNASKED),
+            (Error::of(Kind::TooManyParts, Vendor::Discord), "The post does not fit", UNASKED),
+            (answered(Kind::RateLimited), "The chat asks", UNPOSTED),
+            (answered(Kind::Down), "The chat asks", UNPOSTED),
+            (answered(Kind::AuthFailed), "The chat did not take", UNPOSTED),
+            (answered(Kind::Gone), "The webhook or the channel is gone", UNPOSTED),
+            (answered(Kind::TooLarge), "The chat answered", UNPOSTED),
+            (answered(Kind::Refused), "The chat refused", UNPOSTED),
+        ] {
+            let problem = error.explain(CHAT);
+            assert_eq!(problem.code(), CHAT);
+            assert!(problem.what().starts_with(what), "{error:?}");
+            assert_eq!(problem.means(), means, "{error:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!(problem.retry_after(), None);
+        }
+    }
+
+    #[test]
+    fn a_wait_the_chat_asked_for_is_the_problem_s() {
+        let wait = std::time::Duration::from_secs(3);
+        let error = Error::of(Kind::RateLimited, Vendor::Discord).answered(429, None, Some(wait), None);
+        assert_eq!(error.explain(CHAT).retry_after(), Some(wait));
+    }
+}

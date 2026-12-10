@@ -194,6 +194,9 @@ pub use lunarlight_webpush as webpush;
 #[cfg(feature = "activitypub")]
 pub use lunarlight_activitypub as activitypub;
 
+#[cfg(feature = "chat")]
+pub use lunarlight_chat as chat;
+
 #[cfg(feature = "egress")]
 pub use lunarlight_egress as egress;
 

@@ -1,0 +1,318 @@
+//! Why a post was not cut or its request not written, or the vendor's
+//! answer says the message was not posted.
+
+use std::fmt;
+use std::time::Duration;
+
+use lunarlight_secret::withheld::Quoted;
+
+use crate::vendor::Vendor;
+
+/// What went wrong, before a request was sent or in what the vendor
+/// answered.
+///
+/// None of them holds what was refused: a URL, a token and the vendor's
+/// words are the caller's or the vendor's, so an error names its kind, the
+/// vendor, the status, the vendor's own code for the refusal and the wait
+/// it asked for, and holds what the vendor said only as an excerpt with
+/// every credential withheld, apart from what it prints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Kind {
+    /// The post's title is nothing but white space.
+    NoTitle,
+    /// The post's link is not a web address written as one.
+    BadLink,
+    /// A webhook's URL or an API's base is not `https`, or plain `http` to
+    /// this machine, or has a login or a fragment.
+    BadUrl,
+    /// A channel or a room is not one the vendor names: empty, longer than
+    /// [`MOST_PLACE_BYTES`](crate::MOST_PLACE_BYTES), or not written as the
+    /// vendor writes its ids.
+    BadPlace,
+    /// A language is not two or three lower-case letters, as ISO 639
+    /// writes it.
+    BadLanguage,
+    /// An id of an earlier message is not one the vendor gives.
+    BadId,
+    /// The target cannot do what is asked of it: a base set for a webhook,
+    /// whose URL is whole, or a thread cut for another vendor.
+    Unsupported,
+    /// The Markdown cannot be read: [`Error::markdown`] says why.
+    Markdown,
+    /// A piece of the post that is never cut, a grapheme, a link, the
+    /// title or the content warning, is longer than a message may be.
+    TooNarrow,
+    /// The post is cut into more messages than the limits allow.
+    TooManyParts,
+    /// No message of the thread has the index asked for.
+    NoPart,
+    /// A message after the first is asked for, and the id of an earlier
+    /// message it is a reply to is not given.
+    Unthreaded,
+    /// A Matrix message is asked for and the post has no key, from which
+    /// its transaction id is drawn.
+    NoKey,
+    /// The vendor refused for its rate limit.
+    RateLimited,
+    /// The vendor did not take the credential, or the credential may not
+    /// post where it is asked to.
+    AuthFailed,
+    /// The webhook, or the channel it posts to, is gone: it was removed,
+    /// turned off or archived, and every post to it is refused until
+    /// another is given.
+    Gone,
+    /// The vendor answered that the message is larger than it takes.
+    TooLarge,
+    /// The vendor answered that it is down or failed on its side.
+    Down,
+    /// The vendor refused the request.
+    Refused,
+}
+
+impl Kind {
+    /// The kind's name, in `snake_case`: what a caller logs and matches on,
+    /// and what a vector expects.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::NoTitle => "no_title",
+            Self::BadLink => "bad_link",
+            Self::BadUrl => "bad_url",
+            Self::BadPlace => "bad_place",
+            Self::BadLanguage => "bad_language",
+            Self::BadId => "bad_id",
+            Self::Unsupported => "unsupported",
+            Self::Markdown => "markdown",
+            Self::TooNarrow => "too_narrow",
+            Self::TooManyParts => "too_many_parts",
+            Self::NoPart => "no_part",
+            Self::Unthreaded => "unthreaded",
+            Self::NoKey => "no_key",
+            Self::RateLimited => "rate_limited",
+            Self::AuthFailed => "auth_failed",
+            Self::Gone => "gone",
+            Self::TooLarge => "too_large",
+            Self::Down => "down",
+            Self::Refused => "refused",
+        }
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NoTitle => "the post has no title",
+            Self::BadLink => {
+                "the post's link is not https:// or http:// followed by printable ASCII with no \
+                 angle bracket"
+            }
+            Self::BadUrl => {
+                "the URL is not https, or plain http to this machine, or has a login or a fragment"
+            }
+            Self::BadPlace => "the channel or the room is not one the vendor names",
+            Self::BadLanguage => "the language is not two or three lower-case letters",
+            Self::BadId => "the id of an earlier message is not one the vendor gives",
+            Self::Unsupported => "the target cannot do what is asked of it",
+            Self::Markdown => "the Markdown cannot be read",
+            Self::TooNarrow => {
+                "a piece of the post that is never cut is longer than a message may be"
+            }
+            Self::TooManyParts => "the post is cut into more messages than the limits allow",
+            Self::NoPart => "the thread has no message of that index",
+            Self::Unthreaded => "the id of the message it replies to is not given",
+            Self::NoKey => "a Matrix message needs the post's key, and the post has none",
+            Self::RateLimited => "the vendor refused for its rate limit",
+            Self::AuthFailed => {
+                "the vendor did not take the credential, or it may not post there"
+            }
+            Self::Gone => "the webhook or the channel is gone",
+            Self::TooLarge => "the vendor answered that the message is too large",
+            Self::Down => "the vendor failed on its side",
+            Self::Refused => "the vendor refused the request",
+        })
+    }
+}
+
+/// Why a post was not cut, its request not written, or the vendor's answer
+/// did not take it: the kind, and what of the vendor's answer is part of
+/// the reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    kind: Kind,
+    vendor: Option<Vendor>,
+    status: Option<u16>,
+    code: Option<String>,
+    retry_after: Option<Duration>,
+    said: Option<Quoted>,
+    markdown: Option<lunarlight_markdown::Kind>,
+    sizes: Option<(usize, usize)>,
+}
+
+impl Error {
+    /// An error of `kind`, of no vendor in particular.
+    pub(crate) const fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            vendor: None,
+            status: None,
+            code: None,
+            retry_after: None,
+            said: None,
+            markdown: None,
+            sizes: None,
+        }
+    }
+
+    /// An error of `kind`, of `vendor`.
+    pub(crate) fn of(kind: Kind, vendor: Vendor) -> Self {
+        Self {
+            vendor: Some(vendor),
+            ..Self::new(kind)
+        }
+    }
+
+    /// The error the Markdown of a post for `vendor` was refused with.
+    pub(crate) fn unreadable(error: &lunarlight_markdown::Error, vendor: Vendor) -> Self {
+        match error.reason() {
+            lunarlight_markdown::Kind::TooNarrow { .. } => Self::of(Kind::TooNarrow, vendor),
+            reason => Self {
+                markdown: Some(reason),
+                ..Self::of(Kind::Markdown, vendor)
+            },
+        }
+    }
+
+    /// The same error, `count` where `most` may be.
+    pub(crate) fn sized(self, count: usize, most: usize) -> Self {
+        Self {
+            sizes: Some((count, most)),
+            ..self
+        }
+    }
+
+    /// The same error, the vendor having answered `status` with its own
+    /// `code`, asked to wait `retry_after`, and said `said`.
+    pub(crate) fn answered(
+        self,
+        status: u16,
+        code: Option<String>,
+        retry_after: Option<Duration>,
+        said: Option<Quoted>,
+    ) -> Self {
+        Self {
+            status: Some(status),
+            code,
+            retry_after,
+            said,
+            ..self
+        }
+    }
+
+    /// What went wrong.
+    #[must_use]
+    pub const fn reason(&self) -> Kind {
+        self.kind
+    }
+
+    /// What went wrong, in `snake_case`: the [`name`](Kind::name) of the
+    /// [`reason`](Self::reason), the same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        self.kind.name()
+    }
+
+    /// The vendor the post was for, where the error is of one.
+    #[must_use]
+    pub const fn vendor(&self) -> Option<Vendor> {
+        self.vendor
+    }
+
+    /// The status the vendor answered with, where its answer is the reason.
+    #[must_use]
+    pub const fn status(&self) -> Option<u16> {
+        self.status
+    }
+
+    /// The vendor's own name for the refusal, such as Slack's
+    /// `channel_not_found`, Discord's `10015` or Matrix's
+    /// `M_LIMIT_EXCEEDED`, where it named one of ASCII letters, digits and
+    /// `_`, of at most [`MOST_CODE`](crate::MOST_CODE) bytes.
+    #[must_use]
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
+    }
+
+    /// How long the vendor asked to be left alone, in its answer's body
+    /// where it names a wait there, else by its `Retry-After` or its
+    /// rate-limit fields. The wait is the vendor's word, with no ceiling:
+    /// whoever waits decides how long is too long.
+    #[must_use]
+    pub const fn retry_after(&self) -> Option<Duration> {
+        self.retry_after
+    }
+
+    /// What the vendor's answer said, at most
+    /// [`MOST_SAID`](lunarlight_http::call::MOST_SAID) characters of it
+    /// with every credential withheld, where it answered with a body that
+    /// was read.
+    ///
+    /// It is not part of the error's `Display`: a vendor's words may repeat
+    /// what it was sent, so a caller that logs them chooses to.
+    #[must_use]
+    pub const fn said(&self) -> Option<&Quoted> {
+        self.said.as_ref()
+    }
+
+    /// Why the Markdown was refused, where it was.
+    #[must_use]
+    pub const fn markdown(&self) -> Option<lunarlight_markdown::Kind> {
+        self.markdown
+    }
+
+    /// How many messages the post was cut into, and how many it may be,
+    /// where that is the reason.
+    #[must_use]
+    pub const fn sizes(&self) -> Option<(usize, usize)> {
+        self.sizes
+    }
+
+    /// Whether the same request may pass if it is sent again later: the
+    /// vendor refused for its rate limit or failed on its side.
+    #[must_use]
+    pub const fn transient(&self) -> bool {
+        matches!(self.kind, Kind::RateLimited | Kind::Down)
+    }
+}
+
+/// The vendor, the reason, then the status and the vendor's code, the wait
+/// it asked for and the sizes, where there are any; never what the vendor
+/// said.
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(vendor) = self.vendor {
+            write!(f, "{vendor}: ")?;
+        }
+        write!(f, "{}", self.kind)?;
+        if let Some(markdown) = self.markdown {
+            write!(f, " ({})", markdown.name())?;
+        }
+        match (self.status, &self.code) {
+            (Some(status), Some(code)) => write!(f, " ({status} {code})")?,
+            (Some(status), None) => write!(f, " ({status})")?,
+            _ => {}
+        }
+        if let Some(wait) = self.retry_after {
+            write!(f, ", and asked to wait {} s", wait.as_secs_f64())?;
+        }
+        if let Some((count, most)) = self.sizes {
+            write!(f, ": it is {count} messages, and may be {most}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests;

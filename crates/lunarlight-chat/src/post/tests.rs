@@ -1,0 +1,67 @@
+use super::*;
+
+#[test]
+fn a_title_is_folded_onto_one_line() {
+    let post = Post::new("  Release\n2.0\t is   out ", "text").unwrap();
+    assert_eq!(post.title(), "Release 2.0 is out");
+    assert_eq!(post.markdown(), "text");
+    assert_eq!(post.link_url(), None);
+    assert_eq!(post.color_value(), None);
+    assert_eq!(post.at(), None);
+    assert_eq!(post.idempotency_key(), None);
+}
+
+#[test]
+fn a_title_of_nothing_but_white_space_is_refused() {
+    for title in ["", " ", "\n\t "] {
+        assert_eq!(Post::new(title, "text").unwrap_err().reason(), Kind::NoTitle);
+    }
+}
+
+#[test]
+fn a_link_is_a_web_address_written_as_one() {
+    let post = Post::new("t", "").unwrap();
+    for taken in [
+        "https://example.org",
+        "http://example.org/a?b=c&d#e",
+        "https://example.org/%C3%A9",
+        "https://x",
+    ] {
+        let linked = post.clone().link(taken).unwrap();
+        assert_eq!(linked.link_url(), Some(taken));
+    }
+    for refused in [
+        "https://",
+        "http://",
+        "HTTPS://example.org",
+        "ftp://example.org",
+        "javascript:alert(1)",
+        "mailto:a@example.org",
+        "https://example.org/a b",
+        "https://example.org/<b>",
+        "https://example.org/>",
+        "https://bücher.example",
+        "https://example.org/\n",
+        "example.org",
+    ] {
+        assert_eq!(
+            post.clone().link(refused).unwrap_err().reason(),
+            Kind::BadLink,
+            "{refused}"
+        );
+    }
+}
+
+#[test]
+fn a_colour_a_time_and_a_key_are_kept() {
+    let at: Timestamp = "2026-10-31T12:00:00Z".parse().unwrap();
+    let key = IdempotencyKey::new("post-1").unwrap();
+    let post = Post::new("t", "")
+        .unwrap()
+        .color(0xE3, 0x9A, 0x26)
+        .time(at)
+        .key(&key);
+    assert_eq!(post.color_value(), Some(0x00E3_9A26));
+    assert_eq!(post.at(), Some(at));
+    assert_eq!(post.idempotency_key(), Some(&key));
+}

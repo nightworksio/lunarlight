@@ -1,0 +1,383 @@
+//! A vendor's answer, read as the message posted or as the refusal it
+//! names.
+//!
+//! A vendor answers a message it took with its id, or with nothing more
+//! than a success through a webhook, and a refusal with a body of its own
+//! making. What is read of that body is the id, or the vendor's own code
+//! for the refusal and the wait it asks for, never the rest of its words
+//! but as an excerpt with every credential withheld: a vendor's message may
+//! repeat what it was sent.
+
+use std::time::Duration;
+
+use lunarlight_http::MediaReading;
+use lunarlight_http::Response;
+use lunarlight_http::percent::{Kept, encode};
+use lunarlight_json::{Document, Limits, Node, Options, Step, Value, parse};
+
+use crate::error::{Error, Kind};
+use crate::post::web;
+use crate::target::{Target, Way, snowflake};
+use crate::vendor::{MATRIX_TO, Vendor};
+
+/// The most bytes of an answer that are read: a vendor answers with the
+/// message it posted, a few kilobytes, or a refusal, and a longer answer is
+/// read as one with nothing in it.
+pub const MOST_ANSWER_BYTES: usize = 64 * 1024;
+/// The most bytes of a message's id that is kept: an id longer than this,
+/// or not written as its vendor writes one, is not kept, and the message is
+/// posted all the same.
+pub const MOST_ID_BYTES: usize = 255;
+/// The most bytes of a vendor's code for a refusal that is kept.
+pub const MOST_CODE: usize = 64;
+
+/// How deep an answer is read. Every member read is at most two objects
+/// below the top.
+const MOST_DEPTH: usize = 16;
+
+/// Slack's Web API errors that refuse the token, or what it may do
+/// (<https://docs.slack.dev/reference/methods/chat.postMessage/#errors>).
+const SLACK_AUTH: [&str; 10] = [
+    "access_denied",
+    "account_inactive",
+    "ekm_access_denied",
+    "invalid_auth",
+    "invalid_token",
+    "missing_scope",
+    "no_permission",
+    "not_allowed_token_type",
+    "not_authed",
+    "token_revoked",
+];
+/// Slack's errors that say the webhook, or the channel, is gone: removed,
+/// turned off or archived (same page, and
+/// <https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/#handling-errors>).
+const SLACK_GONE: [&str; 9] = [
+    "channel_is_archived",
+    "channel_not_found",
+    "is_archived",
+    "no_active_hooks",
+    "no_service",
+    "no_service_id",
+    "no_team",
+    "team_disabled",
+    "user_not_found",
+];
+/// Slack's errors that say the message is too long.
+const SLACK_LARGE: [&str; 2] = ["msg_blocks_too_long", "msg_too_long"];
+/// Slack's errors that say it failed on its side.
+const SLACK_DOWN: [&str; 4] = [
+    "fatal_error",
+    "internal_error",
+    "request_timeout",
+    "service_unavailable",
+];
+/// Discord's codes of a channel or a webhook that is not there: `10003`,
+/// `Unknown Channel`, and `10015`, `Unknown Webhook`
+/// (<https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes>).
+const DISCORD_GONE: [&str; 2] = ["10003", "10015"];
+/// Discord's codes of a bot that may not post there: `50001`, `Missing
+/// Access`, and `50013`, `Missing Permissions` (same page).
+const DISCORD_AUTH: [&str; 2] = ["50001", "50013"];
+/// Discord's code of a request too large, `40005` (same page).
+const DISCORD_LARGE: &str = "40005";
+/// Matrix's codes of a token not taken or a room the account may not post
+/// to (<https://spec.matrix.org/latest/client-server-api/#standard-error-response>).
+const MATRIX_AUTH: [&str; 3] = ["M_FORBIDDEN", "M_MISSING_TOKEN", "M_UNKNOWN_TOKEN"];
+
+/// A message a vendor took: the vendor, its id for the message where it
+/// gives one, and where the message can be read, where that is known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Posted {
+    vendor: Vendor,
+    id: Option<String>,
+    permalink: Option<String>,
+}
+
+impl Posted {
+    /// The message of `vendor` whose id is `id`, as an earlier answer gave
+    /// it and the caller kept it, for a thread that is carried on later.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadId`] where `id` is not written as `vendor` writes a
+    /// message's id.
+    pub fn kept(vendor: Vendor, id: &str) -> Result<Self, Error> {
+        if !shaped(vendor, id) {
+            return Err(Error::of(Kind::BadId, vendor));
+        }
+        Ok(Self {
+            vendor,
+            id: Some(id.to_owned()),
+            permalink: None,
+        })
+    }
+
+    /// The vendor that took it.
+    #[must_use]
+    pub const fn vendor(&self) -> Vendor {
+        self.vendor
+    }
+
+    /// The vendor's id for the message: Slack's timestamp through its Web
+    /// API, Discord's snowflake, Matrix's event id, Mastodon's status id;
+    /// nothing through a Slack or a Teams webhook, which answer with none,
+    /// or where the id is not written as the vendor writes one.
+    #[must_use]
+    pub fn id(&self) -> Option<&str> {
+        self.id.as_deref()
+    }
+
+    /// Where the message can be read: a Matrix message's `matrix.to` link,
+    /// a Mastodon status's own page.
+    #[must_use]
+    pub fn permalink(&self) -> Option<&str> {
+        self.permalink.as_deref()
+    }
+}
+
+impl Target {
+    /// What `response`, the answer to a request this target wrote, says:
+    /// the message posted, with the vendor's id for it where it gave one,
+    /// or why not.
+    ///
+    /// A success is any `2xx`, but where Slack's Web API answers `"ok":
+    /// false`, as it answers every refusal. The message was taken whatever
+    /// its id is, so an id that is not written as the vendor writes one is
+    /// not kept, and a later message that replies to it cannot be written.
+    ///
+    /// # Errors
+    ///
+    /// For a refusal, with the status, the vendor's own code for it where
+    /// it names one, the wait it asks for, and an excerpt of what it said,
+    /// withheld:
+    ///
+    /// - [`Kind::RateLimited`] for `429`, Slack's `ratelimited` and
+    ///   Matrix's `M_LIMIT_EXCEEDED`, with the wait Discord's
+    ///   `retry_after` and Matrix's `retry_after_ms` name, else the
+    ///   `Retry-After`, else the rate-limit fields' reset, as Mastodon
+    ///   names it.
+    /// - [`Kind::AuthFailed`] for `401` and `403`, Slack's errors of a
+    ///   token, Discord's `50001` and `50013`, and Matrix's `M_FORBIDDEN`,
+    ///   `M_MISSING_TOKEN` and `M_UNKNOWN_TOKEN`.
+    /// - [`Kind::Gone`] for a webhook's `404` and `410`, Slack's errors of
+    ///   a webhook or a channel that is no more, and Discord's `10003` and
+    ///   `10015`.
+    /// - [`Kind::TooLarge`] for `413`, Slack's `msg_too_long`, Discord's
+    ///   `40005` and Matrix's `M_TOO_LARGE`.
+    /// - [`Kind::Down`] for `5xx` and Slack's errors of its own failure,
+    ///   with the wait its `Retry-After` asks for.
+    /// - [`Kind::Refused`] for any other, a redirect among them, which is
+    ///   never followed with a credential.
+    pub fn read(&self, response: &Response) -> Result<Posted, Error> {
+        let vendor = self.vendor;
+        let document = response
+            .body
+            .as_deref()
+            .filter(|body| body.len() <= MOST_ANSWER_BYTES)
+            .and_then(object);
+        let slack_api = vendor == Vendor::Slack && !self.is_webhook();
+        let refused_ok = slack_api
+            && response.succeeded()
+            && !document
+                .as_ref()
+                .and_then(|read| member(read, "ok"))
+                .is_some_and(|ok| matches!(ok.value(), Value::Bool(true)));
+        if response.succeeded() && !refused_ok {
+            let id = document
+                .as_ref()
+                .and_then(|read| text(read, id_member(vendor)))
+                .filter(|id| shaped(vendor, id))
+                .filter(|_| !self.is_webhook() || vendor == Vendor::Discord)
+                .map(ToOwned::to_owned);
+            return Ok(Posted {
+                vendor,
+                permalink: self.permalink(document.as_ref(), id.as_deref()),
+                id,
+            });
+        }
+        let code = coded(self, document.as_ref(), response);
+        let kind = classified(self, response.status, code.as_deref());
+        let said = response
+            .json_body(MediaReading::Strict)
+            .err()
+            .and_then(|refused| refused.said().cloned());
+        let retry_after = matches!(kind, Kind::RateLimited | Kind::Down)
+            .then(|| waited(vendor, document.as_ref(), response))
+            .flatten();
+        Err(Error::of(kind, vendor).answered(response.status, code, retry_after, said))
+    }
+
+    /// Where the message `id` can be read: a Matrix message's `matrix.to`
+    /// link, of its room and its event, or the page a Mastodon status
+    /// names, where it is a web address.
+    fn permalink(&self, read: Option<&Document<'_>>, id: Option<&str>) -> Option<String> {
+        match (&self.way, self.vendor) {
+            (Way::Api { place, .. }, Vendor::Matrix) => id.map(|id| {
+                format!(
+                    "{MATRIX_TO}#/{}/{}",
+                    encode(place.as_bytes(), Kept::UNRESERVED),
+                    encode(id.as_bytes(), Kept::UNRESERVED)
+                )
+            }),
+            (_, Vendor::Mastodon) => read
+                .and_then(|read| text(read, "url"))
+                .filter(|url| web(url))
+                .map(ToOwned::to_owned),
+            _ => None,
+        }
+    }
+}
+
+/// The member of a success that names the message: Slack's `ts`, Matrix's
+/// `event_id`, the others' `id`.
+const fn id_member(vendor: Vendor) -> &'static str {
+    match vendor {
+        Vendor::Slack => "ts",
+        Vendor::Matrix => "event_id",
+        Vendor::Discord | Vendor::Teams | Vendor::Mastodon => "id",
+    }
+}
+
+/// Whether `id` is written as `vendor` writes a message's id, at most
+/// [`MOST_ID_BYTES`]: Slack's timestamp, digits, a `.` and digits; a
+/// Discord snowflake; a Matrix event id, `$` and printable ASCII with no
+/// quote or backslash, which JSON writes as they are; a Mastodon id, of
+/// ASCII letters, digits, `-` and `_`, which covers Mastodon's numbers and
+/// the ids of the servers that speak its API. Teams gives no id.
+fn shaped(vendor: Vendor, id: &str) -> bool {
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    id.len() <= MOST_ID_BYTES
+        && match vendor {
+            Vendor::Slack => id
+                .split_once('.')
+                .is_some_and(|(seconds, sequence)| digits(seconds) && digits(sequence)),
+            Vendor::Discord => snowflake(id),
+            Vendor::Matrix => id.strip_prefix('$').is_some_and(|rest| {
+                !rest.is_empty()
+                    && rest
+                        .bytes()
+                        .all(|byte| byte.is_ascii_graphic() && byte != b'"' && byte != b'\\')
+            }),
+            Vendor::Mastodon => {
+                !id.is_empty()
+                    && id
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+            }
+            Vendor::Teams => false,
+        }
+}
+
+/// `body`, read as one JSON object in which no member is named twice, where
+/// it is one: a member named twice is read as the first by some readers and
+/// the last by others, so such an answer names nothing.
+fn object(body: &[u8]) -> Option<Document<'_>> {
+    let read = parse(
+        std::str::from_utf8(body).ok()?,
+        &Options::new().limits(Limits::default().bytes(MOST_ANSWER_BYTES).depth(MOST_DEPTH)),
+    )
+    .ok()?;
+    (matches!(read.root().value(), Value::Object(_)) && read.duplicates().next().is_none())
+        .then_some(read)
+}
+
+/// The member `name` of the top object of `read`.
+fn member<'d>(read: &'d Document<'_>, name: &str) -> Option<Node<'d>> {
+    read.find(&[Step::Key(name)])
+}
+
+/// The text of the member `name` of the top object of `read`.
+fn text<'d>(read: &'d Document<'_>, name: &str) -> Option<&'d str> {
+    member(read, name)?.as_str()
+}
+
+/// The vendor's own code for the refusal `read` answers, where it names
+/// one that is kept: ASCII letters, digits and `_`, at most [`MOST_CODE`]
+/// bytes.
+///
+/// Slack's is the word its webhook answers with, as text, or its Web
+/// API's `error`; Discord's its numeric `code`; Teams' its error's `code`;
+/// Matrix's its `errcode`. Mastodon names none: its refusal is a sentence.
+fn coded(target: &Target, read: Option<&Document<'_>>, response: &Response) -> Option<String> {
+    let named = match target.vendor {
+        Vendor::Slack if target.is_webhook() => response
+            .body
+            .as_deref()
+            .filter(|body| body.len() <= MOST_CODE.saturating_add(2))
+            .and_then(|body| std::str::from_utf8(body).ok())
+            .map(|said| said.trim().to_owned()),
+        Vendor::Slack => text(read?, "error").map(str::to_owned),
+        Vendor::Discord => match member(read?, "code")?.value() {
+            Value::Number(number) => Some(number.to_owned()),
+            _ => None,
+        },
+        Vendor::Teams => read?
+            .find(&[Step::Key("error"), Step::Key("code")])?
+            .as_str()
+            .map(str::to_owned),
+        Vendor::Matrix => text(read?, "errcode").map(str::to_owned),
+        Vendor::Mastodon => None,
+    }?;
+    let word = !named.is_empty()
+        && named.len() <= MOST_CODE
+        && named
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+    word.then_some(named)
+}
+
+/// The kind of refusal `status` and the vendor's `code` name, for
+/// `target`.
+fn classified(target: &Target, status: u16, code: Option<&str>) -> Kind {
+    let vendor = target.vendor;
+    let named = code.and_then(|code| match vendor {
+        Vendor::Slack if code == "ratelimited" => Some(Kind::RateLimited),
+        Vendor::Slack if SLACK_AUTH.contains(&code) => Some(Kind::AuthFailed),
+        Vendor::Slack if SLACK_GONE.contains(&code) => Some(Kind::Gone),
+        Vendor::Slack if SLACK_LARGE.contains(&code) => Some(Kind::TooLarge),
+        Vendor::Slack if SLACK_DOWN.contains(&code) => Some(Kind::Down),
+        Vendor::Discord if DISCORD_GONE.contains(&code) => Some(Kind::Gone),
+        Vendor::Discord if DISCORD_AUTH.contains(&code) => Some(Kind::AuthFailed),
+        Vendor::Discord if code == DISCORD_LARGE => Some(Kind::TooLarge),
+        Vendor::Matrix if code == "M_LIMIT_EXCEEDED" => Some(Kind::RateLimited),
+        Vendor::Matrix if MATRIX_AUTH.contains(&code) => Some(Kind::AuthFailed),
+        Vendor::Matrix if code == "M_TOO_LARGE" => Some(Kind::TooLarge),
+        _ => None,
+    });
+    named.unwrap_or(match status {
+        401 | 403 => Kind::AuthFailed,
+        404 | 410 if target.is_webhook() => Kind::Gone,
+        413 => Kind::TooLarge,
+        429 => Kind::RateLimited,
+        500.. => Kind::Down,
+        _ => Kind::Refused,
+    })
+}
+
+/// The wait an answer asks for: Discord's `retry_after`, in seconds, and
+/// Matrix's `retry_after_ms`, each where its body names one, else its
+/// `Retry-After`, else when its rate limit resets, as Mastodon's
+/// `X-RateLimit-Reset` names it.
+fn waited(vendor: Vendor, read: Option<&Document<'_>>, response: &Response) -> Option<Duration> {
+    let named = match vendor {
+        Vendor::Discord => match member(read?, "retry_after")?.value() {
+            Value::Number(seconds) => seconds
+                .parse::<f64>()
+                .ok()
+                .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok()),
+            _ => None,
+        },
+        Vendor::Matrix => match member(read?, "retry_after_ms")?.value() {
+            Value::Number(millis) => millis.parse::<u64>().ok().map(Duration::from_millis),
+            _ => None,
+        },
+        Vendor::Slack | Vendor::Teams | Vendor::Mastodon => None,
+    };
+    named
+        .or_else(|| response.retry_after())
+        .or_else(|| response.rate_limit_reset())
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,127 @@
+use std::time::Duration;
+
+use super::*;
+
+const KINDS: [Kind; 19] = [
+    Kind::NoTitle,
+    Kind::BadLink,
+    Kind::BadUrl,
+    Kind::BadPlace,
+    Kind::BadLanguage,
+    Kind::BadId,
+    Kind::Unsupported,
+    Kind::Markdown,
+    Kind::TooNarrow,
+    Kind::TooManyParts,
+    Kind::NoPart,
+    Kind::Unthreaded,
+    Kind::NoKey,
+    Kind::RateLimited,
+    Kind::AuthFailed,
+    Kind::Gone,
+    Kind::TooLarge,
+    Kind::Down,
+    Kind::Refused,
+];
+
+#[test]
+fn each_kind_has_a_name_of_its_own_and_says_what_it_is() {
+    let names: Vec<&str> = KINDS.iter().map(|kind| kind.name()).collect();
+    assert_eq!(
+        names,
+        [
+            "no_title",
+            "bad_link",
+            "bad_url",
+            "bad_place",
+            "bad_language",
+            "bad_id",
+            "unsupported",
+            "markdown",
+            "too_narrow",
+            "too_many_parts",
+            "no_part",
+            "unthreaded",
+            "no_key",
+            "rate_limited",
+            "auth_failed",
+            "gone",
+            "too_large",
+            "down",
+            "refused",
+        ]
+    );
+    let said: std::collections::BTreeSet<String> =
+        KINDS.iter().map(ToString::to_string).collect();
+    assert_eq!(said.len(), KINDS.len());
+}
+
+#[test]
+fn an_error_names_its_vendor_its_answer_and_its_sizes_and_never_what_was_said() {
+    let said = Quoted::new("token xoxb-1234-secret was refused");
+    let error = Error::of(Kind::RateLimited, Vendor::Discord).answered(
+        429,
+        Some("0".to_owned()),
+        Some(Duration::from_millis(1_500)),
+        Some(said.clone()),
+    );
+    assert_eq!(error.reason(), Kind::RateLimited);
+    assert_eq!(error.kind(), "rate_limited");
+    assert_eq!(error.vendor(), Some(Vendor::Discord));
+    assert_eq!(error.status(), Some(429));
+    assert_eq!(error.code(), Some("0"));
+    assert_eq!(error.retry_after(), Some(Duration::from_millis(1_500)));
+    assert_eq!(error.said(), Some(&said));
+    assert!(error.transient());
+    assert_eq!(
+        error.to_string(),
+        "Discord: the vendor refused for its rate limit (429 0), and asked to wait 1.5 s"
+    );
+    let bare = Error::of(Kind::Refused, Vendor::Teams).answered(400, None, None, None);
+    assert_eq!(bare.to_string(), "Microsoft Teams: the vendor refused the request (400)");
+    assert!(!bare.transient());
+    assert!(Error::of(Kind::Down, Vendor::Slack).transient());
+}
+
+#[test]
+fn an_error_of_no_vendor_or_of_sizes_says_so() {
+    let error = Error::new(Kind::NoTitle);
+    assert_eq!(error.vendor(), None);
+    assert_eq!(error.status(), None);
+    assert_eq!(error.code(), None);
+    assert_eq!(error.said(), None);
+    assert_eq!(error.markdown(), None);
+    assert_eq!(error.sizes(), None);
+    assert_eq!(error.to_string(), "the post has no title");
+    let sized = Error::of(Kind::TooManyParts, Vendor::Slack).sized(12, 10);
+    assert_eq!(sized.sizes(), Some((12, 10)));
+    assert_eq!(
+        sized.to_string(),
+        "Slack: the post is cut into more messages than the limits allow: it is 12 messages, and may be 10"
+    );
+}
+
+#[test]
+fn markdown_that_cannot_be_read_is_named_by_its_own_kind() {
+    use lunarlight_markdown::chat::{Escape, Links, Measure, Profile};
+
+    let narrow = Profile::new(Escape::Neutral, Links::Spelled)
+        .length(Measure::Chars, 1)
+        .chunk("e\u{301}")
+        .map(|_| ())
+        .unwrap_err();
+    let error = Error::unreadable(&narrow, Vendor::Matrix);
+    assert_eq!(error.reason(), Kind::TooNarrow);
+    assert_eq!(error.markdown(), None);
+    let large = Profile::new(Escape::Neutral, Links::Spelled)
+        .limits(lunarlight_markdown::Limits::default().bytes(2))
+        .convert("abc")
+        .unwrap_err();
+    let error = Error::unreadable(&large, Vendor::Matrix);
+    assert_eq!(error.reason(), Kind::Markdown);
+    assert_eq!(error.markdown(), Some(large.reason()));
+    assert_eq!(
+        error.to_string(),
+        format!("Matrix: the Markdown cannot be read ({})", large.kind())
+    );
+}

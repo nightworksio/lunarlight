@@ -1,0 +1,46 @@
+//! The constants the twins in other languages hold themselves to, written
+//! into `tables.json` for their tests to read: each vendor's limits, and
+//! the bounds of what is read of an answer, so that no implementation
+//! posts what another cuts or keeps what another drops.
+
+use lunarlight_testkit::tables::Tables;
+use serde_json::json;
+
+use crate::{
+    DISCORD_API, MASTODON_URL_LENGTH, MOST_ANSWER_BYTES, MOST_CODE, MOST_DISCORD_CONTENT_CHARS,
+    MOST_DISCORD_DESCRIPTION_CHARS, MOST_DISCORD_EMBED_CHARS, MOST_DISCORD_NONCE_CHARS,
+    MOST_DISCORD_TITLE_CHARS, MOST_ID_BYTES, MOST_MASTODON_STATUS, MOST_MASTODON_TITLE,
+    MOST_MATRIX_CONTENT_BYTES, MOST_MATRIX_TITLE_BYTES, MOST_PARTS, MOST_PLACE_BYTES,
+    MOST_SLACK_BLOCKS, MOST_SLACK_SECTION_CHARS, MOST_SLACK_TITLE_CHARS, MOST_TEAMS_BYTES,
+    MOST_TEAMS_TITLE_BYTES, SLACK_API,
+};
+
+#[test]
+fn the_tables_are_the_constants() {
+    Tables::new(env!("CARGO_MANIFEST_DIR"))
+        .check(&json!({
+            "DISCORD_API": DISCORD_API,
+            "MASTODON_URL_LENGTH": MASTODON_URL_LENGTH,
+            "MOST_ANSWER_BYTES": MOST_ANSWER_BYTES,
+            "MOST_CODE": MOST_CODE,
+            "MOST_DISCORD_CONTENT_CHARS": MOST_DISCORD_CONTENT_CHARS,
+            "MOST_DISCORD_DESCRIPTION_CHARS": MOST_DISCORD_DESCRIPTION_CHARS,
+            "MOST_DISCORD_EMBED_CHARS": MOST_DISCORD_EMBED_CHARS,
+            "MOST_DISCORD_NONCE_CHARS": MOST_DISCORD_NONCE_CHARS,
+            "MOST_DISCORD_TITLE_CHARS": MOST_DISCORD_TITLE_CHARS,
+            "MOST_ID_BYTES": MOST_ID_BYTES,
+            "MOST_MASTODON_STATUS": MOST_MASTODON_STATUS,
+            "MOST_MASTODON_TITLE": MOST_MASTODON_TITLE,
+            "MOST_MATRIX_CONTENT_BYTES": MOST_MATRIX_CONTENT_BYTES,
+            "MOST_MATRIX_TITLE_BYTES": MOST_MATRIX_TITLE_BYTES,
+            "MOST_PARTS": MOST_PARTS,
+            "MOST_PLACE_BYTES": MOST_PLACE_BYTES,
+            "MOST_SLACK_BLOCKS": MOST_SLACK_BLOCKS,
+            "MOST_SLACK_SECTION_CHARS": MOST_SLACK_SECTION_CHARS,
+            "MOST_SLACK_TITLE_CHARS": MOST_SLACK_TITLE_CHARS,
+            "MOST_TEAMS_BYTES": MOST_TEAMS_BYTES,
+            "MOST_TEAMS_TITLE_BYTES": MOST_TEAMS_TITLE_BYTES,
+            "SLACK_API": SLACK_API,
+        }))
+        .unwrap();
+}
