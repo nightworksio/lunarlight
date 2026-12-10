@@ -1,6 +1,6 @@
 // JSON Web Keys (RFC 7517), one at a time and as a set.
 
-import { type Bytes, counts, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, counts, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -15,12 +15,6 @@ import { fromBase64url } from './base64url.ts';
 import { KeyError, naming } from './error.ts';
 import { ED25519_SEED_LENGTH, PrivateKey, SharedKey } from './private.ts';
 import { ED25519_LENGTH, MOST_TEXT_BYTES, PublicKey } from './public.ts';
-
-/** The most lists and objects that one may be within, as the Rust crate reads JSON. */
-const DEEPEST = 127;
-
-/** Half of a character, which the other half does not follow or precede. */
-const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 /** The members of a JWK, as JSON reads them. */
 type Members = Readonly<Record<string, unknown>>;
@@ -131,7 +125,7 @@ export class Jwk {
             if (json.length > MOST_TEXT_BYTES) {
                 throw new KeyError('too_large');
             }
-            return fromMembers(parsed(json) ?? refused('json'), name);
+            return fromMembers(jsonObject(json) ?? refused('json'), name);
         });
     }
 
@@ -239,7 +233,7 @@ export class JwkSet {
         if (bytes.length > limits.mostBytes()) {
             refused('too_large');
         }
-        const listed = (parsed(bytes) ?? refused('json'))['keys'];
+        const listed = (jsonObject(bytes) ?? refused('json'))['keys'];
         if (!Array.isArray(listed)) {
             refused('json');
         }
@@ -390,61 +384,6 @@ function okp(members: Members, name: string | undefined): Held {
 
 function refused(kind: KeyError['kind']): never {
     throw new KeyError(kind);
-}
-
-/**
- * The object `json` holds, read as the Rust crate reads JSON: half a character, a number past the
- * largest there is, and a value deeper than {@link DEEPEST} are refused, where `JSON.parse` would
- * take them. Nothing where it holds anything else.
- */
-export function parsed(json: Uint8Array): Readonly<Record<string, unknown>> | undefined {
-    const text = textOf(json);
-    let read: unknown;
-    try {
-        read =
-            text === undefined || tooDeep(text)
-                ? undefined
-                : JSON.parse(text, (key, value: unknown) => {
-                      if (
-                          HALF.test(key) ||
-                          (typeof value === 'string' && HALF.test(value)) ||
-                          value === Infinity ||
-                          value === -Infinity
-                      ) {
-                          throw new KeyError('json');
-                      }
-                      return value;
-                  });
-    } catch {
-        read = undefined;
-    }
-    return typeof read === 'object' && read !== null && !Array.isArray(read)
-        ? (read as Members)
-        : undefined;
-}
-
-/** Whether `text` has a list or an object deeper than {@link DEEPEST}, outside of its strings. */
-function tooDeep(text: string): boolean {
-    let depth = 0;
-    let within = false;
-    let escaped = false;
-    for (const character of text) {
-        if (within) {
-            // An escaped character is passed over, so an escaped quote ends nothing.
-            within = escaped || character !== '"';
-            escaped = !escaped && character === '\\';
-        } else if (character === '"') {
-            within = true;
-        } else if (character === '[' || character === '{') {
-            depth++;
-            if (depth > DEEPEST) {
-                return true;
-            }
-        } else if (character === ']' || character === '}') {
-            depth--;
-        }
-    }
-    return false;
 }
 
 /** The text of the member `name`, where it is there. A member that is not text is refused. */

@@ -12,12 +12,12 @@
 // algorithm makes is no signature, which is told once the key is, so that a key that cannot be
 // used is said first.
 
-import { type Bytes, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, jsonObject, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Algorithm, fromJws } from './algorithm.ts';
 import { base64url, fromBase64url } from './base64url.ts';
-import { type Jwk, type JwkSet, parsed } from './jwk.ts';
+import { type Jwk, type JwkSet } from './jwk.ts';
 import type { PrivateKey, SharedKey } from './private.ts';
 import { MOST_RSA_BITS, type PublicKey } from './public.ts';
 
@@ -146,7 +146,7 @@ export class Compact {
             Bytes,
             Bytes,
         ];
-        const header = parsed(head) ?? malformed();
+        const header = jsonObject(head) ?? malformed();
         // A key is named by text alone: a `kid` of another type names no key, and is not read as
         // naming none.
         if (Object.hasOwn(header, 'kid') && typeof header['kid'] !== 'string') {
