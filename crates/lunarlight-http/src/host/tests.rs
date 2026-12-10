@@ -318,6 +318,14 @@ fn every_set_of_the_list_is_read() {
         .lines()
         .filter_map(|line| line.split_once(' ').map(|(set, _)| set))
         .collect();
-    assert_eq!(sets, ["date", "registry", "private", "customary"]);
+    assert_eq!(
+        sets,
+        [
+            "special-use-domain-names",
+            "registry",
+            "private",
+            "customary"
+        ]
+    );
     assert!(SPECIAL_USE.lines().nth(1).unwrap().split(' ').count() > 40);
 }
