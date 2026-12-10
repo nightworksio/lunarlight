@@ -1,0 +1,33 @@
+{
+  "component": "webhook",
+  "case": "id-token/at-1970-the-token-is-issued",
+  "input": {
+    "now": "1970-01-01T00:00:00.500Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjowLCJleHAiOjEwMCwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4ifQ.2APlwnLgrdOAF7lFfyUPl9CQNMW8E6k6OdsxcRn0vKBy-d1Nt7cK5Byaszrtqub3WuD2B8TxCkDVFjnW4a5kCw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "leeway": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:b3648782e93e6035c17f38610fcd152c5ce8ba87ac0bc8946c28911bb7191f10"
+    }
+  }
+}

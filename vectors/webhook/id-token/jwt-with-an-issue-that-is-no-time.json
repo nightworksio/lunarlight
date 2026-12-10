@@ -1,0 +1,31 @@
+{
+  "component": "webhook",
+  "case": "id-token/jwt-with-an-issue-that-is-no-time",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsImF1ZCI6Imh0dHBzOi8vaG9va3MuZXhhbXBsZSIsImlhdCI6InRoZW4iLCJleHAiOjE4MDAwMDAzMDAsIm5iZiI6MTc5OTk5OTk5MCwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4ifQ.R4aOaIIOdhbIbhNDgU9_Cwig11EMWpiKYN1TnUrLpgn-vXLIlUXfQjnvAtWzGJDgnm9jbqNP14WwmngedS9jAQ",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "profile": "jwt"
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance",
+    "timing": "not_whole"
+  }
+}

@@ -24,9 +24,7 @@
     }
   },
   "expect": {
-    "ok": {
-      "proof": "presented",
-      "id": "openid:234600302f96c04a02a6003062f531b573792882bf7cc7d08498a32c40b9cdab"
-    }
+    "error": "outside_tolerance",
+    "timing": "not_whole"
   }
 }

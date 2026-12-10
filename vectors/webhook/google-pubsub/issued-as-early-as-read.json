@@ -28,9 +28,7 @@
     "body": "{\"message\":{}}"
   },
   "expect": {
-    "ok": {
-      "proof": "presented",
-      "id": null
-    }
+    "error": "outside_tolerance",
+    "timing": "not_whole"
   }
 }

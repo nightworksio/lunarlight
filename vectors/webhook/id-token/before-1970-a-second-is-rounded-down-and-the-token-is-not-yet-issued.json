@@ -2,16 +2,16 @@
   "component": "webhook",
   "case": "id-token/before-1970-a-second-is-rounded-down-and-the-token-is-not-yet-issued",
   "input": {
-    "now": "1969-12-31T23:59:58.500Z",
+    "now": "1969-12-31T23:59:59.500Z",
     "id_token": {
-      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjotMSwiZXhwIjoxMDB9.Mf8RqXsQczbQTPtsJ400sBQm2PTTOO5rw6mPYhARLOyL1WXgHBktdsecaJhalEEscRK7lKpcu-W0teeHkPEtAQ",
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjowLCJleHAiOjEwMCwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4ifQ.2APlwnLgrdOAF7lFfyUPl9CQNMW8E6k6OdsxcRn0vKBy-d1Nt7cK5Byaszrtqub3WuD2B8TxCkDVFjnW4a5kCw",
       "jwks": {
         "keys": [
           {
             "kty": "OKP",
             "crv": "Ed25519",
-            "x": "v_e8OAD23ewB9YHPHTl1VA07pn6XlpsWWfQFuegiOcI",
-            "kid": "ed-far"
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
           }
         ]
       },
@@ -25,6 +25,7 @@
     }
   },
   "expect": {
-    "error": "outside_tolerance"
+    "error": "outside_tolerance",
+    "timing": "issued_ahead"
   }
 }

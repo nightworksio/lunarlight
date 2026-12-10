@@ -1,0 +1,31 @@
+{
+  "component": "webhook",
+  "case": "id-token/time-negative-issued-a-second-before-1970",
+  "input": {
+    "now": "1969-12-31T23:59:58.500Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjotMSwiZXhwIjoxMDB9.Mf8RqXsQczbQTPtsJ400sBQm2PTTOO5rw6mPYhARLOyL1WXgHBktdsecaJhalEEscRK7lKpcu-W0teeHkPEtAQ",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "v_e8OAD23ewB9YHPHTl1VA07pn6XlpsWWfQFuegiOcI",
+            "kid": "ed-far"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "leeway": 0
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance",
+    "timing": "not_whole"
+  }
+}

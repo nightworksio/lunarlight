@@ -28,6 +28,6 @@
     "body": "{\"message\":{}}"
   },
   "expect": {
-    "error": "algorithm"
+    "error": "unfit_key"
   }
 }

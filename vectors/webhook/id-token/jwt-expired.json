@@ -1,0 +1,31 @@
+{
+  "component": "webhook",
+  "case": "id-token/jwt-expired",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsImF1ZCI6Imh0dHBzOi8vaG9va3MuZXhhbXBsZSIsImV4cCI6MTc5OTk5OTQwMCwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4ifQ.5Wx1vRg1FrGYAUyGr5gLHufeUXIzjZHYqxChAL6cteMJQII8HiQkOyrtOjssGaQzVgwRwfuWSq03Jm_gfZVODw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "profile": "jwt"
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance",
+    "timing": "expired"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "webhook",
+  "case": "id-token/jwt-without-an-issue-held-as-an-id-token",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiZXhwIjoxODAwMDAwMzAwLCJuYmYiOjE3OTk5OTk5OTAsInJlcG9zaXRvcnkiOiJvcmcvcGx1Z2luIn0.sPFx_c-soouBUcQGXAnwg7fybcmuNOZN-uN5ITK3f0VMHMhd0zWox6G24SElTPid-j-2zCbegV6r0Z98eirlBw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance",
+    "timing": "no_issue"
+  }
+}

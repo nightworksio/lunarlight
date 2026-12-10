@@ -16,7 +16,10 @@ Check a new one with `gitleaks dir vectors/webhook`.
 
 The tokens of the `openid` and `id_token` vectors are signed with RSA and
 Ed25519 keys made for these vectors alone, which are test keys with no other
-use. Only their public halves are here, as each vector's `jwks`.
+use. Only their public halves are here, as each vector's `jwks`. The
+Ed25519 key `ed-two` signed its tokens through OpenSSL, and its private half
+was not kept. A token `signed-by-nobody` is another vector's with its
+signature written over.
 
 A `jwks` is read as `crypto` reads a JWK set: one that is not an object with
 a list of `keys` is refused as `unusable_key`, and a member it cannot read is
@@ -37,7 +40,7 @@ one that names no key takes the only key that was read.
 | `method`, `url` | How it was sent, for a vendor that signs that. |
 | `seen` | Where it is present, the delivery is also asked to be new, of a store that has seen these ids. |
 | `openid` | In place of `vendor` and `keys`, `{ "jwks", "audience", "email" }`: the delivery carries Google's signed token. |
-| `id_token` | In place of everything but `now` and `seen`, an ID token and the rules it is held to: `{ "token", "jwks", "issuers", "audiences", "party", "nonce", "algorithms", "leeway", "max_age", "lifetime", "claims" }`. `issuers` and `audiences` are lists of one or more; the rest may be left out. `leeway`, `max_age` and `lifetime` are whole seconds, the leeway 60 where it is left out. `algorithms` names each by its JWS name, `RS256` or `EdDSA`. `claims` is an object of a pattern by the claim's name. |
+| `id_token` | In place of everything but `now` and `seen`, an ID token and the rules it is held to: `{ "token", "jwks", "issuers", "audiences", "profile", "party", "nonce", "algorithms", "leeway", "max_age", "lifetime", "fewest_rsa_bits", "claims", "screen" }`. `issuers` and `audiences` are lists of one or more; the rest may be left out. `profile` is `id_token`, where it is left out, or `jwt`, a bearer token of RFC 7519 that need not carry `sub` or `iat`, though `iat` is asked for once `lifetime` is given. `leeway`, `max_age` and `lifetime` are whole seconds, the leeway 60 where it is left out. `fewest_rsa_bits` is the fewest bits an RSA key is taken with, which only rises: below 2041 it leaves 2041, and a key above 2041 and below it is `unfit_key`. `algorithms` names each by its JWS name, `RS256` or `EdDSA`. `claims` is an object of a pattern by the claim's name. Where `screen` is `true`, the token is first held with no key to its form, its algorithm, its issuer, its audience and its times, and refused there where it would be, and then checked whole; a token the check accepts, the screen passes. |
 
 ## The answer
 
@@ -48,4 +51,15 @@ everything it signed, in hex. It is `null` where nothing was signed. An ID
 token's is `openid:` and the SHA-256 of its first two parts and the dot
 between them, as they were presented.
 
-An error's kind is the name of the refusal in `snake_case`.
+An error's kind is the name of the refusal in `snake_case`. An
+`outside_tolerance` names the time it is about as `timing`, beside its kind:
+`expired` and `issued_ahead` for a time a scheme signs that is past or ahead
+of the tolerance, and for a token, in the order they are asked, `no_expiry`,
+`no_issue` or `not_whole` for a time it lacks or does not write as a whole
+number of seconds from 1970 to 2^53 - 1 (read by its value, so `1.0` is a
+time and `-1` is not), then `expired`, `not_yet` for an `nbf` ahead,
+`issued_ahead`, `backward` for an expiry before the issue, and `too_long`
+for a lifetime longer than `lifetime`. A token signed with an algorithm that
+is not accepted is `algorithm`, one whose header marks a member `crit` is
+`critical`, and one whose key is not for its algorithm, or is shorter than
+`fewest_rsa_bits`, is `unfit_key`.

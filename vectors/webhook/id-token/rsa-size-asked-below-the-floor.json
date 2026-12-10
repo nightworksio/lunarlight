@@ -1,0 +1,30 @@
+{
+  "component": "webhook",
+  "case": "id-token/rsa-size-asked-below-the-floor",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InNob3J0In0.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxNzk5OTk5OTkwLCJuYmYiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiZjNjMmExIiwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4iLCJyZXBvc2l0b3J5X2lkIjo0MiwicmVmIjoicmVmcy9oZWFkcy9tYWluIiwicmVmX3Byb3RlY3RlZCI6dHJ1ZSwiam9iX3dvcmtmbG93X3JlZiI6Im9yZy9wbHVnaW4vLmdpdGh1Yi93b3JrZmxvd3MvcmVsZWFzZS55bWxAcmVmcy9oZWFkcy9tYWluIn0.EHXg_z8jZIIU7k-Tjiia4B-25oN3OIAekur0VG-uktJQr_-iTeGSmsEqMjIKAw3M7u1O4Rfhuo_eeLUCVBwxClf1rAV7MM1U-PZfB3D267UOtBR4XgibL6WW0dJms8lIN_X4nu8UYL5hbLQS0GpIVXI9R4yV92g5tXwmIir3LuI",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "wCFTVhlqz2lJ5dYMyi50e1LA63hG0bzsy1DsI1mMDHkcscSC2dw7V9dyxmj5bldLpELnlzYmif-68DNfIjHOXuGKMbER_LPVCgxEa8Q17dH8zL8LKH-2xPUetVw6zFgNXxmE6l1HVpa8-H9kMXvdiO1r3w0FDyT7sDb2iIX4pQs",
+            "e": "AQAB",
+            "kid": "short"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "fewest_rsa_bits": 1024
+    }
+  },
+  "expect": {
+    "error": "unusable_key"
+  }
+}

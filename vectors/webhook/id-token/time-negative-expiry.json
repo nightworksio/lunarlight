@@ -1,0 +1,30 @@
+{
+  "component": "webhook",
+  "case": "id-token/time-negative-expiry",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiZXhwIjotMSwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4ifQ.A6ikL8Lh8JTadBC-KXos0Pf50wJRue4jPUtNoo6pZiKzBaUoTTOuMhMUdNXJjBbpyLw6Dr_ZNSkRlRKgH8unCg",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "error": "outside_tolerance",
+    "timing": "not_whole"
+  }
+}

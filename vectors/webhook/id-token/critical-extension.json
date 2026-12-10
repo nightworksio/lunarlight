@@ -32,6 +32,6 @@
     }
   },
   "expect": {
-    "error": "algorithm"
+    "error": "critical"
   }
 }

@@ -1,0 +1,41 @@
+{
+  "component": "webhook",
+  "case": "id-token/screen-passes-and-a-claim-does-not-match",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6InJzYS1vbmUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjoxNzk5OTk5OTkwLCJuYmYiOjE3OTk5OTk5OTAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiZjNjMmExIiwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4iLCJyZXBvc2l0b3J5X2lkIjo0MiwicmVmIjoicmVmcy9oZWFkcy9tYWluIiwicmVmX3Byb3RlY3RlZCI6dHJ1ZSwiam9iX3dvcmtmbG93X3JlZiI6Im9yZy9wbHVnaW4vLmdpdGh1Yi93b3JrZmxvd3MvcmVsZWFzZS55bWxAcmVmcy9oZWFkcy9tYWluIn0.tD5bs5qmLhYaSpYi2SXAFKzPk016wQJ9WVoBDmSFyKJt7v6nCn-8XqzMSrEvaFM8H9ehlBRX1uV8c94GUZANP2t5sSPAsx5HNMDB3pFT3rPTjyo24izzeEuPwQbJlnPT6Xu7kLilqBaw7g1YyfwqVRP63FX7OUCTU72nfoszrU31O_T1uiTbt2Awz-nmNFFZ9ONo-bQEmvy6v7Vve7IYnWgcg0w3aBlBpdzpzCAdulfS20dscbJTtqOx-5z0_OLic6NBnn2t3RfMMvPytKy2bkQRbXQhmoBfpWmHEmKjiod9bmhcIPOogPM-EJhF3wU0RKzPPA5V59f8lBBhZf4v_A",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "n": "0tAb5MEW6zHipHTRdIWPpGHienOp-TodW3e8DQsA2Nyc3TVKGwgPhREmoo40Kafb-5dIGvQ2A-bhyj3ej7DX3qznmCvIExBm3doPUWd1yOzzBz7iVqFD5JbHR6_Y2iqtaCmzhpx8e3um1WyZMV_gmCXFgJ9civzbHzD1IMPttpooOMPFM-d_ibMSAGVaOjI_8uOvEvPvd7pz6BdurXDAaDMiox90KaYwF7KvMZ-rJ8awNJPT58Y-J-yPnshmRT8jItBG1BnDIECoCBn21VkhZhXBqZmg14oPUhVVlwhHlQKn3sIM9wsN8w1NTTfAUQhkqTtRUnFvONMPjY_bkEFxNQ",
+            "e": "AQAB",
+            "kid": "rsa-one",
+            "alg": "RS256",
+            "use": "sig"
+          },
+          {
+            "crv": "Ed25519",
+            "x": "R-0KqthE5uE4Qg0KeyAGdhnSq2qbm8m1xN_EBuz_920",
+            "kty": "OKP",
+            "kid": "ed-one"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "claims": {
+        "repository": "other/*"
+      },
+      "screen": true
+    }
+  },
+  "expect": {
+    "error": "wrong_claim"
+  }
+}

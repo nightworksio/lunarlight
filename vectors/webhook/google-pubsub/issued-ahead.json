@@ -28,6 +28,7 @@
     "body": "{\"message\":{}}"
   },
   "expect": {
-    "error": "outside_tolerance"
+    "error": "outside_tolerance",
+    "timing": "issued_ahead"
   }
 }

@@ -24,6 +24,7 @@
     "url": "https://hooks.example.com/a%3Ab?x=%3A%2Fy%26&z=%253A#top"
   },
   "expect": {
-    "error": "outside_tolerance"
+    "error": "outside_tolerance",
+    "timing": "expired"
   }
 }

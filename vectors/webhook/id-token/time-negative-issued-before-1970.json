@@ -1,6 +1,6 @@
 {
   "component": "webhook",
-  "case": "id-token/before-1970-a-second-is-rounded-down-and-the-token-has-not-expired",
+  "case": "id-token/time-negative-issued-before-1970",
   "input": {
     "now": "1969-12-31T23:59:59.500Z",
     "id_token": {
@@ -25,9 +25,7 @@
     }
   },
   "expect": {
-    "ok": {
-      "id": "openid:9d39d7fd95009c6e80b6d2f60b1a679b8fdd34d8e2792def1d5e83b736cf6e0e",
-      "proof": "presented"
-    }
+    "error": "outside_tolerance",
+    "timing": "not_whole"
   }
 }

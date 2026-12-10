@@ -1,0 +1,34 @@
+{
+  "component": "webhook",
+  "case": "id-token/jwt-with-a-lifetime-and-an-issue",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsImF1ZCI6Imh0dHBzOi8vaG9va3MuZXhhbXBsZSIsImlhdCI6MTc5OTk5OTk5MCwiZXhwIjoxODAwMDAwMzAwLCJuYmYiOjE3OTk5OTk5OTAsInJlcG9zaXRvcnkiOiJvcmcvcGx1Z2luIn0.FxW_51rotrOb5mjEbO5jJnr-GN3lSrAz7z_cdKsTGqoT4Y6ya6kw3dapFH3QeuRzy63l44zoH0vOORQT52PvAg",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "profile": "jwt",
+      "lifetime": 3600
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:6aff1b1f2b81fe8b195b664bcd61747c5299051a89ded1f3d310d78955895908"
+    }
+  }
+}

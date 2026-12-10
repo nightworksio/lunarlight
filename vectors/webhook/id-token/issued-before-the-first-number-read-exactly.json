@@ -24,6 +24,7 @@
     }
   },
   "expect": {
-    "error": "outside_tolerance"
+    "error": "outside_tolerance",
+    "timing": "not_whole"
   }
 }

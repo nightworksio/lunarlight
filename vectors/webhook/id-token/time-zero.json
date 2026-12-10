@@ -1,0 +1,32 @@
+{
+  "component": "webhook",
+  "case": "id-token/time-zero",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjowLCJleHAiOjE4MDAwMDAzMDAsIm5iZiI6MCwicmVwb3NpdG9yeSI6Im9yZy9wbHVnaW4ifQ.z7YHhxhhMt1gsRVl02nU7tzWY6ji-FhT-qJ5KBtXz_m-ZM3dZhFwPKlQUeo5MMQ-iQBkPcS5r0PwGsmR4VcNAw",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "proof": "presented",
+      "id": "openid:a104b8935f7282e8c8d66b087b576e73e527d7fbd76821016b7ee59192de791d"
+    }
+  }
+}

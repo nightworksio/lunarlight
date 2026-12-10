@@ -1,0 +1,30 @@
+{
+  "component": "webhook",
+  "case": "id-token/jwt-with-an-empty-subject",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "id_token": {
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLXR3byIsInR5cCI6IkpXVCJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6IiIsImF1ZCI6Imh0dHBzOi8vaG9va3MuZXhhbXBsZSIsImlhdCI6MTc5OTk5OTk5MCwiZXhwIjoxODAwMDAwMzAwLCJuYmYiOjE3OTk5OTk5OTAsInJlcG9zaXRvcnkiOiJvcmcvcGx1Z2luIn0.C67ZbWh0T6PHHRTYKOMMmH9BJV1uCiooyNsO4uwtosBoK5Qu2MIbfViD_t3qJDTq86H99k1kmJ7H_00459RcAg",
+      "jwks": {
+        "keys": [
+          {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "5u87n8H1t6RRaFiAhknNBxuFw7PulpkVoYQniXZGfwg",
+            "kid": "ed-two"
+          }
+        ]
+      },
+      "issuers": [
+        "https://token.actions.example"
+      ],
+      "audiences": [
+        "https://hooks.example"
+      ],
+      "profile": "jwt"
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
