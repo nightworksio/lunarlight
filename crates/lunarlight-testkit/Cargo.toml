@@ -80,6 +80,9 @@ serde = { workspace = true, features = ["derive", "std"], optional = true }
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The host's generator, which a store over the fake bucket draws its
+# versionstamps from in its test.
+lunarlight-rand = { workspace = true, features = ["system"] }
 # The SQL suite is proved on a real database, which no fake of one can stand in
 # for.
 lunarlight-store-sqlite.workspace = true
