@@ -54,7 +54,9 @@ pub const MOST_UPDATES: usize = 256;
 
 /// The most bytes of a package's name, or of a value of the metadata block,
 /// that are kept: npm holds a name to 214 bytes. A longer one is no
-/// registry's, and its line is not read.
+/// registry's, and its line is not read. The package of a subject that is
+/// the whole of what a message says is held to [`MOST_TITLE_BYTES`](crate::MOST_TITLE_BYTES) instead,
+/// as [`Bump::read`] holds it.
 pub const MOST_FIELD_BYTES: usize = 256;
 
 /// Which part of a message says a package moves.
