@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "flow/gitlab-required-checks-pipeline-twice",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "required_checks": "main"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"protected\": true, \"commit\": {\"id\": \"c1\"}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"only_allow_merge_if_pipeline_succeeds\": true, \"only_allow_merge_if_pipeline_succeeds\": true}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-head-tree-twice",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"commit\": {\"sha\": \"h1\", \"commit\": {\"tree\": {\"sha\": \"t1\"}, \"tree\": {\"sha\": \"t1\"}}}}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r1\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"c2\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"ref\": \"refs/heads/main\", \"object\": {\"sha\": \"c2\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

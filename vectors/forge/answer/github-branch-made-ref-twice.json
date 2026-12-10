@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/github-branch-made-ref-twice",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_branch": {
+        "name": "state",
+        "from": "0123456789abcdef0123456789abcdef01234567"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"ref\": \"refs/heads/state\", \"ref\": \"refs/heads/state\", \"object\": {\"sha\": \"0123456789abcdef0123456789abcdef01234567\", \"type\": \"commit\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

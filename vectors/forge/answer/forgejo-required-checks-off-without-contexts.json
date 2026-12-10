@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-required-checks-off-without-contexts",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "required_checks": "main"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"main\", \"enable_status_check\": false, \"status_check_contexts\": null}"
+  },
+  "expect": {
+    "ok": {
+      "checks": [],
+      "pipeline": false
+    }
+  }
+}

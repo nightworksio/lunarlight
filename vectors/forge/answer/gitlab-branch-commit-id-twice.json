@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-branch-commit-id-twice",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "branch": "main"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"main\", \"commit\": {\"id\": \"c2\", \"id\": \"c2\"}, \"protected\": false}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-file-blob-id-twice",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "file": {
+        "branch": "main",
+        "path": "d/a"
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"file_name\": \"a\", \"file_path\": \"d/a\", \"size\": 2, \"encoding\": \"base64\", \"content\": \"aGk=\", \"ref\": \"main\", \"blob_id\": \"b3\", \"blob_id\": \"b3\", \"commit_id\": \"c9\", \"last_commit_id\": \"c3\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

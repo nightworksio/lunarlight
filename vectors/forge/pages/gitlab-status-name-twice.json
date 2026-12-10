@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-status-name-twice",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 1, \"name\": \"test\", \"name\": \"test\", \"status\": \"success\", \"allow_failure\": false, \"target_url\": \"https://gitlab.com/acme/app/-/jobs/1\"}, {\"id\": 2, \"name\": \"flaky\", \"status\": \"failed\", \"allow_failure\": true, \"description\": \"it flakes\"}, {\"id\": 3, \"name\": \"deploy\", \"status\": \"manual\", \"allow_failure\": true}, {\"id\": 4, \"name\": \"approve\", \"status\": \"manual\", \"allow_failure\": false}, {\"id\": 5, \"name\": \"docs\", \"status\": \"skipped\"}, {\"id\": 6, \"name\": \"old\", \"status\": \"canceled\"}, {\"id\": 7, \"name\": \"slow\", \"status\": \"running\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

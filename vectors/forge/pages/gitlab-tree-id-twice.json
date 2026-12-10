@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-tree-id-twice",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "tree": {
+        "reference": "main",
+        "path": "d"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://gitlab.com/api/v4/projects/acme%2Fapp/repository/tree?id=acme%2Fapp&page=2&path=d&per_page=2&recursive=true&ref=main>; rel=\"next\"",
+        "body": "[{\"id\": \"1\", \"id\": \"1\", \"name\": \"x\", \"type\": \"blob\", \"path\": \"d/x\", \"mode\": \"100644\"}, {\"id\": \"3\", \"name\": \"y\", \"type\": \"blob\", \"path\": \"d/y\", \"mode\": \"100755\"}]"
+      },
+      {
+        "status": 200,
+        "body": "[{\"id\": \"2\", \"name\": \"e\", \"type\": \"tree\", \"path\": \"d/e\", \"mode\": \"040000\"}]"
+      }
+    ],
+    "page": 2
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

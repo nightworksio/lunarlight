@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "pages/github-check-runs-twice",
+  "input": {
+    "forge": "github",
+    "call": {
+      "checks": "c1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"total_count\": 3, \"check_runs\": [{\"name\": \"build\", \"status\": \"completed\", \"conclusion\": \"success\", \"html_url\": \"https://github.com/acme/app/runs/1\", \"output\": {\"title\": \"Built\", \"summary\": \"s\"}}, {\"name\": \"lint\", \"status\": \"in_progress\", \"conclusion\": null, \"html_url\": null}, {\"name\": \"audit\", \"status\": \"completed\", \"conclusion\": \"action_required\"}], \"check_runs\": [{\"name\": \"build\", \"status\": \"completed\", \"conclusion\": \"success\", \"html_url\": \"https://github.com/acme/app/runs/1\", \"output\": {\"title\": \"Built\", \"summary\": \"s\"}}, {\"name\": \"lint\", \"status\": \"in_progress\", \"conclusion\": null, \"html_url\": null}, {\"name\": \"audit\", \"status\": \"completed\", \"conclusion\": \"action_required\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"state\": \"failure\", \"statuses\": [{\"context\": \"ci/legacy\", \"state\": \"error\", \"description\": \"Broke\", \"target_url\": \"https://ci.example/1\"}, {\"context\": \"ci/docs\", \"state\": \"pending\", \"description\": null, \"target_url\": null}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

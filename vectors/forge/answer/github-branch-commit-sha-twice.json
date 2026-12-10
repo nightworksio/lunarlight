@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-branch-commit-sha-twice",
+  "input": {
+    "forge": "github",
+    "call": {
+      "branch": "main"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"main\", \"commit\": {\"sha\": \"c1\", \"sha\": \"c1\"}, \"protected\": true}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

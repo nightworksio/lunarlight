@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-required-checks-off-contexts-not-text",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "required_checks": "main"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"main\", \"enable_status_check\": false, \"status_check_contexts\": [1]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
