@@ -81,7 +81,6 @@ test('a refusal shows no key, with the package’s own code and with a module', 
             throw Object.assign(new Error(request), { kind: 'wrong_signature' });
         },
         verifyToken: () => undefined,
-        checkIdToken: () => undefined,
         once: () => undefined,
     };
     for (const module of [undefined, refusing]) {
@@ -111,7 +110,6 @@ test('a module is handed the keys as text, and the empty text for what is no sec
             return { proven: () => JSON.stringify({ proof: 'signed', id: null, until: null }) };
         },
         verifyToken: () => undefined,
-        checkIdToken: () => undefined,
         once: () => undefined,
     };
     expect(await useWasm(module)).toBe(true);

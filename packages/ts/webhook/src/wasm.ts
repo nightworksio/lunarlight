@@ -43,8 +43,16 @@ interface Module {
     readonly versions: () => string;
     readonly verify: (request: string, body: Uint8Array) => Handle;
     readonly verifyToken: (request: string) => Handle;
-    readonly checkIdToken: (request: string) => Checked;
     readonly once: (verified: Handle, seen: Seen, until: string) => Promise<unknown>;
+}
+
+/**
+ * What this package asks of a module that checks an ID token. The check is a part of the engine a
+ * build may leave out, `webhook-id-token`, so that a Worker that verifies vendors' deliveries carries
+ * no rules and no claim patterns.
+ */
+interface IdTokens {
+    readonly checkIdToken: (request: string) => Checked;
 }
 
 /**
@@ -67,12 +75,10 @@ interface Checked {
     verified(): Handle;
 }
 
-const taken = handoff<Module>('webhook', VERSION, [
-    'verify',
-    'verifyToken',
-    'checkIdToken',
-    'once',
-]);
+const taken = handoff<Module>('webhook', VERSION, ['verify', 'verifyToken', 'once']);
+
+/** The module that checks an ID token, which a module that verifies may not be: see {@link IdTokens}. */
+const checking = handoff<IdTokens>('webhook-id-token', VERSION, ['checkIdToken']);
 
 /** The module that signs, which a module that verifies may not be: see {@link Signing}. */
 const signing = handoff<Signing>('webhook-sign', VERSION, ['sign']);
@@ -81,10 +87,11 @@ const signing = handoff<Signing>('webhook-sign', VERSION, ['sign']);
 const handles = new WeakMap<Verified, Handle>();
 
 /**
- * Makes {@link verify}, {@link verifyToken}, {@link checkIdToken} and {@link once} use the wasm module from now on, where it
- * carries the verifier at this package's version, and answers whether they do. {@link sign} uses it
- * too where it carries the signer, which a build may leave out: {@link whyNotSigning} says why it
- * does not.
+ * Makes {@link verify}, {@link verifyToken} and {@link once} use the wasm module from now on, where it
+ * carries the verifier at this package's version, and answers whether they do. {@link checkIdToken}
+ * uses it too where it carries the check of an ID token, and {@link sign} where it carries the
+ * signer, each of which a build may leave out: {@link whyNotCheckingIdTokens} and
+ * {@link whyNotSigning} say why they do not.
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
@@ -93,13 +100,26 @@ const handles = new WeakMap<Verified, Handle>();
  * first, and one that is refused puts the package's own code back.
  */
 export async function useWasm(given: unknown): Promise<boolean> {
-    const [verifies] = await Promise.all([taken.use(given), signing.use(given)]);
+    const [verifies] = await Promise.all([
+        taken.use(given),
+        checking.use(given),
+        signing.use(given),
+    ]);
     return verifies;
 }
 
 /** Why the package's own code answers and no module, in words for a log, or nothing where one does. */
 export function whyNot(): string | undefined {
     return taken.whyNot();
+}
+
+/**
+ * Why the package's own code checks an ID token and no module, in words for a log, or nothing where
+ * one does. A module built with `webhook` and without `webhook-id-token` verifies a delivery and
+ * does not check an ID token.
+ */
+export function whyNotCheckingIdTokens(): string | undefined {
+    return checking.whyNot();
 }
 
 /**
@@ -222,7 +242,7 @@ export async function verifyToken(delivery: TokenDelivery): Promise<Verified> {
  * cannot be read.
  */
 export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
-    const asked = taken.module();
+    const asked = checking.module();
     if (asked === undefined) {
         return ownCheck(check);
     }

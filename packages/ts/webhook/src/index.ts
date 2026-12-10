@@ -42,5 +42,6 @@ export {
     verify,
     verifyToken,
     whyNot,
+    whyNotCheckingIdTokens,
     whyNotSigning,
 } from './wasm.ts';

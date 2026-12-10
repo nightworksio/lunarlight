@@ -109,14 +109,18 @@ and the package's own code answers: `whyNot()` says which of those it was, in
 words for a log, so a version that slipped is seen. The call made last
 decides, whichever settles first.
 
-Signing is a part of the module a build may leave out: a Worker that only
-verifies builds it with `webhook` and without `webhook-sign`, and carries no
-signer. With such a module `verify` and the rest use it, and `sign` signs with
-the package's own code, to the same headers; `whyNotSigning()` says why.
+Checking an ID token and signing are parts of the module a build may leave
+out: a Worker that verifies vendors' deliveries builds it with `webhook` and
+without `webhook-id-token` and `webhook-sign`, and carries no rules of an ID
+token and no signer. With such a module `verify` and the rest use it, and
+`checkIdToken` and `sign` answer with the package's own code, to the same
+tokens and headers; `whyNotCheckingIdTokens()` and `whyNotSigning()` say why.
+`screenIdToken` is the package's own code with or without a module: it reads
+no key, and is answered before one is fetched.
 
 `once` hands the module the delivery it verified. A `Verified` that the module
-did not make, such as one written out by hand, is accepted by the package's
-own code, which answers the same. An `until` that is no time is refused, as a
+did not make, such as one written out by hand or a token the package's own
+code checked, is accepted by the package's own code, which answers the same. An `until` that is no time is refused, as a
 `TypeError`, with or without the module. A time is one the Rust crate's clock names, from the year -9999 to the year
 9999, with or without the module: a `now` outside them, or one that is no time,
 is read as the earliest of them, which is outside every tolerance, and an

@@ -20,8 +20,10 @@ import {
     verify,
     verifyToken,
     whyNot,
+    whyNotCheckingIdTokens,
     whyNotSigning,
 } from '../src/index.ts';
+import { checkIdToken as ownCheck } from '../src/id-token.ts';
 import { sign as ownSign } from '../src/sign.ts';
 import { VERSION } from '../src/wasm.ts';
 import { PRIVATE_PEM } from './signed.ts';
@@ -51,7 +53,12 @@ function fake(
         return handle;
     };
     const module = {
-        versions: () => JSON.stringify({ webhook: VERSION, 'webhook-sign': VERSION }),
+        versions: () =>
+            JSON.stringify({
+                webhook: VERSION,
+                'webhook-id-token': VERSION,
+                'webhook-sign': VERSION,
+            }),
         verify: (request: string, body: Uint8Array) => {
             asked.push({ request: JSON.parse(request), body });
             return answer();
@@ -430,7 +437,6 @@ test('a module that does not match is refused, and the last one given decides', 
         { ...module, versions: () => '{' },
         { ...module, verify: undefined },
         { ...module, verifyToken: undefined },
-        { ...module, checkIdToken: undefined },
         { ...module, once: undefined },
         { ...module, versions: undefined },
         Promise.reject(new Error('no such module')),
@@ -453,7 +459,7 @@ test('a refusal says why, and the call made last decides whichever settles first
     const other = { ...module, versions: () => JSON.stringify({ webhook: '0.0.0-other' }) };
     expect(await useWasm(other)).toBe(false);
     expect(whyNot()).toBe(`the module carries webhook 0.0.0-other, and this package is ${VERSION}`);
-    for (const name of ['verify', 'verifyToken', 'checkIdToken', 'once']) {
+    for (const name of ['verify', 'verifyToken', 'once']) {
         expect(await useWasm({ ...module, [name]: undefined })).toBe(false);
         expect(whyNot()).toBe(
             `the module exports no ${name}: it is not started, or was built without webhook`,
@@ -470,6 +476,50 @@ test('a refusal says why, and the call made last decides whichever settles first
     expect(whyNot()).toBeUndefined();
     await verify('stripe', delivery);
     expect(asked).toHaveLength(1);
+});
+
+test('a module that verifies and does not check ID tokens is used for the one, and the package checks them', async () => {
+    const { module, asked } = fake();
+    const check = { token: Secret.of('t'), jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
+    const own: unknown = await ownCheck(check).catch((error: unknown) => error);
+    expect(own).toBeInstanceOf(Refused);
+    const unchecking: readonly [unknown, string][] = [
+        [
+            {
+                ...module,
+                versions: () => JSON.stringify({ webhook: VERSION, 'webhook-sign': VERSION }),
+            },
+            'the module names no version of webhook-id-token',
+        ],
+        [
+            { ...module, checkIdToken: undefined },
+            'the module exports no checkIdToken: it is not started, or was built without webhook-id-token',
+        ],
+        [
+            {
+                ...module,
+                versions: () =>
+                    JSON.stringify({ webhook: VERSION, 'webhook-id-token': '0.0.0-other' }),
+            },
+            `the module carries webhook-id-token 0.0.0-other, and this package is ${VERSION}`,
+        ],
+    ];
+    for (const [given, why] of unchecking) {
+        expect(await useWasm(given)).toBe(true);
+        expect(whyNot()).toBeUndefined();
+        expect(whyNotCheckingIdTokens()).toBe(why);
+        expect(await checkIdToken(check).catch((error: unknown) => error)).toEqual(own);
+    }
+    // The check was never asked, and the verifier was.
+    expect(asked).toEqual([]);
+    await verify('stripe', delivery);
+    expect(asked).toHaveLength(1);
+    expect(await useWasm(module)).toBe(true);
+    expect(whyNotCheckingIdTokens()).toBeUndefined();
+    expect(await checkIdToken(check)).toBeInstanceOf(IdToken);
+    expect(asked).toHaveLength(2);
+    expect(await useWasm(undefined)).toBe(false);
+    expect(whyNotCheckingIdTokens()).toBe('what was given is no module');
 });
 
 test('a delivery to sign is handed over as the module reads it, and its headers read back', async () => {
