@@ -909,3 +909,10 @@ fn a_bare_jwt_is_withheld_by_its_shape() {
         assert_eq!(withheld(kept), kept, "{kept}");
     }
 }
+
+#[test]
+fn a_long_run_of_what_starts_a_jwt_is_read_once() {
+    let run = "eyJ".repeat(200_000);
+    assert_eq!(withheld(&run), run);
+    assert_eq!(withheld(&format!("{run}.eyJ.x")), "[REDACTED]");
+}

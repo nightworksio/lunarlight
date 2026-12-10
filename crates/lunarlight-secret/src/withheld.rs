@@ -475,26 +475,32 @@ fn base64url_run(text: &str) -> usize {
 /// where no base64url stands before it, a dot, another such run, a dot, and every
 /// base64url and dot after that, the signature and the parts of an encrypted token.
 fn jwt_in(text: &str) -> Option<(usize, usize)> {
-    text.match_indices("eyJ").find_map(|(start, _)| {
-        let first = start == 0
-            || !text
-                .as_bytes()
-                .get(start.checked_sub(1)?)
-                .is_some_and(|&byte| is_base64url(byte));
-        let header = text.get(start..)?;
-        let dot = base64url_run(header);
-        let payload = header.get(dot..)?.strip_prefix('.')?;
-        let second = payload
-            .strip_prefix("eyJ")
-            .map(|_| base64url_run(payload))?;
-        let after = payload.get(second..)?.strip_prefix('.')?;
-        let rest = after
-            .bytes()
-            .take_while(|&byte| is_base64url(byte) || byte == b'.')
-            .count();
-        let end = text.len().checked_sub(after.len())?.checked_add(rest)?;
-        first.then_some((start, end))
-    })
+    // A start that runs on from a word is passed over before its run is read, so that a
+    // long run of `eyJ` is read once, and not again from each of its starts.
+    text.match_indices("eyJ")
+        .filter(|&(start, _)| {
+            start
+                .checked_sub(1)
+                .and_then(|before| text.as_bytes().get(before))
+                .is_none_or(|&byte| !is_base64url(byte))
+        })
+        .find_map(|(start, _)| {
+            let header = text.get(start..)?;
+            let dot = base64url_run(header);
+            let payload = header.get(dot..)?.strip_prefix('.')?;
+            let second = payload
+                .strip_prefix("eyJ")
+                .map(|_| base64url_run(payload))?;
+            let after = payload.get(second..)?.strip_prefix('.')?;
+            let rest = after
+                .bytes()
+                .take_while(|&byte| is_base64url(byte) || byte == b'.')
+                .count();
+            Some((
+                start,
+                text.len().checked_sub(after.len())?.checked_add(rest)?,
+            ))
+        })
 }
 
 /// One line of prose as it is safe to show, with [`REDACTED`] in place of each
