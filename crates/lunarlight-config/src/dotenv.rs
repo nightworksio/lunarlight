@@ -183,8 +183,11 @@ impl Dotenv {
         let read = Self::read(&text, self.limits)?;
         // A quote an earlier setting leaves open, which Compose refuses,
         // would close at a quote the value is written in: that setting
-        // would read otherwise, and so would every one after it.
-        if read.others(key) != self.others(key) {
+        // would read otherwise, and so would every one after it. Where the
+        // earlier setting is of the same key, it takes the value's line
+        // into its own, and the value does not read back.
+        let back = read.get(key).map(Value::text) == Some(value);
+        if !back || read.others(key) != self.others(key) {
             let open = self
                 .entries
                 .iter()
@@ -196,12 +199,16 @@ impl Dotenv {
         Ok(())
     }
 
-    /// Every setting but those of `key`, in order.
+    /// Every setting but the last of `key`, the one [`set`](Self::set)
+    /// writes, in order: one of `key` before it is another setting, which
+    /// stays as it is.
     fn others(&self, key: &str) -> Vec<(&str, &Value)> {
+        let last = self.entries.iter().rposition(|entry| entry.key == key);
         self.entries
             .iter()
-            .filter(|entry| entry.key != key)
-            .map(|entry| (entry.key.as_str(), &entry.value))
+            .enumerate()
+            .filter(|(at, _)| Some(*at) != last)
+            .map(|(_, entry)| (entry.key.as_str(), &entry.value))
             .collect()
     }
 

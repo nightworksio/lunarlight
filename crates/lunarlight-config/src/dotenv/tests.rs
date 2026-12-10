@@ -200,6 +200,25 @@ fn a_value_a_quote_left_open_would_take_is_refused() {
     assert_eq!(file.text(), format!("{text}C=plain\n"));
 }
 
+/// A quote an earlier setting of the same key leaves open would take the
+/// value's line into that setting, and the value would not read back.
+#[test]
+fn a_value_a_quote_of_its_own_key_left_open_would_take_is_refused() {
+    let text = "A=\"never closed\n\nA=\nB=1\n";
+    let mut file = read(text);
+    let refused = file.set("A", "${HOME}").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("unclosed", Some(0)));
+    assert_eq!(file.text(), text);
+    file.set("A", "plain").unwrap();
+    assert_eq!(file.text(), "A=\"never closed\n\nA=plain\nB=1\n");
+    assert_eq!(get(&file, "A"), Some("plain"));
+    let fuzzed = "A=@\"\"\0\0\n\n0=\"\u{b}.\u{1}\0\0sr\0\0\n\n0=";
+    let mut file = read(fuzzed);
+    let refused = file.set("0", "${HOME}").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("unclosed", Some(9)));
+    assert_eq!(file.text(), fuzzed);
+}
+
 #[test]
 fn removing_a_key_drops_its_line_and_keeps_the_rest() {
     let mut file = read("# what B is for\nA=1\nB=2\n");
