@@ -44,10 +44,13 @@ export const MOST_EVENT_BYTES: number = 25 << 20;
 export const MOST_PUSHED = 2_048;
 
 /**
- * The most commits GitHub lists in a push, where the caller sets no other. GitHub says nothing of
- * how many were pushed, so a push that lists this many may have been cut short.
+ * The most commits GitHub lists in a push, where the caller sets no other: "The array includes a
+ * maximum of 2048 commits", as GitHub's documentation of the `push` event says
+ * (https://docs.github.com/en/webhooks/webhook-events-and-payloads#push). GitHub says nothing of
+ * how many were pushed, so a push that lists this many may have been cut short. The 20 its REST
+ * API's timeline of events lists is that API's, not a delivery's.
  */
-export const GITHUB_PUSHED = 20;
+export const GITHUB_PUSHED = 2_048;
 
 /**
  * The headers a delivery's event is named in, in the order they are read, each with the forge that

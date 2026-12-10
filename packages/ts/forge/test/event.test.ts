@@ -93,6 +93,7 @@ describe('a webhook delivery', () => {
         };
         expect(read(GITHUB_PUSHED).cutShort()).toBe(true);
         expect(read(GITHUB_PUSHED - 1).cutShort()).toBe(false);
+        expect(read(25).cutShort()).toBe(false);
         const cut = read(3, new EventLimits().commits(2));
         expect([cut.commits().length, cut.paths(), cut.cutShort()]).toEqual([
             2,
