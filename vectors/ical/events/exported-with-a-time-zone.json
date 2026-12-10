@@ -31,24 +31,13 @@
             "value": "20261202T080000Z"
           }
         ],
-        "components": [
+        "alarms": [
           {
-            "name": "VALARM",
-            "properties": [
-              {
-                "name": "ACTION",
-                "value": "DISPLAY"
-              },
-              {
-                "name": "DESCRIPTION",
-                "value": "This is an event reminder"
-              },
-              {
-                "name": "TRIGGER",
-                "value": "-P0DT0H30M0S"
-              }
-            ],
-            "components": []
+            "action": "display",
+            "trigger": {
+              "offset": "-PT30M"
+            },
+            "description": "This is an event reminder"
           }
         ]
       }

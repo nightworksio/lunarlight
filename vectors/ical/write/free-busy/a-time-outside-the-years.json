@@ -1,0 +1,17 @@
+{
+  "component": "ical",
+  "case": "write/free-busy/a-time-outside-the-years",
+  "input": {
+    "product": "p",
+    "free_busy": [
+      {
+        "uid": "f",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": "-000001-01-01T00:00:00Z"
+      }
+    ]
+  },
+  "expect": {
+    "error": "year"
+  }
+}

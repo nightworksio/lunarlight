@@ -1,0 +1,73 @@
+{
+  "component": "ical",
+  "case": "write/alarms/each-trigger",
+  "input": {
+    "product": "-//Example//Test//EN",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "utc": "2026-12-24T09:00:00Z"
+        },
+        "alarms": [
+          {
+            "action": "display",
+            "trigger": {
+              "offset": "-PT15M"
+            },
+            "description": "Meeting; room 2"
+          },
+          {
+            "action": "audio",
+            "trigger": {
+              "offset": "PT5M",
+              "related": "end"
+            },
+            "repeat": 3,
+            "duration": "PT5M"
+          },
+          {
+            "action": "email",
+            "trigger": {
+              "at": "2026-12-23T09:00:00Z"
+            },
+            "summary": "Tomorrow",
+            "description": "See you",
+            "extra": [
+              {
+                "name": "ATTENDEE",
+                "raw": "mailto:a@example.com"
+              }
+            ]
+          },
+          {
+            "action": "x-sms",
+            "trigger": {
+              "offset": "-P1D"
+            },
+            "components": [
+              {
+                "name": "X-NOTE",
+                "properties": [
+                  {
+                    "name": "X",
+                    "raw": "1"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "components": [
+          {
+            "name": "X-OTHER"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTAMP:20261203T100000Z\r\nDTSTART:20261224T090000Z\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nDESCRIPTION:Meeting\\; room 2\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER;RELATED=END:PT5M\r\nREPEAT:3\r\nDURATION:PT5M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:EMAIL\r\nTRIGGER;VALUE=DATE-TIME:20261223T090000Z\r\nSUMMARY:Tomorrow\r\nDESCRIPTION:See you\r\nATTENDEE:mailto:a@example.com\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:X-SMS\r\nTRIGGER:-P1D\r\nBEGIN:X-NOTE\r\nX:1\r\nEND:X-NOTE\r\nEND:VALARM\r\nBEGIN:X-OTHER\r\nEND:X-OTHER\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "ical",
+  "case": "alarm/an-override-has-its-own",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261224T090000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nSUMMARY:Daily\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID:20261225T090000Z\r\nDTSTART:20261225T100000Z\r\nSUMMARY:Moved\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-24T00:00:00Z",
+    "until": "2026-12-28T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "fired": [
+        {
+          "at": "2026-12-24T08:55:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "utc": "2026-12-24T09:00:00Z"
+          },
+          "summary": "Daily"
+        },
+        {
+          "at": "2026-12-25T09:00:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "utc": "2026-12-25T10:00:00Z"
+          },
+          "summary": "Moved"
+        },
+        {
+          "at": "2026-12-26T08:55:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "utc": "2026-12-26T09:00:00Z"
+          },
+          "summary": "Daily"
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

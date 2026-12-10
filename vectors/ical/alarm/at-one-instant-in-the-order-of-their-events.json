@@ -1,0 +1,41 @@
+{
+  "component": "ical",
+  "case": "alarm/at-one-instant-in-the-order-of-their-events",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261224T090000Z\r\nSUMMARY:B\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261224T085500Z\r\nSUMMARY:A\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER;VALUE=DATE-TIME:20261224T085000Z\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-24T00:00:00Z",
+    "until": "2026-12-25T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "fired": [
+        {
+          "at": "2026-12-24T08:50:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "utc": "2026-12-24T08:55:00Z"
+          },
+          "summary": "A"
+        },
+        {
+          "at": "2026-12-24T08:50:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "utc": "2026-12-24T09:00:00Z"
+          },
+          "summary": "B"
+        },
+        {
+          "at": "2026-12-24T08:50:00Z",
+          "alarm": 1,
+          "repeat": 0,
+          "summary": "A"
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

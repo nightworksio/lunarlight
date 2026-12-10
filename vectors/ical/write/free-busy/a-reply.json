@@ -1,0 +1,74 @@
+{
+  "component": "ical",
+  "case": "write/free-busy/a-reply",
+  "input": {
+    "product": "-//Example//Test//EN",
+    "properties": [
+      {
+        "name": "METHOD",
+        "raw": "REPLY"
+      }
+    ],
+    "free_busy": [
+      {
+        "uid": "fb-1@example.com",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": "2026-12-24T00:00:00Z",
+        "end": "2026-12-25T00:00:00Z",
+        "periods": [
+          {
+            "type": "busy",
+            "from": "2026-12-24T13:00:00Z",
+            "until": "2026-12-24T14:00:00Z"
+          },
+          {
+            "type": "busy",
+            "from": "2026-12-24T09:00:00Z",
+            "until": "2026-12-24T10:00:00Z"
+          },
+          {
+            "type": "busy",
+            "from": "2026-12-24T10:00:00Z",
+            "until": "2026-12-24T10:30:00Z"
+          },
+          {
+            "type": "busy-tentative",
+            "from": "2026-12-24T09:30:00Z",
+            "until": "2026-12-24T11:00:00Z"
+          },
+          {
+            "type": "busy-unavailable",
+            "from": "2026-12-24T17:00:00Z",
+            "until": "2026-12-25T00:00:00Z"
+          },
+          {
+            "type": "free",
+            "from": "2026-12-24T15:00:00Z",
+            "until": "2026-12-24T15:00:00Z"
+          }
+        ],
+        "extra": [
+          {
+            "name": "ORGANIZER",
+            "raw": "mailto:jane@example.com"
+          },
+          {
+            "name": "ATTENDEE",
+            "params": [
+              {
+                "name": "CN",
+                "values": [
+                  "Doe, John"
+                ]
+              }
+            ],
+            "raw": "mailto:john@example.com"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nMETHOD:REPLY\r\nBEGIN:VFREEBUSY\r\nUID:fb-1@example.com\r\nDTSTAMP:20261203T100000Z\r\nDTSTART:20261224T000000Z\r\nDTEND:20261225T000000Z\r\nFREEBUSY;FBTYPE=BUSY:20261224T090000Z/20261224T103000Z,20261224T130000Z/202\r\n 61224T140000Z\r\nFREEBUSY;FBTYPE=BUSY-UNAVAILABLE:20261224T170000Z/20261225T000000Z\r\nFREEBUSY;FBTYPE=BUSY-TENTATIVE:20261224T093000Z/20261224T110000Z\r\nORGANIZER:mailto:jane@example.com\r\nATTENDEE;CN=\"Doe, John\":mailto:john@example.com\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  }
+}

@@ -16,46 +16,26 @@
         "summary": "Last day to object (Objections)",
         "transparency": "transparent",
         "url": "https://example.com/guides/objections",
-        "components": [
+        "alarms": [
           {
-            "name": "VALARM",
-            "properties": [
-              {
-                "name": "ACTION",
-                "raw": "DISPLAY"
-              },
-              {
-                "name": "DESCRIPTION",
-                "text": "Last day to object (Objections)"
-              },
-              {
-                "name": "TRIGGER",
-                "raw": "-P6DT15H"
-              }
-            ]
+            "action": "display",
+            "trigger": {
+              "offset": "-P6DT15H"
+            },
+            "description": "Last day to object (Objections)"
           },
           {
-            "name": "VALARM",
-            "properties": [
-              {
-                "name": "ACTION",
-                "raw": "DISPLAY"
-              },
-              {
-                "name": "DESCRIPTION",
-                "text": "Last day to object (Objections)"
-              },
-              {
-                "name": "TRIGGER",
-                "raw": "-PT15H"
-              }
-            ]
+            "action": "display",
+            "trigger": {
+              "offset": "-PT15H"
+            },
+            "description": "Last day to object (Objections)"
           }
         ]
       }
     ]
   },
   "expect": {
-    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Website//EN\r\nBEGIN:VEVENT\r\nUID:guide-objection-2027-01-15@example.com\r\nDTSTAMP:20261203T100000Z\r\nDTSTART;VALUE=DATE:20270115\r\nDTEND;VALUE=DATE:20270116\r\nSUMMARY:Last day to object (Objections)\r\nURL:https://example.com/guides/objections\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Last day to object (Objections)\r\nTRIGGER:-P6DT15H\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Last day to object (Objections)\r\nTRIGGER:-PT15H\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Website//EN\r\nBEGIN:VEVENT\r\nUID:guide-objection-2027-01-15@example.com\r\nDTSTAMP:20261203T100000Z\r\nDTSTART;VALUE=DATE:20270115\r\nDTEND;VALUE=DATE:20270116\r\nSUMMARY:Last day to object (Objections)\r\nURL:https://example.com/guides/objections\r\nTRANSP:TRANSPARENT\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-P6DT15H\r\nDESCRIPTION:Last day to object (Objections)\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15H\r\nDESCRIPTION:Last day to object (Objections)\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
   }
 }

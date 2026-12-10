@@ -1,0 +1,69 @@
+{
+  "component": "ical",
+  "case": "alarm/a-recurrence-fires-for-each-time",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=Europe/Amsterdam:20261019T090000\r\nDURATION:PT30M\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE\r\nSUMMARY:Standup\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT10M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [
+      "Europe/Amsterdam"
+    ],
+    "from": "2026-10-19T00:00:00Z",
+    "until": "2026-11-03T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "fired": [
+        {
+          "at": "2026-10-19T06:50:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "zoned": "2026-10-19T09:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "summary": "Standup"
+        },
+        {
+          "at": "2026-10-21T06:50:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "zoned": "2026-10-21T09:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "summary": "Standup"
+        },
+        {
+          "at": "2026-10-26T07:50:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "zoned": "2026-10-26T09:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "summary": "Standup"
+        },
+        {
+          "at": "2026-10-28T07:50:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "zoned": "2026-10-28T09:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "summary": "Standup"
+        },
+        {
+          "at": "2026-11-02T07:50:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "zoned": "2026-11-02T09:00:00",
+            "zone": "Europe/Amsterdam"
+          },
+          "summary": "Standup"
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

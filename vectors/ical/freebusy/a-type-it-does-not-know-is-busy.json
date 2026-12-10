@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "freebusy/a-type-it-does-not-know-is-busy",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nFREEBUSY;FBTYPE=X-OUT-OF-OFFICE:20261224T090000Z/PT1H\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "u",
+        "periods": [
+          {
+            "type": "busy",
+            "from": "2026-12-24T09:00:00Z",
+            "until": "2026-12-24T10:00:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "component": "ical",
+  "case": "freebusy/rfc5545/each-type",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nFREEBUSY;FBTYPE=BUSY-UNAVAILABLE:19970308T160000Z/PT8H30M\r\nFREEBUSY;FBTYPE=FREE:19970308T160000Z/PT3H,19970308T200000Z/PT1H,\r\n 19970308T230000Z/19970309T000000Z\r\nFREEBUSY;FBTYPE=BUSY-TENTATIVE:19970310T090000Z/PT1H\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "u",
+        "periods": [
+          {
+            "type": "free",
+            "from": "1997-03-08T16:00:00Z",
+            "until": "1997-03-08T19:00:00Z"
+          },
+          {
+            "type": "busy-unavailable",
+            "from": "1997-03-08T16:00:00Z",
+            "until": "1997-03-09T00:30:00Z"
+          },
+          {
+            "type": "free",
+            "from": "1997-03-08T20:00:00Z",
+            "until": "1997-03-08T21:00:00Z"
+          },
+          {
+            "type": "free",
+            "from": "1997-03-08T23:00:00Z",
+            "until": "1997-03-09T00:00:00Z"
+          },
+          {
+            "type": "busy-tentative",
+            "from": "1997-03-10T09:00:00Z",
+            "until": "1997-03-10T10:00:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

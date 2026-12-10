@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "freebusy/a-length-of-days-is-24-hours",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nFREEBUSY:20260328T120000Z/P1D\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "u",
+        "periods": [
+          {
+            "type": "busy",
+            "from": "2026-03-28T12:00:00Z",
+            "until": "2026-03-29T12:00:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

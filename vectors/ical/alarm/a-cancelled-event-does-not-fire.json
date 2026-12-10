@@ -1,0 +1,33 @@
+{
+  "component": "ical",
+  "case": "alarm/a-cancelled-event-does-not-fire",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261224T090000Z\r\nSTATUS:CANCELLED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER;VALUE=DATE-TIME:20261224T080000Z\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261224T090000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID:20261225T090000Z\r\nDTSTART:20261225T090000Z\r\nSTATUS:CANCELLED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-24T00:00:00Z",
+    "until": "2026-12-28T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "fired": [
+        {
+          "at": "2026-12-24T08:55:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "utc": "2026-12-24T09:00:00Z"
+          }
+        },
+        {
+          "at": "2026-12-26T08:55:00Z",
+          "alarm": 0,
+          "repeat": 0,
+          "start": {
+            "utc": "2026-12-26T09:00:00Z"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

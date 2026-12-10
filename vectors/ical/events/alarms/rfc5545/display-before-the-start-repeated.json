@@ -1,0 +1,30 @@
+{
+  "component": "ical",
+  "case": "events/alarms/rfc5545/display-before-the-start-repeated",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=America/New_York:19970317T080000\r\nBEGIN:VALARM\r\nTRIGGER:-PT30M\r\nREPEAT:2\r\nDURATION:PT15M\r\nACTION:DISPLAY\r\nDESCRIPTION:Breakfast meeting with executive\\n\r\n team at 8:00 AM EST.\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "1@example.com",
+        "stamp": "2026-01-01T00:00:00Z",
+        "start": {
+          "zoned": "1997-03-17T08:00:00",
+          "zone": "America/New_York"
+        },
+        "alarms": [
+          {
+            "action": "display",
+            "trigger": {
+              "offset": "-PT30M"
+            },
+            "repeat": 2,
+            "duration": "PT15M",
+            "description": "Breakfast meeting with executive\nteam at 8:00 AM EST."
+          }
+        ]
+      }
+    ]
+  }
+}

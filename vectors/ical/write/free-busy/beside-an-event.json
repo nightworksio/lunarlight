@@ -1,0 +1,30 @@
+{
+  "component": "ical",
+  "case": "write/free-busy/beside-an-event",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "e",
+        "stamp": "2026-12-03T10:00:00Z",
+        "start": {
+          "utc": "2026-12-24T09:00:00Z"
+        }
+      }
+    ],
+    "free_busy": [
+      {
+        "uid": "f",
+        "stamp": "2026-12-03T10:00:00Z"
+      }
+    ],
+    "components": [
+      {
+        "name": "X-LAST"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nBEGIN:VEVENT\r\nUID:e\r\nDTSTAMP:20261203T100000Z\r\nDTSTART:20261224T090000Z\r\nEND:VEVENT\r\nBEGIN:VFREEBUSY\r\nUID:f\r\nDTSTAMP:20261203T100000Z\r\nEND:VFREEBUSY\r\nBEGIN:X-LAST\r\nEND:X-LAST\r\nEND:VCALENDAR\r\n"
+  }
+}

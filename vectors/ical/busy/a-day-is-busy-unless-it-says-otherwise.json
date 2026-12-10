@@ -1,0 +1,22 @@
+{
+  "component": "ical",
+  "case": "busy/a-day-is-busy-unless-it-says-otherwise",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;VALUE=DATE:20261224\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;VALUE=DATE:20261226\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-20T00:00:00Z",
+    "until": "2026-12-31T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "periods": [
+        {
+          "type": "busy",
+          "from": "2026-12-24T00:00:00Z",
+          "until": "2026-12-25T00:00:00Z"
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

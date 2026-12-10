@@ -1,0 +1,26 @@
+{
+  "component": "ical",
+  "case": "freebusy/holding-a-component",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nBEGIN:X-NOTE\r\nX:1\r\nEND:X-NOTE\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "u",
+        "components": [
+          {
+            "name": "X-NOTE",
+            "properties": [
+              {
+                "name": "X",
+                "value": "1"
+              }
+            ],
+            "components": []
+          }
+        ]
+      }
+    ]
+  }
+}

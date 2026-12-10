@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "freebusy/beside-events",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:e\r\nDTSTART:20261224T090000Z\r\nEND:VEVENT\r\nBEGIN:VFREEBUSY\r\nUID:f\r\nFREEBUSY:20261224T090000Z/PT1H\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "f",
+        "periods": [
+          {
+            "type": "busy",
+            "from": "2026-12-24T09:00:00Z",
+            "until": "2026-12-24T10:00:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

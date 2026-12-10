@@ -1,0 +1,19 @@
+{
+  "component": "ical",
+  "case": "freebusy/a-stamp-not-in-utc-kept",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nDTSTAMP:20261203T100000\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "extra": [
+          {
+            "name": "DTSTAMP",
+            "value": "20261203T100000"
+          }
+        ]
+      }
+    ]
+  }
+}

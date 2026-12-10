@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "freebusy/refused/start-twice",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nDTSTART:19971015T050000Z\r\nDTSTART:19971015T050000Z\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "value",
+    "line": 6
+  }
+}

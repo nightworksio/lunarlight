@@ -1,0 +1,31 @@
+{
+  "component": "ical",
+  "case": "freebusy/merged-where-they-overlap-or-touch",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nFREEBUSY:20261224T090000Z/PT1H,20261224T093000Z/PT1H\r\nFREEBUSY:20261224T103000Z/20261224T110000Z,20261224T120000Z/PT1H\r\nFREEBUSY;FBTYPE=BUSY-TENTATIVE:20261224T100000Z/PT1H\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "u",
+        "periods": [
+          {
+            "type": "busy",
+            "from": "2026-12-24T09:00:00Z",
+            "until": "2026-12-24T11:00:00Z"
+          },
+          {
+            "type": "busy-tentative",
+            "from": "2026-12-24T10:00:00Z",
+            "until": "2026-12-24T11:00:00Z"
+          },
+          {
+            "type": "busy",
+            "from": "2026-12-24T12:00:00Z",
+            "until": "2026-12-24T13:00:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

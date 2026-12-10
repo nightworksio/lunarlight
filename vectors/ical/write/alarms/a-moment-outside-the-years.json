@@ -1,0 +1,24 @@
+{
+  "component": "ical",
+  "case": "write/alarms/a-moment-outside-the-years",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "alarms": [
+          {
+            "action": "display",
+            "trigger": {
+              "at": "-000001-01-01T00:00:00Z"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "year"
+  }
+}

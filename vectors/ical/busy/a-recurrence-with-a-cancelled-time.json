@@ -1,0 +1,39 @@
+{
+  "component": "ical",
+  "case": "busy/a-recurrence-with-a-cancelled-time",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=Europe/Amsterdam:20261019T090000\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY;COUNT=5\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID;TZID=Europe/Amsterdam:20261021T090000\r\nDTSTART;TZID=Europe/Amsterdam:20261021T090000\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID;TZID=Europe/Amsterdam:20261022T090000\r\nDTSTART;TZID=Europe/Amsterdam:20261022T093000\r\nDURATION:PT1H\r\nSTATUS:TENTATIVE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [
+      "Europe/Amsterdam"
+    ],
+    "from": "2026-10-19T00:00:00Z",
+    "until": "2026-10-26T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "periods": [
+        {
+          "type": "busy",
+          "from": "2026-10-19T07:00:00Z",
+          "until": "2026-10-19T08:00:00Z"
+        },
+        {
+          "type": "busy",
+          "from": "2026-10-20T07:00:00Z",
+          "until": "2026-10-20T08:00:00Z"
+        },
+        {
+          "type": "busy-tentative",
+          "from": "2026-10-22T07:30:00Z",
+          "until": "2026-10-22T08:30:00Z"
+        },
+        {
+          "type": "busy",
+          "from": "2026-10-23T07:00:00Z",
+          "until": "2026-10-23T08:00:00Z"
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

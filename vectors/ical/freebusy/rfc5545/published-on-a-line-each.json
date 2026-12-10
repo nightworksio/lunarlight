@@ -1,0 +1,44 @@
+{
+  "component": "ical",
+  "case": "freebusy/rfc5545/published-on-a-line-each",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:19970901T115957Z-76A912@example.com\r\nDTSTAMP:19970901T120000Z\r\nORGANIZER:jsmith@example.com\r\nDTSTART:19980313T141711Z\r\nDTEND:19980410T141711Z\r\nFREEBUSY:19980314T233000Z/19980315T003000Z\r\nFREEBUSY:19980316T153000Z/19980316T163000Z\r\nFREEBUSY:19980318T030000Z/19980318T040000Z\r\nURL:http://www.example.com/calendar/busytime/jsmith.ifb\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "19970901T115957Z-76A912@example.com",
+        "stamp": "1997-09-01T12:00:00Z",
+        "start": "1998-03-13T14:17:11Z",
+        "end": "1998-04-10T14:17:11Z",
+        "periods": [
+          {
+            "type": "busy",
+            "from": "1998-03-14T23:30:00Z",
+            "until": "1998-03-15T00:30:00Z"
+          },
+          {
+            "type": "busy",
+            "from": "1998-03-16T15:30:00Z",
+            "until": "1998-03-16T16:30:00Z"
+          },
+          {
+            "type": "busy",
+            "from": "1998-03-18T03:00:00Z",
+            "until": "1998-03-18T04:00:00Z"
+          }
+        ],
+        "extra": [
+          {
+            "name": "ORGANIZER",
+            "value": "jsmith@example.com"
+          },
+          {
+            "name": "URL",
+            "value": "http://www.example.com/calendar/busytime/jsmith.ifb"
+          }
+        ]
+      }
+    ]
+  }
+}

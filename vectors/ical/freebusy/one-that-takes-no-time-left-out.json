@@ -1,0 +1,14 @@
+{
+  "component": "ical",
+  "case": "freebusy/one-that-takes-no-time-left-out",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nFREEBUSY:20261224T090000Z/20261224T090000Z,20261224T100000Z/PT0S\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "u"
+      }
+    ]
+  }
+}

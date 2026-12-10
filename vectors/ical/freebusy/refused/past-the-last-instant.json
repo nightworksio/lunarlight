@@ -1,0 +1,11 @@
+{
+  "component": "ical",
+  "case": "freebusy/refused/past-the-last-instant",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nFREEBUSY:99991230T000000Z/P2D\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "error": "value",
+    "line": 6
+  }
+}

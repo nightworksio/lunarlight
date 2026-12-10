@@ -1,0 +1,37 @@
+{
+  "component": "ical",
+  "case": "freebusy/a-second-uid-and-stamp-kept",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:a\r\nUID:b\r\nDTSTAMP:20261203T100000Z\r\nDTSTAMP:20261203T110000Z\r\nDTSTAMP;X=1:x\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "a",
+        "stamp": "2026-12-03T10:00:00Z",
+        "extra": [
+          {
+            "name": "UID",
+            "value": "b"
+          },
+          {
+            "name": "DTSTAMP",
+            "value": "20261203T110000Z"
+          },
+          {
+            "name": "DTSTAMP",
+            "params": [
+              {
+                "name": "X",
+                "values": [
+                  "1"
+                ]
+              }
+            ],
+            "value": "x"
+          }
+        ]
+      }
+    ]
+  }
+}

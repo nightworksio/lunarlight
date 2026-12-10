@@ -44,6 +44,15 @@ final class VectorsTest extends VectorsTestCase
         'write/recurrence/',
         'write/zones/',
         'events/rfc5545/anniversary',
+        'alarm/',
+        'freebusy/',
+        'busy/',
+        'events/alarms/',
+        'events/exported-with-a-time-zone',
+        'write/alarms/',
+        'write/free-busy/',
+        'write/a-reminder-with-an-alarm',
+        'write/a-deadline-of-a-whole-day',
     ];
 
     /** @return array<string, array{string}> */

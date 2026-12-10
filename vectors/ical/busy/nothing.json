@@ -1,0 +1,16 @@
+{
+  "component": "ical",
+  "case": "busy/nothing",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTODO\r\nUID:t\r\nEND:VTODO\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-24T00:00:00Z",
+    "until": "2026-12-25T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "periods": [],
+      "cut_short": false
+    }
+  }
+}
