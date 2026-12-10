@@ -171,6 +171,8 @@ mod options;
 mod problem;
 mod read;
 mod scalar;
+#[cfg(test)]
+mod tables;
 
 pub use document::{Document, Key, Mapping, Node, Sequence, Style, Value};
 pub use error::{Error, Kind};
