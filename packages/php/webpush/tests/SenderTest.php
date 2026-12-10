@@ -276,6 +276,10 @@ final class SenderTest extends TestCase
     {
         $sender = self::rfc8291();
         self::assertSame(self::POINT, $sender->key()->applicationServerKey());
+        self::assertSame(
+            ['key' => $sender->key(), 'contact' => 'mailto:push@example.com', 'lifetime' => Vapid::LIFETIME],
+            $sender->__debugInfo(),
+        );
         $shown = print_r($sender, true);
         self::assertStringContainsString(self::POINT, $shown);
         self::assertStringContainsString('mailto:push@example.com', $shown);
