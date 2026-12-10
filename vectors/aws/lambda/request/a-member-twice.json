@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "lambda/request/a-member-twice",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\":\"2.0\",\"requestContext\":{\"http\":{\"method\":\"GET\"}},\"body\":\"a\",\"body\":\"b\"}"
+    }
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

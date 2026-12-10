@@ -1,0 +1,26 @@
+{
+  "component": "aws",
+  "case": "lambda/response/a-binary-body",
+  "input": {
+    "lambda_response": {
+      "status": 200,
+      "headers": [
+        [
+          "content-type",
+          "application/octet-stream"
+        ],
+        [
+          "etag",
+          "\"1.0.20\""
+        ]
+      ],
+      "body_base64": "/wA="
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "{\"statusCode\":200,\"headers\":{\"content-type\":\"application/octet-stream\",\"etag\":\"\\\"1.0.20\\\"\"},\"body\":\"/wA=\",\"isBase64Encoded\":true}",
+      "shown": "{\"statusCode\":200,\"headers\":{\"content-type\":\"application/octet-stream\",\"etag\":[REDACTED]},\"body\":[REDACTED],\"isBase64Encoded\":true}"
+    }
+  }
+}

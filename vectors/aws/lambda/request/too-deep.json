@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "lambda/request/too-deep",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"2.0\", \"routeKey\": \"$default\", \"rawPath\": \"/\", \"rawQueryString\": \"\", \"headers\": {}, \"requestContext\": {\"http\": {\"method\": \"GET\", \"path\": \"/\", \"sourceIp\": \"192.0.2.1\"}, \"requestId\": \"r-1\"}, \"isBase64Encoded\": false}",
+      "limits": {
+        "bytes": 6291456,
+        "depth": 2
+      }
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

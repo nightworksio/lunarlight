@@ -1,0 +1,31 @@
+{
+  "component": "aws",
+  "case": "lambda/request/a-cookie-header-and-cookies",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"2.0\", \"routeKey\": \"$default\", \"rawPath\": \"/\", \"rawQueryString\": \"\", \"headers\": {\"Cookie\": \"a=1\", \"accept\": \"*/*\"}, \"requestContext\": {\"http\": {\"method\": \"GET\", \"path\": \"/\", \"sourceIp\": \"192.0.2.1\"}, \"requestId\": \"r-1\"}, \"isBase64Encoded\": false, \"cookies\": [\"b=2\"]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "path": "/",
+      "query": null,
+      "headers": [
+        [
+          "accept",
+          "*/*"
+        ],
+        [
+          "cookie",
+          "a=1; b=2"
+        ]
+      ],
+      "body_base64": "",
+      "source_ip": "192.0.2.1",
+      "request_id": "r-1",
+      "written": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/\",\"rawQueryString\":\"\",\"cookies\":[\"a=1\",\"b=2\"],\"headers\":{\"accept\":\"*/*\"},\"requestContext\":{\"http\":{\"method\":\"GET\",\"path\":\"/\",\"sourceIp\":\"192.0.2.1\"},\"requestId\":\"r-1\",\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":\"\",\"isBase64Encoded\":false}",
+      "shown": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":[REDACTED],\"rawQueryString\":[REDACTED],\"cookies\":[[REDACTED],[REDACTED]],\"headers\":{\"accept\":[REDACTED]},\"requestContext\":{\"http\":{\"method\":\"GET\",\"path\":[REDACTED],\"sourceIp\":\"192.0.2.1\"},\"requestId\":\"r-1\",\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":[REDACTED],\"isBase64Encoded\":false}"
+    }
+  }
+}

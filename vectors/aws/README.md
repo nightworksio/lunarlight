@@ -6,7 +6,8 @@ format around them is in [`vectors/README.md`](../README.md).
 `input` has one key that says what is asked. The cases of `sign/`,
 `presign/`, `endpoint/` and `configured/` ask what the directory is named;
 `secrets/request/` asks `secret_request`, `secrets/answer/`
-`secret_answer` and `secrets/values/` `secret_values`.
+`secret_answer`, `secrets/values/` `secret_values`, `lambda/request/`
+`lambda_request` and `lambda/response/` `lambda_response`.
 
 ## `sign`: a request, signed
 
@@ -125,6 +126,45 @@ holds no `SecretString`, or one that is no JSON object or names a member
 twice; and `not_text`, where a member's value is `null`, a list or an
 object.
 
+## `lambda_request`: an event read as a request of payload 2.0
+
+`event`, the event's text, and `limits`, where it is read within others
+than 6 MiB and 128 levels: `bytes` and `depth`, the outermost value being
+the first level. `expect.ok` holds:
+
+| Key | What it holds |
+|-----|---------------|
+| `method` | `requestContext.http.method`. |
+| `path`, `query` | `rawPath`, `/` where it is missing, and `rawQueryString`, `null` where it is missing or empty. |
+| `headers` | `[name, value]` pairs: the members of `headers` in order but `cookie` in any case, then one `cookie`, where there is one, of those members' values and then the `cookies`, joined by `; `. |
+| `body_base64` | The body's bytes, read from base64 where `isBase64Encoded` is `true`. |
+| `source_ip` | `requestContext.http.sourceIp`, written as an address is written (RFC 5952 for IPv6), or `null`. |
+| `request_id` | `requestContext.requestId`, or `null`. |
+| `written` | The request written again as an event: `version`, `routeKey` (`$default`), `rawPath`, `rawQueryString`, `cookies` where there are any, each pair of a `cookie` header parted at `;` with space and tabs around it taken off, `headers`, each name once in lower case in the order it first comes with its values joined by `,`, `cookie` left out, `requestContext` with `http`'s `method`, `path` and `sourceIp` where there is one, `requestId` where there is one, `routeKey` and `stage`, then `body`, as text where it is UTF-8 and in base64 where it is not, and `isBase64Encoded`. Compact, each string written as `JSON.stringify` writes it. |
+| `shown` | `written` as it is shown: `[REDACTED]` in place of each of `rawPath` and `path`, `rawQueryString`, each cookie, `body`, and each header's value where one of its values is not one of a header known to carry no secret: `allow`, `content-encoding`, `content-length`, `content-type`, `date`, `deprecation`, `last-modified`, `retry-after` and `sunset`. |
+
+A member that is `null` is one the event does not have. Reading `written`
+again gives the same answer.
+
+The kinds are `too_large`, for an event longer than the limits' bytes;
+`unreadable`, for one that is not UTF-8 or not JSON; `too_deep`; `repeated`,
+for a member named twice at any depth; `not_http`, for one that is no object
+with `version` `2.0` and a `requestContext.http.method` that is a string;
+and `malformed`, for a member of another type than Lambda writes, a method
+that is not capital ASCII letters, a source that is no IP address, or a body
+said to be base64 that is not.
+
+## `lambda_response`: a response written as payload 2.0
+
+`status`, `headers` as `[name, value]` pairs, each held as a secret unless it
+is one of the headers `shown` names in `lambda_request`, and `body_base64`.
+`expect.ok` holds `written`: `statusCode`, `headers` written as a request's
+are, but with `set-cookie` left out in place of `cookie`, then `cookies`,
+each `Set-Cookie` value where there are any, then `body` and
+`isBase64Encoded` as a request's; and `shown`, as a request's.
+
+The kind is `bad_status`, for a status below 100 or past 599.
+
 ## Where the cases come from
 
 `sign/suite/` is the Signature Version 4 test suite AWS publishes, from
@@ -151,7 +191,13 @@ the reference of `GetSecretValue`, in the *AWS Secrets Manager API
 Reference*; `secrets/values/rds-postgres`, `documentdb` and
 `active-directory-keytab` are the forms *JSON structure of AWS Secrets
 Manager secrets*, in its user guide, gives a secret.
+`lambda/request/function-url-documented` is the request payload of *Invoking
+Lambda function URLs*, in the *AWS Lambda Developer Guide*, as it is
+written there, and `lambda/request/http-api-documented` that of payload 2.0
+in *Create AWS Lambda proxy integrations for HTTP APIs*, in the *Amazon API
+Gateway Developer Guide*; `lambda/response/documented-cookies` is the
+response with cookies of the first.
 
 Every other case is this repository's own, and its answer was computed by a
-second implementation, of the signature and of the reader, written apart
-from the crate's.
+second implementation, of the signature and of the readers and writers,
+written apart from the crate's.

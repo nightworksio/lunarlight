@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "lambda/request/a-scheduled-event",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"0\", \"id\": \"e-1\", \"detail-type\": \"Scheduled Event\", \"source\": \"aws.events\", \"detail\": {}}"
+    }
+  },
+  "expect": {
+    "error": "not_http"
+  }
+}

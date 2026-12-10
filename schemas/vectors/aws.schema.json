@@ -47,6 +47,16 @@
           "required": [
             "secret_values"
           ]
+        },
+        {
+          "required": [
+            "lambda_request"
+          ]
+        },
+        {
+          "required": [
+            "lambda_response"
+          ]
         }
       ],
       "type": "object"

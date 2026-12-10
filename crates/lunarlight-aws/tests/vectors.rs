@@ -8,6 +8,7 @@ mod runner {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
+    use lunarlight_aws::lambda::{self, RequestPayload};
     use lunarlight_aws::secrets::{GetSecretValue, SecretValue};
     use lunarlight_aws::{
         Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
@@ -19,7 +20,7 @@ mod runner {
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector asks: one of seven things.
+    /// What a vector asks: one of nine things.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Input {
@@ -30,6 +31,8 @@ mod runner {
         SecretRequest(Box<AskedSecret>),
         SecretAnswer(Answered),
         SecretValues(Answered),
+        LambdaRequest(Event),
+        LambdaResponse(Answering),
     }
 
     #[derive(Deserialize)]
@@ -49,6 +52,28 @@ mod runner {
     struct Answered {
         status: u16,
         body: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Event {
+        event: String,
+        limits: Option<Bounds>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Bounds {
+        bytes: usize,
+        depth: usize,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Answering {
+        status: u16,
+        headers: Vec<(String, String)>,
+        body_base64: String,
     }
 
     #[derive(Deserialize)]
@@ -309,6 +334,45 @@ mod runner {
             .into())
     }
 
+    fn lambda_request(event: &Event) -> Result<Json, &'static str> {
+        let limits = event
+            .limits
+            .as_ref()
+            .map_or_else(lambda::Limits::new, |bounds| {
+                lambda::Limits::new()
+                    .bytes(bounds.bytes)
+                    .depth(bounds.depth)
+            });
+        let request = RequestPayload::read_within(event.event.as_bytes(), limits)
+            .map_err(lambda::PayloadError::kind)?;
+        let written = request.written();
+        // What is written is read again as the same request.
+        let again = RequestPayload::read(written.expose().as_bytes()).unwrap();
+        assert_eq!(again, request);
+        Ok(json!({
+            "method": request.method(),
+            "path": request.path(),
+            "query": request.query(),
+            "headers": exposed(request.headers()),
+            "body_base64": STANDARD.encode(request.body()),
+            "source_ip": request.source_ip().map(|address| address.to_string()),
+            "request_id": request.request_id(),
+            "written": written.expose().as_str(),
+            "shown": written.to_string(),
+        }))
+    }
+
+    fn lambda_response(answering: &Answering) -> Result<Json, &'static str> {
+        let headers = Headers::received(answering.headers.iter().cloned());
+        let body = STANDARD.decode(&answering.body_base64).unwrap();
+        let response = Response::new(answering.status, headers, body);
+        let written = lambda::response(&response).map_err(lambda::PayloadError::kind)?;
+        Ok(json!({
+            "written": written.expose().as_str(),
+            "shown": written.to_string(),
+        }))
+    }
+
     fn answer(input: &Input) -> Json {
         let answered = match input {
             Input::Sign(signing) => signed(signing).map_err(Error::kind),
@@ -326,6 +390,8 @@ mod runner {
             Input::SecretRequest(asked) => secret_request(asked),
             Input::SecretAnswer(answered) => secret_answer(answered),
             Input::SecretValues(answered) => secret_values(answered),
+            Input::LambdaRequest(event) => lambda_request(event),
+            Input::LambdaResponse(answering) => lambda_response(answering),
         };
         match answered {
             Ok(answer) => json!({ "ok": answer }),

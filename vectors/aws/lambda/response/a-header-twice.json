@@ -1,0 +1,30 @@
+{
+  "component": "aws",
+  "case": "lambda/response/a-header-twice",
+  "input": {
+    "lambda_response": {
+      "status": 200,
+      "headers": [
+        [
+          "Vary",
+          "accept"
+        ],
+        [
+          "vary",
+          "cookie"
+        ],
+        [
+          "Content-Length",
+          "2"
+        ]
+      ],
+      "body_base64": "b2s="
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "{\"statusCode\":200,\"headers\":{\"vary\":\"accept,cookie\",\"content-length\":\"2\"},\"body\":\"ok\",\"isBase64Encoded\":false}",
+      "shown": "{\"statusCode\":200,\"headers\":{\"vary\":[REDACTED],\"content-length\":\"2\"},\"body\":[REDACTED],\"isBase64Encoded\":false}"
+    }
+  }
+}

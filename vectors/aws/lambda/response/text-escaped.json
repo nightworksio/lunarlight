@@ -1,0 +1,22 @@
+{
+  "component": "aws",
+  "case": "lambda/response/text-escaped",
+  "input": {
+    "lambda_response": {
+      "status": 200,
+      "headers": [
+        [
+          "content-type",
+          "text/plain; charset=utf-8"
+        ]
+      ],
+      "body_base64": "YSAicXVvdGUiCsOpAQ=="
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "{\"statusCode\":200,\"headers\":{\"content-type\":\"text/plain; charset=utf-8\"},\"body\":\"a \\\"quote\\\"\\né\\u0001\",\"isBase64Encoded\":false}",
+      "shown": "{\"statusCode\":200,\"headers\":{\"content-type\":\"text/plain; charset=utf-8\"},\"body\":[REDACTED],\"isBase64Encoded\":false}"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "aws",
+  "case": "lambda/request/options",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"2.0\", \"routeKey\": \"$default\", \"rawPath\": \"/\", \"rawQueryString\": \"\", \"headers\": {}, \"requestContext\": {\"http\": {\"method\": \"OPTIONS\"}}, \"isBase64Encoded\": false}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "OPTIONS",
+      "path": "/",
+      "query": null,
+      "headers": [],
+      "body_base64": "",
+      "source_ip": null,
+      "request_id": null,
+      "written": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/\",\"rawQueryString\":\"\",\"headers\":{},\"requestContext\":{\"http\":{\"method\":\"OPTIONS\",\"path\":\"/\"},\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":\"\",\"isBase64Encoded\":false}",
+      "shown": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":[REDACTED],\"rawQueryString\":[REDACTED],\"headers\":{},\"requestContext\":{\"http\":{\"method\":\"OPTIONS\",\"path\":[REDACTED]},\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":[REDACTED],\"isBase64Encoded\":false}"
+    }
+  }
+}

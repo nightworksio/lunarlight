@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "lambda/request/a-method-in-lower-case",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"2.0\", \"routeKey\": \"$default\", \"rawPath\": \"/\", \"rawQueryString\": \"\", \"headers\": {}, \"requestContext\": {\"http\": {\"method\": \"get\"}}, \"isBase64Encoded\": false}"
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

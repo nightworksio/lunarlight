@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "lambda/request/a-queue-s-event",
+  "input": {
+    "lambda_request": {
+      "event": "{\"Records\": [{\"messageId\": \"m-1\", \"body\": \"b\"}]}"
+    }
+  },
+  "expect": {
+    "error": "not_http"
+  }
+}

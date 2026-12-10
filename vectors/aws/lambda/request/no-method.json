@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "lambda/request/no-method",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"2.0\", \"requestContext\": {\"http\": {}}}"
+    }
+  },
+  "expect": {
+    "error": "not_http"
+  }
+}

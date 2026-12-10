@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "lambda/request/a-source-that-is-no-address",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"2.0\", \"routeKey\": \"$default\", \"rawPath\": \"/\", \"rawQueryString\": \"\", \"headers\": {}, \"requestContext\": {\"http\": {\"method\": \"GET\", \"sourceIp\": \"localhost\"}}, \"isBase64Encoded\": false}"
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

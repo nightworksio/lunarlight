@@ -183,7 +183,7 @@ validator, and is written from the row.
 | Component | Its shapes are written in | A case's kind is told by |
 |-----------|---------------------------|--------------------------|
 | `activitypub` | the head of `crates/lunarlight-activitypub/tests/vectors.rs` | the directories: `id/`, `media/`, `actor/`, `key/`, `activity/`, `inbox/`, `webfinger/request/`, `webfinger/asked/`, `webfinger/read/`, `webfinger/written/`, `nodeinfo/links/`, `nodeinfo/located/`, `nodeinfo/read/`, `nodeinfo/written/`, `outbox/deliver/`, `outbox/fetch/`, `outbox/sign/` or `outbox/outcome/` |
-| `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `endpoint`, `configured`, `secret_request`, `secret_answer` or `secret_values` |
+| `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `endpoint`, `configured`, `secret_request`, `secret_answer`, `secret_values`, `lambda_request` or `lambda_response` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/` or `target/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/` or `replay/` |
 | `cbor` | the head of `crates/lunarlight-cbor/tests/vectors.rs` | the directory: `read/` or `prefix/` |

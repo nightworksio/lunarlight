@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "lambda/response/a-status-below-100",
+  "input": {
+    "lambda_response": {
+      "status": 99,
+      "headers": [],
+      "body_base64": ""
+    }
+  },
+  "expect": {
+    "error": "bad_status"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "component": "aws",
+  "case": "lambda/request/function-url-documented",
+  "input": {
+    "lambda_request": {
+      "event": "{\n  \"version\": \"2.0\",\n  \"routeKey\": \"$default\",\n  \"rawPath\": \"/my/path\",\n  \"rawQueryString\": \"parameter1=value1&parameter1=value2&parameter2=value\",\n  \"cookies\": [\n    \"cookie1\",\n    \"cookie2\"\n  ],\n  \"headers\": {\n    \"header1\": \"value1\",\n    \"header2\": \"value1,value2\"\n  },\n  \"queryStringParameters\": {\n    \"parameter1\": \"value1,value2\",\n    \"parameter2\": \"value\"\n  },\n  \"requestContext\": {\n    \"accountId\": \"123456789012\",\n    \"apiId\": \"<urlid>\",\n    \"authentication\": null,\n    \"authorizer\": {\n        \"iam\": {\n                \"accessKey\": \"AKIA...\",\n                \"accountId\": \"111122223333\",\n                \"callerId\": \"AIDA...\",\n                \"cognitoIdentity\": null,\n                \"principalOrgId\": null,\n                \"userArn\": \"arn:aws:iam::111122223333:user/example-user\",\n                \"userId\": \"AIDA...\"\n        }\n    },\n    \"domainName\": \"<url-id>.lambda-url.us-west-2.on.aws\",\n    \"domainPrefix\": \"<url-id>\",\n    \"http\": {\n      \"method\": \"POST\",\n      \"path\": \"/my/path\",\n      \"protocol\": \"HTTP/1.1\",\n      \"sourceIp\": \"123.123.123.123\",\n      \"userAgent\": \"agent\"\n    },\n    \"requestId\": \"id\",\n    \"routeKey\": \"$default\",\n    \"stage\": \"$default\",\n    \"time\": \"12/Mar/2020:19:03:58 +0000\",\n    \"timeEpoch\": 1583348638390\n  },\n  \"body\": \"Hello from client!\",\n  \"pathParameters\": null,\n  \"isBase64Encoded\": false,\n  \"stageVariables\": null\n}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "path": "/my/path",
+      "query": "parameter1=value1&parameter1=value2&parameter2=value",
+      "headers": [
+        [
+          "header1",
+          "value1"
+        ],
+        [
+          "header2",
+          "value1,value2"
+        ],
+        [
+          "cookie",
+          "cookie1; cookie2"
+        ]
+      ],
+      "body_base64": "SGVsbG8gZnJvbSBjbGllbnQh",
+      "source_ip": "123.123.123.123",
+      "request_id": "id",
+      "written": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/my/path\",\"rawQueryString\":\"parameter1=value1&parameter1=value2&parameter2=value\",\"cookies\":[\"cookie1\",\"cookie2\"],\"headers\":{\"header1\":\"value1\",\"header2\":\"value1,value2\"},\"requestContext\":{\"http\":{\"method\":\"POST\",\"path\":\"/my/path\",\"sourceIp\":\"123.123.123.123\"},\"requestId\":\"id\",\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":\"Hello from client!\",\"isBase64Encoded\":false}",
+      "shown": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":[REDACTED],\"rawQueryString\":[REDACTED],\"cookies\":[[REDACTED],[REDACTED]],\"headers\":{\"header1\":[REDACTED],\"header2\":[REDACTED]},\"requestContext\":{\"http\":{\"method\":\"POST\",\"path\":[REDACTED],\"sourceIp\":\"123.123.123.123\"},\"requestId\":\"id\",\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":[REDACTED],\"isBase64Encoded\":false}"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "component": "aws",
+  "case": "lambda/request/headers-of-several-values",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"2.0\", \"routeKey\": \"$default\", \"rawPath\": \"/\", \"rawQueryString\": \"\", \"headers\": {\"accept\": \"text/html,application/json\", \"x-forwarded-for\": \"198.51.100.1,192.0.2.1\", \"content-type\": \"text/plain\"}, \"requestContext\": {\"http\": {\"method\": \"GET\", \"path\": \"/\", \"sourceIp\": \"192.0.2.1\"}, \"requestId\": \"r-1\"}, \"isBase64Encoded\": false}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "path": "/",
+      "query": null,
+      "headers": [
+        [
+          "accept",
+          "text/html,application/json"
+        ],
+        [
+          "x-forwarded-for",
+          "198.51.100.1,192.0.2.1"
+        ],
+        [
+          "content-type",
+          "text/plain"
+        ]
+      ],
+      "body_base64": "",
+      "source_ip": "192.0.2.1",
+      "request_id": "r-1",
+      "written": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/\",\"rawQueryString\":\"\",\"headers\":{\"accept\":\"text/html,application/json\",\"x-forwarded-for\":\"198.51.100.1,192.0.2.1\",\"content-type\":\"text/plain\"},\"requestContext\":{\"http\":{\"method\":\"GET\",\"path\":\"/\",\"sourceIp\":\"192.0.2.1\"},\"requestId\":\"r-1\",\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":\"\",\"isBase64Encoded\":false}",
+      "shown": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":[REDACTED],\"rawQueryString\":[REDACTED],\"headers\":{\"accept\":[REDACTED],\"x-forwarded-for\":[REDACTED],\"content-type\":\"text/plain\"},\"requestContext\":{\"http\":{\"method\":\"GET\",\"path\":[REDACTED],\"sourceIp\":\"192.0.2.1\"},\"requestId\":\"r-1\",\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":[REDACTED],\"isBase64Encoded\":false}"
+    }
+  }
+}

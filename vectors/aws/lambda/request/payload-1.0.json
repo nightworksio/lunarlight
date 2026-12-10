@@ -1,0 +1,12 @@
+{
+  "component": "aws",
+  "case": "lambda/request/payload-1.0",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"1.0\", \"resource\": \"/my/path\", \"path\": \"/my/path\", \"httpMethod\": \"GET\", \"requestContext\": {\"httpMethod\": \"GET\"}}"
+    }
+  },
+  "expect": {
+    "error": "not_http"
+  }
+}

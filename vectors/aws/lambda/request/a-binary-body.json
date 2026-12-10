@@ -1,0 +1,27 @@
+{
+  "component": "aws",
+  "case": "lambda/request/a-binary-body",
+  "input": {
+    "lambda_request": {
+      "event": "{\"version\": \"2.0\", \"routeKey\": \"$default\", \"rawPath\": \"/upload\", \"rawQueryString\": \"\", \"headers\": {\"content-type\": \"image/png\"}, \"requestContext\": {\"http\": {\"method\": \"PUT\", \"path\": \"/upload\"}}, \"isBase64Encoded\": true, \"body\": \"iVBORw0KGgr/\"}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "path": "/upload",
+      "query": null,
+      "headers": [
+        [
+          "content-type",
+          "image/png"
+        ]
+      ],
+      "body_base64": "iVBORw0KGgr/",
+      "source_ip": null,
+      "request_id": null,
+      "written": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":\"/upload\",\"rawQueryString\":\"\",\"headers\":{\"content-type\":\"image/png\"},\"requestContext\":{\"http\":{\"method\":\"PUT\",\"path\":\"/upload\"},\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":\"iVBORw0KGgr/\",\"isBase64Encoded\":true}",
+      "shown": "{\"version\":\"2.0\",\"routeKey\":\"$default\",\"rawPath\":[REDACTED],\"rawQueryString\":[REDACTED],\"headers\":{\"content-type\":\"image/png\"},\"requestContext\":{\"http\":{\"method\":\"PUT\",\"path\":[REDACTED]},\"routeKey\":\"$default\",\"stage\":\"$default\"},\"body\":[REDACTED],\"isBase64Encoded\":true}"
+    }
+  }
+}

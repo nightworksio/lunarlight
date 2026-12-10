@@ -1,0 +1,26 @@
+{
+  "component": "aws",
+  "case": "lambda/response/asked-to-wait",
+  "input": {
+    "lambda_response": {
+      "status": 503,
+      "headers": [
+        [
+          "content-type",
+          "text/plain"
+        ],
+        [
+          "retry-after",
+          "30"
+        ]
+      ],
+      "body_base64": "YnVzeQ=="
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "{\"statusCode\":503,\"headers\":{\"content-type\":\"text/plain\",\"retry-after\":\"30\"},\"body\":\"busy\",\"isBase64Encoded\":false}",
+      "shown": "{\"statusCode\":503,\"headers\":{\"content-type\":\"text/plain\",\"retry-after\":\"30\"},\"body\":[REDACTED],\"isBase64Encoded\":false}"
+    }
+  }
+}

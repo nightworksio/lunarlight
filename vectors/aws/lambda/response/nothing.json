@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "lambda/response/nothing",
+  "input": {
+    "lambda_response": {
+      "status": 204,
+      "headers": [],
+      "body_base64": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "written": "{\"statusCode\":204,\"headers\":{},\"body\":\"\",\"isBase64Encoded\":false}",
+      "shown": "{\"statusCode\":204,\"headers\":{},\"body\":[REDACTED],\"isBase64Encoded\":false}"
+    }
+  }
+}
