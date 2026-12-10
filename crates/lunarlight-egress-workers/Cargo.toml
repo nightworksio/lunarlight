@@ -1,0 +1,44 @@
+[package]
+name = "lunarlight-egress-workers"
+description = "Connections held to the egress policy, made with the sockets and WebSockets of Cloudflare Workers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# What the test runs inside workerd: a module of its own, with the suites in
+# it and the other end they need.
+[[example]]
+name = "workers_worker"
+crate-type = ["cdylib"]
+
+[dependencies]
+lunarlight-egress.workspace = true
+lunarlight-http.workspace = true
+lunarlight-secret.workspace = true
+# The ports, and the rules of a WebSocket's handshake every adapter keeps.
+lunarlight-socket.workspace = true
+# What arrived and was never received is wiped when it is dropped.
+zeroize.workspace = true
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+# A wait raced against the time a connection may take to open.
+lunarlight-port.workspace = true
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+# The suites, and what reaches the other end of each case, inside workerd.
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
+lunarlight-testkit = { workspace = true, features = ["socket"] }
+
+# The certificate the other end of each case shows, made for the run.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+rcgen.workspace = true
+
+[lints]
+workspace = true

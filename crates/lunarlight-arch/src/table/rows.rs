@@ -241,6 +241,13 @@ pub(super) const ROWS: &[Component] = &[
     },
     adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
+    // Connections held to the policy in a Worker, over its sockets and the
+    // WebSocket its `fetch` opens.
+    adapter(
+        "lunarlight-egress-workers",
+        Layer::Edges,
+        "lunarlight-egress",
+    ),
     // What the native adapters share, so it is written once: the TLS a
     // client speaks and the system resolver. It adapts no one component,
     // and behind its `policy` feature it reads `egress`'s policy and its

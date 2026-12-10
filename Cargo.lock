@@ -1580,6 +1580,7 @@ dependencies = [
  "lunarlight-egress-reqwest",
  "lunarlight-egress-spin",
  "lunarlight-egress-tokio",
+ "lunarlight-egress-workers",
  "lunarlight-facts",
  "lunarlight-feed",
  "lunarlight-files",
@@ -1994,6 +1995,24 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite",
  "url",
+ "zeroize",
+]
+
+[[package]]
+name = "lunarlight-egress-workers"
+version = "0.0.0"
+dependencies = [
+ "js-sys",
+ "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-testkit",
+ "rcgen",
+ "send_wrapper",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
  "zeroize",
 ]
 

@@ -15,6 +15,7 @@ set -euo pipefail
 # A crate is added by adding its name.
 crates=(
   lunarlight-egress-fetch
+  lunarlight-egress-workers
   lunarlight-store-d1
   lunarlight-store-durable-object
 )

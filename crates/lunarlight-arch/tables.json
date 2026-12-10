@@ -5,6 +5,7 @@
     "egress-reqwest": "egress",
     "egress-spin": "egress",
     "egress-tokio": "egress",
+    "egress-workers": "egress",
     "files-std": "files",
     "store-d1": "store",
     "store-deno-kv": "store",

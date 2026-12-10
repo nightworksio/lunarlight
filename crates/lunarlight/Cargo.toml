@@ -25,6 +25,7 @@ default = [
   "egress-tokio",
   "egress-fetch",
   "egress-spin",
+  "egress-workers",
   "store-js",
   "store-d1",
   "store-deno-kv",
@@ -149,6 +150,7 @@ egress-fetch = ["dep:lunarlight-egress-fetch"]
 egress-reqwest = ["dep:lunarlight-egress-reqwest"]
 egress-spin = ["dep:lunarlight-egress-spin"]
 egress-tokio = ["dep:lunarlight-egress-tokio"]
+egress-workers = ["dep:lunarlight-egress-workers"]
 facts = ["dep:lunarlight-facts"]
 feed = ["dep:lunarlight-feed"]
 forge = ["dep:lunarlight-forge"]
@@ -298,6 +300,7 @@ lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-fetch = { workspace = true, optional = true }
 lunarlight-egress-spin = { workspace = true, optional = true }
+lunarlight-egress-workers = { workspace = true, optional = true }
 lunarlight-facts = { workspace = true, optional = true }
 lunarlight-feed = { workspace = true, optional = true }
 lunarlight-forge = { workspace = true, optional = true }

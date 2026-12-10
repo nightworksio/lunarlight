@@ -236,6 +236,9 @@ pub use lunarlight_egress_fetch as egress_fetch;
 #[cfg(feature = "egress-spin")]
 pub use lunarlight_egress_spin as egress_spin;
 
+#[cfg(feature = "egress-workers")]
+pub use lunarlight_egress_workers as egress_workers;
+
 #[cfg(feature = "store-js")]
 pub use lunarlight_store_js as store_js;
 

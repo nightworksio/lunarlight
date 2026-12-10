@@ -191,7 +191,7 @@ L2 engines   redact · webhook · statement · messageformat · facts · markdow
              aws · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm · token · webpush
              ical · webauthn · registry
-L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin)
+L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers)
              native · pace
              store (+ store-js, store-<backend>, store-fastly-kv)
              files (+ files-std)
@@ -207,7 +207,7 @@ A component may use anything in a lower layer, and nothing in its own layer
 or a higher one, with eight exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `egress-reqwest`, `egress-tokio`,
-   `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
+   `egress-fetch`, `egress-spin`, `egress-workers`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
    workspace of its own, `files-std`) uses the component it adapts, `crypto`,
    `egress`, `store` or `files`, in its own layer, and `store-d1`, `store-deno-kv` and
    `store-durable-object` use `store-js`, the glue they share, and

@@ -15,7 +15,8 @@ all_features = true
 # These files compile for wasm32 alone: each is the glue to its
 # host. A mutant of one is built and tested for the host, where the file
 # is not compiled, so every one of them would pass unnoticed. The workerd
-# job runs them inside the runtime they are written for. The one of
+# job runs them inside the runtime they are written for, as it runs the
+# four of `lunarlight-egress-workers` against servers on loopback. The one of
 # `lunarlight-egress-spin` is the glue to a component's host, and the
 # wasmtime job runs it under wasmtime. The one of `lunarlight-store-spin` is
 # the glue to Spin's key-value store, and the spin job runs it in Spin. The
@@ -27,6 +28,10 @@ exclude_globs = [
     "bindings/wasm/src/js.rs",
     "crates/lunarlight-egress-fetch/src/fetch.rs",
     "crates/lunarlight-egress-spin/src/http.rs",
+    "crates/lunarlight-egress-workers/src/js.rs",
+    "crates/lunarlight-egress-workers/src/socket.rs",
+    "crates/lunarlight-egress-workers/src/stream.rs",
+    "crates/lunarlight-egress-workers/src/workers.rs",
     "crates/lunarlight-store-d1/src/binding.rs",
     "crates/lunarlight-store-deno-kv/src/binding.rs",
     "crates/lunarlight-store-durable-object/src/storage.rs",
