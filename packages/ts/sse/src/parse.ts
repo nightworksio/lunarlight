@@ -33,10 +33,7 @@ export class Limits {
         event: number = SIXTEEN_MIB,
         held: number = 2 * SIXTEEN_MIB,
     ) {
-        counts(line, event, held);
-        this.#line = line;
-        this.#event = event;
-        this.#held = held;
+        [this.#line, this.#event, this.#held] = counts(line, event, held);
     }
 
     /**
