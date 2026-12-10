@@ -1,7 +1,9 @@
 //! `lunarlight_feed::read` never stops the process, every place an error
 //! gives is within the text, and what it gives keeps its promises: every
-//! link is a whole web address as the URL parser writes it, and every text
-//! says something and starts and ends with no space, tab or line end.
+//! link is a whole web address as the URL parser writes it, every link as
+//! written says something, is trimmed, and is there wherever the link is,
+//! and every text says something and starts and ends with no space, tab or
+//! line end.
 //!
 //! The first byte chooses whether the feed has an address to read its links
 //! against, so both ways are explored.
@@ -49,6 +51,10 @@ fuzz_target!(|data: &[u8]| {
         if let Some(id) = entry.id() {
             assert!(!id.is_empty() && id.trim_ascii() == id, "{id:?}");
         }
+        if let Some(written) = entry.written_link() {
+            assert!(!written.is_empty() && written.trim() == written, "{written:?}");
+        }
+        assert!(entry.link().is_none() || entry.written_link().is_some());
     }
 });
 
