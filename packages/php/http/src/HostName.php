@@ -92,8 +92,10 @@ final readonly class HostName implements Stringable
      * or null where it is neither.
      *
      * `name` is any text a host is written as, compared without regard to ASCII case and with any
-     * one dot of the root left out; a name is under a listed one where it ends in a dot and that
-     * name. A host that is no host name, such as one with an underscore, is answered all the same.
+     * dots after its last label left out: a name has one dot of the root at most, and a resolver
+     * asked for `localhost..` may read it as `localhost`. A name is under a listed one where it
+     * ends in a dot and that name. A host that is no host name, such as one with an underscore, is
+     * answered all the same.
      */
     public static function specialUseOf(#[SensitiveParameter] string $name): ?string
     {

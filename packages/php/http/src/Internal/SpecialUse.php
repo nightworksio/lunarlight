@@ -32,7 +32,7 @@ final class SpecialUse
         #[SensitiveParameter]
         array $sets,
     ): ?string {
-        $name = str_ends_with($name, '.') ? substr($name, 0, -1) : $name;
+        $name = rtrim($name, '.');
         $found = null;
         foreach ($sets as $set) {
             foreach (self::sets()[$set] ?? [] as $listed) {
