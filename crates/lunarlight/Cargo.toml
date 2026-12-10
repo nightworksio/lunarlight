@@ -107,7 +107,14 @@ js = [
   "lunarlight-clock?/js",
   "lunarlight-rand?/js",
 ]
-# The components, each with every feature of its own but `problem` and `js`.
+# `system` gives each component that is on and has such a feature the host's
+# own source, which a component takes as a port: the application's choice,
+# so it is not in the default either.
+system = [
+  "lunarlight-rand?/system",
+]
+# The components, each with every feature of its own but `problem`, `js`
+# and `system`.
 activitypub = ["dep:lunarlight-activitypub"]
 aws = ["dep:lunarlight-aws"]
 backoff = ["dep:lunarlight-backoff"]

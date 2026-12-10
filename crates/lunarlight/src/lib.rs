@@ -43,6 +43,10 @@
 //! - `js`, which is off by default, turns on the `js` feature of each
 //!   component that has one, for a JavaScript host on
 //!   `wasm32-unknown-unknown`.
+//! - `system`, which is off by default, turns on the `system` feature of
+//!   each component that has one: the host's own source behind a port,
+//!   such as `rand`'s `SystemRandom`, which an application names and a
+//!   component does not.
 
 #![forbid(unsafe_code)]
 
