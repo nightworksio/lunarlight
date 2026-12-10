@@ -22,6 +22,7 @@ export type Kind =
     | 'not_a_file'
     | 'conflict'
     | 'missing'
+    | 'not_an_event'
     | 'answered'
     | 'unanswered';
 
@@ -45,6 +46,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     not_a_file: 'what is at the path is not a file',
     conflict: 'the branch holds other than the write expected',
     missing: 'the repository, the branch or the commit the write names is not there',
+    not_an_event: "the delivery's headers name no forge's event",
     answered: 'the forge answered with a status that is no answer to what was asked',
     unanswered: 'nothing answered',
 };
@@ -128,6 +130,12 @@ function explained(kind: Kind): readonly [string, string, string] {
                 'The forge led to a page outside the API it was asked of.',
                 REFUSED,
                 'Name the API at the address the forge writes its own links with.',
+            ];
+        case 'not_an_event':
+            return [
+                "The delivery's headers name no event of a forge this reads.",
+                'Nothing of the delivery was read.',
+                "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
             ];
         case 'unanswered':
             return [

@@ -48,10 +48,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     csv: 3_000,
     doctor: 6_000,
     // Each forge's requests and answers read as the Rust crate reads them, the files on a branch,
-    // their base64 and the several requests of GitHub's commit of several files, and a commit's
-    // checks, a branch's required checks and a kept comment; its links, its flows and its
+    // their base64 and the several requests of GitHub's commit of several files, a commit's
+    // checks, a branch's required checks and a kept comment, and a webhook delivery named by its
+    // headers and its push, release, pull request or run read; its links, its flows and its
     // timestamps are `http`'s, base64 `bytes`'.
-    forge: 14_800,
+    forge: 17_600,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 9_500,
     handoff: 600,

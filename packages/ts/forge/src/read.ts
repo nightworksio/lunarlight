@@ -108,6 +108,11 @@ export function number(found: Members, name: string): number {
     return Number(written);
 }
 
+/** The member `name`, a number as {@link number} reads one, where it is written and is not `null`. */
+export function maybeNumber(found: Members, name: string): number | undefined {
+    return maybe(found, name) === undefined ? undefined : number(found, name);
+}
+
 /** The bool `node` is. */
 function flagIn(node: Node): boolean {
     if (node.kind !== 'bool' || typeof node.said !== 'boolean') {
@@ -156,4 +161,28 @@ export function at(written: string): Moment {
 /** The moment `written` writes, where it writes one. */
 export function atAny(written: string | undefined): Moment | undefined {
     return written === undefined ? undefined : at(written);
+}
+
+/** What GitLab writes after the time of day in a webhook's times, which are in UTC. */
+const GITLAB_UTC = ' UTC';
+
+/**
+ * The moment `written` writes, as RFC 3339 does, with any offset, or as GitLab writes most of the
+ * times in its webhooks, a date and a time of day in UTC parted by a space and followed by ` UTC`:
+ * `2026-10-28 21:42:40 UTC`.
+ */
+export function hookAt(written: string): Moment {
+    if (written.endsWith(GITLAB_UTC)) {
+        const civil = written.slice(0, -GITLAB_UTC.length);
+        const space = civil.indexOf(' ');
+        if (space >= 0) {
+            return at(`${civil.slice(0, space)}T${civil.slice(space + 1)}Z`);
+        }
+    }
+    return at(written);
+}
+
+/** The moment `written` writes as {@link hookAt} reads one, where it writes one. */
+export function hookAtAny(written: string | undefined): Moment | undefined {
+    return written === undefined ? undefined : hookAt(written);
 }

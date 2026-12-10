@@ -16,7 +16,9 @@ import {
     Comment,
     Commit,
     Committed,
+    Delivery,
     Entry,
+    EventLimits,
     File,
     type Flow,
     type HttpResponse,
@@ -30,13 +32,17 @@ import {
     NewRelease,
     On,
     type Person,
+    PullEvent,
     PullRequest,
+    Push,
     Release,
+    ReleaseEvent,
     type Repository,
     Required,
     Revision,
     Token,
     type Which,
+    WorkflowRun,
     forgeNamed,
 } from '../src/index.ts';
 
@@ -54,6 +60,8 @@ export function answer(input: Fields): unknown {
             return pages(read);
         case 'flow':
             return flowed(read);
+        case 'event':
+            return event(read);
         default:
             throw new TypeError(`no kind of case ${String(read['kind'])}`);
     }
@@ -78,6 +86,9 @@ const INPUTS = [
     'headers',
     'body',
     'answers',
+    'bytes',
+    'commits',
+    'github_pushed',
 ];
 
 /** What a call may be named. */
@@ -111,6 +122,95 @@ function number(value: unknown): number {
         throw new TypeError(`${JSON.stringify(value)} is no number`);
     }
     return value;
+}
+
+/** What a delivery's headers name, and its event read from its body. */
+function event(input: Fields): unknown {
+    const headers = headersOf(input['headers']);
+    const named = optional(input['forge']);
+    let delivery: Delivery;
+    if (named === undefined) {
+        delivery = Delivery.fromHeaders(headers);
+    } else {
+        const forge = forgeNamed(named);
+        if (forge === undefined) {
+            throw new TypeError('no such forge');
+        }
+        delivery = Delivery.fromForge(forge, headers);
+    }
+    let limits = new EventLimits();
+    if (input['bytes'] !== undefined) {
+        limits = limits.bytes(number(input['bytes']));
+    }
+    if (input['commits'] !== undefined) {
+        limits = limits.commits(number(input['commits']));
+    }
+    if (input['github_pushed'] !== undefined) {
+        limits = limits.githubPushed(number(input['github_pushed']));
+    }
+    const found = delivery.read(text(input['body']), limits);
+    return {
+        forge: delivery.forge(),
+        name: delivery.name(),
+        kind: delivery.kind(),
+        event: found === undefined ? null : writtenEvent(found),
+    };
+}
+
+/** An event, as a vector writes it. */
+function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun): unknown {
+    if (found instanceof Push) {
+        return {
+            repository: found.repository(),
+            ref: found.reference(),
+            branch: found.branch() ?? null,
+            tag: found.tag() ?? null,
+            before: found.before(),
+            after: found.after(),
+            created: found.created(),
+            deleted: found.deleted(),
+            commits: found.commits().map((pushed) => ({
+                commit: written(pushed.commit()),
+                added: pushed.added(),
+                modified: pushed.modified(),
+                removed: pushed.removed(),
+            })),
+            paths: found.paths(),
+            total: found.total() ?? null,
+            cut_short: found.cutShort(),
+        };
+    }
+    if (found instanceof ReleaseEvent) {
+        return {
+            repository: found.repository(),
+            action: found.action(),
+            said: found.said(),
+            release: written(found.release()),
+        };
+    }
+    if (found instanceof PullEvent) {
+        return {
+            repository: found.repository(),
+            action: found.action(),
+            said: found.said(),
+            before: found.before() ?? null,
+            pull: written(found.pull()),
+        };
+    }
+    return {
+        repository: found.repository(),
+        id: found.id(),
+        number: found.number() ?? null,
+        attempt: found.attempt() ?? null,
+        workflow: found.workflow() ?? null,
+        event: found.event() ?? null,
+        reference: found.reference() ?? null,
+        sha: found.sha() ?? null,
+        state: found.state(),
+        said: found.said(),
+        url: found.url() ?? null,
+        title: found.title() ?? null,
+    };
 }
 
 /** The API the input names, with its limits, its agent and its token. */

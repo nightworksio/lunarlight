@@ -97,12 +97,7 @@ export class Check {
             const output = maybe(found, 'output');
             const title =
                 output === undefined ? undefined : maybeText(members(output, ['title']), 'title');
-            let state: CheckState = 'failed';
-            if (status !== 'completed') {
-                state = 'pending';
-            } else if (conclusion !== undefined && PASSING_RUN.includes(conclusion)) {
-                state = 'passed';
-            }
+            const state = runState(status, conclusion);
             return new Check(name, 'run', state, conclusion ?? status, url, title, false);
         });
         return [checks, runs.length];
@@ -135,7 +130,7 @@ export class Check {
             const allowed = gitlab && flag(found, 'allow_failure');
             const description = maybeText(found, 'description');
             const url = maybeText(found, 'target_url');
-            const state = stateOf(forge, said, allowed);
+            const state = statusState(forge, said, allowed);
             return new Check(name, 'status', state, said, url, description, allowed);
         });
         return [checks, nodes.length];
@@ -198,8 +193,25 @@ function stateIn(forge: Forge, found: ReadonlyMap<string, Node>): string {
     return status ? 'status' : 'state';
 }
 
-/** The state of a status that `forge` says is `said`, which may fail where `allowed`. */
-function stateOf(forge: Forge, said: string, allowed: boolean): CheckState {
+/**
+ * The state of a GitHub check run, or a workflow run, that is `status`, and `conclusion` where it is
+ * done.
+ *
+ * @internal
+ */
+export function runState(status: string, conclusion: string | undefined): CheckState {
+    if (status !== 'completed') {
+        return 'pending';
+    }
+    return conclusion !== undefined && PASSING_RUN.includes(conclusion) ? 'passed' : 'failed';
+}
+
+/**
+ * The state of a status that `forge` says is `said`, which may fail where `allowed`.
+ *
+ * @internal
+ */
+export function statusState(forge: Forge, said: string, allowed: boolean): CheckState {
     const gitlab = forge === 'gitlab';
     if (
         said === 'success' ||

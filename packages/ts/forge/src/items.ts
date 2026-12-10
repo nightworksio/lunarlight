@@ -313,6 +313,11 @@ export class Commit {
         return new Commit({ sha, message, author, committer, login, parents, url });
     }
 
+    /** @internal */
+    static of(fields: CommitFields): Commit {
+        return new Commit(fields);
+    }
+
     /**
      * The commits one page of `forge`'s lists, and how many it lists.
      *
@@ -481,6 +486,11 @@ export class Release {
             created: atAny(read.created),
             published: atAny(read.published),
         });
+    }
+
+    /** @internal */
+    static of(fields: ReleaseFields): Release {
+        return new Release(fields);
     }
 
     /**

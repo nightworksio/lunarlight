@@ -36,6 +36,13 @@
  *   marker, as an HTML comment, is edited in place or left as it is, and one is made where none is
  *   within the listing's limits. {@link Keeping.by} takes only a comment the caller's own account
  *   wrote, as anyone who may comment may write the marker too.
+ * - {@link Delivery} is a webhook delivery as its headers name it, the forge that sent it and its
+ *   event: by `X-Forgejo-Event`, `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` in that
+ *   order, as Forgejo and Gitea send GitHub's header too. Its body is read into one model, a
+ *   {@link Push} with its commits, the paths they changed and whether the forge cut them short, a
+ *   {@link ReleaseEvent}, a {@link PullEvent} or a {@link WorkflowRun}, within
+ *   {@link EventLimits}. Whether the delivery came from the forge is the `webhook` package's to
+ *   verify, by the scheme of the forge the headers name, before its body is read.
  *
  * Every answer is read as strictly as the Rust crate reads it, and every time is a {@link Moment}
  * to the nanosecond. A refusal is a {@link ForgeError} of the kind it has in every language: a
@@ -78,6 +85,25 @@ export {
 } from './files.ts';
 export { ENTRY_KINDS, Entry, type EntryKind } from './tree.ts';
 export { type Context, ForgeError, KINDS, type Kind } from './error.ts';
+export {
+    EVENT_KINDS,
+    GITHUB_PUSHED,
+    MOST_EVENT_BYTES,
+    MOST_PUSHED,
+    PULL_ACTIONS,
+    RELEASE_ACTIONS,
+    Delivery,
+    type Event,
+    type EventKind,
+    EventLimits,
+    type PullAction,
+    PullEvent,
+    Push,
+    PushedCommit,
+    type ReleaseAction,
+    ReleaseEvent,
+    WorkflowRun,
+} from './event.ts';
 export {
     AGENT,
     CODEBERG_API,
