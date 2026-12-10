@@ -50,12 +50,18 @@ fn named(registry: Registry) -> (&'static str, &'static str) {
     }
 }
 
-/// What a kind's name is written with.
+/// What an error says: its kind, which is its reason's own name in
+/// `snake_case`, and what it shows, which names the status the registry
+/// answered where that is part of the reason.
 fn said(error: &Error) {
-    let kind = error.kind();
-    assert!(!kind.is_empty());
-    assert!(kind.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_'));
-    let _ = (error.to_string(), format!("{error:?}"));
+    let kind = error.reason().name();
+    assert_eq!(error.kind(), kind);
+    assert!(!kind.is_empty() && kind.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_'));
+    let shown = error.to_string();
+    if let Some(status) = error.status() {
+        assert!(shown.contains(&format!("({status})")), "{shown}");
+    }
+    let _ = format!("{error:?}");
 }
 
 /// Whether `request` goes where the flow may send it.
