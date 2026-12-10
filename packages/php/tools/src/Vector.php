@@ -92,7 +92,7 @@ final readonly class Vector
      * The components whose vectors have a seam, `<>`, in a text that may hold a credential's
      * shape, as `vectors/README.md` names them. In every other component a `<>` is what it is.
      */
-    public const array SEAMED = ['oauth', 'redact', 'webhook'];
+    public const array SEAMED = ['forge', 'oauth', 'redact', 'webhook'];
 
     /**
      * The vector in `path`. Where its component is one of {@see Vector::SEAMED}, a `<>` in it
