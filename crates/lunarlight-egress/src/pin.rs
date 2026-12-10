@@ -20,6 +20,13 @@ impl Pin {
         Self(digest)
     }
 
+    /// The SHA-256 it is, for the adapter that compares it with the one of
+    /// the certificate it was shown.
+    #[must_use]
+    pub const fn digest(&self) -> [u8; 32] {
+        self.0
+    }
+
     /// The pin `text` writes, or nothing where it writes none.
     ///
     /// Read here and not compared as text at the handshake, so a pin that is
@@ -59,6 +66,7 @@ mod tests {
         assert_eq!(format!("{pin:?}"), format!("Pin({text})"));
         assert_eq!(Pin::parse(&"0".repeat(64)), Some(Pin::new([0; 32])));
         assert_eq!(Pin::parse(&"1f".repeat(32)), Some(Pin::new([0x1f; 32])));
+        assert_eq!(Pin::new([0x1f; 32]).digest(), [0x1f; 32]);
     }
 
     #[test]
