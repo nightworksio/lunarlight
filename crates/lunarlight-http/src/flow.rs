@@ -45,6 +45,20 @@ pub trait Flow {
     /// As the flow says: where the service refuses, or answers what the
     /// flow cannot read.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Self::Error>;
+
+    /// The flow's error where nothing answered the last request it asked
+    /// for, as the client's `http` says: made by `From` where the flow says
+    /// no more, and with what the flow knows of whom it asked where it does.
+    ///
+    /// [`run`] asks it, so a flow that knows which service it asked keeps
+    /// that in its error, which a conversion from the client's error alone
+    /// cannot know.
+    fn unanswered(&self, http: HttpError) -> Self::Error
+    where
+        Self::Error: From<HttpError>,
+    {
+        http.into()
+    }
 }
 
 /// What `flow` finds, each request it asks for sent through `http`.
@@ -80,7 +94,7 @@ pub trait Flow {
 /// # Errors
 ///
 /// As the flow fails, and the flow's error made of the client's where
-/// nothing answered a request.
+/// nothing answered a request, as [`Flow::unanswered`] makes it.
 pub async fn run<F, H>(mut flow: F, http: &H) -> Result<F::Output, F::Error>
 where
     F: Flow,
@@ -89,7 +103,10 @@ where
 {
     let mut request = flow.start();
     loop {
-        let response = http.send(request).await?;
+        let response = http
+            .send(request)
+            .await
+            .map_err(|error| flow.unanswered(error))?;
         match flow.answer(response)? {
             Step::Send(next) => request = next,
             Step::Done(found) => return Ok(found),

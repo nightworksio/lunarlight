@@ -43,6 +43,7 @@ impl Http for Script {
 #[derive(Debug, PartialEq)]
 enum Failed {
     Unanswered(UnansweredKind),
+    UnansweredAt(u32),
     Refused(u16),
 }
 
@@ -118,6 +119,39 @@ fn nothing_answered_is_the_flow_s_error_made_of_the_client_s() {
         now(run(pages(), &client)),
         Err(Failed::Unanswered(UnansweredKind::Unconnected))
     );
+}
+
+/// The pages, where nothing answering a request is told with the page it
+/// asked for.
+struct Placed(Pages);
+
+impl Flow for Placed {
+    type Output = usize;
+    type Error = Failed;
+
+    fn start(&mut self) -> Request {
+        self.0.start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<usize>, Failed> {
+        self.0.answer(response)
+    }
+
+    fn unanswered(&self, _: HttpError) -> Failed {
+        Failed::UnansweredAt(self.0.page)
+    }
+}
+
+#[test]
+fn nothing_answered_is_told_as_the_flow_tells_it() {
+    let client = Script::new([answer(200, "ab")]);
+    assert_eq!(
+        now(run(Placed(pages()), &client)),
+        Err(Failed::UnansweredAt(2))
+    );
+    let mut placed = Placed(pages());
+    let _ = placed.start();
+    assert_eq!(placed.answer(answer(200, "")).ok().map(|_| ()), Some(()));
 }
 
 #[test]
