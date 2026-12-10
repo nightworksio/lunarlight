@@ -176,6 +176,19 @@ final class BaseTest extends TestCase
         );
     }
 
+    public function testAUrlLedToShowsItsOriginAlone(): void
+    {
+        $shown = Base::led('https://blobs.example/a?sig=s3cr3t');
+        self::assertSame(['https://blobs.example[REDACTED]', 'https://blobs.example/a?sig=s3cr3t'], [
+            $shown->redacted(),
+            $shown->expose(),
+        ]);
+        foreach (['data:text/plain,x', 'https://u:p@blobs.example/a', 'https://Blobs.example/a'] as $whole) {
+            self::assertSame(['[REDACTED]', $whole], [Base::led($whole)->redacted(), Base::led($whole)->expose()]);
+        }
+        self::assertSame('https://blobs.example:8443[REDACTED]', Base::led('https://blobs.example:8443/')->redacted());
+    }
+
     public function testNoExportNorSerialisingShowsTheText(): void
     {
         $base = Base::endpoint('https://push.example/send/c4p4b1l1ty?t=1');

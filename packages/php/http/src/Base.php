@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lunarlight\Http;
 
 use LogicException;
+use Lunarlight\Secret\Secret;
+use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
 use SensitiveParameterValue;
 use Stringable;
@@ -74,6 +76,24 @@ final readonly class Base implements Stringable
         $site = self::site($url);
 
         return $site === null ? null : $site['origin'];
+    }
+
+    /**
+     * A URL a service led to, such as a redirect's or one it handed out: its origin shown, so that
+     * an error says where it led, and the rest held as a secret, because a service signs the URLs
+     * it hands out and a signature in a query is a credential.
+     *
+     * The origin is shown where `url` begins with it as {@see Base::originOf} writes it, as a URL
+     * parser writes a URL back. Anything else is held whole: a URL with a login in it, one written
+     * with an upper-case scheme or host, and one that is not `http` or `https`.
+     */
+    public static function led(#[SensitiveParameter] string $url): SecretText
+    {
+        $origin = self::originOf($url);
+
+        return $origin !== null && str_starts_with($url, $origin)
+            ? SecretText::of($origin)->thenSecret(Secret::of(substr($url, \strlen($origin))))
+            : SecretText::of(Secret::of($url));
     }
 
     /**
