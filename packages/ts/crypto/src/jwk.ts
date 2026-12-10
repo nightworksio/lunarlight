@@ -51,9 +51,7 @@ export class Limits {
      * @throws {RangeError} where either is not a whole number, or is negative
      */
     constructor(bytes: number = BYTES, keys: number = KEYS) {
-        counts(bytes, keys);
-        this.#bytes = bytes;
-        this.#keys = keys;
+        [this.#bytes, this.#keys] = counts(bytes, keys);
     }
 
     /**
