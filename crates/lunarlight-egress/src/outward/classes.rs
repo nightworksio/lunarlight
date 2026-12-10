@@ -13,7 +13,9 @@
 //! the ranges nobody has defined yet among it.
 //!
 //! An IPv6 address that carries an IPv4 one is classed by the IPv4 address
-//! it carries, because that is where a connection to it ends up. A network
+//! it carries, because that is where a connection to it ends up. Teredo is
+//! the exception: its block, `2001::/32`, lies in `2001::/23`, so every
+//! Teredo address is refused, whatever server and client it carries. A network
 //! may translate under a prefix of its own choosing, and no address says
 //! that it does, so on such a network the gateway has to refuse internal
 //! addresses.
@@ -58,11 +60,11 @@ fn internal_v4(address: Ipv4Addr) -> bool {
 
 fn internal_v6(address: Ipv6Addr) -> bool {
     match Carried::of(address) {
-        // Teredo: its server's address, and its client's.
-        Some(Carried::Teredo { server, client }) => internal_v4(server) || internal_v4(client),
         // ISATAP, under whatever prefix a site has: the prefix is judged too.
         Some(Carried::Isatap(carried)) if internal_v4(carried) => true,
-        Some(Carried::Isatap(_)) | None => {
+        // Teredo is judged as the IPv6 address it is, which the registry
+        // refuses with the rest of `2001::/23`.
+        Some(Carried::Teredo { .. } | Carried::Isatap(_)) | None => {
             let address = IpAddr::V6(address);
             !listed(&[GLOBAL_V6], address) || listed(&ALSO_V6, address) || unreachable(address)
         }
