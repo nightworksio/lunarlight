@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/github-pull-as-an-array",
+  "input": {
+    "forge": "github",
+    "call": {
+      "pull": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "[7, \"t\", null, \"https://github.com/acme/app/pull/7\", \"open\", null, false, false, null, null, null, \"2026-01-01T00:00:00Z\", null, null, null, []]"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-commit-author-as-an-array",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit": "abc"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"sha\": \"abc\", \"commit\": {\"message\": \"m\", \"author\": [\"Ana\", \"ana@example.com\", null]}, \"parents\": []}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

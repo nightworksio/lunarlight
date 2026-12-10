@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-release-links-as-an-array",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "release": "v1"
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"tag_name\": \"v1\", \"_links\": [\"https://gitlab.com/g/a/-/releases/v1\"]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/body-a-commit-as-an-array",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "push"
+      ]
+    ],
+    "body": "{\"ref\": \"refs/heads/main\", \"before\": \"1111111111111111111111111111111111111111\", \"after\": \"2222222222222222222222222222222222222222\", \"commits\": [[\"2222222222222222222222222222222222222222\", \"m\", null, null, null, null, [\"a\"], null, null]], \"repository\": {\"full_name\": \"acme/app\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

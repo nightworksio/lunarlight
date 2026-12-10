@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "pages/github-commits-an-item-as-an-array",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commits": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[[\"abc\", \"https://github.com/acme/app/commit/abc\", {\"message\": \"m\", \"author\": null, \"committer\": null}, null, []]]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/body-a-push-as-an-array",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "push"
+      ]
+    ],
+    "body": "[\"refs/heads/main\", \"1111111111111111111111111111111111111111\", \"2222222222222222222222222222222222222222\", null, null, {\"full_name\": \"acme/app\"}]"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

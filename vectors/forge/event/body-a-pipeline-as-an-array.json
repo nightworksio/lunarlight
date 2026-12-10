@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/body-a-pipeline-as-an-array",
+  "input": {
+    "headers": [
+      [
+        "X-Gitlab-Event",
+        "Pipeline Hook"
+      ]
+    ],
+    "body": "{\"object_attributes\": [31, 3, null, \"main\", \"1111111111111111111111111111111111111111\", \"success\", null, null], \"project\": {\"path_with_namespace\": \"g/a\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

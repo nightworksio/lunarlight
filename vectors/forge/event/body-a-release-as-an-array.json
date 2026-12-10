@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/body-a-release-as-an-array",
+  "input": {
+    "headers": [
+      [
+        "X-Gitea-Event",
+        "release"
+      ]
+    ],
+    "body": "{\"action\": \"published\", \"release\": [\"v1\", null, null, false, false, \"https://codeberg.org/a/b/releases/tag/v1\", null, null], \"repository\": {\"full_name\": \"a/b\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
