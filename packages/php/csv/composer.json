@@ -1,0 +1,27 @@
+{
+  "name": "nightworksio/lunarlight-csv",
+  "description": "CSV read from the bytes a person or a tool exports, and written so that a spreadsheet opens it as text, as the Rust crate reads and writes it",
+  "type": "library",
+  "license": "LicenseRef-Hippocratic-3.0",
+  "require": {
+    "php": "^8.4",
+    "nightworksio/lunarlight-bytes": "self.version"
+  },
+  "autoload": {
+    "psr-4": {
+      "Lunarlight\\Csv\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lunarlight\\Csv\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "check": "../tools/run.sh csv check",
+    "vectors": "../tools/run.sh csv vectors"
+  },
+  "config": {
+    "process-timeout": 0
+  }
+}
