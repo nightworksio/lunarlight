@@ -5,6 +5,7 @@ import {
     BIT_STRING,
     BOOLEAN,
     INTEGER,
+    NULL,
     OCTET_STRING,
     OID,
     SEQUENCE,
@@ -84,19 +85,24 @@ const AUTHORITY = write(
     write(OCTET_STRING, write(SEQUENCE, write(BOOLEAN, Uint8Array.of(0xff)))),
 );
 
-/** The certificate of `subject`'s `own` key, issued under `issuer` and signed by `by`. */
+/**
+ * The certificate of `subject`'s `own` key, issued under `issuer` and signed by `by`, of the serial
+ * number `serial` as it is written, and named as signed under `named` where it is given.
+ */
 function certificate(
     subject: string,
     own: PublicKey,
     issuer: string,
     by: PublicKey,
     extensions: readonly Bytes[] = [],
+    serial: Bytes = Uint8Array.of(1),
+    named?: Bytes,
 ): Bytes {
-    const algorithm = by.kind() === 'ed25519' ? ED25519 : ECDSA_SHA256;
+    const algorithm = named ?? (by.kind() === 'ed25519' ? ED25519 : ECDSA_SHA256);
     const tbs = write(
         SEQUENCE,
         write(explicit(0), write(INTEGER, Uint8Array.of(2))),
-        write(INTEGER, Uint8Array.of(1)),
+        write(INTEGER, serial),
         algorithm,
         name(issuer),
         write(
@@ -218,6 +224,14 @@ test('every refusal has a name and says what it is', () => {
         ['too_large', 'the certificate is larger than a certificate is read from'],
         ['malformed', 'the bytes are not one X.509 certificate in DER'],
         ['unreadable_key', "the certificate's key is not one that is read here"],
+        [
+            'negative_serial',
+            "the certificate's serial number is negative, which a strict reading refuses",
+        ],
+        [
+            'null_parameters',
+            'the certificate names ECDSA with a NULL parameter, which a strict reading refuses',
+        ],
     ];
     for (const [kind, message] of certificates) {
         const error = new X509Error(kind);
@@ -252,4 +266,95 @@ test('every refusal has a name and says what it is', () => {
         expect(token.message).toBe(`the token's certificates do not vouch for its key: ${message}`);
     }
     expect(new JwsError('malformed').chain).toBeUndefined();
+});
+
+/** What reading a certificate of the serial number `serial`, as it is written, answers. */
+function serialRead(serial: Bytes, reading?: x509.Reading): string {
+    try {
+        const read = Certificate.read(
+            certificate('own', key(7), 'Root', key(1), [], serial),
+            reading,
+        );
+        return (
+            (read.negativeSerial() ? '-' : '') +
+            Array.from(read.serial(), (byte) => byte.toString(16).padStart(2, '0')).join('')
+        );
+    } catch (error) {
+        return error instanceof X509Error ? error.kind : 'thrown';
+    }
+}
+
+test('a negative serial number is read by its magnitude unless it is read strictly', () => {
+    const cases: readonly [readonly number[], string][] = [
+        [[0xff], '-01'],
+        [[0xff, 0x01], '-ff'],
+        [[0x80], '-80'],
+        [[0xff, 0x7f], '-81'],
+        [[0xfe, 0x00], '-0200'],
+        [[0x80, 0x00, 0x00], '-800000'],
+        [[0x80, ...new Array<number>(19).fill(0)], `-80${'00'.repeat(19)}`],
+    ];
+    for (const [written, answer] of cases) {
+        expect(serialRead(Uint8Array.from(written))).toBe(answer);
+        expect(serialRead(Uint8Array.from(written), 'lenient')).toBe(answer);
+        expect(serialRead(Uint8Array.from(written), 'strict')).toBe('negative_serial');
+    }
+    expect(serialRead(Uint8Array.of(0x01), 'strict')).toBe('01');
+    expect(serialRead(Uint8Array.of(0x00, 0x80), 'strict')).toBe('80');
+    for (const written of [
+        [0x80, ...new Array<number>(20).fill(0)],
+        [0x01, ...new Array<number>(20).fill(0)],
+        [],
+        [0x00],
+        [0x00, 0x01],
+        [0xff, 0x80],
+    ]) {
+        expect(serialRead(Uint8Array.from(written))).toBe('malformed');
+        expect(serialRead(Uint8Array.from(written), 'strict')).toBe('malformed');
+    }
+});
+
+test('ECDSA named with a NULL is read unless it is read strictly, and nothing else in its place', () => {
+    const read = (named: Bytes, reading?: x509.Reading, serial?: Bytes): string => {
+        try {
+            const der = certificate('own', key(7), 'Root', P256, [], serial, named);
+            return Certificate.read(der, reading).signedWith(P256) ?? 'none';
+        } catch (error) {
+            return error instanceof X509Error ? error.kind : 'thrown';
+        }
+    };
+    for (const [dotted, algorithm] of [
+        ['1.2.840.10045.4.3.2', 'EcdsaP256Sha256'],
+        ['1.2.840.10045.4.3.3', 'EcdsaP256Sha384'],
+    ] as const) {
+        const nulled = write(SEQUENCE, oid(dotted), write(NULL));
+        expect(read(nulled)).toBe(algorithm);
+        expect(read(nulled, 'strict')).toBe('null_parameters');
+        expect(read(write(SEQUENCE, oid(dotted)), 'strict')).toBe(algorithm);
+        for (const named of [
+            write(SEQUENCE, oid(dotted), write(NULL, Uint8Array.of(0))),
+            write(SEQUENCE, oid(dotted), write(NULL), write(NULL)),
+            write(SEQUENCE, oid(dotted), write(OCTET_STRING)),
+        ]) {
+            expect(read(named)).toBe('malformed');
+            expect(read(named, 'strict')).toBe('malformed');
+        }
+    }
+    // Ed25519 takes no parameter, and a negative serial number is asked of before the algorithm.
+    expect(read(write(SEQUENCE, oid('1.3.101.112'), write(NULL)))).toBe('malformed');
+    const nulled = write(SEQUENCE, oid('1.2.840.10045.4.3.2'), write(NULL));
+    expect(read(nulled, 'strict', Uint8Array.of(0xff))).toBe('negative_serial');
+    expect(read(write(SEQUENCE, write(NULL)))).toBe('malformed');
+});
+
+test('a basic constraint written as its default is refused however a certificate is read', () => {
+    const written = write(
+        SEQUENCE,
+        oid('2.5.29.19'),
+        write(OCTET_STRING, write(SEQUENCE, write(BOOLEAN, Uint8Array.of(0)))),
+    );
+    const der = certificate('own', key(7), 'Root', key(1), [written]);
+    for (const reading of ['lenient', 'strict'] as const) {
+        expect(() => Certificate.read(der, reading)).toThrow(new X509Error('malformed'));
+    }
 });

@@ -9,6 +9,13 @@
 // the extended key usage are read as they are read, so a certificate that writes one of them
 // wrongly is refused whether it marks it critical or not.
 //
+// Two things RFC 5280 has an authority never write are read all the same, as `Reading` says, since
+// real authenticators' certificates write them: a negative serial number, which section 4.1.2.2
+// asks a reader to handle gracefully, and ECDSA named with a `NULL` parameter, which RFC 5758 has a
+// writer leave out. A caller that wants neither reads strictly. A basic constraint's default
+// written out is refused however a certificate is read: DER leaves a default out, and a reader that
+// took it would take two spellings of one certificate.
+//
 // A certificate signed under an algorithm not named in `ACCEPTED` or RSA over SHA-1, RSASSA-PSS
 // among them, is read, and signs nothing a chain is checked with: no authenticator or root checked
 // here signs under RSASSA-PSS, and it is checked once one does.
@@ -36,13 +43,12 @@
 //
 // Nothing here asks anybody anything: no revocation list is fetched, and the roots are the caller's.
 
-import { type Bytes, days, same, textOf } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same, textOf } from '@nightworksio/lunarlight-bytes';
 
 import { type Algorithm, type KeyKind, curveOf } from './algorithm.ts';
 import {
     BIT_STRING,
     BOOLEAN,
-    GENERALIZED_TIME,
     IA5_STRING,
     INTEGER,
     NULL,
@@ -52,7 +58,6 @@ import {
     Reader,
     SEQUENCE,
     SET,
-    UTC_TIME,
     UTF8_STRING,
     bits,
     explicit,
@@ -63,6 +68,7 @@ import {
 import { signatureFromDer } from './ecdsa.ts';
 import type { Verify } from './jws.ts';
 import { PublicKey } from './public.ts';
+import { boolean, dotted, keyUsage, validity } from './x509/fields.ts';
 
 /**
  * The most bytes a certificate is read from: room for one that carries the longest ML-DSA key and
@@ -105,19 +111,32 @@ const KEY_CERT_SIGN = 0x04;
 /** The tags a name's value is text under. */
 const TEXT: readonly number[] = [UTF8_STRING, PRINTABLE_STRING, IA5_STRING];
 
+/**
+ * How a certificate is read: `lenient` by default, as RFC 5280 asks of a reader, so that a negative
+ * serial number and ECDSA named with a `NULL` parameter, which some authenticators write and
+ * neither of which changes what a certificate says, are read; `strict` refuses the first as
+ * `negative_serial` and the second as `null_parameters`.
+ */
+export type Reading = 'lenient' | 'strict';
+
 /** Why a certificate is not read, by its name in every language. */
-export type X509Reason = 'too_large' | 'malformed' | 'unreadable_key';
+export type X509Reason =
+    'too_large' | 'malformed' | 'unreadable_key' | 'negative_serial' | 'null_parameters';
 
 const X509_SAYS: Readonly<Record<X509Reason, string>> = {
     too_large: 'the certificate is larger than a certificate is read from',
     malformed: 'the bytes are not one X.509 certificate in DER',
     unreadable_key: "the certificate's key is not one that is read here",
+    negative_serial: "the certificate's serial number is negative, which a strict reading refuses",
+    null_parameters:
+        'the certificate names ECDSA with a NULL parameter, which a strict reading refuses',
 };
 
 /**
  * Why a certificate is not read: `too_large` past {@link MOST_CERTIFICATE_BYTES} or
- * {@link MOST_PARTS}; `unreadable_key` where its key is not one that is read here; and `malformed`
- * where it is not one certificate as the module says.
+ * {@link MOST_PARTS}; `unreadable_key` where its key is not one that is read here; `malformed`
+ * where it is not one certificate as the module says; and, read strictly, `negative_serial` and
+ * `null_parameters`.
  */
 export class X509Error extends Error {
     override readonly name = 'X509Error';
@@ -221,23 +240,68 @@ const SIGNS: Readonly<Partial<Record<Signed, Partial<Record<KeyKind, Algorithm>>
 };
 
 /**
- * The algorithm an `AlgorithmIdentifier` whose content is `content` names. An RSA algorithm takes a
- * `NULL` or no parameters, as RFC 4055 lets a writer write either; every other takes none.
+ * The algorithm an `AlgorithmIdentifier` whose content is `content` names, read as `reading` says.
+ * An RSA algorithm takes a `NULL` or no parameters, as RFC 4055 lets a writer write either; ECDSA
+ * takes none and, read leniently, a `NULL`, which RFC 5758 has a writer leave out and some
+ * authenticators write; every other takes none.
  */
-function signedOf(content: Bytes): Signed | undefined {
+function signedOf(content: Bytes, reading: Reading): Signed {
     const reader = new Reader(content);
-    const named = dotted(reader.element(OID));
-    if (named === undefined) {
-        return undefined;
-    }
+    const named = dotted(reader.element(OID)) ?? malformed();
     const signed = Object.hasOwn(SIGNED, named) ? SIGNED[named] : undefined;
     if (signed === undefined) {
         return 'other';
     }
-    if (signed.startsWith('rsa-') && (reader.optional(NULL)?.length ?? 0) > 0) {
-        return undefined;
+    const ecdsa = signed.startsWith('ecdsa-');
+    const nulls = ecdsa || signed.startsWith('rsa-') ? reader.optional(NULL) : undefined;
+    if ((nulls?.length ?? 0) > 0 || !reader.empty()) {
+        return malformed();
     }
-    return reader.empty() ? signed : undefined;
+    // The shape is asked first, so that a parameter that is no `NULL` is malformed however a
+    // certificate is read.
+    if (ecdsa && nulls !== undefined && reading === 'strict') {
+        throw new X509Error('null_parameters');
+    }
+    return signed;
+}
+
+/**
+ * The magnitude of the serial number whose `INTEGER` has the content `content`, in its fewest
+ * bytes, and whether it is negative: written in its fewest bytes, neither zero nor of more than
+ * {@link MOST_SERIAL_BYTES} bytes of magnitude.
+ */
+function serialOf(content: Bytes | undefined): [Bytes, boolean] {
+    const [first = 0, second = 0] = content ?? [];
+    const negative = content !== undefined && first >= 0x80;
+    let magnitude: Bytes | undefined;
+    if (negative) {
+        // DER writes a negative number in its fewest bytes: a leading `ff` only where the next
+        // byte would read as positive.
+        if (first === 0xff && second >= 0x80) {
+            return malformed();
+        }
+        // Its magnitude is its two's complement, taken from the last byte up; its first byte is
+        // at least `80`, so nothing carries past it.
+        const complement = content.map((byte) => ~byte & 0xff);
+        for (let at = complement.length - 1; at >= 0; at -= 1) {
+            complement[at] = ((complement[at] ?? 0) + 1) & 0xff;
+            if (complement[at] !== 0) {
+                break;
+            }
+        }
+        const start = complement.findIndex((byte) => byte !== 0);
+        magnitude = complement.subarray(start);
+    } else {
+        magnitude = unsigned(content);
+    }
+    if (
+        magnitude === undefined ||
+        magnitude.length > MOST_SERIAL_BYTES ||
+        magnitude.every((byte) => byte === 0)
+    ) {
+        return malformed();
+    }
+    return [magnitude, negative];
 }
 
 /** One attribute of a name: its type and its value. */
@@ -391,6 +455,7 @@ interface Parts {
     readonly signed: Bytes;
     readonly version: number;
     readonly serial: Bytes;
+    readonly negativeSerial: boolean;
     readonly signedWith: Signed;
     readonly issuer: Name;
     readonly subject: Name;
@@ -422,12 +487,14 @@ export class Certificate {
     }
 
     /**
-     * The certificate `der` is, alone. It throws an {@link X509Error} of `too_large` past
-     * {@link MOST_CERTIFICATE_BYTES} or {@link MOST_PARTS}; of `unreadable_key` where its key is
-     * not one that is read here; and of `malformed` where it is not one certificate as the module
-     * says.
+     * The certificate `der` is, alone, read as `reading` says, leniently unless it says otherwise.
+     * It throws an {@link X509Error} of `too_large` past {@link MOST_CERTIFICATE_BYTES} or
+     * {@link MOST_PARTS}; of `unreadable_key` where its key is not one that is read here; of
+     * `malformed` where it is not one certificate as the module says; and, read strictly, of
+     * `negative_serial` and `null_parameters`, each asked where the part it is about is read, once
+     * that part is otherwise well written.
      */
-    static read(der: Bytes): Certificate {
+    static read(der: Bytes, reading: Reading = 'lenient'): Certificate {
         if (der.length > MOST_CERTIFICATE_BYTES) {
             throw new X509Error('too_large');
         }
@@ -452,9 +519,9 @@ export class Certificate {
             const [only, ...rest] = whole(written, INTEGER) ?? [];
             version = only === 2 && rest.length === 0 ? 3 : malformed();
         }
-        const serial = tbs.unsigned() ?? malformed();
-        if (serial.length > MOST_SERIAL_BYTES || serial.every((byte) => byte === 0)) {
-            return malformed();
+        const [serial, negativeSerial] = serialOf(tbs.element(INTEGER));
+        if (negativeSerial && reading === 'strict') {
+            throw new X509Error('negative_serial');
         }
         // The algorithm is named inside what is signed so that no one can name another outside it:
         // the two must be the same bytes.
@@ -462,7 +529,7 @@ export class Certificate {
         if (!same(inner.encoded, algorithm.encoded)) {
             return malformed();
         }
-        const signedWith = signedOf(algorithm.content) ?? malformed();
+        const signedWith = signedOf(algorithm.content, reading);
         const issuer = name(tbs);
         const [notBefore, notAfter] = validity(tbs) ?? malformed();
         const subject = name(tbs);
@@ -493,6 +560,7 @@ export class Certificate {
             signed: signed.encoded,
             version,
             serial,
+            negativeSerial,
             signedWith,
             issuer,
             subject,
@@ -517,9 +585,17 @@ export class Certificate {
         return this.#parts.version;
     }
 
-    /** Its serial number, unsigned and big-endian, a copy. */
+    /**
+     * Its serial number's magnitude, unsigned and big-endian, in the fewest bytes, a copy: the number
+     * itself unless it is negative.
+     */
     serial(): Bytes {
         return this.#parts.serial.slice();
+    }
+
+    /** Whether its serial number is negative, which a lenient reading takes. */
+    negativeSerial(): boolean {
+        return this.#parts.negativeSerial;
     }
 
     /** The name of the authority that issued it. */
@@ -770,52 +846,6 @@ function name(reader: Reader): Name {
     return read;
 }
 
-/** The two moments of the validity that is the next element of `reader`. */
-function validity(reader: Reader): [number, number] | undefined {
-    const dates = new Reader(reader.element(SEQUENCE));
-    const notBefore = moment(dates);
-    const notAfter = moment(dates);
-    return notBefore === undefined || notAfter === undefined || !dates.empty()
-        ? undefined
-        : [notBefore, notAfter];
-}
-
-/** The days of each month of a year that is not a leap year. */
-const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-
-/**
- * The moment the next element of `reader` writes: a `UTCTime` of `YYMMDDHHMMSSZ`, whose years from
- * 50 are of the 1900s, or a `GeneralizedTime` of `YYYYMMDDHHMMSSZ`, each in whole seconds of UTC, as
- * RFC 5280 has a certificate write them; in seconds since the Unix epoch. The days are counted by
- * `bytes` rather than by `Date`, which reads the years 0 to 99 as of the 1900s.
- */
-function moment(reader: Reader): number | undefined {
-    const tag = reader.peek();
-    const century = tag === UTC_TIME;
-    const written = century || tag === GENERALIZED_TIME ? reader.element(tag) : undefined;
-    const text = written === undefined ? undefined : textOf(written);
-    const digits = text?.endsWith('Z') === true ? text.slice(0, -1) : '';
-    if (!new RegExp(`^\\d{${century ? 12 : 14}}$`).test(digits)) {
-        return undefined;
-    }
-    const field = (at: number, length = 2): number => Number(digits.slice(at, at + length));
-    const short = field(0);
-    const [year, rest] = century ? [short + (short >= 50 ? 1900 : 2000), 2] : [field(0, 4), 4];
-    const [month, day, hour, minute, second] = [0, 2, 4, 6, 8].map((at) => field(rest + at)) as [
-        number,
-        number,
-        number,
-        number,
-        number,
-    ];
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    const longest = (DAYS[month - 1] ?? 0) + (leap && month === 2 ? 1 : 0);
-    if (day < 1 || day > longest || hour > 23 || minute > 59 || second > 59) {
-        return undefined;
-    }
-    return days(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second;
-}
-
 /** The extensions `written`, the content of `[3]`, holds: at least one, at most {@link MOST_PARTS}, and no type twice. */
 function extensionsOf(written: Bytes): Extension[] {
     const list = new Reader(whole(written, SEQUENCE) ?? malformed());
@@ -851,15 +881,6 @@ function extensionOf(content: Bytes | undefined): Extension | undefined {
         : new Extension(oid, critical, value);
 }
 
-/** The value of a `BOOLEAN`'s content, in DER's one spelling of each. */
-function boolean(content: Bytes): boolean | undefined {
-    const [only, ...rest] = content;
-    if (rest.length > 0) {
-        return undefined;
-    }
-    return only === 0xff ? true : only === 0x00 ? false : undefined;
-}
-
 /** The basic constraints `value` writes: whether it is an authority, and the length of path it allows, which only an authority's may say. */
 function basicConstraints(value: Bytes): BasicConstraints | undefined {
     const content = whole(value, SEQUENCE);
@@ -883,15 +904,6 @@ function basicConstraints(value: Bytes): BasicConstraints | undefined {
     return new BasicConstraints(authority, longest);
 }
 
-/**
- * The first byte of the bits of the key usage `value` writes, which holds every bit read here: at
- * least one byte of them, and fewer than eight bits unused.
- */
-function keyUsage(value: Bytes): number | undefined {
-    const [unused = 8, first] = whole(value, BIT_STRING) ?? [];
-    return unused < 8 ? first : undefined;
-}
-
 /** The purposes the extended key usage `value` names: at least one. */
 function purposesOf(value: Bytes): string[] | undefined {
     const content = whole(value, SEQUENCE);
@@ -908,37 +920,4 @@ function purposesOf(value: Bytes): string[] | undefined {
         named.push(purpose);
     }
     return named.length === 0 ? undefined : named;
-}
-
-/** The most an arc holds before seven more bits would take it past 64. */
-const TOP_OF_AN_ARC = 2n ** 57n;
-
-/**
- * The object identifier whose content is `content`, as dotted decimal: arcs in base 128, each in
- * its fewest bytes and within 64 bits, the first two written as one.
- */
-function dotted(content: Bytes | undefined): string | undefined {
-    if (content === undefined) {
-        return undefined;
-    }
-    const arcs: bigint[] = [];
-    let arc = 0n;
-    let fresh = true;
-    for (const byte of content) {
-        if ((fresh && byte === 0x80) || arc >= TOP_OF_AN_ARC) {
-            return undefined;
-        }
-        arc = arc * 128n + BigInt(byte & 0x7f);
-        fresh = byte < 0x80;
-        if (fresh) {
-            arcs.push(arc);
-            arc = 0n;
-        }
-    }
-    const [first, ...rest] = arcs;
-    if (!fresh || first === undefined) {
-        return undefined;
-    }
-    const top = first / 40n < 2n ? first / 40n : 2n;
-    return [top, first - top * 40n, ...rest].join('.');
 }

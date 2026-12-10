@@ -73,7 +73,12 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   1 or 3, its serial number, its issuer and subject as `Name`s, its dates in
   seconds since the Unix epoch, its key as a `PublicKey`, and its
   extensions, with the basic constraints, the key usage and the extended
-  key usage read as they are read. `x509.Check` checks a chain, the key's
+  key usage read as they are read. It reads leniently unless it is given
+  `'strict'`: a negative serial number (`serial` is its magnitude, and
+  `negativeSerial` says so) and ECDSA named with a `NULL` parameter, both
+  of which real authenticators write, are read, and a strict reading
+  refuses them as `negative_serial` and `null_parameters`. `x509.Check`
+  checks a chain, the key's
   own certificate first, to the roots the caller gives at the `Date` its
   clock gives, through the `verify` of
   `@nightworksio/lunarlight-crypto-rustcrypto`, and is refused by the first

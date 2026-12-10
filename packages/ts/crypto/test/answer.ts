@@ -86,8 +86,12 @@ export async function answer(input: Fields): Promise<unknown> {
         return Compact.read(text(input['token'])).unverifiedClaims();
     }
     if (path.startsWith('x509/read/')) {
-        fields(input, ['case', 'der']);
-        return certificate(bytes(input['der']));
+        fields(input, ['case', 'der', 'reading']);
+        const reading = input['reading'] === undefined ? undefined : text(input['reading']);
+        if (reading !== undefined && reading !== 'strict') {
+            return never();
+        }
+        return certificate(bytes(input['der']), reading);
     }
     if (path.startsWith('algorithm/')) {
         fields(input, ['case', 'jws', 'http', 'cose']);
@@ -150,9 +154,12 @@ export async function answer(input: Fields): Promise<unknown> {
     return der === undefined ? null : hex(der);
 }
 
-/** What `x509/read/` answers: the certificate `der` is, as the vector writes one. */
-function certificate(der: Bytes): unknown {
-    const read = x509.Certificate.read(der);
+/**
+ * What `x509/read/` answers: the certificate `der` is, read as `reading` says or leniently, as the
+ * vector writes one.
+ */
+function certificate(der: Bytes, reading: x509.Reading | undefined): unknown {
+    const read = x509.Certificate.read(der, reading);
     const attributes = (name: x509.Name): unknown[] =>
         name.attributes().map((attribute) => [attribute.oid(), attribute.text() ?? null]);
     // The certificate is the bytes it was read from, and each extension is found by its type.
@@ -165,7 +172,7 @@ function certificate(der: Bytes): unknown {
     const constraints = read.basicConstraints();
     return {
         version: read.version(),
-        serial: hex(read.serial()),
+        serial: (read.negativeSerial() ? '-' : '') + hex(read.serial()),
         issuer: attributes(read.issuer()),
         subject: attributes(read.subject()),
         not_before: read.notBefore(),
