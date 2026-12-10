@@ -17,7 +17,7 @@ use crate::manifest::{Image, Index, Manifest};
 use crate::media;
 use crate::platform::Platform;
 use crate::reference::{tag_of, target_of};
-use crate::registry::MOST_PAGE_BYTES;
+use crate::registry::{MOST_PAGE_BYTES, Registry};
 use crate::session::{Answer, Session};
 
 /// The statuses a registry redirects a blob with.
@@ -129,7 +129,7 @@ impl Session {
 }
 
 /// A request for one page of a listing at `url`.
-fn page(session: &Session, url: SecretText) -> Request {
+pub(crate) fn page(session: &Session, url: SecretText) -> Request {
     session
         .request(Method::Get, url)
         .accepting(lunarlight_http::media::JSON)
@@ -206,7 +206,7 @@ impl Flow for Tags<'_> {
         let Some(last) = last else {
             return Ok(Step::Done(Some(std::mem::take(&mut self.found))));
         };
-        let next = match self.linked(&response)? {
+        let next = match linked(&self.url, self.session.registry(), &response)? {
             Some(next) => next,
             None if full => SecretText::plain(format!(
                 "{}/v2/{}/tags/list?n={}&last={last}",
@@ -235,27 +235,36 @@ impl Tags<'_> {
             .map(|tag| tag_of(tag))
             .collect()
     }
+}
 
-    /// The next page a page's `Link` names, where it names one at the
-    /// registry's origin.
-    fn linked(&self, response: &Response) -> Result<Option<SecretText>, Error> {
-        let links = response.links().map_err(|_| Error::new(Kind::BadLink))?;
-        let Some(link) = links.iter().find(|link| link.is("next")) else {
-            return Ok(None);
-        };
-        let next =
-            joined(&self.url, &link.target().expose()).ok_or_else(|| Error::new(Kind::BadLink))?;
-        let origin = origin_of(next.as_str());
-        if origin.as_deref() != Some(self.session.registry().base()) {
-            return Err(Error::at(Kind::Elsewhere, origin));
-        }
-        Ok(Some(led(next.as_str())))
+/// The next page `response`'s `Link` names, read against `url`, the page it
+/// answered, where it names one at `registry`'s origin.
+///
+/// # Errors
+///
+/// [`Kind::BadLink`] where its links are not written as RFC 8288 says, or
+/// the next is no URL, and [`Kind::Elsewhere`] where it is at another
+/// origin.
+pub(crate) fn linked(
+    url: &str,
+    registry: &Registry,
+    response: &Response,
+) -> Result<Option<SecretText>, Error> {
+    let links = response.links().map_err(|_| Error::new(Kind::BadLink))?;
+    let Some(link) = links.iter().find(|link| link.is("next")) else {
+        return Ok(None);
+    };
+    let next = joined(url, &link.target().expose()).ok_or_else(|| Error::new(Kind::BadLink))?;
+    let origin = origin_of(next.as_str());
+    if origin.as_deref() != Some(registry.base()) {
+        return Err(Error::at(Kind::Elsewhere, origin));
     }
+    Ok(Some(led(next.as_str())))
 }
 
 /// The body of a response that answered what was asked: a success, read
 /// whole.
-fn read_body(response: &Response) -> Result<&[u8], Error> {
+pub(crate) fn read_body(response: &Response) -> Result<&[u8], Error> {
     if !response.succeeded() {
         return Err(Error::answered(Kind::Answered, response.status));
     }

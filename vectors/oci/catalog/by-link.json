@@ -1,0 +1,31 @@
+{
+  "component": "oci",
+  "case": "catalog/by-link",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"acme/a\",\"acme/b\"]}",
+        "link": "</v2/_catalog?n=2&last=acme%2Fb>; rel=\"next\""
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"acme/c\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [
+        "acme/a",
+        "acme/b",
+        "acme/c"
+      ],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=2",
+        "https://registry.example/v2/_catalog?n=2&last=acme%2Fb"
+      ]
+    }
+  }
+}

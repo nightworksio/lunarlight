@@ -45,6 +45,9 @@ What is here:
   pushed again, and `MountOrUpload`, a blob mounted or, where the
   registry begins an upload instead, uploaded to it, as `Pushed`
   says; and `Put`, a manifest pushed under a tag.
+- `Catalog`, which `Registry::catalog` starts: every repository the
+  registry's catalog names, page by page as `Tags` reads them, with a
+  token of the scope `registry:catalog:*`.
 - `Manifest`, an `Index` or an `Image` of OCI or of Docker's
   second schema, told apart by `Form`, and `Artifact`, the manifest
   of an artifact to push. `media` names the media types.

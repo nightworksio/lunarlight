@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "catalog/link-elsewhere",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"a\"]}",
+        "link": "<https://evil.example/v2/_catalog>; rel=\"next\""
+      }
+    ]
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}

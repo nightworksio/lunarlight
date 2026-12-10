@@ -45,9 +45,13 @@ pub const MOST_PAGE_BYTES: usize = 4 << 20;
 /// other.
 pub const MOST_TAGS: usize = 10_000;
 
-/// How many tags one page of a listing asks for, where the caller sets no
-/// other.
+/// How many tags or repositories one page of a listing asks for, where the
+/// caller sets no other.
 pub const PAGE_TAGS: usize = 1_000;
+
+/// The most repositories a registry's catalog reads, where the caller sets
+/// no other.
+pub const MOST_REPOSITORIES: usize = 10_000;
 
 /// The most bytes of a blob read, where the caller sets no other and its
 /// descriptor names no length.
@@ -58,11 +62,13 @@ pub const MOST_BLOB: usize = 32 << 20;
 pub struct Limits {
     manifest: usize,
     tags: usize,
+    repositories: usize,
     page: usize,
     blob: usize,
 }
 
-/// [`MOST_MANIFEST`], [`MOST_TAGS`], [`PAGE_TAGS`] and [`MOST_BLOB`].
+/// [`MOST_MANIFEST`], [`MOST_TAGS`], [`MOST_REPOSITORIES`], [`PAGE_TAGS`]
+/// and [`MOST_BLOB`].
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -71,13 +77,15 @@ impl Default for Limits {
 
 impl Limits {
     /// The reader's own limits: [`MOST_MANIFEST`] of a manifest,
-    /// [`MOST_TAGS`] of a listing asked for [`PAGE_TAGS`] at a time, and
+    /// [`MOST_TAGS`] of a repository's listing and [`MOST_REPOSITORIES`] of
+    /// the catalog, each asked for [`PAGE_TAGS`] at a time, and
     /// [`MOST_BLOB`] of a blob.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             manifest: MOST_MANIFEST,
             tags: MOST_TAGS,
+            repositories: MOST_REPOSITORIES,
             page: PAGE_TAGS,
             blob: MOST_BLOB,
         }
@@ -99,8 +107,18 @@ impl Limits {
         Self { tags, ..self }
     }
 
-    /// The same limits, asking for `tags` on each page of a listing, and at
-    /// least one.
+    /// The same limits, reading at most `repositories` of the registry's
+    /// catalog.
+    #[must_use]
+    pub const fn repositories(self, repositories: usize) -> Self {
+        Self {
+            repositories,
+            ..self
+        }
+    }
+
+    /// The same limits, asking for `tags` on each page of a listing, of
+    /// tags or of repositories, and at least one.
     #[must_use]
     pub fn page(self, tags: usize) -> Self {
         Self {
@@ -130,7 +148,13 @@ impl Limits {
         self.tags
     }
 
-    /// The most tags a page of a listing asks for.
+    /// The most repositories of the catalog read.
+    #[must_use]
+    pub const fn most_repositories(self) -> usize {
+        self.repositories
+    }
+
+    /// The most tags or repositories a page of a listing asks for.
     #[must_use]
     pub const fn most_page(self) -> usize {
         self.page

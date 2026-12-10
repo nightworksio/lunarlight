@@ -1,0 +1,21 @@
+{
+  "component": "oci",
+  "case": "catalog/not-served",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 404,
+        "body": "{\"errors\":[{\"code\":\"UNSUPPORTED\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": null,
+      "asked": [
+        "https://registry.example/v2/_catalog?n=5"
+      ]
+    }
+  }
+}

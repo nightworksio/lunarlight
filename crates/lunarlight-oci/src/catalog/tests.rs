@@ -1,0 +1,137 @@
+use lunarlight_testkit::exchange::{header, response};
+
+use super::*;
+use crate::registry::Limits;
+use crate::testing::driven;
+
+fn registry(limits: Limits) -> Registry {
+    Registry::at("https://registry.example")
+        .unwrap()
+        .limits(limits)
+}
+
+fn catalog(repositories: &[&str]) -> Vec<u8> {
+    serde_json::json!({ "repositories": repositories })
+        .to_string()
+        .into_bytes()
+}
+
+#[test]
+fn the_catalog_is_paged_by_link_and_by_the_last_of_a_full_page() {
+    let (found, asked) = driven(
+        registry(Limits::default().page(2)).catalog(),
+        vec![
+            response(
+                200,
+                &[("Link", r#"</v2/_catalog?n=2&last=acme%2Fb>; rel="next""#)],
+                catalog(&["acme/a", "acme/b"]),
+            ),
+            response(200, &[], catalog(&["acme/c", "library/d"])),
+            response(200, &[], catalog(&["z"])),
+        ],
+    );
+    assert_eq!(
+        found,
+        Ok(Some(vec![
+            "acme/a".to_owned(),
+            "acme/b".to_owned(),
+            "acme/c".to_owned(),
+            "library/d".to_owned(),
+            "z".to_owned(),
+        ]))
+    );
+    assert_eq!(
+        asked,
+        [
+            "https://registry.example/v2/_catalog?n=2",
+            "https://registry.example/v2/_catalog?n=2&last=acme%2Fb",
+            "https://registry.example/v2/_catalog?n=2&last=library%2Fd",
+        ]
+    );
+}
+
+#[test]
+fn a_catalog_ends_at_an_empty_or_short_page_and_none_served_is_none() {
+    let registry = registry(Limits::default());
+    for body in [catalog(&[]), b"{}".to_vec(), catalog(&["a"])] {
+        let (found, asked) = driven(registry.catalog(), vec![response(200, &[], body)]);
+        assert!(matches!(found, Ok(Some(_))));
+        assert_eq!(asked.len(), 1);
+    }
+    let (found, _) = driven(registry.catalog(), vec![response(404, &[], "")]);
+    assert_eq!(found, Ok(None));
+}
+
+#[test]
+fn a_catalog_that_cannot_be_read_is_refused() {
+    let registry = registry(Limits::default().page(2).repositories(3));
+    for (answers, kind) in [
+        (vec![response(200, &[], catalog(&["Acme/App"]))], Kind::BadRepository),
+        (vec![response(200, &[], "[]")], Kind::Malformed),
+        (vec![response(500, &[], "")], Kind::Answered),
+        (
+            vec![
+                response(200, &[], catalog(&["a", "b"])),
+                response(200, &[], catalog(&["b", "c"])),
+            ],
+            Kind::Repeated,
+        ),
+        (
+            vec![
+                response(200, &[], catalog(&["a", "b"])),
+                response(200, &[], catalog(&["c", "d"])),
+            ],
+            Kind::TooMany,
+        ),
+        (
+            vec![response(
+                200,
+                &[("Link", r#"<https://evil.example/v2/_catalog>; rel="next""#)],
+                catalog(&["a"]),
+            )],
+            Kind::Elsewhere,
+        ),
+    ] {
+        let (found, _) = driven(registry.catalog(), answers);
+        assert_eq!(found.map(|_| ()), Err(kind));
+    }
+}
+
+#[test]
+fn a_catalog_asks_its_token_for_the_catalog_s_scope() {
+    let registry = registry(Limits::default());
+    let mut flow = registry.catalog();
+    flow.start();
+    let challenge = r#"Bearer realm="https://registry.example/token",service="registry.example",scope="registry:catalog:*""#;
+    let asked = flow
+        .answer(response(401, &[("WWW-Authenticate", challenge)], ""))
+        .unwrap();
+    let Step::Send(token) = asked else {
+        panic!("a token is asked for");
+    };
+    assert_eq!(
+        token.url.expose().as_str(),
+        "https://registry.example/token?service=registry.example&scope=registry%3Acatalog%3A*"
+    );
+    let Step::Send(again) = flow
+        .answer(response(200, &[], r#"{"token":"t"}"#))
+        .unwrap()
+    else {
+        panic!("the catalog is asked for again");
+    };
+    assert_eq!(header(&again, "Authorization").as_deref(), Some("Bearer t"));
+}
+
+#[test]
+fn a_catalog_led_to_a_signed_page_prints_no_signature() {
+    let registry = registry(Limits::default());
+    let mut flow = registry.catalog();
+    flow.start();
+    let led = response(
+        200,
+        &[("Link", r#"</v2/_catalog?n=1&sig=s3cr3t>; rel="next""#)],
+        catalog(&["a"]),
+    );
+    assert!(matches!(flow.answer(led), Ok(Step::Send(_))));
+    assert!(!format!("{flow:?}").contains("s3cr3t"));
+}

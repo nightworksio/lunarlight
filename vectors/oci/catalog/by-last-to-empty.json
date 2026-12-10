@@ -1,0 +1,29 @@
+{
+  "component": "oci",
+  "case": "catalog/by-last-to-empty",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"a\",\"b\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [
+        "a",
+        "b"
+      ],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=2",
+        "https://registry.example/v2/_catalog?n=2&last=b"
+      ]
+    }
+  }
+}

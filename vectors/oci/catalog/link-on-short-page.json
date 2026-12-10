@@ -1,0 +1,30 @@
+{
+  "component": "oci",
+  "case": "catalog/link-on-short-page",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"a\"]}",
+        "link": "<https://registry.example/v2/_catalog?n=5&last=a>; rel=\"next\""
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"b\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [
+        "a",
+        "b"
+      ],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=5",
+        "https://registry.example/v2/_catalog?n=5&last=a"
+      ]
+    }
+  }
+}

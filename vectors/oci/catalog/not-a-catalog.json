@@ -1,0 +1,16 @@
+{
+  "component": "oci",
+  "case": "catalog/not-a-catalog",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "[]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

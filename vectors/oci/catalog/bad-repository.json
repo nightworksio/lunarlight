@@ -1,0 +1,16 @@
+{
+  "component": "oci",
+  "case": "catalog/bad-repository",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"Acme/App\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

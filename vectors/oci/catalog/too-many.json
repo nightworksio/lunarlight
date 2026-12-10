@@ -1,0 +1,21 @@
+{
+  "component": "oci",
+  "case": "catalog/too-many",
+  "input": {
+    "page": 2,
+    "repositories": 3,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"a\",\"b\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"c\",\"d\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

@@ -4,6 +4,7 @@ use lunarlight_testkit::exchange::{header, response};
 use super::*;
 use crate::manifest::Artifact;
 use crate::registry::{Limits, Registry};
+use crate::testing::{driven, url};
 
 const BASE: &str = "https://registry.example/v2/acme/app";
 
@@ -17,31 +18,10 @@ fn session(limits: Limits) -> Session {
     Session::pull(&registry(limits), "acme/app").unwrap()
 }
 
-fn url(request: &Request) -> String {
-    request.url.expose().to_string()
-}
-
 fn listing(tags: &[&str]) -> Vec<u8> {
     serde_json::json!({ "name": "acme/app", "tags": tags })
         .to_string()
         .into_bytes()
-}
-
-/// What `flow` finds, or the kind it fails with, after `answers`, and the
-/// URL of every request it asked for.
-fn driven<F: Flow<Error = Error>>(
-    mut flow: F,
-    answers: Vec<Response>,
-) -> (Result<F::Output, Kind>, Vec<String>) {
-    let mut asked = vec![url(&flow.start())];
-    for response in answers {
-        match flow.answer(response) {
-            Ok(Step::Send(request)) => asked.push(url(&request)),
-            Ok(Step::Done(found)) => return (Ok(found), asked),
-            Err(error) => return (Err(error.reason()), asked),
-        }
-    }
-    panic!("asked for more than was answered: {asked:?}");
 }
 
 fn tag_names(tags: Option<Vec<Tag>>) -> Option<Vec<String>> {

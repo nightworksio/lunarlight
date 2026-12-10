@@ -1,0 +1,21 @@
+{
+  "component": "oci",
+  "case": "catalog/none-named",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=5"
+      ]
+    }
+  }
+}

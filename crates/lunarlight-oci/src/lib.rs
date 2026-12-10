@@ -45,6 +45,9 @@
 //!   pushed again, and [`MountOrUpload`], a blob mounted or, where the
 //!   registry begins an upload instead, uploaded to it, as [`Pushed`]
 //!   says; and [`Put`], a manifest pushed under a tag.
+//! - [`Catalog`], which [`Registry::catalog`] starts: every repository the
+//!   registry's catalog names, page by page as [`Tags`] reads them, with a
+//!   token of the scope `registry:catalog:*`.
 //! - [`Manifest`], an [`Index`] or an [`Image`] of OCI or of Docker's
 //!   second schema, told apart by [`Form`], and [`Artifact`], the manifest
 //!   of an artifact to push. [`media`] names the media types.
@@ -72,6 +75,7 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod catalog;
 mod digest;
 mod error;
 mod flow;
@@ -88,6 +92,7 @@ mod session;
 #[cfg(test)]
 mod testing;
 
+pub use catalog::Catalog;
 pub use digest::{Algorithm, Digest, MOST_DIGEST};
 pub use error::{Error, Kind};
 pub use lunarlight_http::{Flow, MediaReading, Step, run};
@@ -100,6 +105,6 @@ pub use read::{Blob, Exists, Fetch, Fetched, Resolve, Resolved, Tags};
 pub use reference::{DOCKER_HUB, LATEST, MOST_NAME, MOST_REFERENCE, Reference};
 pub use registry::{
     Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, GHCR, GHCR_BLOBS, Limits,
-    MOST_BLOB, MOST_PAGE_BYTES, MOST_TAGS, MOST_TOKEN, PAGE_TAGS, Registry,
+    MOST_BLOB, MOST_PAGE_BYTES, MOST_REPOSITORIES, MOST_TAGS, MOST_TOKEN, PAGE_TAGS, Registry,
 };
 pub use session::{Session, TOKEN_LASTS, TOKEN_MARGIN};

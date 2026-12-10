@@ -1,0 +1,30 @@
+{
+  "component": "oci",
+  "case": "catalog/by-last",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"acme/a\",\"library/b\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"z\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [
+        "acme/a",
+        "library/b",
+        "z"
+      ],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=2",
+        "https://registry.example/v2/_catalog?n=2&last=library%2Fb"
+      ]
+    }
+  }
+}

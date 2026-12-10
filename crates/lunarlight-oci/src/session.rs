@@ -93,6 +93,22 @@ impl Session {
         Self::new(registry, repository, "pull,push")
     }
 
+    /// Requests that read `registry`'s catalog, every repository it names,
+    /// asking a token for `registry:catalog:*`. It names no repository of
+    /// its own, so the flow that holds it writes every URL it asks.
+    pub(crate) fn of_catalog(registry: &Registry) -> Self {
+        Self {
+            registry: registry.clone(),
+            repository: String::new(),
+            scope: "registry:catalog:*".to_owned(),
+            also: Vec::new(),
+            authorization: None,
+            service: None,
+            renew_at: None,
+            narrow: false,
+        }
+    }
+
     fn new(registry: &Registry, repository: &str, actions: &str) -> Result<Self, Error> {
         if !repository_written(repository) {
             return Err(Error::new(Kind::BadRepository));

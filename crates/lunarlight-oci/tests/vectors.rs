@@ -39,6 +39,12 @@
 //!   `{ "status", "body" }`, with any `link`, its `Link`. `expect` is
 //!   `{ "ok": { "tags", "asked" } }`: the tags, or `null` where there is no
 //!   such repository, and the URL of every page asked for.
+//! - `catalog/…`: the catalog of `https://registry.example` is listed
+//!   `page` to a page. `input` is `{ "page", "pages" }`, each page as in
+//!   `tags/…`, and may have `repositories`, the most read. `expect` is `{
+//!   "ok": { "repositories", "asked" } }`: the repositories, or `null`
+//!   where the registry serves no catalog, and the URL of every page asked
+//!   for.
 //!
 //! - `exists/…`: whether `acme/app` at `https://registry.example` holds
 //!   the blob `sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a`
@@ -127,6 +133,14 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Paged {
         page: usize,
+        pages: Vec<Page>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Catalogued {
+        page: usize,
+        repositories: Option<usize>,
         pages: Vec<Page>,
     }
 
@@ -306,6 +320,30 @@ mod runner {
         panic!("the listing asked for more pages than the case gives: {asked:?}");
     }
 
+    fn catalog(input: Json) -> Answer {
+        let input: Catalogued = serde_json::from_value(input).unwrap();
+        let mut limits = Limits::default().page(input.page);
+        if let Some(most) = input.repositories {
+            limits = limits.repositories(most);
+        }
+        let registry = Registry::at("https://registry.example")?.limits(limits);
+        let mut flow = registry.catalog();
+        let mut asked = vec![flow.start().url.expose().to_string()];
+        for page in input.pages {
+            let headers = page
+                .link
+                .map(|link| vec![("Link", link)])
+                .unwrap_or_default();
+            match flow.answer(response(page.status, headers, &page.body))? {
+                Step::Send(request) => asked.push(request.url.expose().to_string()),
+                Step::Done(repositories) => {
+                    return Ok(json!({ "repositories": repositories, "asked": asked }));
+                }
+            }
+        }
+        panic!("the catalog asked for more pages than the case gives: {asked:?}");
+    }
+
     /// What a flow that asks one request makes of `response` to it.
     fn once<F: Flow<Error = lunarlight_oci::Error>>(
         mut flow: F,
@@ -404,6 +442,7 @@ mod runner {
             Some("manifest") => manifest(input),
             Some("challenge") => challenge(input),
             Some("tags") => tags(input),
+            Some("catalog") => catalog(input),
             Some("exists") => exists(input),
             Some("mount") => mount(input),
             Some("renewal") => renewal(input),

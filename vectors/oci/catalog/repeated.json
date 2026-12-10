@@ -1,0 +1,20 @@
+{
+  "component": "oci",
+  "case": "catalog/repeated",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"a\",\"b\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"b\",\"c\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

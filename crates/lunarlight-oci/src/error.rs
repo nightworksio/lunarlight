@@ -54,10 +54,11 @@ pub enum Kind {
     WrongDigest,
     /// The content is not as long as its descriptor says.
     WrongSize,
-    /// A repository lists more tags than are read.
+    /// A repository lists more tags, or the catalog more repositories,
+    /// than are read.
     TooMany,
-    /// A repository's listing names a tag twice, which a registry that does
-    /// not page by `last` does.
+    /// A listing names a tag or a repository twice, which a registry that
+    /// does not page by `last` does.
     Repeated,
     /// A listing's next page, or an upload, is at another origin than the
     /// registry's, where the registry's credential would follow it.
@@ -146,8 +147,8 @@ impl fmt::Display for Kind {
             Self::NoPlatform => "the index lists no image for the platform",
             Self::WrongDigest => "the content's digest is not the one it was asked for by",
             Self::WrongSize => "the content is not as long as its descriptor says",
-            Self::TooMany => "the repository lists more tags than are read",
-            Self::Repeated => "the repository's listing names a tag twice",
+            Self::TooMany => "the registry lists more tags or repositories than are read",
+            Self::Repeated => "the registry's listing names a tag or a repository twice",
             Self::Elsewhere => "the registry leads to another origin than its own",
             Self::NoLocation => "the registry began an upload without saying where to send it",
             Self::Redirected => "the blob was redirected to an origin the registry was not given",
