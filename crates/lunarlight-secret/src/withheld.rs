@@ -443,11 +443,17 @@ impl Withholder<'_> {
     /// `text` with each JWT in it withheld.
     ///
     /// A service that refuses a bearer token says so with the token in its sentence, and
-    /// a JWT turns up there bare, with no name in front of it to say what it is. Its
-    /// shape says it alone: a header and a payload in base64url, each a JSON object and
-    /// so starting `eyJ`, the `{"` it encodes, joined by dots to what follows them. No
-    /// word of a sentence has that shape, so this rule fires in prose where the others
-    /// wait for a name.
+    /// a JWT turns up there bare, with no name in front of it to say what it is. A signed
+    /// JWT's shape says it alone: a header and a payload in base64url, each a JSON object
+    /// opening `{"`, as every JOSE library writes one, and so starting `eyJ`, joined by
+    /// dots to the signature after them. No word of a sentence has that shape, so this
+    /// rule fires in prose where the others wait for a name.
+    ///
+    /// An encrypted JWT is not matched: its second part is the encrypted key, random
+    /// bytes, or nothing at all where the key is agreed beforehand (`dir`), so only its
+    /// header has a shape. Nor is a header or payload whose JSON opens with white space,
+    /// as `{ "` does, which encodes as `eyAi`: no JOSE library writes one, and a start
+    /// widened to every encoding of `{` would take in words of prose.
     fn without_tokens(&self, text: &str) -> String {
         let mut shown = String::new();
         let mut rest = text;
@@ -471,9 +477,10 @@ fn base64url_run(text: &str) -> usize {
     text.bytes().take_while(|&byte| is_base64url(byte)).count()
 }
 
-/// Where the first JWT in `text` starts and ends: a run of base64url that starts `eyJ`
-/// where no base64url stands before it, a dot, another such run, a dot, and every
-/// base64url and dot after that, the signature and the parts of an encrypted token.
+/// Where the first signed JWT in `text` starts and ends: a run of base64url that starts
+/// `eyJ` where no base64url stands before it, a dot, another such run, a dot, and every
+/// base64url and dot after that, the signature and anything a token of more parts
+/// carries past it.
 fn jwt_in(text: &str) -> Option<(usize, usize)> {
     // A start that runs on from a word is passed over before its run is read, so that a
     // long run of `eyJ` is read once, and not again from each of its starts.
