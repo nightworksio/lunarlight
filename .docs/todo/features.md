@@ -1,0 +1,433 @@
+# Lunarlight — TODO, P9: new components and modules (agent: per item)
+
+Part of [TODO.md](../../TODO.md), where the open phases are. The boxes are
+found by number, as `grep -rn 'P9.12' TODO.md .docs/todo` finds them.
+
+Each item earns its place by P8's rule. Reef, a project that builds on
+Lunarlight, asks for the first six in the order of its milestones, and they
+are taken in that order; the shared helpers after them are taken as agents
+free up, side by side where their files are disjoint. A new crate's row in
+the architecture table lands with the crate.
+
+- [ ] **P9.1 Placeholders in every catalog syntax.** (agent:
+      `lunarlight-extractor`, M) A module of `messageformat` (L2), Rust
+      only, for Reef's R2.3: a message read as its text and its
+      placeholders, each with its syntax and its bytes, for ICU and MF2
+      through the parser `messageformat` has, Laravel's `:name`,
+      Mustache's `{{name}}`, i18next's `{{name}}` and `$t(key)`,
+      vue-i18n's `{name}` and `@:key`, printf's `%s` and `%1$s`, Android's
+      `%1$s`, Apple's `%@`, `%lld` and `%#@name@`, Python's `%` operator
+      (`%(name)s`) and its `str.format` (`{name}`), so that a check holds a translation's
+      placeholders to its source's as a multiset. The owner's choices:
+      three copies in one project earn it a place because they build on
+      `messageformat`, and it is Rust only until another language asks;
+      `compare` counts placeholders as a multiset and reports a different
+      count as `other_count`; printf reads `50% off` as C does (`% o`); a
+      message that does not parse as ICU or MF2 is refused with the
+      parser's error; an unterminated form is refused, and a stray `@` in
+      vue-i18n is text; Android's syntax is read as aapt2 reads it; and
+      printf's argument holes and whether a size fits its conversion are
+      left to a catalog linter. Symfony's `%name%`, i18next's own
+      delimiters, Handlebars' `\{{` and `{{~`, vue-i18n's `@:(key)` and
+      Unicode digits as Python positions are added when someone asks.
+      The hard part: printf's grammar (positions, flags, `%%`), Laravel's
+      `:name` beside a colon in prose, and each placeholder's bytes exact,
+      so that a writer can put it back.
+- [ ] **P9.2 `llm`: requests to language models that answer to a JSON
+      schema.** (agent: `lunarlight-extractor`, M) A new L2 component,
+      Rust only and sans-IO, for Reef's R3.3: a request that asks a model
+      for an answer within a JSON schema, as a value over `http` with its
+      key a `Secret`, for Anthropic's Messages, OpenAI's Responses, the
+      chat completions that compatible servers speak, Gemini and Bedrock's
+      Converse; and each answer read within a cap as an answer, a refusal,
+      a cut-off, an error status or a body that cannot be read, with the
+      usage the service counted. Prompts, batching and what the answer
+      means stay with the caller; its shape is checked here against the
+      schema, since not every provider's strict mode holds. The owner's
+      choices: two projects ask for it, so it is taken; a temperature a
+      provider's API version refuses is refused as `unsupported`, never
+      dropped. The hard part: each vendor's own dialect
+      of JSON Schema (a strict mode that refuses some keywords, limits on
+      `$ref`), API versions in headers, a model id that is never a
+      default, a body that may echo the prompt so that a failure quotes it
+      withheld, and Bedrock's signature, which is `aws`'s, in the same
+      layer, so the caller signs that request.
+- [ ] **P9.3 Files on a branch, a store in one, and CI state.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, L) For Reef's
+      R3.5 and R4.3. `forge` (L2) gains branch file writes for GitHub,
+      GitLab and Forgejo as sans-IO requests: a file read with its blob
+      sha, and written or replaced naming the sha it replaces, which is
+      the compare-and-set. Built with it, the CI state that
+      `lunarlight-check` also wants: a commit's checks, the checks a
+      branch requires, and a pull request's comment found by a hidden
+      marker and kept up to date. The PHP and TS packages of `forge` carry
+      all of it. A new L3 adapter, `store-forge`, Rust only, keeps the
+      `Kv` port in a branch over those requests and passes
+      `kv_conformance()`. The owner's choices: one adapter for the three
+      forges, and the CI-state reads in the same package; each stored
+      file carries, beside its value, a write stamp no earlier value had
+      (a count or a random id), and the adapter's compare-and-set
+      compares stamps, not blob shas. Done when, beside the rest, SPEC's
+      L3 sentence that a git branch is no backend says that a branch is
+      one on that condition. The hard part: a blob sha is the hash of
+      the content, so a value written back carries the sha it had
+      before, which is why the stamp is needed; GitLab compares by the
+      last commit id, not by a blob sha; a tree listing is cut short;
+      and a branch's required checks come from rulesets and from classic
+      protection, which overlap.
+      Confirmed (2026-12-09): a 400 on a GitLab or Forgejo write reads as
+      a conflict, and `store-forge` checks the branch is there before it
+      writes; GitHub's several-file commits write each file as 100644;
+      a sticky comment whose marker is not found within the listing
+      limits is posted anew.
+      `store-forge` retries a refused write at once, at most five times,
+      and escapes every byte of a key but `a-z 0-9 - _`, capitals
+      included, so a checkout is right on any file system.
+- [ ] **P9.4 `token`: short signed tokens.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
+      component with PHP and TS twins, for Reef's R5.2 and four other
+      projects in three languages: a magic link, an invite or a consent value as a
+      short versioned token that carries a key id, a purpose and an
+      expiry, read back against a list of keys; a token spent once through
+      the caller's store, for which the component hands out the id and the
+      compare-and-set and does no I/O; and a token its owner keeps only as
+      `sha256:` and the hex of its digest, compared in constant time. The
+      owner's choices: its own format, signed with HMAC-SHA-256 by default
+      and Ed25519 as an option through `crypto`'s ports; tokens stored only
+      as `sha256:` hashes; and `crypto::jws` stays for interop. The hard
+      part: rotation by key id, clock skew at the expiry, a spend-once that
+      is one compare-and-set and not a read and then a write, which lets
+      two claims race, and the token itself a `Secret` that never prints.
+      Confirmed (2026-12-09): the form is plain URL-safe text parts
+      (key id, purpose, issued, expires, nonce, subject, signature), the
+      key deciding the algorithm, behind a versioned prefix a secret
+      scanner can spot, which `redact` recognises in every language.
+- [ ] **P9.5 `mail` through HTTP APIs.** (agent: `lunarlight-extractor`,
+      then `lunarlight-bindings`, M) A `vendors` module of `mail` (L2), as
+      `oauth` has one, with a TS twin, since a Worker sends through an API
+      and not through SMTP; for Reef's R5.2: a message written once and
+      handed to Postmark, Resend, Mailgun or Microsoft Graph as a request
+      value, and to SES as raw MIME, with each answer read as sent,
+      refused, or to be tried again. The owner's choices: three projects
+      ask for it, so it is taken, and SES takes the raw message. The hard
+      part: SES's signature is `aws`'s, in the same layer, so the caller
+      signs that request; Graph takes an OAuth token the caller passes in;
+      each vendor caps recipients and size in its own way; and an API key
+      is a secret.
+- [ ] **P9.6 What a language is called and how it is written.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) For Reef's
+      R5.3, in `locale` (L1) and `messageformat` (L2), each with its PHP
+      and TS twins: a language's names from CLDR, its writing direction,
+      whether a code is ISO 639-1, and the code a name is of; and sample
+      numbers for each plural category of a language, from CLDR's
+      `@integer` and `@decimal` samples, for an editor that shows one
+      field per category. The owner's choice: which names are carried is
+      not fixed in advance; the box's agent proposes the data set, with
+      its size against the packages' budgets, and the owner confirms it
+      before it is built. Confirmed (2026-12-09): each of the 668 keys
+      CLDR names in English (`en-GB`, `pt-BR`, `zh-Hant` among them) with
+      its English name and its own name, written as CLDR writes them; a
+      name is matched without case or accents through a folding table
+      the generator writes; direction lives in `locale` alone, and
+      `messageformat` asks it; plural samples are CLDR's entries as first
+      and last values, at most 8 per category and kind, with a flag when
+      CLDR's list goes on; no twin asks the platform for a name. The hard part: the size of the data in the module and in
+      the PHP package, since names in every language are large; the
+      direction comes from the script, which the likely subtags give; and
+      the deprecated two-letter codes (`iw`, `in`, `ji`, `jw`, `mo`) are
+      not ISO 639-1 codes.
+- [ ] **P9.7 VAPID and `webpush`.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, M) VAPID (RFC 8292) in `crypto` (L1): the
+      token signed with ES256 through `Signer`, its `aud` the endpoint's
+      origin, an expiry within 24 hours and a `sub` that is a `mailto:` or
+      an `https:` address, and the `vapid t=…, k=…` value. A new L2
+      `webpush`, with PHP and TS twins, builds the whole send request (the
+      body sealed by `PushSealer`, the VAPID header, `TTL`, `Urgency` and
+      `Topic`) and reads the push service's answer as gone (404, 410), too
+      large (413) or rate-limited (429). The owner's choice: the send
+      request is a component, so that no caller builds half of it. The
+      hard part: an ECDSA signature is random, so the vectors verify one
+      rather than compare its bytes; Apple refuses a `sub` of any other
+      form; and the private key never prints.
+      Confirmed (2026-12-09): which push hosts to trust is the caller's,
+      through `Endpoint::host`; any 2xx answer is created; TypeScript's
+      `HttpRequest` body takes bytes, so a push request is an
+      `HttpRequest` in every language.
+- [ ] **P9.8 `crawl`: robots.txt and sitemaps.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
+      component with PHP and TS twins: robots.txt (RFC 9309) read within
+      bounds, whether an agent may fetch a path, its crawl delay, and the
+      answer's status read as the RFC says (a 4xx allows everything, a
+      5xx nothing); sitemaps and sitemap indexes read through `xml` and
+      written. The hard part: the copies disagree on which group applies
+      (the RFC's one named group, or Google's merge of them) and on `$`
+      and wildcards, and a hostile file is matched within a bound of work.
+- [ ] **P9.9 `jsonld`: JSON-LD in HTML.** (agent: `lunarlight-extractor`,
+      then `lunarlight-bindings`, M) A new L2 component with PHP and TS
+      twins: JSON-LD script blocks found through `xml`'s HTML reader
+      within bounds, a broken one skipped, `@graph` and arrays flattened,
+      `@type` matched whether it is a string, an array or a full IRI,
+      nodes walked to a depth cap, and ISO 8601 durations read and
+      written; and a writer that escapes `<`, so that the data cannot
+      close its element. A typed record, such as a recipe or a product,
+      stays with the caller. The hard part: the copies cap the depth
+      differently or not at all, and one compares `@type` to a string and
+      misses every array.
+- [ ] **P9.10 `ident`: standard identifiers.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L1
+      component with PHP and TS twins: GTIN with GS1's restricted
+      prefixes, IBAN by mod 97, EU VAT numbers by each country's check,
+      KvK numbers, Dutch postcodes and E.164 phone numbers (with the
+      `(0)` trunk digit), each checked and written in its normal form.
+      The hard part: Greece is `EL` in a VAT number and `GR` in ISO 3166,
+      a Dutch VAT number has two checksums, and a phone number is read
+      without per-country metadata tables.
+- [ ] **P9.11 A circuit breaker.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, M) `backoff` (L0) gains `Breaker`, with its
+      PHP and TS twins: a plain value a store can hold, which admits a
+      request at a time and settles with its outcome, pauses for a
+      `Backoff`'s waits, counts a failing target once and opens at once
+      on a 429; `pace` (L3) wraps any `Http` in one. The hard part: which
+      answers count as failures, and a breaker shared across isolates
+      lives in the caller's store.
+      Confirmed (2026-12-09): a 5xx other than `501`, `408`, a timeout and
+      no connection are failures; every other answer closes the breaker,
+      a late success included; a `429`, a `403` that `http` reads as a
+      rate limit and a body a `Hint` reads as one open it at once, for the
+      wait named held to the pause's longest. A trial holds the half-open
+      breaker for a lease that runs out where it never settles; a late
+      failure while open is passed over, and a late `429` extends the
+      pause; a failing trial on the last counted target hands the trial
+      on. The target is kept as its 32-bit FNV-1a hash. `Trip::STANDARD`
+      opens after 5 failures, pauses 30 s doubling to 30 min, jittered,
+      with a trial lease of a minute. In `pace` a store that cannot be
+      read or written refuses every request, as a refusal of its own.
+- [ ] **P9.12 `units`: byte sizes.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, S) A new L0 component with PHP and TS twins:
+      sizes read and written in decimal (`GB`) and binary (`GiB`) units,
+      each by its own name. The hard part: a copy that divides by 1024
+      and still writes `GB` shows 1.5 GB as 1.4 GB, and the rounding is
+      the same in every language. The owner's choices: a size is at most
+      2⁶³ − 1 bytes in every language, the most PHP's integer holds;
+      a size read is rounded to the nearest byte, a half up, as a size
+      written is; and `units` may name `named`, in its own layer (SPEC
+      2.2's sixth edge), so `Unit` is a `named!` set.
+- [ ] **P9.13 `csv`.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, S) A new L1 component with PHP and TS twins,
+      in L1 so that it reads its bytes through `lines`: `statement`'s CSV
+      reader made public (the delimiter found, a byte order mark, caps),
+      which `statement` then reads through, and a writer that guards a
+      cell a spreadsheet would run as a formula. The owner's choice: a
+      cell whose formula sign comes after leading spaces, tabs or line
+      ends is guarded too, since a spreadsheet skips them before it reads
+      a formula, as OWASP advises; a cell that is wholly a plain decimal
+      number (an optional sign, digits, and optionally a `.` and digits,
+      no exponent, no space) is not guarded, so `-5` and `+5.5` stay
+      numbers and `-5e3`, `- 5` and `-5+1` are guarded; the full-width
+      signs `＝`, `＋`, `－` and `＠` are guarded too; `statement` reads
+      UTF-16 by its byte order mark in every line-based format, through
+      `csv`; and neither Excel's `sep=` line nor the refusal of a zipped
+      spreadsheet is read. The hard part: every sign a
+      spreadsheet starts a formula with, and a guard that a reader of the
+      file can take off again.
+- [ ] **P9.14 A digest of parts, and buckets.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, S) In `crypto`
+      (L1), with its PHP and TS twins: one SHA-256 of a named domain tag
+      and a list of parts, each framed so that no two lists give the same
+      bytes, written as hex, whole or half; `doctor`'s fingerprint, which
+      Lunarlight writes three times, in Rust, PHP and TS, is taken from it
+      in place of its own. Beside it, a stable bucket for a subject in an
+      experiment, and a percentage rollout, with no modulo bias. The hard
+      part: a stored fingerprint cannot change, so each framing in use
+      (netstrings, as `doctor` writes them, and a length as a `u64` in
+      either byte order) is a named option, and `doctor`'s answers stay
+      as they are.
+- [ ] **P9.15 `registry`: package-registry readers.** (agent:
+      `lunarlight-extractor`, L) A new L2 component, Rust only, on `http`
+      and `version`: requests for npm, crates.io, Packagist (`composer/2.0`,
+      minified), PyPI's simple API (PEP 503 and 691) and Docker Hub, and
+      each answer read within bounds into the newest versions; an OCI
+      registry's `_catalog`, with its paging, goes into `oci`. The owner's
+      choice: two projects ask for it, so it is taken. The hard part:
+      Packagist's `~dev` and `__unset` expansion, crates.io's required
+      `User-Agent`, Docker Hub's token exchange, and answers of several
+      MiB.
+- [ ] **P9.16 `chat`: chat-post payloads.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) A new
+      component with a PHP twin, at L3, as `activitypub` is, because it
+      builds on `markdown`'s chat profiles: the payload of a post to
+      Slack (blocks), Discord and Teams within each vendor's limits, such
+      as Slack's 150 characters for a title, 3000 for a section and 50
+      blocks, and Discord's 2000 characters with mentions of nobody. The
+      owner's choice: a second project, in another language, asks for it,
+      so it is taken. Confirmed (2026-12-10): Matrix and Mastodon beside
+      Slack, Discord and Teams, as a consumer already posts to all five;
+      its PHP side comes through the extension (P4.0), with no pure-PHP
+      package. The hard part: the vendors change their limits, a limit
+      counts characters or UTF-16 units, and an incoming-webhook URL is a
+      credential.
+- [ ] **P9.17 `lines`: text from bytes.** (agent: `lunarlight-extractor`,
+      S) Rust only: bytes read as text with a byte order mark, as UTF-16
+      in either byte order, or as Windows-1252 for old exports, which
+      `xml` and `statement` then read through. The hard part: a lone
+      surrogate is refused, not replaced, and a length bound counts the
+      bytes before they are decoded.
+- [ ] **P9.18 `named`: did you mean.** (agent: `lunarlight-extractor`,
+      then `lunarlight-bindings`, S) For a misspelt name, the nearest
+      known one within an edit budget, or none, with PHP and TS packages
+      for `named`, which a PHP project asks for. The hard part: the budget, counted in characters, not
+      bytes; which of two equally near names wins; and case. The owner's
+      choice: every refusal of an unknown name of a `named!` set, and of
+      `lunarlight-check`, says the nearest known name within the
+      standard budget, in all three languages, with its messages and
+      vectors.
+- [ ] **P9.19 `forge`: webhook events in one model.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, M) Which forge
+      and which event a delivery is, from its headers, and its push,
+      release, pull-request and workflow-run payloads read into one model
+      (the ref, before and after, the changed paths), in `forge` and its
+      PHP and TS packages; verifying a delivery stays with `webhook`. The
+      hard part: GitLab's "Push Hook" beside its "Tag Push Hook", Gitea's
+      and Forgejo's headers both sent, and a commit list cut short (GitHub
+      sends 20).
+- [ ] **P9.20 `ci`: the run's ID token, the cache and artifact services,
+      and workflow files.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, M) In `ci` (L2): a request for the CI run's
+      own OIDC ID token from what its environment holds (GitHub, GitLab's
+      `id_tokens`, CircleCI, Azure), which a caller hands to `oauth`'s
+      federated assertion, with PHP and TS twins; requests to GitHub
+      Actions' cache and artifact services and the upload to the signed
+      address they give, Rust only; and a workflow file read through
+      `yaml`: its triggers, its jobs, each step's `uses:` with its
+      reference grammar and whether it is pinned to a full commit sha,
+      and its `permissions:`, with a PHP twin. The hard part: the cache and artifact
+      services are undocumented and GitHub changes them, a token and a
+      signed address are credentials, and a workflow file holds anchors
+      and expressions that are read within bounds.
+- [ ] **P9.21 `ical`: iCalendar events.** (agent: `lunarlight-extractor`,
+      then `lunarlight-bindings`, M) A new L2 component with PHP and TS
+      twins, at L2 because it builds on `schedule`'s calendar arithmetic:
+      `.ics` events read within bounds and written, with `RRULE`
+      recurrence expanded in a zone across daylight saving, UTC, `TZID`
+      and all-day times, alarms and free or busy time. The hard part:
+      lines folded at 75 octets of UTF-8, never inside a character; text
+      escaped so that a value cannot start a property of its own; and a
+      recurrence that is expanded within a bound of work.
+      Confirmed (2026-12-10): `schedule`'s zone conversion takes a gap
+      choice (the jump, or RFC 5545's shift by the gap's length) and its
+      zone and calendar helpers are public in every language, so `ical`
+      uses them; a `TZID` is the file's own `VTIMEZONE` where it defines
+      the name, otherwise an IANA zone from the caller's lookup, and an
+      unknown name is refused; the writer writes a `VTIMEZONE` from the
+      zone database for the years its events span; all of RFC 5545's
+      RRULE is expanded within a window, at most 10,000 occurrences and
+      one 400-year cycle of dates examined, cut short rather than failing;
+      a time that cannot be read refuses the file.
+- [ ] **P9.22 `webauthn`: passkeys on the server.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, L) A new L2
+      component with PHP and TS twins, sans-IO on `crypto`'s ports: a
+      registration and an assertion checked (the client data, the
+      authenticator data, the public key in its COSE form, the sign
+      counter and the challenge's lifetime), with every attestation
+      format: `none`, `packed` (self and with a chain), `tpm`,
+      `android-key`, `android-safetynet` while it is still issued,
+      `apple` and `fido-u2f`, each X.509 chain checked to roots the
+      caller gives. The owner's choices: what is accepted is the caller's
+      to configure, with safe defaults, which the box's agent proposes
+      for the owner to confirm (such as `none` accepted, user
+      verification required, and a format the caller did not allow
+      refused); and every format is held by vectors, the specification's
+      own and samples from real authenticators among them. The hard part:
+      it is security-heavy, since every check is one an attacker probes;
+      CBOR and COSE are read within bounds; and the X.509 chains, with
+      each format's own rules on its certificates, are the heaviest part
+      of it.
+      Confirmed (2026-12-10): the design's defaults (only `none` and
+      `packed` self-attestation until the caller allows a format and gives
+      its roots; user verification required; exact origins; a
+      non-increasing counter and a chain that reaches no root refused,
+      each with an opt-in; synced passkeys allowed); `android-safetynet`
+      is not built and is refused as unsupported; ML-DSA is built with
+      the rest, ES512 and Ed448 are not; L0 `cbor` is a component of its
+      own and X.509 lives in `crypto`; all six phases, in order.
+- [ ] **P9.23 `ip`: address ranges, and special-use names.** (agent:
+      `lunarlight-extractor`, then `lunarlight-bindings`, S) A new L0
+      component, `ip`, with PHP and TS twins and vectors every language
+      answers: a CIDR range read and matched, and an address in its
+      canonical form, with the host bits masked and an IPv6 address keyed
+      by its `/64`, for rate limits and allow lists. It is at L0 because
+      it needs no other component, only the addresses `core::net` has, so
+      its error is a kind with no `problem` feature. `http`'s host checks
+      and `egress`'s refusals use it in place of their own. Special-use
+      host names stay in `http::HostName` (L1), which answers whether a
+      name is one, by IANA's registry and `internal`, with `lan` and
+      `localdomain` as a named extra set, in `http`'s PHP and TS packages
+      too; `egress` refuses a special-use name by default. The owner's
+      choice: ranges and canonical addresses are a component of their
+      own, which `http` and `egress` use. The hard part: an IPv4 address
+      written inside an IPv6 one, and IANA's registry, which grows.
+      As built (2026-12-09): a range with host bits set is refused
+      (`around` masks on purpose), a zone id is refused, an IPv4-mapped
+      address matches as IPv4, and `egress` also refuses `lan` and
+      `localdomain` by default. `http` takes no dependency on `ip`: its
+      jar's and `Base`'s host tests are looser on purpose, so only
+      `egress` reads addresses through it.
+- [ ] **P9.24 `redact`: more token shapes.** (agent:
+      `lunarlight-extractor`, S) The shapes of Anthropic, OpenAI, Linear,
+      npm, Shopify, SendGrid and Cloudflare keys, and an IBAN or a Dutch
+      BSN as a shape whose checksum holds (mod 97, the 11-test), in the
+      crate's tables, which the PHP and TS twins read. The hard part: each
+      shape passes the must-not-match corpus, and a checksum keeps a
+      number in prose from being taken for an IBAN or a BSN.
+- [ ] **P9.25 `webhook`: a third wave of vendors.** (agent:
+      `lunarlight-webhook`, S each) Plug&Pay, Booking Experts,
+      WebinarGeek, Resos and ActiveCampaign, and a scheme that writes its
+      signature as `sha256=` and a hex digest, each from the vendor's own
+      documentation, with vectors, in every language, and each in
+      `.docs/webhook-vendors.md`. The hard part: what each vendor signs
+      (the body as sent, or with a timestamp) and how it writes the
+      signature.
+- [ ] **P9.26 `oci`: referrers.** (agent: `lunarlight-extractor`, S) The
+      referrers API as request values and its answer read, with the
+      `sha256-<hex>.sig` tag a registry without that API keeps a cosign
+      signature under, read as the same thing. Values only; checking the
+      signature stays with the caller. The hard part: a registry that
+      answers the referrers API with a 404, and an index that is paged.
+- [ ] **P9.27 `config`: where an error is.** (agent:
+      `lunarlight-extractor`, S) A config error names the line, the column
+      and the key path it is at, in every format `config` reads, in the
+      crate and its TS twin, with vectors; two consumers carry the same
+      thing of their own today.
+- [ ] **P9.28 Connection ports.** (agent: `lunarlight-extractor`, M) A
+      port for a TCP stream that is upgraded to TLS and one for a
+      WebSocket, beside `http`'s, so `mail`'s SMTP session and `gateway`'s
+      sessions run over a caller's connection, with a native adapter and a
+      fake in `testkit`. Confirmed (2026-12-10), from the design in
+      `.planning/internal/scratch/p9.28/DESIGN.md`: the ports are a new L1
+      crate of their own with their own adapter crate, and the TLS setup
+      `egress-reqwest` and `store-postgres` each write becomes one shared
+      piece; `port!` gains a form for a connection (`Send`, `&mut self`),
+      with ADR-0002 changed in place; `egress` checks every connection as
+      it checks a request (its hosts, then the addresses a name resolves
+      to, the connection held to them) and refuses to write a secret
+      before TLS unless the dial allows cleartext; a policy that names a
+      proxy tunnels connections through it with HTTP CONNECT; read waits
+      are the drivers', by the caller's clock, and `mail`'s are RFC 5321's
+      per stage; a TLS client certificate on the policy; a full WebSocket
+      (text, binary, pings, close with a code); the drivers Rust only; the
+      first `egress` vectors; and the Workers adapter as the last batch.
+- [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
+      `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
+      installation looked up, and its token asked for and read, sans-IO,
+      the token a `Secret`, in the crate and its TS twin, with vectors.
+- [ ] **P9.30 `rand` without the system generator by default.**
+      (agent: `lunarlight-extractor`, S) The system generator behind a
+      feature of its own, so a crate that takes `Random` as a port pulls in
+      no `getrandom`; every caller that wants it names the feature. A
+      consumer's architecture rule keeps runtime code out of its core,
+      which `getrandom` counts as.
+
+Not now, each with what would change that:
+
+- **Invoices, OData and uploads.** Domain pieces more than plumbing; each
+  is taken when the owner asks for it.
