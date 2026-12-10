@@ -1,6 +1,13 @@
 // Cutting a file into rows of cells.
 
-import { decoderOf, longerThan, textOf, utf8, validUpTo } from '@nightworksio/lunarlight-bytes';
+import {
+    decoderOf,
+    longerThan,
+    textOf,
+    utf8,
+    validUpTo,
+    widthOf,
+} from '@nightworksio/lunarlight-bytes';
 
 import { CsvError } from './error.ts';
 import { Limits } from './limits.ts';
@@ -28,17 +35,6 @@ const WINDOWS_1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090
 
 /** Half of a surrogate pair without its other half, which is no character. */
 const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
-
-/** The bytes of UTF-8 of the character whose code point is `point`. */
-function widthOf(point: number): number {
-    if (point < 0x80) {
-        return 1;
-    }
-    if (point < 0x800) {
-        return 2;
-    }
-    return point < 0x10000 ? 3 : 4;
-}
 
 /** One row of a file: the line it starts on, and its cells. Inspected, it shows neither. */
 export class Row {

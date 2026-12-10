@@ -68,6 +68,21 @@ export function trimmedEnd(text: string, character: string): string {
 }
 
 /**
+ * The bytes of UTF-8 of the character whose code point is `point`: one below 0x80, two below
+ * 0x800, three below 0x10000 and four above. A half of a pair, which no UTF-8 holds, counts the
+ * three bytes of the U+FFFD it is written as.
+ */
+export function widthOf(point: number): number {
+    if (point < 0x80) {
+        return 1;
+    }
+    if (point < 0x800) {
+        return 2;
+    }
+    return point < 0x10000 ? 3 : 4;
+}
+
+/**
  * At most the first `most` characters of `text`, each a code point as Rust counts one. They are
  * within twice as many code units, and a pair the slice cuts in two falls after them.
  */

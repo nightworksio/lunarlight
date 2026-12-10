@@ -29,4 +29,5 @@ export {
     utf8,
     validUpTo,
     wellFormed,
+    widthOf,
 } from './text.ts';
