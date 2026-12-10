@@ -125,7 +125,7 @@ test('only the rules the package reads are handed over', async () => {
     const options = {
         marker: '[X]',
         keys: { sets: ['settings'], named: ['a'], holding: ['b'], ending: ['c'], more: 1 },
-        shapes: [{ name: 'd', pattern: 'e', proof: 'f', more: 1 }],
+        shapes: [{ name: 'd', pattern: 'e', proof: 'f', checksum: 'iban', more: 1 }],
         known: [{ value: 'g', name: 'h', more: 1 }],
         more: 1,
     } as const;
@@ -133,7 +133,7 @@ test('only the rules the package reads are handed over', async () => {
     expect(JSON.parse(given)).toEqual({
         marker: '[X]',
         keys: { sets: ['settings'], named: ['a'], holding: ['b'], ending: ['c'] },
-        shapes: [{ name: 'd', pattern: 'e', proof: 'f' }],
+        shapes: [{ name: 'd', pattern: 'e', proof: 'f', checksum: 'iban' }],
         known: [{ value: 'g', name: 'h' }],
     });
     new Redactor();

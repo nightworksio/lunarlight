@@ -4,12 +4,14 @@ import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import {
+    type Checksum,
     type KeySet,
     type Keys,
     type Options,
     type Report,
     type Shape,
     Alike,
+    CHECKSUMS,
     Gate,
     Learned,
     Redactor,
@@ -211,8 +213,26 @@ function rules(given: Fields): Options {
 }
 
 function shape(given: unknown): Shape {
-    const { name, pattern, proof } = fields(given, ['name', 'pattern', 'proof']);
-    return { name: text(name), pattern: text(pattern), proof: optional(proof) };
+    const { name, pattern, proof, checksum } = fields(given, [
+        'name',
+        'pattern',
+        'proof',
+        'checksum',
+    ]);
+    return {
+        name: text(name),
+        pattern: text(pattern),
+        proof: optional(proof),
+        checksum: checksum === undefined ? undefined : named(checksum),
+    };
+}
+
+/** The checksum `given` names, which has to be one there is. */
+function named(given: unknown): Checksum {
+    if (!(CHECKSUMS as readonly unknown[]).includes(given)) {
+        throw new TypeError(`${text(given)} is no checksum`);
+    }
+    return given as Checksum;
 }
 
 function keys(given: Fields): Keys {

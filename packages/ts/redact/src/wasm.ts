@@ -205,7 +205,12 @@ function written({ marker, keys, shapes, known }: Options): object {
             holding: keys.holding,
             ending: keys.ending,
         },
-        shapes: shapes?.map(({ name, pattern, proof }) => ({ name, pattern, proof })),
+        shapes: shapes?.map(({ name, pattern, proof, checksum }) => ({
+            name,
+            pattern,
+            proof,
+            checksum,
+        })),
         known: known?.map(({ value, name }) => ({ value, name })),
     };
 }

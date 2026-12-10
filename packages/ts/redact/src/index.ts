@@ -1,8 +1,9 @@
 /**
  * Removing credentials from text, JSON and streams.
  *
- * Three kinds of rule work together in a {@link Redactor}: by key, by shape and by known value. Four
- * promises hold for every one of them:
+ * Three kinds of rule work together in a {@link Redactor}: by key, by shape and by known value. A
+ * shape may also be an IBAN or a Dutch BSN whose {@link Checksum} holds. Four promises hold for every
+ * one of them:
  *
  * - **The rules read the text as it arrived.** What any rule matched is removed, and where matches
  *   overlap the whole of them becomes one marker.
@@ -40,6 +41,7 @@
  */
 
 export { Alike, Difference } from './alike.ts';
+export { CHECKSUMS, type Checksum } from './checksum.ts';
 export { MOST_DEPTH, MOST_VALUES, type Options, type Stream } from './engine.ts';
 export { RuleError, TooMany } from './error.ts';
 export { Checked, Gate, Leak, MOST_LAYERS } from './gate.ts';

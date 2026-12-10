@@ -23,6 +23,11 @@ the keys of the sets `credentials` and `private_content`, and the shapes in
 `shapes`. Text is read as UTF-8, so a length or half a character means what it
 means in Rust.
 
+A shape with a `checksum` fires only where what it finds starts with a value
+that holds to it: `iban`, an IBAN by its country's length and mod 97, and
+`bsn`, a Dutch BSN by the 11-test. Both ship among `shapes`, as `iban` and
+`bsn`.
+
 ## Values
 
 `value()` takes what is JSON or becomes it, and gives back a new value. What

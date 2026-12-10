@@ -140,6 +140,15 @@ test('a line written to slow a backtracking engine down is read a few times', ()
         ['query', 'sig=a'],
         ['aws', 'AKIA'],
         ['aws', 'A'],
+        ['anthropic', 'sk-ant-ab01-'],
+        ['openai', ' sk-proj-'],
+        ['openai', ' sk-'],
+        ['sendgrid', `SG.${'a'.repeat(20)}.`],
+        ['cloudflare', 'cfoat_'],
+        ['iban', 'NL91 ABNA '],
+        ['iban', ' NL91ABNA'],
+        ['bsn', ' 1.'],
+        ['bsn', '%201'],
     ];
     for (const [name, part] of hostile) {
         const chosen = shapes.filter((shape) => shape.name === name);
