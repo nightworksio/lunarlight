@@ -459,3 +459,138 @@ fn a_hosted_client_refuses_to_look_special_use_names_up_where_names_go_unchecked
     assert_eq!(refused, Some(Unkept::SpecialUse));
     assert!(Egress::hosted((), looked_up.internal_allowed()).is_ok());
 }
+
+/// A name written with more than its root's one dot: no DNS name has an empty
+/// label, and each of these, read as a URL parser reads it, ends in two dots
+/// or more. A resolver may read one as the name without them.
+const PAST_THE_ROOT: [&str; 11] = [
+    "http://localhost../",
+    "http://LOCALHOST..:8080/x",
+    "http://localhost.%2e/",
+    "http://localhost%2e%2e/",
+    "http://localhost\u{3002}\u{3002}/",
+    "http://localhost.../",
+    "http://a.localhost../",
+    "http://printer.local../",
+    "http://db.internal../",
+    "http://nas.lan../",
+    "http://api.out-there../",
+];
+
+/// A name with an empty label anywhere else.
+const HOLLOW: [&str; 3] = [
+    "http://.localhost/",
+    "http://a..localhost/",
+    "http://api..out-there/",
+];
+
+/// Every way a policy may leave names and special-use names.
+fn every_policy() -> [Policy; 6] {
+    let looked_up = Policy::STANDARD.special_use_looked_up();
+    let unchecked = Policy::STANDARD.names_unchecked();
+    [
+        Policy::STANDARD,
+        looked_up.clone(),
+        unchecked.clone(),
+        unchecked.special_use_looked_up(),
+        looked_up.names_unchecked(),
+        Policy::STANDARD.internal_allowed(),
+    ]
+}
+
+/// What a resolver may say of a name: nothing, every spelling of it out on
+/// the internet, or that it cannot say.
+fn every_resolver(url: &str) -> [FakeResolver; 3] {
+    let names = [
+        "localhost..",
+        "localhost...",
+        "localhost.",
+        "localhost",
+        "a.localhost..",
+        "printer.local..",
+        "db.internal..",
+        "nas.lan..",
+        "api.out-there..",
+        ".localhost",
+        "a..localhost",
+        "api..out-there",
+    ];
+    let answering = names
+        .iter()
+        .fold(FakeResolver::default(), |resolver, name| {
+            resolver.with(name, [ip(OUT_V4)])
+        });
+    let failing = names
+        .iter()
+        .fold(FakeResolver::default(), |resolver, name| {
+            resolver.failing(name, url)
+        });
+    [FakeResolver::default(), answering, failing]
+}
+
+/// A host with an empty label names no host: under every policy, whatever a
+/// resolver would say and whether or not the request is held to addresses,
+/// it is refused, nothing is asked and nothing is sent.
+#[test]
+fn a_name_with_an_empty_label_is_refused_under_every_policy_unasked_and_unsent() {
+    for url in PAST_THE_ROOT.iter().chain(&HOLLOW) {
+        for policy in every_policy() {
+            for resolver in every_resolver(url) {
+                for addresses in [None, Some(vec![ip(OUT_V4)])] {
+                    let http = ScriptedHttp::default();
+                    let egress = Egress::new(&http, &resolver, policy.clone());
+                    let request = Request {
+                        addresses: addresses.clone(),
+                        ..get(url)
+                    };
+                    let said = format!("{url} {policy:?} {addresses:?}");
+                    let refused = answered(egress.send(request)).unwrap().unwrap_err();
+                    assert_eq!(refused.unanswered(), UnansweredKind::Refused, "{said}");
+                    assert!(
+                        refused
+                            .to_string()
+                            .ends_with("it is not an http or https address with a host"),
+                        "{said}: {refused}"
+                    );
+                    assert_eq!(resolver.asked(), Vec::<String>::new(), "{said}");
+                    assert_eq!(http.finish(), Ok(()), "{said}");
+                }
+            }
+        }
+    }
+}
+
+/// A name a policy that leaves names unchecked would send unheld is refused
+/// there too when the request comes held to addresses: a special-use name is
+/// refused as written, whatever the policy says of looking one up.
+#[test]
+fn a_special_use_name_held_to_addresses_is_refused_where_names_go_unchecked() {
+    let looked_up = Policy::STANDARD.special_use_looked_up();
+    for policy in [
+        looked_up.clone().names_unchecked(),
+        Policy::STANDARD.names_unchecked().special_use_looked_up(),
+    ] {
+        for url in [
+            "https://printer.local./x",
+            "https://example.com/x",
+            "https://nas.lan/x",
+        ] {
+            let http = ScriptedHttp::default();
+            let resolver = FakeResolver::default();
+            let egress = Egress::new(&http, &resolver, policy.clone());
+            let held = Request {
+                addresses: Some(vec![ip(OUT_V4)]),
+                ..get(url)
+            };
+            let refused = answered(egress.send(held)).unwrap().unwrap_err();
+            assert!(
+                refused.to_string().ends_with(
+                    "its host is a special-use name, which leads nowhere on the internet"
+                ),
+                "{url}: {refused}"
+            );
+            assert_eq!(resolver.asked(), Vec::<String>::new());
+            assert_eq!(http.finish(), Ok(()));
+        }
+    }
+}

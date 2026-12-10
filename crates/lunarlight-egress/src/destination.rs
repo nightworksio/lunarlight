@@ -1,7 +1,7 @@
 //! Where a request's URL leads, read once for everyone.
 
 use lunarlight_secret::{Secret, SecretText, Segment};
-use url::Url;
+use url::{Host, Url};
 
 use crate::origins;
 use crate::outward::Inward;
@@ -22,11 +22,22 @@ impl Destination {
     /// Read as a browser reads it, which is also how the clients read it:
     /// with a backslash ending the host, percent-encoding decoded, and a name
     /// in another script turned into the ASCII one a resolver is asked for.
+    ///
+    /// A name with an empty label, such as `localhost..` or `.api.example`,
+    /// names no host: no DNS name has one, and the one dot a name may end in
+    /// is its root's. A URL parser lets one through, and `localhost.%2e` and
+    /// `localhost。。` are read as `localhost..`, so it is refused here,
+    /// before any check reads a name that is written past what it judges.
     pub(crate) fn of(text: &SecretText) -> Result<Self, Inward> {
         let url = Url::parse(&text.expose()).map_err(|_| Inward::Nameless)?;
         let (Some(origin), Some(host)) = (origins::of(&url), url.host_str()) else {
             return Err(Inward::Nameless);
         };
+        if let Some(Host::Domain(name)) = url.host()
+            && has_empty_label(name)
+        {
+            return Err(Inward::Nameless);
+        }
         if !url.username().is_empty() || url.password().is_some() {
             return Err(Inward::Addressed);
         }
@@ -85,6 +96,12 @@ impl Destination {
     pub(crate) fn secure(&self) -> bool {
         self.url.scheme() == "https"
     }
+}
+
+/// Whether `name`, its root's one dot left out, has an empty label.
+pub(crate) fn has_empty_label(name: &str) -> bool {
+    let name = name.strip_suffix('.').unwrap_or(name);
+    name.split('.').any(str::is_empty)
 }
 
 #[cfg(test)]

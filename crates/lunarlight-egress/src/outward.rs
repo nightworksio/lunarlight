@@ -34,7 +34,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Request, UnansweredKind};
 
-use crate::destination::Destination;
+use crate::destination::{Destination, has_empty_label};
 use crate::policy::SpecialUse;
 use crate::resolver::{Resolver, Unresolved};
 
@@ -48,7 +48,8 @@ pub use literal::literal;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Inward {
-    /// The URL is not an http or https one that names a host.
+    /// The URL is not an http or https one that names a host, or its name
+    /// has an empty label, as `localhost..` has, which no DNS name has.
     Nameless,
     /// The URL names a user. Readers of a URL disagree about where a user
     /// ends and the host begins, and some clients refuse one outright. A
@@ -136,9 +137,9 @@ impl std::error::Error for Inward {}
 ///
 /// # Errors
 ///
-/// Where the name is a special-use one, it stands for nothing, the resolver
-/// could not answer, or any address it stands for is internal, even beside
-/// one that is not.
+/// Where the name has an empty label or is a special-use one, it stands
+/// for nothing, the resolver could not answer, or any address it stands for
+/// is internal, even beside one that is not.
 pub async fn addresses(resolver: &impl Resolver, host: &str) -> Result<Vec<IpAddr>, Inward> {
     looked_up(resolver, host, SpecialUse::Refused).await
 }
@@ -223,10 +224,14 @@ pub(crate) fn written(request: Request) -> Result<Request, Inward> {
     })
 }
 
-/// Nothing where `name` may be asked about: it is no special-use name and no
-/// customary name of a local network, or `special` has such a name looked
-/// up, and it is not one of the names of this machine.
+/// Nothing where `name` may be asked about: it has no empty label, it is no
+/// special-use name and no customary name of a local network, or `special`
+/// has such a name looked up, and it is not one of the names of this
+/// machine.
 fn named(name: &str, special: SpecialUse) -> Result<(), Inward> {
+    if has_empty_label(name) {
+        return Err(Inward::Nameless);
+    }
     if special == SpecialUse::Refused
         && let Some(listed) = special_use(name).or_else(|| customary(name))
     {
@@ -238,13 +243,10 @@ fn named(name: &str, special: SpecialUse) -> Result<(), Inward> {
     Ok(())
 }
 
-/// Whether `name` is `localhost` or a name beneath it, as it is written in
-/// any case and with or without its root.
+/// Whether `name` is `localhost` or a name beneath it, read as every other
+/// special-use name is.
 fn here(name: &str) -> bool {
-    let name = name.strip_suffix('.').unwrap_or(name);
-    name.rsplit('.')
-        .next()
-        .is_some_and(|last| last.eq_ignore_ascii_case("localhost"))
+    special_use(name) == Some("localhost")
 }
 
 /// `addresses`, where there are any and none is internal.

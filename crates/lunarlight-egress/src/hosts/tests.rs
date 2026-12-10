@@ -61,7 +61,6 @@ fn a_host_beneath_above_or_beside_a_listed_one_is_refused_and_named() {
             "api.example.evil.example",
         ),
         ("https://evilapi.example/", "evilapi.example"),
-        ("https://api.example../", "api.example."),
         ("https://192.88.99.10/", "192.88.99.10"),
     ] {
         assert_eq!(
@@ -70,6 +69,13 @@ fn a_host_beneath_above_or_beside_a_listed_one_is_refused_and_named() {
             "{url}"
         );
     }
+    // A second dot after the name is an empty label, and names no host to
+    // list.
+    let past_the_root = SecretText::plain("https://api.example../");
+    assert!(matches!(
+        Destination::of(&past_the_root),
+        Err(Inward::Nameless)
+    ));
 }
 
 /// A list writes an address as an address is written; a request may spell

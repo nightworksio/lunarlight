@@ -70,3 +70,38 @@ fn a_destination_s_origin_is_the_one_every_origin_is_compared_by() {
         );
     }
 }
+
+/// No DNS name has an empty label, and a URL parser reads a host with one,
+/// so it is refused before anything reads the name. The root's one dot is
+/// no empty label, and an address is no name.
+#[test]
+fn a_host_with_an_empty_label_names_no_host() {
+    for refused in [
+        "http://localhost../",
+        "http://localhost.%2e/",
+        "http://localhost\u{3002}\u{3002}/",
+        "http://localhost\u{ff0e}\u{ff0e}/",
+        "http://a.localhost../",
+        "http://.api.example/",
+        "http://api..example/",
+        "http://./",
+        "http://../",
+    ] {
+        assert!(
+            matches!(
+                Destination::of(&SecretText::plain(refused)),
+                Err(Inward::Nameless)
+            ),
+            "{refused}"
+        );
+    }
+    for read in [
+        ("http://api.example./", "api.example."),
+        ("http://api.example/", "api.example"),
+        ("http://127.0.0.1./", "127.0.0.1"),
+        ("http://[::1]/", "[::1]"),
+    ] {
+        let destination = Destination::of(&SecretText::plain(read.0)).unwrap();
+        assert_eq!(destination.host(), read.1, "{}", read.0);
+    }
+}

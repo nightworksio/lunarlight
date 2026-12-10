@@ -6,7 +6,7 @@ use crate::destination::Destination;
 use crate::hosted::{NoResolver, Unkept};
 use crate::origins::{self, Origins};
 use crate::outward::{self, Inward};
-use crate::policy::{Outward, Policy};
+use crate::policy::{Outward, Policy, SpecialUse};
 use crate::redirect;
 use crate::resolver::Resolver;
 
@@ -97,7 +97,14 @@ impl<H: Http, R: Resolver> Egress<H, R> {
             // A request held to addresses is judged by them, and no resolver
             // is asked for others.
             Outward::NamesUnchecked if request.addresses.is_none() => outward::written(request),
-            Outward::Only | Outward::NamesUnchecked => {
+            // Where names go unchecked a special-use name is refused as it
+            // is written, whatever the policy says of looking one up: a
+            // request held to addresses is judged by them, and nothing is
+            // looked up for it either.
+            Outward::NamesUnchecked => {
+                outward::checking(&self.resolver, request, SpecialUse::Refused).await
+            }
+            Outward::Only => {
                 outward::checking(&self.resolver, request, self.policy.special_use).await
             }
             Outward::InternalAllowed => anywhere(request),

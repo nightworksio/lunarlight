@@ -253,6 +253,18 @@ fn a_special_use_name_is_refused_unasked() {
         answered(addresses(&resolver, "API.Example.")).unwrap(),
         Err(Inward::SpecialUse("example"))
     );
+    for hollow in [
+        "localhost..",
+        "printer.local..",
+        ".localhost",
+        "api..out-there",
+    ] {
+        assert_eq!(
+            answered(addresses(&resolver, hollow)).unwrap(),
+            Err(Inward::Nameless),
+            "{hollow}"
+        );
+    }
     assert_eq!(
         answered(checked(&resolver, get("https://box.localdomain/"))).unwrap(),
         Err(Inward::SpecialUse("localdomain"))
