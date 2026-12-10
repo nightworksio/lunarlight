@@ -1,7 +1,7 @@
 // JSON Pointer (RFC 6901), read, written and resolved as the Rust crate's `Pointer` is: the tokens
 // on the way to a value, each a key of an object or an index of an array.
 
-import { RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, RefusedAt, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import type { Document, Node } from './document.ts';
 import { Limits } from './parse.ts';
@@ -48,7 +48,7 @@ export class Pointer {
      */
     static parse(text: string, limits: Limits = new Limits()): Pointer {
         const bytes = limits.mostBytes();
-        if (utf8(text).length > bytes) {
+        if (longerThan(text, bytes)) {
             throw new PointerError('too_long', bytes);
         }
         if (text === '') {

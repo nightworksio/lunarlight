@@ -162,6 +162,11 @@ describe('the limits', () => {
         const none = limits.bytes(0).depth(0);
         expect([none.mostBytes(), none.mostDepth()]).toEqual([0, 0]);
         expect(error('1', none).kind).toBe('too_large');
+        // Past the bound in code units, and in bytes alone, each at the bound's line.
+        const long = error('[1,\n2,\n3]', limits.bytes(5));
+        expect([long.kind, long.at, long.line]).toEqual(['too_large', 5, 2]);
+        const wide = error('"\u00e9\u00e9\u00e9"', limits.bytes(5));
+        expect([wide.kind, wide.at, wide.line]).toEqual(['too_large', 5, 1]);
         for (const wrong of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
             expect(() => limits.bytes(wrong)).toThrow(
                 new RangeError(`a limit is a count, not ${String(wrong)}`),

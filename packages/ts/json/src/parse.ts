@@ -115,8 +115,13 @@ const isDigit = (byte: number | undefined): boolean =>
  * `limits`, or is not JSON.
  */
 export function parse(text: string, limits: Limits = new Limits()): Document {
-    const bytes = utf8(text);
     const most = limits.mostBytes();
+    // Each UTF-16 code unit is at least one byte, so a text of more units than the bound is refused
+    // before it is encoded; only what reaches the bound is, for the line the error names.
+    if (text.length > most) {
+        throw new JsonError('too_large', utf8(text.slice(0, most)), most, most);
+    }
+    const bytes = utf8(text);
     if (bytes.length > most) {
         throw new JsonError('too_large', bytes, most, most);
     }
