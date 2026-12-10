@@ -20,8 +20,8 @@
       ],
       "found": {
         "etag": null,
-        "highest": "2.11.7-builder-alpine",
-        "highest_stable": "2.11.7-builder-alpine",
+        "highest": "2.11.7",
+        "highest_stable": "2.11.7",
         "last_modified": null,
         "newest": "latest",
         "reached": false,
