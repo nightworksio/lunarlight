@@ -4,17 +4,23 @@
  * in `vectors/ical` hold both to that.
  *
  * - {@link Calendar.read} and {@link Calendar.readAll} read one calendar or a stream of several
- *   within {@link Limits}; {@link Calendar.events} reads each `VEVENT` into an {@link Event}.
- * - {@link Calendar.new}, {@link Component}, {@link Property} and {@link Event} build a calendar,
- *   and {@link Calendar.write} writes it, each line folded by {@link fold} and each text escaped by
- *   {@link escaped}.
+ *   within {@link Limits}; {@link Calendar.events} reads each `VEVENT` into an {@link Event}, its
+ *   alarms into {@link Alarm}s, and {@link Calendar.freeBusy} each `VFREEBUSY` into a
+ *   {@link FreeBusy}.
+ * - {@link Calendar.new}, {@link Component}, {@link Property}, {@link Event} and {@link FreeBusy}
+ *   build a calendar, and {@link Calendar.write} writes it, each line folded by {@link fold} and
+ *   each text escaped by {@link escaped}.
  * - {@link Calendar.occurrences} expands each event's recurrence within a {@link Window} into
  *   {@link Occurrence}s, its {@link Rule}s, `RDATE`s, `EXDATE`s and overrides applied, within a
  *   bound of work its {@link Expansion} says it met; {@link Calendar.withTimeZones} and
  *   {@link timeZone} write a `VTIMEZONE` from the zone database.
+ * - {@link Calendar.alarms} lists the instants its events' alarms fire at within a window, and
+ *   {@link Calendar.busy} the stretches its events take, each within a bound of work it says it met.
  * - {@link IcalError}, why a file or a calendar is refused, by the kind every language names it.
  */
 
+export { Alarm, type Related, type Trigger } from './alarm.ts';
+export { BUSY_TYPES, type Busy, type BusyPeriod, type BusyType, busyTypeOf } from './busy.ts';
 export { Calendar } from './calendar.ts';
 export { IcalError, KINDS, type Reason, says } from './error.ts';
 export {
@@ -27,6 +33,8 @@ export {
     type Transparency,
 } from './event.ts';
 export { type Expansion, MOST_OCCURRENCES, Occurrence, Window } from './expand.ts';
+export { type Alarms, type Firing, MOST_FIRINGS } from './fired.ts';
+export { FreeBusy } from './freebusy.ts';
 export {
     Limits,
     MOST_BYTES,

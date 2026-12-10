@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import {
+    Alarm,
     Calendar,
     Component,
     Duration,
@@ -15,6 +16,7 @@ import {
     MOST_COMPONENTS,
     MOST_DAYS_EXAMINED,
     MOST_DEPTH,
+    MOST_FIRINGS,
     MOST_LINE_BYTES,
     MOST_LINE_OCTETS,
     MOST_OCCURRENCES,
@@ -49,6 +51,7 @@ test('the bounds and each kind are the crate tables', () => {
         MOST_COMPONENTS,
         MOST_DAYS_EXAMINED,
         MOST_DEPTH,
+        MOST_FIRINGS,
         MOST_LINE_BYTES,
         MOST_LINE_OCTETS,
         MOST_OCCURRENCES,
@@ -135,7 +138,8 @@ test('what is written reads back as it was, and an event ends by an end or by a 
         .withSummary(`Bezichtiging ${'é'.repeat(80)}`)
         .withStatus('TENTATIVE')
         .withTransparency('TRANSPARENT')
-        .withComponent(new Component('valarm'));
+        .withComponent(new Component('x-note'))
+        .withAlarm(Alarm.new('display', { at: NOW }));
     expect(event.end()).toBeUndefined();
     const file = Calendar.new('p').withEvent(event).write();
     for (const line of file.split('\r\n')) {
@@ -152,7 +156,8 @@ test('what is written reads back as it was, and an event ends by an end or by a 
         7,
     ]);
     expect(back?.stamp()).toEqual(NOW);
-    expect(back?.components()[0]?.name()).toBe('VALARM');
+    expect(back?.components()[0]?.name()).toBe('X-NOTE');
+    expect(back?.alarms()[0]?.trigger()).toEqual({ at: NOW });
     expect(back?.line()).toBe(4);
     expect([back?.end(), back?.description(), back?.location(), back?.url()]).toEqual([
         undefined,

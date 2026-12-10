@@ -41,10 +41,13 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   `kind` names it, with its `line`.
 - `Calendar.events()` reads each `VEVENT` into an `Event`: its identity, its
   stamp and version, its start, end or `Duration`, its texts, its status and
-  transparency, its `Rule`s, `RDATE`s, `EXDATE`s and `RECURRENCE-ID`, and
-  every other property as written. The times an event is placed by or recurs
-  by are refused where they cannot be read; any other property that is not
-  its type is kept as written.
+  transparency, its `Rule`s, `RDATE`s, `EXDATE`s and `RECURRENCE-ID`, its
+  `Alarm`s, and every other property and component as written. The times an
+  event is placed by or recurs by, and when its alarms fire, are refused
+  where they cannot be read; any other property that is not its type is kept
+  as written. `Calendar.freeBusy()` reads each `VFREEBUSY` into a
+  `FreeBusy`, its times moments in UTC and its stretches merged by type, and
+  `withFreeBusy` writes one.
 - `calendar.occurrences(new Window(from, until), lookup)` expands every event
   within the window, as the crate does: on the wall clock of its start, a
   time the clocks skip moved on by the gap and one they repeat the first,
@@ -54,6 +57,12 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   most a 400-year cycle of days; an expansion answers at most 10,000
   occurrences, and says when a bound cut it short. `withTimeZones(lookup)`
   and `timeZone` write a `VTIMEZONE` for the years the events span.
+- `calendar.alarms(window, lookup)` lists the instants the alarms fire at
+  within the window, a length's days on the clock of the event's times, for
+  each time the event happens and with their repeats, none for a cancelled
+  event, at most 10,000. `calendar.busy(window, lookup)` gives the stretches
+  the events take: not a `TRANSPARENT` or `CANCELLED` one, `BUSY-TENTATIVE`
+  apart, cut to the window and merged where they overlap or touch.
 - `escaped`, `unescaped` and `fold` are what the writer uses: a text escaped
   as RFC 5545 asks, and a line folded at 75 octets of UTF-8, never inside a
   character. A parameter's value is written with RFC 6868's `^n`, `^'` and
@@ -61,5 +70,5 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   `-`, and a raw value with a control character, are refused rather than
   written.
 - Every part is held in a private field, so neither a log of a calendar, a
-  component, a property or an event nor `JSON.stringify` shows what a value
-  says.
+  component, a property, an event, an alarm or a free/busy answer nor
+  `JSON.stringify` shows what a value says.

@@ -3,14 +3,19 @@
 // `cases.ts` hands over as `kind`, and a case of any other is refused rather than answered as one
 // it resembles.
 
-import { fromBase64 } from '@nightworksio/lunarlight-bytes';
+import { fromBase64, lower } from '@nightworksio/lunarlight-bytes';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
+    Alarm,
+    BUSY_TYPES,
+    type BusyPeriod,
     Calendar,
     Component,
     Duration,
     Event,
+    type Firing,
+    FreeBusy,
     Limits,
     type Occurrence,
     Period,
@@ -42,11 +47,26 @@ export function answer(input: Fields): unknown {
         case 'events':
             return read(rest).flatMap((calendar) => calendar.events().map(eventOf));
         case 'write':
-            return write(fields(rest, ['product', 'properties', 'events', 'components', 'zones']));
+            return write(
+                fields(rest, [
+                    'product',
+                    'properties',
+                    'events',
+                    'free_busy',
+                    'components',
+                    'zones',
+                ]),
+            );
         case 'rule':
             return Rule.parse(text(fields(rest, ['text'])['text'])).toString();
         case 'expand':
             return expanded(fields(rest, ['text', 'zones', 'from', 'until', 'floating', 'tally']));
+        case 'alarm':
+            return fired(fields(rest, ['text', 'zones', 'from', 'until', 'floating', 'tally']));
+        case 'busy':
+            return busy(fields(rest, ['text', 'zones', 'from', 'until', 'floating']));
+        case 'freebusy':
+            return read(rest).flatMap((calendar) => calendar.freeBusy().map(freeBusyOf));
         case 'vtimezone':
             return zoned(fields(rest, ['zone', 'years']));
         default:
@@ -163,10 +183,69 @@ function eventOf(event: Event): Fields {
         recurrence_id: id === undefined ? undefined : timeOf(id[0]),
         range: id?.[1] === 'THISANDFUTURE' ? 'this_and_future' : undefined,
         extra: event.extra().length === 0 ? undefined : event.extra().map(propertyOf),
+        alarms: event.alarms().length === 0 ? undefined : event.alarms().map(alarmOf),
         components:
             event.components().length === 0 ? undefined : event.components().map(componentOf),
     };
     return Object.fromEntries(Object.entries(parts).filter(([, value]) => value !== undefined));
+}
+
+/** The parts of `parts` that are there. */
+function present(parts: Record<string, unknown>): Fields {
+    return Object.fromEntries(Object.entries(parts).filter(([, value]) => value !== undefined));
+}
+
+/** An instant as the vectors write one: to the second, in UTC, with `Z`. */
+function instantOf(at: Date): string {
+    return `${at.toISOString().slice(0, 19)}Z`;
+}
+
+/** `alarm` as the vectors write one, with the parts it has. */
+function alarmOf(alarm: Alarm): Fields {
+    const trigger = alarm.trigger();
+    const repeat = alarm.repeat();
+    return present({
+        action: lower(alarm.action()),
+        trigger:
+            'at' in trigger
+                ? { at: instantOf(trigger.at) }
+                : present({
+                      offset: trigger.offset.toString(),
+                      related: trigger.related === 'END' ? 'end' : undefined,
+                  }),
+        repeat: repeat?.[0],
+        duration: repeat?.[1].toString(),
+        summary: alarm.summary(),
+        description: alarm.description(),
+        extra: alarm.extra().length === 0 ? undefined : alarm.extra().map(propertyOf),
+        components:
+            alarm.components().length === 0 ? undefined : alarm.components().map(componentOf),
+    });
+}
+
+/** A stretch as the vectors write one. */
+function periodOf(period: BusyPeriod): Fields {
+    return {
+        type: lower(period.kind),
+        from: instantOf(period.from),
+        until: instantOf(period.until),
+    };
+}
+
+/** A free/busy answer as the vectors write one, with the parts it has. */
+function freeBusyOf(answer: FreeBusy): Fields {
+    const at = (moment: Date | undefined): string | undefined =>
+        moment === undefined ? undefined : instantOf(moment);
+    return present({
+        uid: answer.uid(),
+        stamp: at(answer.stamp()),
+        start: at(answer.start()),
+        end: at(answer.end()),
+        periods: answer.periods().length === 0 ? undefined : answer.periods().map(periodOf),
+        extra: answer.extra().length === 0 ? undefined : answer.extra().map(propertyOf),
+        components:
+            answer.components().length === 0 ? undefined : answer.components().map(componentOf),
+    });
 }
 
 /** A time as the vectors write one, in one of its four forms. */
@@ -254,6 +333,7 @@ function happening(value: unknown): Event {
         'recurrence_id',
         'range',
         'extra',
+        'alarms',
         'components',
     ]);
     let event = Event.new(text(input['uid']), new Date(text(input['stamp'])));
@@ -312,10 +392,96 @@ function happening(value: unknown): Event {
     for (const property of list(input['extra'])) {
         event = event.withProperty(written(property));
     }
+    for (const alarm of list(input['alarms'])) {
+        event = event.withAlarm(alarmMade(alarm));
+    }
     for (const component of list(input['components'])) {
         event = event.withComponent(part(component));
     }
     return event;
+}
+
+/** A length as the vectors write one. */
+function lengthOf(value: unknown): Duration {
+    const length = Duration.parse(text(value));
+    if (length === undefined) {
+        throw new TypeError(`${String(value)} is no length`);
+    }
+    return length;
+}
+
+/** An alarm to write, as the vectors write one. */
+function alarmMade(value: unknown): Alarm {
+    const input = fields(value, [
+        'action',
+        'trigger',
+        'repeat',
+        'duration',
+        'summary',
+        'description',
+        'extra',
+        'components',
+    ]);
+    const trigger = fields(input['trigger'], ['offset', 'related', 'at']);
+    let alarm = Alarm.new(
+        text(input['action']),
+        trigger['at'] === undefined
+            ? {
+                  offset: lengthOf(trigger['offset']),
+                  related: optional(trigger['related']) === 'end' ? 'END' : 'START',
+              }
+            : { at: new Date(text(trigger['at'])) },
+    );
+    if (typeof input['repeat'] === 'number') {
+        alarm = alarm.withRepeat(input['repeat'], lengthOf(input['duration']));
+    }
+    const summary = optional(input['summary']);
+    if (summary !== undefined) {
+        alarm = alarm.withSummary(summary);
+    }
+    const description = optional(input['description']);
+    if (description !== undefined) {
+        alarm = alarm.withDescription(description);
+    }
+    for (const property of list(input['extra'])) {
+        alarm = alarm.withProperty(written(property));
+    }
+    for (const component of list(input['components'])) {
+        alarm = alarm.withComponent(part(component));
+    }
+    return alarm;
+}
+
+/** A free/busy answer to write, as the vectors write one. */
+function answered(value: unknown): FreeBusy {
+    const input = fields(value, ['uid', 'stamp', 'start', 'end', 'periods', 'extra', 'components']);
+    let answer = FreeBusy.new(text(input['uid']), new Date(text(input['stamp'])));
+    const [start, end] = [optional(input['start']), optional(input['end'])];
+    if (start !== undefined) {
+        answer = answer.withStart(new Date(start));
+    }
+    if (end !== undefined) {
+        answer = answer.withEnd(new Date(end));
+    }
+    for (const period of list(input['periods'])) {
+        const stretch = fields(period, ['type', 'from', 'until']);
+        const kind = BUSY_TYPES.find((each) => lower(each) === text(stretch['type']));
+        if (kind === undefined) {
+            throw new TypeError(`${String(stretch['type'])} is no type of stretch`);
+        }
+        answer = answer.withPeriod({
+            kind,
+            from: new Date(text(stretch['from'])),
+            until: new Date(text(stretch['until'])),
+        });
+    }
+    for (const property of list(input['extra'])) {
+        answer = answer.withProperty(written(property));
+    }
+    for (const component of list(input['components'])) {
+        answer = answer.withComponent(part(component));
+    }
+    return answer;
 }
 
 /** An `RDATE` as the vectors write one: a time, or `{ "period": { "start", "end" or "duration" } }`. */
@@ -370,13 +536,55 @@ function occurrenceOf(occurrence: Occurrence): Fields {
     return answer;
 }
 
-/** The occurrences a file's events have within a window. */
-function expanded(input: Fields): unknown {
-    const window = new Window(
+/** The window an `expand/`, `alarm/` or `busy/` case asks about. */
+function windowOf(input: Fields): Window {
+    return new Window(
         new Date(text(input['from'])),
         new Date(text(input['until'])),
         optional(input['floating']),
     );
+}
+
+/** A firing as the vectors write one. */
+function firingOf(firing: Firing): Fields {
+    const occurrence = firing.occurrence;
+    return present({
+        at: instantOf(firing.at),
+        alarm: firing.index,
+        repeat: firing.repeat,
+        start: occurrence === undefined ? undefined : timeOf(occurrence.start),
+        summary: firing.event.summary(),
+    });
+}
+
+/** The instants a file's alarms fire at within a window. */
+function fired(input: Fields): unknown {
+    const alarms = Calendar.read(text(input['text'])).alarms(
+        windowOf(input),
+        known(input['zones']),
+    );
+    const all = alarms.fired;
+    const [first, last] = [all.at(0), all.at(-1)];
+    if (input['tally'] === true && first !== undefined && last !== undefined) {
+        return {
+            count: all.length,
+            first: firingOf(first),
+            last: firingOf(last),
+            cut_short: alarms.cutShort,
+        };
+    }
+    return { fired: all.map(firingOf), cut_short: alarms.cutShort };
+}
+
+/** The stretches a file's events take within a window. */
+function busy(input: Fields): unknown {
+    const taken = Calendar.read(text(input['text'])).busy(windowOf(input), known(input['zones']));
+    return { periods: taken.periods.map(periodOf), cut_short: taken.cutShort };
+}
+
+/** The occurrences a file's events have within a window. */
+function expanded(input: Fields): unknown {
+    const window = windowOf(input);
     const expansion = Calendar.read(text(input['text'])).occurrences(window, known(input['zones']));
     const found = expansion.occurrences;
     const [first, last] = [found.at(0), found.at(-1)];
@@ -408,6 +616,9 @@ function write(input: Fields): string {
     }
     for (const event of list(input['events'])) {
         calendar = calendar.withEvent(happening(event));
+    }
+    for (const answer of list(input['free_busy'])) {
+        calendar = calendar.withFreeBusy(answered(answer));
     }
     for (const component of list(input['components'])) {
         calendar = calendar.withComponent(part(component));

@@ -49,14 +49,15 @@ export class Occurrence {
     readonly ends: Date;
     /** Which time of a recurring event it is; nothing for one that does not recur. */
     readonly recurrenceId: When | undefined;
+    readonly #zone: Zone;
 
+    /** @internal */
     constructor(
         event: Event,
-        start: When,
-        end: When,
-        starts: number,
-        ends: number,
-        recurrenceId?: When,
+        [start, end]: readonly [When, When],
+        [starts, ends]: readonly [number, number],
+        recurrenceId: When | undefined,
+        zone: Zone,
     ) {
         this.event = event;
         this.start = start;
@@ -64,6 +65,16 @@ export class Occurrence {
         this.starts = new Date(starts * 1000);
         this.ends = new Date(ends * 1000);
         this.recurrenceId = recurrenceId;
+        this.#zone = zone;
+    }
+
+    /**
+     * The zone its times are read in, whose clock an alarm's length of days is counted on.
+     *
+     * @internal
+     */
+    zone(): Zone {
+        return this.#zone;
     }
 }
 
@@ -223,7 +234,7 @@ class Expanding {
         const end = ends === undefined ? undefined : form(frame, ends);
         return start === undefined || end === undefined || ends === undefined
             ? undefined
-            : [starts, ends, new Occurrence(event, start, end, starts, ends, id)];
+            : [starts, ends, new Occurrence(event, [start, end], [starts, ends], id, frame.zone)];
     }
 
     /** Answers `occurrence` where it is in the window. */

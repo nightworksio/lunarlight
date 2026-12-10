@@ -2,6 +2,7 @@
 
 import { upper } from '@nightworksio/lunarlight-bytes';
 
+import { ALARM, Alarm } from './alarm.ts';
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import { Component, Property } from './tree.ts';
@@ -49,6 +50,7 @@ interface Parts {
     readonly exdates?: readonly When[] | undefined;
     readonly recurrenceId?: readonly [When, Range] | undefined;
     readonly extra: readonly Property[];
+    readonly alarms?: readonly Alarm[] | undefined;
     readonly components: readonly Component[];
     readonly line?: number | undefined;
 }
@@ -71,11 +73,12 @@ function sequenceOf(value: string): number | undefined {
  * An event: its identity, its times, what it says, and everything else it holds.
  *
  * The properties an event is typed by are read into its parts, and every other one is kept in
- * {@link Event.extra} as it is written, in order, and every component it holds, such as an alarm,
- * in {@link Event.components}. A typed property that cannot be read, a `STATUS` of a word RFC 5545
- * does not name or a second `SUMMARY`, is kept there too, as written, rather than lost; only the
- * times an event is placed by are refused where they cannot be read. Its parts are held in a
- * private field, so neither a log of one nor `JSON.stringify` shows what it says.
+ * {@link Event.extra} as it is written, in order. Its alarms are read into {@link Event.alarms},
+ * and every other component it holds is kept in {@link Event.components}. A typed property that
+ * cannot be read, a `STATUS` of a word RFC 5545 does not name or a second `SUMMARY`, is kept as
+ * written rather than lost; only the times an event is placed by, and when its alarms fire, are
+ * refused where they cannot be read. Its parts are held in a private field, so neither a log of
+ * one nor `JSON.stringify` shows what it says.
  */
 export class Event {
     readonly #parts: Parts;
@@ -182,7 +185,12 @@ export class Event {
         return this.#with({ extra: [...this.#parts.extra, property] });
     }
 
-    /** The same event holding `component`, such as an alarm. */
+    /** The same event with `alarm` after the alarms it has. */
+    withAlarm(alarm: Alarm): Event {
+        return this.#with({ alarms: [...this.alarms(), alarm] });
+    }
+
+    /** The same event holding `component` after the components it holds: one it is not typed by. */
     withComponent(component: Component): Event {
         return this.#with({ components: [...this.#parts.components, component] });
     }
@@ -192,7 +200,7 @@ export class Event {
      *
      * @throws {IcalError} `value` where a `DTSTART`, a `DTEND` or a `DURATION` cannot be read or is
      *   given twice, and `end_and_duration` where it has both of the last two, each on the line of
-     *   the property
+     *   the property; after those, as {@link Alarm.read} for the first alarm that cannot be read
      */
     static read(component: Component): Event {
         const texts: Record<string, string> = {};
@@ -298,16 +306,20 @@ export class Event {
             exdates,
             recurrenceId,
             extra,
-            components: component.components(),
+            alarms: component
+                .components()
+                .filter((held) => held.name() === ALARM)
+                .map((held) => Alarm.read(held)),
+            components: component.components().filter((held) => held.name() !== ALARM),
             line: component.line(),
         });
     }
 
     /**
      * The component that writes it: its identity, its times and what it says first, in that order,
-     * then every other property and every component it holds.
+     * then every other property, its alarms, and every other component it holds.
      *
-     * @throws {IcalError} `year` where a time is outside the years 0 to 9999
+     * @throws {IcalError} `year` where a time, its alarms' among them, is outside the years 0 to 9999
      */
     toComponent(): Component {
         const year = (): never => {
@@ -377,7 +389,11 @@ export class Event {
         if (transparency !== undefined) {
             properties.push(Property.raw('TRANSP', transparency));
         }
-        return new Component(EVENT, [...properties, ...this.#parts.extra], this.#parts.components);
+        return new Component(
+            EVENT,
+            [...properties, ...this.#parts.extra],
+            [...this.alarms().map((alarm) => alarm.toComponent()), ...this.#parts.components],
+        );
     }
 
     /** Its identity, `UID`, unique in the world. */
@@ -465,7 +481,12 @@ export class Event {
         return this.#parts.extra;
     }
 
-    /** The components it holds, such as its alarms, in order. */
+    /** Its alarms, `VALARM`, in order. */
+    alarms(): readonly Alarm[] {
+        return this.#parts.alarms ?? [];
+    }
+
+    /** The components it holds but its alarms, in order. */
     components(): readonly Component[] {
         return this.#parts.components;
     }

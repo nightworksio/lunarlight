@@ -1,0 +1,358 @@
+import { inspect } from 'node:util';
+
+import { expect, test } from 'vitest';
+
+import {
+    Alarm,
+    BUSY_TYPES,
+    Calendar,
+    Component,
+    Duration,
+    FreeBusy,
+    MOST_FIRINGS,
+    Property,
+    Window,
+    busyTypeOf,
+} from '../src/index.ts';
+
+const NOW = new Date('2026-12-03T10:00:00Z');
+
+/** A calendar of `lines`. */
+function calendar(...lines: string[]): Calendar {
+    return Calendar.read(['BEGIN:VCALENDAR', ...lines, 'END:VCALENDAR', ''].join('\r\n'));
+}
+
+/** A calendar of one event starting with `start` and holding one alarm of `lines`. */
+function alarmed(start: string, ...lines: string[]): Calendar {
+    return calendar(
+        'BEGIN:VEVENT',
+        'UID:a',
+        start,
+        'BEGIN:VALARM',
+        ...lines,
+        'END:VALARM',
+        'END:VEVENT',
+    );
+}
+
+/** The window from `from` up to `until`. */
+function window(from: string, until: string): Window {
+    return new Window(new Date(from), new Date(until));
+}
+
+/** An `IcalError` of `kind`, on `line`. */
+function refusal(kind: string, line?: number): unknown {
+    return expect.objectContaining({ name: 'IcalError', kind, line });
+}
+
+test('an alarm is read strictly where it says when it fires', () => {
+    const read = (...lines: string[]): unknown => {
+        try {
+            return alarmed('DTSTART:20261224T090000Z', ...lines)
+                .events()[0]
+                ?.alarms()[0];
+        } catch (error) {
+            return error;
+        }
+    };
+    const offset = read('ACTION:display', 'TRIGGER;RELATED=end;VALUE=duration:-pt5m') as Alarm;
+    expect(offset.action()).toBe('DISPLAY');
+    expect(offset.trigger()).toEqual({ offset: Duration.parse('-PT5M'), related: 'END' });
+    expect(offset.line()).toBe(5);
+    const moment = read('ACTION:AUDIO', 'TRIGGER;VALUE=DATE-TIME:19980101T050000Z') as Alarm;
+    expect(moment.trigger()).toEqual({ at: new Date('1998-01-01T05:00:00Z') });
+    for (const [lines, line] of [
+        [['TRIGGER:-PT5M'], 5],
+        [['ACTION:AUDIO'], 5],
+        [['ACTION:AUDIO', 'ACTION:AUDIO', 'TRIGGER:-PT5M'], 7],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'TRIGGER:-PT5M'], 8],
+        [['ACTION:AUDIO', 'TRIGGER;RELATED=MIDDLE:-PT5M'], 7],
+        [['ACTION:AUDIO', 'TRIGGER;VALUE=DATE:19980101'], 7],
+        [['ACTION:AUDIO', 'TRIGGER;VALUE=DATE-TIME:19980101T050000'], 7],
+        [['ACTION:AUDIO', 'TRIGGER:19980101T050000Z'], 7],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'REPEAT:2'], 8],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'DURATION:PT5M'], 8],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'REPEAT:-1', 'DURATION:PT5M'], 8],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'REPEAT:4294967296', 'DURATION:PT5M'], 8],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'REPEAT:1', 'REPEAT:1', 'DURATION:PT5M'], 9],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'REPEAT:1', 'DURATION:-PT5M'], 9],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'REPEAT:1', 'DURATION:x'], 9],
+        [['ACTION:AUDIO', 'TRIGGER:-PT5M', 'REPEAT:1', 'DURATION:PT5M', 'DURATION:PT5M'], 10],
+    ] as const) {
+        expect(read(...lines)).toEqual(refusal('value', line));
+    }
+});
+
+test('an alarm keeps what it is not typed by and is written in one order', () => {
+    const alarm = Alarm.new('email', { offset: new Duration(true, 2, 0), related: 'END' })
+        .withProperty(Property.raw('ATTENDEE', 'mailto:a@example.com'))
+        .withDescription('d')
+        .withSummary('s; t')
+        .withRepeat(1, new Duration(true, 0, 3600))
+        .withComponent(new Component('x-note'));
+    expect(alarm.repeat()?.[1].toString()).toBe('PT1H');
+    const file = Calendar.new('p')
+        .withComponent(alarm.toComponent())
+        .write()
+        .split('\r\n')
+        .slice(3, 12);
+    expect(file).toEqual([
+        'BEGIN:VALARM',
+        'ACTION:EMAIL',
+        'TRIGGER;RELATED=END:-P2D',
+        'REPEAT:1',
+        'DURATION:PT1H',
+        'SUMMARY:s\\; t',
+        'DESCRIPTION:d',
+        'ATTENDEE:mailto:a@example.com',
+        'BEGIN:X-NOTE',
+    ]);
+    const start = Alarm.new('audio', { offset: new Duration(false, 0, 0), related: 'START' });
+    expect(start.toComponent().find('TRIGGER')?.params()).toEqual([]);
+    const ancient = new Date(0);
+    ancient.setUTCFullYear(-1, 0, 1);
+    expect(() => Alarm.new('audio', { at: ancient }).toComponent()).toThrow(refusal('year'));
+    const back = alarmed(
+        'DTSTART:20261224T090000Z',
+        'ACTION:EMAIL',
+        'TRIGGER:-PT5M',
+        'SUMMARY:a',
+        'SUMMARY:b',
+        'DESCRIPTION:c',
+        'DESCRIPTION:d',
+        'BEGIN:X-NOTE',
+        'END:X-NOTE',
+    )
+        .events()[0]
+        ?.alarms()[0];
+    expect([back?.summary(), back?.description()]).toEqual(['a', 'c']);
+    expect(back?.extra().map((property) => property.name())).toEqual(['SUMMARY', 'DESCRIPTION']);
+    expect(back?.components()[0]?.name()).toBe('X-NOTE');
+    const secret = Alarm.new('x-secret', { at: NOW }).withSummary('hunter2');
+    expect(inspect(secret)).not.toContain('hunter2');
+    expect(JSON.stringify(secret)).toBe('{}');
+});
+
+test('an alarm fires before the start or after the end, again as it repeats', () => {
+    const fired = alarmed(
+        'DTSTART:20261224T090000Z\r\nDTEND:20261224T100000Z',
+        'ACTION:AUDIO',
+        'TRIGGER;RELATED=END:PT5M',
+        'REPEAT:2',
+        'DURATION:PT10M',
+    ).alarms(window('2026-12-24T10:10:00Z', '2026-12-24T10:25:00Z'), () => undefined);
+    expect(fired.cutShort).toBe(false);
+    expect(fired.fired).toHaveLength(1);
+    const [firing] = fired.fired;
+    expect(firing?.at).toEqual(new Date('2026-12-24T10:15:00Z'));
+    expect([firing?.index, firing?.repeat, firing?.alarm.action()]).toEqual([0, 1, 'AUDIO']);
+    expect(firing?.event.uid()).toBe('a');
+    expect(firing?.occurrence?.starts).toEqual(new Date('2026-12-24T09:00:00Z'));
+});
+
+test('a day before is a day on the clock of the event, hours are exact', () => {
+    const at = (trigger: string): Date[] =>
+        alarmed(
+            'DTSTART;TZID=Europe/Amsterdam:20260329T090000',
+            'ACTION:DISPLAY',
+            `TRIGGER:${trigger}`,
+        )
+            .alarms(window('2026-03-27T00:00:00Z', '2026-03-31T00:00:00Z'), (name) => name)
+            .fired.map((firing) => firing.at);
+    expect(at('-P1D')).toEqual([new Date('2026-03-28T08:00:00Z')]);
+    expect(at('-PT24H')).toEqual([new Date('2026-03-28T07:00:00Z')]);
+    expect(at('-P4294967295D')).toEqual([]);
+    const utc = alarmed('DTSTART:20261224T090000Z', 'ACTION:AUDIO', 'TRIGGER:-P4294967295D');
+    const span = window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z');
+    expect(utc.alarms(span, () => undefined)).toEqual({ fired: [], cutShort: false });
+});
+
+test('repeats before the window are counted past, and those at once fire at once', () => {
+    const repeats = (trigger: string, every: string, from: string, until: string): number[] =>
+        alarmed(
+            'DTSTART:20261224T090000Z',
+            'ACTION:AUDIO',
+            trigger,
+            'REPEAT:4294967295',
+            `DURATION:${every}`,
+        )
+            .alarms(window(from, until), () => undefined)
+            .fired.map((firing) => firing.repeat);
+    expect(
+        repeats('TRIGGER:-P100D', 'PT1S', '2026-12-24T00:00:00Z', '2026-12-24T00:00:02Z'),
+    ).toEqual([8_607_600, 8_607_601]);
+    expect(
+        repeats('TRIGGER:-P20000W', 'P1W', '2026-12-01T00:00:00Z', '2026-12-15T00:00:00Z'),
+    ).toEqual([19_997, 19_998]);
+    expect(
+        repeats(
+            'TRIGGER;VALUE=DATE-TIME:18000101T000000Z',
+            'PT1S',
+            '2026-12-01T00:00:00Z',
+            '2026-12-15T00:00:00Z',
+        ),
+    ).toEqual([]);
+    expect(
+        repeats('TRIGGER:-PT5M', 'PT0S', '2026-12-24T08:56:00Z', '2026-12-25T00:00:00Z'),
+    ).toEqual([]);
+    const all = alarmed(
+        'DTSTART:20261224T090000Z',
+        'ACTION:AUDIO',
+        'TRIGGER:-PT5M',
+        'REPEAT:4294967295',
+        'DURATION:PT0S',
+    ).alarms(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
+    expect(all.fired).toHaveLength(MOST_FIRINGS);
+    expect(all.cutShort).toBe(true);
+    expect(all.fired.at(-1)?.repeat).toBe(9_999);
+});
+
+test('a cancelled event does not fire, and one that cannot be read is refused', () => {
+    const cancelled = calendar(
+        'BEGIN:VEVENT',
+        'UID:b',
+        'STATUS:CANCELLED',
+        'DTSTART:20261224T090000Z',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20261224T080000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    );
+    const span = window('2026-12-24T00:00:00Z', '2026-12-28T00:00:00Z');
+    expect(cancelled.alarms(span, () => undefined).fired).toEqual([]);
+    const unread = alarmed('DTSTART:20261224T090000Z', 'ACTION:AUDIO');
+    expect(() => unread.alarms(span, () => undefined)).toThrow(refusal('value', 5));
+});
+
+test('a type of stretch is read in any case, and one it does not know is busy', () => {
+    for (const kind of BUSY_TYPES) {
+        expect(busyTypeOf(kind.toLowerCase())).toBe(kind);
+    }
+    expect(busyTypeOf('X-AWAY')).toBe('BUSY');
+});
+
+test('busy times are merged by type, cut to the window, and say where a bound cut them', () => {
+    const busy = calendar(
+        'BEGIN:VEVENT',
+        'UID:a',
+        'DTSTART:20261223T200000Z',
+        'DTEND:20261224T020000Z',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:b',
+        'DTSTART:20261224T010000Z',
+        'DTEND:20261224T030000Z',
+        'STATUS:TENTATIVE',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:c',
+        'DTSTART:20261224T020000Z',
+        'DTEND:20261224T040000Z',
+        'END:VEVENT',
+    ).busy(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
+    expect(busy).toEqual({
+        periods: [
+            {
+                kind: 'BUSY',
+                from: new Date('2026-12-24T00:00:00Z'),
+                until: new Date('2026-12-24T04:00:00Z'),
+            },
+            {
+                kind: 'BUSY-TENTATIVE',
+                from: new Date('2026-12-24T01:00:00Z'),
+                until: new Date('2026-12-24T03:00:00Z'),
+            },
+        ],
+        cutShort: false,
+    });
+});
+
+test('a free/busy answer is read, written one line for each type, and read back', () => {
+    const answer = FreeBusy.new('fb@example.com', NOW)
+        .withStart(new Date('2026-12-24T00:00:00Z'))
+        .withEnd(new Date('2026-12-25T00:00:00Z'))
+        .withPeriod({
+            kind: 'BUSY-TENTATIVE',
+            from: new Date('2026-12-24T12:00:00Z'),
+            until: new Date('2026-12-24T13:00:00Z'),
+        })
+        .withPeriod({
+            kind: 'BUSY',
+            from: new Date('2026-12-24T10:00:00Z'),
+            until: new Date('2026-12-24T11:00:00Z'),
+        })
+        .withPeriod({
+            kind: 'BUSY',
+            from: new Date('2026-12-24T09:00:00Z'),
+            until: new Date('2026-12-24T10:00:00Z'),
+        })
+        .withProperty(Property.raw('ORGANIZER', 'mailto:jane@example.com'))
+        .withComponent(new Component('x-note'));
+    const file = Calendar.new('p').withFreeBusy(answer).write();
+    expect(file).toContain(
+        [
+            'BEGIN:VFREEBUSY',
+            'UID:fb@example.com',
+            'DTSTAMP:20261203T100000Z',
+            'DTSTART:20261224T000000Z',
+            'DTEND:20261225T000000Z',
+            'FREEBUSY;FBTYPE=BUSY:20261224T090000Z/20261224T110000Z',
+            'FREEBUSY;FBTYPE=BUSY-TENTATIVE:20261224T120000Z/20261224T130000Z',
+            'ORGANIZER:mailto:jane@example.com',
+            'BEGIN:X-NOTE',
+        ].join('\r\n'),
+    );
+    const [back] = Calendar.read(file).freeBusy();
+    expect(back?.periods()).toEqual(answer.periods());
+    expect([back?.uid(), back?.stamp(), back?.start(), back?.end(), back?.line()]).toEqual([
+        'fb@example.com',
+        NOW,
+        new Date('2026-12-24T00:00:00Z'),
+        new Date('2026-12-25T00:00:00Z'),
+        4,
+    ]);
+    expect(back?.extra()[0]?.name()).toBe('ORGANIZER');
+    expect(back?.components()[0]?.name()).toBe('X-NOTE');
+    expect(inspect(answer)).not.toContain('jane');
+    expect(JSON.stringify(answer)).toBe('{}');
+});
+
+test('a time of a free/busy answer is a moment in UTC, and in four digits of years', () => {
+    const read = (...lines: string[]): unknown => {
+        try {
+            return calendar('BEGIN:VFREEBUSY', ...lines, 'END:VFREEBUSY').freeBusy();
+        } catch (error) {
+            return error;
+        }
+    };
+    for (const lines of [
+        ['DTSTART:19971015T050000'],
+        ['DTSTART:19971015T050000Z', 'DTSTART:19971015T050000Z'],
+        ['DTEND:19971015T050000Z', 'DTEND:19971015T050000Z'],
+        ['FREEBUSY:19971015T050000Z/19971015T060000'],
+        ['FREEBUSY:19971015T050000Z/19971015T040000Z'],
+        ['FREEBUSY:19971015T050000Z'],
+        ['FREEBUSY:99991230T000000Z/P2D'],
+    ]) {
+        expect(read(...lines)).toEqual(refusal('value', 2 + lines.length));
+    }
+    const kept = read('UID:a', 'UID:b', 'DTSTAMP:19970901T100000', 'DTSTAMP:x') as FreeBusy[];
+    expect(kept[0]?.extra().map((property) => property.name())).toEqual([
+        'UID',
+        'DTSTAMP',
+        'DTSTAMP',
+    ]);
+    const nameless = read('FREEBUSY:19971015T050000Z/PT1H') as FreeBusy[];
+    const written = nameless[0]?.toComponent().properties();
+    expect(written?.map((property) => property.name())).toEqual(['FREEBUSY']);
+    const ancient = new Date(0);
+    ancient.setUTCFullYear(-1, 0, 1);
+    for (const answer of [
+        FreeBusy.new('u', ancient),
+        FreeBusy.new('u', NOW).withEnd(ancient),
+        FreeBusy.new('u', NOW).withPeriod({ kind: 'BUSY', from: ancient, until: NOW }),
+    ]) {
+        expect(() => answer.toComponent()).toThrow(refusal('year'));
+    }
+});

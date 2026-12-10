@@ -4,7 +4,7 @@ import { failures } from '../../tools/vectors.ts';
 import { answer, places } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of fold/, escape/, unescape/, read/, events/ and write/ is answered', async () => {
+test('every vector of every kind is answered', async () => {
     const all = cases();
     for (const part of [
         'fold/',
@@ -16,6 +16,9 @@ test('every vector of fold/, escape/, unescape/, read/, events/ and write/ is an
         'rule/',
         'expand/',
         'vtimezone/',
+        'freebusy/',
+        'alarm/',
+        'busy/',
     ]) {
         expect(all.some(({ path }) => path.startsWith(part))).toBe(true);
     }

@@ -1,7 +1,10 @@
 // A `VCALENDAR`: the component a calendar file is, read and written whole.
 
+import { type Busy, busy } from './busy.ts';
 import { IcalError } from './error.ts';
 import { EVENT, Event } from './event.ts';
+import { type Alarms, fired } from './fired.ts';
+import { FREE_BUSY, FreeBusy } from './freebusy.ts';
 import { Limits } from './limits.ts';
 import { CALENDAR, bytesOf, components } from './read.ts';
 import { Component, Property } from './tree.ts';
@@ -76,6 +79,15 @@ export class Calendar {
         return this.withComponent(event.toComponent());
     }
 
+    /**
+     * The same calendar holding `freeBusy` after the components it holds.
+     *
+     * @throws {IcalError} as {@link FreeBusy.toComponent}
+     */
+    withFreeBusy(freeBusy: FreeBusy): Calendar {
+        return this.withComponent(freeBusy.toComponent());
+    }
+
     /** The component it is, its properties and all it holds. */
     component(): Component {
         return this.#component;
@@ -91,6 +103,44 @@ export class Calendar {
             .components()
             .filter((component) => component.name() === EVENT)
             .map((component) => Event.read(component));
+    }
+
+    /**
+     * Each free/busy answer it holds, `VFREEBUSY`, in order.
+     *
+     * @throws {IcalError} as {@link FreeBusy.read}, for the first that cannot be read
+     */
+    freeBusy(): FreeBusy[] {
+        return this.#component
+            .components()
+            .filter((component) => component.name() === FREE_BUSY)
+            .map((component) => FreeBusy.read(component));
+    }
+
+    /**
+     * The instants its events' alarms fire at within `window`, in order: an alarm set from a time
+     * for each time the event happens, as {@link Calendar.occurrences} expands them with `lookup`,
+     * and one set at a moment once; each with its repeats. An alarm may fire in the window for a
+     * time outside it, and is answered all the same. A cancelled event's alarms do not fire. The
+     * work is bounded whatever the file says, and the answer says where a bound cut it short.
+     *
+     * @throws {IcalError} as {@link Calendar.occurrences}
+     */
+    alarms(window: Window, lookup: (name: string) => string | undefined): Alarms {
+        return fired(this.#component, this.events(), window, lookup);
+    }
+
+    /**
+     * The stretches its events take within `window`, as {@link Calendar.occurrences} expands them
+     * with `lookup`: of each event that is not `TRANSPARENT` and not `CANCELLED`, each time cut to
+     * the window, `BUSY-TENTATIVE` where it is `TENTATIVE` and `BUSY` otherwise, those of one type
+     * that overlap or touch merged into one.
+     *
+     * @throws {IcalError} as {@link Calendar.occurrences}
+     */
+    busy(window: Window, lookup: (name: string) => string | undefined): Busy {
+        const expansion = this.occurrences(window, lookup);
+        return { periods: busy(expansion.occurrences, window), cutShort: expansion.cutShort };
     }
 
     /**
