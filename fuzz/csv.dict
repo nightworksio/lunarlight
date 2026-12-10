@@ -1,0 +1,17 @@
+# The pieces a CSV file is told by, for the csv target:
+# cargo +nightly fuzz run --fuzz-dir fuzz csv_read -- -dict=fuzz/csv.dict
+","
+";"
+"\t"
+"|"
+"\""
+"\"\""
+"\r\n"
+"\n"
+"'"
+"="
+"@"
+"\xEF\xBB\xBF"
+"\xFF\xFE"
+"\xFE\xFF"
+"\xEF\xBC\x9D"

@@ -25,6 +25,7 @@ lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 # What `webhook::verify` checks a signature with: its Ed25519 alone, which is
 # all a vendor of the catalogue signs with besides HMAC.
 lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519"] }
+lunarlight-csv = { path = "../crates/lunarlight-csv" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
 lunarlight-feed = { path = "../crates/lunarlight-feed" }
 lunarlight-forge = { path = "../crates/lunarlight-forge" }
@@ -232,6 +233,15 @@ bench = false
 [[bin]]
 name = "outward_literal"
 path = "fuzz_targets/outward_literal.rs"
+test = false
+doc = false
+bench = false
+
+# `csv`'s reading of any bytes, with each of its choices, and every table
+# read written back as itself.
+[[bin]]
+name = "csv_read"
+path = "fuzz_targets/csv_read.rs"
 test = false
 doc = false
 bench = false

@@ -476,7 +476,8 @@ lunarlight/
                           markdown, json, yaml, feed, hls, crypto, signature,
                           messageformat, locale, glob, http, sse, version,
                           oauth, codeowners, oci, mail, gateway, activitypub,
-                          forge, schedule, config, llm, token, ip, ci
+                          forge, schedule, config, llm, token, ip, ci,
+                          lines, csv
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```
@@ -527,7 +528,11 @@ lunarlight/
   input is cut, every `statement` reader, `webhook::verify` over every
   vendor of the catalogue in one target, `egress::outward::literal`,
   `ip_read` (any text read as an address and as a range, each written back
-  and read as itself, and every range around an address holding it), five of
+  and read as itself, and every range around an address holding it),
+  `lines_decode` (any bytes read as text with each of `lines`' choices,
+  the text the bytes in the encoding it names and each refusal at a byte
+  within them), `csv_read` (any bytes read with each of `csv`'s choices,
+  every table written back and read as itself, its guards taken off), five of
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),

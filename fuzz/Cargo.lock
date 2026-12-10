@@ -815,6 +815,7 @@ dependencies = [
  "lunarlight-config",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-csv",
  "lunarlight-egress",
  "lunarlight-feed",
  "lunarlight-forge",
