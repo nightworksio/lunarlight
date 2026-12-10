@@ -528,11 +528,17 @@ impl<'a> Walk<'a> {
             day = day.max(skip);
         }
         loop {
+            let day_place = day.saturating_mul(per_day);
+            let wanted = first_place.saturating_sub(day_place).rem_euclid(interval);
+            if wanted >= per_day {
+                // A day that holds no place that counts is not examined: on
+                // to the day of the next.
+                day = day_place.saturating_add(wanted).div_euclid(per_day);
+                continue;
+            }
             if self.stops_before(day, 1) {
                 return;
             }
-            let day_place = day.saturating_mul(per_day);
-            let wanted = first_place.saturating_sub(day_place).rem_euclid(interval);
             if self.filter.passes(day) {
                 let aligned: &[i64] = match &buckets {
                     Some(buckets) => usize::try_from(wanted)
@@ -559,19 +565,7 @@ impl<'a> Walk<'a> {
                     }
                 }
             }
-            day = if buckets.is_some() {
-                day.saturating_add(1)
-            } else {
-                // On to the day of the next place that counts.
-                let next = day_place.saturating_add(per_day);
-                let behind = next.saturating_sub(first_place).rem_euclid(interval);
-                let place = if behind == 0 {
-                    next
-                } else {
-                    next.saturating_add(interval.saturating_sub(behind))
-                };
-                place.div_euclid(per_day)
-            };
+            day = day.saturating_add(1);
         }
     }
 }
