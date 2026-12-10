@@ -123,6 +123,11 @@ test('nothing answering is unreachable', () => {
     expect(new IdTokenError('unreachable').message).toBe(
         'the request for an ID token went unanswered',
     );
+    const named = asked().unanswered(
+        new HttpError('unconnected', SecretText.of('https://t.example'), 'down'),
+    );
+    expect([named.kind, named.ci]).toEqual(['unreachable', 'github_actions']);
+    expect(named.cause).toBeInstanceOf(HttpError);
 });
 
 test('each refusal is said and explained as the crate says it', () => {

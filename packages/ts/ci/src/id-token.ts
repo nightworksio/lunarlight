@@ -197,6 +197,14 @@ export class Asking implements Flow<Secret> {
     }
 
     /**
+     * Unreachable, naming the CI that was asked: what a caller throws where nothing answered the
+     * request, as `error` says, in place of {@link unreachable}, which knows no CI.
+     */
+    unanswered(error: HttpError): IdTokenError {
+        return new IdTokenError('unreachable', this.ci, error);
+    }
+
+    /**
      * The token `response` answers.
      *
      * @throws IdTokenError `refused` where the status is no success, quoting what the CI said
