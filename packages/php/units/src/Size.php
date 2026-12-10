@@ -137,7 +137,9 @@ final class Size
         // one symbol to suggest, and `MBB` names `MB`.
         $symbols = array_map(static fn(Unit $unit): string => $unit->value, Unit::cases());
 
-        throw $spelt ? new UnitsError(Reason::Ambiguous) : new UnitsError(Reason::Unit, Nearest::to($written, $symbols));
+        throw $spelt
+            ? new UnitsError(Reason::Ambiguous)
+            : new UnitsError(Reason::Unit, Nearest::to($written, $symbols));
     }
 
     /**

@@ -196,7 +196,8 @@ final class SizeTest extends TestCase
         return [
             'a letter too many' => ['10 MBB', Bare::Refused, 'MB'],
             'a zettabyte' => ['1 ZB', Bare::Refused, 'B'],
-            'two letters, the first listed of two equally near' => ['1 Ki', Bare::Binary, 'kB'],
+            'two letters, the one of two equally near they begin' => ['1 Ki', Bare::Binary, 'KiB'],
+            'two letters cut short' => ['5 Gi', Bare::Refused, 'GiB'],
             'a no-break space after it' => ["1 kB\u{A0}", Bare::Refused, 'kB'],
             'a unit that is no UTF-8' => ["1 k\xFF", Bare::Refused, 'kB'],
         ];
