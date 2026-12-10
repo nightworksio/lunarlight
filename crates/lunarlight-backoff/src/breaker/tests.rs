@@ -499,3 +499,20 @@ fn time_that_goes_back_neither_closes_nor_panics() {
     breaker.settle(&TRIP, trial, Outcome::Failed(None), at(0), None);
     assert_eq!(breaker.open_until(), Some(at(20_000)));
 }
+
+#[test]
+fn the_standard_trip_is_five_failures_half_a_minute_to_half_an_hour_and_a_minute() {
+    assert_eq!(Trip::default(), Trip::STANDARD);
+    assert_eq!(
+        Trip::STANDARD,
+        Trip {
+            failures: 5,
+            pause: Backoff {
+                first: Duration::from_secs(30),
+                longest: Duration::from_mins(30),
+                jitter: true,
+            },
+            trial: Duration::from_mins(1),
+        }
+    );
+}
