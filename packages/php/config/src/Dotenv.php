@@ -20,7 +20,7 @@ use SensitiveParameterValue;
  * or not, and a key of ASCII letters, digits, `_`, `.` and `-`. Every other line is kept as it is
  * and read as nothing.
  *
- * @phpstan-type Entry array{key: string, value: DotenvValue, start: int, raw: int, rawEnd: int, end: int}
+ * @phpstan-type Entry array{key: string, value: DotenvValue, start: int, raw: int, rawEnd: int, end: int, open: bool}
  */
 final class Dotenv
 {
@@ -122,8 +122,10 @@ final class Dotenv
         // the value does not read back.
         if ($read->get($key)?->text() !== $value || $read->others($key) !== $this->others($key)) {
             $at = 0;
+            // The setting that opens a quote nothing closes, and not one whose value, read, starts
+            // with a quote, as `K="'"` does.
             foreach ($this->entries() as $held) {
-                if (preg_match('/^["\']/', $held['value']->text()) === 1) {
+                if ($held['open']) {
                     $at = $held['start'];
                     break;
                 }
@@ -266,6 +268,8 @@ final class Dotenv
                 'raw' => $valueAt,
                 'rawEnd' => $content,
                 'end' => $end,
+                // A value that starts with a quote and is not closed opens one.
+                'open' => \in_array($text[$valueAt] ?? '', ['"', "'"], true),
             ];
         }
         [$value, $closing] = $closed;
@@ -281,6 +285,7 @@ final class Dotenv
             'raw' => $valueAt,
             'rawEnd' => $content,
             'end' => $end,
+            'open' => false,
         ];
     }
 }
