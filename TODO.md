@@ -1005,8 +1005,20 @@ the architecture table lands with the crate.
       port for a TCP stream that is upgraded to TLS and one for a
       WebSocket, beside `http`'s, so `mail`'s SMTP session and `gateway`'s
       sessions run over a caller's connection, with a native adapter and a
-      fake in `testkit`. The agent proposes the layer and the shape first,
-      for the owner to confirm.
+      fake in `testkit`. Confirmed (2026-12-10), from the design in
+      `.planning/internal/scratch/p9.28/DESIGN.md`: the ports are a new L1
+      crate of their own with their own adapter crate, and the TLS setup
+      `egress-reqwest` and `store-postgres` each write becomes one shared
+      piece; `port!` gains a form for a connection (`Send`, `&mut self`),
+      with ADR-0002 changed in place; `egress` checks every connection as
+      it checks a request (its hosts, then the addresses a name resolves
+      to, the connection held to them) and refuses to write a secret
+      before TLS unless the dial allows cleartext; a policy that names a
+      proxy tunnels connections through it with HTTP CONNECT; read waits
+      are the drivers', by the caller's clock, and `mail`'s are RFC 5321's
+      per stage; a TLS client certificate on the policy; a full WebSocket
+      (text, binary, pings, close with a code); the drivers Rust only; the
+      first `egress` vectors; and the Workers adapter as the last batch.
 - [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
       `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
       installation looked up, and its token asked for and read, sans-IO,
