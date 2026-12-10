@@ -61,7 +61,7 @@ final class DiscoveryTest extends TestCase
         $request = WellKnown::OpenIdConfiguration->request(self::ISSUER);
         self::assertSame(
             ['GET', 'https://i.example/.well-known/openid-configuration', null, Token::MOST_ANSWER_BYTES],
-            [$request->method, $request->url->expose(), $request->body, $request->mostBytes],
+            [$request->method, $request->url->expose(), $request->body(), $request->mostBytes],
         );
         self::assertSame([['Accept', 'application/json']], array_map(
             static fn(array $header): array => [$header[0], $header[1]->expose()],
