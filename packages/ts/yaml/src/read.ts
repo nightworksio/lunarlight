@@ -92,8 +92,8 @@ export interface Options {
 /**
  * The one document `text` holds.
  *
- * @throws {YamlError} `too_large` for a text longer than the options allow, before anything is
- * read; `syntax` for a text that is not YAML, `empty` for one that holds no document and
+ * @throws {YamlError} `too_large` for a text longer in UTF-8 than the options allow, before any
+ * of its characters is looked at; `syntax` for a text that is not YAML, `empty` for one that holds no document and
  * `documents` at the second document of one that holds more; `tag`, `merge_key`, `key`,
  * `duplicate_key`, `alias` and `overflow` at the first value or key the reader does not take;
  * `too_many`, `too_long` and `too_deep` at the first value that passes a bound, each alias counted
@@ -246,8 +246,23 @@ class Reading {
         this.#depth = limits.mostDepth();
         [this.#values] = counts(options.values ?? VALUES);
         this.#tags = options.tags === true;
-        // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD.
+        // Each UTF-16 code unit is at least one byte of UTF-8, so a text of more units than the
+        // bound is too large however it is written: it is refused before it is encoded, and only
+        // what reaches the bound is, for the line the error names.
+        if (text.length > this.#bytes) {
+            throw new YamlError(
+                'too_large',
+                utf8(text.slice(0, this.#bytes)),
+                this.#bytes,
+                this.#bytes,
+            );
+        }
+        // A text is read as its UTF-8, where an unpaired surrogate is U+FFFD, and is held to the
+        // bound before any of its characters is looked at.
         this.#text = utf8(text);
+        if (this.#text.length > this.#bytes) {
+            throw this.error('too_large', this.#bytes);
+        }
         this.#chars = Array.from(text, (c) => (/^[\uD800-\uDFFF]$/u.test(c) ? '\uFFFD' : c));
         this.#starts = [];
         this.#units = [];
@@ -297,9 +312,6 @@ class Reading {
     }
 
     documents(stream: 'one' | 'all'): Document[] {
-        if (this.#text.length > this.#bytes) {
-            throw this.error('too_large', this.#bytes);
-        }
         const documents: Document[] = [];
         const parser = new Parser(this.#chars);
         for (;;) {

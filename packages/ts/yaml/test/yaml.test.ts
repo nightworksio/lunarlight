@@ -224,6 +224,16 @@ describe('the options', () => {
         expect(refusal('[[1], [2], [3]]', { limits }).kind).toBe('too_large');
     });
 
+    test('refuse a text longer than the bound before its characters are looked at', () => {
+        const limits = new Limits().bytes(10);
+        const wide = refusal('[éééééé]', { limits });
+        expect([wide.kind, wide.at, wide.limit]).toEqual(['too_large', 10, 10]);
+        const long = refusal('a: 1\nb: 2\nc: 3\n', { limits });
+        expect([long.kind, long.at, long.line, long.limit]).toEqual(['too_large', 10, 3, 10]);
+        const huge = refusal('x'.repeat(1 << 26));
+        expect([huge.kind, huge.at, huge.line]).toEqual(['too_large', BYTES, 1]);
+    });
+
     test('refuse a limit that is not whole, or is negative', () => {
         expect(() => new Limits().bytes(-1)).toThrow(RangeError);
         expect(() => new Limits().depth(1.5)).toThrow('a limit is a count, not 1.5');
