@@ -55,6 +55,9 @@ What is here:
   at most a day by the clock the caller hands in and naming a
   `mailto:` or `https:` contact, and the `vapid t=…, k=…` value that
   carries it.
+- `der`, the reader of the DER keys and certificates travel in: one
+  element at a time, in the one spelling DER gives each, with tag
+  numbers of more than one byte, and never past the bytes it is handed.
 - `KeyError` and `CryptoError`, why a key cannot be read and why a
   port could not do what it was asked.
 - `Parts`, one SHA-256 of a named domain tag and a list of parts, each

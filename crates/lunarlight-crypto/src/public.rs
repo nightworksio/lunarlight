@@ -317,7 +317,7 @@ impl PublicKey {
         let (algorithm, key) = match &self.0 {
             Public::Ed25519(key) => (der::write(SEQUENCE, &[&oid(der::ED25519)]), key.to_vec()),
             Public::Rsa { .. } => (
-                der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &[NULL, 0]]),
+                der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &der::NULL_ELEMENT]),
                 self.to_pkcs1().unwrap_or_default(),
             ),
             Public::Ec { curve, point } => (

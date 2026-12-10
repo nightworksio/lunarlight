@@ -8,8 +8,7 @@ use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::der::{
-    self, BIT_STRING, CONTEXT_0, CONTEXT_1, IMPLICIT_1, INTEGER, NULL, OCTET_STRING, OID, Reader,
-    SEQUENCE,
+    self, BIT_STRING, CONTEXT_0, CONTEXT_1, IMPLICIT_1, NULL, OCTET_STRING, OID, Reader, SEQUENCE,
 };
 use crate::error::{CryptoError, KeyError, Reason};
 use crate::pem;
@@ -22,9 +21,9 @@ pub const ED25519_SEED_LENGTH: usize = 32;
 
 /// The DER of a PKCS#8 version 0, which is every key's but one that carries
 /// its public key beside it.
-const VERSION_0: [u8; 3] = [INTEGER, 1, 0];
+const VERSION_0: [u8; 3] = [0x02, 1, 0];
 /// The DER of version 1 of an EC private key, the only one there is.
-const EC_VERSION: [u8; 3] = [INTEGER, 1, 1];
+const EC_VERSION: [u8; 3] = [0x02, 1, 1];
 
 /// A private key, which signs.
 ///
@@ -431,7 +430,7 @@ pub(crate) fn secret(name: Option<&str>, bytes: Vec<u8>) -> Secret<Vec<u8>> {
 
 /// The `AlgorithmIdentifier` of an RSA key.
 fn rsa_algorithm() -> Zeroizing<Vec<u8>> {
-    der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &[NULL, 0]])
+    der::write(SEQUENCE, &[&oid(der::RSA_ENCRYPTION), &der::NULL_ELEMENT])
 }
 
 /// The PKCS#8 key of `algorithm` whose own structure is `key`, written into

@@ -3,12 +3,12 @@ use super::*;
 #[test]
 fn a_length_is_short_below_128_bytes_and_long_from_there() {
     let value = |length: usize| write(SEQUENCE, &[&vec![7; length]]);
-    assert_eq!(*value(0), [SEQUENCE, 0]);
-    assert_eq!(value(127)[..2], [SEQUENCE, 127]);
-    assert_eq!(value(128)[..3], [SEQUENCE, 0x81, 0x80]);
-    assert_eq!(value(255)[..3], [SEQUENCE, 0x81, 0xff]);
-    assert_eq!(value(256)[..4], [SEQUENCE, 0x82, 0x01, 0x00]);
-    assert_eq!(value(65_536)[..5], [SEQUENCE, 0x83, 0x01, 0x00, 0x00]);
+    assert_eq!(*value(0), [0x30, 0]);
+    assert_eq!(value(127)[..2], [0x30, 127]);
+    assert_eq!(value(128)[..3], [0x30, 0x81, 0x80]);
+    assert_eq!(value(255)[..3], [0x30, 0x81, 0xff]);
+    assert_eq!(value(256)[..4], [0x30, 0x82, 0x01, 0x00]);
+    assert_eq!(value(65_536)[..5], [0x30, 0x83, 0x01, 0x00, 0x00]);
     assert_eq!(value(300).len(), 304);
 }
 
@@ -28,31 +28,35 @@ fn an_element_is_written_into_a_buffer_of_exactly_its_size() {
 
 #[test]
 fn an_integer_is_positive_and_as_short_as_it_can_be() {
-    assert_eq!(
-        *integer(&[0x00, 0x80, 0x01]),
-        [INTEGER, 3, 0x00, 0x80, 0x01]
-    );
-    assert_eq!(*integer(&[0x00, 0x00, 0x7f]), [INTEGER, 1, 0x7f]);
-    assert_eq!(
-        *integer(&[0x01, 0x00, 0x01]),
-        [INTEGER, 3, 0x01, 0x00, 0x01]
-    );
-    assert_eq!(*integer(&[0xff]), [INTEGER, 2, 0x00, 0xff]);
-    assert_eq!(*integer(&[]), [INTEGER, 1, 0x00]);
-    assert_eq!(*integer(&[0, 0]), [INTEGER, 1, 0x00]);
+    assert_eq!(*integer(&[0x00, 0x80, 0x01]), [0x02, 3, 0x00, 0x80, 0x01]);
+    assert_eq!(*integer(&[0x00, 0x00, 0x7f]), [0x02, 1, 0x7f]);
+    assert_eq!(*integer(&[0x01, 0x00, 0x01]), [0x02, 3, 0x01, 0x00, 0x01]);
+    assert_eq!(*integer(&[0xff]), [0x02, 2, 0x00, 0xff]);
+    assert_eq!(*integer(&[]), [0x02, 1, 0x00]);
+    assert_eq!(*integer(&[0, 0]), [0x02, 1, 0x00]);
 }
 
 #[test]
 fn an_element_is_read_with_its_tag_and_its_content() {
     let mut reader = Reader::new(&[0x02, 0x01, 0x05, 0x04, 0x00, 0x30, 0x81, 0x80]);
     assert_eq!(reader.peek(), Some(INTEGER));
-    assert_eq!(reader.any(), Some((INTEGER, &[0x05][..])));
-    assert_eq!(reader.any(), Some((OCTET_STRING, &[][..])));
+    let integer = reader.any().unwrap();
+    assert_eq!(
+        (integer.tag(), integer.content(), integer.encoded()),
+        (INTEGER, &[0x05][..], &[0x02, 0x01, 0x05][..])
+    );
+    let octets = reader.any().unwrap();
+    assert_eq!((octets.tag(), octets.content()), (OCTET_STRING, &[][..]));
     assert!(!reader.is_empty());
     assert_eq!(reader.any(), None, "a length past the end");
     let long: Vec<u8> = [&[0x30, 0x81, 0x80][..], &[9; 0x80]].concat();
     let mut reader = Reader::new(&long);
-    assert_eq!(reader.any(), Some((SEQUENCE, &[9; 0x80][..])));
+    let sequence = reader.any().unwrap();
+    assert_eq!(
+        (sequence.tag(), sequence.content()),
+        (SEQUENCE, &[9; 0x80][..])
+    );
+    assert_eq!(sequence.encoded(), &long[..]);
     assert!(reader.is_empty());
     assert_eq!(reader.end(), Some(()));
     assert_eq!(reader.peek(), None);
@@ -77,7 +81,11 @@ fn a_length_in_two_three_and_four_bytes_is_read() {
 fn every_second_spelling_of_an_element_is_refused() {
     for der in [
         &[0x1f, 0x01, 0x00][..],
-        &[0x3f, 0x81, 0x01, 0x00],
+        &[0x1f, 0x1e, 0x00],
+        &[0x3f, 0x80, 0x1f, 0x00],
+        &[0xbf, 0x81, 0x80, 0x80, 0x80, 0x00, 0x00],
+        &[0x1f, 0x81],
+        &[0x1f],
         &[0x04, 0x80, 0x00, 0x00],
         &[0x04, 0x81, 0x7f],
         &[0x04, 0x82, 0x00, 0x80],
@@ -113,11 +121,7 @@ fn an_optional_element_that_cannot_be_read_is_left_for_the_end_to_refuse() {
 #[test]
 fn an_unsigned_integer_is_read_without_the_zero_that_keeps_it_positive() {
     let read = |content: &[u8]| {
-        let der = [
-            &[INTEGER, u8::try_from(content.len()).unwrap()][..],
-            content,
-        ]
-        .concat();
+        let der = [&[0x02, u8::try_from(content.len()).unwrap()][..], content].concat();
         Reader::new(&der).unsigned().map(<[u8]>::to_vec)
     };
     assert_eq!(read(&[0x7f]), Some(vec![0x7f]));
@@ -139,13 +143,13 @@ fn an_unsigned_integer_is_read_without_the_zero_that_keeps_it_positive() {
 #[test]
 fn a_version_is_one_small_integer() {
     let version = |der: &[u8]| Reader::new(der).version();
-    assert_eq!(version(&[INTEGER, 1, 0]), Some(0));
-    assert_eq!(version(&[INTEGER, 1, 1]), Some(1));
-    assert_eq!(version(&[INTEGER, 1, 0x7f]), Some(0x7f));
-    assert_eq!(version(&[INTEGER, 1, 0x80]), None);
-    assert_eq!(version(&[INTEGER, 2, 0, 1]), None);
-    assert_eq!(version(&[INTEGER, 0]), None);
-    assert_eq!(version(&[OCTET_STRING, 1, 0]), None);
+    assert_eq!(version(&[0x02, 1, 0]), Some(0));
+    assert_eq!(version(&[0x02, 1, 1]), Some(1));
+    assert_eq!(version(&[0x02, 1, 0x7f]), Some(0x7f));
+    assert_eq!(version(&[0x02, 1, 0x80]), None);
+    assert_eq!(version(&[0x02, 2, 0, 1]), None);
+    assert_eq!(version(&[0x02, 0]), None);
+    assert_eq!(version(&[0x04, 1, 0]), None);
 }
 
 #[test]
@@ -162,4 +166,88 @@ fn a_key_s_bit_string_has_no_unused_bits() {
     assert_eq!(bits(&[0]), Some(&[][..]));
     assert_eq!(bits(&[1, 1, 2]), None);
     assert_eq!(bits(&[]), None);
+}
+
+#[test]
+fn a_tag_number_past_30_is_read_from_the_bytes_after_the_first() {
+    let read = |der: &[u8]| Reader::new(der).any().map(|element| element.tag());
+    assert_eq!(
+        read(&[0x1f, 0x1f, 0x00]),
+        Some(Tag::new(Class::Universal, false, 31))
+    );
+    assert_eq!(read(&[0xbf, 0x85, 0x3d, 0x00]), Some(Tag::explicit(701)));
+    assert_eq!(read(&[0x9f, 0x7f, 0x00]), Some(Tag::implicit(127)));
+    assert_eq!(
+        read(&[0x5f, 0x81, 0x00, 0x00]),
+        Some(Tag::new(Class::Application, false, 128))
+    );
+    assert_eq!(
+        read(&[0xff, 0xff, 0xff, 0xff, 0x7f, 0x00]),
+        Some(Tag::new(Class::Private, true, MOST_TAG_NUMBER))
+    );
+    assert_eq!(
+        read(&[0xff, 0x81, 0x80, 0x80, 0x80, 0x00, 0x00]),
+        None,
+        "past the most"
+    );
+    assert_eq!(
+        Reader::new(&[0xbf, 0x85, 0x3d, 0x00]).peek(),
+        Some(Tag::explicit(701))
+    );
+    assert_eq!(Reader::new(&[0xbf, 0x85]).peek(), None);
+}
+
+#[test]
+fn a_tag_is_written_as_it_is_read() {
+    for tag in [
+        Tag::SEQUENCE,
+        Tag::explicit(0),
+        Tag::implicit(30),
+        Tag::new(Class::Universal, false, 31),
+        Tag::explicit(701),
+        Tag::new(Class::Application, false, 128),
+        Tag::new(Class::Private, true, MOST_TAG_NUMBER),
+    ] {
+        let written = write(tag, &[&[1, 2]]);
+        let mut reader = Reader::new(&written);
+        assert_eq!(reader.element(tag), Some(&[1, 2][..]), "{tag:?}");
+        assert!(reader.is_empty());
+    }
+    assert_eq!(*write(Tag::explicit(701), &[]), [0xbf, 0x85, 0x3d, 0x00]);
+}
+
+#[test]
+fn a_tag_says_its_class_its_form_and_its_number() {
+    let tag = Tag::explicit(3);
+    assert_eq!(
+        (tag.class(), tag.constructed(), tag.number()),
+        (Class::Context, true, 3)
+    );
+    assert_eq!(
+        [
+            Class::Universal,
+            Class::Application,
+            Class::Context,
+            Class::Private
+        ]
+        .map(Class::name),
+        ["universal", "application", "context", "private"]
+    );
+    assert_eq!(Tag::SEQUENCE, Tag::new(Class::Universal, true, 16));
+    assert!(!Tag::INTEGER.constructed());
+}
+
+#[test]
+fn what_is_not_read_is_left_as_it_was() {
+    let mut reader = Reader::new(&[0x02, 0x01, 0x80, 0x05, 0x00]);
+    assert_eq!(reader.unsigned(), None);
+    assert_eq!(reader.version(), None);
+    assert_eq!(reader.rest(), [0x02, 0x01, 0x80, 0x05, 0x00]);
+    assert_eq!(reader.peek(), Some(INTEGER));
+}
+
+#[test]
+fn an_integer_s_content_is_read_alone() {
+    assert_eq!(unsigned(&[0x00, 0x80]), Some(&[0x80][..]));
+    assert_eq!(unsigned(&[0x80]), None);
 }

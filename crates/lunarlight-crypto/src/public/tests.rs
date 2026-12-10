@@ -1,5 +1,4 @@
 use super::*;
-use crate::der::INTEGER;
 use crate::testing::{
     EC_SPKI, ED_SPKI, RFC7515_A2, RFC7515_A3, RFC7517_A1, RFC8037, RFC8410_PUBLIC,
     RSA_PKCS1_PUBLIC, RSA_SPKI, armoured, base64url, der_of, json,
@@ -196,16 +195,16 @@ fn an_rsa_key_s_parameters_are_null_or_left_out() {
         rsa_key()
     );
     assert_eq!(
-        PublicKey::from_spki(&spki(&[&rsa, &[NULL, 0]], &pkcs1)).unwrap(),
+        PublicKey::from_spki(&spki(&[&rsa, &[0x05, 0]], &pkcs1)).unwrap(),
         rsa_key()
     );
     assert_eq!(
-        reason(PublicKey::from_spki(&spki(&[&rsa, &[NULL, 1, 0]], &pkcs1))),
+        reason(PublicKey::from_spki(&spki(&[&rsa, &[0x05, 1, 0]], &pkcs1))),
         Reason::Encoding
     );
     assert_eq!(
         reason(PublicKey::from_spki(&spki(
-            &[&rsa, &[NULL, 0], &[NULL, 0]],
+            &[&rsa, &[0x05, 0], &[0x05, 0]],
             &pkcs1
         ))),
         Reason::Encoding
@@ -222,9 +221,9 @@ fn a_subject_public_key_info_that_is_not_one_of_these_is_refused() {
     let good = spki(&[&ed], &[7; 32]);
     assert!(PublicKey::from_spki(&good).is_ok());
     let cases = [
-        (spki(&[&ed, &[NULL, 0]], &[7; 32]), Reason::Encoding),
+        (spki(&[&ed, &[0x05, 0]], &[7; 32]), Reason::Encoding),
         (
-            spki(&[&ec, &oid(der::P256), &[NULL, 0]], &point),
+            spki(&[&ec, &oid(der::P256), &[0x05, 0]], &point),
             Reason::Encoding,
         ),
         (spki(&[&ec], &point), Reason::Encoding),
@@ -249,7 +248,7 @@ fn a_subject_public_key_info_that_is_not_one_of_these_is_refused() {
         &[
             &der::write(SEQUENCE, &[&ed]),
             &der::write(BIT_STRING, &[&[0], &[7; 32]]),
-            &[NULL, 0],
+            &[0x05, 0],
         ],
     );
     assert_eq!(reason(PublicKey::from_spki(&trailing)), Reason::Encoding);
@@ -264,7 +263,7 @@ fn a_pkcs1_key_that_is_not_two_numbers_is_refused() {
     assert_eq!(reason(read(&[&one])), Reason::Encoding);
     assert_eq!(reason(read(&[&one, &two, &two])), Reason::Encoding);
     assert_eq!(reason(read(&[&one, &[0x04, 1, 3]])), Reason::Encoding);
-    assert_eq!(reason(read(&[&[INTEGER, 1, 0x80], &two])), Reason::Encoding);
+    assert_eq!(reason(read(&[&[0x02, 1, 0x80], &two])), Reason::Encoding);
     assert_eq!(reason(PublicKey::from_pkcs1(&[0x31, 0])), Reason::Encoding);
 }
 
