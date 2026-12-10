@@ -6,7 +6,7 @@
 // Without it a push service takes a push from anyone who holds the endpoint; with it, a
 // subscription made with one application server's key takes pushes from that server alone.
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { curveLength } from './algorithm.ts';
@@ -204,7 +204,7 @@ export class Claims {
     static of(audience: string, subject: Subject, now: Date, lifetime: number = LIFETIME): Claims {
         const found = audience.startsWith(HTTPS) ? host(audience.slice(HTTPS.length)) : undefined;
         const origin = found !== undefined && found.length + HTTPS.length === audience.length;
-        if (utf8(audience).length > MOST_AUDIENCE_BYTES || !UNENCODED.test(audience) || !origin) {
+        if (longerThan(audience, MOST_AUDIENCE_BYTES) || !UNENCODED.test(audience) || !origin) {
             throw new VapidError('audience');
         }
         if (!(Math.floor(lifetime) >= 1 && lifetime <= MOST_LIFETIME)) {

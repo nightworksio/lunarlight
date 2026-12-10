@@ -1,6 +1,6 @@
 // The keys that are credentials: a private key, and a secret both sides hold.
 
-import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Curve, type KeyKind, curveLength, curveOf, kindOf } from './algorithm.ts';
@@ -74,7 +74,7 @@ export class PrivateKey extends HoldsSecret {
      */
     static fromPem(text: Secret): PrivateKey {
         return naming(text.name, () => {
-            if (utf8(text.expose()).length > MOST_TEXT_BYTES) {
+            if (longerThan(text.expose(), MOST_TEXT_BYTES)) {
                 throw new KeyError('too_large');
             }
             const [label, der] = unarmour(text.expose()) ?? [];

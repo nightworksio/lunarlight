@@ -12,7 +12,7 @@
 // algorithm makes is no signature, which is told once the key is, so that a key that cannot be
 // used is said first.
 
-import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Algorithm, fromJws } from './algorithm.ts';
@@ -137,7 +137,7 @@ export class Compact {
      */
     static read(token: string, most: number = MOST_COMPACT_BYTES): Compact {
         const parts = token.split('.');
-        if (utf8(token).length > most || parts.length !== 3) {
+        if (longerThan(token, most) || parts.length !== 3) {
             malformed();
         }
         // A token is three parts, each of them read.

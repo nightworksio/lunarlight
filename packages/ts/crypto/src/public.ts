@@ -1,6 +1,6 @@
 // A public key, read from the forms it is published in and written back.
 
-import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, same } from '@nightworksio/lunarlight-bytes';
 
 import { type Curve, type KeyKind, curveLength, curveOf, kindOf } from './algorithm.ts';
 import { base64url } from './base64url.ts';
@@ -197,7 +197,7 @@ export class PublicKey {
      * an `RSA PUBLIC KEY`, which is PKCS#1.
      */
     static fromPem(text: string): PublicKey {
-        if (utf8(text).length > MOST_TEXT_BYTES) {
+        if (longerThan(text, MOST_TEXT_BYTES)) {
             throw new KeyError('too_large');
         }
         const [label, der] = unarmour(text) ?? [];
