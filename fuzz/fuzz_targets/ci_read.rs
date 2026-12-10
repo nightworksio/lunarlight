@@ -8,7 +8,9 @@
 //! refuses, and one that is pinned names a full commit, a digest or the
 //! workflow's own repository. A token had, held or answered, is a JWT of at
 //! most `MOST_ID_TOKEN_BYTES` and no error shows it; nothing the results
-//! service answers is shown by an error either.
+//! service answers is shown by an error either. A request URL a caller
+//! holds, asked of as GitHub's is, is one a request token may be sent to,
+//! and the request shows neither it nor the token.
 
 #![no_main]
 
@@ -16,7 +18,8 @@ use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_ci::results::{self, Reservation};
 use lunarlight_ci::workflow::{ActionFile, Options, Uses, Workflow};
-use lunarlight_ci::{Ask, Found, MOST_ID_TOKEN_BYTES, Variables, id_token};
+use lunarlight_secret::Secret;
+use lunarlight_ci::{Ask, Asking, Found, MOST_ID_TOKEN_BYTES, Variables, id_token};
 use lunarlight_http::{Headers, Response};
 
 #[derive(Debug, Arbitrary)]
@@ -113,6 +116,16 @@ fuzz_target!(|case: Case| {
     };
     if let Ok(token) = asking.read(&response) {
         assert!(shaped(token.expose()));
+    }
+
+    let url = Secret::named("URL", case.text.clone());
+    let token = Secret::named("TOKEN", "an-invented-request-token".to_owned());
+    if let Ok(asking) = Asking::github(&url, token, &Ask::new()) {
+        let sent = asking.request().url.expose().to_string();
+        let local = ["http://localhost", "http://127.", "http://[::1]"];
+        assert!(sent.starts_with("https://") || local.iter().any(|at| sent.starts_with(at)));
+        let shown = format!("{:?}", asking.request());
+        assert!(!shown.contains("an-invented") && shown.contains("[REDACTED:URL]"));
     }
 
     if let Ok(Some(hit)) = results::read_lookup(&response) {
