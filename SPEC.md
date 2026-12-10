@@ -615,7 +615,8 @@ lunarlight/
   name and type written so that each reads back as itself, and
   `mail_vendors`, any answer of each provider with any status),
   two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
-  close and time in any order against what a session promises),
+  close and time in any order against what a session promises, and the
+  session driven over sockets that receive them),
   `activitypub_read` (any document another server sends), `forge_read`
   (any answer to any of a forge's calls), `config_edit` (a `.env` and an
   INI file read back as themselves, a value set read back with every other

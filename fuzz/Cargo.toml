@@ -25,6 +25,8 @@ lunarlight-backoff = { path = "../crates/lunarlight-backoff" }
 lunarlight-cbor = { path = "../crates/lunarlight-cbor" }
 lunarlight-chat = { path = "../crates/lunarlight-chat" }
 lunarlight-ci = { path = "../crates/lunarlight-ci" }
+# The timer a driven session's run is bounded by.
+lunarlight-clock = { path = "../crates/lunarlight-clock" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
@@ -147,7 +149,8 @@ doc = false
 bench = false
 
 # `gateway::discord::Session` handed any frames, closes and times in any
-# order, holding to what it sends, closes and connects to.
+# order, holding to what it sends, closes and connects to, and the same
+# session driven over sockets that receive them.
 [[bin]]
 name = "gateway_discord"
 path = "fuzz_targets/gateway_discord.rs"
@@ -156,7 +159,8 @@ doc = false
 bench = false
 
 # `gateway::slack::Session` handed any answers, frames, closes and times in
-# any order, holding to where it connects and what it acknowledges.
+# any order, holding to where it connects and what it acknowledges, and the
+# same session driven over sockets that receive them.
 [[bin]]
 name = "gateway_slack"
 path = "fuzz_targets/gateway_slack.rs"

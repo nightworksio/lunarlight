@@ -6,23 +6,104 @@
 //! to the gateway or under its domains; a frame it refuses leaves it as it
 //! was; and once stopped it does nothing more.
 //!
+//! The same session carried by `discord::Driven` over sockets that receive
+//! the same frames and closes ends within its time, sends only JSON with an
+//! opcode, closes only with those two codes, and opens only those places.
+//!
 //! The frames, the closes, the times, the draws and what the caller sends
 //! are all the fuzzer's. The limits are small, so every bound is reached.
 
 #![no_main]
 
+use std::collections::VecDeque;
+use std::future::{pending, ready};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_clock::Timer as _;
 use lunarlight_gateway::Limits;
 use lunarlight_gateway::discord::{
-    ENDING_CLOSE, Effect, Identify, MOST_PAYLOAD_BYTES, RESUMING_CLOSE, Session, Settings,
+    Driven, ENDING_CLOSE, Effect, Identify, MOST_PAYLOAD_BYTES, RESUMING_CLOSE, Session, Settings,
 };
-use lunarlight_secret::Secret;
-use lunarlight_testkit::FakeRandom;
+use lunarlight_http::HttpError;
+use lunarlight_port::first;
+use lunarlight_secret::{Secret, SecretText};
+use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer};
 use serde::de::IgnoredAny;
+
+/// What the sockets of a driven session receive, in turn across them.
+#[derive(Clone, Default)]
+struct Heard(Arc<Mutex<VecDeque<Received>>>);
+
+impl WebSockets for Heard {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+        assert!(connectable(&handshake.url.expose()));
+        Ok(Box::new(self.clone()))
+    }
+}
+
+impl WebSocket for Heard {
+    async fn send(&mut self, frame: SecretText) -> Result<(), HttpError> {
+        assert!(!frame.to_string().contains("fuzz-token"));
+        let value: serde_json::Value = serde_json::from_str(&frame.expose()).unwrap();
+        assert!(value["op"].is_u64());
+        ready(()).await;
+        Ok(())
+    }
+
+    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), HttpError> {
+        panic!("a session sends text alone")
+    }
+
+    async fn receive(&mut self) -> Result<Received, HttpError> {
+        let next = self.0.lock().unwrap().pop_front();
+        match next {
+            Some(received) => Ok(received),
+            None => pending().await,
+        }
+    }
+
+    async fn ping(&mut self) -> Result<bool, HttpError> {
+        ready(Ok(true)).await
+    }
+
+    async fn close(&mut self, code: u16) {
+        assert!([RESUMING_CLOSE, ENDING_CLOSE].contains(&code));
+        ready(()).await;
+    }
+}
+
+/// The session of `draws` carried by a driver over sockets that receive
+/// `heard`, for a day of fake time at most.
+fn driven(draws: Vec<u8>, limits: Limits, heard: VecDeque<Received>) {
+    let identify = Identify::new(1 << 9).properties("linux", "fuzz", "fuzz");
+    let settings = Settings::new().limits(limits);
+    let session = Session::new(
+        Secret::new("fuzz-token"),
+        identify,
+        settings,
+        FakeRandom::of(draws),
+    );
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
+    let sockets = Heard(Arc::new(Mutex::new(heard)));
+    let mut driven = Driven::new(session, sockets, &clock, &timer);
+    let run = async {
+        for _ in 0..256 {
+            if driven.next().await.is_err() {
+                break;
+            }
+        }
+    };
+    let day = timer.sleep(Duration::from_secs(24 * 60 * 60));
+    timer
+        .ran(first(run, day))
+        .expect("a run ends within its day");
+}
 
 #[derive(Debug, Arbitrary)]
 enum Step {
@@ -72,10 +153,22 @@ fn is_json(text: &str) -> bool {
 }
 
 fuzz_target!(|input: Input| {
+    let heard = input
+        .steps
+        .iter()
+        .filter_map(|(_, step)| match step {
+            Step::Frame(frame) => Some(Received::Text(frame.clone())),
+            Step::Written { op, d, .. } => Some(Received::Binary(format!("{op}{d}").into_bytes())),
+            Step::Closed(code) => Some(Received::Closed(*code)),
+            Step::Tick => Some(Received::Heard),
+            _ => None,
+        })
+        .collect();
     // Below the depth serde_json reads, which the data is held to here.
     let limits = Limits::default()
         .bytes(usize::from(input.bytes))
         .depth(usize::from(input.depth % 100));
+    driven(input.draws.clone(), limits, heard);
     let mut session = Session::new(
         Secret::new("fuzz-token"),
         Identify::new(1),

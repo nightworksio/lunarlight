@@ -8,22 +8,113 @@
 //! two at once; a frame it refuses leaves it as it was; and once stopped it
 //! does nothing more.
 //!
+//! The same session carried by `slack::Driven`, over sockets that receive
+//! the same frames and closes and an `Http` that always answers with an
+//! address, ends within its time, sends only acknowledgements, and closes
+//! only with its code.
+//!
 //! The answers, the frames, the times, the draws and the acknowledgements
 //! are all the fuzzer's. The limits are small, so every bound is reached.
 
 #![no_main]
 
+use std::collections::VecDeque;
+use std::future::{pending, ready};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
+use lunarlight_clock::Timer as _;
 use lunarlight_gateway::Limits;
-use lunarlight_gateway::slack::{API, CLOSE, Effect, Link, Session, Settings};
-use lunarlight_http::{Headers, HttpError, Response, UnansweredKind};
+use lunarlight_gateway::slack::{API, CLOSE, Driven, Effect, Event, Link, Session, Settings};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_port::first;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::FakeRandom;
+use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket, WebSockets};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer};
 use serde::de::IgnoredAny;
+
+/// The texts the sockets of a driven session receive, in turn across them,
+/// a close where there is none.
+#[derive(Clone, Default)]
+struct Frames(Arc<Mutex<VecDeque<Option<String>>>>);
+
+impl WebSockets for Frames {
+    async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
+        assert!(handshake.url.to_string().ends_with("?[REDACTED]"));
+        Ok(Box::new(self.clone()))
+    }
+}
+
+impl WebSocket for Frames {
+    async fn send(&mut self, frame: SecretText) -> Result<(), HttpError> {
+        let value: serde_json::Value = serde_json::from_str(&frame.expose()).unwrap();
+        assert!(value["envelope_id"].is_string());
+        ready(()).await;
+        Ok(())
+    }
+
+    async fn send_binary(&mut self, _: Vec<u8>) -> Result<(), HttpError> {
+        panic!("a session sends text alone")
+    }
+
+    async fn receive(&mut self) -> Result<Received, HttpError> {
+        let next = self.0.lock().unwrap().pop_front();
+        let Some(frame) = next else {
+            return pending().await;
+        };
+        Ok(frame.map_or(Received::Closed(None), Received::Text))
+    }
+
+    async fn ping(&mut self) -> Result<bool, HttpError> {
+        ready(Ok(false)).await
+    }
+
+    async fn close(&mut self, code: u16) {
+        assert_eq!(code, CLOSE);
+        ready(()).await;
+    }
+}
+
+/// An `Http` that answers every request for a connection with an address.
+struct Opens;
+
+impl Http for Opens {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        assert!(!format!("{request:?}").contains("fuzz-token"));
+        let body = r#"{"ok": true, "url": "wss://wss-primary.slack.com/link/?ticket=t-1"}"#;
+        ready(Ok(Response::new(200, Headers::new(), body))).await
+    }
+}
+
+/// The session of `draws` carried by a driver over sockets that receive
+/// `frames`, acknowledging each envelope, for a day of fake time at most.
+fn driven(draws: Vec<u8>, limits: Limits, frames: VecDeque<Option<String>>) {
+    let settings = Settings::new().limits(limits);
+    let session = Session::new(Secret::new("fuzz-token"), settings, FakeRandom::of(draws));
+    let clock = FakeClock::default();
+    let timer = FakeTimer::new(&clock);
+    let sockets = Frames(Arc::new(Mutex::new(frames)));
+    let mut driven = Driven::new(session, sockets, Opens, &clock, &timer);
+    let run = async {
+        for _ in 0..256 {
+            match driven.next().await {
+                Ok(Event::Envelope(envelope)) => {
+                    let acknowledged = driven.acknowledge(envelope.id(), None).await;
+                    assert!(acknowledged.is_ok(), "{acknowledged:?}");
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+    };
+    let day = timer.sleep(Duration::from_secs(24 * 60 * 60));
+    timer
+        .ran(first(run, day))
+        .expect("a run ends within its day");
+}
 
 #[derive(Debug, Arbitrary)]
 enum Answer {
@@ -88,9 +179,19 @@ fn is_json(text: &str) -> bool {
 }
 
 fuzz_target!(|input: Input| {
+    let frames = input
+        .steps
+        .iter()
+        .filter_map(|(_, step)| match step {
+            Step::Frame(_, frame) => Some(Some(frame.clone())),
+            Step::Closed(_) => Some(None),
+            _ => None,
+        })
+        .collect();
     let limits = Limits::default()
         .bytes(usize::from(input.bytes))
         .depth(usize::from(input.depth % 100));
+    driven(input.draws.clone(), limits, frames);
     let mut session = Session::new(
         Secret::new("fuzz-token"),
         Settings::new().limits(limits),

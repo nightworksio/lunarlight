@@ -855,6 +855,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-chat",
  "lunarlight-ci",
+ "lunarlight-clock",
  "lunarlight-codeowners",
  "lunarlight-config",
  "lunarlight-crypto",
