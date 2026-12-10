@@ -57,24 +57,29 @@ impl<R> RustCrypto<R> {
                 if let Some(scheme) = scheme::scheme(algorithm) {
                     return self.made(scheme, public, message, signature);
                 }
-                // An algorithm that is checked and never made.
+                // An algorithm that is checked and never made, or else one
+                // of a family this build leaves out. With every family in
+                // the build, every algorithm of a public key is one or the
+                // other of those it carries out.
                 #[cfg(any(feature = "ml-dsa", feature = "sha1"))]
-                if let Some(check) = scheme::check(algorithm) {
-                    return match check {
-                        #[cfg(feature = "sha1")]
-                        Check::RsaSha1 => Ok(crate::keys::holds_sha1(
-                            &self.rsa_key(public)?,
-                            message,
-                            signature,
-                        )),
-                        #[cfg(feature = "ml-dsa")]
-                        Check::MlDsa => Ok(scheme::ml_dsa(public).is_some_and(|(kind, key)| {
-                            crate::ml_dsa::holds(kind, key, message, signature)
-                        })),
-                    };
-                }
-                let _ = (public, message, signature);
-                Err(unsupported)
+                let checked = scheme::check(algorithm).map(|check| match check {
+                    #[cfg(feature = "sha1")]
+                    Check::RsaSha1 => Ok(crate::keys::holds_sha1(
+                        &self.rsa_key(public)?,
+                        message,
+                        signature,
+                    )),
+                    #[cfg(feature = "ml-dsa")]
+                    Check::MlDsa => Ok(scheme::ml_dsa(public).is_some_and(|(kind, key)| {
+                        crate::ml_dsa::holds(kind, key, message, signature)
+                    })),
+                });
+                #[cfg(not(any(feature = "ml-dsa", feature = "sha1")))]
+                let checked = {
+                    let _ = (public, message, signature);
+                    None
+                };
+                checked.unwrap_or(Err(unsupported))
             }
         }
     }
