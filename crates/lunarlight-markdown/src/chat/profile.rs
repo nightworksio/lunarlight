@@ -15,8 +15,9 @@ pub enum Escape {
     /// fences code, and escaped as text where it does not.
     Backslash,
     /// `&`, `<` and `>` written as entities, as a markup whose links and
-    /// mentions are written in angle brackets reads them. Inline code is
-    /// fenced in one backtick where it holds none.
+    /// mentions are written in angle brackets reads them: in text and in a
+    /// link's target alike, since such a reader decodes entities in both.
+    /// Inline code is fenced in one backtick where it holds none.
     Entities,
     /// Nothing escaped and nothing fenced, for a target that shows text as
     /// it is: only its sigils are broken from what follows.
@@ -160,7 +161,8 @@ pub(crate) struct Marks {
 /// one and leads nowhere it does not show: raw HTML is shown as its text, a
 /// link to anything but the web or mail keeps only its text, every link
 /// shows its target, a target is percent-encoded past anything that could
-/// end it, and a sigil, such as `@`, is broken from what follows by a
+/// end it, its `&` is written so that the target reads no entity into it,
+/// and a sigil, such as `@`, is broken from what follows by a
 /// zero-width space. Each of those holds for a profile whose description
 /// matches its target: the marks, the bullet and the symbols are written as
 /// they are given, so they are the caller's to get right.

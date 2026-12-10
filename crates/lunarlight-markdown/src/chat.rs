@@ -14,8 +14,9 @@
 //! one and leads nowhere it does not show. Raw HTML is shown as its text, a
 //! link to anything but the web or mail keeps only its text, an image is a
 //! link to it, every link shows its target, a target is percent-encoded
-//! past anything that could end it, every sigil is broken from what
-//! follows by a zero-width space, and code cannot close its own fence.
+//! past anything that could end it and its `&` written so that the target
+//! reads no entity into it, every sigil is broken from what follows by a
+//! zero-width space, and code cannot close its own fence.
 //!
 //! The Markdown is read as [`parse`](crate::parse) reads it, within the
 //! profile's [`Limits`](crate::Limits), as `CommonMark` with GitHub's

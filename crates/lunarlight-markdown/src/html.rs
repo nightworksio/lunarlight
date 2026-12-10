@@ -9,7 +9,8 @@
 //! headings, emphasis, code, lists, quotes and line breaks are kept, and so
 //! is a link to the web or to mail with its target. A link to anywhere
 //! else, `javascript:` among them, is its text alone, and a target is
-//! percent-encoded past anything that could end it.
+//! percent-encoded past anything that could end it, with a backslash
+//! before an `&` that would otherwise be read as a character reference.
 //!
 //! The Markdown says what the HTML showed and nothing more: its text is
 //! escaped wherever Markdown would read it as markup, so a reader of the
@@ -44,7 +45,7 @@ use std::fmt::Write as _;
 
 use lunarlight_xml::{Element, Event, Options, Reader};
 
-use crate::chat::escape::{SCHEMES, safe_url};
+use crate::chat::escape::{SCHEMES, safe_url, unreferenced};
 use crate::{Error, Kind, Limits, guard};
 
 /// `html` as Markdown: paragraphs, headings, emphasis, code, lists, quotes
@@ -830,7 +831,9 @@ impl Writer {
             if text.is_empty() {
                 self.out.push_str(&escaped(&target, false));
             }
-            let _ = write!(self.out, "]({target})");
+            // A reference in a link's target is read as the character it
+            // names, so one the target holds is written behind a backslash.
+            let _ = write!(self.out, "]({})", unreferenced(&target));
         } else if text.is_empty() {
             self.out.push_str(&target);
         } else if text != target {

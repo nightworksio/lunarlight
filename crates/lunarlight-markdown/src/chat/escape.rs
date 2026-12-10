@@ -43,6 +43,37 @@ pub(crate) fn safe_url(url: &str) -> String {
         })
 }
 
+/// `url` with a backslash before each `&` that could start a character
+/// reference: one followed by letters, digits or a `#` up to a `;`. A
+/// Markdown reader decodes a reference in a link's target and in its text
+/// alike, so `?a=1&lt;b` would lead to `?a=1<b`, a place its author did not
+/// name. Any other `&` is left as it is, so that a query reads as it was
+/// written.
+pub(crate) fn unreferenced(url: &str) -> String {
+    let mut escaped = String::with_capacity(url.len());
+    for (at, character) in url.char_indices() {
+        let after = url.get(at..).and_then(|rest| rest.strip_prefix('&'));
+        if after.is_some_and(starts_a_reference) {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
+}
+
+/// Whether `after`, what follows an `&`, would make it a character
+/// reference: a name, a decimal or a hexadecimal number, then a `;`. Every
+/// reference Markdown reads is one of these; that some of them name none
+/// does no harm, as a backslash before an `&` reads as the `&` alone.
+fn starts_a_reference(after: &str) -> bool {
+    after.split_once(';').is_some_and(|(name, _)| {
+        !name.is_empty()
+            && name
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '#')
+    })
+}
+
 /// The language a code block's info string names: its first word, where
 /// that is made of what a language's name is made of, and nothing
 /// otherwise. A name that is anything else could carry markup or a mention
@@ -130,6 +161,24 @@ mod tests {
             "https://x/%C3%A9%22%27%3C%3E%5C%5E%60%7B%7C%7D%0A"
         );
         assert_eq!(safe_url("~!*_@$&+,;=:/?#-."), "~!*_@$&+,;=:/?#-.");
+    }
+
+    #[test]
+    fn an_ampersand_that_could_start_a_reference_is_behind_a_backslash() {
+        assert_eq!(
+            unreferenced("https://x/?a=1&lt;=2&b=3"),
+            "https://x/?a=1\\&lt;=2&b=3"
+        );
+        assert_eq!(
+            unreferenced("https://x/?a&#60;b&#x3C;c&#X3c;d"),
+            "https://x/?a\\&#60;b\\&#x3C;c\\&#X3c;d"
+        );
+        assert_eq!(
+            unreferenced("https://x/?a=1&b=2;c&;d&e=f;g&"),
+            "https://x/?a=1&b=2;c&;d&e=f;g&"
+        );
+        assert_eq!(unreferenced("https://x/&amp;"), "https://x/\\&amp;");
+        assert_eq!(unreferenced(""), "");
     }
 
     #[test]

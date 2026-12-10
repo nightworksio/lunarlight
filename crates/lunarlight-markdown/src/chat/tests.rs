@@ -201,6 +201,74 @@ fn backticks_outside_code_reach_a_piped_markup_unbroken() {
 }
 
 #[test]
+fn a_link_leads_where_its_markdown_says_on_a_target_that_reads_entities() {
+    assert_eq!(
+        body("[text](https://x.example/?a=1&lt=2)", &piped()),
+        "<https://x.example/?a=1&amp;lt=2|text>"
+    );
+    assert_eq!(
+        body("<https://x.example/?a=1&b=2>", &piped()),
+        "<https://x.example/?a=1&amp;b=2>"
+    );
+    for (links, written) in [
+        (Links::Bracketed, "a (<https://x.example/?a&amp;b>)"),
+        (Links::Spelled, "a (https://x.example/?a&amp;b)"),
+        (
+            Links::Shown,
+            "a ([https://x.example/?a&amp;b](https://x.example/?a&amp;b))",
+        ),
+    ] {
+        let profile = Profile::new(Escape::Entities, links);
+        let message = profile.convert("[a](https://x.example/?a&b)").unwrap();
+        assert_eq!(message.body, written, "{links:?}");
+        assert_eq!(inert(&message, &profile), Ok(()), "{links:?}");
+    }
+}
+
+#[test]
+fn a_link_leads_where_its_markdown_says_in_a_markdown_dialect() {
+    // `&amp;lt;` is read as `&lt;`, which a dialect would read as `<`.
+    let source = "[a](https://x.example/?q=1&amp;lt;b=2&c=3)";
+    let written = body(source, &shown());
+    assert_eq!(
+        written,
+        "a ([https://x.example/?q=1\\&lt;b=2&c=3](https://x.example/?q=1\\&lt;b=2&c=3))"
+    );
+    let mut targets = Vec::new();
+    crate::tree::walk(
+        crate::parse(&written, &crate::Options::new())
+            .unwrap()
+            .tree(),
+        |node, _| {
+            if let crate::mdast::Node::Link(link) = node {
+                targets.push(link.url.clone());
+            }
+        },
+    );
+    assert_eq!(targets, ["https://x.example/?q=1&lt;b=2&c=3"]);
+    assert_eq!(
+        body(source, &Profile::new(Escape::Backslash, Links::Spelled)),
+        "a (https://x.example/?q=1\\&lt;b=2&c=3)"
+    );
+    // In angle brackets a dialect reads neither a reference nor a
+    // backslash, and plain text and HTML read no reference in text.
+    assert_eq!(
+        body(source, &backslash()),
+        "a (<https://x.example/?q=1&lt;b=2&c=3>)"
+    );
+    assert_eq!(
+        body(source, &plain()),
+        "a (https://x.example/?q=1&lt;b=2&c=3)"
+    );
+    assert_eq!(
+        markup(source, &html()).as_deref(),
+        Some(
+            "<p>a (<a href=\"https://x.example/?q=1&amp;lt;b=2&amp;c=3\">https://x.example/?q=1&amp;lt;b=2&amp;c=3</a>)</p>"
+        )
+    );
+}
+
+#[test]
 fn a_link_inside_a_link_is_its_text_alone() {
     assert_eq!(
         body(
@@ -391,6 +459,26 @@ fn the_oracle_refuses_what_could_mention_or_link() {
     assert!(inert(&text("x\n-# small"), &backslash()).is_err());
     assert!(inert(&text(">>> quote"), &backslash()).is_err());
     assert!(inert(&text("a & b"), &piped()).is_err());
+    assert!(inert(&text("<https://a.example/?a&b>"), &piped()).is_err());
+    assert!(inert(&text("<https://a.example/|a & b>"), &piped()).is_err());
+    assert_eq!(
+        inert(&text("<https://a.example/?a&amp;b|a &lt; b>"), &piped()),
+        Ok(())
+    );
+    assert!(
+        inert(
+            &text("[https://a.example/&lt;](https://a.example/&lt;)"),
+            &shown()
+        )
+        .is_err()
+    );
+    assert_eq!(
+        inert(
+            &text("[https://a.example/\\&lt;&b](https://a.example/\\&lt;&b)"),
+            &shown()
+        ),
+        Ok(())
+    );
     assert!(inert(&text("#tag"), &plain()).is_err());
     assert!(inert(&text("\u{FF20}everyone"), &backslash()).is_err());
     assert!(inert(&text("<https://a.example>"), &shown()).is_err());
@@ -507,6 +595,7 @@ const PIECES: &[&str] = &[
     "||spoiler||",
     "<https://a.example>@x",
     "[a](https://a.example?q=1&r=2)",
+    "[a](https://a.example/?q=1&amp;lt;b)",
     "\t>>>> ",
     "e\u{301}",
     "\u{1F468}\u{200D}\u{1F469}",

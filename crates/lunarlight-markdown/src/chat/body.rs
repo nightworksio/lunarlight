@@ -1,7 +1,7 @@
 //! The body of a message: the steps of a document written in a target's
 //! markup.
 
-use super::escape::{backslashed, entities, neutralised, unfenced};
+use super::escape::{backslashed, entities, neutralised, unfenced, unreferenced};
 use super::events::{End, Event, Tag};
 use super::profile::{Escape, Fences, Heading, Links, Profile};
 
@@ -260,6 +260,7 @@ impl Writer<'_> {
         let text = self.buffers.pop().unwrap_or_default();
         let url = self.links.pop().unwrap_or_default();
         let bare = text.is_empty() || text == self.escape(&url);
+        let url = self.target(&url);
         let link = match self.profile.links {
             Links::Piped | Links::Bracketed if bare => format!("<{url}>"),
             Links::Piped => format!("<{url}|{}>", text.replace('\n', " ")),
@@ -271,6 +272,22 @@ impl Writer<'_> {
         };
         self.push(&link);
         self.spaced = bare && self.profile.links == Links::Spelled;
+    }
+
+    /// `url` as the profile writes a link's target, so that its reader
+    /// follows the link to `url` itself. A target that reads entities reads
+    /// them in a link too, so there its `&` is one. A Markdown dialect reads
+    /// a character reference in a link's target and its text, which a link
+    /// under its own target and a target spelled out are, but not in angle
+    /// brackets, where it reads no escape either.
+    fn target(&self, url: &str) -> String {
+        match (self.profile.escape, self.profile.links) {
+            (Escape::Entities, _) => entities(url),
+            (Escape::Backslash, Links::Shown | Links::Spelled) => unreferenced(url),
+            (Escape::Backslash, Links::Bracketed | Links::Piped) | (Escape::Neutral, _) => {
+                url.to_owned()
+            }
+        }
     }
 
     fn escape(&self, text: &str) -> String {

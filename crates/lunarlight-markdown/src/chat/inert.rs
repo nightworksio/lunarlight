@@ -146,7 +146,25 @@ fn shown_link_span(rest: &str) -> Option<usize> {
         .strip_prefix(')')?;
     let plain =
         !url.contains(|character: char| character.is_whitespace() || "[]()".contains(character));
-    (allowed(url) && plain).then_some(rest.len().saturating_sub(after.len()))
+    (allowed(url) && plain && !references(url)).then_some(rest.len().saturating_sub(after.len()))
+}
+
+/// Whether `url`, a link's target as a Markdown dialect reads it, holds a
+/// character reference with no backslash before it, which the reader would
+/// decode into another target.
+fn references(url: &str) -> bool {
+    url.match_indices('&').any(|(at, _)| {
+        let escaped = url.get(..at).is_some_and(|before| before.ends_with('\\'));
+        let after = url.get(at.saturating_add(1)..).unwrap_or_default();
+        let name = after.find(';').and_then(|end| after.get(..end));
+        !escaped
+            && name.is_some_and(|name| {
+                !name.is_empty()
+                    && name
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'#')
+            })
+    })
 }
 
 fn backslashed(body: &str, profile: &Profile) -> Result<(), String> {
@@ -228,22 +246,34 @@ fn entities(body: &str) -> Result<(), String> {
             break;
         };
         if character == '<' {
-            index = index.saturating_add(
-                link_span(rest).ok_or_else(|| format!("a < that is no shown link in {body:?}"))?,
-            );
+            let span =
+                link_span(rest).ok_or_else(|| format!("a < that is no shown link in {body:?}"))?;
+            // A target that reads entities reads them in a link too.
+            let link = rest.get(..span).unwrap_or_default();
+            if link
+                .match_indices('&')
+                .any(|(at, _)| !entity(link.get(at..).unwrap_or_default()))
+            {
+                return Err(format!("an unescaped & in the link {link:?}"));
+            }
+            index = index.saturating_add(span);
         } else if character == '>' && !quote_marker(body, index) {
             return Err(format!("an unescaped > in {body:?}"));
-        } else if character == '&'
-            && !["&amp;", "&lt;", "&gt;"]
-                .iter()
-                .any(|entity| rest.starts_with(entity))
-        {
+        } else if character == '&' && !entity(rest) {
             return Err(format!("an unescaped & in {body:?}"));
         } else {
             index = index.saturating_add(character.len_utf8());
         }
     }
     Ok(())
+}
+
+/// Whether `rest` starts with one of the entities a target that reads
+/// them is written with.
+fn entity(rest: &str) -> bool {
+    ["&amp;", "&lt;", "&gt;"]
+        .iter()
+        .any(|entity| rest.starts_with(entity))
 }
 
 fn quote_marker(body: &str, index: usize) -> bool {

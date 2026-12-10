@@ -162,6 +162,12 @@ fn a_link_keeps_its_target_only_on_the_web_or_mail() {
         "[case](https://example.org)"
     );
     assert_eq!(md("x</a>"), "x");
+    let referenced = md("<a href=\"https://example.org/?q=1&amp;lt;b=2&amp;c=3\">x</a>");
+    assert_eq!(referenced, "[x](https://example.org/?q=1\\&lt;b=2&c=3)");
+    assert_eq!(
+        read_back(&referenced).1,
+        ["https://example.org/?q=1&lt;b=2&c=3"]
+    );
 }
 
 #[test]
