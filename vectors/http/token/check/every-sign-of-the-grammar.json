@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "token/check/every-sign-of-the-grammar",
+  "input": {
+    "text": "!#$%&'*+-.^_`|~"
+  },
+  "expect": {
+    "ok": true
+  }
+}

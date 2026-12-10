@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "token/check/a-control",
+  "input": {
+    "text": "a\u0001"
+  },
+  "expect": {
+    "ok": false
+  }
+}

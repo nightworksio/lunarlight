@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "token/check/empty",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": false
+  }
+}

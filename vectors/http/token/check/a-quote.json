@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "token/check/a-quote",
+  "input": {
+    "text": "a\"b"
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "token/check/a-line-end",
+  "input": {
+    "text": "abc\n"
+  },
+  "expect": {
+    "ok": false
+  }
+}

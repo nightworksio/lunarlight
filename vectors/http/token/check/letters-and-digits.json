@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "token/check/letters-and-digits",
+  "input": {
+    "text": "Content-Type2"
+  },
+  "expect": {
+    "ok": true
+  }
+}
