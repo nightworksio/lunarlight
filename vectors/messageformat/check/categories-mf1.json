@@ -14,7 +14,8 @@
         "{n, plural, =1 {} one {} other {}}",
         "{n, selectordinal, one {} two {} other {}}",
         "{n, plural, offset:1 =0 {} =1 {} other {}}",
-        "{n, plural, offset:1 =0 {} one {} other {}}"
+        "{n, plural, offset:1 =0 {} one {} other {}}",
+        "{n, plural, onw {} other {}}"
       ],
       "pl": [
         "{n, plural, one {} few {} many {} other {}}",
@@ -51,6 +52,10 @@
         "{n, plural, one {} few {} other {}}": [["unused_category", "few", 19, 25]],
         "{n, plural, one {} other {}}": [],
         "{n, plural, one {} some {} other {}}": [["bad_variant_key", "some", 19, 26]],
+        "{n, plural, onw {} other {}}": [
+          ["bad_variant_key", "onw", 12, 18, "one"],
+          ["missing_category", "one", 0, 28]
+        ],
         "{n, plural, other {}}": [["missing_category", "one", 0, 21]],
         "{n, selectordinal, one {} two {} other {}}": [["missing_category", "few", 0, 42]]
       },

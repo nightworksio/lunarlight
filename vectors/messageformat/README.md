@@ -14,7 +14,7 @@ is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
 |-----|-------------|------------|
 | `parse` | Messages. | `true`, or the errors of each message, under it. An error is its kind and its place. |
 | `arguments` | Messages. | The arguments of each message, under it: by name, the kinds it is taken for and its place. |
-| `check` | Messages, under each locale. | The findings of each message, under it. A finding is its kind, the name it is about, and its place. |
+| `check` | Messages, under each locale. | The findings of each message, under it. A finding is its kind, the name it is about, and its place, and, for a key of a number that is a slip of a plural category, the category it most likely meant: the nearest within `named`'s standard budget, compared without ASCII's case. |
 | `compare` | Translations, under each source. | The findings of each translation, under it. |
 | `format` | Messages, with what they are written with. | What was written, in the same order. |
 | `cardinal`, `ordinal` | Numbers, under each locale. | The plural category of each number, under it. |

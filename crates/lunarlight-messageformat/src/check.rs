@@ -20,6 +20,11 @@ pub struct Finding {
     /// Where that is. What is missing has the place it should be in, or the
     /// place the source has it.
     pub span: Span,
+    /// Where the name is a slip of one there is, the one it most likely
+    /// meant: for a key of a number that is no category, the category
+    /// nearest it within `lunarlight-named`'s standard budget, `one` for
+    /// `onw`.
+    pub meant: Option<&'static str>,
 }
 
 /// Something about a message someone should look at.
@@ -99,6 +104,7 @@ impl Message {
                 kind,
                 name: name.to_owned(),
                 span: span.clone(),
+                meant: None,
             });
         };
         let (needed, known) = (self.arguments(), source.arguments());
@@ -240,7 +246,10 @@ impl<'m> Checker<'m> {
                 continue;
             }
             match Category::named(key) {
-                None => self.find(FindingKind::BadVariantKey, key, &variant.span),
+                None => {
+                    let meant = Category::nearest(key).map(Category::name);
+                    self.find_meant(FindingKind::BadVariantKey, key, &variant.span, meant);
+                }
                 Some(category) if has.iter().all(|(known, _)| *known != category) => {
                     self.find(FindingKind::UnusedCategory, key, &variant.span);
                 }
@@ -261,10 +270,21 @@ impl<'m> Checker<'m> {
     }
 
     fn find(&mut self, kind: FindingKind, name: &str, span: &Span) {
+        self.find_meant(kind, name, span, None);
+    }
+
+    fn find_meant(
+        &mut self,
+        kind: FindingKind,
+        name: &str,
+        span: &Span,
+        meant: Option<&'static str>,
+    ) {
         self.findings.push(Finding {
             kind,
             name: name.to_owned(),
             span: span.clone(),
+            meant,
         });
     }
 }

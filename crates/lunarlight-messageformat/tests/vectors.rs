@@ -184,7 +184,15 @@ mod runner {
     fn findings(findings: &[Finding]) -> Value {
         findings
             .iter()
-            .map(|Finding { kind, name, span }| json!([kind.name(), name, span.start, span.end]))
+            .map(|finding| {
+                let Finding {
+                    kind, name, span, ..
+                } = finding;
+                match finding.meant {
+                    Some(meant) => json!([kind.name(), name, span.start, span.end, meant]),
+                    None => json!([kind.name(), name, span.start, span.end]),
+                }
+            })
             .collect()
     }
 
