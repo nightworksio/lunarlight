@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/bsn-whose-eleven-test-fails-or-in-a-number",
+  "input": {
+    "text": "order 123456789, amount 725763863,50 or 1.725763863, file-725763863 user_725763863 725763863ms 7257638630"
+  },
+  "expect": {
+    "ok": {
+      "text": "order 123456789, amount 725763863,50 or 1.725763863, file-725763863 user_725763863 725763863ms 7257638630",
+      "report": {}
+    }
+  }
+}

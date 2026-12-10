@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/iban-after-an-escape",
+  "input": {
+    "text": "iban%3DFR1812345123451234567890123&to:\\nNL12BANK0123456789"
+  },
+  "expect": {
+    "ok": {
+      "text": "iban%3D[REDACTED]&to:\\n[REDACTED]",
+      "report": {
+        "shape:iban": 2
+      }
+    }
+  }
+}

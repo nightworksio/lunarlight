@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "shape/with-a-checksum-and-a-proof",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "account",
+          "pattern": "account ([A-Z0-9 ]+)",
+          "proof": "^NL",
+          "checksum": "iban"
+        }
+      ]
+    },
+    "text": "account BE97 0012 3456 7890 and account NL12 BANK 0123 4567 89"
+  },
+  "expect": {
+    "ok": {
+      "text": "account BE97 0012 3456 7890 and account [REDACTED]",
+      "report": {
+        "shape:account": 1
+      }
+    }
+  }
+}

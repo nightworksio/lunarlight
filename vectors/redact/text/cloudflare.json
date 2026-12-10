@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/cloudflare",
+  "input": {
+    "text": "cf<>ut_n0tAr3alK3yF0rAnyn0tAr3<>alK3yF0rAnyn0tAr3alK3yF, cf<>at_n0tAr3alK3yF0rAnyn0tAr3<>alK3yF0rAnyn0tAr3alK3yF, cf<>k_n0tAr3alK3yF0rAnyn0tAr3<>alK3yF0rAnyn0tAr3alK3yF, cf<>oat_n0tAr3alK3yF0rAnyn0t<>Ar3alK3yF0rAnyn0tAr3 and cfoat_ alone"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED], [REDACTED], [REDACTED], [REDACTED] and cfoat_ alone",
+      "report": {
+        "shape:cloudflare": 4
+      }
+    }
+  }
+}

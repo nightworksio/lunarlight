@@ -1,0 +1,39 @@
+{
+  "component": "redact",
+  "case": "ordinary/numbers",
+  "input": {
+    "lines": [
+      "Bestelling 123456789 is verzonden en komt morgen.",
+      "Ordernummer 987654321 wordt dinsdag bezorgd.",
+      "Het bedrag van 725763863,50 euro is overgemaakt.",
+      "Factuur 2026-725763863 staat klaar.",
+      "Versie 1.725763863 van de app staat in de winkel.",
+      "De rit duurde 725763863ms volgens het logboek.",
+      "Klantnummer 1234567890 en postcode 1234 AB.",
+      "Bel 0612345678 of 020 123 4567 voor een afspraak.",
+      "KvK 12345678, btw NL123456789B01.",
+      "IBAN NL00BANK0123456789 is het voorbeeld uit de handleiding.",
+      "Referentie NL13BANK0123456789 hoort bij geen rekening.",
+      "Rekening DE00 1234 5678 0012 3456 78 is een voorbeeld.",
+      "Betalingskenmerk RF18 5390 0754 7034 staat op de acceptgiro.",
+      "Serienummer AB12 3456 7890 1234 staat op de doos.",
+      "Pakket 3SABCD1234567890 is afgeleverd bij de buren.",
+      "Zending NL12BANK01234567890 is onderweg.",
+      "Order #123456780 has shipped and arrives on Friday.",
+      "Tracking number 1Z999AA10123456784 was scanned in Leeds.",
+      "Flight KL1234 to GB29 departs from gate D7.",
+      "The build took 123456789 ns, and 2026-12-10 is the date.",
+      "Item SKU GB12XYZ987 is out of stock.",
+      "The sum 3.141592653 is close to pi.",
+      "Run the task-proj-runner-for-the-nightly-build again.",
+      "The desk-admin-panel-component-wrapper is in the menu.",
+      "Install sk-learn-and-its-examples-for-classification first.",
+      "Set npm_config_cache and npm_package_name before the build.",
+      "Mail SG.example.com about the delivery of order 4417.",
+      "The cfoat_ prefix is what wrangler login hands out."
+    ]
+  },
+  "expect": {
+    "ok": []
+  }
+}

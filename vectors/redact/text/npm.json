@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/npm",
+  "input": {
+    "text": "npm whoami with np<>m_n0tAr3alK3yF0rAnyn<>0tAr3alK3yF0rAnyn0 npm_config_cache npm_package_name"
+  },
+  "expect": {
+    "ok": {
+      "text": "npm whoami with [REDACTED] npm_config_cache npm_package_name",
+      "report": {
+        "shape:npm": 1
+      }
+    }
+  }
+}

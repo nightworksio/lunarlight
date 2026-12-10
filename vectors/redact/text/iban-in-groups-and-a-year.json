@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/iban-in-groups-and-a-year",
+  "input": {
+    "text": "rekening BE97 0012 3456 7890 2026"
+  },
+  "expect": {
+    "ok": {
+      "text": "rekening [REDACTED] 2026",
+      "report": {
+        "shape:iban": 1
+      }
+    }
+  }
+}

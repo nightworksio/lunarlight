@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/openai-after-an-escape",
+  "input": {
+    "text": "said:\\nsk<>-proj-n0tAr3alK3yF0rAnyn0tAr3alK3yF0<>rAnyn0tAr3alK3yF0rAnyn0tAr3alK and key%3Dsk<>-proj-n0tAr3alK3yF0rAnyn0tAr3alK3yF0<>rAnyn0tAr3alK3yF0rAnyn0tAr3alK"
+  },
+  "expect": {
+    "ok": {
+      "text": "said:\\n[REDACTED] and key%3D[REDACTED]",
+      "report": {
+        "shape:openai": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/linear",
+  "input": {
+    "text": "linear li<>n_api_n0tAr3alK3yF0rAnyn0t<>Ar3alK3yF0rAnyn0tAr3 and oauth li<>n_oauth_n0tAr3alK3yF0rAnyn0tAr3alK3yF0rA<>nyn0tAr3alK3yF0rAnyn0tAr3alK3yF0"
+  },
+  "expect": {
+    "ok": {
+      "text": "linear [REDACTED] and oauth [REDACTED]",
+      "report": {
+        "shape:linear": 2
+      }
+    }
+  }
+}

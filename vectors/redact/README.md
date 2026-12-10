@@ -23,7 +23,7 @@ its keys. What is left out is what the component ships.
 |-----|---------------|
 | `marker` | What is written in place of a credential. |
 | `keys` | An object. `sets` lists sets that ship: `credentials`, `private_content`, `settings`. `named`, `holding` and `ending` list entries of its own, which match a whole key, a part of one, and its end. They are looked for in text as well as in a `value`. |
-| `shapes` | A list of `name`, `pattern` and, for some, `proof`. An empty list is no shapes. |
+| `shapes` | A list of `name`, `pattern` and, for some, `proof` and `checksum`, which is `iban` or `bsn`. An empty list is no shapes. |
 | `known` | A list of `value` and, for some, `name`. |
 
 Beside `rules` there is one of these, which says what is redacted:
@@ -73,6 +73,14 @@ list or an object. One list or object held in many places counts in each.
 What a key removes is not read and does not count, and neither does what is
 in a list or an object 256 deep. The vectors in `size/` hold the bound and
 one past it.
+
+A shape with a `checksum` fires only where what its pattern finds starts
+with a value that holds to it, and what is removed is that value. `iban` is
+an IBAN in capitals, written electronically or in groups of four with a
+space between them, as long as the crate's table `IBAN_LENGTHS` says for its
+country, with two digits for its check digits and 1 left over modulo 97, and
+followed by a space or by nothing. `bsn` is nine digits, not all of them
+zero, that pass the 11-test.
 
 The errors are the kinds a redactor is refused with, `marker` and `pattern`,
 and the kind a value is refused with, `too_many`.

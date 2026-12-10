@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/bsn",
+  "input": {
+    "text": "BSN 725763863, geboren 1980; bsn=162275869&x=1 \"burgerservicenummer\": \"192285142\""
+  },
+  "expect": {
+    "ok": {
+      "text": "BSN [REDACTED], geboren 1980; bsn=[REDACTED]&x=1 \"burgerservicenummer\": \"[REDACTED]\"",
+      "report": {
+        "shape:bsn": 3
+      }
+    }
+  }
+}

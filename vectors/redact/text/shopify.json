@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/shopify",
+  "input": {
+    "text": "sh<>pat_0123456789abcdef<>0123456789abcdef sh<>prt_0123456789abcdef<>0123456789abcdef sh<>pss_0123456789abcdef<>0123456789abcdef sh<>pca_0123456789abcdef<>0123456789abcdef sh<>ppa_0123456789abcdef<>0123456789abcdef"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]",
+      "report": {
+        "shape:shopify": 5
+      }
+    }
+  }
+}

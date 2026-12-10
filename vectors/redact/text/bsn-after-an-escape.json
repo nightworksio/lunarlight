@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/bsn-after-an-escape",
+  "input": {
+    "text": "q=bsn%20725763863 and said:\\n162275869"
+  },
+  "expect": {
+    "ok": {
+      "text": "q=bsn%20[REDACTED] and said:\\n[REDACTED]",
+      "report": {
+        "shape:bsn": 2
+      }
+    }
+  }
+}

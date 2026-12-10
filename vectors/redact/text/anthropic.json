@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/anthropic",
+  "input": {
+    "text": "pasted sk<>-ant-api03-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0<>rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alAA admin sk<>-ant-admin01-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0<>rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alAA, oauth \"sk<>-ant-oat01-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0<>rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alAA\""
+  },
+  "expect": {
+    "ok": {
+      "text": "pasted [REDACTED] admin [REDACTED], oauth \"[REDACTED]\"",
+      "report": {
+        "shape:anthropic": 3
+      }
+    }
+  }
+}

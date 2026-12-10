@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/iban-glued-or-in-small-letters",
+  "input": {
+    "text": ":25:NL12BANK0123456789EUR XNL12BANK0123456789 nl12bank0123456789 NL12BANK01234567890"
+  },
+  "expect": {
+    "ok": {
+      "text": ":25:NL12BANK0123456789EUR XNL12BANK0123456789 nl12bank0123456789 NL12BANK01234567890",
+      "report": {}
+    }
+  }
+}

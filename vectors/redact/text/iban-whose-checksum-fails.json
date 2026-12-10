@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/iban-whose-checksum-fails",
+  "input": {
+    "text": "IBAN NL13BANK0123456789, NL00BANK0123456789, DE00123456780012345678 and RF18539007547034"
+  },
+  "expect": {
+    "ok": {
+      "text": "IBAN NL13BANK0123456789, NL00BANK0123456789, DE00123456780012345678 and RF18539007547034",
+      "report": {}
+    }
+  }
+}

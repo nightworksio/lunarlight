@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "text/openai-after-a-word-that-ends-in-sk",
+  "input": {
+    "text": "a task-proj-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK and desk-admin-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3, sk-admin-panel-component-wrapper-for-review"
+  },
+  "expect": {
+    "ok": {
+      "text": "a task-proj-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK and desk-admin-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3, sk-admin-panel-component-wrapper-for-review",
+      "report": {}
+    }
+  }
+}

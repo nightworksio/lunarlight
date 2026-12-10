@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/openai",
+  "input": {
+    "text": "pasted sk<>-proj-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3<>yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0t sk<>-svcacct-n0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3<>yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK3yF0rAnyn0t \"sk<>-admin-n0tAr3alK3yF0rAnyn0tAr3alK3yF0<>rAnyn0tAr3alK3yF0rAnyn0tAr3alK\" sk<>-n0tAr3alK3yF0rAnyn0tT3Bl<>bkFJn0tAr3alK3yF0rAnyn0t"
+  },
+  "expect": {
+    "ok": {
+      "text": "pasted [REDACTED] [REDACTED] \"[REDACTED]\" [REDACTED]",
+      "report": {
+        "shape:openai": 4
+      }
+    }
+  }
+}

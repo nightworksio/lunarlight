@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/iban",
+  "input": {
+    "text": "Betaal naar NL12BANK0123456789 of DE60 1234 5678 0012 3456 78, ref. GB76BANK12345612345678."
+  },
+  "expect": {
+    "ok": {
+      "text": "Betaal naar [REDACTED] of [REDACTED], ref. [REDACTED].",
+      "report": {
+        "shape:iban": 3
+      }
+    }
+  }
+}

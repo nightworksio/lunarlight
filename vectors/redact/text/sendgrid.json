@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/sendgrid",
+  "input": {
+    "text": "sendgrid SG<>.n0tAr3alK3yF0rAnyn0tAr.n0tAr3alK3<>yF0rAnyn0tAr3alK3yF0rAnyn0tAr3alK via SG.example.com"
+  },
+  "expect": {
+    "ok": {
+      "text": "sendgrid [REDACTED] via SG.example.com",
+      "report": {
+        "shape:sendgrid": 1
+      }
+    }
+  }
+}
