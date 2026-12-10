@@ -99,7 +99,10 @@ export class Withholder {
      * other's value. What stands before it is a name only where it is one and what follows is a
      * value rather than a clause; a sentence is read for the credentials inside it instead.
      */
-    withheldBy(line: string, vouchedFor: (name: string) => boolean): string {
+    withheldBy(given: string, vouchedFor: (name: string) => boolean): string {
+        // A JWT is known by its shape wherever it stands, before the line is read for a name:
+        // no list vouches for one.
+        const line = given.replaceAll(JWT, () => this.marker);
         const at = line.search(/[:=]/);
         if (at < 0) {
             return line;
@@ -293,6 +296,14 @@ function lines(text: string): string[] {
     const ended = all.map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
     return last === '' ? ended : [...ended, last];
 }
+
+/**
+ * A JWT, withheld by its shape: a header and a payload in base64url, each a JSON object and so
+ * starting `eyJ`, the `{"` it encodes, where no base64url stands before it, joined by dots to every
+ * base64url and dot after them, the signature and the parts of an encrypted token. A service that
+ * refuses a bearer token says so with the token in its sentence, with no name in front of it.
+ */
+const JWT = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_.-]*/g;
 
 const standard = Withholder.of();
 
