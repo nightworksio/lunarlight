@@ -83,8 +83,8 @@ enum Stage {
 /// The marker is written at the end of the text, on a line of its own, as an
 /// HTML comment, which the forges show nothing of. Anyone who may comment
 /// may write it too, so only a comment of the account the flow is told
-/// writes it is taken for it: a marker in anyone else's is passed over, and
-/// their comment is never edited.
+/// writes it, its login in any ASCII case, is taken for it: a marker in
+/// anyone else's is passed over, and their comment is never edited.
 #[derive(Debug)]
 pub struct Keeping {
     repository: Repository,
@@ -98,8 +98,14 @@ pub struct Keeping {
 
 impl Keeping {
     /// Whether `comment` is the one kept.
+    ///
+    /// A login is compared in any ASCII case: each forge reads it so, and
+    /// may answer it in a case other than the caller wrote, which would
+    /// have a comment made anew on every run.
     fn holds(&self, comment: &Comment) -> bool {
-        comment.author().is_some_and(|by| by.login() == self.author)
+        comment
+            .author()
+            .is_some_and(|by| by.login().eq_ignore_ascii_case(&self.author))
             && comment.body().contains(&self.marker)
     }
 

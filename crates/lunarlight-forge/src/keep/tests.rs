@@ -236,6 +236,11 @@ fn only_the_author_s_comment_is_taken_for_the_one_kept() {
         .keep_comment(On::Pull(7), "bot", "report", "new")
         .unwrap();
     let (urls, found) = asked(keep, &[(200, &page), (200, &hub(3, "bot", "new"))]);
+    let shouted = github
+        .keep_comment(On::Pull(7), "BoT", "report", "new")
+        .unwrap();
+    let (again, _) = asked(shouted, &[(200, &page), (200, &hub(3, "bot", "new"))]);
+    assert_eq!(again[1], urls[1]);
     assert_eq!(
         urls[1],
         "PATCH https://api.github.com/repos/a/b/issues/comments/3"
