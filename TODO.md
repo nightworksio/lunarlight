@@ -858,6 +858,14 @@ the architecture table lands with the crate.
       CBOR and COSE are read within bounds; and the X.509 chains, with
       each format's own rules on its certificates, are the heaviest part
       of it.
+      Confirmed (2026-12-10): the design's defaults (only `none` and
+      `packed` self-attestation until the caller allows a format and gives
+      its roots; user verification required; exact origins; a
+      non-increasing counter and a chain that reaches no root refused,
+      each with an opt-in; synced passkeys allowed); `android-safetynet`
+      is not built and is refused as unsupported; ML-DSA is built with
+      the rest, ES512 and Ed448 are not; L0 `cbor` is a component of its
+      own and X.509 lives in `crypto`; all six phases, in order.
 - [ ] **P9.23 `ip`: address ranges, and special-use names.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, S) A new L0
       component, `ip`, with PHP and TS twins and vectors every language
