@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
+import { repository } from '../../tools/files.ts';
 import { type Format, StatementError, read } from '../src/index.ts';
 import * as amount from '../src/own/amount.ts';
 import * as date from '../src/own/date.ts';
@@ -102,8 +103,7 @@ describe('a narrative', () => {
 });
 
 /** The vector file `name` of `vectors/statement/`. */
-const vector = (name: string) =>
-    readFileSync(join(import.meta.dirname, '../../../../vectors/statement', name), 'utf8');
+const vector = (name: string) => readFileSync(join(repository, 'vectors/statement', name), 'utf8');
 
 /** The statements `text` holds, read as `format`. */
 const statements = (format: Format, text: string) =>
