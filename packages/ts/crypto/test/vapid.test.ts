@@ -192,6 +192,9 @@ test('the claims are RFC 8292’s and last within a day', () => {
     expect(Claims.of('https://push.example.net', subject, within).expires()).toBe(1453523768);
     const before = new Date('1969-12-31T23:59:59.500Z');
     expect(Claims.of('https://push.example.net', subject, before, 60).expires()).toBe(-1 + 60);
+    expect(() => Claims.of('https://push.example.net', subject, new Date(Number.NaN))).toThrow(
+        new RangeError('a token is made at a time a clock reads, not at an invalid date'),
+    );
 });
 
 test('the audience is an origin', () => {

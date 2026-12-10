@@ -199,7 +199,7 @@ export class Claims {
      * {@link MOST_LIFETIME} at most. It throws a {@link VapidError} of `audience` where the audience
      * is not an origin of at most {@link MOST_AUDIENCE_BYTES} bytes, and of `lifetime` where the
      * token would last less than a second or longer than a day; a lifetime with a fraction of a
-     * second is counted in its whole seconds.
+     * second is counted in its whole seconds. It throws a `RangeError` where `now` holds no time.
      */
     static of(audience: string, subject: Subject, now: Date, lifetime: number = LIFETIME): Claims {
         const found = audience.startsWith(HTTPS) ? host(audience.slice(HTTPS.length)) : undefined;
@@ -210,8 +210,12 @@ export class Claims {
         if (!(Math.floor(lifetime) >= 1 && lifetime <= MOST_LIFETIME)) {
             throw new VapidError('lifetime');
         }
-        // The seconds since 1970 are rounded down, before 1970 as after.
+        // The seconds since 1970 are rounded down, before 1970 as after. A date that holds no time
+        // is no time a clock reads, and no token can say when it stops being good.
         const seconds = Math.floor(now.getTime() / 1000);
+        if (Number.isNaN(seconds)) {
+            throw new RangeError('a token is made at a time a clock reads, not at an invalid date');
+        }
         return new Claims(audience, seconds + Math.floor(lifetime), subject);
     }
 
