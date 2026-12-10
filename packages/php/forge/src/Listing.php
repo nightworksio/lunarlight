@@ -241,7 +241,7 @@ final class Listing implements Flow
             return $parsed->href();
         }
         // A URL of a scheme a parser reads by no rules of its own is one it takes as written.
-        $scheme = strtolower(Reference::split($resolved)->scheme ?? '');
+        $scheme = strtolower(Reference::split($resolved)->scheme() ?? '');
 
         return \in_array($scheme, self::SPECIAL, true) ? throw new ForgeError(Kind::BadLink) : $resolved;
     }

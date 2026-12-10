@@ -33,7 +33,7 @@ final class Answer
             throw self::refused($forge, $response);
         }
 
-        return $response->body ?? throw new ForgeError(Kind::TooLong);
+        return $response->body() ?? throw new ForgeError(Kind::TooLong);
     }
 
     /**
@@ -113,11 +113,12 @@ final class Answer
      */
     private static function said(#[SensitiveParameter] Response $response): ?string
     {
-        if ($response->body === null) {
+        $body = $response->body();
+        if ($body === null) {
             return null;
         }
         try {
-            $members = Read::members(Read::root($response->body), ['message', 'error']);
+            $members = Read::members(Read::root($body), ['message', 'error']);
             $value = Read::maybe($members, 'message') ?? Read::maybe($members, 'error');
             $text = match (true) {
                 $value === null => null,
