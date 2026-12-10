@@ -222,6 +222,15 @@ test('a port that refuses is named with its reason, and what is no refusal is th
     ).rejects.toBe(broken);
 });
 
+test('a clock that reads no time is thrown as it is, as no refusal of the push', async () => {
+    const lost = new Sender(
+        new StoppedClock(new Date(Number.NaN)),
+        VapidKey.fromBase64url(POINT, Secret.named('vapid', SCALAR)),
+        Subject.of('mailto:push@example.com'),
+    );
+    await expect(lost.request(to(), Message.wake(1))).rejects.toThrow(RangeError);
+});
+
 test('a key whose halves differ is refused when it signs, naming its secret', async () => {
     const error = await refusal(sender({}, P256DH).request(to(), Message.wake(1)));
     expect([error.kind, error.crypto?.secretName]).toEqual(['signing', 'vapid']);
