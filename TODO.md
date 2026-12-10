@@ -957,11 +957,38 @@ the architecture table lands with the crate.
       signature under, read as the same thing. Values only; checking the
       signature stays with the caller. The hard part: a registry that
       answers the referrers API with a 404, and an index that is paged.
+- [ ] **P9.27 `config`: where an error is.** (agent:
+      `lunarlight-extractor`, S) A config error names the line, the column
+      and the key path it is at, in every format `config` reads, in the
+      crate and its TS twin, with vectors; two consumers carry the same
+      thing of their own today.
+- [ ] **P9.28 Connection ports.** (agent: `lunarlight-extractor`, M) A
+      port for a TCP stream that is upgraded to TLS and one for a
+      WebSocket, beside `http`'s, so `mail`'s SMTP session and `gateway`'s
+      sessions run over a caller's connection, with a native adapter and a
+      fake in `testkit`. The agent proposes the layer and the shape first,
+      for the owner to confirm.
+- [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
+      `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
+      installation looked up, and its token asked for and read, sans-IO,
+      the token a `Secret`, in the crate and its TS twin, with vectors.
+- [ ] **P9.30 `rand` without the system generator by default.**
+      (agent: `lunarlight-extractor`, S) The system generator behind a
+      feature of its own, so a crate that takes `Random` as a port pulls in
+      no `getrandom`; every caller that wants it names the feature. A
+      consumer's architecture rule keeps runtime code out of its core,
+      which `getrandom` counts as.
 
 Not now, each with what would change that:
 
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each
   is taken when the owner asks for it.
+- **Duration and rate in words, a listing read back from where a poll
+  stopped, AWS Secrets Manager reads, a public-address check with a
+  consumer's 61 addresses as vectors, a Worker-side Durable Object store,
+  dependency-bot titles, GitHub and GitLab GraphQL requests, Lambda's HTTP
+  payload 2.0, and a value split over numbered keys.** Found in a
+  consumer's code (2026-12-10); each is taken when the owner asks for it.
 
 ---
 
