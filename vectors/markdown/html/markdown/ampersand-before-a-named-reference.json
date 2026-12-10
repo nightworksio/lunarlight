@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-before-a-named-reference",
+  "input": {
+    "text": "<p>&amp;copy; &amp;AMP; &amp;nbsp;</p>"
+  },
+  "expect": {
+    "ok": "\\&copy; \\&AMP; \\&nbsp;"
+  }
+}

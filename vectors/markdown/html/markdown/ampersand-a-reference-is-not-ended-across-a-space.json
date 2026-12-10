@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-a-reference-is-not-ended-across-a-space",
+  "input": {
+    "text": "<p>a &amp;<span></span> copy;</p>"
+  },
+  "expect": {
+    "ok": "a & copy;"
+  }
+}

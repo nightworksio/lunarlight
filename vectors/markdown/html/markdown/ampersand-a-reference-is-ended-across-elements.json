@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-a-reference-is-ended-across-elements",
+  "input": {
+    "text": "<p>&amp;co<span>p</span>y;</p>"
+  },
+  "expect": {
+    "ok": "\\&copy;"
+  }
+}

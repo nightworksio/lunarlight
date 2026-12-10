@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-before-a-number",
+  "input": {
+    "text": "<p>&amp;#38; &amp;#x26;</p>"
+  },
+  "expect": {
+    "ok": "&\\#38; &\\#x26;"
+  }
+}

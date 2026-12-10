@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-before-no-reference",
+  "input": {
+    "text": "<p>a &amp; c, AT&amp;T and Q&amp;A</p>"
+  },
+  "expect": {
+    "ok": "a & c, AT&T and Q&A"
+  }
+}

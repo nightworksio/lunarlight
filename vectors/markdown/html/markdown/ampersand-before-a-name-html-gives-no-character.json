@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-before-a-name-html-gives-no-character",
+  "input": {
+    "text": "<p>Only &amp;mystery; a summary, &amp;Amp; and &amp;copy</p>"
+  },
+  "expect": {
+    "ok": "Only &mystery; a summary, &Amp; and &copy"
+  }
+}

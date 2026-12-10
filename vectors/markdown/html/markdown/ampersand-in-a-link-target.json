@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-in-a-link-target",
+  "input": {
+    "text": "<a href=\"https://e.example/?a=1&amp;b=2&amp;copy;=3&amp;#38;=4&amp;mystery;\">x</a>"
+  },
+  "expect": {
+    "ok": "[x](https://e.example/?a=1&b=2\\&copy;=3\\&#38;=4&mystery;)"
+  }
+}
