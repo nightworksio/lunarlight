@@ -124,8 +124,7 @@ async fn check(
         // its signature: one signed with two keys has two signatures, and
         // sending the other would make it a new delivery.
         let id = claim.id.or_else(|| {
-            (proof == ProofKind::Signed)
-                .then(|| lunarlight_crypto::Digest::of(&content).hex())
+            (proof == ProofKind::Signed).then(|| lunarlight_crypto::Digest::of(&content).hex())
         });
         return Ok(Verified {
             proof,
