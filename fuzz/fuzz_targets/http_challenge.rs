@@ -11,8 +11,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_http::Challenge;
 use lunarlight_http::challenge::{MOST_BYTES, MOST_CHALLENGES, MOST_PARAMETERS};
+use lunarlight_http::{Challenge, is_token};
 use lunarlight_secret::Segment;
 
 fuzz_target!(|data: &[u8]| {
@@ -29,7 +29,7 @@ fuzz_target!(|data: &[u8]| {
     assert!(text.len() <= MOST_BYTES);
     assert!(challenges.len() <= MOST_CHALLENGES);
     for challenge in &challenges {
-        assert!(token(challenge.scheme()), "{:?}", challenge.scheme());
+        assert!(is_token(challenge.scheme()), "{:?}", challenge.scheme());
         assert!(challenge.is(&challenge.scheme().to_ascii_uppercase()));
         assert!(text.contains(challenge.scheme()));
 
@@ -39,7 +39,7 @@ fuzz_target!(|data: &[u8]| {
         let shown = format!("{challenge:?}");
         let open = open(challenge);
         for (at, (name, value)) in parameters.iter().enumerate() {
-            assert!(token(name), "{name:?}");
+            assert!(is_token(name), "{name:?}");
             assert_eq!(*name, name.to_ascii_lowercase());
             let first = parameters.iter().position(|(other, _)| other == name);
             assert_eq!(first, Some(at), "{name} is there twice");
@@ -51,15 +51,6 @@ fuzz_target!(|data: &[u8]| {
         }
     }
 });
-
-/// Whether `text` is a token of RFC 9110: one character at least, each a
-/// letter, a digit or one of its signs.
-fn token(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte))
-}
 
 /// What `challenge` holds openly, each on a line of its own: its scheme, the
 /// names of its parameters and the values that are known to carry no secret.
