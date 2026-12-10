@@ -1,0 +1,17 @@
+// The moments the Rust crates' timestamps hold, as every package that bounds a time reads them.
+//
+// They are the range of the `jiff` crate's timestamps, which a crate cannot give a twin as a
+// table: the twins hold the numbers here once, in seconds and in milliseconds, so that no two of
+// them can come to hold a different range.
+
+/** The earliest second a timestamp holds, since 1970: -009999-01-02T01:59:59Z. */
+export const EARLIEST_TIMESTAMP = -377_705_023_201;
+
+/** The last second a timestamp holds, since 1970: 9999-12-30T22:00:00Z. */
+export const LATEST_TIMESTAMP = 253_402_207_200;
+
+/** {@link EARLIEST_TIMESTAMP} in milliseconds. */
+export const EARLIEST_TIMESTAMP_MILLIS: number = EARLIEST_TIMESTAMP * 1000;
+
+/** The last millisecond a timestamp holds, the last of {@link LATEST_TIMESTAMP}'s second. */
+export const LATEST_TIMESTAMP_MILLIS: number = LATEST_TIMESTAMP * 1000 + 999;

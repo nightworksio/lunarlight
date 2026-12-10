@@ -18,9 +18,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case
     // both ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json
     // reads it, a text cut after its first characters, the bytes of UTF-8 a character takes, the
-    // bytes and the depth every reader's limits hold, and a date as days from 1970 and back.
+    // bytes and the depth every reader's limits hold, a date as days from 1970 and back, the
+    // moments a timestamp holds and the host's source of random bytes.
     // Raised to hold what the packages share.
-    bytes: 3_400,
+    bytes: 3_600,
     // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
     // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
     cbor: 2_300,
