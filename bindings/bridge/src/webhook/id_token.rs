@@ -3,15 +3,19 @@
 //! ```text
 //! { "token": "eyJ…", "jwks": { "keys": […] },
 //!   "issuers": ["https://token.actions.example"], "audiences": ["https://hooks.example"],
-//!   "party": "client", "nonce": "…", "algorithms": ["RS256", "EdDSA"],
-//!   "leeway": 60, "max_age": 600, "lifetime": 3600,
-//!   "claims": { "repository": "org/*" },
+//!   "profile": "id_token", "party": "client", "nonce": "…",
+//!   "algorithms": ["RS256", "EdDSA"], "leeway": 60, "max_age": 600, "lifetime": 3600,
+//!   "fewest_rsa_bits": 3072, "claims": { "repository": "org/*" }, "screen": true,
 //!   "now": "2026-01-01T00:00:00Z" }
 //! ```
 //!
 //! `issuers` and `audiences` name one or more each, and everything after them
-//! may be left out. The durations are whole seconds. The issuer's keys are
-//! as it publishes them.
+//! may be left out. `profile` is `id_token`, or `jwt` for a bearer token that
+//! need not name `sub` or `iat`. The durations are whole seconds, and
+//! `fewest_rsa_bits` only raises the floor. The issuer's keys are as it
+//! publishes them. Where `screen` is true, the token is held to its rules
+//! with no key first, and refused there where it would be, so a host that
+//! fetches the issuer's keys for each token is told before it does.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -36,15 +40,29 @@ struct Presented {
     jwks: Value,
     issuers: Vec<String>,
     audiences: Vec<String>,
+    profile: Option<Profile>,
     party: Option<String>,
     nonce: Option<String>,
     algorithms: Option<Vec<String>>,
     leeway: Option<u64>,
     max_age: Option<u64>,
     lifetime: Option<u64>,
+    fewest_rsa_bits: Option<usize>,
     #[serde(default)]
     claims: BTreeMap<String, String>,
+    #[serde(default)]
+    screen: bool,
     now: Timestamp,
+}
+
+/// Which claims a token has to carry, as the rules' constructors say.
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum Profile {
+    /// An ID token, with `sub` and `iat`.
+    IdToken,
+    /// A bearer token, which need carry neither.
+    Jwt,
 }
 
 /// Whether `name` names an algorithm an ID token is checked with, as JWS
@@ -81,7 +99,10 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
             "an ID token is held to an issuer and an audience at least",
         ));
     };
-    let mut rules = Rules::new(issuer, audience);
+    let mut rules = match presented.profile.unwrap_or(Profile::IdToken) {
+        Profile::IdToken => Rules::new(issuer, audience),
+        Profile::Jwt => Rules::jwt(issuer, audience),
+    };
     rules = issuers.fold(rules, Rules::with_issuer);
     rules = audiences.fold(rules, Rules::with_audience);
     if let Some(party) = presented.party {
@@ -115,13 +136,22 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
     if let Some(lifetime) = presented.lifetime {
         rules = rules.lifetime(Duration::from_secs(lifetime));
     }
+    if let Some(bits) = presented.fewest_rsa_bits {
+        rules = rules.fewest_rsa_bits(bits);
+    }
     rules = presented
         .claims
         .into_iter()
         .fold(rules, |rules, (name, pattern)| rules.claim(name, pattern));
+    let clock = At(presented.now);
+    if presented.screen {
+        rules
+            .screen(&presented.token, &clock)
+            .map_err(|refused| refusal(&refused))?;
+    }
     let keys = JwkSet::read(presented.jwks.to_string().as_bytes())
         .map_err(|error| refusal(&Refused::from(error)))?;
-    let (verifier, clock) = (verifier(), At(presented.now));
+    let verifier = verifier();
     at_once(
         rules.check(&verifier, &presented.token, &keys, &clock),
         |refused| refusal(&refused),
@@ -136,7 +166,8 @@ pub struct IdToken(lunarlight_webhook::openid::IdToken);
 
 impl IdToken {
     /// What it says, as JSON: `{ "issuer", "subject", "proven" }`, with
-    /// `proven` what [`Verified::proven`] writes of it. Its other claims are
+    /// `proven` what [`Verified::proven`] writes of it, and `subject` null
+    /// where a bearer token names none. Its other claims are
     /// asked for one at a time, by name.
     #[must_use]
     pub fn said(&self) -> String {
@@ -210,7 +241,9 @@ mod tests {
             "algorithms": ["EdDSA"],
             "leeway": 0,
             "lifetime": 310,
+            "fewest_rsa_bits": 4096,
             "claims": { "repository": "org/*" },
+            "screen": true,
         });
         assert!(check_id_token(&request(&fine)).is_ok());
         for (changes, refused) in [
@@ -226,6 +259,10 @@ mod tests {
             (json!({ "nonce": "n" }), "wrong_nonce"),
             (json!({ "algorithms": ["RS256"] }), "algorithm"),
             (json!({ "lifetime": 309 }), "outside_tolerance"),
+            (
+                json!({ "screen": true, "issuers": ["https://other.example"] }),
+                "wrong_issuer",
+            ),
             (json!({ "max_age": 600 }), "stale_sign_in"),
             (
                 json!({ "claims": { "repository": "other/*" } }),
@@ -256,6 +293,8 @@ mod tests {
             json!({ "algorithms": ["none"] }),
             json!({ "leeway": -1 }),
             json!({ "more": 1 }),
+            json!({ "profile": "saml" }),
+            json!({ "screen": "yes" }),
         ] {
             assert_eq!(kind(&changes), "request", "{changes}");
         }
@@ -282,5 +321,46 @@ mod tests {
         assert!(!failure.message.contains(signature), "{failure}");
         let shown = format!("{:?}", check_id_token(&request(&json!({}))).unwrap());
         assert!(!shown.contains("org/plugin"), "{shown}");
+    }
+}
+
+#[cfg(test)]
+mod profiles {
+    use serde_json::{Value, json};
+
+    use super::check_id_token;
+
+    /// A token of the vectors that names no `sub` and no `iat`, and the rules
+    /// it is held to.
+    fn bare() -> Value {
+        let text = include_str!(
+            "../../../../vectors/webhook/id-token/jwt-without-a-subject-or-an-issue.json"
+        );
+        let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
+        let mut request = vector["input"]["id_token"].clone();
+        request["now"] = vector["input"]["now"].clone();
+        request
+    }
+
+    #[test]
+    fn a_bearer_token_names_whom_it_is_about_where_it_does() {
+        let token = check_id_token(&bare().to_string()).unwrap();
+        let said: Value = serde_json::from_str(&token.said()).unwrap();
+        assert_eq!(said["subject"], Value::Null);
+        let mut held = bare();
+        held["profile"] = json!("id_token");
+        assert_eq!(
+            check_id_token(&held.to_string()).unwrap_err().kind,
+            "malformed"
+        );
+    }
+
+    #[test]
+    fn a_time_that_is_not_accepted_says_which() {
+        let mut held = bare();
+        held["lifetime"] = json!(3600);
+        let failure = check_id_token(&held.to_string()).unwrap_err();
+        assert_eq!(failure.kind, "outside_tolerance");
+        assert_eq!(failure.detail["timing"], "no_issue");
     }
 }

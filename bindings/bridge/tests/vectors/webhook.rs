@@ -113,7 +113,10 @@ fn every_webhook_vector_is_answered_through_the_bridge() {
             let mut vector = vector(&text);
             let answer = match answer(&vector["input"]) {
                 Ok(verified) => json!({ "ok": proven(&verified) }),
-                Err(failure) => json!({ "error": failure.kind }),
+                Err(failure) => match failure.detail.get("timing") {
+                    Some(timing) => json!({ "error": failure.kind, "timing": timing }),
+                    None => json!({ "error": failure.kind }),
+                },
             };
             (vector["expect"].take(), answer)
         },

@@ -40,7 +40,8 @@
 //!
 //! A refusal that names what it is about, the header or the claim that is
 //! missing, repeated, malformed or wrong, carries it as `what` in its
-//! detail, from which a package builds its own error. A host whose issuer's
+//! detail, from which a package builds its own error; one for a time that is
+//! not accepted carries which, as `timing`. A host whose issuer's
 //! keys are a value of their own, read before they are used, checks them
 //! with [`check_jwks`] where they are read.
 //!
@@ -397,6 +398,7 @@ fn refusal(refused: &Refused) -> Failure {
         | Refused::Repeated { what }
         | Refused::Malformed { what }
         | Refused::WrongClaim { what } => failure.with("what", what.as_str()),
+        Refused::OutsideTolerance { timing } => failure.with("timing", timing.name()),
         _ => failure,
     }
 }
