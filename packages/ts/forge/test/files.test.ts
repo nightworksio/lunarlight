@@ -43,6 +43,13 @@ describe('files on a branch', () => {
             '{"path":"a/b","sha":"s","revision":"r","content":"7 bytes"}',
         );
         expect(inspect(file)).not.toContain('hunter2');
+        // What a caller changes in the bytes it handed over or was handed is neither's.
+        file.content().fill(0);
+        expect(new TextDecoder().decode(file.content())).toBe('hunter2');
+        const handed = new Uint8Array([1, 2]);
+        const changing = Change.new('m').create('a', handed);
+        handed.fill(9);
+        expect(changing.files()[0]?.content).toEqual(new Uint8Array([1, 2]));
         const sent = Api.github()
             .repository('a/b')
             .commitFiles('main', Change.new('m').create('a', 'hunter2'))

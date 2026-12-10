@@ -90,9 +90,9 @@ export class File {
         return this.#revision;
     }
 
-    /** Its bytes. */
+    /** Its bytes, a copy: what a caller changes in it is not the file's. */
     content(): Uint8Array {
-        return this.#content;
+        return this.#content.slice();
     }
 
     /** Its path, its sha, its revision, and its content by its length alone. */
@@ -213,9 +213,12 @@ export class Committed {
     }
 }
 
-/** `content` as bytes, a text as UTF-8. */
+/**
+ * `content` as bytes of its own, a text as UTF-8: what a caller changes in the bytes it handed over
+ * is not what the change writes.
+ */
 function bytesOf(content: Uint8Array | string): Uint8Array {
-    return typeof content === 'string' ? utf8(content) : content;
+    return typeof content === 'string' ? utf8(content) : content.slice();
 }
 
 /**
