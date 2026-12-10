@@ -199,13 +199,18 @@ mod tests {
                 "Apply the edits",
             ),
         ];
+        says(cases);
+    }
+
+    #[test]
+    fn a_value_with_no_canonical_form_says_what_to_write() {
         let canonical = |text: &str| {
             parse(text, &Options::new())
                 .expect("JSON")
                 .canonical(Integers::Exact)
                 .expect_err("no canonical form")
         };
-        let cases = cases.into_iter().chain([
+        says([
             (
                 canonical(r#"{"a": 1, "a": 2}"#),
                 UNCANONICAL,
@@ -225,6 +230,11 @@ mod tests {
                 "Write the number",
             ),
         ]);
+    }
+
+    /// Each error explains itself as its line says: what went wrong, what
+    /// it means, and the start of what to do.
+    fn says<'a>(cases: impl IntoIterator<Item = (Error, &'a str, &'a str, &'a str)>) {
         for (error, what, means, todo) in cases {
             let problem = error.explain(NO_FILE);
             assert_eq!(problem.code(), NO_FILE);
