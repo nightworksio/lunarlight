@@ -75,6 +75,8 @@ struct Entry {
     raw: Range<usize>,
     /// Where the line after its last starts.
     end: usize,
+    /// Whether its value opens a quote that nothing closes.
+    open: bool,
 }
 
 /// An environment file: its text, and the settings in it.
@@ -188,10 +190,9 @@ impl Dotenv {
         // into its own, and the value does not read back.
         let back = read.get(key).map(Value::text) == Some(value);
         if !back || read.others(key) != self.others(key) {
-            let open = self
-                .entries
-                .iter()
-                .find(|entry| entry.value.text.starts_with(['"', '\'']));
+            // The setting that opens a quote nothing closes, and not one
+            // whose value, read, starts with a quote, as `K="'"` does.
+            let open = self.entries.iter().find(|entry| entry.open);
             let at = open.map_or(0, |entry| entry.start);
             return Err(Error::new(Kind::Unclosed, &self.text, at));
         }
@@ -285,18 +286,22 @@ fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Ent
             .len()
             .saturating_sub(after.trim_start_matches([' ', '\t']).len()),
     );
-    let (value, raw_end, end) = match quoted::closed(text, value_at) {
-        Some((value, closing)) => {
-            // The lines up to the one the closing quote is on are the
-            // setting's too.
-            let mut last = line;
-            while let Some(more) = lines.get(*next).copied().filter(|_| last.end <= closing) {
-                last = more;
-                *next = next.saturating_add(1);
-            }
-            (value, last.content, last.end)
+    let (value, raw_end, end, open) = if let Some((value, closing)) = quoted::closed(text, value_at)
+    {
+        // The lines up to the one the closing quote is on are the
+        // setting's too.
+        let mut last = line;
+        while let Some(more) = lines.get(*next).copied().filter(|_| last.end <= closing) {
+            last = more;
+            *next = next.saturating_add(1);
         }
-        None => (quoted::unquoted(after), line.content, line.end),
+        (value, last.content, last.end, false)
+    } else {
+        // A value that starts with a quote and is not closed opens one.
+        let open = text
+            .get(value_at..)
+            .is_some_and(|rest| rest.starts_with(['"', '\'']));
+        (quoted::unquoted(after), line.content, line.end, open)
     };
     Some(Entry {
         key: key.to_owned(),
@@ -304,6 +309,7 @@ fn entry(text: &str, lines: &[Line], line: Line, next: &mut usize) -> Option<Ent
         start: line.start,
         raw: value_at..raw_end,
         end,
+        open,
     })
 }
 

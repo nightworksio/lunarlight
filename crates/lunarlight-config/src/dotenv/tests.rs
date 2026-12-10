@@ -200,6 +200,18 @@ fn a_value_a_quote_left_open_would_take_is_refused() {
     assert_eq!(file.text(), format!("{text}C=plain\n"));
 }
 
+/// The setting a refusal names is the one that opens a quote nothing
+/// closes, and not one whose value, read, starts with a quote.
+#[test]
+fn a_refusal_names_the_setting_whose_quote_is_open() {
+    let text = "K=\"'\"\nQ='\"'\nA=\"never closed\nB=1\n";
+    let mut file = read(text);
+    assert_eq!(get(&file, "K"), Some("'"));
+    assert_eq!(get(&file, "Q"), Some("\""));
+    let refused = file.set("B", "a b").unwrap_err();
+    assert_eq!((refused.kind(), refused.at()), ("unclosed", Some(12)));
+}
+
 /// A quote an earlier setting of the same key leaves open would take the
 /// value's line into that setting, and the value would not read back.
 #[test]
