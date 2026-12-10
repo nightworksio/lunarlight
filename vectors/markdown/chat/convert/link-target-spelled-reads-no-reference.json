@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/link-target-spelled-reads-no-reference",
+  "input": {
+    "text": "[a](https://x.example/?q=1&amp;lt;b=2&c=3) [b](https://x.example/?q=1&amp;lt;b=2&c=3)\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "spelled"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "a (https://x.example/?q=1\\&lt;b=2&c=3) b (https://x.example/?q=1\\&lt;b=2&c=3)",
+      "html": null
+    }
+  }
+}

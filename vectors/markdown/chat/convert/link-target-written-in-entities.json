@@ -1,0 +1,18 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/link-target-written-in-entities",
+  "input": {
+    "text": "[text](https://x.example/?a=1&lt=2) and <https://x.example/?a=1&b=2>\n",
+    "profile": {
+      "escape": "entities",
+      "links": "piped",
+      "sigils": []
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "<https://x.example/?a=1&amp;lt=2|text> and <https://x.example/?a=1&amp;b=2>",
+      "html": null
+    }
+  }
+}

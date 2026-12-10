@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/link-target-spelled-in-entities",
+  "input": {
+    "text": "[a](https://x.example/?a&b) <https://x.example/?c&d>\n",
+    "profile": {
+      "escape": "entities",
+      "links": "spelled"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "a (https://x.example/?a&amp;b) https://x.example/?c&amp;d",
+      "html": null
+    }
+  }
+}

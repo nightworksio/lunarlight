@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/link-target-reads-no-reference",
+  "input": {
+    "text": "<a href=\"https://example.org/?q=1&amp;lt;b=2&amp;c=3\">x</a> <a href=\"https://example.org/?a&amp;amp;b\"></a>"
+  },
+  "expect": {
+    "ok": "[x](https://example.org/?q=1\\&lt;b=2&c=3) [https://example.org/?a\\&amp;b](https://example.org/?a\\&amp;b)"
+  }
+}
