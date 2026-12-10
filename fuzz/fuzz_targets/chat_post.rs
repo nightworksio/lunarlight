@@ -1,12 +1,16 @@
 //! `lunarlight_chat` writes any post for every vendor and reads any answer
 //! without stopping the process.
 //!
-//! The first byte picks the target and whether the post has a key and a
-//! link, the second how far its limits are lowered, and the third the
-//! status of an answer; the rest is the title, the Markdown, the link and
-//! the answer's body, parted by NUL. A post is cut into at least one
-//! message and no more than its limits allow, or refused for a piece that
-//! is never cut, for its count, or for its Markdown. Every message's
+//! The first byte picks the target, whether the post has a key and a link,
+//! whether it mentions its vendor's people and groups, and one more named
+//! by its link, and whether the target cuts it to one message; the second
+//! how far its limits are lowered, and the third the status of an answer;
+//! the rest is the title, the Markdown, the link and the answer's body,
+//! parted by NUL. A post is cut into at least one message, one alone where
+//! the target says so, and no more than its limits allow, or refused for a
+//! piece that is never cut, for its count, for its Markdown or for a
+//! mention. Discord's and Matrix's first message pings exactly whom the
+//! post names, and every later one no one. Every message's
 //! request is written, its body JSON within the vendor's bound of a whole
 //! message, and each section of Slack, each embed and content of Discord,
 //! within theirs. An answer is a message posted only for a `2xx`, with an
@@ -18,8 +22,8 @@
 use libfuzzer_sys::fuzz_target;
 use lunarlight_chat::{
     Kind, Limits, MOST_CODE, MOST_DISCORD_CONTENT_CHARS, MOST_DISCORD_DESCRIPTION_CHARS,
-    MOST_DISCORD_TITLE_CHARS, MOST_ID_BYTES, MOST_SLACK_BLOCKS, MOST_SLACK_SECTION_CHARS, Post,
-    Posted, Statuses, Target, Vendor,
+    MOST_DISCORD_TITLE_CHARS, MOST_ID_BYTES, MOST_SLACK_BLOCKS, MOST_SLACK_SECTION_CHARS, Mention,
+    Post, Posted, Statuses, Target, Vendor,
 };
 use lunarlight_http::{Headers, IdempotencyKey, Response};
 use lunarlight_secret::Secret;
@@ -61,6 +65,23 @@ fn posted(vendor: Vendor) -> Option<Posted> {
     Some(Posted::kept(vendor, id).expect("an id of the vendor's shape"))
 }
 
+/// The people and the groups the post mentions where it mentions its
+/// vendor's own, each of the shape the vendor writes.
+fn mentions(vendor: Vendor) -> Vec<Mention> {
+    match vendor {
+        Vendor::Slack => vec![Mention::user("U0123ABCD"), Mention::role("S0456EFGH")],
+        Vendor::Discord => vec![
+            Mention::user("1566190000000000099"),
+            Mention::role("1566190000000000001"),
+        ],
+        Vendor::Matrix => vec![Mention::user("@ann:m.example")],
+        Vendor::Teams => {
+            vec![Mention::user("8d9c3a51-2c0f-4b6e-9a1e-0f3b2c4d5e6f").named("Ann")]
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// The length of the text of `value` as Slack and Discord count it.
 fn chars(value: &Value) -> usize {
     value.as_str().map_or(0, |text| text.chars().count())
@@ -95,6 +116,12 @@ fuzz_target!(|data: &[u8]| {
             .parts(lowered % 12)
     };
     let target = target.limits(limits);
+    let target = if choice & 0x10 != 0 {
+        target.single()
+    } else {
+        target
+    };
+    let mentioned = choice & 0x08 != 0;
 
     if let Ok(post) = Post::new(title, markdown) {
         let post = match link {
@@ -106,10 +133,33 @@ fuzz_target!(|data: &[u8]| {
         } else {
             post
         };
+        let post = if mentioned {
+            mentions(vendor).into_iter().fold(post, Post::mention)
+        } else {
+            post
+        };
+        let post = match link {
+            Some(link) if choice & 0x04 != 0 => post.mention(Mention::role(link)),
+            _ => post,
+        };
+        // Each is named once, however often the post names it.
+        let named = |whom: fn(&Mention) -> bool| -> Vec<Value> {
+            let mut named: Vec<Value> = Vec::new();
+            for mention in post.mentions().iter().filter(|mention| whom(mention)) {
+                let id = Value::String(mention.id().to_owned());
+                if !named.contains(&id) {
+                    named.push(id);
+                }
+            }
+            named
+        };
+        let users = named(|mention| mention.whom() == lunarlight_chat::Whom::User);
+        let roles = named(|mention| mention.whom() == lunarlight_chat::Whom::Role);
         match target.cut(&post) {
             Ok(thread) => {
                 assert!(!thread.is_empty());
                 assert!(thread.len() <= limits.most_parts());
+                assert!(!target.is_single() || thread.len() == 1);
                 let answers: Vec<Posted> =
                     (0..thread.len()).filter_map(|_| posted(vendor)).collect();
                 for index in 0..thread.len() {
@@ -157,7 +207,25 @@ fuzz_target!(|data: &[u8]| {
                                 .unwrap_or(MOST_DISCORD_DESCRIPTION_CHARS);
                             assert!(chars(&embed["title"]) <= MOST_DISCORD_TITLE_CHARS);
                             assert!(chars(&embed["description"]) <= most);
-                            assert_eq!(sent["allowed_mentions"]["parse"], Value::Array(Vec::new()));
+                            let allowed = &sent["allowed_mentions"];
+                            assert_eq!(allowed["parse"], Value::Array(Vec::new()));
+                            let pinged = |field: &str| {
+                                allowed[field].as_array().cloned().unwrap_or_default()
+                            };
+                            assert_eq!(pinged("users"), users);
+                            assert_eq!(pinged("roles"), roles);
+                        }
+                        Vendor::Matrix => {
+                            let pinged = sent["m.mentions"]["user_ids"]
+                                .as_array()
+                                .cloned()
+                                .unwrap_or_default();
+                            let expected = if index == 0 {
+                                users.clone()
+                            } else {
+                                Vec::new()
+                            };
+                            assert_eq!(pinged, expected);
                         }
                         Vendor::Discord => {
                             let most = limits.most_rest().unwrap_or(MOST_DISCORD_CONTENT_CHARS);
@@ -175,7 +243,11 @@ fuzz_target!(|data: &[u8]| {
                 assert!(
                     matches!(
                         error.reason(),
-                        Kind::TooNarrow | Kind::TooManyParts | Kind::Markdown
+                        Kind::TooNarrow
+                            | Kind::TooManyParts
+                            | Kind::Markdown
+                            | Kind::BadMention
+                            | Kind::TooManyMentions
                     ),
                     "{error:?}"
                 );

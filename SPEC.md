@@ -567,8 +567,9 @@ lunarlight/
   refusal on a line the bytes have, and a year's occurrences, alarms and
   busy times each within their bounds and the window), `chat_post` (any
   post written for each vendor, the request of every message within the
-  vendor's bounds and a webhook's URL shown by its origin alone, and any
-  answer read), five of
+  vendor's bounds, Discord and Matrix pinging exactly whom the post names,
+  one message where the target cuts to one, and a webhook's URL shown by
+  its origin alone, and any answer read), five of
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),
