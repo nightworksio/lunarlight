@@ -1,6 +1,10 @@
 {
   "AUTH_LENGTH": 16,
   "FEWEST_RECORD_BYTES": 18,
+  "JWK_LIMITS": {
+    "bytes": 262144,
+    "keys": 64
+  },
   "MOST_PUSH_BYTES": 3993,
   "PUSH_RECORD_SIZE": 4096,
   "SALT_LENGTH": 16,

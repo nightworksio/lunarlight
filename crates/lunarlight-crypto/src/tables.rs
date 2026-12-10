@@ -8,7 +8,9 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::vapid::{LIFETIME, MOST_AUDIENCE_BYTES, MOST_LIFETIME, MOST_SUBJECT_BYTES};
-use crate::{AUTH_LENGTH, FEWEST_RECORD_BYTES, MOST_PUSH_BYTES, PUSH_RECORD_SIZE, SALT_LENGTH};
+use crate::{
+    AUTH_LENGTH, FEWEST_RECORD_BYTES, Limits, MOST_PUSH_BYTES, PUSH_RECORD_SIZE, SALT_LENGTH,
+};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -16,6 +18,7 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "AUTH_LENGTH": AUTH_LENGTH,
             "FEWEST_RECORD_BYTES": FEWEST_RECORD_BYTES,
+            "JWK_LIMITS": { "bytes": Limits::new().most_bytes(), "keys": Limits::new().most_keys() },
             "MOST_PUSH_BYTES": MOST_PUSH_BYTES,
             "PUSH_RECORD_SIZE": PUSH_RECORD_SIZE,
             "SALT_LENGTH": SALT_LENGTH,
