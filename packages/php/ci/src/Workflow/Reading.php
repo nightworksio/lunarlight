@@ -44,7 +44,7 @@ final readonly class Reading
     }
 
     /** The line the byte `at` is on, from one: a line ends at `\n`, `\r\n` or `\r`, as YAML's do. */
-    public function line(int $at): int
+    private function line(int $at): int
     {
         return $this->lines->line($at);
     }

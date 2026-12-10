@@ -116,13 +116,14 @@ final class WorkflowTest extends TestCase
 
     public function testACompositeActionGivesEachUsesOfItsSteps(): void
     {
-        $text = "name: setup\nruns:\n  using: composite\n  steps:\n    - uses: a/b@v1\n    - run: make\n";
+        $text = "name: setup\nruns:\n  using: composite\n  steps:\n    - uses: a/b@v1\n    - run: make\n"
+            . "    - uses: ./inner\n";
         $action = ActionFile::read($text);
         self::assertSame(
-            [['a/b@v1', 5]],
+            [['a/b@v1', 5], ['./inner', 7]],
             array_map(static fn(Used $used): array => [$used->text, $used->line], $action->uses()),
         );
-        self::assertSame(['name' => 'setup', 'using' => 'composite', 'steps' => 2], $action->__debugInfo());
+        self::assertSame(['name' => 'setup', 'using' => 'composite', 'steps' => 3], $action->__debugInfo());
         try {
             ActionFile::read("name: a\n");
             self::fail('an action runs something');

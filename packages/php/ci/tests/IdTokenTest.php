@@ -80,7 +80,10 @@ final class IdTokenTest extends TestCase
         self::assertStringNotContainsString($token, $dumped);
         self::assertStringNotContainsString(self::REQUEST_TOKEN, $dumped);
         self::assertStringNotContainsString('idtoken', $dumped);
-        self::assertSame('github_actions', $asking->__debugInfo()['ci']);
+        self::assertSame(
+            ['ci' => 'github_actions', 'request' => $asking->request, 'audience' => null],
+            $asking->__debugInfo(),
+        );
     }
 
     public function testTheFlowAsksOnceAndIsDoneWithTheToken(): void
