@@ -76,8 +76,9 @@ final readonly class Digest implements Stringable
         $limit = self::WORDS - self::WORDS % $count;
         $digest = $this->bytes;
         while (true) {
+            // The digest is 32 bytes, so the eight words are always there to unpack.
             /** @var array<int, int> $words */
-            $words = (array) unpack('N8', $digest);
+            $words = unpack('N8', $digest);
             foreach ($words as $word) {
                 if ($word < $limit) {
                     return $word % $count;

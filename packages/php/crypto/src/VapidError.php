@@ -24,7 +24,7 @@ final class VapidError extends InvalidArgumentException
             VapidReason::Audience => 'the push service is not named by an https origin of at most '
                 . Vapid::MOST_AUDIENCE_BYTES . ' bytes',
             VapidReason::Lifetime => 'a token is good for at least a second and at most '
-                . intdiv(Vapid::MOST_LIFETIME, 3600) . ' hours',
+                . Vapid::MOST_LIFETIME / 3600 . ' hours',
         });
     }
 }

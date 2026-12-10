@@ -217,9 +217,12 @@ final readonly class PrivateKey implements JsonSerializable, Stringable
      */
     public function ecPoint(): ?string
     {
-        if ($this->kind->curve() === null) {
-            return null;
-        }
+        return $this->kind->curve() === null ? null : $this->point();
+    }
+
+    /** The public point the structure of an EC key carries, or nothing. */
+    private function point(): ?string
+    {
         // The kind was read from this structure, so each part of it is where it was then.
         $info = new Der(Der::whole($this->secret->expose(), Der::SEQUENCE) ?? '');
         $info->version();

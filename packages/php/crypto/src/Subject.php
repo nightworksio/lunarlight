@@ -25,9 +25,8 @@ final readonly class Subject
      */
     public static function of(#[SensitiveParameter] string $text): self
     {
-        $mailbox = str_starts_with($text, Vapid::MAILTO) ? substr($text, \strlen(Vapid::MAILTO)) : null;
-        $at = $mailbox === null ? false : strpos($mailbox, '@');
-        $addressed = $mailbox !== null && $at !== false && $at > 0 && $at + 1 < \strlen($mailbox);
+        // A mailbox has something before its first `@` and something after it.
+        $addressed = preg_match('/\Amailto:[^@]+@./', $text) === 1;
         $site = str_starts_with($text, Vapid::HTTPS) && Vapid::host(substr($text, \strlen(Vapid::HTTPS))) !== null;
         if (\strlen($text) <= Vapid::MOST_SUBJECT_BYTES && Vapid::unencoded($text) && ($addressed || $site)) {
             return new self($text);

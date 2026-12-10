@@ -37,8 +37,9 @@ final class Vapid
     /** @internal What a web contact and an origin start with. */
     public const string HTTPS = 'https://';
 
-    /** The characters a URI holds unencoded besides letters and digits. */
-    private const string UNENCODED = "-._~:/?#[]@!$&'()*+,;=%";
+    /** The characters a URI holds unencoded. */
+    private const string UNENCODED = "-._~:/?#[]@!$&'()*+,;=%"
+        . 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
     /**
      * The token of `claims`, signed by `sign` with `key` under ES256. It is a bearer's credential
@@ -78,7 +79,6 @@ final class Vapid
     /** @internal Whether every byte of `text` is one a URI holds unencoded. */
     public static function unencoded(#[SensitiveParameter] string $text): bool
     {
-        return strspn($text, self::UNENCODED . 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
-            === \strlen($text);
+        return strspn($text, self::UNENCODED) === \strlen($text);
     }
 }

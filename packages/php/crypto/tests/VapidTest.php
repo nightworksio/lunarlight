@@ -248,17 +248,31 @@ final class VapidTest extends TestCase
 
     public function testEachRefusalSaysWhy(): void
     {
+        // Each says it as the Rust crate's VapidError does.
         foreach ([
-            [VapidReason::Curve, 'curve', 'not an EC key on P-256'],
-            [VapidReason::Unpaired, 'unpaired', 'no public half'],
-            [VapidReason::Subject, 'subject', 'at most 512 bytes'],
-            [VapidReason::Audience, 'audience', 'https origin of at most 512 bytes'],
-            [VapidReason::Lifetime, 'lifetime', 'at most 24 hours'],
+            [VapidReason::Curve, 'curve', 'the key is not an EC key on P-256, which ES256 signs with'],
+            [
+                VapidReason::Unpaired,
+                'unpaired',
+                'the key carries no public half beside it; give it as a JWK, as the base64url pair, or as PEM '
+                    . 'written with its public point',
+            ],
+            [
+                VapidReason::Subject,
+                'subject',
+                'the contact is not a mailto: address or an https: address of at most 512 bytes',
+            ],
+            [
+                VapidReason::Audience,
+                'audience',
+                'the push service is not named by an https origin of at most 512 bytes',
+            ],
+            [VapidReason::Lifetime, 'lifetime', 'a token is good for at least a second and at most 24 hours'],
         ] as [$reason, $kind, $says]) {
             $error = new VapidError($reason);
             self::assertSame($kind, $error->kind);
             self::assertSame($reason, $error->reason);
-            self::assertStringContainsString($says, $error->getMessage());
+            self::assertSame($says, $error->getMessage());
         }
     }
 
