@@ -21,7 +21,10 @@ use SensitiveParameter;
 final readonly class Lines
 {
     /** @param list<int> $starts the byte each line but the first starts at, in order */
-    private function __construct(private array $starts) {}
+    private function __construct(
+        #[SensitiveParameter]
+        private array $starts,
+    ) {}
 
     /** The lines of `text`. */
     public static function of(#[SensitiveParameter] string $text): self

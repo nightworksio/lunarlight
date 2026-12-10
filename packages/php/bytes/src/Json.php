@@ -184,8 +184,10 @@ final class Json
      *
      * @param array<string, true> $taken
      */
-    private static function firstNotIn(array $taken): ?int
-    {
+    private static function firstNotIn(
+        #[SensitiveParameter]
+        array $taken,
+    ): ?int {
         foreach ([[0xFDD1, 0x10FFFF], [0x1, 0xFDCF]] as [$from, $to]) {
             for ($code = $from; $code <= $to; ++$code) {
                 if (($code < 0xD800 || $code > 0xDFFF) && !isset($taken[Utf8::chr($code)])) {
