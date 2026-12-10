@@ -910,6 +910,40 @@ fn a_bare_jwt_is_withheld_by_its_shape() {
     }
 }
 
+/// An encrypted JWT is a header and four parts, the encrypted key empty where the key
+/// was agreed beforehand; fewer parts, or an empty one but the key, are prose.
+#[test]
+fn an_encrypted_jwt_is_withheld_by_its_five_parts() {
+    let direct = "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0..aXYtb2YtdHdlbHZl.Y2lwaGVy.dGFn";
+    assert_eq!(
+        withheld(&format!("the token {direct} has expired")),
+        "the token [REDACTED] has expired"
+    );
+    let wrapped = "eyJhbGciOiJSU0EtT0FFUCJ9.a2V5.aXY.Y2lwaGVy.dGFn";
+    assert_eq!(withheld(&format!("({wrapped}),")), "([REDACTED]),");
+    assert_eq!(withheld(&format!("{direct}.more x")), "[REDACTED] x");
+    for kept in [
+        "eyJh..iv.ct",
+        "eyJh.key.iv.ct.",
+        "eyJh.key..ct.tag",
+        "eyJh.key.iv..tag",
+        "eyJh...ct.tag",
+        "keyJh..iv.ct.tag",
+    ] {
+        assert_eq!(withheld(kept), kept, "{kept}");
+    }
+}
+
+/// Text that starts token after token, finishing them or not, is read in time linear in
+/// its length.
+#[test]
+fn many_starts_of_a_token_are_read_in_time_linear_in_the_text() {
+    let parts = "eyJ.a.".repeat(100_000);
+    assert_eq!(withheld(&parts), "[REDACTED]");
+    let unfinished = "eyJ..a. ".repeat(100_000);
+    assert_eq!(withheld(&unfinished), unfinished);
+}
+
 #[test]
 fn a_long_run_of_what_starts_a_jwt_is_read_once() {
     let run = "eyJ".repeat(200_000);
