@@ -1,6 +1,6 @@
 //! X.509 certificates (RFC 5280), read within bounds, and a chain of them
 //! checked to roots the caller gives, its signatures through the
-//! [`Verifier`] port.
+//! [`Verifier`](crate::Verifier) port.
 //!
 //! A certificate is read whole, in DER's one spelling, through [`der`]:
 //! version 1 or 3, a serial number of at most 20 bytes, the algorithm it
