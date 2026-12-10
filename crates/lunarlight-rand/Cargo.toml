@@ -10,8 +10,11 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["system"]
-# `SystemRandom`, the host's own generator, through getrandom. On
+# `SystemRandom`, the host's own generator, through getrandom. Off by
+# default: a component takes `Random` as a port and draws from whatever it
+# is handed, so a crate that builds on this one pulls in no getrandom, and
+# a core that keeps every call to the host out of itself can take it. The
+# application that runs the components names this feature, and on
 # wasm32-unknown-unknown, whose only source is the JavaScript host's
 # `crypto.getRandomValues`, it puts wasm-bindgen in the build.
 system = ["dep:getrandom"]

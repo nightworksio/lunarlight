@@ -1,7 +1,7 @@
 //! The host's randomness.
 //!
 //! This is the one file of the crate that reaches outside the process, and it
-//! is compiled only with the `system` feature.
+//! is compiled only with the `system` feature, which the application names.
 
 use crate::{Random, RandomError};
 
@@ -10,8 +10,8 @@ use crate::{Random, RandomError};
 /// Natively this is the operating system's, on `wasm32-wasip2` it is
 /// `wasi:random`, and on `wasm32-unknown-unknown` it is the JavaScript
 /// host's `crypto.getRandomValues`. It exists only with the `system`
-/// feature. Which system
-/// call that is on each platform is `getrandom`'s to know.
+/// feature, which the application names. Which system call that is on
+/// each platform is `getrandom`'s to know.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemRandom;
 
