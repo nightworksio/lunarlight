@@ -29,7 +29,7 @@ $written = Message::of(
     ->attach(Attachment::of('notes.pdf', 'application/pdf', $pdf))
     ->written(256 * 1024);
 
-$dialogue = Dialogue::sending('client.example.org', Opening::Tls, $written->envelope, $written->text);
+$dialogue = Dialogue::sending('client.example.org', Opening::Tls, $written->envelope, $written->text());
 $step = $dialogue->receive(fread($stream, 4096));
 // Write each `Next::Send` step's `$step->line->expose()`, hand each reply to
 // `receive`, until `Next::Quit`.

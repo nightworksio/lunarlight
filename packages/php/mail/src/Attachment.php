@@ -9,6 +9,7 @@ use Lunarlight\Http\Percent;
 use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Internal\Head;
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * A file a message carries, written as a part of its own (RFC 2183): its media type, its name, and
@@ -20,7 +21,9 @@ use SensitiveParameter;
  *
  * Its name, its type and its content id are checked when it is made, so none of them ends a line,
  * closes a parameter or names a boundary: no attachment adds a field or a part. Dumping it shows
- * its name, its type, its content id and its length, never its bytes, which may be large.
+ * its name, its type, its content id and its length, never its bytes, which may be large and may be
+ * private: they are held in a `SensitiveParameterValue`, so neither `var_export`, a cast to an
+ * array nor `json_encode` reads them, and an attachment is not serialised.
  */
 final readonly class Attachment
 {
@@ -72,6 +75,9 @@ final readonly class Attachment
      */
     private const string URL_CHARACTERS = '@';
 
+    /** Its bytes, out of every dump's reach. */
+    private SensitiveParameterValue $content;
+
     private function __construct(
         /** The name it is saved by. */
         #[SensitiveParameter]
@@ -79,13 +85,14 @@ final readonly class Attachment
         /** Its media type, in lower case. */
         #[SensitiveParameter]
         public string $mediaType,
-        /** Its bytes. */
         #[SensitiveParameter]
-        public string $content,
+        string $content,
         /** Its content id, without its angle brackets, where it is an inline part. */
         #[SensitiveParameter]
         public ?string $contentId = null,
-    ) {}
+    ) {
+        $this->content = new SensitiveParameterValue($content);
+    }
 
     /**
      * `content`, named `filename`, of the media type `mediaType`, such as `application/pdf`,
@@ -137,7 +144,14 @@ final readonly class Attachment
             throw new MailError(Kind::BadContentId);
         }
 
-        return new self($this->filename, $this->mediaType, $this->content, $id);
+        return new self($this->filename, $this->mediaType, $this->content(), $id);
+    }
+
+    /** Its bytes. */
+    public function content(): string
+    {
+        /** @var string */
+        return $this->content->getValue();
     }
 
     /**
@@ -161,14 +175,14 @@ final readonly class Attachment
      */
     public function part(): string
     {
-        return $this->fields() . self::base64($this->content);
+        return $this->fields() . self::base64($this->content());
     }
 
     /** @internal The part's length in bytes, worked out before its base64 is. */
     public function length(): int
     {
-        $characters = intdiv(\strlen($this->content) + 2, 3) * 4;
-        $lines = intdiv(\strlen($this->content) + self::LINE_BYTES - 1, self::LINE_BYTES);
+        $characters = intdiv(\strlen($this->content()) + 2, 3) * 4;
+        $lines = intdiv(\strlen($this->content()) + self::LINE_BYTES - 1, self::LINE_BYTES);
 
         return \strlen($this->fields()) + $characters + 2 * $lines;
     }
@@ -180,7 +194,7 @@ final readonly class Attachment
             'filename' => $this->filename,
             'mediaType' => $this->mediaType,
             'contentId' => $this->contentId,
-            'length' => \strlen($this->content),
+            'length' => \strlen($this->content()),
         ];
     }
 

@@ -191,7 +191,7 @@ final class VectorsTest extends VectorsTestCase
         $written = $message->written($most);
 
         return [
-            'message' => $written->text,
+            'message' => $written->text(),
             'sender' => (string) $written->envelope->from,
             'recipients' => array_map(strval(...), $written->envelope->to),
         ];

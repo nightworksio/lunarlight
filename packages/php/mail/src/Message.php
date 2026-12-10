@@ -10,6 +10,7 @@ use Lunarlight\Bytes\Lists;
 use Lunarlight\Mail\Internal\Characters;
 use Lunarlight\Mail\Internal\Head;
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * A message to write: who sends it, whom it goes to, what it says and how it threads.
@@ -18,6 +19,11 @@ use SensitiveParameter;
  * {@see self::field()}. Every address and name is a {@see Mailbox}, read and checked, and every
  * text of a field is written so that it ends no line: no text it is handed adds a field, a
  * recipient or a part. Each method answers a new message and leaves this one as it was.
+ *
+ * What it says, its subject, its bodies and the fields a caller adds, is held in a
+ * `SensitiveParameterValue`, so neither `var_export`, a cast to an array nor `json_encode` reads
+ * it, and a message is not serialised: a message holds a sign-in link or a code as often as
+ * anything.
  */
 final readonly class Message
 {
@@ -37,6 +43,9 @@ final readonly class Message
         'Sender', 'Subject', 'To',
     ];
 
+    /** Its subject, its bodies and the fields a caller adds, out of every dump's reach. */
+    private SensitiveParameterValue $held;
+
     /**
      * @param list<MessageId> $references
      * @param list<array{string, string}> $fields
@@ -47,11 +56,11 @@ final readonly class Message
         private ?Mailbox $replyTo,
         private Recipients $recipients,
         #[SensitiveParameter]
-        private string $subject,
+        string $subject,
         #[SensitiveParameter]
-        private string $text,
+        string $text,
         #[SensitiveParameter]
-        private ?string $html,
+        ?string $html,
         private MessageId $id,
         private ?MessageId $inReplyTo,
         #[SensitiveParameter]
@@ -59,10 +68,17 @@ final readonly class Message
         private DateTimeImmutable $date,
         private bool $blind,
         #[SensitiveParameter]
-        private array $fields,
+        array $fields,
         #[SensitiveParameter]
         private array $attachments,
-    ) {}
+    ) {
+        $this->held = new SensitiveParameterValue([
+            'subject' => $subject,
+            'text' => $text,
+            'html' => $html,
+            'fields' => $fields,
+        ]);
+    }
 
     /**
      * A message from `from` to `recipients`, known by `id` and dated `date`, with no subject and an
@@ -153,7 +169,8 @@ final readonly class Message
         if (!Head::named($name)) {
             throw new MailError(Kind::BadFieldName);
         }
-        $taken = [...self::RESERVED, ...array_column($this->fields, 0)];
+        $fields = $this->held()['fields'];
+        $taken = [...self::RESERVED, ...array_column($fields, 0)];
         foreach ($taken as $reserved) {
             if (strcasecmp($reserved, $name) === 0) {
                 throw new MailError(Kind::ReservedField);
@@ -163,7 +180,7 @@ final readonly class Message
             throw new MailError(Kind::ReservedField);
         }
 
-        return $this->with(fields: [...$this->fields, [$name, Mail::oneLine($value)]]);
+        return $this->with(fields: [...$fields, [$name, Mail::oneLine($value)]]);
     }
 
     /**
@@ -221,6 +238,7 @@ final readonly class Message
      */
     public function written(int $most): Written
     {
+        $held = $this->held();
         $inline = $attached = [];
         foreach ($this->attachments as $part) {
             if ($part->contentId === null) {
@@ -229,7 +247,7 @@ final readonly class Message
                 $inline[] = $part;
             }
         }
-        if ($this->html === null && $inline !== []) {
+        if ($held['html'] === null && $inline !== []) {
             throw new MailError(Kind::InlineWithoutHtml);
         }
         $head = new Head();
@@ -249,9 +267,9 @@ final readonly class Message
         if ($this->blind) {
             $head->listed('Bcc', ...$this->recipients->bcc);
         }
-        if ($this->subject !== '') {
+        if ($held['subject'] !== '') {
             $head->start('Subject');
-            $head->unstructured($this->subject);
+            $head->unstructured($held['subject']);
             $head->end();
         }
         $head->start('Message-ID');
@@ -267,7 +285,7 @@ final readonly class Message
             }
             $head->end();
         }
-        foreach ($this->fields as [$name, $value]) {
+        foreach ($held['fields'] as [$name, $value]) {
             $head->start($name);
             $head->unstructured($value);
             $head->end();
@@ -316,19 +334,21 @@ final readonly class Message
      */
     public function __debugInfo(): array
     {
+        $held = $this->held();
+
         return [
             'from' => $this->from,
             'replyTo' => $this->replyTo,
             'recipients' => $this->recipients,
-            'subjectBytes' => \strlen($this->subject),
-            'textBytes' => \strlen($this->text),
-            'htmlBytes' => $this->html === null ? null : \strlen($this->html),
+            'subjectBytes' => \strlen($held['subject']),
+            'textBytes' => \strlen($held['text']),
+            'htmlBytes' => $held['html'] === null ? null : \strlen($held['html']),
             'id' => $this->id,
             'inReplyTo' => $this->inReplyTo,
             'references' => $this->references,
             'date' => $this->date,
             'blind' => $this->blind,
-            'fields' => \count($this->fields),
+            'fields' => \count($held['fields']),
             'attachments' => $this->attachments,
         ];
     }
@@ -344,11 +364,12 @@ final readonly class Message
      */
     private function body(#[SensitiveParameter] array $inline): array
     {
-        $plain = self::part('text/plain', $this->text);
-        if ($this->html === null) {
+        $held = $this->held();
+        $plain = self::part('text/plain', $held['text']);
+        if ($held['html'] === null) {
             return [$plain];
         }
-        $shown = [self::part('text/html', $this->html)];
+        $shown = [self::part('text/html', $held['html'])];
         if ($inline !== []) {
             $shown = self::multipart(
                 'multipart/related; type="text/html"',
@@ -415,20 +436,33 @@ final readonly class Message
         #[SensitiveParameter]
         ?array $attachments = null,
     ): self {
+        $held = $this->held();
+
         return new self(
             $this->from,
             $replyTo ?? $this->replyTo,
             $this->recipients,
-            $subject ?? $this->subject,
-            $text ?? $this->text,
-            $html ?? $this->html,
+            $subject ?? $held['subject'],
+            $text ?? $held['text'],
+            $html ?? $held['html'],
             $this->id,
             $inReplyTo ?? $this->inReplyTo,
             $references ?? $this->references,
             $this->date,
             $blind ?? $this->blind,
-            $fields ?? $this->fields,
+            $fields ?? $held['fields'],
             $attachments ?? $this->attachments,
         );
+    }
+
+    /**
+     * What {@see Message::$held} keeps.
+     *
+     * @return array{subject: string, text: string, html: ?string, fields: list<array{string, string}>}
+     */
+    private function held(): array
+    {
+        /** @var array{subject: string, text: string, html: ?string, fields: list<array{string, string}>} */
+        return $this->held->getValue();
     }
 }

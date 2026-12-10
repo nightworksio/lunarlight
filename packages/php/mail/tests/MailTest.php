@@ -28,6 +28,7 @@ use Lunarlight\Mail\Reply;
 use Lunarlight\Mail\Stage;
 use Lunarlight\Mail\Step;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -133,9 +134,9 @@ final class MailTest extends TestCase
             MessageId::of('x', 'example.org'),
             new DateTimeImmutable('2026-11-28T08:04:11Z'),
         );
-        $before = $message->written(PHP_INT_MAX)->text;
+        $before = $message->written(PHP_INT_MAX)->text();
         $message->subject('Changed')->text('Changed')->bccWritten();
-        self::assertSame($before, $message->written(PHP_INT_MAX)->text);
+        self::assertSame($before, $message->written(PHP_INT_MAX)->text());
     }
 
     public function testAMessageIsDumpedWithoutItsSubjectBodiesOrFields(): void
@@ -155,7 +156,7 @@ final class MailTest extends TestCase
             ob_start();
             var_dump($one);
             $dumped = (string) ob_get_clean();
-            foreach ([$dumped, print_r($one, true)] as $dump) {
+            foreach ([$dumped, print_r($one, true), Dumps::of($one)] as $dump) {
                 self::assertDoesNotMatchRegularExpression('/hunter|token/', $dump);
             }
         }
@@ -176,7 +177,7 @@ final class MailTest extends TestCase
             new DateTimeImmutable('2026-11-28T08:04:11Z'),
         )->__debugInfo()['htmlBytes']);
         self::assertSame(
-            ['bytes' => \strlen($written->text), 'envelope' => $written->envelope],
+            ['bytes' => \strlen($written->text()), 'envelope' => $written->envelope],
             $written->__debugInfo(),
         );
     }
@@ -184,6 +185,8 @@ final class MailTest extends TestCase
     public function testAnAttachmentIsDumpedWithoutItsBytes(): void
     {
         $attachment = Attachment::of('a.txt', 'Text/Plain', 'secret words');
+        self::assertSame('secret words', $attachment->content());
+        self::assertStringNotContainsString('secret', Dumps::of($attachment) . Dumps::of($attachment->inline('<a@b>')));
         self::assertSame(
             ['filename' => 'a.txt', 'mediaType' => 'text/plain', 'contentId' => null, 'length' => 12],
             $attachment->__debugInfo(),
@@ -221,8 +224,8 @@ final class MailTest extends TestCase
         )->html('<p>Hi</p>')->attach(
             Attachment::of('big.png', 'image/png', str_repeat("\0", 10_000))->inline('big@example.org'),
         );
-        $length = \strlen($message->written(PHP_INT_MAX)->text);
-        self::assertSame($length, \strlen($message->written($length)->text));
+        $length = \strlen($message->written(PHP_INT_MAX)->text());
+        self::assertSame($length, \strlen($message->written($length)->text()));
         try {
             $message->written($length - 1);
             self::fail('a message over its bound was written');
@@ -467,7 +470,7 @@ final class MailTest extends TestCase
                 self::assertSame(Kind::ReservedField, $error->kind, $name);
             }
         }
-        $text = $message->field('Contents', 'a')->field('X-B', "\x01b\x7F")->written(PHP_INT_MAX)->text;
+        $text = $message->field('Contents', 'a')->field('X-B', "\x01b\x7F")->written(PHP_INT_MAX)->text();
         self::assertStringContainsString("Contents: a\r\nX-B: b\r\n", $text);
     }
 
@@ -484,7 +487,7 @@ final class MailTest extends TestCase
             ->inReplyTo($first)
             ->inReplyTo($second, [$earlier, $first])
             ->written(PHP_INT_MAX)
-            ->text;
+            ->text();
         self::assertStringContainsString("Reply-To: <two@example.org>\r\n", $text);
         self::assertStringContainsString('<p>two</p>', $text);
         self::assertStringNotContainsString('<p>one</p>', $text);
