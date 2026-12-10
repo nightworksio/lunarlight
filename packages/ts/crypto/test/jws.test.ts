@@ -163,6 +163,26 @@ describe('a token', () => {
         ]);
     });
 
+    test('says what it claims of itself, unverified, where it is signed', () => {
+        const claims = (written: string) => Compact.read(written).unverifiedClaims();
+        expect(claims(token('{"alg":"none"}', '{"aud":"x","n":1}', utf8('s')))).toEqual({
+            aud: 'x',
+            n: 1,
+        });
+        for (const [payload, signature] of [
+            ['{"aud":"x"}', ''],
+            ['["x"]', 's'],
+            ['1', 's'],
+            ['{', 's'],
+            ['', 's'],
+        ] as const) {
+            const written = token('{"alg":"HS256"}', payload, utf8(signature));
+            expect(() => claims(written), written).toThrow(
+                expect.objectContaining({ kind: 'malformed', name: 'JwsError' }),
+            );
+        }
+    });
+
     test('out of its form is malformed', () => {
         const good = token('{"alg":"HS256"}', '{}', utf8('good'));
         for (const written of [

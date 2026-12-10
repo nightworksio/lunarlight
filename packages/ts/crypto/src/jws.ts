@@ -183,6 +183,19 @@ export class Compact {
     }
 
     /**
+     * The claims the token makes of itself, its payload as a JSON object, read without its
+     * signature checked: for a party that hands a token on and has to know what it says of itself
+     * first, such as which audience it names. Nothing it says is taken on its word here: whoever the
+     * token is for checks its signature. A token with no signature at all is not taken for one. It
+     * throws a {@link JwsError} of `malformed` where the signature is empty or the payload is not
+     * a JSON object.
+     */
+    unverifiedClaims(): Readonly<Record<string, unknown>> {
+        const claims = this.#signature.length === 0 ? undefined : jsonObject(this.#payload);
+        return claims ?? malformed();
+    }
+
+    /**
      * The algorithm the header names, where it is one of `accepted` and the header marks no member
      * as critical. It is asked before a key is looked for, so that no token chooses how it is
      * checked, and throws a {@link JwsError} of `algorithm` otherwise.
