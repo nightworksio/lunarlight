@@ -71,7 +71,7 @@ final class Keeping implements Flow
      * @throws ForgeError where the forge refuses a page of comments or the comment written, or
      *                    answers what is too long, not a listing or not a comment
      */
-    public function answer(Response $response): Step
+    public function answer(#[SensitiveParameter] Response $response): Step
     {
         $forge = $this->repository->forge();
         if ($this->stage !== self::LISTING) {
