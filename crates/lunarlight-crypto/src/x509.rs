@@ -11,6 +11,11 @@
 //! key usage are read as they are read, so a certificate that writes one
 //! of them wrongly is refused whether it marks it critical or not.
 //!
+//! A certificate signed under an algorithm not named in [`ACCEPTED`] or
+//! RSA over SHA-1, RSASSA-PSS among them, is read, and signs nothing a
+//! chain is checked with: no authenticator or root checked here signs
+//! under RSASSA-PSS, and it is checked once one does.
+//!
 //! A chain is checked as [`Check`] says, and refused by the first rule it
 //! breaks, in one order, so that every implementation names the same one:
 //!
