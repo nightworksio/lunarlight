@@ -28,11 +28,28 @@
 //!   or checked with the key, and `{ "ok": false }` where it is not: a
 //!   modulus of 2048 to 8192 bits, counted from its first bit that is set,
 //!   and odd, and an exponent odd, above 1 and at most 2^33 - 1.
-//! - `algorithm/jws/…` and `algorithm/http/…`: `input` is `{ "jws" }` or
-//!   `{ "http" }`, a name JWS or HTTP Message Signatures give an algorithm.
-//!   `expect` is `{ "ok": { "jws", "http", "key" } }`, the algorithm it
-//!   names by its JWS name, its name in HTTP Message Signatures or null,
-//!   and the kind of key it takes, or `{ "ok": null }` where it names none.
+//! - `algorithm/jws/…`, `algorithm/http/…` and `algorithm/cose/…`: `input` is
+//!   `{ "jws" }`, `{ "http" }` or `{ "cose" }`, a name JWS or HTTP Message
+//!   Signatures give an algorithm, or the number COSE gives it. `expect` is
+//!   `{ "ok": { "jws", "http", "cose", "key", "signs" } }`, the algorithm it
+//!   names by its JWS name, its name in HTTP Message Signatures and its
+//!   number in COSE, each or null, the kind of key it takes, and whether a
+//!   signature is made under it and not only checked, or `{ "ok": null }`
+//!   where it names none.
+//! - `der/…`: `input` is `{ "hex" }`, DER. `expect` is `{ "ok": { "elements",
+//!   "rest" } }`: each element the reader hands out one after another, as
+//!   `{ "class", "constructed", "number", "content" }`, its class by name
+//!   and its content in hex, until the bytes end or it refuses one, and in
+//!   hex the bytes it left.
+//! - `cose-key/…`: `input` is `{ "hex" }`, the bytes a `COSE_Key` starts.
+//!   `expect` is `{ "ok": { "cose", "kind", "length", "spki" } }`: the
+//!   algorithm the key names, by the number COSE gives it, which for a
+//!   number given by curve is the one given by hash; the kind of key; the
+//!   bytes it took; and its `SubjectPublicKeyInfo`. The errors are those of
+//!   a public key: the CBOR's are `too_large` where it is past the reader's
+//!   bounds, as deep or as many as a key is read, and `encoding` otherwise;
+//!   then a missing or wrong member, in the order `kty`, `alg`, then the
+//!   members of its type, then whether the algorithm fits the key.
 //! - `ecdsa/from-der/…`: `input` is `{ "curve", "der" }`, the curve as a JWK
 //!   names it and the DER in hex. `expect` is `{ "ok": "<r and s at the
 //!   length of the curve, in hex>" }`, or `{ "ok": null }` where the DER is
@@ -41,7 +58,8 @@
 //!   the DER in hex, or `null` where `fixed` is not as long as a signature
 //!   on the curve.
 //! - `sign/…`: `input` is `{ "algorithm", "key", "message" }`: the name JWS
-//!   gives the algorithm, and the key as a JWK. A message that is text may
+//!   gives the algorithm, or where it gives none, its name in the crate
+//!   (`EcdsaP256Sha384`, `RsaPkcs1Sha1`), and the key as a JWK. A message that is text may
 //!   be written as it is, as `text` in place of `message`. `expect` is `{ "ok": "<the
 //!   signature>" }` where the algorithm makes the same signature every
 //!   time. Where it does not, or an implementation need not, which is
@@ -197,7 +215,16 @@
 //! an RFC are RFC 7517's appendix A. The VAPID keys are RFC 7515's A.3 and
 //! RFC 8291's section 5; `vapid/token/rfc8292` holds the claims of RFC
 //! 8292's section 2.4, whose token `verify/rfc8292-vapid` checks by the
-//! key it prints.
+//! key it prints. The ECDSA cases over the other curve's hash are RFC
+//! 6979's appendices A.2.5 and A.2.6, with the keys and the signatures of
+//! `sample` it prints. RSA over SHA-1 is OpenSSL's signature with RFC 7515
+//! A.2's key. The COSE keys named after RFC 9052 are its appendix C.7.1's;
+//! the others are RFC 7515's, RFC 8037's and RFC 6979's keys written as
+//! COSE, and ML-DSA keys OpenSSL made for these vectors, whose private
+//! halves were not kept, which `key/public/` reads as OpenSSL writes them.
+//! Every COSE key, every `SubjectPublicKeyInfo` a COSE key is answered as,
+//! and every answer of `der/` was worked out by Python from the rules
+//! above, and the SPKI of the RFCs' keys are byte for byte OpenSSL's.
 
 #[cfg(test)]
 mod runner {
@@ -261,8 +288,52 @@ mod runner {
         }
     }
 
+    /// The algorithm JWS names `name`, or where it names none, the one of
+    /// that name in the crate.
     fn algorithm(name: &Value) -> Algorithm {
-        Algorithm::from_jws(text(name)).unwrap()
+        let name = text(name);
+        Algorithm::from_jws(name)
+            .or_else(|| {
+                Algorithm::ALL
+                    .into_iter()
+                    .find(|algorithm| format!("{algorithm:?}") == name)
+            })
+            .unwrap()
+    }
+
+    /// What `der/` answers: the elements the reader hands out, and what
+    /// it left.
+    fn der(input: &Value) -> Value {
+        let bytes = unhex(&input["hex"]);
+        let mut reader = lunarlight_crypto::der::Reader::new(&bytes);
+        let mut elements = Vec::new();
+        while let Some(element) = reader.any() {
+            let tag = element.tag();
+            elements.push(json!({
+                "class": tag.class().name(),
+                "constructed": tag.constructed(),
+                "number": tag.number(),
+                "content": hex(element.content()),
+            }));
+        }
+        json!({ "elements": elements, "rest": hex(reader.rest()) })
+    }
+
+    /// What `cose-key/` answers.
+    fn cose_key(input: &Value) -> Result<Value, &'static str> {
+        let bytes = unhex(&input["hex"]);
+        let read = PublicKey::from_cose(&bytes).map_err(|error| error.kind())?;
+        // The bytes it took hold the same key alone.
+        assert_eq!(
+            PublicKey::from_cose(&bytes[..read.length()]).as_ref(),
+            Ok(&read)
+        );
+        Ok(json!({
+            "cose": read.algorithm().cose(),
+            "kind": read.key().kind().name(),
+            "length": read.length(),
+            "spki": STANDARD.encode(read.key().to_spki()),
+        }))
     }
 
     fn jwk(key: &Value) -> Result<Jwk, &'static str> {
@@ -560,19 +631,23 @@ mod runner {
         Ok(json!({ "header": decoded(header), "claims": decoded(claims) }))
     }
 
-    /// The algorithm a JWS or HTTP Message Signatures name names, by each
-    /// of its names and the kind of key it takes.
+    /// The algorithm a JWS or HTTP Message Signatures name or a COSE number
+    /// names, by each of its names, the kind of key it takes, and whether
+    /// it is made.
     fn named(input: &Value) -> Value {
-        let found = match (input.get("jws"), input.get("http")) {
-            (Some(name), None) => Algorithm::from_jws(text(name)),
-            (None, Some(name)) => Algorithm::from_http(text(name)),
-            _ => panic!("an algorithm is named by its JWS name or its HTTP name"),
+        let found = match (input.get("jws"), input.get("http"), input.get("cose")) {
+            (Some(name), None, None) => Algorithm::from_jws(text(name)),
+            (None, Some(name), None) => Algorithm::from_http(text(name)),
+            (None, None, Some(number)) => Algorithm::from_cose(number.as_i64().unwrap()),
+            _ => panic!("an algorithm is named by its JWS name, its HTTP name or its COSE number"),
         };
         found.map_or(Value::Null, |algorithm| {
             json!({
                 "jws": algorithm.jws(),
                 "http": algorithm.http(),
+                "cose": algorithm.cose(),
                 "key": algorithm.key().name(),
+                "signs": algorithm.signs(),
             })
         })
     }
@@ -718,6 +793,10 @@ mod runner {
             takes(input)
         } else if case.starts_with("algorithm/") {
             Ok(named(input))
+        } else if case.starts_with("der/") {
+            Ok(der(input))
+        } else if case.starts_with("cose-key/") {
+            cose_key(input)
         } else if case.starts_with("ecdsa/from-der/") {
             let fixed = curve(&input["curve"]).signature_from_der(&unhex(&input["der"]));
             nothing_or(fixed.map(|fixed| hex(&fixed)))

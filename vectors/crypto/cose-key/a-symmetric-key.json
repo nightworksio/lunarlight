@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "cose-key/a-symmetric-key",
+  "input": {
+    "hex": "a3010403052058206b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

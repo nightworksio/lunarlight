@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "cose-key/compressed-with-y-true",
+  "input": {
+    "hex": "a501020326200121582065eda5a12577c2bae829437fe338701a10aaa375e1bb5b5de108de439c08551d22f5"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

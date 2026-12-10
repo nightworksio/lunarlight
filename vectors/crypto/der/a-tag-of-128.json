@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "der/a-tag-of-128",
+  "input": {
+    "hex": "5f810000"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "application",
+          "constructed": false,
+          "number": 128,
+          "content": ""
+        }
+      ],
+      "rest": ""
+    }
+  }
+}

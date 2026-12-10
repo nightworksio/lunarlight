@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/past-rs512",
+  "input": {
+    "cose": -260
+  },
+  "expect": {
+    "ok": null
+  }
+}

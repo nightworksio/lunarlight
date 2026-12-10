@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/es384",
+  "input": {
+    "cose": -35
+  },
+  "expect": {
+    "ok": {
+      "jws": "ES384",
+      "http": "ecdsa-p384-sha384",
+      "cose": -35,
+      "key": "ec_p384",
+      "signs": true
+    }
+  }
+}

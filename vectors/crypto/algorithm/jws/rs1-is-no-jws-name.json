@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/rs1-is-no-jws-name",
+  "input": {
+    "jws": "RS1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

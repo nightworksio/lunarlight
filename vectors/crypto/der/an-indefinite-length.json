@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "der/an-indefinite-length",
+  "input": {
+    "hex": "30800000"
+  },
+  "expect": {
+    "ok": {
+      "elements": [],
+      "rest": "30800000"
+    }
+  }
+}

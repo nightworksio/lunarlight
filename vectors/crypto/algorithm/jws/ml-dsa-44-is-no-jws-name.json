@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/jws/ml-dsa-44-is-no-jws-name",
+  "input": {
+    "jws": "ML-DSA-44"
+  },
+  "expect": {
+    "ok": null
+  }
+}

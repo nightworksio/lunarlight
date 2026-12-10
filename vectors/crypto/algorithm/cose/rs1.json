@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/rs1",
+  "input": {
+    "cose": -65535
+  },
+  "expect": {
+    "ok": {
+      "jws": null,
+      "http": null,
+      "cose": -65535,
+      "key": "rsa",
+      "signs": false
+    }
+  }
+}

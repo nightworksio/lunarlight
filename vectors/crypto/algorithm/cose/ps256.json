@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/ps256",
+  "input": {
+    "cose": -37
+  },
+  "expect": {
+    "ok": {
+      "jws": "PS256",
+      "http": null,
+      "cose": -37,
+      "key": "rsa",
+      "signs": true
+    }
+  }
+}

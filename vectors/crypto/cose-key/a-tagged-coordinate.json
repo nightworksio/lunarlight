@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "cose-key/a-tagged-coordinate",
+  "input": {
+    "hex": "a101c24101"
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

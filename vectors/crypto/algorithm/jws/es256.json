@@ -8,7 +8,9 @@
     "ok": {
       "jws": "ES256",
       "http": "ecdsa-p256-sha256",
-      "key": "ec_p256"
+      "cose": -7,
+      "key": "ec_p256",
+      "signs": true
     }
   }
 }

@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "der/an-implicit-tag-of-127",
+  "input": {
+    "hex": "9f7f0101"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "context",
+          "constructed": false,
+          "number": 127,
+          "content": "01"
+        }
+      ],
+      "rest": ""
+    }
+  }
+}

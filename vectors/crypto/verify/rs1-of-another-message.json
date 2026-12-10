@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "verify/rs1-of-another-message",
+  "input": {
+    "algorithm": "RsaPkcs1Sha1",
+    "key": {
+      "kty": "RSA",
+      "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+      "e": "AQAB"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmUu",
+    "signature": "dXDIwjz6ehCK2AFYSpENZYZS8IJLyrvLla/A5lkFy0QYtpd6II/jTrOCaKd1D+XkBYt+bVtMY8M14OPs77W3ZzhJQqbdHS6G/qxOHPZ4ThxNWl9SgDGSkvI0Z3eKuCcHQUXGhu9GdMBPblV6isQMFX4AvIUJzfQC3BtuO3GisjqfjTrGgbpYbTf21bTPGRYgDmFtoMGCZHrt8Re40VRxknpgDSSNu5+YzYLcPE7k902BwzsAp9gWa6xzsEVv4OyGPprjx3Hj2rx3wM8wYbAcylwGOWSzNf9Di1KmbCtVp7u/zJ3KoHwT+HxkWQg28a31ts9KeqmIAw/PvSZTH1HjcA=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

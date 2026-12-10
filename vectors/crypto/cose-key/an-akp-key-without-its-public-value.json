@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "cose-key/an-akp-key-without-its-public-value",
+  "input": {
+    "hex": "a2010703382f"
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/hmac-256-256",
+  "input": {
+    "cose": 5
+  },
+  "expect": {
+    "ok": {
+      "jws": "HS256",
+      "http": "hmac-sha256",
+      "cose": 5,
+      "key": "shared",
+      "signs": true
+    }
+  }
+}

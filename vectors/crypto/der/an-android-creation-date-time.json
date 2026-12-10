@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "der/an-android-creation-date-time",
+  "input": {
+    "hex": "3010bf853d0b020901762b2c1e4c000000"
+  },
+  "expect": {
+    "ok": {
+      "elements": [],
+      "rest": "3010bf853d0b020901762b2c1e4c000000"
+    }
+  }
+}

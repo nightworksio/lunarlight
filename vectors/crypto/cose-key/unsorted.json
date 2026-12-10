@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "cose-key/unsorted",
+  "input": {
+    "hex": "a203260102"
+  },
+  "expect": {
+    "error": "encoding"
+  }
+}

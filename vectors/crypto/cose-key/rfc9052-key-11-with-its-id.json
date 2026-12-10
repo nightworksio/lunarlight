@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "cose-key/rfc9052-key-11-with-its-id",
+  "input": {
+    "hex": "a601020242313103262001215820bac5b11cad8f99f9c72b05cf4b9e26d244dc189f745228255a219a86d6a09eff22582020138bf82dc1b6d562be0fa54ab7804a3a64b6d72ccfed6b6fb6ed28bbfc117e"
+  },
+  "expect": {
+    "ok": {
+      "cose": -7,
+      "kind": "ec_p256",
+      "length": 81,
+      "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEusWxHK2PmfnHKwXPS54m0kTcGJ90UiglWiGahtagnv8gE4v4LcG21WK+D6VKt4BKOmS21yzP7Wtvtu0ou/wRfg=="
+    }
+  }
+}

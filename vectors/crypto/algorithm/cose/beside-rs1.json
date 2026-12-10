@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/beside-rs1",
+  "input": {
+    "cose": -65534
+  },
+  "expect": {
+    "ok": null
+  }
+}

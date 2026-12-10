@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/hmac-384-384",
+  "input": {
+    "cose": 6
+  },
+  "expect": {
+    "ok": {
+      "jws": "HS384",
+      "http": null,
+      "cose": 6,
+      "key": "shared",
+      "signs": true
+    }
+  }
+}

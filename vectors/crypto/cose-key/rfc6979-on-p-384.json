@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "cose-key/rfc6979-on-p-384",
+  "input": {
+    "hex": "a501020338222002215830ec3a4e415b4e19a4568618029f427fa5da9a8bc4ae92e02e06aae5286b300c64def8f0ea9055866064a254515480bc132258308015d9b72d7d57244ea8ef9ac0c621896708a59367f9dfb9f54ca84b3f1c9db1288b231c3ae0d4fe7344fd2533264720"
+  },
+  "expect": {
+    "ok": {
+      "cose": -35,
+      "kind": "ec_p384",
+      "length": 110,
+      "spki": "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE7DpOQVtOGaRWhhgCn0J/pdqai8SukuAuBqrlKGswDGTe+PDqkFWGYGSiVFFUgLwTgBXZty19VyROqO+awMYhiWcIpZNn+d+59UyoSz8cnbEoiyMcOuDU/nNE/SUzJkcg"
+    }
+  }
+}

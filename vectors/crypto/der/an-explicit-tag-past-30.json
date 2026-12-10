@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "der/an-explicit-tag-past-30",
+  "input": {
+    "hex": "bf853d03020101"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "context",
+          "constructed": true,
+          "number": 701,
+          "content": "020101"
+        }
+      ],
+      "rest": ""
+    }
+  }
+}

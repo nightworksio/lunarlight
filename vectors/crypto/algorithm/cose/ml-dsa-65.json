@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/ml-dsa-65",
+  "input": {
+    "cose": -49
+  },
+  "expect": {
+    "ok": {
+      "jws": null,
+      "http": null,
+      "cose": -49,
+      "key": "ml_dsa_65",
+      "signs": false
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "der/a-tag-number-with-a-group-of-zero-first",
+  "input": {
+    "hex": "3f801f00"
+  },
+  "expect": {
+    "ok": {
+      "elements": [],
+      "rest": "3f801f00"
+    }
+  }
+}

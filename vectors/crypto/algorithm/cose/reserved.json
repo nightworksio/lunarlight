@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/reserved",
+  "input": {
+    "cose": 0
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "cose-key/rfc7515-a3-named-by-its-curve",
+  "input": {
+    "hex": "a50102032820012158207fcdce2770f6c45d4183cbee6fdb4b7b580733357be9ef13bacf6e3c7bd15445225820c7f144cd1bbd9b7e872cdfedb9eeb9f4b3695d6ea90b24ad8a4623288588e5ad"
+  },
+  "expect": {
+    "ok": {
+      "cose": -7,
+      "kind": "ec_p256",
+      "length": 77,
+      "spki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEf83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEXH8UTNG72bfocs3+257rn0s2ldbqkLJK2KRiMohYjlrQ=="
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/rs384",
+  "input": {
+    "cose": -258
+  },
+  "expect": {
+    "ok": {
+      "jws": "RS384",
+      "http": null,
+      "cose": -258,
+      "key": "rsa",
+      "signs": true
+    }
+  }
+}

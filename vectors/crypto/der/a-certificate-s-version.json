@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "der/a-certificate-s-version",
+  "input": {
+    "hex": "a003020102"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "context",
+          "constructed": true,
+          "number": 0,
+          "content": "020102"
+        }
+      ],
+      "rest": ""
+    }
+  }
+}

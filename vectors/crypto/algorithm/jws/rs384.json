@@ -8,7 +8,9 @@
     "ok": {
       "jws": "RS384",
       "http": null,
-      "key": "rsa"
+      "cose": -258,
+      "key": "rsa",
+      "signs": true
     }
   }
 }

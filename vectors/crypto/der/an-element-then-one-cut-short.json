@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "der/an-element-then-one-cut-short",
+  "input": {
+    "hex": "020105040501"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "universal",
+          "constructed": false,
+          "number": 2,
+          "content": "05"
+        }
+      ],
+      "rest": "040501"
+    }
+  }
+}

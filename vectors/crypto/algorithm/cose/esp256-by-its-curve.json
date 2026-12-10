@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/esp256-by-its-curve",
+  "input": {
+    "cose": -9
+  },
+  "expect": {
+    "ok": {
+      "jws": "ES256",
+      "http": "ecdsa-p256-sha256",
+      "cose": -7,
+      "key": "ec_p256",
+      "signs": true
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "algorithm/cose/es512-not-read",
+  "input": {
+    "cose": -36
+  },
+  "expect": {
+    "ok": null
+  }
+}

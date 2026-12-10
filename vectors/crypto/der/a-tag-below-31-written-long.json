@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "der/a-tag-below-31-written-long",
+  "input": {
+    "hex": "1f1e00"
+  },
+  "expect": {
+    "ok": {
+      "elements": [],
+      "rest": "1f1e00"
+    }
+  }
+}

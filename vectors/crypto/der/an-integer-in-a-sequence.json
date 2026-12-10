@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "der/an-integer-in-a-sequence",
+  "input": {
+    "hex": "3003020105"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "universal",
+          "constructed": true,
+          "number": 16,
+          "content": "020105"
+        }
+      ],
+      "rest": ""
+    }
+  }
+}

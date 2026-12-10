@@ -1,0 +1,38 @@
+{
+  "component": "crypto",
+  "case": "der/a-tag-of-each-class",
+  "input": {
+    "hex": "0201054100810100c100"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "universal",
+          "constructed": false,
+          "number": 2,
+          "content": "05"
+        },
+        {
+          "class": "application",
+          "constructed": false,
+          "number": 1,
+          "content": ""
+        },
+        {
+          "class": "context",
+          "constructed": false,
+          "number": 1,
+          "content": "00"
+        },
+        {
+          "class": "private",
+          "constructed": false,
+          "number": 1,
+          "content": ""
+        }
+      ],
+      "rest": ""
+    }
+  }
+}

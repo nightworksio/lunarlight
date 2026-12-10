@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "sign/es256-on-p384",
+  "input": {
+    "algorithm": "EcdsaP384Sha256",
+    "key": {
+      "kty": "EC",
+      "crv": "P-384",
+      "x": "7DpOQVtOGaRWhhgCn0J_pdqai8SukuAuBqrlKGswDGTe-PDqkFWGYGSiVFFUgLwT",
+      "y": "gBXZty19VyROqO-awMYhiWcIpZNn-d-59UyoSz8cnbEoiyMcOuDU_nNE_SUzJkcg",
+      "d": "a509rS4bjBwFsZh1tmWfTeI8O2Z78pe6mqR3QHhxN9iW1XJOTHCoJfhyyepg0u31"
+    },
+    "message": "dGhlIG1lc3NhZ2UgZXZlcnkgYWxnb3JpdGhtIHNpZ25zIGhlcmU="
+  },
+  "expect": {
+    "ok": null
+  }
+}

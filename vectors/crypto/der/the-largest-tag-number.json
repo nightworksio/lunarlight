@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "der/the-largest-tag-number",
+  "input": {
+    "hex": "ffffffff7f00"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "private",
+          "constructed": true,
+          "number": 268435455,
+          "content": ""
+        }
+      ],
+      "rest": ""
+    }
+  }
+}

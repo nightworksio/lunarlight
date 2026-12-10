@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "verify/es384-on-p256-checked-as-es256",
+  "input": {
+    "algorithm": "ES256",
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "YP7UuiVanTHJYet0xjVtaMBJuJI7Yfps5mliLmDyn7Y",
+      "y": "eQP-EAi4vJmkGunpVii8ZPLxsgwtfp9Rd6PClNRGIpk"
+    },
+    "message": "c2FtcGxl",
+    "signature": "Dq/qA5sg6bQjCfsdieITBXy/lz3Az8jxKe3dyADvdxlIYfBJHmmYuUVRk+NOew0oTd1xSadLlbkmHxOr3pQJVA=="
+  },
+  "expect": {
+    "ok": false
+  }
+}

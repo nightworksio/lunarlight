@@ -1,0 +1,18 @@
+{
+  "component": "crypto",
+  "case": "verify/es384-on-p256-handed-a-p384-key",
+  "input": {
+    "algorithm": "EcdsaP256Sha384",
+    "key": {
+      "kty": "EC",
+      "crv": "P-384",
+      "x": "7DpOQVtOGaRWhhgCn0J_pdqai8SukuAuBqrlKGswDGTe-PDqkFWGYGSiVFFUgLwT",
+      "y": "gBXZty19VyROqO-awMYhiWcIpZNn-d-59UyoSz8cnbEoiyMcOuDU_nNE_SUzJkcg"
+    },
+    "message": "c2FtcGxl",
+    "signature": "Dq/qA5sg6bQjCfsdieITBXy/lz3Az8jxKe3dyADvdxlIYfBJHmmYuUVRk+NOew0oTd1xSadLlbkmHxOr3pQJVA=="
+  },
+  "expect": {
+    "error": "wrong_key"
+  }
+}

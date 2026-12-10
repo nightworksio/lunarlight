@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "der/nothing",
+  "input": {
+    "hex": ""
+  },
+  "expect": {
+    "ok": {
+      "elements": [],
+      "rest": ""
+    }
+  }
+}

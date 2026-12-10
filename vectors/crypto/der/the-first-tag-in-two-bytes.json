@@ -1,0 +1,20 @@
+{
+  "component": "crypto",
+  "case": "der/the-first-tag-in-two-bytes",
+  "input": {
+    "hex": "1f1f00"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "universal",
+          "constructed": false,
+          "number": 31,
+          "content": ""
+        }
+      ],
+      "rest": ""
+    }
+  }
+}

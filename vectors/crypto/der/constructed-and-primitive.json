@@ -1,0 +1,38 @@
+{
+  "component": "crypto",
+  "case": "der/constructed-and-primitive",
+  "input": {
+    "hex": "a0006000e000a103020107"
+  },
+  "expect": {
+    "ok": {
+      "elements": [
+        {
+          "class": "context",
+          "constructed": true,
+          "number": 0,
+          "content": ""
+        },
+        {
+          "class": "application",
+          "constructed": true,
+          "number": 0,
+          "content": ""
+        },
+        {
+          "class": "private",
+          "constructed": true,
+          "number": 0,
+          "content": ""
+        },
+        {
+          "class": "context",
+          "constructed": true,
+          "number": 1,
+          "content": "020107"
+        }
+      ],
+      "rest": ""
+    }
+  }
+}
