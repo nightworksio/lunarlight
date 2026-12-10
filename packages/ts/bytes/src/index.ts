@@ -9,7 +9,7 @@
 export { base64, fromBase64, fromLenientBase64 } from './base64.ts';
 export { counts } from './bounds.ts';
 export { RefusedAt } from './refused.ts';
-export { hex, sha256 } from './sha256.ts';
+export { hex, Sha256, sha256 } from './sha256.ts';
 export {
     type Bytes,
     debugQuoted,

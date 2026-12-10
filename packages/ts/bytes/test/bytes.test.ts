@@ -14,6 +14,7 @@ import {
     lower,
     upper,
     same,
+    Sha256,
     sha256,
     textOf,
     utf8,
@@ -199,6 +200,35 @@ test('the digest is SHA-256 across the edges of a block', () => {
         'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0',
     );
     expect(sha256(utf8('abc'))).toHaveLength(32);
+});
+
+test('a digest taken as its bytes come is that of them all, and may be asked for at any point', () => {
+    const bytes = Uint8Array.from({ length: 300 }, (_, at) => (at * 7) % 256);
+    for (const cuts of [
+        [],
+        [0],
+        [1],
+        [63],
+        [64],
+        [65],
+        [3, 70, 71, 200],
+        [55, 56, 120, 128, 129],
+    ]) {
+        const hash = new Sha256();
+        let from = 0;
+        for (const cut of [...cuts, bytes.length]) {
+            hash.update(bytes.subarray(from, cut));
+            expect(hex(hash.digest()), String(cut)).toBe(hex(sha256(bytes.subarray(0, cut))));
+            from = cut;
+        }
+        // Asking leaves it as it was.
+        expect(hex(hash.digest())).toBe(hex(sha256(bytes)));
+    }
+    // A view into a larger buffer is read from where it starts.
+    const inside = new Uint8Array(200).fill(0x61).subarray(5, 133);
+    expect(hex(new Sha256().update(inside).digest())).toBe(
+        hex(sha256(new Uint8Array(128).fill(0x61))),
+    );
 });
 
 test('bytes are written in lower-case hexadecimal, two digits to a byte', () => {
