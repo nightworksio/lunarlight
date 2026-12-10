@@ -12,6 +12,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
 
+use lunarlight_http::idempotency::is_uuid;
 use lunarlight_json::Pointer;
 use serde_json::{Map, Number, Value};
 
@@ -168,7 +169,7 @@ impl Alike {
 
     /// The shape `text` takes, where it is one held to its shape.
     fn shape(&self, text: &str) -> Option<Shape> {
-        if self.uuids && uuid(text) {
+        if self.uuids && is_uuid(text) {
             Some(Shape::Uuid)
         } else if self.hex.contains(&text.len())
             && text.bytes().all(|byte| byte.is_ascii_hexdigit())
@@ -295,15 +296,6 @@ fn documented(text: &str) -> Option<Value> {
     serde_json::from_str::<Value>(text)
         .ok()
         .filter(|value| value.is_array() || value.is_object())
-}
-
-/// Whether `text` is a UUID in its hyphenated form.
-fn uuid(text: &str) -> bool {
-    let groups: Vec<&str> = text.split('-').collect();
-    groups.len() == 5
-        && groups.iter().zip([8, 4, 4, 4, 12]).all(|(group, len)| {
-            group.len() == len && group.bytes().all(|byte| byte.is_ascii_hexdigit())
-        })
 }
 
 /// Whether `text` is an RFC 3339 `date-time`, a day that is in the calendar
