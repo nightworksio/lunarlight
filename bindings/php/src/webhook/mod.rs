@@ -56,12 +56,21 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 /// The package's `Refused` for what the bridge refused, of its kind and
 /// with what it is about. A failure of the bridge's own, which no caller
 /// can have caused, is an `Error`.
+///
+/// The package's `Reason` names a critical header and an unfit key as it
+/// names an algorithm that is not accepted, `algorithm`, and has no place
+/// for which time is not accepted: the extension answers as the package
+/// does.
 fn refusal(failure: &Failure) -> PhpException {
     if [Failure::REQUEST, Failure::UNANSWERED].contains(&failure.kind) {
         return failure::failed("the engine did not answer", &failure.message);
     }
     let what = failure.detail.get("what").and_then(Value::as_str);
-    let made = failure::case("Lunarlight\\Webhook\\Reason", failure.kind)
+    let kind = match failure.kind {
+        "critical" | "unfit_key" => "algorithm",
+        kind => kind,
+    };
+    let made = failure::case("Lunarlight\\Webhook\\Reason", kind)
         .and_then(|reason| failure::new("Lunarlight\\Webhook\\Refused", vec![&reason, &what]));
     failure::thrown_or(made)
 }
