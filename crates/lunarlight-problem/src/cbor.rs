@@ -62,11 +62,15 @@ mod tests {
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }
         assert_eq!(
-            refusal(&[0x01, 0x02], Limits::new()).explain(UNREADABLE).means(),
+            refusal(&[0x01, 0x02], Limits::new())
+                .explain(UNREADABLE)
+                .means(),
             "Nothing in it is read: CBOR is read in the one form CTAP2 writes it."
         );
         assert_eq!(
-            refusal(&[0x01, 0x02], Limits::new().bytes(1)).explain(UNREADABLE).means(),
+            refusal(&[0x01, 0x02], Limits::new().bytes(1))
+                .explain(UNREADABLE)
+                .means(),
             "Nothing in it is read: it is larger than is read here."
         );
     }
