@@ -409,6 +409,24 @@ fn android_reads_its_escapes_quotes_and_spaces_where_they_are_written() {
     assert_eq!(found(Style::Android, "trailing \\"), Vec::<String>::new());
 }
 
+/// A quote that closes within a placeholder leaves the white space after it
+/// to be read as one space, a flag: the placeholder's own bytes, read alone,
+/// open the quote instead, which reads the white space as itself.
+#[test]
+fn android_reads_white_space_past_a_quote_that_closes_within_a_placeholder() {
+    let text = ":\"i(%\"\n\n\n\n\ng";
+    assert_eq!(
+        found(Style::Android, text),
+        ["%\"\n\n\n\n\ng|next:1|\n\n\n\n\ng|f"]
+    );
+    assert_eq!(
+        Style::Android
+            .find("%\"\n\n\n\n\ng")
+            .map_err(|error| error.kind()),
+        Err("unknown_conversion")
+    );
+}
+
 #[test]
 fn android_refuses_what_the_resource_compiler_or_java_does() {
     for (text, kind, span) in [
