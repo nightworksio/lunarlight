@@ -28,16 +28,64 @@ type Members = Readonly<Record<string, unknown>>;
 /** The key a JWK holds, and its private half where it has one. */
 type Held = readonly [SharedKey | PublicKey, PrivateKey | undefined];
 
-/** How much of a JWK set is read. */
-export interface Limits {
-    /** The most bytes of JSON. */
-    readonly bytes: number;
-    /** The most keys in the set, those passed over among them. */
-    readonly keys: number;
-}
+/** The most bytes of JSON a set is read from by default: 256 KiB, as in Rust. */
+const BYTES = 256 * 1024;
 
-/** Room for every key a provider publishes at once, several times over: 256 KiB and 64 keys. */
-export const LIMITS: Limits = { bytes: 256 * 1024, keys: 64 };
+/** The most keys a set holds by default: 64, as in Rust. */
+const KEYS = 64;
+
+/**
+ * How much of a JWK set is read: how many bytes of JSON, and how many keys, those passed over
+ * among them. 256 KiB and 64 keys, as in Rust: room for every key a provider publishes at once,
+ * several times over.
+ *
+ * `new Limits()` gives those, and each method that sets a bound answers new limits.
+ */
+export class Limits {
+    readonly #bytes: number;
+    readonly #keys: number;
+
+    /**
+     * At most `bytes` bytes of JSON, at most `keys` keys.
+     *
+     * @throws {RangeError} where either is not a whole number, or is negative
+     */
+    constructor(bytes: number = BYTES, keys: number = KEYS) {
+        if (![bytes, keys].every((bound) => Number.isSafeInteger(bound) && bound >= 0)) {
+            throw new RangeError('limits are whole numbers, not negative');
+        }
+        this.#bytes = bytes;
+        this.#keys = keys;
+    }
+
+    /**
+     * The same limits, reading at most `bytes` bytes of JSON.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    bytes(bytes: number): Limits {
+        return new Limits(bytes, this.#keys);
+    }
+
+    /**
+     * The same limits, reading a set of at most `keys` keys, those passed over among them.
+     *
+     * @throws {RangeError} where it is not a whole number, or is negative
+     */
+    keys(keys: number): Limits {
+        return new Limits(this.#bytes, keys);
+    }
+
+    /** The most bytes of JSON. */
+    mostBytes(): number {
+        return this.#bytes;
+    }
+
+    /** The most keys in the set, those passed over among them. */
+    mostKeys(): number {
+        return this.#keys;
+    }
+}
 
 /** The JWK the members `members` are, named `name`; made inside {@link Jwk}, which alone constructs one. */
 let fromMembers: (members: Members, name: string | undefined) => Jwk;
@@ -190,16 +238,16 @@ export class JwkSet {
      * `too_large` where `json` passes a limit, and of `json` where it is not a JSON object with a
      * list of `keys`.
      */
-    static read(json: string | Uint8Array, limits: Limits = LIMITS): JwkSet {
+    static read(json: string | Uint8Array, limits: Limits = new Limits()): JwkSet {
         const bytes = typeof json === 'string' ? utf8(json) : json;
-        if (bytes.length > limits.bytes) {
+        if (bytes.length > limits.mostBytes()) {
             refused('too_large');
         }
         const listed = (parsed(bytes) ?? refused('json'))['keys'];
         if (!Array.isArray(listed)) {
             refused('json');
         }
-        if (listed.length > limits.keys) {
+        if (listed.length > limits.mostKeys()) {
             refused('too_large');
         }
         const keys: Jwk[] = [];

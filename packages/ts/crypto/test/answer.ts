@@ -15,7 +15,7 @@ import {
     type Framing,
     Jwk,
     JwkSet,
-    LIMITS,
+    Limits,
     Parts,
     PrivateKey,
     PublicKey,
@@ -110,8 +110,8 @@ function setOf(input: Fields): JwkSet {
     return JwkSet.read(
         written,
         limits === undefined
-            ? LIMITS
-            : { bytes: Number(limits['bytes']), keys: Number(limits['keys']) },
+            ? new Limits()
+            : new Limits().bytes(Number(limits['bytes'])).keys(Number(limits['keys'])),
     );
 }
 

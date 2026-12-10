@@ -48,8 +48,8 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   character, a number past the largest and a value nested deeper than 127
   are refused. A private RSA key is read with its primes, as every library
   signs with them, and one of more primes is refused.
-- `JwkSet.read` reads the keys an issuer publishes, within `LIMITS` (256
-  KiB and 64 keys) or the `Limits` given. A member it cannot read is passed
+- `JwkSet.read` reads the keys an issuer publishes, within `Limits`: 256
+  KiB and 64 keys, or the bounds its `bytes` and `keys` set. A member it cannot read is passed
   over, as RFC 7517 allows, so one key of a new kind does not stop the
   others from being found: `skipped` counts them and `skips` says whether
   one of them had an id. `find` looks a key up by its `kid` and `only` is

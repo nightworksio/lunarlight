@@ -9,7 +9,7 @@ import {
     JwkSet,
     JwsError,
     KeyError,
-    LIMITS,
+    Limits,
     MOST_COMPACT_BYTES,
     MOST_SIGNATURE_BYTES,
     PublicKey,
@@ -91,14 +91,25 @@ describe('a JWK set', () => {
         }
         const three = JSON.stringify({ keys: [OCT, OCT, OCT] });
         expect(JwkSet.read(utf8(three)).keys()).toHaveLength(3);
-        const tight = { bytes: three.length, keys: 2 };
-        expect(() => JwkSet.read(three, tight)).toThrow(
+        const limits = new Limits().bytes(three.length);
+        expect(() => JwkSet.read(three, limits.keys(2))).toThrow(
             expect.objectContaining({ kind: 'too_large' }),
         );
-        expect(() => JwkSet.read(three, { ...LIMITS, bytes: three.length - 1 })).toThrow(
+        expect(() => JwkSet.read(three, limits.bytes(three.length - 1))).toThrow(
             expect.objectContaining({ kind: 'too_large' }),
         );
-        expect(JwkSet.read(three, { bytes: three.length, keys: 3 }).keys()).toHaveLength(3);
+        expect(JwkSet.read(three, limits.keys(3)).keys()).toHaveLength(3);
+    });
+
+    test('its limits are 256 KiB and 64 keys, each set by a method named after it', () => {
+        const limits = new Limits();
+        expect([limits.mostBytes(), limits.mostKeys()]).toEqual([256 * 1024, 64]);
+        const set = limits.keys(2).bytes(3);
+        expect([set.mostBytes(), set.mostKeys()]).toEqual([3, 2]);
+        for (const bound of [-1, 0.5, Number.NaN]) {
+            expect(() => limits.bytes(bound)).toThrow(RangeError);
+            expect(() => limits.keys(bound)).toThrow(RangeError);
+        }
     });
 });
 

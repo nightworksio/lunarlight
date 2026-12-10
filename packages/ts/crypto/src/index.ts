@@ -63,7 +63,7 @@ export {
 export { base64url, fromBase64url } from './base64url.ts';
 export { signatureFromDer, signatureToDer } from './ecdsa.ts';
 export { KeyError, type Reason } from './error.ts';
-export { Jwk, JwkSet, LIMITS, type Limits } from './jwk.ts';
+export { Jwk, JwkSet, Limits } from './jwk.ts';
 export {
     Compact,
     JwsError,
