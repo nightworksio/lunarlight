@@ -565,7 +565,10 @@ lunarlight/
   `ical_read` (any bytes read as calendars within their limits, every
   calendar, event and free/busy answer written back and read as itself, a
   refusal on a line the bytes have, and a year's occurrences, alarms and
-  busy times each within their bounds and the window), five of
+  busy times each within their bounds and the window), `chat_post` (any
+  post written for each vendor, the request of every message within the
+  vendor's bounds and a webhook's URL shown by its origin alone, and any
+  answer read), five of
   `markdown` (`parse` in every combination of its options, front matter
   read and one field written back, `chat` over every kind of profile, a
   text cut into parts that each fit, and HTML read into its three forms),

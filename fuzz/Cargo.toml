@@ -20,6 +20,7 @@ lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
 lunarlight-backoff = { path = "../crates/lunarlight-backoff" }
 # The keys and attestations of passkeys, read in CTAP2's canonical form.
 lunarlight-cbor = { path = "../crates/lunarlight-cbor" }
+lunarlight-chat = { path = "../crates/lunarlight-chat" }
 lunarlight-ci = { path = "../crates/lunarlight-ci" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
@@ -220,6 +221,15 @@ bench = false
 [[bin]]
 name = "cbor_read"
 path = "fuzz_targets/cbor_read.rs"
+test = false
+doc = false
+bench = false
+
+# `chat`: any post written for each vendor within its bounds, and any
+# answer read.
+[[bin]]
+name = "chat_post"
+path = "fuzz_targets/chat_post.rs"
 test = false
 doc = false
 bench = false

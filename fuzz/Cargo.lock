@@ -697,6 +697,19 @@ name = "lunarlight-cbor"
 version = "0.0.0"
 
 [[package]]
+name = "lunarlight-chat"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-markdown",
+ "lunarlight-secret",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "lunarlight-ci"
 version = "0.0.0"
 dependencies = [
@@ -820,6 +833,7 @@ dependencies = [
  "lunarlight-activitypub",
  "lunarlight-backoff",
  "lunarlight-cbor",
+ "lunarlight-chat",
  "lunarlight-ci",
  "lunarlight-codeowners",
  "lunarlight-config",
