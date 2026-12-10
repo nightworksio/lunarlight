@@ -279,6 +279,14 @@ impl<'a> Node<'a> {
         })
     }
 
+    /// What its key says, when it is the value of a member of an object,
+    /// and nothing, `""`, for an item of an array or the document's own
+    /// value: the name a member is looked up by.
+    #[must_use]
+    pub fn name(&self) -> &'a str {
+        self.key().map_or("", |key| key.name())
+    }
+
     /// Whether a later member of its object has the same key, so that a
     /// reader that keeps one of the two never sees this one.
     #[must_use]

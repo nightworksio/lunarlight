@@ -403,10 +403,7 @@ fn step_into<'a>(node: Node<'a>, step: Step<'_>) -> Result<Node<'a>, Kind> {
 /// when there are more than one and their keys are in order, and otherwise
 /// after the last.
 fn ordered(object: Node<'_>, key: &str) -> usize {
-    let keys: Vec<&str> = object
-        .children()
-        .filter_map(|child| Some(child.key()?.name()))
-        .collect();
+    let keys: Vec<&str> = object.children().map(|child| child.name()).collect();
     if keys.len() > 1 && keys.is_sorted() {
         keys.partition_point(|other| *other < key)
     } else {

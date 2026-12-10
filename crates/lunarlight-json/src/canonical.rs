@@ -117,7 +117,7 @@ impl<'a> Node<'a> {
                 }
                 top.started = true;
                 if top.keyed {
-                    quote(&mut out, child.key().map_or("", |key| key.name()));
+                    quote(&mut out, child.name());
                     out.push(':');
                 }
                 next = Some(child);
@@ -133,12 +133,9 @@ impl<'a> Node<'a> {
 /// their keys' UTF-16 code units, which is the order ECMAScript sorts
 /// strings in and differs from the order of their bytes past U+FFFF.
 fn sorted(mut members: Vec<Node<'_>>) -> Result<Vec<Node<'_>>, Error> {
-    fn name<'a>(node: &Node<'a>) -> &'a str {
-        node.key().map(|key| key.name()).unwrap_or_default()
-    }
-    members.sort_by(|left, right| utf16_order(name(left), name(right)));
+    members.sort_by(|left, right| utf16_order(left.name(), right.name()));
     if let Some(repeated) = members.windows(2).find_map(|pair| match pair {
-        [earlier, later] if name(earlier) == name(later) => Some(*later),
+        [earlier, later] if earlier.name() == later.name() => Some(*later),
         _ => None,
     }) {
         let at = repeated

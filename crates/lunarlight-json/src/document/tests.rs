@@ -69,6 +69,15 @@ fn a_key_knows_its_bytes_and_what_it_says() {
     assert!(document.root().key().is_none());
     let one = document.find(&[Step::Key("n"), Step::Index(0)]);
     assert!(one.is_some_and(|node| node.key().is_none()));
+    // A member is named by what its key says, and an item or the root by nothing.
+    let names: Vec<&str> = document
+        .root()
+        .children()
+        .map(|member| member.name())
+        .collect();
+    assert_eq!(names, ["a", "b", "n", "a"]);
+    assert_eq!(document.root().name(), "");
+    assert_eq!(one.map(|node| node.name()), Some(""));
 }
 
 #[test]
