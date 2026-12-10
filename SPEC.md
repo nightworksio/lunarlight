@@ -91,7 +91,7 @@ HTTP fixtures, and `doctor` reports.
 
 1. **Independence.** Each component is one crate (plus its PHP and TS
    twins). A component may depend only on components in a lower layer (2.2),
-   with the five exceptions 2.2 lists. An architecture test reads
+   with the six exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge, and on a core
    crate that names an adapter as more than a dev-dependency where its row
    does not allow it. The table it
@@ -203,7 +203,7 @@ tools        check
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with five exceptions:
+or a higher one, with six exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `egress-reqwest`,
    `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
@@ -227,6 +227,9 @@ or a higher one, with five exceptions:
    keeps to its layer.
 5. `shown` uses `lines`, in its own layer, for where a line ends: `lines`
    names nothing, so no circle can close through it.
+6. `units` uses `named`, in its own layer, to find a unit by its symbol
+   and the symbol a misspelt one meant: `named` names nothing, so no
+   circle can close through it.
 
 The `lunarlight` crate stands above the five layers (ADR-0011). It names
 every component of the root workspace but `testkit`, which is never shipped,

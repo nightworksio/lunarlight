@@ -48,7 +48,7 @@ not bring the others with it.
    harnesses, the programs that run the components to prove them: the fuzz
    targets and the Rust probes of the TypeScript packages' tests.
 
-3. **Five edges that are not downward are allowed, and each is listed:**
+3. **Six edges that are not downward are allowed, and each is listed:**
    - An adapter names the component it adapts, in its own layer. The
      adapter exists to keep a runtime, or a library that does not build
      everywhere, out of that component. The backends behind a JavaScript
@@ -62,6 +62,8 @@ not bring the others with it.
      through it.
    - `shown` names `lines`, in its own layer, for where a line ends:
      `lines` names nothing either.
+   - `units` names `named`, in its own layer, to find a unit by its
+     symbol: `named` names nothing either.
    - Any component names `testkit` and `cassette` as dev-dependencies. A
      fake of a port is how the crate that declares the port tests itself,
      a recording is how a flow is replayed, and a dev-dependency is not

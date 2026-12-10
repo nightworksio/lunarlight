@@ -61,8 +61,13 @@ pub(super) const ROWS: &[Component] = &[
     // attestations of passkeys. It names nothing.
     core("lunarlight-cbor", Layer::Base),
     // Sizes in bytes, read and written in decimal and binary units, each
-    // by its own symbol. It names nothing.
-    core("lunarlight-units", Layer::Base),
+    // by its own symbol. Its units are found by their symbols through
+    // `named`, a sideways edge SPEC 2.2 lists: `named` names nothing, so no
+    // circle can close through it.
+    Component {
+        siblings: &["lunarlight-named"],
+        ..core("lunarlight-units", Layer::Base)
+    },
     // The plumbing every port has: the boxed future, the twin and the
     // forwards, written by one declarative macro. It names nothing, so the
     // ports of its own layer are written with it.
