@@ -50,7 +50,9 @@ impl ReqwestHttp {
             Proxy::Direct => builder.no_proxy(),
             _ if policy.outward == Outward::Only => return Err(BuildError::Proxied),
             Proxy::Environment => {
-                let named = ENVIRONMENT.iter().filter_map(|name| std::env::var(name).ok());
+                let named = ENVIRONMENT
+                    .iter()
+                    .filter_map(|name| std::env::var(name).ok());
                 refuse_a_user_in_the_clear(named)?;
                 builder
             }
@@ -114,8 +116,9 @@ fn refuse_a_user_in_the_clear<S: AsRef<str>>(
     });
     if told_in_the_clear {
         return Err(BuildError::Proxy {
-            reason: "its user would be sent in the clear, so it is reached over https or told no user"
-                .to_owned(),
+            reason:
+                "its user would be sent in the clear, so it is reached over https or told no user"
+                    .to_owned(),
         });
     }
     Ok(())
