@@ -263,6 +263,28 @@ impl<'a> Compact<'a> {
         &self.signature
     }
 
+    /// The claims the token makes of itself, its payload as a JSON object,
+    /// read without its signature checked.
+    ///
+    /// For a party that hands a token on and has to know what it says of
+    /// itself first, such as which audience it names. Nothing it says is
+    /// taken on its word here: whoever the token is for checks its
+    /// signature. A token with no signature at all is not taken for one.
+    ///
+    /// # Errors
+    ///
+    /// [`JwsError::Malformed`] where the signature is empty or the payload
+    /// is not a JSON object.
+    pub fn unverified_claims(&self) -> Result<Map<String, Value>, JwsError> {
+        if self.signature.is_empty() {
+            return Err(JwsError::Malformed);
+        }
+        match serde_json::from_slice(&self.payload) {
+            Ok(Value::Object(claims)) => Ok(claims),
+            _ => Err(JwsError::Malformed),
+        }
+    }
+
     /// The algorithm the header names, where it is one of `accepted` and the
     /// header marks no member as critical.
     ///

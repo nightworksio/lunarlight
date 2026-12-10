@@ -46,6 +46,25 @@ fn shared(id: Option<&str>, more: &str) -> JwkSet {
     JwkSet::read(text.as_bytes()).unwrap()
 }
 
+/// What a token says of itself is read where it is signed and says it as
+/// a JSON object, whatever signs it.
+#[test]
+fn the_claims_a_signed_token_makes_are_read_unverified() {
+    let claims = |token: &str| Compact::read(token).and_then(|read| read.unverified_claims());
+    let said = claims(&token(r#"{"alg":"none"}"#, r#"{"aud":"x","n":1}"#, b"s")).unwrap();
+    assert_eq!(said.get("aud"), Some(&Value::from("x")));
+    assert_eq!(said.len(), 2);
+    for refused in [
+        token(r#"{"alg":"HS256"}"#, r#"{"aud":"x"}"#, b""),
+        token(r#"{"alg":"HS256"}"#, r#"["x"]"#, b"s"),
+        token(r#"{"alg":"HS256"}"#, "1", b"s"),
+        token(r#"{"alg":"HS256"}"#, "{", b"s"),
+        token(r#"{"alg":"HS256"}"#, "", b"s"),
+    ] {
+        assert_eq!(claims(&refused), Err(JwsError::Malformed), "{refused}");
+    }
+}
+
 #[test]
 fn the_signing_input_and_the_token_are_written_in_base64url() {
     let input = signing_input(b"{\"alg\":\"HS256\"}", &[0xfb, 0xff]);
