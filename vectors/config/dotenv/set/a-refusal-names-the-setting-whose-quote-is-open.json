@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "dotenv/set/a-refusal-names-the-setting-whose-quote-is-open",
+  "input": {
+    "text": "K=\"'\"\nQ='\"'\nA=\"never closed\nB=1\n",
+    "key": "B",
+    "value": "a b"
+  },
+  "expect": {
+    "ok": {
+      "at": 12,
+      "error": "unclosed",
+      "line": 3
+    }
+  }
+}
