@@ -98,6 +98,7 @@ lunarlight-token = { path = "crates/lunarlight-token" }
 lunarlight-units = { path = "crates/lunarlight-units" }
 lunarlight-version = { path = "crates/lunarlight-version" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
+lunarlight-webauthn = { path = "crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "crates/lunarlight-webpush" }
 lunarlight-xml = { path = "crates/lunarlight-xml" }
 lunarlight-yaml = { path = "crates/lunarlight-yaml" }

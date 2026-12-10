@@ -1,0 +1,50 @@
+[package]
+name = "lunarlight-webauthn"
+description = "Passkeys on the server: Web Authentication's registration and authentication checked by a relying party, sans I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# An AAGUID written as the text of a UUID.
+base16ct.workspace = true
+# The bytes of the options, the responses, the ceremonies and the records,
+# in base64url as Web Authentication's JSON writes them.
+base64.workspace = true
+# The moment a challenge was issued, and the one it is checked at.
+jiff.workspace = true
+# The attestation object, the authenticator data's key and its extensions.
+lunarlight-cbor.workspace = true
+# The passkey's key in its COSE form, the port its signatures are checked
+# through, and the SHA-256 of the client data and of the relying party's id.
+lunarlight-crypto.workspace = true
+# The settings and formats found again by the names they are written as.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The port a challenge is drawn through.
+lunarlight-rand.workspace = true
+# The client data, the responses, the configuration, the ceremonies and the
+# records are JSON. Each text is bounded before it is read, and the parser
+# bounds how deep it goes.
+serde_json.workspace = true
+
+[dev-dependencies]
+# The keys of the specification's examples, and signatures made with them.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "ml-dsa", "rsa"] }
+# The private key an example signs with, handed over as a secret.
+lunarlight-secret.workspace = true
+# Verifiers that refuse when asked to, the random bytes a ceremony draws,
+# every vector answered, and the tables the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["crypto", "rand", "tables", "vectors"] }
+
+[lints]
+workspace = true

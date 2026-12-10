@@ -1,0 +1,71 @@
+# lunarlight-webauthn
+
+Layer 2, engines: passkeys on the server, Web Authentication's
+registration and authentication checked by a relying party, sans I/O.
+
+A passkey is a key pair an authenticator makes for one relying party: a
+phone, a laptop's chip or a security key keeps the private half, and
+the relying party keeps the public half. To register one, the relying
+party hands the browser options with a random challenge, and checks
+what the browser hands back: the client data, which says which page
+asked; the authenticator data, which says which relying party the key
+is for, whether the person was present and verified, and the key
+itself in its COSE form; and the attestation, which says what made it.
+To sign in, it hands out another challenge and checks the signature
+over it. Every check is one an attacker probes, so each is made here,
+in the order Web Authentication Level 3 has a relying party make them
+(sections 7.1 and 7.2), and the first that fails names the refusal.
+
+What is here:
+
+- `RelyingParty`, who asks: its id and name, the exact origins its
+  pages and apps are at, and what it takes, built by
+  `RelyingParty::builder` or read from JSON by
+  `RelyingParty::from_json`, and refused then where it could not hold.
+  Its defaults are the safe ones: the user verified
+  (a `Requirement`), only `none` and `packed` self-attestation
+  (`Format`), a ceremony in a frame of another origin refused, a
+  signature counter that must go up where one counts (`Counter`), and
+  synced passkeys taken (`Backup`), with the `ALGORITHMS` and a
+  challenge that stands for `LIFETIME` seconds.
+- `RelyingParty::begin_registration` and
+  `RelyingParty::begin_authentication`, which draw a challenge from
+  `lunarlight-rand`'s `Random` and write the
+  options a browser's `parseCreationOptionsFromJSON()` and
+  `parseRequestOptionsFromJSON()` read, with the `Ceremony` the caller
+  keeps until the browser answers, as JSON.
+- `RegistrationResponse` and `AuthenticationResponse`, what the
+  browser's `toJSON()` hands back, read within
+  `MOST_RESPONSE_BYTES`.
+- `RelyingParty::register`, which checks a registration and answers
+  the passkey's `CredentialRecord`, and
+  `RelyingParty::authenticate`, which checks an assertion against
+  that record and answers it brought up to date. A record is written as
+  JSON, the same in every language.
+- `AuthenticatorData`, the authenticator's data read within bounds:
+  attested data and extensions only where the flags say, and nothing
+  after them.
+- `Error`, why, by its `Kind`, one name in every language.
+
+With the `problem` feature, which is off by default, an `Error`
+explains itself as a `lunarlight_problem::Problem`.
+
+Nothing is fetched and nothing is kept: the caller stores the ceremony
+and the records, hands them back with the browser's answer and the time,
+and drops a ceremony once it is answered, taken or refused, so that a
+challenge is answered once. Signatures are checked through
+`lunarlight-crypto`'s `Verifier` port,
+and CBOR and COSE are read by `lunarlight-cbor` and `lunarlight-crypto`
+within their bounds.
+
+A refusal's kind is for the caller's logs. A person is shown one
+refusal whatever the kind: one that tells a wrong origin from a wrong
+challenge from a wrong signature answers the questions of whoever
+probes it.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

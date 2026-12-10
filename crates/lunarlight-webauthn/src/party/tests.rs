@@ -1,0 +1,176 @@
+use super::*;
+use crate::testing::configuration;
+
+/// The kind a configuration with `more` members is refused with.
+fn refused(more: &str) -> &'static str {
+    RelyingParty::from_json(configuration(more).as_bytes())
+        .unwrap_err()
+        .kind()
+}
+
+#[test]
+fn a_relying_party_has_safe_defaults() {
+    let party = RelyingParty::from_json(configuration("").as_bytes()).unwrap();
+    assert_eq!(party.id(), "example.org");
+    assert_eq!(party.origins(), ["https://example.org"]);
+    assert_eq!(party.algorithms(), ALGORITHMS);
+    assert_eq!(party.user_verification, Requirement::Required);
+    assert_eq!(party.discoverable, Requirement::Preferred);
+    assert_eq!(party.formats, [Format::None, Format::Packed]);
+    assert_eq!(party.counter, Counter::Increasing);
+    assert_eq!(party.backup, Backup::Allowed);
+    assert_eq!(party.lifetime, LIFETIME);
+    assert_eq!(party.top_origins, [] as [String; 0]);
+    assert_eq!(
+        RelyingParty::builder("example.org", "Example")
+            .origin("https://example.org")
+            .build(),
+        Ok(party)
+    );
+}
+
+#[test]
+fn every_setting_is_read_from_a_configuration() {
+    let party = RelyingParty::from_json(
+        configuration(
+            r#""top_origins":["https://example.com"],"user_verification":"discouraged","discoverable":"required","algorithms":[-19,-8],"formats":["packed"],"counter":"unchecked","backup":"refused","lifetime":600,"origins":["http://localhost:3000"]"#,
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+    // A member written twice is read as its last, as JSON is in every
+    // language.
+    assert_eq!(party.origins(), ["http://localhost:3000"]);
+    assert_eq!(party.top_origins, ["https://example.com"]);
+    assert_eq!(party.user_verification, Requirement::Discouraged);
+    assert_eq!(party.discoverable, Requirement::Required);
+    assert_eq!(party.algorithms(), [-19, -8]);
+    assert!(party.takes(Algorithm::Ed25519));
+    assert!(!party.takes(Algorithm::EcdsaP256Sha256));
+    assert_eq!(party.formats, [Format::Packed]);
+    assert_eq!(party.counter, Counter::Unchecked);
+    assert_eq!(party.backup, Backup::Refused);
+    assert_eq!(party.lifetime, MOST_LIFETIME);
+}
+
+#[test]
+fn a_configuration_that_could_not_hold_is_refused_when_it_is_built() {
+    let cases = [
+        (r#""more":1"#, "configuration"),
+        (r#""origins":"https://example.org""#, "configuration"),
+        (r#""origins":[1]"#, "configuration"),
+        (r#""user_verification":"always""#, "configuration"),
+        (r#""discoverable":true"#, "configuration"),
+        (r#""algorithms":["ES256"]"#, "configuration"),
+        (r#""algorithms":-7"#, "configuration"),
+        (r#""counter":"none""#, "configuration"),
+        (r#""backup":"no""#, "configuration"),
+        (r#""lifetime":"300""#, "configuration"),
+        (r#""lifetime":-1"#, "configuration"),
+        (r#""origins":["https://example.org/"]"#, "origins"),
+        (
+            r#""origins":["https://example.org","https://example.org"]"#,
+            "origins",
+        ),
+        (r#""origins":[]"#, "origins"),
+        (
+            r#""top_origins":["android:apk-key-hash:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]"#,
+            "top_origins",
+        ),
+        (
+            r#""top_origins":["https://a.example","https://a.example"]"#,
+            "top_origins",
+        ),
+        (r#""algorithms":[]"#, "algorithms"),
+        (r#""algorithms":[-7,-7]"#, "algorithms"),
+        (r#""algorithms":[-36]"#, "algorithms"),
+        (r#""algorithms":[5]"#, "algorithms"),
+        (r#""algorithms":[-65535]"#, "algorithms"),
+        (r#""formats":[]"#, "formats"),
+        (r#""formats":["none","none"]"#, "formats"),
+        (r#""formats":["android-safetynet"]"#, "formats"),
+        (r#""formats":[1]"#, "configuration"),
+        (r#""lifetime":29"#, "lifetime"),
+        (r#""lifetime":601"#, "lifetime"),
+        (r#""lifetime":4294967296"#, "lifetime"),
+    ];
+    for (more, kind) in cases {
+        assert_eq!(refused(more), kind, "{more}");
+    }
+    for json in [
+        "[]",
+        "{",
+        r#"{"name":"Example","origins":["https://example.org"]}"#,
+        r#"{"id":"example.org","origins":["https://example.org"]}"#,
+        r#"{"id":1,"name":"Example","origins":["https://example.org"]}"#,
+    ] {
+        assert_eq!(
+            RelyingParty::from_json(json.as_bytes()).unwrap_err().kind(),
+            "configuration",
+            "{json}"
+        );
+    }
+    let long = format!(
+        r#"{{"id":"example.org","name":"{}","origins":["https://example.org"]}}"#,
+        "n".repeat(MOST_CONFIGURATION_BYTES)
+    );
+    assert_eq!(
+        RelyingParty::from_json(long.as_bytes()).unwrap_err().kind(),
+        "configuration"
+    );
+    let built = |id: &str, name: &str| {
+        RelyingParty::builder(id, name)
+            .origin("https://example.org")
+            .build()
+            .map_err(|error| error.kind())
+    };
+    assert_eq!(built("Example.org", "Example"), Err("rp_id"));
+    assert_eq!(built("example.org", ""), Err("user"));
+    assert_eq!(
+        built("example.org", &"n".repeat(MOST_NAME_BYTES + 1)),
+        Err("user")
+    );
+    built("example.org", &"n".repeat(MOST_NAME_BYTES)).unwrap();
+    assert_eq!(
+        RelyingParty::builder("example.org", "Example").build(),
+        Err(Error::new(Kind::Origins))
+    );
+    let lived = |seconds| {
+        RelyingParty::builder("example.org", "Example")
+            .origin("https://example.org")
+            .lifetime(seconds)
+            .build()
+            .map(|party| party.lifetime)
+    };
+    assert_eq!(lived(FEWEST_LIFETIME), Ok(FEWEST_LIFETIME));
+}
+
+#[test]
+fn each_setting_is_named_as_the_options_and_a_configuration_name_it() {
+    for (level, name) in [
+        (Requirement::Required, "required"),
+        (Requirement::Preferred, "preferred"),
+        (Requirement::Discouraged, "discouraged"),
+    ] {
+        assert_eq!(level.name(), name);
+        assert_eq!(Requirement::named(name), Some(level));
+    }
+    for (rule, name) in [
+        (Counter::Increasing, "increasing"),
+        (Counter::Unchecked, "unchecked"),
+    ] {
+        assert_eq!(rule.name(), name);
+        assert_eq!(Counter::named(name), Some(rule));
+    }
+    for (rule, name) in [(Backup::Allowed, "allowed"), (Backup::Refused, "refused")] {
+        assert_eq!(rule.name(), name);
+        assert_eq!(Backup::named(name), Some(rule));
+    }
+    for (format, name) in [(Format::None, "none"), (Format::Packed, "packed")] {
+        assert_eq!(format.name(), name);
+        assert_eq!(Format::named(name), Some(format));
+    }
+    assert_eq!(Requirement::named("Required"), None);
+    assert_eq!(Requirement::named(""), None);
+    assert_eq!(Format::named("tpm"), None);
+}

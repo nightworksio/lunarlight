@@ -189,7 +189,7 @@ L1 values    http · problem · locale · xml · json · yaml · sse · version
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm · token · webpush
-             ical
+             ical · webauthn
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
              pace
              store (+ store-js, store-<backend>, store-fastly-kv)
@@ -268,7 +268,7 @@ Each layer's components are described in a file of their own:
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
-  `config`, `llm`, `token`, `webpush` and `ical`.
+  `config`, `llm`, `token`, `webpush`, `ical` and `webauthn`.
 - [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`, `store-js`,
   `files`, `files-std` and `activitypub`, which stands above the engines
   because it checks a signature through `signature`.

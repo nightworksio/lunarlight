@@ -86,6 +86,7 @@ engines = [
   "signature",
   "statement",
   "token",
+  "webauthn",
   "webhook",
   "webpush",
 ]
@@ -226,6 +227,7 @@ problem = [
   "lunarlight-store?/problem",
   "lunarlight-token?/problem",
   "lunarlight-version?/problem",
+  "lunarlight-webauthn?/problem",
   "lunarlight-webhook?/problem",
   "lunarlight-webpush?/problem",
   "lunarlight-xml?/problem",
@@ -256,6 +258,7 @@ store-sqlite = ["dep:lunarlight-store-sqlite"]
 token = ["dep:lunarlight-token"]
 units = ["dep:lunarlight-units"]
 version = ["dep:lunarlight-version"]
+webauthn = ["dep:lunarlight-webauthn"]
 webhook = [
   "dep:lunarlight-webhook",
   "lunarlight-webhook/sign",
@@ -325,6 +328,7 @@ lunarlight-store-spin = { workspace = true, optional = true }
 lunarlight-token = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }
+lunarlight-webauthn = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }
 lunarlight-xml = { workspace = true, optional = true }

@@ -203,6 +203,11 @@ pub(super) const ROWS: &[Component] = &[
     // by `jiff`'s days, wall clocks and moments, and their recurrences
     // expanded over `schedule`'s zones.
     core("lunarlight-ical", Layer::Engines),
+    // Passkeys on the server: a registration and an authentication checked,
+    // the attestation object and the authenticator data read with `cbor`,
+    // the key read and its signatures checked through `crypto`, and the
+    // challenge drawn through `rand`.
+    core("lunarlight-webauthn", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     adapter(
         "lunarlight-egress-reqwest",

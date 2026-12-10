@@ -1,0 +1,162 @@
+//! A relying party not built, a ceremony not begun, or a passkey refused,
+//! explained.
+
+use lunarlight_problem::{Code, Explain, Problem};
+
+use crate::{Error, Kind};
+
+/// What a configuration that does not hold means.
+const UNBUILT: &str = "The relying party was not built, so no ceremony can begin.";
+
+/// What a ceremony that could not begin means.
+const UNBEGUN: &str = "No ceremony was begun, and nothing was handed to the browser.";
+
+/// What a stored value that cannot be read means.
+const UNREAD: &str = "Nothing was checked.";
+
+/// What a refused ceremony means.
+const REFUSED: &str = "The passkey was not taken: nothing was registered and nobody signed in. Show the person one refusal whatever the reason, and ask them to try again.";
+
+/// What to do about a refusal an attacker could have caused as well as a
+/// mistake.
+const PROBED: &str = "Log the reason; tell the person only that it did not work, since a refusal that names its reason answers whoever probes it.";
+
+impl Explain for Error {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = setting(self.reason()).unwrap_or_else(|| refusal(self.reason()));
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+/// What happened, what it means and what to do, where the relying party's
+/// configuration or the caller's own values are wrong.
+fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
+    Some(match kind {
+        Kind::Configuration => (
+            "The configuration is not one a relying party is read from.",
+            UNBUILT,
+            "Write it as a JSON object with id, name and origins, and only the other names a configuration has.",
+        ),
+        Kind::RpId => (
+            "The relying party's id is not a domain.",
+            UNBUILT,
+            "Give the domain the passkeys are for, in lower case, with no scheme, port or path: example.org.",
+        ),
+        Kind::Origins => (
+            "An origin is one no browser writes.",
+            UNBUILT,
+            "List each origin once, as https://host with a port only where it is not 443, http://localhost while developing, or an Android app's android:apk-key-hash: origin.",
+        ),
+        Kind::TopOrigins => (
+            "A top origin is one no browser writes.",
+            UNBUILT,
+            "List each page a ceremony may be framed in once, as https://host.",
+        ),
+        Kind::Algorithms => (
+            "The algorithms are not ones a passkey signs with here.",
+            UNBUILT,
+            "List COSE numbers once each, such as -8, -7 and -257; ES512 and Ed448 are not checked here.",
+        ),
+        Kind::Formats => (
+            "The attestation formats are not ones read here.",
+            UNBUILT,
+            "List each format once, such as none and packed.",
+        ),
+        Kind::Lifetime => (
+            "The challenge's lifetime is out of bounds.",
+            UNBUILT,
+            "Have a challenge stand between 30 seconds and 10 minutes; 5 minutes is usual.",
+        ),
+        Kind::User => (
+            "The user's handle or a name is out of bounds.",
+            UNBEGUN,
+            "Give a handle of 1 to 64 random bytes, never a name or an address, and names of at most 1024 bytes.",
+        ),
+        Kind::Listed => (
+            "Too many passkeys are named.",
+            UNBEGUN,
+            "Name at most 64 of the user's passkeys.",
+        ),
+        Kind::Random => (
+            "No challenge could be drawn.",
+            UNBEGUN,
+            "Run where the host has a source of random bytes, and try again.",
+        ),
+        Kind::Record => (
+            "A stored passkey's record cannot be read.",
+            UNREAD,
+            "Keep the record as the relying party wrote it, whole.",
+        ),
+        Kind::Ceremony => (
+            "The pending ceremony cannot be read, or is of the other ceremony.",
+            UNREAD,
+            "Keep the ceremony as it was begun, sealed where the person could change it, and hand it back with the answer to it.",
+        ),
+        _ => return None,
+    })
+}
+
+/// What happened, what it means and what to do, where the browser's
+/// answer was refused.
+const fn refusal(kind: Kind) -> (&'static str, &'static str, &'static str) {
+    match kind {
+        Kind::Response => (
+            "The browser's answer is not a passkey's response.",
+            REFUSED,
+            "Send what PublicKeyCredential.toJSON() wrote, whole.",
+        ),
+        Kind::Expired => (
+            "The challenge is no longer good.",
+            REFUSED,
+            "Begin the ceremony again.",
+        ),
+        Kind::Unverifiable => (
+            "The signature could not be checked.",
+            REFUSED,
+            "Hand over a verifier that checks every algorithm the relying party takes.",
+        ),
+        _ => ("The passkey's answer did not hold.", REFUSED, PROBED),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    lunarlight_problem::codes! {
+        index: "https://acme.example/errors",
+        UNTAKEN = "ACME-1" { status: 422, title: "Passkey refused", docs: "Try again." }
+    }
+
+    #[test]
+    fn each_refusal_says_what_happened_and_what_to_do() {
+        let cases = [
+            (Kind::Configuration, UNBUILT, "JSON object"),
+            (Kind::RpId, UNBUILT, "example.org"),
+            (Kind::Origins, UNBUILT, "apk-key-hash"),
+            (Kind::TopOrigins, UNBUILT, "framed"),
+            (Kind::Algorithms, UNBUILT, "Ed448"),
+            (Kind::Formats, UNBUILT, "none and packed"),
+            (Kind::Lifetime, UNBUILT, "10 minutes"),
+            (Kind::User, UNBEGUN, "random bytes"),
+            (Kind::Listed, UNBEGUN, "64"),
+            (Kind::Random, UNBEGUN, "source of random"),
+            (Kind::Record, UNREAD, "whole"),
+            (Kind::Ceremony, UNREAD, "sealed"),
+            (Kind::Response, REFUSED, "toJSON()"),
+            (Kind::Expired, REFUSED, "again"),
+            (Kind::Unverifiable, REFUSED, "every algorithm"),
+            (Kind::Signature, REFUSED, PROBED),
+            (Kind::Origin, REFUSED, PROBED),
+        ];
+        for (kind, means, todo) in cases {
+            let error = Error::new(kind);
+            let problem = error.explain(UNTAKEN);
+            assert_eq!(problem.code(), UNTAKEN);
+            assert_eq!(problem.means(), means);
+            assert_ne!(problem.what(), "");
+            assert!(problem.todo().contains(todo), "{kind:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+}

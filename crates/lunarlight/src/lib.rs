@@ -182,6 +182,9 @@ pub use lunarlight_statement as statement;
 #[cfg(feature = "token")]
 pub use lunarlight_token as token;
 
+#[cfg(feature = "webauthn")]
+pub use lunarlight_webauthn as webauthn;
+
 #[cfg(feature = "webhook")]
 pub use lunarlight_webhook as webhook;
 

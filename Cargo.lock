@@ -1623,6 +1623,7 @@ dependencies = [
  "lunarlight-token",
  "lunarlight-units",
  "lunarlight-version",
+ "lunarlight-webauthn",
  "lunarlight-webhook",
  "lunarlight-webpush",
  "lunarlight-xml",
@@ -2606,6 +2607,24 @@ dependencies = [
  "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "lunarlight-webauthn"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "base64 0.23.1",
+ "jiff",
+ "lunarlight-cbor",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-named",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde_json",
 ]
 
 [[package]]

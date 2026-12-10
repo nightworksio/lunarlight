@@ -67,6 +67,7 @@
     "token": "Engines",
     "units": "Base",
     "version": "Values",
+    "webauthn": "Engines",
     "webhook": "Engines",
     "webpush": "Engines",
     "xml": "Values",
