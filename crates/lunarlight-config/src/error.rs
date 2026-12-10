@@ -1,8 +1,9 @@
-//! Why a file is not read or not changed, and where.
+//! Why a file is not read or not changed, and where: the byte, the line
+//! and the column, and the key path of the setting it is about.
 
 use std::fmt;
 
-use lunarlight_lines::{Ends, Place};
+use lunarlight_lines::{Ends, Lines, Place, Unit};
 
 /// What is wrong.
 ///
@@ -90,34 +91,68 @@ impl fmt::Display for Kind {
     }
 }
 
-/// Why a file was not read or not changed, and where, where the file is
-/// the reason.
+/// Why a file was not read or not changed, and where: where the file is
+/// the reason, its byte, line and column; and where it is about one
+/// setting, the key path of that setting.
+///
+/// A config file is read by a person who fixes it in an editor, so an
+/// error says where as the editor counts: the line from one, and the
+/// column from one in characters, on the lines the format reads, so a
+/// line of non-ASCII text is counted as it is shown. The key path is the
+/// steps [`path::get`](crate::path::get) reaches the setting by. It names
+/// a setting the file holds, so neither the message nor `Debug` writes it:
+/// the caller that shows it to the file's author asks for it.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Error {
     kind: Kind,
     place: Option<Place>,
+    column: Option<usize>,
+    path: Option<Vec<String>>,
 }
 
 impl Error {
-    /// The error of `kind` at byte `at` of `text`.
+    /// The error of `kind` at byte `at` of `text`, a file whose lines end at
+    /// `\n`, a `\r` before it part of the end.
     pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
+        Self::placed(kind, text, Ends::Newline, at)
+    }
+
+    /// The error of `kind` at byte `at` of `text`, on the lines `ends` ends.
+    fn placed(kind: Kind, text: &str, ends: Ends, at: usize) -> Self {
         Self {
             kind,
-            place: Some(Place::new(text, Ends::Newline, at)),
+            place: Some(Place::new(text, ends, at)),
+            column: Some(column(text, ends, at)),
+            path: None,
         }
     }
 
     /// The error of `kind` in what the caller asked, which no place in the
     /// file is the reason for.
     pub(crate) const fn asked(kind: Kind) -> Self {
-        Self { kind, place: None }
+        Self {
+            kind,
+            place: None,
+            column: None,
+            path: None,
+        }
     }
 
-    /// The refusal of the YAML `text`.
+    /// The refusal of the YAML `text`, whose lines end at `\n`, `\r\n` and a
+    /// lone `\r`, as YAML's do.
     pub(crate) fn yaml(error: &lunarlight_yaml::Error, text: &str) -> Self {
+        Self::placed(Kind::Yaml(error.reason()), text, Ends::All, error.at())
+    }
+
+    /// The same error, about the setting whose key path is `steps`, where
+    /// it names none of its own: a setting at its place names itself first.
+    pub(crate) fn about<S: AsRef<str>>(self, steps: &[S]) -> Self {
+        if self.path.is_some() {
+            return self;
+        }
         Self {
-            kind: Kind::Yaml(error.reason()),
-            place: Some(Place::new(text, Ends::All, error.at())),
+            path: Some(steps.iter().map(|step| step.as_ref().to_owned()).collect()),
+            ..self
         }
     }
 
@@ -147,27 +182,62 @@ impl Error {
     pub fn line(&self) -> Option<usize> {
         self.place.map(Place::line)
     }
+
+    /// The column [`at`](Self::at) is in, counted from one in characters
+    /// from the start of its line: a byte inside a character is that
+    /// character's, and a byte past the end of the file is where it ends.
+    #[must_use]
+    pub const fn column(&self) -> Option<usize> {
+        self.column
+    }
+
+    /// The key path of the setting the error is about, as the steps
+    /// [`path::get`](crate::path::get) reaches it by, where it is about
+    /// one: the setting whose quote is open, or the key that was asked to
+    /// be set or reached. A key in a section of an INI file is its section
+    /// and then its groups; a key in no section is one step, which may
+    /// hold `/`.
+    #[must_use]
+    pub fn path(&self) -> Option<&[String]> {
+        self.path.as_deref()
+    }
 }
 
-/// `line 3: the file has more than 2 lines`, or the kind alone where no
-/// place in the file is the reason.
+/// The column of byte `at` of `text`, counted from one in characters on
+/// the line `ends` puts it on. A byte inside a character is that
+/// character's, and one past the end is where the text ends.
+fn column(text: &str, ends: Ends, at: usize) -> usize {
+    let at = text.floor_char_boundary(at.min(text.len()));
+    // The offset is within the text and starts a character, so it has a
+    // position.
+    Lines::with_ends(text, ends)
+        .position(at, Unit::Char)
+        .map_or(1, |position| position.column)
+}
+
+/// `line 3, column 5: the file has more than 2 lines`, or the kind alone
+/// where no place in the file is the reason. The key path is not written:
+/// it names a setting of the file.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.place {
-            Some(place) => write!(f, "{place}: {}", self.kind),
-            None => self.kind.fmt(f),
+        match (&self.place, self.column) {
+            (Some(place), Some(column)) => write!(f, "{place}, column {column}: {}", self.kind),
+            _ => self.kind.fmt(f),
         }
     }
 }
 
-/// The kind, the byte and the line, each a field of its own, as a log
-/// reads them.
+/// The kind, the byte, the line, the column and how many steps the key
+/// path has, each a field of its own, as a log reads them: the steps
+/// themselves name a setting of the file.
 impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Error")
             .field("kind", &self.kind)
             .field("at", &self.place.map(Place::offset))
             .field("line", &self.place.map(Place::line))
+            .field("column", &self.column)
+            .field("steps", &self.path.as_ref().map(Vec::len))
             .finish()
     }
 }
@@ -237,19 +307,67 @@ mod tests {
     #[test]
     fn an_error_says_where_the_file_is_the_reason_and_nothing_where_it_is_not() {
         let placed = Error::new(Kind::TooManyLines { limit: 1 }, "a\nb\n", 2);
-        assert_eq!((placed.at(), placed.line()), (Some(2), Some(2)));
-        assert_eq!(placed.to_string(), "line 2: the file has more than 1 lines");
+        assert_eq!(
+            (placed.at(), placed.line(), placed.column()),
+            (Some(2), Some(2), Some(1))
+        );
+        assert_eq!(
+            placed.to_string(),
+            "line 2, column 1: the file has more than 1 lines"
+        );
         assert_eq!(placed.reason(), Kind::TooManyLines { limit: 1 });
         assert_eq!(
             format!("{placed:?}"),
-            "Error { kind: TooManyLines { limit: 1 }, at: Some(2), line: Some(2) }"
+            "Error { kind: TooManyLines { limit: 1 }, at: Some(2), line: Some(2), column: Some(1), steps: None }"
         );
         let asked = Error::asked(Kind::Key);
-        assert_eq!((asked.at(), asked.line()), (None, None));
+        assert_eq!(
+            (asked.at(), asked.line(), asked.column(), asked.path()),
+            (None, None, None, None)
+        );
         assert_eq!(
             asked.to_string(),
             "the format cannot write the key or the section"
         );
         assert_eq!(asked.kind(), "key");
+    }
+
+    #[test]
+    fn a_column_counts_the_characters_of_its_line_as_the_format_ends_lines() {
+        let at = |text: &str, ends: Ends, offset: usize| {
+            let error = Error::placed(Kind::Body, text, ends, offset);
+            (error.line(), error.column())
+        };
+        // `é` is two bytes and one column, and `👩` four bytes and one.
+        assert_eq!(at("ab\né👩x", Ends::Newline, 9), (Some(2), Some(3)));
+        assert_eq!(at("ab\né👩x", Ends::Newline, 3), (Some(2), Some(1)));
+        // A byte inside a character is that character's.
+        assert_eq!(at("é👩x", Ends::Newline, 4), (Some(1), Some(2)));
+        // Past the end, where the text ends.
+        assert_eq!(at("ab\ncd", Ends::Newline, 99), (Some(2), Some(3)));
+        // A line end is on the line it ends, `\r\n` one end under both.
+        assert_eq!(at("ab\r\ncd", Ends::Newline, 3), (Some(1), Some(4)));
+        assert_eq!(at("ab\r\ncd", Ends::All, 3), (Some(1), Some(4)));
+        // A lone `\r` ends a line of YAML, and is a character of an env file's.
+        assert_eq!(at("ab\rcd", Ends::All, 4), (Some(2), Some(2)));
+        assert_eq!(at("ab\rcd", Ends::Newline, 4), (Some(1), Some(5)));
+        assert_eq!(at("", Ends::All, 0), (Some(1), Some(1)));
+    }
+
+    #[test]
+    fn a_key_path_is_kept_unwritten_and_the_first_named_holds() {
+        let error = Error::new(Kind::Unclosed, "A='\n", 0).about(&["A"]);
+        assert_eq!(error.path(), Some(["A".to_owned()].as_slice()));
+        let again = error.clone().about(&["B", "C"]);
+        assert_eq!(again.path(), error.path());
+        assert_eq!(
+            error.to_string(),
+            "line 1, column 1: a quote nothing closes would take the value written"
+        );
+        assert!(format!("{error:?}").ends_with("steps: Some(1) }"));
+        assert!(!format!("{error:?}").contains('A'));
+        let asked = Error::asked(Kind::Path).about(&["server", "port"]);
+        assert_eq!(asked.path().map(<[String]>::len), Some(2));
+        assert_eq!(asked.to_string(), "the format cannot name the path");
     }
 }

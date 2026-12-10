@@ -78,6 +78,17 @@ pub fn get(
     path: &[&str],
     limits: &Limits,
 ) -> Result<Option<String>, Error> {
+    got(format, text, path, limits).map_err(|error| about(error, path))
+}
+
+/// The value [`get`] answers, with an error that names the path only
+/// where the setting it is about names its own.
+fn got(
+    format: Format,
+    text: &str,
+    path: &[&str],
+    limits: &Limits,
+) -> Result<Option<String>, Error> {
     if path.iter().any(|step| step.is_empty()) {
         return Err(Error::asked(Kind::Path));
     }
@@ -128,6 +139,32 @@ pub fn get(
 ///
 /// As [`get`], and whatever the format's writer refuses the value for.
 pub fn set(
+    format: Format,
+    text: &str,
+    path: &[&str],
+    value: &str,
+    limits: &Limits,
+) -> Result<String, Error> {
+    written(format, text, path, value, limits).map_err(|error| about(error, path))
+}
+
+/// `error`, about the setting at `path` where the path is what it is about:
+/// a path the format cannot name, or one a YAML edit cannot follow. A file
+/// past its bounds or YAML that does not read is about no one setting.
+fn about(error: Error, path: &[&str]) -> Error {
+    use lunarlight_yaml::Kind as Yaml;
+    match error.reason() {
+        Kind::Path
+        | Kind::Yaml(Yaml::NoPath | Yaml::Mismatch | Yaml::NotScalar | Yaml::Shared | Yaml::Flow) => {
+            error.about(path)
+        }
+        _ => error,
+    }
+}
+
+/// The text [`set`] answers, with an error that names the path only where
+/// the setting it is about names its own.
+fn written(
     format: Format,
     text: &str,
     path: &[&str],

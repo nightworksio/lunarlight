@@ -195,10 +195,11 @@ impl Ini {
         key: &str,
         value: &Value,
     ) -> Result<(), Error> {
+        let asked = steps(section, key);
         if key.is_empty() || section.is_some_and(str::is_empty) {
-            return Err(Error::asked(Kind::Key));
+            return Err(Error::asked(Kind::Key).about(&asked));
         }
-        let written = qt::escaped(value).map_err(|_| Error::asked(Kind::Nested))?;
+        let written = qt::escaped(value).map_err(|_| Error::asked(Kind::Nested).about(&asked))?;
         let (text, at) = if let Some(entry) = self.last(section, key) {
             let text = format!(
                 "{}{written}{}",
@@ -213,7 +214,15 @@ impl Ini {
         // What is written reads back as what Qt reads of it, unless a line
         // before it went on over its own line end and took it in.
         if read.get(section, key) != Some(&qt::unescaped(&written)) {
-            return Err(Error::new(Kind::Unclosed, &self.text, self.taking(at)));
+            let taking = self.taking(at);
+            let refused = Error::new(Kind::Unclosed, &self.text, taking);
+            // The line that would take it in is a setting's, or a header's
+            // or a comment's, which is no setting's.
+            let setting = self.entries.iter().find(|entry| entry.start == taking);
+            return Err(match setting {
+                Some(entry) => refused.about(&steps(self.section_of(entry), &entry.key)),
+                None => refused,
+            });
         }
         *self = read;
         Ok(())
@@ -356,6 +365,17 @@ impl Ini {
 
     fn slice<R: std::slice::SliceIndex<str, Output = str>>(&self, range: R) -> &str {
         self.text.get(range).unwrap_or_default()
+    }
+}
+
+/// The key path of the key `key` of `section`, as
+/// [`path::get`](crate::path::get) reaches it: the section and then the
+/// key's groups, or the key whole as one step where it is in no section,
+/// since a first step of more is read as a section.
+fn steps<'k>(section: Option<&'k str>, key: &'k str) -> Vec<&'k str> {
+    match section {
+        Some(section) => std::iter::once(section).chain(key.split('/')).collect(),
+        None => vec![key],
     }
 }
 

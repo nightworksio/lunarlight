@@ -170,7 +170,7 @@ impl Dotenv {
     /// within over the file it would make.
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Error> {
         if !is_key(key) {
-            return Err(Error::asked(Kind::Key));
+            return Err(Error::asked(Kind::Key).about(&[key]));
         }
         let written = quoted::written(value);
         let text = if let Some(entry) = self.last(key) {
@@ -194,7 +194,11 @@ impl Dotenv {
             // whose value, read, starts with a quote, as `K="'"` does.
             let open = self.entries.iter().find(|entry| entry.open);
             let at = open.map_or(0, |entry| entry.start);
-            return Err(Error::new(Kind::Unclosed, &self.text, at));
+            let refused = Error::new(Kind::Unclosed, &self.text, at);
+            return Err(match open {
+                Some(entry) => refused.about(&[&entry.key]),
+                None => refused,
+            });
         }
         *self = read;
         Ok(())

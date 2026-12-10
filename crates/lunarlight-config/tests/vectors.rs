@@ -45,6 +45,15 @@
 //! `null` for both where what was asked is the reason. The kinds are
 //! `too_large`, `too_many_lines`, `line_break`, `key`, `path`, `marks`,
 //! `body`, `unclosed`, `nested`, and those `lunarlight-yaml` names.
+//!
+//! - `where/…`: a refusal, asked as the case named by the directories
+//!   after `where/` asks, `where/dotenv/set/…` as `dotenv/set/…`, and
+//!   answered with where it is in full: `{ "ok": { "error", "at", "line",
+//!   "column", "path" } }`, the column from 1 in characters on its line,
+//!   and `path` the key path of the setting it is about, as `path/get/…`
+//!   names one, or `null` where it is about none. A YAML file's lines end
+//!   at `\n`, `\r\n` and a lone `\r`; the other formats' at `\n`, a `\r`
+//!   before it part of the end.
 
 #[cfg(test)]
 mod runner {
@@ -222,14 +231,31 @@ mod runner {
             .collect()
     }
 
-    /// The answer to a vector of `case`, as a vector holds it.
+    /// The answer to a vector of `case`, as a vector holds it: for a case
+    /// of `where/`, the refusal it asks for with all of where it is.
     fn answer(case: &str, input: &Input) -> Json {
-        let kind: Vec<&str> = case.splitn(3, '/').take(2).collect();
+        let Some(asked) = case.strip_prefix("where/") else {
+            let kind: Vec<&str> = case.splitn(3, '/').take(2).collect();
+            return answered(asking(&kind, case, input));
+        };
+        let kind: Vec<&str> = asked.splitn(3, '/').take(2).collect();
+        match asking(&kind, case, input) {
+            Ok(answer) => panic!("{case} asks for a refusal, and was answered {answer}"),
+            Err(error) => json!({ "ok": {
+                "error": error.kind(), "at": error.at(), "line": error.line(),
+                "column": error.column(), "path": error.path(),
+            } }),
+        }
+    }
+
+    /// What `kind`, the two directories that name what a case asks, answers
+    /// for `input`.
+    fn asking(kind: &[&str], case: &str, input: &Input) -> Result<Json, Error> {
         let limits = input.limits();
         let key = || Input::given(input.key.as_ref(), "key");
         let value = || Input::given(input.value.as_ref(), "value");
         let section = || input.section.as_str().map(str::to_owned);
-        answered(match kind.as_slice() {
+        match kind {
             ["dotenv", "read"] => Dotenv::read(input.text(), limits).map(|file| {
                 let settings: Vec<Json> = file
                     .settings()
@@ -322,7 +348,7 @@ mod runner {
                 })
             }
             _ => panic!("{case} is no kind of case this runner knows"),
-        })
+        }
     }
 
     #[test]

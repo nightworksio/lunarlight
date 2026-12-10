@@ -32,8 +32,12 @@ and written back unchanged is the same bytes.
 - `Limits` bound the bytes and the lines of a file a reader reads,
   and what a YAML file is read within.
 - An `Error` says what is wrong and, where the file is the reason,
-  where, and never quotes the file. With the `problem` feature, which
-  is off by default, it explains itself as a
+  where: the byte, and the line and the column an editor shows, the
+  column in characters on the lines the format reads. Where it is about
+  one setting, it holds that setting's key path, as `path::get`
+  reaches it, in every format. It never quotes the file, the key path
+  included, which the caller shows where it chooses. With the `problem`
+  feature, which is off by default, it explains itself as a
   `lunarlight_problem::Problem`.
 
 Nothing here touches a disk: text goes in and text comes out, so the
