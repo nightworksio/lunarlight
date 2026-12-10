@@ -8,6 +8,10 @@
     "now": 1738281599
   },
   "expect": {
-    "error": "certificate"
+    "ok": {
+      "record": "{\"aaguid\":\"a7d6d93a-8a0d-11e8-9a94-a6cf71072f73\",\"algorithm\":-257,\"attestation\":\"uncertified\",\"backup_eligible\":false,\"backup_state\":false,\"discoverable\":null,\"format\":\"tpm\",\"id\":\"h9XMhkVePN1Prq9Ks_VfwIsVZvt-jmSRTEnevTc-KB8\",\"key\":\"pAEDAzkBACBZAQDPtSggWlsjcFiQO61-hUF8i-3FPcyvuARcy3p1seZ-_B4ClhNh5U-T0v0flMU5p6nsNDWj4f6-soe-2vVJMTm2d26uKYD2zwdrkrYYXRu5IFqUXqF-kY99v8RcrAF7DQKDo-E4XhiMz6uECvnjEloGfTYZrVuQ1mdjQ8Qki7U-9SQHMW_IsaI8ZKHtupXNhM5YPQyFbDHHXSE_iyPGh2mY4SR466ouesIuG0NccCUk5UDIvS__OUmNaX7aBrKTlnkMFjkCA1ZDFC99ZQoLFCJQHqnOU7m8zSvTJpUyG2feWgAL2Gl05V3I_lb_v5yELXcihFoA33QIOSpDmKqKV3SXIUMBAAE\",\"sign_count\":67,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":false}",
+      "user_verified": false,
+      "extensions": null
+    }
   }
 }
