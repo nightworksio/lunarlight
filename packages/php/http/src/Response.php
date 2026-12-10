@@ -21,11 +21,8 @@ use SensitiveParameterValue;
  */
 final readonly class Response
 {
-    /** Each header's name and value, in the order they arrived, out of every dump's reach. */
-    private SensitiveParameterValue $headers;
-
-    /** The body, or null where it was longer than the client reads, out of every dump's reach. */
-    private SensitiveParameterValue $body;
+    /** The headers and the body, out of every dump's reach. */
+    private SensitiveParameterValue $held;
 
     /**
      * @param list<array{string, string}> $headers each name and value, in the order they arrived
@@ -37,8 +34,7 @@ final readonly class Response
         #[SensitiveParameter]
         ?string $body,
     ) {
-        $this->headers = new SensitiveParameterValue($headers);
-        $this->body = new SensitiveParameterValue($body);
+        $this->held = new SensitiveParameterValue([$headers, $body]);
     }
 
     /**
@@ -48,15 +44,13 @@ final readonly class Response
      */
     public function headers(): array
     {
-        /** @var list<array{string, string}> */
-        return $this->headers->getValue();
+        return $this->held()[0];
     }
 
     /** The body, or null where it was longer than the client reads. */
     public function body(): ?string
     {
-        /** @var ?string */
-        return $this->body->getValue();
+        return $this->held()[1];
     }
 
     /** Whether the status is a success, `2xx`. */
@@ -210,5 +204,16 @@ final readonly class Response
             'headers' => \count($this->headers()),
             'body' => $body === null ? 'longer than was read' : \strlen($body) . ' bytes',
         ];
+    }
+
+    /**
+     * What {@see Response::$held} keeps: the headers and the body.
+     *
+     * @return array{list<array{string, string}>, ?string}
+     */
+    private function held(): array
+    {
+        /** @var array{list<array{string, string}>, ?string} */
+        return $this->held->getValue();
     }
 }
