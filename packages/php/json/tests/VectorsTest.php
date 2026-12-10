@@ -77,7 +77,7 @@ final class VectorsTest extends VectorsTestCase
 
         return ['ok' => [
             'duplicates' => $document->duplicates,
-            'values' => array_map(self::node(...), $document->values),
+            'values' => array_map(self::node(...), $document->values()),
         ]];
     }
 

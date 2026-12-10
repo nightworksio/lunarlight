@@ -16,7 +16,7 @@ final class PointerTest extends TestCase
     public function testEveryValueHasThePointerThatNamesIt(): void
     {
         $document = Json::parse('{"a/b": [1, {"~": null}], "": true}');
-        foreach ($document->values as $node) {
+        foreach ($document->values() as $node) {
             $pointer = $node->pointer();
             self::assertSame($node, $document->pointed($pointer), $pointer->written());
             self::assertSame($pointer->tokens(), Pointer::parse($pointer->written())->tokens());

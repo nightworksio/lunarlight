@@ -11,6 +11,7 @@ use Lunarlight\Json\JsonNumber;
 use Lunarlight\Json\JsonObject;
 use Lunarlight\Json\Limits;
 use Lunarlight\Json\Reason;
+use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -55,7 +56,7 @@ final class JsonTest extends TestCase
         $document = Json::parse('[{"a": 1}, "b"]');
         self::assertSame(
             [[0, 15], [1, 9], [7, 8], [11, 14]],
-            array_map(static fn($node): array => $node->span, $document->values),
+            array_map(static fn($node): array => $node->span, $document->values()),
         );
     }
 
@@ -109,9 +110,9 @@ final class JsonTest extends TestCase
         self::assertSame([[[7, 10], [15, 18]], [[15, 18], [23, 26]], [[1, 4], [32, 35]]], $document->duplicates);
         self::assertSame(
             [false, true, true, true, false, false],
-            array_map(static fn($node): bool => $node->shadowed, $document->values),
+            array_map(static fn($node): bool => $node->shadowed, $document->values()),
         );
-        $inner = $document->values[1]->value();
+        $inner = $document->values()[1]->value();
         self::assertInstanceOf(JsonObject::class, $inner);
         self::assertEquals(new JsonNumber('3'), $inner->member('b'));
         $error = self::error('{"a": 1, "a": 2}');
@@ -250,5 +251,6 @@ final class JsonTest extends TestCase
         self::assertSame(['span' => [28, 37]], $keyed->key?->__debugInfo());
         self::assertSame(['members' => 3], $value->__debugInfo());
         self::assertSame([], $number->__debugInfo());
+        self::assertDoesNotMatchRegularExpression('/hunter|4545|pin|true|access|refresh/', Dumps::of($document));
     }
 }
