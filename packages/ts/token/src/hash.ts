@@ -1,7 +1,7 @@
 // A token kept as the SHA-256 of itself.
 
 import { hex, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
-import { Secret } from '@nightworksio/lunarlight-secret';
+import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { HASH_PREFIX } from './bounds.ts';
 import { TokenError } from './error.ts';
@@ -76,3 +76,7 @@ export class Hash {
         return this.toString();
     }
 }
+
+// Node's inspector shows it as the Rust crate's `Debug` does, by its prefix and its digits: a hash
+// is no secret, and a private field shows nothing.
+inspectedAs(Hash, 'Hash', (hash) => ({ hash: hash.toString() }));

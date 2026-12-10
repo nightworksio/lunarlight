@@ -84,6 +84,10 @@ describe('a key', () => {
         for (const shown of [inspect(signing), inspect(keys)]) {
             expect(shown).not.toContain('7, 7');
         }
+        expect(inspect(keys)).toBe("Keys { k1: 'HmacSha256', e1: 'Ed25519' }");
+        expect(inspect(Hash.of('t'), { breakLength: Infinity })).toBe(
+            `Hash { hash: '${Hash.of('t').toString()}' }`,
+        );
     });
 
     test('signs with Ed25519 what its public half reads', async () => {

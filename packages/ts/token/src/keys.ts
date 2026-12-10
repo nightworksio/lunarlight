@@ -3,6 +3,7 @@
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { ED25519_BYTES, HMAC_BYTES, LEEWAY, MOST_LIFE } from './bounds.ts';
 import { TokenError } from './error.ts';
@@ -231,3 +232,7 @@ async function holds(
 function leewayOf(asked: number): number {
     return Number.isNaN(asked) ? 0 : Math.min(Math.max(Math.floor(asked), 0), MOST_LIFE);
 }
+
+// Node's inspector shows each id and the algorithm its key reads, as the Rust crate's `Debug` does,
+// and never a key.
+inspectedAs(Keys, 'Keys', (keys) => keys.toJSON());
