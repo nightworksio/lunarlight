@@ -46,9 +46,9 @@ struct Delivery {
     sent: Option<(String, String)>,
     now: i64,
     body: Vec<u8>,
-    token: String,
+    compact: String,
     jwks: Vec<u8>,
-    bearer: bool,
+    jwt: bool,
     fewest_rsa_bits: u16,
 }
 
@@ -113,14 +113,14 @@ fuzz_target!(|delivery: Delivery| {
 /// The token the fuzzer wrote, screened and checked with the keys it wrote.
 fn token(delivery: &Delivery, now: Timestamp) {
     let (issuer, audience) = ("https://token.actions.example", "https://hooks.example");
-    let rules = if delivery.bearer {
+    let rules = if delivery.jwt {
         Rules::jwt(issuer, audience)
     } else {
         Rules::new(issuer, audience)
     };
     let rules = rules.fewest_rsa_bits(usize::from(delivery.fewest_rsa_bits));
     let clock = FakeClock::at(now);
-    match rules.screen(&delivery.token, &clock) {
+    match rules.screen(&delivery.compact, &clock) {
         Ok(screened) => drop((screened.issuer().len(), format!("{screened:?}"))),
         Err(refused) => drop((refused.kind(), refused.to_string())),
     }
@@ -128,7 +128,7 @@ fn token(delivery: &Delivery, now: Timestamp) {
         return;
     };
     let verifier = RustCrypto::verifying();
-    match at_once(rules.check(&verifier, &delivery.token, &keys, &clock)) {
+    match at_once(rules.check(&verifier, &delivery.compact, &keys, &clock)) {
         Ok(_) => panic!("a token nobody signed was taken"),
         Err(refused) => drop((refused.kind(), refused.to_string())),
     }
