@@ -1,10 +1,10 @@
 {
   "component": "webhook",
-  "case": "id-token/before-1970-part-of-a-second-is-dropped-and-the-token-expired",
+  "case": "id-token/before-1970-a-second-is-rounded-down-and-the-token-is-not-yet-issued",
   "input": {
-    "now": "1969-12-31T23:59:59.500Z",
+    "now": "1969-12-31T23:59:58.500Z",
     "id_token": {
-      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjotMTAwLCJleHAiOjB9.QtdSVbLLkaHu8YbxI1-HeXZTz1-jfGZC3RQo4KUgkyOo7P1I79hwl-Ne8sMZXgw1mW4mLs76RJ7aBL4POkG9Bw",
+      "token": "ey<>JhbGciOiJFZERTQSIsImtpZCI6ImVkLWZhciJ9.ey<>Jpc3MiOiJodHRwczovL3Rva2VuLmFjdGlvbnMuZXhhbXBsZSIsInN1YiI6InJlcG86b3JnL3BsdWdpbjpyZWY6cmVmcy9oZWFkcy9tYWluIiwiYXVkIjoiaHR0cHM6Ly9ob29rcy5leGFtcGxlIiwiaWF0IjotMSwiZXhwIjoxMDB9.Mf8RqXsQczbQTPtsJ400sBQm2PTTOO5rw6mPYhARLOyL1WXgHBktdsecaJhalEEscRK7lKpcu-W0teeHkPEtAQ",
       "jwks": {
         "keys": [
           {
