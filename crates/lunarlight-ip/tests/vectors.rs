@@ -2,8 +2,8 @@
 //!
 //! They hold which texts are addresses and ranges and how each is written,
 //! the IPv4 address an IPv6 one carries, the range a client is counted by,
-//! and every block of IANA's special-purpose registries that holds an
-//! address.
+//! every block of IANA's special-purpose registries that holds an address,
+//! and whether an address is public.
 //!
 //! # The shapes
 //!
@@ -47,12 +47,17 @@
 //!   the registry says `N/A` or nothing. `special/ipv4/` and
 //!   `special/ipv6/` hold the first and the last address of every block,
 //!   which `crates/lunarlight-ip/data/regenerate.py` writes.
+//! - `public/…`: `input` is `{ "address" }`. `expect` is `{ "ok": <bool> }`,
+//!   whether the address is public: no block of the registries that holds
+//!   it says it is not globally reachable, it is not IPv4 multicast, an IPv6
+//!   address is in `2000::/3` and not in `3ff0::/12`, and an IPv6 address
+//!   that carries an IPv4 one (but by Teredo) carries a public one.
 
 #[cfg(test)]
 mod runner {
     use std::net::IpAddr;
 
-    use lunarlight_ip::{Carried, Range, key, read, special};
+    use lunarlight_ip::{Carried, Range, key, public, read, special};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -176,6 +181,11 @@ mod runner {
         json!({ "ok": held })
     }
 
+    fn answered_public(given: Json) -> Json {
+        let Address { address: written } = input(given);
+        json!({ "ok": public(address(&written)) })
+    }
+
     fn answer_case(case: &str, given: Json) -> Json {
         let mut parts = case.split('/');
         match (parts.next(), parts.next()) {
@@ -186,6 +196,7 @@ mod runner {
             (Some("range"), Some("contains")) => contains(given),
             (Some("key"), _) => keyed(given),
             (Some("special"), _) => blocks(given),
+            (Some("public"), _) => answered_public(given),
             _ => panic!("{case}: no such kind of case"),
         }
     }

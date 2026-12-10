@@ -34,6 +34,11 @@ addresses `core::net` has:
   addresses that hold an address, with what each registry says of
   them. The registries are read from `data/special.txt`, which
   `data/regenerate.py` writes from IANA's own files.
+- `public`: whether an address is public, one answer from IANA's
+  registries: an address is public where no block that holds it says it
+  is not globally reachable, IPv4's multicast and IPv6 outside
+  `2000::/3` are not, and an IPv6 address that carries an IPv4 one is
+  judged by the IPv4 address too, as a connection to it ends there.
 
 An address is written as `core::net` writes it, which for IPv6 is the
 form RFC 5952 recommends: in lower case, without a zero before a digit,
