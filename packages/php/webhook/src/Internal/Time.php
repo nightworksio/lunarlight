@@ -31,18 +31,13 @@ final readonly class Time
     ) {}
 
     /**
-     * The whole seconds of `now`, or of this moment where there is none. The part of a second is
-     * dropped, as the Rust crate drops it, so half a second before 1970 is second 0 and not the
-     * second before it, which is where PHP's own `getTimestamp()` rounds to.
+     * The whole second `now` is in, or this moment is where there is none, counted from 1970 and
+     * rounded down, as the Rust crate's clock counts it and as `getTimestamp()` does: half a
+     * second before 1970 is the second before it.
      */
     public static function seconds(?DateTimeInterface $now): int
     {
-        if ($now === null) {
-            return time();
-        }
-        $seconds = $now->getTimestamp();
-
-        return $seconds < 0 && (int) $now->format('u') > 0 ? $seconds + 1 : $seconds;
+        return $now === null ? time() : $now->getTimestamp();
     }
 
     /**

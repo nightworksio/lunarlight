@@ -146,8 +146,10 @@ final readonly class Signer
     }
 
     /**
-     * `at` as the scheme writes its time, or nothing where it signs none. The part of a second, or
-     * of a millisecond, is dropped toward 1970, as the Rust crate drops it.
+     * `at` as the scheme writes its time, or nothing where it signs none: the whole second, or
+     * millisecond, it is in, rounded down. Before 1970 the count is below zero, which no scheme
+     * writes, however little of a second it is short by; `getTimestamp()` rounds down, so any
+     * moment before 1970 is below zero there.
      *
      * @throws Unsigned before 1970
      */
@@ -156,10 +158,12 @@ final readonly class Signer
         if ($scheme->time === null) {
             return '';
         }
+        if ($at->getTimestamp() < 0) {
+            throw new Unsigned(UnsignedReason::Time);
+        }
         $micro = $at->getTimestamp() * 1_000_000 + (int) $at->format('u');
-        $count = intdiv($micro, intdiv(1_000_000, $scheme->time->perSecond));
 
-        return $count < 0 ? throw new Unsigned(UnsignedReason::Time) : (string) $count;
+        return (string) intdiv($micro, intdiv(1_000_000, $scheme->time->perSecond));
     }
 
     /**

@@ -308,12 +308,13 @@ final class SignerTest extends TestCase
             ),
         );
         self::assertCount(1, new Signer(Vendor::GitHub, Secret::of('k'))->sign('', new DateTimeImmutable('@-1')));
-        // Half a second before 1970 is second 0, and a millisecond is not rounded.
-        foreach (self::both(
-            self::shared(Vendor::Stripe),
-            static fn(Signer $signer): array => $signer->sign('', new DateTimeImmutable('@-0.5')),
-        ) as $headers) {
-            self::assertStringStartsWith('t=0,v1=', $headers['stripe-signature']);
+        // However little of a second a time is short of 1970, and a millisecond is not rounded up.
+        foreach (['@-0.5', '@-0.000001'] as $short) {
+            self::refused(
+                UnsignedReason::Time,
+                self::shared(Vendor::Stripe),
+                static fn(Signer $signer): array => $signer->sign('', new DateTimeImmutable($short)),
+            );
         }
         $sent = new Sent('POST', 'https://a.example/');
         foreach (self::both(
