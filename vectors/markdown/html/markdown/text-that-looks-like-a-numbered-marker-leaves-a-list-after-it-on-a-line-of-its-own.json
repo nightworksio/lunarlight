@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/text-that-looks-like-a-numbered-marker-leaves-a-list-after-it-on-a-line-of-its-own",
+  "input": {
+    "text": "<ol><li>99999999999. <ol><li>x</ol></ol>"
+  },
+  "expect": {
+    "ok": "1. 99999999999.\n   1. x"
+  }
+}
