@@ -43,4 +43,13 @@ not narrowed. Names, `L`, `W`, `#`, `?`, other shortcuts, a sixth field and an
 expression that names only days its months never have are each refused with
 their own kind. A zone `Intl` does not know is refused with the `RangeError`
 `Intl` throws. The package answers `vectors/schedule/`, here and inside
-workerd. Its budget is 3,400 bytes.
+workerd. Its budget is 3,700 bytes.
+
+The arithmetic beneath is public for a caller that places its own times:
+`instant` turns a `Wall`, a date and a time of day to the second, into the
+instant it stands for in a zone, a skipped time read as a `Gap` says: `'jump'`,
+as above, or `'shift'`, RFC 5545's reading with the offset from before the
+gap, so half past two on the night the clocks go from two to three is half
+past three. A wall clock that is no time the calendar has is refused with a
+`RangeError`. `days`, `civil`, `weekday`, `daysIn` and `leap` count the
+calendar, and `wallOf` reads an instant on a zone's wall clock.

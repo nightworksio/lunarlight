@@ -11,9 +11,27 @@
  * - {@link Schedule}, a `Cron` in a zone: the next instant it fires at, and every one after.
  * - {@link Quiet}, a window of `HH:MM-HH:MM` in a zone, and the {@link Stretch} an instant is in.
  * - {@link ScheduleError}, why a text is not one, by the kind every language names it.
+ * - {@link instant}, a {@link Wall} in a zone as the instant it stands for, a skipped time read as a
+ *   {@link Gap} says: at the `jump`, as schedules and windows read it, or with RFC 5545's `shift` by
+ *   the gap's length; and {@link wallOf}, an instant on a zone's wall clock.
+ * - The calendar as numbers: {@link days} from 1970 and {@link civil} back, {@link weekday},
+ *   {@link daysIn}, {@link leap}, and a wall clock as {@link seconds} and {@link fromSeconds}.
  */
 
+export {
+    FIRST_YEAR,
+    LAST_YEAR,
+    type Wall,
+    civil,
+    days,
+    daysIn,
+    fromSeconds,
+    leap,
+    seconds,
+    weekday,
+} from './calendar.ts';
 export { Cron, MOST_BYTES, SHORTCUTS } from './cron.ts';
 export { type Field, type Reason, ScheduleError } from './error.ts';
 export { Quiet, Stretch } from './quiet.ts';
 export { Schedule } from './schedule.ts';
+export { type Gap, instant, wallOf } from './zone.ts';

@@ -1,5 +1,6 @@
-// The proleptic Gregorian calendar as numbers, and a minute on a wall clock, as the Rust crate's
-// `jiff` holds them.
+// The proleptic Gregorian calendar as numbers, and a time on a wall clock, as the Rust crate's
+// `jiff` holds them. Each count takes any year and works in whole numbers, so a date far from 1970
+// is counted as exactly as one near it.
 
 /** The seconds in a day. */
 const DAY = 86_400;
@@ -11,17 +12,18 @@ const CYCLE = 146_097;
 export const FIRST_YEAR = -9999;
 export const LAST_YEAR = 9999;
 
-/** A minute on a wall clock, with no zone. */
+/** A time on a wall clock, with no zone, to the second: a missing second is the minute's first. */
 export interface Wall {
     readonly year: number;
     readonly month: number;
     readonly day: number;
     readonly hour: number;
     readonly minute: number;
+    readonly second?: number;
 }
 
 /** Whether `year` has a 29th of February. */
-function leap(year: number): boolean {
+export function leap(year: number): boolean {
     return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 
@@ -44,7 +46,7 @@ export function days(year: number, month: number, day: number): number {
 }
 
 /** The date `count` days from 1 January 1970, as a year, a month and a day. */
-function civil(count: number): readonly [number, number, number] {
+export function civil(count: number): readonly [number, number, number] {
     const shifted = count + 719_468;
     const era = Math.floor(shifted / CYCLE);
     const ofCycle = shifted - era * CYCLE;
@@ -69,7 +71,12 @@ export function weekday(year: number, month: number, day: number): number {
 
 /** The wall clock as seconds from 1970, as if it were UTC's. */
 export function seconds(wall: Wall): number {
-    return days(wall.year, wall.month, wall.day) * DAY + wall.hour * 3600 + wall.minute * 60;
+    return (
+        days(wall.year, wall.month, wall.day) * DAY +
+        wall.hour * 3600 +
+        wall.minute * 60 +
+        (wall.second ?? 0)
+    );
 }
 
 /** The wall clock `count` seconds from 1970, as if it were UTC's, or nothing outside its years. */
@@ -86,10 +93,31 @@ export function fromSeconds(count: number): Wall | undefined {
         day: date,
         hour: Math.floor(rest / 3600),
         minute: Math.floor((rest % 3600) / 60),
+        second: rest % 60,
     };
 }
 
-/** The same day as `wall` at `minute` minutes past midnight. */
+/** The same day as `wall` at `minute` minutes past midnight, on the minute. */
 export function at(wall: Wall, minute: number): Wall {
-    return { ...wall, hour: Math.floor(minute / 60), minute: minute % 60 };
+    return { ...wall, hour: Math.floor(minute / 60), minute: minute % 60, second: 0 };
+}
+
+/** Whether `wall` is a time the calendar has, in the years it is read in. */
+export function real(wall: Wall): boolean {
+    const second = wall.second ?? 0;
+    return (
+        [wall.year, wall.month, wall.day, wall.hour, wall.minute, second].every(Number.isInteger) &&
+        wall.year >= FIRST_YEAR &&
+        wall.year <= LAST_YEAR &&
+        wall.month >= 1 &&
+        wall.month <= 12 &&
+        wall.day >= 1 &&
+        wall.day <= daysIn(wall.year, wall.month) &&
+        wall.hour >= 0 &&
+        wall.hour <= 23 &&
+        wall.minute >= 0 &&
+        wall.minute <= 59 &&
+        second >= 0 &&
+        second <= 59
+    );
 }

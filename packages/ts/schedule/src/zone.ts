@@ -1,14 +1,26 @@
-// A wall-clock minute in a zone as the one instant it stands for, and an instant as the minute it
+// A wall-clock time in a zone as the one instant it stands for, and an instant as the time it
 // falls in, read through `Intl`'s time zone database.
+//
+// Twice a year in many zones a wall clock does not name one instant. A time the clocks repeat
+// happens the first time it is reached, whoever asks. A time the clocks skip is read as a `Gap`
+// says. The conversion is left to the zone's rules as the time zone database writes them, never to
+// arithmetic on an offset, which would be an hour wrong for half of every year.
 
-import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, seconds } from './calendar.ts';
+import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, real, seconds } from './calendar.ts';
 
 /**
- * The first whole minute and the last instant, in seconds from 1970, that the Rust crate's `jiff`
- * holds. Its first instant is a second before that minute, which no wall clock stands for: a wall
- * clock is a whole minute, and no zone's offset then is a whole minute and a second.
+ * What a wall-clock time the clocks skip stands for, as the Rust crate's `Gap` names it:
+ *
+ * - `jump`, the instant the clocks jump over it, once however many skipped times are asked for: a
+ *   job set for half past two on the night the clocks go from two to three runs at three. Every
+ *   schedule and window of this package reads its times so.
+ * - `shift`, the time read with the offset from before the gap, so it moves on by the gap's length:
+ *   half past two is half past three. RFC 5545 places a calendar's times so (its section 3.3.5).
  */
-const FIRST = -377_705_023_200;
+export type Gap = 'jump' | 'shift';
+
+/** The first and the last instant, in seconds from 1970, that the Rust crate's `jiff` holds. */
+const FIRST = -377_705_023_201;
 const LAST = 253_402_207_200;
 
 /** A day, in seconds: past any zone's offset, and the reach either side the offsets are read at. */
@@ -64,19 +76,25 @@ function offset(zone: string, instant: number): number {
     return local(zone, instant) - instant;
 }
 
-/** The minute `at` falls in on `zone`'s wall clock. */
+/** The second `at` falls in on `zone`'s wall clock, or nothing outside the years it is read in. */
 export function wallOf(zone: string, at: Date): Wall | undefined {
     return fromSeconds(local(zone, Math.floor(at.getTime() / 1000)));
 }
 
 /**
- * The instant `wall` stands for in `zone`, in seconds from 1970, or nothing outside what `jiff`
- * holds: a time the clocks skip happens at the instant they jump, and one they repeat the first
- * time it is reached.
+ * The instant `wall` stands for in `zone`, in seconds from 1970, a time the clocks skip read as
+ * `gap` says, or nothing outside what `jiff` holds.
+ *
+ * @throws {RangeError} where `wall` is no time the calendar has, as its year aside, and where `Intl`
+ * does not know the zone.
  */
-export function instant(zone: string, wall: Wall): number | undefined {
+export function instant(zone: string, wall: Wall, gap: Gap): number | undefined {
     if (wall.year < FIRST_YEAR || wall.year > LAST_YEAR) {
         return undefined;
+    }
+    if (!real(wall)) {
+        const written = [wall.year, wall.month, wall.day, wall.hour, wall.minute, wall.second ?? 0];
+        throw new RangeError(`${written.map(String).join(' ')} is no time on a wall clock`);
     }
     const clock = seconds(wall);
     const before = offset(zone, clock - DAY);
@@ -87,8 +105,16 @@ export function instant(zone: string, wall: Wall): number | undefined {
     const found =
         candidates.length > 0
             ? Math.min(...candidates)
-            : jump(zone, clock - after, clock - before, after);
+            : skipped(zone, clock, jump(zone, clock - after, clock - before, after), gap);
     return found >= FIRST && found <= LAST ? found : undefined;
+}
+
+/**
+ * What the skipped wall clock `clock` stands for, the clocks jumping over it at `jumped`: the jump,
+ * or the clock read with the offset from the second before it.
+ */
+function skipped(zone: string, clock: number, jumped: number, gap: Gap): number {
+    return gap === 'jump' ? jumped : clock - offset(zone, jumped - 1);
 }
 
 /**

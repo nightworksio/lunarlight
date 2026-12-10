@@ -104,8 +104,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // each country's IBAN with the sums an IBAN and a BSN are checked by.
     redact: 18_700,
     // Cron and quiet hours, the calendar as numbers, and each zone read through `Intl`, which
-    // answers offsets alone, so the instant a skipped minute jumps to is searched for.
-    schedule: 3_400,
+    // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
+    // clock checked to be a time the calendar has.
+    schedule: 3_700,
     // With the withholder, which takes credentials out of another service's words and cuts an
     // excerpt of them once they are withheld; its count is held to be one by `bytes`.
     secret: 2_700,

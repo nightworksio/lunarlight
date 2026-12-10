@@ -1,5 +1,5 @@
 // The vectors of `vectors/schedule/`, each with the kind of case its first directory says it is,
-// `cron/`, `fires/` or `quiet/`, which its answer reads as `kind`.
+// `cron/`, `fires/`, `quiet/` or `instant/`, which its answer reads as `kind`.
 import { vectorsOf } from '../../tools/files.ts';
 import { type Vector, kinded } from '../../tools/vectors.ts';
 

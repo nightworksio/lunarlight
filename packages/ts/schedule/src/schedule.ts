@@ -31,7 +31,7 @@ export class Schedule {
         let from = wallOf(this.zone, after);
         while (from !== undefined) {
             const wall = this.cron.nextWall(from);
-            const at = wall === undefined ? undefined : instant(this.zone, wall);
+            const at = wall === undefined ? undefined : instant(this.zone, wall, 'jump');
             if (wall === undefined || at === undefined) {
                 return undefined;
             }

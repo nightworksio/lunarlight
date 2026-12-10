@@ -90,8 +90,8 @@ export class Quiet {
             const begins = day === undefined ? undefined : at(day, this.from);
             const ends =
                 begins === undefined ? undefined : fromSeconds(seconds(begins) + length * 60);
-            const start = begins === undefined ? undefined : instant(this.zone, begins);
-            const finish = ends === undefined ? undefined : instant(this.zone, ends);
+            const start = begins === undefined ? undefined : instant(this.zone, begins, 'jump');
+            const finish = ends === undefined ? undefined : instant(this.zone, ends, 'jump');
             if (
                 start !== undefined &&
                 finish !== undefined &&

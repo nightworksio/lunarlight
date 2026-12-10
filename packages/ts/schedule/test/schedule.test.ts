@@ -1,7 +1,7 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { describe, expect, test } from 'vitest';
 
-import { days, daysIn, fromSeconds, weekday } from '../src/calendar.ts';
+import { civil, days, daysIn, fromSeconds, leap, weekday } from '../src/calendar.ts';
 import { Cron, MOST_BYTES, Quiet, Schedule, ScheduleError, Stretch } from '../src/index.ts';
 import { instant, wallOf } from '../src/zone.ts';
 
@@ -144,7 +144,15 @@ describe('the calendar and the zones', () => {
             [-9999, 1, 1, -4_371_587],
         ] as const) {
             expect(days(year, month, day)).toBe(count);
-            expect(fromSeconds(count * 86_400)).toEqual({ year, month, day, hour: 0, minute: 0 });
+            expect(fromSeconds(count * 86_400)).toEqual({
+                year,
+                month,
+                day,
+                hour: 0,
+                minute: 0,
+                second: 0,
+            });
+            expect(civil(count)).toEqual([year, month, day]);
         }
         expect([weekday(1970, 1, 1), weekday(2032, 2, 29), weekday(-9999, 1, 1)]).toEqual([
             4, 0, 1,
@@ -165,16 +173,59 @@ describe('the calendar and the zones', () => {
             day: 31,
             hour: 23,
             minute: 59,
+            second: 30,
         });
-        expect(instant('UTC', { year: -9999, month: 1, day: 2, hour: 2, minute: 0 })).toBe(
-            -377_705_023_200,
-        );
+        const first = { year: -9999, month: 1, day: 2, hour: 1, minute: 59, second: 59 };
+        expect(instant('UTC', first, 'shift')).toBe(-377_705_023_201);
+        expect(instant('UTC', { ...first, second: 58 }, 'jump')).toBeUndefined();
         expect(
-            instant('UTC', { year: -9999, month: 1, day: 1, hour: 0, minute: 0 }),
+            instant('UTC', { year: 10_000, month: 1, day: 1, hour: 0, minute: 0 }, 'jump'),
         ).toBeUndefined();
-        expect(
-            instant('UTC', { year: 10_000, month: 1, day: 1, hour: 0, minute: 0 }),
-        ).toBeUndefined();
+        expect(wallOf('UTC', utc('+010000-01-01T00:00:00Z'))).toBeUndefined();
         expect(fromSeconds(253_402_300_800)).toBeUndefined();
+    });
+
+    test('a wall clock is a time the calendar has', () => {
+        const day = { year: 2026, month: 1, day: 1, hour: 0, minute: 0 };
+        for (const wall of [
+            { ...day, month: 0 },
+            { ...day, month: 13 },
+            { ...day, day: 0 },
+            { ...day, month: 2, day: 29 },
+            { ...day, hour: -1 },
+            { ...day, hour: 24 },
+            { ...day, minute: -1 },
+            { ...day, minute: 60 },
+            { ...day, second: -1 },
+            { ...day, second: 60 },
+            { ...day, second: 0.5 },
+        ]) {
+            expect(() => instant('UTC', wall, 'jump')).toThrow(RangeError);
+        }
+        expect(() => instant('UTC', { ...day, day: 32 }, 'jump')).toThrow(
+            '2026 1 32 0 0 0 is no time on a wall clock',
+        );
+        expect(instant('UTC', { ...day, month: 2, day: 28, second: 59 }, 'jump')).toBe(
+            Date.UTC(2026, 1, 28, 0, 0, 59) / 1000,
+        );
+        expect([leap(2000), leap(2100), leap(2028), leap(2026)]).toEqual([
+            true,
+            false,
+            true,
+            false,
+        ]);
+    });
+
+    test('a time the clocks skip shifts by the gap or happens at the jump', () => {
+        const at = (written: string): number => utc(written).getTime() / 1000;
+        const skipped = { year: 2026, month: 3, day: 29, hour: 2, minute: 30, second: 15 };
+        expect(instant('Europe/Amsterdam', skipped, 'shift')).toBe(at('2026-03-29T01:30:15Z'));
+        expect(instant('Europe/Amsterdam', skipped, 'jump')).toBe(at('2026-03-29T01:00:00Z'));
+        const repeated = { year: 2026, month: 10, day: 25, hour: 2, minute: 30 };
+        for (const gap of ['jump', 'shift'] as const) {
+            expect(instant('Europe/Amsterdam', repeated, gap)).toBe(at('2026-10-25T00:30:00Z'));
+        }
+        const apia = { year: 2011, month: 12, day: 30, hour: 12, minute: 0 };
+        expect(instant('Pacific/Apia', apia, 'shift')).toBe(at('2011-12-30T22:00:00Z'));
     });
 });

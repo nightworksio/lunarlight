@@ -1,10 +1,19 @@
 // What this package answers for a case of `vectors/schedule/`, as the Rust crate's
 // `tests/vectors.rs` describes it. A case's kind is the directory its path begins with, `cron/`,
-// `fires/` or `quiet/`, which `cases.ts` hands over as `kind`, and a case of any other is refused
-// rather than answered as one it resembles. A refusal about a field names it beside its kind.
+// `fires/`, `quiet/` or `instant/`, which `cases.ts` hands over as `kind`, and a case of any other
+// is refused rather than answered as one it resembles. A refusal about a field names it beside its
+// kind.
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
-import { Cron, type Field, Quiet, Schedule, ScheduleError } from '../src/index.ts';
+import {
+    Cron,
+    type Field,
+    type Gap,
+    Quiet,
+    Schedule,
+    ScheduleError,
+    instant,
+} from '../src/index.ts';
 
 /** What a refusal names beside its kind: the field it is about, where it is about one. */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
@@ -30,6 +39,8 @@ export function answer(input: Fields): unknown {
             return fired(input);
         case 'quiet':
             return windowed(input);
+        case 'instant':
+            return placed(input);
         default:
             throw new TypeError(`${String(input['kind'])}/ is no kind of case this runner knows`);
     }
@@ -80,4 +91,31 @@ function windowed(input: Fields): unknown {
             end: written(stretch.end),
         };
     });
+}
+
+/** The instant a wall clock stands for in a zone, or nothing past what `jiff` holds. */
+function placed(input: Fields): unknown {
+    fields(input, ['kind', 'zone', 'wall', 'gap']);
+    const part = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)$/.exec(text(input['wall']));
+    if (part === null) {
+        throw new TypeError(`${text(input['wall'])} is no wall clock`);
+    }
+    const [year, month, day, hour, minute, second] = part.slice(1).map(Number);
+    const gap = text(input['gap']);
+    if (gap !== 'jump' && gap !== 'shift') {
+        throw new TypeError(`${gap} is no gap`);
+    }
+    const at = instant(
+        text(input['zone']),
+        {
+            year: year ?? 0,
+            month: month ?? 0,
+            day: day ?? 0,
+            hour: hour ?? 0,
+            minute: minute ?? 0,
+            second: second ?? 0,
+        },
+        gap satisfies Gap,
+    );
+    return at === undefined ? null : written(new Date(at * 1000));
 }
