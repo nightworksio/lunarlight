@@ -22,7 +22,7 @@ pub struct Policy {
     /// answer. A redirect that is followed is a request of its own.
     pub total: Duration,
     /// The most bytes of a response's body that are read, and never more than
-    /// [`BODY_CEILING`](Self::BODY_CEILING). A request may ask for less.
+    /// [`MOST_BODY_BYTES`](Self::MOST_BODY_BYTES). A request may ask for less.
     pub body_most: usize,
     /// The proxy requests go through.
     pub proxy: Proxy,
@@ -62,7 +62,7 @@ impl Policy {
     /// The most bytes of a response's body a policy may let a request read,
     /// whatever it says: four times the default, so a typing mistake in a
     /// configuration cannot have a process hold more than it has.
-    pub const BODY_CEILING: usize = Self::BODY * 4;
+    pub const MOST_BODY_BYTES: usize = Self::BODY * 4;
     /// The policy where nothing says otherwise: the internet alone, directly,
     /// on the word of the public authorities, with no redirect followed.
     pub const STANDARD: Self = Self {
@@ -130,7 +130,7 @@ impl Policy {
     /// The most bytes of a response's body this policy lets a request read.
     #[must_use]
     pub fn reads(&self) -> usize {
-        self.body_most.min(Self::BODY_CEILING)
+        self.body_most.min(Self::MOST_BODY_BYTES)
     }
 
     /// The most redirects this policy follows, which is none where

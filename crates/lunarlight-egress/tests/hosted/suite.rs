@@ -141,7 +141,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
 
         let within = |total| Policy {
             total,
-            body_most: Policy::BODY_CEILING,
+            body_most: Policy::MOST_BODY_BYTES,
             ..Policy::STANDARD.internal_allowed()
         };
         let brief = (self.client)(within(BRIEF))?;
@@ -155,7 +155,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         // at a pace that cannot reach the ceiling within the time, so that
         // what ends it is the time, on a host of any speed.
         let brief = (self.client)(within(BRIEF / 4))?;
-        let torrent = self.get("torrent").at_most(Policy::BODY_CEILING);
+        let torrent = self.get("torrent").at_most(Policy::MOST_BODY_BYTES);
         self.sent(&brief, torrent, "timed_out").await;
         Ok(())
     }
