@@ -336,11 +336,19 @@ export class Range {
         return this.#first;
     }
 
-    /** The last address of the range: the first with every bit past the prefix set. */
+    /**
+     * The last address of the range: the first with every bit past the prefix set.
+     *
+     * An IPv6 range of fewer than 96 bits holds no IPv4-mapped address, as {@link Range.contains}
+     * says, so one that ends with the IPv4-mapped block, from `::/80` to `::fffe:0:0/95`, ends at the
+     * address before it, `::fffe:ffff:ffff`: the last it holds.
+     */
     last(): Address {
         const bytes = this.#first.bytes();
         const kept = mask(bytes.length, this.#prefix);
-        return Address.ofBytes(bytes.map((byte, at) => byte | (~(kept[at] ?? 0) & 0xff)));
+        const last = Address.ofBytes(bytes.map((byte, at) => byte | (~(kept[at] ?? 0) & 0xff)));
+        const mapped = last.unmapped().version() !== last.version();
+        return mapped && this.#prefix < MAPPED_BITS ? Address.read('::fffe:ffff:ffff') : last;
     }
 
     /** How many leading bits every address of the range shares. */
