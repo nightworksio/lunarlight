@@ -134,8 +134,8 @@ HTTP fixtures, and `doctor` reports.
    the exception: `problem` depends on `secret`, so `secret` cannot depend on
    `problem` even optionally (cargo refuses the cycle). The conversions of
    the L0 errors therefore live in `lunarlight-problem` itself: `SecretError`
-   always, and the errors of `glob`, `lines` and `rand` behind its features
-   of those names.
+   always, and the errors of `glob`, `lines`, `rand`, `ip`, `cbor` and
+   `units` behind its features of those names.
    Errors are shaped one way, and the architecture test holds it: a port's
    is `<Port>Error` and a reader's is `Error`; every public error answers
    `kind() -> &'static str`, the word a vector expects; a kind is an enum
