@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "overlap/star-and-a-deeper-path",
+  "input": {
+    "globs": [
+      "a/*",
+      "a/b/c"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}

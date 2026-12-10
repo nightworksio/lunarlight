@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "overlap/same-directory",
+  "input": {
+    "globs": [
+      "src/*.rs",
+      "src/lib.*"
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

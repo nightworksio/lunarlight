@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "characters/literal",
+  "input": {
+    "glob": "src/lib.rs"
+  },
+  "expect": {
+    "ok": 10
+  }
+}

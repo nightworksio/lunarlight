@@ -1,0 +1,23 @@
+{
+  "component": "glob",
+  "case": "match/name-literal",
+  "input": {
+    "glob": "release/v1",
+    "segments": false,
+    "paths": [
+      "release/v1",
+      "release/v1/x",
+      "release"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "release/v1",
+      "depth": null,
+      "literal": true,
+      "matched": [
+        "release/v1"
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "glob",
+  "case": "match/limit-lowered",
+  "input": {
+    "glob": "abcd",
+    "most_bytes": 3,
+    "paths": []
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

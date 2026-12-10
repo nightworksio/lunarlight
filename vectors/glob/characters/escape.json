@@ -1,0 +1,11 @@
+{
+  "component": "glob",
+  "case": "characters/escape",
+  "input": {
+    "glob": "a\\*b",
+    "escapes": true
+  },
+  "expect": {
+    "ok": 3
+  }
+}

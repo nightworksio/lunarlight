@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/names-that-share-a-start-and-an-end",
+  "input": {
+    "globs": [
+      "review/*",
+      "*/1"
+    ],
+    "segments": false
+  },
+  "expect": {
+    "ok": true
+  }
+}

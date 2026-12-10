@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "characters/star",
+  "input": {
+    "glob": "*.rs"
+  },
+  "expect": {
+    "ok": 3
+  }
+}

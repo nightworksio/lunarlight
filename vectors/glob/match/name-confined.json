@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/name-confined",
+  "input": {
+    "glob": "*",
+    "segments": false,
+    "confined": true,
+    "paths": [
+      "a/b",
+      "../x",
+      "/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "a/b"
+      ]
+    }
+  }
+}

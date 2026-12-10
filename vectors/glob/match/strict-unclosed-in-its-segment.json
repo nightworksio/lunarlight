@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "match/strict-unclosed-in-its-segment",
+  "input": {
+    "glob": "x/[ab/c]",
+    "classes": true,
+    "strict": true,
+    "paths": []
+  },
+  "expect": {
+    "error": "unclosed"
+  }
+}

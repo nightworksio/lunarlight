@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/names-apart",
+  "input": {
+    "globs": [
+      "review/*",
+      "main"
+    ],
+    "segments": false
+  },
+  "expect": {
+    "ok": false
+  }
+}

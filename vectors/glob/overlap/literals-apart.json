@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "overlap/literals-apart",
+  "input": {
+    "globs": [
+      "a/b",
+      "a/c"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}

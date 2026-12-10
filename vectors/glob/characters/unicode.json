@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "characters/unicode",
+  "input": {
+    "glob": "été/*"
+  },
+  "expect": {
+    "ok": 4
+  }
+}

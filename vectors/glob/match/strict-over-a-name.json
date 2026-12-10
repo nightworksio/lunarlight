@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/strict-over-a-name",
+  "input": {
+    "glob": "a[b/c]",
+    "classes": true,
+    "strict": true,
+    "segments": false,
+    "paths": [
+      "a/",
+      "ab",
+      "a/c"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "a/",
+        "ab"
+      ]
+    }
+  }
+}

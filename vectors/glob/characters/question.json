@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "characters/question",
+  "input": {
+    "glob": "a?b"
+  },
+  "expect": {
+    "ok": 2
+  }
+}

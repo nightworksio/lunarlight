@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "overlap/one-refused",
+  "input": {
+    "globs": [
+      "a[b",
+      "x"
+    ],
+    "classes": true,
+    "strict": true
+  },
+  "expect": {
+    "error": "unclosed"
+  }
+}

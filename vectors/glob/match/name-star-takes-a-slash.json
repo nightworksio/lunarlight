@@ -1,0 +1,26 @@
+{
+  "component": "glob",
+  "case": "match/name-star-takes-a-slash",
+  "input": {
+    "glob": "review/*",
+    "segments": false,
+    "paths": [
+      "review/1",
+      "review/a/b",
+      "main",
+      "review/"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "review/",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "review/1",
+        "review/a/b",
+        "review/"
+      ]
+    }
+  }
+}

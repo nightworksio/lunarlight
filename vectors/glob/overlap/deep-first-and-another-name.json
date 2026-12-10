@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "overlap/deep-first-and-another-name",
+  "input": {
+    "globs": [
+      "**/b",
+      "a/c"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}

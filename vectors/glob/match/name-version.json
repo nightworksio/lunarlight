@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/name-version",
+  "input": {
+    "glob": "v1.*",
+    "segments": false,
+    "paths": [
+      "v1.2.3",
+      "v1.x/y",
+      "v2.0"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "v1.",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "v1.2.3",
+        "v1.x/y"
+      ]
+    }
+  }
+}

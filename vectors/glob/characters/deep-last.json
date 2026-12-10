@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "characters/deep-last",
+  "input": {
+    "glob": "a/**"
+  },
+  "expect": {
+    "ok": 2
+  }
+}

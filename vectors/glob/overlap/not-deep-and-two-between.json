@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/not-deep-and-two-between",
+  "input": {
+    "globs": [
+      "a/**/c",
+      "a/b/x/c"
+    ],
+    "deep": false
+  },
+  "expect": {
+    "ok": false
+  }
+}

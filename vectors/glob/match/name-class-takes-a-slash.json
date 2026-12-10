@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/name-class-takes-a-slash",
+  "input": {
+    "glob": "a[/x]b",
+    "segments": false,
+    "classes": true,
+    "paths": [
+      "a/b",
+      "axb",
+      "ayb"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a",
+      "depth": null,
+      "literal": false,
+      "matched": [
+        "a/b",
+        "axb"
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "overlap/other-directories",
+  "input": {
+    "globs": [
+      "src/*.rs",
+      "tests/*.rs"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}

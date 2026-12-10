@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/escaped-star-and-a-star",
+  "input": {
+    "globs": [
+      "a\\*",
+      "ab"
+    ],
+    "escapes": true
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/classes-apart",
+  "input": {
+    "globs": [
+      "[a-b]x",
+      "[c-e]x"
+    ],
+    "classes": true
+  },
+  "expect": {
+    "ok": false
+  }
+}

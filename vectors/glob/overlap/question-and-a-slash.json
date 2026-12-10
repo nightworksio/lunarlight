@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "overlap/question-and-a-slash",
+  "input": {
+    "globs": [
+      "a?c",
+      "a/c"
+    ]
+  },
+  "expect": {
+    "ok": false
+  }
+}

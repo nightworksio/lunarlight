@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "match/strict-reversed-range",
+  "input": {
+    "glob": "[c-a]",
+    "classes": true,
+    "strict": true,
+    "paths": []
+  },
+  "expect": {
+    "error": "backward"
+  }
+}

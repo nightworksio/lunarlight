@@ -1,0 +1,22 @@
+{
+  "component": "glob",
+  "case": "match/strict-without-classes",
+  "input": {
+    "glob": "a[b",
+    "strict": true,
+    "paths": [
+      "a[b",
+      "ab"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "a[b",
+      "depth": 1,
+      "literal": true,
+      "matched": [
+        "a[b"
+      ]
+    }
+  }
+}

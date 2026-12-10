@@ -1,0 +1,25 @@
+{
+  "component": "glob",
+  "case": "match/strict-bracket-first",
+  "input": {
+    "glob": "[]a]",
+    "classes": true,
+    "strict": true,
+    "paths": [
+      "]",
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "]",
+        "a"
+      ]
+    }
+  }
+}

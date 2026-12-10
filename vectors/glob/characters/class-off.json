@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "characters/class-off",
+  "input": {
+    "glob": "[ab]c"
+  },
+  "expect": {
+    "ok": 5
+  }
+}

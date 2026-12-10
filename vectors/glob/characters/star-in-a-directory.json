@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "characters/star-in-a-directory",
+  "input": {
+    "glob": "src/*.rs"
+  },
+  "expect": {
+    "ok": 7
+  }
+}

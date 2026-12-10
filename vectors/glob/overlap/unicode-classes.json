@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/unicode-classes",
+  "input": {
+    "globs": [
+      "[α-ω]",
+      "β"
+    ],
+    "classes": true
+  },
+  "expect": {
+    "ok": true
+  }
+}

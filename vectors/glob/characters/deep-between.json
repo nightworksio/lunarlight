@@ -1,0 +1,10 @@
+{
+  "component": "glob",
+  "case": "characters/deep-between",
+  "input": {
+    "glob": "a/**/b"
+  },
+  "expect": {
+    "ok": 3
+  }
+}

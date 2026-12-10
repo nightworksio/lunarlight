@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "match/strict-empty-class",
+  "input": {
+    "glob": "[]",
+    "classes": true,
+    "strict": true,
+    "paths": []
+  },
+  "expect": {
+    "error": "unclosed"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "glob",
+  "case": "characters/over-a-name",
+  "input": {
+    "glob": "a/**/b",
+    "segments": false
+  },
+  "expect": {
+    "ok": 4
+  }
+}

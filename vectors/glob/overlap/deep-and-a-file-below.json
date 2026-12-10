@@ -1,0 +1,13 @@
+{
+  "component": "glob",
+  "case": "overlap/deep-and-a-file-below",
+  "input": {
+    "globs": [
+      "src/**",
+      "src/a/b/c.rs"
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

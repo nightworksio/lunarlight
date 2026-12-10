@@ -1,0 +1,15 @@
+{
+  "component": "glob",
+  "case": "overlap/negated-and-a-slash-over-a-name",
+  "input": {
+    "globs": [
+      "[!a]",
+      "/"
+    ],
+    "classes": true,
+    "segments": false
+  },
+  "expect": {
+    "ok": true
+  }
+}

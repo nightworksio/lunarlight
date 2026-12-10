@@ -1,0 +1,24 @@
+{
+  "component": "glob",
+  "case": "match/strict-well-written",
+  "input": {
+    "glob": "[a-c]x",
+    "classes": true,
+    "strict": true,
+    "paths": [
+      "bx",
+      "dx",
+      "b/x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "base": "",
+      "depth": 1,
+      "literal": false,
+      "matched": [
+        "bx"
+      ]
+    }
+  }
+}
