@@ -3,22 +3,37 @@
 //! # The shape of a vector
 //!
 //! - `match/…`: `input` is `{ "glob", "deep", "confined", "classes",
-//!   "escapes", "paths" }`. `deep` says whether a `**` segment crosses
-//!   directories, `true` where it is left out; `confined` whether the glob
-//!   is kept below its root, `classes` whether `[...]` is a class and
-//!   `escapes` whether `\` escapes, each `false` where it is left out.
+//!   "escapes", "segments", "strict", "most_bytes", "paths" }`. `deep` says
+//!   whether a `**` segment crosses directories, and `segments` whether the
+//!   glob is read over paths parted by `/` or over a name, in which `/` is
+//!   a character like any other, each `true` where it is left out;
+//!   `confined` whether the glob is kept below its root, `classes` whether
+//!   `[...]` is a class, `escapes` whether `\` escapes and `strict` whether
+//!   a class written wrongly is refused, each `false` where it is left out;
+//!   and `most_bytes` the most bytes of a glob, 4096 where it is left out.
 //!   `expect` is `{ "ok": { "base", "depth", "literal", "matched" } }`:
 //!   the glob's base, the number of segments of every path it matches or
 //!   `null` where that is not fixed, whether it holds no wildcard, and
 //!   those of `paths` it matches, in their order.
+//! - `characters/…`: `input` is `{ "glob" }` and the options of `match/`.
+//!   `expect` is `{ "ok": <how many characters every path it matches holds
+//!   as the glob writes them> }`: each that stands for itself, an escaped
+//!   one as what it escapes, and each `/` that parts two segments but the
+//!   one after a deep `**`.
+//! - `overlap/…`: `input` is `{ "globs" }`, two globs, and the options of
+//!   `match/`, which read both. `expect` is `{ "ok": true }` where a path
+//!   matches both, and `{ "ok": false }` where none does, whatever its
+//!   length; it is the same answer either way round.
 //! - `below/…`: `input` is `{ "path" }`. `expect` is `{ "ok": null }` where
 //!   the path stays below its root.
 //!
-//! An error is its kind: `too_long`, `absolute`, `parent` or `backslash`.
+//! An error is its kind: `too_long`, `absolute`, `parent` or `backslash`,
+//! and, read strictly, `unclosed` for a class that never closes and
+//! `backward` for a range whose end is below its start.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_glob::{Glob, Options, stays_below};
+    use lunarlight_glob::{Error, Glob, Limits, MOST_BYTES, Options, stays_below};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -32,20 +47,46 @@ mod runner {
         confined: Option<bool>,
         classes: Option<bool>,
         escapes: Option<bool>,
+        segments: Option<bool>,
+        strict: Option<bool>,
+        most_bytes: Option<usize>,
         paths: Option<Vec<String>>,
+        globs: Option<Vec<String>>,
         path: Option<String>,
+    }
+
+    /// The options a vector reads its globs with.
+    fn options(input: &Input) -> Options {
+        Options::new()
+            .deep(input.deep.unwrap_or(true))
+            .confined(input.confined.unwrap_or(false))
+            .classes(input.classes.unwrap_or(false))
+            .escapes(input.escapes.unwrap_or(false))
+            .segments(input.segments.unwrap_or(true))
+            .strict(input.strict.unwrap_or(false))
+            .limits(Limits::new().bytes(input.most_bytes.unwrap_or(MOST_BYTES)))
+    }
+
+    /// Whether the two globs of an `overlap/` vector overlap, the same
+    /// either way round.
+    fn overlap(input: &Input) -> Result<Json, Error> {
+        let globs = input.globs.as_deref().expect("the vector names two globs");
+        let [one, other] = globs else {
+            panic!("an overlap is of two globs");
+        };
+        let (one, other) = (
+            Glob::with(one, options(input))?,
+            Glob::with(other, options(input))?,
+        );
+        assert_eq!(one.overlaps(&other), other.overlaps(&one));
+        Ok(json!(one.overlaps(&other)))
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
         let answered = if case.starts_with("match/") {
-            let options = Options::new()
-                .deep(input.deep.unwrap_or(true))
-                .confined(input.confined.unwrap_or(false))
-                .classes(input.classes.unwrap_or(false))
-                .escapes(input.escapes.unwrap_or(false));
             let text = input.glob.as_deref().expect("the vector names a glob");
-            Glob::with(text, options).map(|glob| {
+            Glob::with(text, options(input)).map(|glob| {
                 let paths = input.paths.iter().flatten();
                 let matched: Vec<&String> = paths.filter(|path| glob.matches(path)).collect();
                 json!({
@@ -55,6 +96,11 @@ mod runner {
                     "matched": matched,
                 })
             })
+        } else if case.starts_with("characters/") {
+            let text = input.glob.as_deref().expect("the vector names a glob");
+            Glob::with(text, options(input)).map(|glob| json!(glob.literal_characters()))
+        } else if case.starts_with("overlap/") {
+            overlap(input)
         } else if case.starts_with("below/") {
             let path = input.path.as_deref().expect("the vector names a path");
             stays_below(path).map(|()| Json::Null)

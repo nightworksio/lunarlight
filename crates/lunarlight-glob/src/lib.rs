@@ -15,7 +15,14 @@
 //!   ([`Glob::depth`]), where a walk starts and stops.
 //! - [`Options`] say how a glob is read: whether `**` crosses directories,
 //!   which a pattern over a claim does not want, whether the glob is kept
-//!   below its root, and whether it reads classes and escapes.
+//!   below its root, whether it reads classes and escapes, and whether a
+//!   class written wrongly is refused. [`Options::segments`] reads a glob
+//!   over a name, a branch or a version, in which `/` is a character like
+//!   any other, and [`Limits`] raise or lower how long a glob may be.
+//! - [`Glob::overlaps`] says whether one path matches two globs, worked out
+//!   exactly, and [`Glob::literal_characters`] how many characters every
+//!   path a glob matches holds as it writes them: with
+//!   [`Glob::is_literal`], how narrow a glob is.
 //! - [`stays_below`] says whether a path read from a directory stays in it:
 //!   relative, parted by `/`, and climbing through no `..`.
 //!
@@ -30,8 +37,9 @@
 //! A choice, `{a,b}`, is never read. A path is matched whole and as it is
 //! written: segments are parted by `/`, case counts, a leading `.` is a
 //! character like any other, and nothing is normalised. A glob holds at most
-//! [`MOST_BYTES`], and matching takes time in proportion to the glob's length
-//! times the path's, whatever the glob holds.
+//! [`MOST_BYTES`] unless the caller's [`Limits`] say otherwise, and matching
+//! takes time in proportion to the glob's length times the path's, whatever
+//! the glob holds.
 //!
 //! # Credentials
 //!
@@ -63,4 +71,4 @@ mod error;
 mod glob;
 
 pub use error::Error;
-pub use glob::{Glob, MOST_BYTES, Options, stays_below};
+pub use glob::{Glob, Limits, MOST_BYTES, Options, stays_below};

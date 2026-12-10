@@ -5,9 +5,10 @@ use std::str::{Chars, FromStr};
 
 use crate::Error;
 
-/// The most bytes of a glob that are read: the longest path Linux takes. A
-/// glob is written by a person, in a configuration, and one this long is not
-/// naming paths any more.
+/// The most bytes of a glob that are read, unless the caller's [`Limits`]
+/// say otherwise: the longest path Linux takes. A glob is written by a
+/// person, in a configuration, and one this long is not naming paths any
+/// more.
 pub const MOST_BYTES: usize = 4096;
 
 /// What stands for any run of characters within one segment.
@@ -25,6 +26,45 @@ const CLOSE: char = ']';
 /// What takes the next character as itself, with [`Options::escapes`].
 const ESCAPE: char = '\\';
 
+/// How long a glob may be.
+///
+/// Matching takes time in proportion to the glob's length times the
+/// path's, and comparing two globs ([`Glob::overlaps`]) to the product of
+/// their lengths, so the bound on a glob's length is what bounds both. A
+/// caller whose globs are written by its own users, and longer than a path
+/// can be, raises it; it is never lifted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Limits {
+    bytes: usize,
+}
+
+impl Limits {
+    /// The reader's own limits: a glob of at most [`MOST_BYTES`].
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { bytes: MOST_BYTES }
+    }
+
+    /// The same limits, reading a glob of at most `bytes` bytes.
+    #[must_use]
+    pub const fn bytes(mut self, bytes: usize) -> Self {
+        self.bytes = bytes;
+        self
+    }
+
+    /// The most bytes of a glob.
+    #[must_use]
+    pub const fn most_bytes(self) -> usize {
+        self.bytes
+    }
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// How a glob is read. [`Options::new`] reads a path glob, whose `**`
 /// segment crosses directories and which may name any path, and in which
 /// `[` and `\\` stand for themselves.
@@ -32,7 +72,9 @@ const ESCAPE: char = '\\';
 pub struct Options {
     deep: bool,
     confined: bool,
+    segments: bool,
     syntax: Syntax,
+    limits: Limits,
 }
 
 /// What a glob's characters may say beyond its wildcards.
@@ -42,6 +84,8 @@ struct Syntax {
     classes: bool,
     /// Whether `\\` takes the next character as itself.
     escapes: bool,
+    /// Whether a class written wrongly is refused.
+    strict: bool,
 }
 
 impl Options {
@@ -52,10 +96,13 @@ impl Options {
         Self {
             deep: true,
             confined: false,
+            segments: true,
             syntax: Syntax {
                 classes: false,
                 escapes: false,
+                strict: false,
             },
+            limits: Limits::new(),
         }
     }
 
@@ -67,6 +114,40 @@ impl Options {
     #[must_use]
     pub const fn deep(mut self, deep: bool) -> Self {
         self.deep = deep;
+        self
+    }
+
+    /// Whether the glob is read over paths, parted into segments by `/`, or
+    /// over a name, in which `/` is a character like any other: a branch
+    /// such as `review/1`, an environment, a version. Over a name, `*`, `?`
+    /// and a class take a `/`, `**` is a `*`, [`Glob::base`] is what the
+    /// glob spells before its first wildcard, and [`Glob::depth`] is
+    /// `None`. On by default.
+    #[must_use]
+    pub const fn segments(mut self, segments: bool) -> Self {
+        self.segments = segments;
+        self
+    }
+
+    /// Whether a class that is written wrongly is refused rather than read
+    /// as a reader of `fnmatch` reads it: a `[` its segment never closes,
+    /// which would stand for itself, `[]` and `[!]` among them, is
+    /// [`Error::Unclosed`], and a range whose end is below its start, which
+    /// would hold nothing, is [`Error::Backward`]. Each is a typo more often
+    /// than a meaning, and a configuration that holds one is better told
+    /// when it is read. It says nothing where classes are not read. Off by
+    /// default, so that a glob written for `fnmatch`, as GitLab's ownership
+    /// files are, is read as `fnmatch` reads it.
+    #[must_use]
+    pub const fn strict(mut self, strict: bool) -> Self {
+        self.syntax.strict = strict;
+        self
+    }
+
+    /// How long a glob may be: [`Limits::new`] unless given.
+    #[must_use]
+    pub const fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
         self
     }
 
@@ -84,7 +165,8 @@ impl Options {
     /// not. A member is a character or a range such as `a-z`; a `]` right
     /// after the opening, or after its `!` or `^`, is a member, and so is a
     /// `-` first or last. A range is by Unicode scalar value, and one whose
-    /// end is below its start holds nothing. A class never takes a `/`,
+    /// end is below its start holds nothing, unless the glob is read
+    /// [`strict`](Self::strict)ly. Over paths, a class never takes a `/`,
     /// negated or not, and ends within its segment: a `[` that its segment
     /// never closes stands for itself. Off by default, so that a glob
     /// means the same to every reader that does not ask for classes, and a
@@ -120,9 +202,10 @@ impl Default for Options {
 enum Token {
     /// The character itself.
     Char(char),
-    /// Any one character but `/`.
+    /// Any one character but `/`, or any at all over a name.
     One,
-    /// Any run of characters without `/`, none included.
+    /// Any run of characters without `/`, none included, or any run at all
+    /// over a name.
     Star,
     /// Nothing, or a leap past the tokens before the place it names. A
     /// `**/` before more of the glob is this leap, then [`Token::Rest`] and
@@ -132,7 +215,7 @@ enum Token {
     /// Anything at all, `/` included: `**` as the last segment, and the
     /// segments of a `**/`.
     Rest,
-    /// Any one character but `/` that the class of this place in
+    /// Any one character, but `/` over paths, that the class of this place in
     /// [`Glob`]'s classes takes.
     Class(usize),
 }
@@ -146,13 +229,34 @@ struct Class {
 }
 
 impl Class {
-    /// Whether it takes `character`, which is never a `/`.
-    fn takes(&self, character: char) -> bool {
+    /// Whether it takes `character`: never a `/` where the glob is read
+    /// over segments.
+    fn takes(&self, character: char, segments: bool) -> bool {
         let member = self
             .ranges
             .iter()
             .any(|&(low, high)| (low..=high).contains(&character));
-        character != SLASH && member != self.negated
+        !(segments && character == SLASH) && member != self.negated
+    }
+
+    /// The characters it takes, as ranges of scalar values in order, none
+    /// touching another: [`Class::takes`] as a set.
+    fn set(&self, segments: bool) -> Vec<(u32, u32)> {
+        let members = normal(
+            self.ranges
+                .iter()
+                .map(|&(low, high)| (u32::from(low), u32::from(high))),
+        );
+        let taken = if self.negated {
+            without(&[(0, LAST)], &members)
+        } else {
+            members
+        };
+        if segments {
+            without(&taken, &[SLASH_RANGE])
+        } else {
+            taken
+        }
     }
 
     /// The class `characters` hold after its `[`, up to its `]`, and the
@@ -196,9 +300,81 @@ fn escaped(written: char, characters: &mut Chars<'_>, escapes: bool) -> Option<c
     }
 }
 
+/// The largest Unicode scalar value.
+const LAST: u32 = 0x0010_FFFF;
+/// A `/`, as a range of scalar values.
+const SLASH_RANGE: (u32, u32) = (SLASH as u32, SLASH as u32);
+
+/// `ranges` in order, each joined with any it touches, and none whose end
+/// is below its start: those hold nothing.
+fn normal(ranges: impl Iterator<Item = (u32, u32)>) -> Vec<(u32, u32)> {
+    let mut sorted: Vec<(u32, u32)> = ranges.filter(|(low, high)| low <= high).collect();
+    sorted.sort_unstable();
+    let mut joined: Vec<(u32, u32)> = Vec::with_capacity(sorted.len());
+    for (low, high) in sorted {
+        match joined.last_mut() {
+            Some(last) if low <= last.1.saturating_add(1) => last.1 = last.1.max(high),
+            _ => joined.push((low, high)),
+        }
+    }
+    joined
+}
+
+/// The values of `from` that are not in `taken`, both in order as
+/// [`normal`] writes them.
+fn without(from: &[(u32, u32)], taken: &[(u32, u32)]) -> Vec<(u32, u32)> {
+    let mut left = Vec::with_capacity(from.len().saturating_add(taken.len()));
+    for &(low, high) in from {
+        let mut start = low;
+        for &(cut_low, cut_high) in taken {
+            if cut_high < start || cut_low > high {
+                continue;
+            }
+            if cut_low > start {
+                left.push((start, cut_low.saturating_sub(1)));
+            }
+            start = cut_high.saturating_add(1);
+            if start > high {
+                break;
+            }
+        }
+        if start <= high && start >= low {
+            left.push((start, high));
+        }
+    }
+    left
+}
+
+/// Whether two sets of ranges, each in order as [`normal`] writes them,
+/// share a value.
+fn meet(one: &[(u32, u32)], other: &[(u32, u32)]) -> bool {
+    let (mut at, mut on) = (0, 0);
+    while let (Some(&(low, high)), Some(&(other_low, other_high))) = (one.get(at), other.get(on)) {
+        if low <= other_high && other_low <= high {
+            return true;
+        }
+        if high < other_high {
+            at = at.saturating_add(1);
+        } else {
+            on = on.saturating_add(1);
+        }
+    }
+    false
+}
+
 /// The tokens of one segment, read as `options` say, added to `tokens`,
 /// each class added to `classes`.
-fn segment(text: &str, options: Options, tokens: &mut Vec<Token>, classes: &mut Vec<Class>) {
+///
+/// # Errors
+///
+/// Where `options` are strict, [`Error::Unclosed`] for a class that never
+/// closes and [`Error::Backward`] for a range whose end is below its start.
+fn segment(
+    text: &str,
+    options: Options,
+    tokens: &mut Vec<Token>,
+    classes: &mut Vec<Class>,
+) -> Result<(), Error> {
     let mut characters = text.chars();
     while let Some(written) = characters.next() {
         let token = match written {
@@ -208,10 +384,15 @@ fn segment(text: &str, options: Options, tokens: &mut Vec<Token>, classes: &mut 
             OPEN if options.syntax.classes => {
                 match Class::read(characters.clone(), options.syntax.escapes) {
                     Some((class, after)) => {
+                        let backward = class.ranges.iter().any(|(low, high)| low > high);
+                        if options.syntax.strict && backward {
+                            return Err(Error::Backward);
+                        }
                         characters = after;
                         classes.push(class);
                         Token::Class(classes.len().saturating_sub(1))
                     }
+                    None if options.syntax.strict => return Err(Error::Unclosed),
                     None => Token::Char(OPEN),
                 }
             }
@@ -222,6 +403,7 @@ fn segment(text: &str, options: Options, tokens: &mut Vec<Token>, classes: &mut 
             tokens.push(token);
         }
     }
+    Ok(())
 }
 
 /// A pattern over paths: `*` stands for any run of characters within one
@@ -245,7 +427,8 @@ fn segment(text: &str, options: Options, tokens: &mut Vec<Token>, classes: &mut 
 ///
 /// Any other run of stars, `a**` or `***`, is one `*`.
 ///
-/// A glob holds at most [`MOST_BYTES`]. Matching never backtracks: it walks
+/// A glob holds at most [`MOST_BYTES`], unless its [`Limits`] say
+/// otherwise. Matching never backtracks: it walks
 /// the path once, keeping every place in the glob the path so far can have
 /// reached, so it takes time in proportion to the glob's length times the
 /// path's, whatever the glob holds: a class is asked about each of its
@@ -263,6 +446,8 @@ pub struct Glob {
     /// How many segments a path it matches has, where that is fixed.
     depth: Option<usize>,
     confined: bool,
+    /// Whether it is read over segments, so that no wildcard takes a `/`.
+    segments: bool,
 }
 
 impl Glob {
@@ -279,14 +464,23 @@ impl Glob {
     ///
     /// # Errors
     ///
-    /// [`Error::TooLong`] where it is longer than [`MOST_BYTES`], and, where
-    /// it is [`confined`](Options::confined), the reason it leaves its root.
+    /// [`Error::TooLong`] where it is longer than its [`Limits`] take,
+    /// where it is [`confined`](Options::confined), the reason it leaves
+    /// its root, and where it is [`strict`](Options::strict), a class that
+    /// is written wrongly.
     pub fn with(text: &str, options: Options) -> Result<Self, Error> {
-        if text.len() > MOST_BYTES {
-            return Err(Error::TooLong { length: text.len() });
+        let most = options.limits.most_bytes();
+        if text.len() > most {
+            return Err(Error::TooLong {
+                length: text.len(),
+                most,
+            });
         }
         if options.confined {
             stays_below(text)?;
+        }
+        if !options.segments {
+            return Self::over_a_name(text, options);
         }
         let segments: Vec<&str> = text.split(SLASH).collect();
         let last = segments.len().saturating_sub(1);
@@ -316,7 +510,7 @@ impl Glob {
                 continue;
             }
             let from = tokens.len();
-            segment(written, options, &mut tokens, &mut classes);
+            segment(written, options, &mut tokens, &mut classes)?;
             let read = tokens.get(from..).unwrap_or_default();
             let characters = read.iter().map_while(|token| match *token {
                 Token::Char(character) => Some(character),
@@ -335,6 +529,31 @@ impl Glob {
             base: literal.join("/"),
             depth: (!deep).then_some(segments.len()),
             confined: options.confined,
+            segments: true,
+        })
+    }
+
+    /// The glob `text` read over a name, in which `/` is a character like
+    /// any other and `**` is a `*`.
+    fn over_a_name(text: &str, options: Options) -> Result<Self, Error> {
+        let mut tokens = Vec::with_capacity(text.len());
+        let mut classes = Vec::new();
+        segment(text, options, &mut tokens, &mut classes)?;
+        let base = tokens
+            .iter()
+            .map_while(|token| match *token {
+                Token::Char(character) => Some(character),
+                _ => None,
+            })
+            .collect();
+        Ok(Self {
+            written: text.to_owned(),
+            tokens,
+            classes,
+            base,
+            depth: None,
+            confined: options.confined,
+            segments: false,
         })
     }
 
@@ -352,6 +571,114 @@ impl Glob {
         self.tokens
             .iter()
             .all(|token| matches!(token, Token::Char(_)))
+    }
+
+    /// How many characters every path it matches holds as the glob writes
+    /// them: each character that stands for itself, an escaped one as the
+    /// character it escapes, and each `/` that parts two segments, but the
+    /// `/` after a deep `**`, which a path may not hold. A wildcard and a
+    /// class count none.
+    ///
+    /// Beside [`Glob::is_literal`], it says how narrow a glob is, for a
+    /// caller that orders globs from the most to the least narrow:
+    /// `src/*.rs` holds seven, and `*.rs` three.
+    #[must_use]
+    pub fn literal_characters(&self) -> usize {
+        let leaped: Vec<usize> = self
+            .tokens
+            .iter()
+            .filter_map(|token| match *token {
+                Token::Skip(past) => Some(past.saturating_sub(1)),
+                _ => None,
+            })
+            .collect();
+        self.tokens
+            .iter()
+            .enumerate()
+            .filter(|(at, token)| matches!(token, Token::Char(_)) && !leaped.contains(at))
+            .count()
+    }
+
+    /// Whether a path matches both this glob and `other`: worked out exactly,
+    /// by walking the two globs side by side over every character either
+    /// could take, so it takes time in proportion to the product of their
+    /// lengths and never tries a path.
+    ///
+    /// It judges by what each glob's wildcards and classes take: two
+    /// [`confined`](Options::confined) globs that would share only a path
+    /// that leaves their root are said to overlap, and a glob read over a
+    /// name is compared with one read over segments as each reads a `/`.
+    #[must_use]
+    pub fn overlaps(&self, other: &Self) -> bool {
+        let (ours, theirs) = (self.sets(), other.sets());
+        let width = other.tokens.len().saturating_add(1);
+        let places = self.tokens.len().saturating_add(1).saturating_mul(width);
+        let mut seen = vec![false; places];
+        let mut ahead: Vec<(usize, usize)> = vec![(0, 0)];
+        let last = (self.tokens.len(), other.tokens.len());
+        while let Some((at, on)) = ahead.pop() {
+            let place = at.saturating_mul(width).saturating_add(on);
+            match seen.get_mut(place) {
+                Some(cell) if !*cell => *cell = true,
+                _ => continue,
+            }
+            if (at, on) == last {
+                return true;
+            }
+            // A token that may take nothing is passed over, by either glob
+            // alone.
+            ahead.extend(self.empty(at).map(|next| (next, on)));
+            ahead.extend(other.empty(on).map(|next| (at, next)));
+            let (Some(token), Some(theirs_token)) = (self.tokens.get(at), other.tokens.get(on))
+            else {
+                continue;
+            };
+            let (Some(set), Some(their_set)) = (ours.get(at), theirs.get(on)) else {
+                continue;
+            };
+            if meet(set, their_set) {
+                ahead.push((after(*token, at), after(*theirs_token, on)));
+            }
+        }
+        false
+    }
+
+    /// The characters each token takes, as ranges of scalar values in
+    /// order: none for a token that takes nothing.
+    fn sets(&self) -> Vec<Vec<(u32, u32)>> {
+        let any = || vec![(0, LAST)];
+        let wild = || {
+            if self.segments {
+                without(&any(), &[SLASH_RANGE])
+            } else {
+                any()
+            }
+        };
+        self.tokens
+            .iter()
+            .map(|token| match *token {
+                Token::Char(character) => vec![(u32::from(character), u32::from(character))],
+                Token::One | Token::Star => wild(),
+                Token::Rest => any(),
+                Token::Skip(_) => Vec::new(),
+                Token::Class(at) => self
+                    .classes
+                    .get(at)
+                    .map(|class| class.set(self.segments))
+                    .unwrap_or_default(),
+            })
+            .collect()
+    }
+
+    /// The places a path at the place `at` reaches without taking a
+    /// character: past a token that may take nothing.
+    fn empty(&self, at: usize) -> impl Iterator<Item = usize> {
+        let (next, leap) = match self.tokens.get(at) {
+            Some(Token::Star | Token::Rest) => (Some(at.saturating_add(1)), None),
+            Some(Token::Skip(past)) => (Some(at.saturating_add(1)), Some(*past)),
+            _ => (None, None),
+        };
+        next.into_iter().chain(leap)
     }
 
     /// The directory every path it matches is in or is: its segments before
@@ -397,14 +724,14 @@ impl Glob {
                 let after = at.saturating_add(1);
                 let (stay, on) = match *token {
                     Token::Char(wanted) => (false, wanted == character),
-                    Token::One => (false, character != SLASH),
+                    Token::One => (false, !self.segments || character != SLASH),
                     Token::Class(at) => (
                         false,
                         self.classes
                             .get(at)
-                            .is_some_and(|class| class.takes(character)),
+                            .is_some_and(|class| class.takes(character, self.segments)),
                     ),
-                    Token::Star => (character != SLASH, false),
+                    Token::Star => (!self.segments || character != SLASH, false),
                     Token::Skip(_) => (false, false),
                     Token::Rest => (true, false),
                 };
@@ -442,6 +769,15 @@ impl Glob {
                 }
             }
         }
+    }
+}
+
+/// The place a token at `at` leads to once it takes a character: itself,
+/// for a token that takes any run, and the next place otherwise.
+const fn after(token: Token, at: usize) -> usize {
+    match token {
+        Token::Star | Token::Rest => at,
+        Token::Char(_) | Token::One | Token::Class(_) | Token::Skip(_) => at.saturating_add(1),
     }
 }
 

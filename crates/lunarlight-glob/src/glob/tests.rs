@@ -167,9 +167,20 @@ fn a_glob_longer_than_is_read_is_refused() {
     assert_eq!(
         Glob::new(&longer),
         Err(Error::TooLong {
-            length: MOST_BYTES + 1
+            length: MOST_BYTES + 1,
+            most: MOST_BYTES,
         })
     );
+    // A caller raises the bound for globs longer than a path, or lowers it.
+    let raised = Options::new().limits(Limits::new().bytes(MOST_BYTES * 4));
+    assert!(Glob::with(&longer, raised).unwrap().matches(&longer));
+    let lowered = Options::new().limits(Limits::default().bytes(3));
+    assert_eq!(
+        Glob::with("abcd", lowered),
+        Err(Error::TooLong { length: 4, most: 3 })
+    );
+    assert_eq!(Limits::new().most_bytes(), MOST_BYTES);
+    assert_eq!(Limits::new().bytes(9).most_bytes(), 9);
 }
 
 #[test]
@@ -552,6 +563,197 @@ fn every_short_glob_matches_every_short_path_as_its_definition_says() {
                     reference(glob, path, deep),
                     "{glob:?} {path:?} deep {deep}"
                 );
+            }
+        }
+    }
+}
+
+/// Whether `glob` read over a name, with classes, matches `name`.
+fn named(glob: &str, name: &str) -> bool {
+    let options = Options::new().segments(false).classes(true);
+    Glob::with(glob, options).unwrap().matches(name)
+}
+
+#[test]
+fn over_a_name_a_slash_is_a_character_like_any_other() {
+    for (glob, name, matched) in [
+        ("review/*", "review/1", true),
+        ("review/*", "review/a/b", true),
+        ("review/?", "review//", true),
+        ("*", "a/b/c", true),
+        ("a?b", "a/b", true),
+        ("a[/]b", "a/b", true),
+        ("a[!x]b", "a/b", true),
+        ("a[!/]b", "a/b", false),
+        ("**", "a/b", true),
+        ("a/**/b", "a/x/y/b", true),
+        ("a/**/b", "a/b", false),
+        ("v1.*", "v1.2.3", true),
+        ("main", "main", true),
+        ("main", "main/x", false),
+    ] {
+        assert_eq!(named(glob, name), matched, "{glob} {name}");
+    }
+    let flat = Glob::with("release/v*/x", Options::new().segments(false)).unwrap();
+    assert_eq!(flat.base(), "release/v");
+    assert_eq!(flat.depth(), None);
+    let literal = Glob::with("a/b", Options::new().segments(false)).unwrap();
+    assert_eq!((literal.base(), literal.depth()), ("a/b", None));
+    assert!(literal.is_literal());
+    // Kept below its root, a name that leaves it is still matched by no glob.
+    let kept = Options::new().segments(false).confined(true);
+    assert!(!Glob::with("*", kept).unwrap().matches("../x"));
+    assert_eq!(Glob::with("../*", kept), Err(Error::Parent));
+}
+
+#[test]
+fn read_strictly_a_class_written_wrongly_is_refused() {
+    let strict = Options::new().classes(true).strict(true);
+    for (glob, error) in [
+        ("a[b", Error::Unclosed),
+        ("[]", Error::Unclosed),
+        ("[!]", Error::Unclosed),
+        ("x/[ab/c]", Error::Unclosed),
+        ("[c-a]", Error::Backward),
+        ("[ac-a]", Error::Backward),
+        ("[!z-a]", Error::Backward),
+    ] {
+        assert_eq!(Glob::with(glob, strict), Err(error), "{glob}");
+        assert!(Glob::with(glob, strict.strict(false)).is_ok(), "{glob}");
+    }
+    for glob in ["[]]", "[!]]", "[a-c]", "[a-a]", "[-]", "[a-]"] {
+        assert!(Glob::with(glob, strict).is_ok(), "{glob}");
+    }
+    // Without classes there is no class to write wrongly.
+    assert!(Glob::with("a[b", Options::new().strict(true)).is_ok());
+    let over_a_name = strict.segments(false);
+    assert!(Glob::with("a[b/c]", over_a_name).unwrap().matches("a/"));
+    assert_eq!(Glob::with("a[b", over_a_name), Err(Error::Unclosed));
+}
+
+#[test]
+fn a_glob_counts_the_characters_every_path_it_matches_holds() {
+    let read = |glob: &str, options: Options| Glob::with(glob, options).unwrap();
+    for (glob, characters) in [
+        ("src/*.rs", 7),
+        ("*.rs", 3),
+        ("src/lib.rs", 10),
+        ("**/b", 1),
+        ("a/**/b", 3),
+        ("a/**", 2),
+        ("**", 0),
+        ("", 0),
+        ("a?b", 2),
+        ("[ab]c", 1),
+    ] {
+        let options = Options::new().classes(true);
+        assert_eq!(
+            read(glob, options).literal_characters(),
+            characters,
+            "{glob}"
+        );
+    }
+    assert_eq!(
+        read("a\\*b", Options::new().escapes(true)).literal_characters(),
+        3
+    );
+    assert_eq!(
+        read("a/**/b", Options::new().deep(false)).literal_characters(),
+        4
+    );
+    assert_eq!(
+        read("a/**/b", Options::new().segments(false)).literal_characters(),
+        4
+    );
+}
+
+/// Whether the two globs overlap, read with `options`, either way round.
+fn overlap(one: &str, other: &str, options: Options) -> bool {
+    let (one, other) = (
+        Glob::with(one, options).unwrap(),
+        Glob::with(other, options).unwrap(),
+    );
+    let both = one.overlaps(&other);
+    assert_eq!(both, other.overlaps(&one), "{one} {other}");
+    both
+}
+
+#[test]
+fn two_globs_overlap_where_one_path_matches_both() {
+    let paths = Options::new().classes(true);
+    for (one, other, shared) in [
+        ("src/*.rs", "src/lib.*", true),
+        ("src/*.rs", "tests/*.rs", false),
+        ("src/**", "src/a/b/c.rs", true),
+        ("**/b", "b", true),
+        ("**/b", "a/c", false),
+        ("a/*", "a/b/c", false),
+        ("a/**/c", "a/b/c", true),
+        ("*", "a/b", false),
+        ("[a-c]x", "[c-e]x", true),
+        ("[a-b]x", "[c-e]x", false),
+        ("[!a]", "a", false),
+        ("[!a]", "[ab]", true),
+        ("[!a]", "/", false),
+        ("?", "/", false),
+        ("a?c", "a/c", false),
+        ("", "", true),
+        ("", "*", true),
+        ("", "?", false),
+        ("x*y*z", "*q*", true),
+        ("a", "b", false),
+    ] {
+        assert_eq!(overlap(one, other, paths), shared, "{one} {other}");
+    }
+    let names = Options::new().segments(false).classes(true);
+    for (one, other, shared) in [
+        ("*", "a/b", true),
+        ("a?c", "a/c", true),
+        ("[!a]", "/", true),
+        ("review/*", "*/1", true),
+        ("review/*", "main", false),
+    ] {
+        assert_eq!(overlap(one, other, names), shared, "{one} {other}");
+    }
+}
+
+#[test]
+fn two_globs_overlap_exactly_where_some_short_path_matches_both() {
+    let alphabet = ['a', 'b', '/'];
+    let wildcards = ['a', '*', '?', '/'];
+    for options in [
+        Options::new(),
+        Options::new().deep(false),
+        Options::new().segments(false),
+    ] {
+        let read = |globs: Vec<String>| -> Vec<Glob> {
+            globs
+                .iter()
+                .filter_map(|glob| Glob::with(glob, options).ok())
+                .collect()
+        };
+        // A shortest path both match takes a character of one glob or the
+        // other at each step, so globs of two characters that share a path
+        // share one of four at most, and the answer is exact.
+        let (short, paths) = (read(every(&wildcards, 2)), every(&alphabet, 4));
+        for one in &short {
+            for other in &short {
+                let shared = paths
+                    .iter()
+                    .any(|path| one.matches(path) && other.matches(path));
+                assert_eq!(one.overlaps(other), shared, "{one} {other}");
+            }
+        }
+        // Longer globs that share a short path overlap.
+        let (longer, paths) = (read(every(&wildcards, 3)), every(&alphabet, 3));
+        for one in &longer {
+            for other in &longer {
+                if paths
+                    .iter()
+                    .any(|path| one.matches(path) && other.matches(path))
+                {
+                    assert!(one.overlaps(other), "{one} {other}");
+                }
             }
         }
     }
