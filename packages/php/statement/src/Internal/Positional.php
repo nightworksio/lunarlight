@@ -16,8 +16,8 @@ use SensitiveParameter;
 final readonly class Positional
 {
     /**
-     * @param list<string> $header the first cells of a header row some exports of it open with,
-     *                             or none
+     * @param non-empty-list<string> $header the first cells of a header row some exports of it
+     *                                       open with
      * @param list<int> $widths how many cells a row may have
      * @param string $fallback the currency of a row that names none
      * @param list<int> $description
@@ -128,7 +128,8 @@ final readonly class Positional
 
     private function headed(Row $row): bool
     {
-        if ($this->header === [] || \count($row->cells()) < \count($this->header)) {
+        // Every profile names a header, so none is read as one that names nothing.
+        if (\count($row->cells()) < \count($this->header)) {
             return false;
         }
         foreach ($this->header as $at => $name) {
