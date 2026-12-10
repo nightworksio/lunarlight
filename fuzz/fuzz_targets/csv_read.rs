@@ -38,6 +38,7 @@ fuzz_target!(|data: &[u8]| {
             .rows(4)
             .row_bytes(16)
             .cells(4)
+            .file_cells(8)
             .cell_bytes(8)
     } else {
         Limits::new()
@@ -137,12 +138,13 @@ fn refused(bytes: &[u8], limits: &Limits, error: &Error) {
         Kind::RowTooLong { most } => assert_eq!(most, limits.most_row_bytes()),
         Kind::CellTooLong { most } => assert_eq!(most, limits.most_cell_bytes()),
         Kind::TooManyCells { most } => assert_eq!(most, limits.most_cells()),
+        Kind::TooManyFileCells { most } => assert_eq!(most, limits.most_file_cells()),
         Kind::Unclosed => {}
         kind => panic!("{} is no refusal of a reading", kind.name()),
     }
     if !matches!(
         error.reason(),
-        Kind::TooLarge { .. } | Kind::TooManyRows { .. }
+        Kind::TooLarge { .. } | Kind::TooManyRows { .. } | Kind::TooManyFileCells { .. }
     ) {
         assert!(error.line().is_some_and(|line| line >= 1));
     }
