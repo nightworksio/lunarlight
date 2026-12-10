@@ -1675,6 +1675,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-secret",
  "lunarlight-testkit",

@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-aws"
-description = "AWS Signature Version 4 over any HTTP request, where each AWS service is reached, and a secret read from Secrets Manager"
+description = "AWS Signature Version 4 over any HTTP request, where each AWS service is reached, a secret read from Secrets Manager, and Lambda's HTTP payloads"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -28,6 +28,8 @@ lunarlight-http.workspace = true
 # Secrets Manager's answers read within bounds, a member named twice
 # refused, and its requests written as compact JSON.
 lunarlight-json.workspace = true
+# How much of a Lambda event is read: its bytes and its depth.
+lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # The hash an HMAC signs with.

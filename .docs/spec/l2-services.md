@@ -33,11 +33,23 @@ whose work is another service's requests and answers; the others are in
   member named twice is refused, as one reader takes the first and another
   the last. A refusal is told by its status and its error's type, and what
   Secrets Manager said is quoted withheld, cut to `MOST_SAID` characters.
+- `lambda`: the HTTP payload 2.0 a function URL or an API Gateway HTTP API
+  hands a function, read into a `RequestPayload` within `Limits` (6 MiB,
+  the most Lambda hands a function it waits for, and 128 deep), its
+  `cookies` joined by `; ` into a `cookie` header again, its body read from
+  base64 where it came in it, and written back as an event, each `cookie`
+  pair in `cookies`. `lambda::response` writes an `http::Response` as the
+  payload a function answers with, each `Set-Cookie` in `cookies`, every
+  other header once in lower case with its values joined by `,`, and a
+  body that is not UTF-8 in base64. What is written is a `SecretText`
+  whose header values, cookies, path, query and body are its secrets. An
+  event that is no HTTP request of payload 2.0, such as a scheduled one,
+  is told apart by its kind, `not_http`.
 - Nothing reads a clock, the environment or the network: the caller hands
   over the time, the variables and the client.
-- Vectors: the test suite AWS publishes for the signature, the request and
-  the answer Secrets Manager's documentation gives, and cases written here
-  for the rest. `store-dynamodb` signs with it.
+- Vectors: the test suite AWS publishes for the signature, the requests
+  and answers Secrets Manager's and Lambda's documentation give, and cases
+  written here for the rest. `store-dynamodb` signs with it.
 
 ## L2 `lunarlight-oauth` (Rust + PHP + TS)
 

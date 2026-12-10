@@ -1,9 +1,11 @@
-//! A request that cannot be signed, a service that cannot be reached, and a
-//! secret that cannot be read, explained.
+//! A request that cannot be signed, a service that cannot be reached, a
+//! secret that cannot be read, and a Lambda event that is not a request,
+//! explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::Error;
+use crate::lambda::PayloadError;
 use crate::secrets::{SecretsError, SecretsKind};
 
 /// Each is a setting to correct: a name or a URL the application was given.
@@ -76,6 +78,35 @@ impl Explain for SecretsError {
             Some(name) => problem.with_detail(&format!("The value of {name} is not text.")),
             None => problem,
         }
+    }
+}
+
+/// An event is Lambda's, or whatever invoked the function in its place; a
+/// response's status is the function's own.
+impl Explain for PayloadError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, means, todo) = match self {
+            Self::NotHttp => (
+                "The Lambda event is not an HTTP request of payload 2.0.",
+                "It was not answered as a request.",
+                "Invoke the function through its function URL, or an HTTP API whose integration sends payload format 2.0.",
+            ),
+            Self::Status => (
+                "The response's status is one Lambda does not answer with.",
+                "No response was written.",
+                "Answer with a status from 100 to 599.",
+            ),
+            Self::Unreadable
+            | Self::TooLarge
+            | Self::TooDeep
+            | Self::Repeated
+            | Self::Malformed => (
+                "The Lambda event is not a request as Lambda writes one.",
+                "It was not answered as a request.",
+                "Check what invoked the function: Lambda writes no such event, and a larger one is read where the limits are raised.",
+            ),
+        };
+        Problem::new(code, what, means, todo)
     }
 }
 
@@ -173,5 +204,55 @@ mod tests {
         for problem in [asked, refused, malformed, not_object, not_text] {
             assert!(!format!("{problem:?}").contains("hunter2"));
         }
+    }
+
+    #[test]
+    fn an_event_that_is_no_request_says_whose_it_is() {
+        for (error, what) in [
+            (
+                PayloadError::NotHttp,
+                "The Lambda event is not an HTTP request of payload 2.0.",
+            ),
+            (
+                PayloadError::Status,
+                "The response's status is one Lambda does not answer with.",
+            ),
+            (
+                PayloadError::Unreadable,
+                "The Lambda event is not a request as Lambda writes one.",
+            ),
+            (
+                PayloadError::TooLarge,
+                "The Lambda event is not a request as Lambda writes one.",
+            ),
+            (
+                PayloadError::TooDeep,
+                "The Lambda event is not a request as Lambda writes one.",
+            ),
+            (
+                PayloadError::Repeated,
+                "The Lambda event is not a request as Lambda writes one.",
+            ),
+            (
+                PayloadError::Malformed,
+                "The Lambda event is not a request as Lambda writes one.",
+            ),
+        ] {
+            let problem = error.explain(AWS);
+            assert_eq!(problem.code(), AWS);
+            assert_eq!(problem.what(), what);
+        }
+        assert_eq!(
+            PayloadError::Status.explain(AWS).todo(),
+            "Answer with a status from 100 to 599."
+        );
+        assert_eq!(
+            PayloadError::NotHttp.explain(AWS).means(),
+            "It was not answered as a request."
+        );
+        assert_eq!(
+            PayloadError::Malformed.explain(AWS).todo(),
+            "Check what invoked the function: Lambda writes no such event, and a larger one is read where the limits are raised."
+        );
     }
 }

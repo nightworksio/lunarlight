@@ -26,6 +26,10 @@
 //!   its value, or the named values it holds, each a `Secret`, the body it
 //!   came in wiped once it is read. A refusal is told by its status and its
 //!   error's type, and what Secrets Manager said is quoted withheld.
+//! - [`lambda`]: the request a Lambda function URL or an API Gateway HTTP
+//!   API hands a function in payload 2.0, read with its cookies joined into
+//!   its `cookie` header again, and written back; and a response written as
+//!   the payload a function answers with, each `Set-Cookie` in `cookies`.
 //!
 //! Nothing here reads a clock, the environment or the network: the caller
 //! hands over the time, the variables and the client. A secret is read as
@@ -66,6 +70,7 @@ mod credentials;
 mod endpoint;
 mod error;
 mod json;
+pub mod lambda;
 #[cfg(feature = "problem")]
 mod problem;
 pub mod secrets;
