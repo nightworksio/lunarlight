@@ -16,17 +16,11 @@ use crate::public::{ED25519_LENGTH, MOST_TEXT_BYTES, PublicKey};
 /// How much of a JWK set is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// The most bytes of JSON.
-    pub bytes: usize,
-    /// The most keys in the set.
-    pub keys: usize,
+    bytes: usize,
+    keys: usize,
 }
 
 impl Limits {
-    /// Room for every key a provider publishes at once, several times over:
-    /// 256 KiB and 64 keys.
-    pub const DEFAULT: Self = Self::new();
-
     /// The reader's own limits: room for every key a provider publishes at
     /// once, several times over, 256 KiB and 64 keys.
     #[must_use]
