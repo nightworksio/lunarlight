@@ -158,8 +158,21 @@ pub struct Limits {
     steps: usize,
 }
 
+/// [`MOST_ANSWER_BYTES`], [`MOST_DEPTH`], [`MOST_EXCERPT`] and
+/// [`MOST_STEPS`](crate::MOST_STEPS).
 impl Default for Limits {
     fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Limits {
+    /// The reader's own limits: [`MOST_ANSWER_BYTES`] of an answer, JSON
+    /// nested [`MOST_DEPTH`] deep, [`MOST_EXCERPT`] characters quoted and
+    /// [`MOST_STEPS`](crate::MOST_STEPS) to check an answer against its
+    /// schema.
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             answer: MOST_ANSWER_BYTES,
             depth: MOST_DEPTH,
@@ -167,9 +180,7 @@ impl Default for Limits {
             steps: MOST_STEPS,
         }
     }
-}
 
-impl Limits {
     /// The same limits, reading at most `bytes` of an answer, and at least
     /// one.
     #[must_use]
@@ -213,28 +224,28 @@ impl Limits {
         }
     }
 
-    /// The most steps a check of an answer against its schema takes.
-    #[must_use]
-    pub const fn check_steps(&self) -> usize {
-        self.steps
-    }
-
     /// The most bytes of an answer read.
     #[must_use]
-    pub const fn answer_bytes(&self) -> usize {
+    pub const fn most_answer(self) -> usize {
         self.answer
     }
 
     /// How deep the JSON of an answer may nest.
     #[must_use]
-    pub const fn depth_read(&self) -> usize {
+    pub const fn most_depth(self) -> usize {
         self.depth
     }
 
     /// The most characters of what was said an error quotes.
     #[must_use]
-    pub const fn excerpt_characters(&self) -> usize {
+    pub const fn most_excerpt(self) -> usize {
         self.excerpt
+    }
+
+    /// The most steps a check of an answer against its schema takes.
+    #[must_use]
+    pub const fn most_steps(self) -> usize {
+        self.steps
     }
 }
 
@@ -264,7 +275,7 @@ impl Api {
             plain,
             key: None,
             key_header: None,
-            limits: Limits::default(),
+            limits: Limits::new(),
             chat: ChatFormat::default(),
             told: SCHEMA_TOLD.to_owned(),
         })
@@ -278,7 +289,7 @@ impl Api {
             plain: Plain::Refused,
             key: None,
             key_header: None,
-            limits: Limits::default(),
+            limits: Limits::new(),
             chat: ChatFormat::default(),
             told: SCHEMA_TOLD.to_owned(),
         }

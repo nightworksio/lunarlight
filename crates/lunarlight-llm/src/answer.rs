@@ -135,7 +135,7 @@ impl Said {
                 _ => Kind::NotJson,
             })
         })?;
-        if let Err(off) = schema.check_within(&value, limits.check_steps()) {
+        if let Err(off) = schema.check_within(&value, limits.most_steps()) {
             let refusal = refused(off.reason());
             return Err(match (off.at(), off.keyword()) {
                 (Some(at), Some(keyword)) => refusal.placed(at.to_owned(), keyword),
@@ -160,13 +160,13 @@ impl Said {
 /// depth, and [`Kind::Malformed`] where it is no JSON or holds a key twice:
 /// two readers of such an object could each keep another value.
 pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
-    if text.len() > limits.answer_bytes() {
+    if text.len() > limits.most_answer() {
         return Err(Kind::TooLong);
     }
     let options = lunarlight_json::Options::new().limits(
         lunarlight_json::Limits::default()
-            .bytes(limits.answer_bytes())
-            .depth(limits.depth_read()),
+            .bytes(limits.most_answer())
+            .depth(limits.most_depth()),
     );
     let document =
         lunarlight_json::parse(text, &options).map_err(|error| match error.reason() {
@@ -186,7 +186,7 @@ pub(crate) fn json(text: &str, limits: &Limits) -> Result<Value, Kind> {
 /// characters `limits` quote, withheld before and after it is cut.
 /// Nothing where nothing is quoted or nothing was said.
 pub(crate) fn quoted(said: &str, limits: &Limits) -> Option<Quoted> {
-    let most = limits.excerpt_characters();
+    let most = limits.most_excerpt();
     if most == 0 || said.trim().is_empty() {
         return None;
     }

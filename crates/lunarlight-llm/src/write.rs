@@ -33,7 +33,7 @@ pub(crate) fn post(
     let url = SecretText::plain(format!("{}{path}", api.base()));
     let mut request = Request::new(Method::Post, url)
         .json(body.to_string())
-        .at_most(api.read_within().answer_bytes());
+        .at_most(api.read_within().most_answer());
     for (name, value) in headers {
         request = request.header(*name, SecretText::plain(*value));
     }

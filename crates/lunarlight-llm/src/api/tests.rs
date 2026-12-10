@@ -61,7 +61,7 @@ fn another_base_keeps_what_else_was_set() {
         .at("https://foundry.example/anthropic/v1")
         .unwrap();
     assert_eq!(api.base(), "https://foundry.example/anthropic/v1");
-    assert_eq!(api.read_within().excerpt_characters(), 7);
+    assert_eq!(api.read_within().most_excerpt(), 7);
     assert!(api.secret().is_some());
     assert!(Api::anthropic().at("http://localhost:1").is_err());
 }
@@ -76,27 +76,24 @@ fn a_key_is_never_shown() {
 #[test]
 fn limits_stay_within_their_bounds() {
     let limits = Limits::default();
+    assert_eq!(limits, Limits::new());
     assert_eq!(
         (
-            limits.answer_bytes(),
-            limits.depth_read(),
-            limits.excerpt_characters()
+            limits.most_answer(),
+            limits.most_depth(),
+            limits.most_excerpt()
         ),
         (MOST_ANSWER_BYTES, MOST_DEPTH, MOST_EXCERPT)
     );
     let set = limits.answer(0).depth(0).excerpt(0);
     assert_eq!(
-        (
-            set.answer_bytes(),
-            set.depth_read(),
-            set.excerpt_characters()
-        ),
+        (set.most_answer(), set.most_depth(), set.most_excerpt()),
         (1, 1, 0)
     );
-    assert_eq!(limits.depth(1_000).depth_read(), MOST_DEPTH_SET);
-    assert_eq!(limits.check_steps(), crate::MOST_STEPS);
+    assert_eq!(limits.depth(1_000).most_depth(), MOST_DEPTH_SET);
+    assert_eq!(limits.most_steps(), crate::MOST_STEPS);
     assert_eq!(
-        (limits.steps(0).check_steps(), limits.steps(9).check_steps()),
+        (limits.steps(0).most_steps(), limits.steps(9).most_steps()),
         (1, 9)
     );
 }
