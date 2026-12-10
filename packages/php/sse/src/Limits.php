@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Sse;
 
 use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
 
 /**
  * What a {@see Parser} holds at most, in bytes of the stream: one line, its end not counted; one
@@ -26,9 +27,7 @@ final readonly class Limits
         private int $event = self::SIXTEEN_MIB,
         private int $held = 2 * self::SIXTEEN_MIB,
     ) {
-        if ($line < 0 || $event < 0 || $held < 0) {
-            throw new InvalidArgumentException('limits are not negative');
-        }
+        Bounds::counts($line, $event, $held);
     }
 
     /**
