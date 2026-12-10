@@ -235,6 +235,12 @@ pub enum SpecialUse {
 /// not to read; an adapter that asks for the tunnel to the address it
 /// checked keeps the policy through the proxy, and takes one whatever it
 /// says of internal addresses.
+///
+/// A user and a password in a proxy's URL are a secret, and no policy allows
+/// a secret in the clear: an adapter sends them only to a proxy reached over
+/// TLS, and refuses at build a proxy at an `http` URL that carries a user,
+/// whether the policy or the environment names it. An adapter that cannot
+/// give a proxy at all refuses every one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Proxy {
     /// None, whatever the environment says.
