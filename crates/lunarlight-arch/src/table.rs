@@ -26,7 +26,7 @@ pub enum Layer {
     /// `backoff`, `named`, `ip`, `cbor`. `secret`, `clock`, `shown` and `backoff` also exist in PHP
     /// and TypeScript, and `glob` in PHP.
     Base,
-    /// L1: `http`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
+    /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, `schedule`, `codegen`, `csv`, and the adapter of
     /// `crypto`. `http`, `problem`, `locale`, `json`, `yaml`, `sse`,
     /// `schedule`, `codegen` and `crypto` also exist in PHP and

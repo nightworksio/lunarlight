@@ -110,6 +110,9 @@ pub use lunarlight_problem as problem;
 #[cfg(feature = "schedule")]
 pub use lunarlight_schedule as schedule;
 
+#[cfg(feature = "socket")]
+pub use lunarlight_socket as socket;
+
 #[cfg(feature = "sse")]
 pub use lunarlight_sse as sse;
 

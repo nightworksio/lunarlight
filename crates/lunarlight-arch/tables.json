@@ -61,6 +61,7 @@
     "secret": "Base",
     "shown": "Base",
     "signature": "Engines",
+    "socket": "Values",
     "sse": "Values",
     "statement": "Engines",
     "store": "Edges",
@@ -116,6 +117,10 @@
     ],
     "shown": [
       "lines"
+    ],
+    "socket": [
+      "problem",
+      "http"
     ],
     "sse": [
       "problem"

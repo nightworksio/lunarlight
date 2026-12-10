@@ -1,0 +1,52 @@
+# lunarlight-socket
+
+Layer 1, values: the ports a connection is made through, beside the one
+a request is sent through.
+
+Some protocols are no request and answer. A mail server is spoken to over
+one connection, line by line, and is asked to turn it to TLS halfway; a
+chat service's gateway keeps a WebSocket open for days and speaks first.
+A component that speaks such a protocol is written against these ports,
+so it names no runtime and serves a threaded server, a Worker and a test
+alike, as one written against `Http` does.
+
+What is here:
+
+- `Dialer`, which makes a `Stream` to the place a `Dial` names:
+  bytes both ways, TLS from the first byte or turned on in place with
+  `Stream::start_tls`.
+- `WebSockets`, which opens a `WebSocket` as a `Handshake` says:
+  text and binary messages, pings, and a close with a code, each read as
+  a `Received`.
+- `Guarded`, a stream that writes no secret before it is secured
+  unless its dial allowed that, for whatever stands in front of an
+  adapter.
+- The `Dyn…` twin of each port, for the caller that chooses one at run
+  time.
+
+A connection fails in the four ways a request goes unanswered, so it
+fails with `lunarlight_http`'s `HttpError`: refused, unconnected,
+broken, or timed out. Its place is the dial's host and port, or the
+WebSocket's URL, each shown without its secrets.
+
+No port here has a timeout but the connection's own opening. How long a
+protocol waits for its next line is the protocol's to say, so a driver
+races a read against its caller's timer with `first`: every read is
+cancel-safe, and loses nothing when it is given up on.
+
+With the `problem` feature, which is off by default, a `NotADial`
+explains itself as a `lunarlight_problem::Problem`.
+
+This crate opens nothing. An adapter connects: `lunarlight-egress`
+holds every connection to a policy as it holds every request, and its
+adapters make them.
+
+`HttpError`: lunarlight_http::HttpError
+`first`: lunarlight_port::first
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is source-available under the
+[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
+licence; [NOTICE.md](../../NOTICE.md) says why.

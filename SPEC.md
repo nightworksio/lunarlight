@@ -91,7 +91,7 @@ HTTP fixtures, and `doctor` reports.
 
 1. **Independence.** Each component is one crate (plus its PHP and TS
    twins). A component may depend only on components in a lower layer (2.2),
-   with the six exceptions 2.2 lists. An architecture test reads
+   with the seven exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge, and on a core
    crate that names an adapter as more than a dev-dependency where its row
    does not allow it. The table it
@@ -183,8 +183,8 @@ while a reader of a header never refuses for its bytes but skips the entry.
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
              named · ip · cbor · units
-L1 values    http · problem · locale · xml · json · yaml · sse · version
-             codegen · schedule · csv
+L1 values    http · socket · problem · locale · xml · json · yaml · sse
+             version · codegen · schedule · csv
              crypto (+ crypto-rustcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws · feed · signature · oauth · codeowners · hls · ci · oci
@@ -203,7 +203,7 @@ tools        check
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with six exceptions:
+or a higher one, with seven exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `egress-reqwest`,
    `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
@@ -215,9 +215,9 @@ or a higher one, with six exceptions:
    in the table lists it: it takes the port, and whoever calls it hands
    the adapter over. `testkit`'s row lists `store-spin`, whose `Bucket`
    its fake bucket is written against, behind its `store-spin` feature.
-2. `http`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`, `schedule`,
-   `csv` and `crypto` use `problem`, in their own layer, behind their
-   `problem` feature.
+2. `http`, `socket`, `locale`, `xml`, `json`, `yaml`, `sse`, `version`,
+   `schedule`, `csv` and `crypto` use `problem`, in their own layer,
+   behind their `problem` feature.
 3. `secret`, `clock` and `rand` may use `port`, in their own layer, to
    write their ports, and `clock` and `rand` do: `port` names nothing, so
    no circle can close through it.
@@ -230,6 +230,11 @@ or a higher one, with six exceptions:
 6. `units` uses `named`, in its own layer, to find a unit by its symbol
    and the symbol a misspelt one meant: `named` names nothing, so no
    circle can close through it.
+7. `socket` uses `http`, in its own layer: a connection fails as a
+   request goes unanswered, its host is held to a host name's grammar,
+   and a WebSocket opens with a request's headers. `http` names no
+   component of its layer but `problem`, which names none, so no circle
+   can close through it.
 
 The `lunarlight` crate stands above the five layers (ADR-0011). It names
 every component of the root workspace but `testkit`, which is never shipped,
@@ -262,9 +267,9 @@ Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`.
-- [L1 values](.docs/spec/l1.md): `http`, `problem`, `locale`, `xml`,
-  `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`, `crypto`
-  and `crypto-rustcrypto`.
+- [L1 values](.docs/spec/l1.md): `http`, `socket`, `problem`, `locale`,
+  `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
+  `crypto` and `crypto-rustcrypto`.
 - [L2 engines](.docs/spec/l2.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,

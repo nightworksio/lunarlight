@@ -78,6 +78,16 @@ pub(super) const ROWS: &[Component] = &[
         siblings: &[PROBLEM],
         ..core("lunarlight-http", Layer::Values)
     },
+    Component {
+        // The ports a connection is made through. A connection fails as a
+        // request goes unanswered, to a host as a request's is named, and a
+        // WebSocket opens with a request's headers, so it names `http`, a
+        // sideways edge SPEC 2.2 lists: `http` names no crate of its layer
+        // but `problem`, which names none, so no circle can close through
+        // it. It converts its error behind the same feature.
+        siblings: &[PROBLEM, "lunarlight-http"],
+        ..core("lunarlight-socket", Layer::Values)
+    },
     core(PROBLEM, Layer::Values),
     Component {
         // `locale` converts its error in the same way, behind the same

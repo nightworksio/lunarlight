@@ -60,6 +60,7 @@ values = [
   "locale",
   "problem",
   "schedule",
+  "socket",
   "sse",
   "version",
   "xml",
@@ -225,6 +226,7 @@ problem = [
   "lunarlight-redact?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-signature?/problem",
+  "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
   "lunarlight-store?/problem",
@@ -242,6 +244,7 @@ schedule = ["dep:lunarlight-schedule"]
 secret = ["dep:lunarlight-secret"]
 shown = ["dep:lunarlight-shown"]
 signature = ["dep:lunarlight-signature"]
+socket = ["dep:lunarlight-socket"]
 sse = ["dep:lunarlight-sse"]
 statement = ["dep:lunarlight-statement"]
 store = [
@@ -319,6 +322,7 @@ lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-signature = { workspace = true, optional = true }
+lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }
 lunarlight-store = { workspace = true, optional = true }

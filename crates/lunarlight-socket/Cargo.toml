@@ -1,0 +1,26 @@
+[package]
+name = "lunarlight-socket"
+description = "The ports a connection is made through: a stream that can turn to TLS, and a WebSocket"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `NotADial` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-http/problem"]
+
+[dependencies]
+# The error a connection fails with, the host it is made to and the headers
+# of a WebSocket's handshake, which are a request's.
+lunarlight-http.workspace = true
+lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+
+[lints]
+workspace = true

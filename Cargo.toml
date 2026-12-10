@@ -80,6 +80,7 @@ lunarlight-schedule = { path = "crates/lunarlight-schedule" }
 lunarlight-secret = { path = "crates/lunarlight-secret" }
 lunarlight-shown = { path = "crates/lunarlight-shown" }
 lunarlight-signature = { path = "crates/lunarlight-signature" }
+lunarlight-socket = { path = "crates/lunarlight-socket" }
 lunarlight-sse = { path = "crates/lunarlight-sse" }
 lunarlight-statement = { path = "crates/lunarlight-statement" }
 lunarlight-store = { path = "crates/lunarlight-store" }
