@@ -93,7 +93,7 @@ final class Cutter
     private function cut(bool $first): array
     {
         $size = \strlen($this->text);
-        $stops = "\"\n\r" . $this->delimiter;
+        $stops = "\"\n\r{$this->delimiter}";
         while ($this->at < $size) {
             if ($this->quoted) {
                 $this->quotedRun();
@@ -112,7 +112,8 @@ final class Cutter
             } elseif ($byte === "\r" || $byte === '"') {
                 $this->asides(strspn($this->text, "\r\"", $this->at));
             } else {
-                $this->run(max(1, strcspn($this->text, $stops, $this->at)));
+                // The byte is none of them, so the run holds it at least.
+                $this->run(strcspn($this->text, $stops, $this->at));
             }
         }
         if ($this->quoted) {
@@ -188,7 +189,7 @@ final class Cutter
         for ($left = $bytes; $left > 0; $left -= $each) {
             $part = substr($this->text, $this->at, $each);
             $this->cell .= $part;
-            $this->step($each, 0);
+            $this->step($each);
             $this->ending = $part[-1] === "\r";
             $this->held();
         }
@@ -255,7 +256,7 @@ final class Cutter
         // Where in the run each bound is passed, at the end of a character; the row is held first.
         $rowPassed = self::passed($piece, $this->limits->mostRowBytes() - $row);
         $cellPassed = self::passed($piece, $this->limits->mostCellBytes() - $cell);
-        if ($rowPassed !== null && ($cellPassed === null || $rowPassed <= $cellPassed)) {
+        if ($rowPassed <= $cellPassed) {
             throw new CsvError(Reason::RowTooLong, $this->start, limit: $this->limits->mostRowBytes());
         }
 
@@ -264,15 +265,13 @@ final class Cutter
 
     /**
      * The end of the first character of `piece` past which more than `room` bytes of it are taken,
-     * or nothing where the whole of it fits.
+     * which is past its end where the whole of it fits: a bound that the piece does not pass is
+     * passed after one that it does.
      */
-    private static function passed(#[SensitiveParameter] string $piece, int $room): ?int
+    private static function passed(#[SensitiveParameter] string $piece, int $room): int
     {
         $size = \strlen($piece);
-        if ($room >= $size) {
-            return null;
-        }
-        $end = max($room, 0) + 1;
+        $end = min(max($room, 0), $size) + 1;
         while ($end < $size && (\ord($piece[$end]) & 0xC0) === 0x80) {
             ++$end;
         }
@@ -280,13 +279,12 @@ final class Cutter
         return $end;
     }
 
-    /** Moves past `bytes` of the text, `lines` line feeds among them, which the row counts. */
-    private function step(int $bytes, ?int $lines = null): void
+    /** Moves past `bytes` of the text, which the row counts, and the line feeds among them. */
+    private function step(int $bytes): void
     {
-        $lines ??= substr_count($this->text, "\n", $this->at, $bytes);
+        $this->line += substr_count($this->text, "\n", $this->at, $bytes);
         $this->at += $bytes;
         $this->length += $bytes;
-        $this->line += $lines;
     }
 
     /**
