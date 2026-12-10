@@ -6,6 +6,8 @@
 // says. The conversion is left to the zone's rules as the time zone database writes them, never to
 // arithmetic on an offset, which would be an hour wrong for half of every year.
 
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+
 import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, real, seconds } from './calendar.ts';
 
 /**
@@ -18,10 +20,6 @@ import { FIRST_YEAR, LAST_YEAR, type Wall, fromSeconds, real, seconds } from './
  *   half past two is half past three. RFC 5545 places a calendar's times so (its section 3.3.5).
  */
 export type Gap = 'jump' | 'shift';
-
-/** The first and the last instant, in seconds from 1970, that the Rust crate's `jiff` holds. */
-const FIRST = -377_705_023_201;
-const LAST = 253_402_207_200;
 
 /** A day, in seconds: past any zone's offset, and the reach either side the offsets are read at. */
 const DAY = 86_400;
@@ -106,7 +104,7 @@ export function instant(zone: string, wall: Wall, gap: Gap): number | undefined 
         candidates.length > 0
             ? Math.min(...candidates)
             : skipped(zone, clock, jump(zone, clock - after, clock - before, after), gap);
-    return found >= FIRST && found <= LAST ? found : undefined;
+    return found >= EARLIEST_TIMESTAMP && found <= LATEST_TIMESTAMP ? found : undefined;
 }
 
 /**
