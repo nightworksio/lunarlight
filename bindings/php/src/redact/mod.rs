@@ -148,15 +148,27 @@ pub struct Shape {
 #[php_impl]
 impl Shape {
     /// The shape `name`, matched by `pattern`, and with a `proof`, only
-    /// where that is found in what would be removed.
+    /// where that is found in what would be removed, and with a `checksum`,
+    /// the name of the package's `Checksum`, only where what would be
+    /// removed starts with a value that holds to it.
     ///
     /// # Errors
     ///
     /// The package's `InvalidRule` where a pattern cannot be read.
-    pub fn __construct(name: &str, pattern: &str, proof: Option<&str>) -> PhpResult<Self> {
+    pub fn __construct(
+        name: &str,
+        pattern: &str,
+        proof: Option<&str>,
+        checksum: Option<&str>,
+    ) -> PhpResult<Self> {
         let mut rule = json!({ "name": name, "pattern": pattern });
-        if let (Some(proof), Value::Object(fields)) = (proof, &mut rule) {
-            fields.insert("proof".to_owned(), json!(proof));
+        if let Value::Object(fields) = &mut rule {
+            let given = [("proof", proof), ("checksum", checksum)];
+            for (field, value) in given {
+                if let Some(value) = value {
+                    fields.insert(field.to_owned(), json!(value));
+                }
+            }
         }
         bridge::check_shape(&rule.to_string()).map_err(|failure| invalid(&failure))?;
         Ok(Self {

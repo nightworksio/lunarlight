@@ -259,7 +259,12 @@ namespace Lunarlight\Native\Redact {
     {
         public readonly string $name;
 
-        public function __construct(string $name, string $pattern, ?string $proof = null) {}
+        public function __construct(
+            string $name,
+            string $pattern,
+            ?string $proof = null,
+            ?string $checksum = null,
+        ) {}
 
         /** @return list<self> */
         public static function standard(): array {}
