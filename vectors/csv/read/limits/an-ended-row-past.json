@@ -1,0 +1,13 @@
+{
+  "component": "csv",
+  "case": "read/limits/an-ended-row-past",
+  "input": {
+    "text": "a\nb\nc\n",
+    "limits": {
+      "rows": 2
+    }
+  },
+  "expect": {
+    "error": "too_many_rows"
+  }
+}

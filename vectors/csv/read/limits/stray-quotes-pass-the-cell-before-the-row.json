@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "read/limits/stray-quotes-pass-the-cell-before-the-row",
+  "input": {
+    "text": "\"x\"y\"\"",
+    "limits": {
+      "cell_bytes": 2,
+      "row_bytes": 5
+    }
+  },
+  "expect": {
+    "error": "cell_too_long",
+    "line": 1
+  }
+}

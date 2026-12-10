@@ -1,0 +1,15 @@
+{
+  "component": "csv",
+  "case": "read/limits/a-held-carriage-return-counts-with-the-next-character",
+  "input": {
+    "text": "\r\"",
+    "limits": {
+      "cell_bytes": 0,
+      "row_bytes": 1
+    }
+  },
+  "expect": {
+    "error": "row_too_long",
+    "line": 1
+  }
+}
