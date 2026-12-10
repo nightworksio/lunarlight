@@ -3,6 +3,8 @@
 //! A delivery is verified as a binding hands it over: the request as JSON
 //! and the body as bytes. Where a vector lists what was seen, the delivery
 //! is accepted once through the question loop, of a store this test keeps.
+//! In a build without `webhook-id-token` the vectors of an ID token are
+//! passed over, as a package then checks a token with its own code.
 //! In a build with `webhook-sign`, every delivery a vector accepts as
 //! signed is signed again through the bridge, with each of its keys at the
 //! time it carries, and verified back to the same answer; the two schemes
@@ -13,9 +15,9 @@
 
 use std::collections::BTreeSet;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use lunarlight_bridge::webhook::{Verified, check_id_token, verify, verify_token};
+#[cfg(feature = "webhook-id-token")]
+use lunarlight_bridge::webhook::check_id_token;
+use lunarlight_bridge::webhook::{Verified, verify, verify_token};
 use lunarlight_bridge::{Failure, Step};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
@@ -88,6 +90,7 @@ fn answer(input: &Value) -> Result<Verified, Failure> {
         });
         return verify_token(&pushed.to_string());
     }
+    #[cfg(feature = "webhook-id-token")]
     if let Some(given) = input.get("id_token") {
         let mut presented = given.clone();
         presented["now"] = input["now"].clone();
@@ -105,22 +108,32 @@ fn proven(verified: &Verified) -> Value {
     json!({ "proof": proven["proof"], "id": proven["id"] })
 }
 
+/// Every vector the build answers: without `webhook-id-token`, none of an
+/// ID token.
+fn held() -> Vec<(String, String)> {
+    let every = lunarlight_testkit::vectors::read(VECTORS).unwrap();
+    if cfg!(feature = "webhook-id-token") {
+        return every;
+    }
+    every
+        .into_iter()
+        .filter(|(case, _)| !case.starts_with("id-token/"))
+        .collect()
+}
+
 #[test]
 fn every_webhook_vector_is_answered_through_the_bridge() {
-    let ran = answer_every(
-        lunarlight_testkit::vectors::read(VECTORS).unwrap(),
-        |text| {
-            let mut vector = vector(&text);
-            let answer = match answer(&vector["input"]) {
-                Ok(verified) => json!({ "ok": proven(&verified) }),
-                Err(failure) => match failure.detail.get("timing") {
-                    Some(timing) => json!({ "error": failure.kind, "timing": timing }),
-                    None => json!({ "error": failure.kind }),
-                },
-            };
-            (vector["expect"].take(), answer)
-        },
-    )
+    let ran = answer_every(held(), |text| {
+        let mut vector = vector(&text);
+        let answer = match answer(&vector["input"]) {
+            Ok(verified) => json!({ "ok": proven(&verified) }),
+            Err(failure) => match failure.detail.get("timing") {
+                Some(timing) => json!({ "error": failure.kind, "timing": timing }),
+                None => json!({ "error": failure.kind }),
+            },
+        };
+        (vector["expect"].take(), answer)
+    })
     .unwrap();
     assert!(ran > 0, "vectors/webhook holds no vector");
 }
@@ -130,6 +143,8 @@ fn every_webhook_vector_is_answered_through_the_bridge() {
 mod signed {
     use std::collections::BTreeMap;
 
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
     use lunarlight_bridge::webhook::{sign, vendors};
 
     use super::*;
