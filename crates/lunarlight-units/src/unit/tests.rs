@@ -23,7 +23,7 @@ fn every_unit_is_in_one_system_or_is_the_byte() {
 }
 
 #[test]
-fn each_unit_is_written_as_its_symbol() {
+fn each_unit_is_written_and_found_as_its_symbol_alone() {
     let names: Vec<&str> = Unit::ALL.into_iter().map(Unit::name).collect();
     assert_eq!(
         names,
@@ -31,6 +31,12 @@ fn each_unit_is_written_as_its_symbol() {
             "B", "kB", "MB", "GB", "TB", "PB", "EB", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"
         ]
     );
+    for unit in Unit::ALL {
+        assert_eq!(Unit::named(unit.name()), Some(unit));
+    }
+    for other in ["", "b", "KB", "kb", "kib", "K", "ZB", "bytes"] {
+        assert_eq!(Unit::named(other), None, "{other:?}");
+    }
 }
 
 #[test]

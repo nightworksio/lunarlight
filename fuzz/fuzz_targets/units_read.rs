@@ -40,10 +40,10 @@ fn written(bytes: u64) {
             let text = write(bytes, system, places);
             match read(&text, Bare::Refused) {
                 Ok(back) => {
-                    let symbol = text.rsplit(' ').next().unwrap_or_default();
-                    let unit = lunarlight_units::Unit::ALL
-                        .into_iter()
-                        .find(|unit| unit.name() == symbol)
+                    let unit = text
+                        .rsplit(' ')
+                        .next()
+                        .and_then(lunarlight_units::Unit::named)
                         .expect("a written size ends in its unit");
                     let tenths = 10_u64.pow(u32::from(places.get()));
                     assert!(

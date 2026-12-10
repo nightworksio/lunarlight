@@ -159,5 +159,7 @@ impl Unit {
     }
 }
 
+lunarlight_named::named!(Unit);
+
 #[cfg(test)]
 mod tests;

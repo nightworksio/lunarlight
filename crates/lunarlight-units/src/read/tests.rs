@@ -148,11 +148,7 @@ fn a_size_written_reads_back_as_near_as_its_places_hold() {
         for system in System::ALL {
             let written = write(bytes, system, Places::new(3).unwrap());
             let back = strict(&written).unwrap();
-            let symbol = written.rsplit(' ').next().unwrap();
-            let unit = Unit::ALL
-                .into_iter()
-                .find(|unit| unit.name() == symbol)
-                .unwrap();
+            let unit = written.rsplit(' ').next().and_then(Unit::named).unwrap();
             // Three places of a unit are within half a thousandth of it.
             assert!(back.abs_diff(bytes) <= unit.bytes() / 2000 + 1, "{written}");
         }

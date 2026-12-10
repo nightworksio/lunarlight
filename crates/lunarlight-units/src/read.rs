@@ -118,8 +118,7 @@ fn unit_of(written: &str, bare: Bare) -> Result<Unit, Error> {
     if written.is_empty() {
         return Ok(Unit::Byte);
     }
-    // A symbol is read as it is written, case included.
-    if let Some(unit) = Unit::ALL.into_iter().find(|unit| unit.name() == written) {
+    if let Some(unit) = Unit::named(written) {
         return Ok(unit);
     }
     let folded = written.to_ascii_lowercase();

@@ -1122,6 +1122,9 @@ dependencies = [
 [[package]]
 name = "lunarlight-units"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
+]
 
 [[package]]
 name = "lunarlight-version"

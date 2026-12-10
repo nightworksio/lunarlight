@@ -2563,6 +2563,7 @@ dependencies = [
 name = "lunarlight-units"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-named",
  "lunarlight-testkit",
  "serde",
  "serde_json",
