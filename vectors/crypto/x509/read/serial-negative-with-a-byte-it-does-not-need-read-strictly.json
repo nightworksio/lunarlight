@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "x509/read/serial-negative-with-a-byte-it-does-not-need-read-strictly",
+  "input": {
+    "der": "MIIB7DCCAXGgAwIBAgIC/4AwCgYIKoZIzj0EAwIwTzELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEjMCEGA1UEAwwaVmVjdG9ycyBJbnRlcm1lZGlhdGUgUC0zODQwHhcNMjUwMTAxMDAwMDAwWhcNMzUwMTAxMDAwMDAwWjA0MRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxFTATBgNVBAMMDGxlYWYuZXhhbXBsZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABM5PVBnK5hSEX5jxCgg4eklBbaEyTg8jimY2PeAllyGPzG/TrO2eGQJDAAVTRj/ZTRJzo3Zy+yL1WuWheEpUz5CjWDBWMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAXBgNVHREEEDAOggxsZWFmLmV4YW1wbGUwCgYIKoZIzj0EAwIDaQAwZgIxAMi1SyZN+r3G0mmS6Vs/rcuO52CgZPFpx6wA7OwR4yTrE5qH3YZFpGWH6T68mW4OYQIxAONY2iZfOSZwV0eyUMWVlObhxSyrKlkRgmCK0iRyNTlxKOifQuBy/7bvGemC930sPQ==",
+    "reading": "strict"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

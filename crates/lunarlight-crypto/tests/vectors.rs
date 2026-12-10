@@ -159,11 +159,13 @@
 //!   it is, read without its signature checked, or the error `malformed`
 //!   for a token that is not in its form, whose signature is empty, or
 //!   whose payload is not a JSON object.
-//! - `x509/read/…`: `input` is `{ "der" }`, one certificate. `expect` is
-//!   `{ "ok": { "version", "serial", "issuer", "subject", "not_before",
-//!   "not_after", "key", "extensions", "basic_constraints",
+//! - `x509/read/…`: `input` is `{ "der" }`, one certificate, and
+//!   `reading`, `strict` where it is read strictly rather than leniently.
+//!   `expect` is `{ "ok": { "version", "serial", "issuer", "subject",
+//!   "not_before", "not_after", "key", "extensions", "basic_constraints",
 //!   "may_sign_certificates", "purposes" } }`: the version, 1 or 3; the
-//!   serial number in hex, unsigned; each name as its attributes in order,
+//!   serial number's magnitude in hex, in its fewest bytes, after a `-`
+//!   where it is negative; each name as its attributes in order,
 //!   each `[type, text]`, the type as dotted decimal and the text null where
 //!   the value is not a `UTF8String`, a `PrintableString` or an `IA5String`
 //!   that holds UTF-8; the dates as seconds since the Unix epoch; the key as
@@ -173,7 +175,9 @@
 //!   are none, the length null where none is written; whether the key may
 //!   sign certificates; and the purposes of the extended key usage as
 //!   dotted decimal, or null where there is none. The errors are
-//!   `too_large`, `malformed` and `unreadable_key`.
+//!   `too_large`, `malformed` and `unreadable_key`, and, read strictly,
+//!   `negative_serial` and `null_parameters`, each where the part it is
+//!   about would otherwise be read.
 //! - `x509/chain/…`: `input` is `{ "chain", "roots", "now" }`: the
 //!   certificates, the key's own first, the roots, and the moment of the
 //!   check in seconds since the Unix epoch; `accepted`, the algorithms a

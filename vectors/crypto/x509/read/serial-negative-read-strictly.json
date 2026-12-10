@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "x509/read/serial-negative-read-strictly",
+  "input": {
+    "der": "MIIB6zCCAXGgAwIBAgIC/wEwCgYIKoZIzj0EAwIwTzELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEjMCEGA1UEAwwaVmVjdG9ycyBJbnRlcm1lZGlhdGUgUC0zODQwHhcNMjUwMTAxMDAwMDAwWhcNMzUwMTAxMDAwMDAwWjA0MRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxFTATBgNVBAMMDGxlYWYuZXhhbXBsZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABM5PVBnK5hSEX5jxCgg4eklBbaEyTg8jimY2PeAllyGPzG/TrO2eGQJDAAVTRj/ZTRJzo3Zy+yL1WuWheEpUz5CjWDBWMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAXBgNVHREEEDAOggxsZWFmLmV4YW1wbGUwCgYIKoZIzj0EAwIDaAAwZQIwZ4bwWj/EW+m8jc2mu0v8lpzXctLJCBquOoGOi7mKVtBPlgPBe4oTXin7inM5rqXVAjEArN8uc9XcOZB60So+wNEtHrhyZmjitpG2gnuR9IyLBsm8eLi5VTakTlvlVLQ8H6GZ",
+    "reading": "strict"
+  },
+  "expect": {
+    "error": "negative_serial"
+  }
+}

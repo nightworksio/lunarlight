@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/read/ed25519-algorithm-with-a-null",
+  "input": {
+    "der": "MIHpMIGaoAMCAQICAUkwBwYDK2VwBQAwHzEdMBsGA1UEAwwUVmVjdG9ycyBSb290IEVkMjU1MTkwHhcNMjUwMTAxMDAwMDAwWhcNMzUwMTAxMDAwMDAwWjAaMRgwFgYDVQQDDA9lZDI1NTE5LmV4YW1wbGUwKjAFBgMrZXADIQBNexyxqhzhe8L2239tcU9XT07awLhlp3AtTQjauL6lRzAHBgMrZXAFAANBADJ4Ic12hOJLDR1nAYwRZ9lahD1HovZ3X6ibycBaBy4mbhXM+5klAlPzRGaUIKUVyZIVLjaGUCKAH6BUTewE0QI="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

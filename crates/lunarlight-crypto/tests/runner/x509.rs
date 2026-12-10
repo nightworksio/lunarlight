@@ -5,7 +5,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_crypto::Algorithm;
 use lunarlight_crypto::jws::{Compact, JwsError};
-use lunarlight_crypto::x509::{Certificate, ChainError, Check, Name, X509Error};
+use lunarlight_crypto::x509::{Certificate, ChainError, Check, Name, Reading, X509Error};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use serde_json::{Value, json};
 
@@ -22,8 +22,18 @@ fn attributes(name: &Name) -> Value {
 /// What `x509/read/` answers.
 pub(super) fn read(input: &Value) -> Result<Value, &'static str> {
     let der = bytes(&input["der"]);
-    let read = Certificate::read(&der).map_err(X509Error::kind)?;
+    let reading = match input.get("reading") {
+        None => Reading::Lenient,
+        Some(named) if named == "strict" => Reading::Strict,
+        Some(named) => panic!("a reading of {named}"),
+    };
+    let read = Certificate::read_as(&der, reading).map_err(X509Error::kind)?;
     assert_eq!(read.der(), der.as_slice());
+    // A lenient reading is what `read` reads.
+    if reading == Reading::Lenient {
+        assert_eq!(Certificate::read(&der).as_ref(), Ok(&read));
+    }
+    let sign = if read.negative_serial() { "-" } else { "" };
     let extensions: Vec<Value> = read
         .extensions()
         .iter()
@@ -47,7 +57,7 @@ pub(super) fn read(input: &Value) -> Result<Value, &'static str> {
     });
     Ok(json!({
         "version": read.version(),
-        "serial": hex(read.serial()),
+        "serial": format!("{sign}{}", hex(read.serial())),
         "issuer": attributes(read.issuer()),
         "subject": attributes(read.subject()),
         "not_before": read.not_before(),

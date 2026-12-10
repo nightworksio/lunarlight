@@ -1,0 +1,47 @@
+{
+  "component": "crypto",
+  "case": "x509/read/root-rsa-read-strictly",
+  "input": {
+    "der": "MIIC1DCCAbygAwIBAgIBCjANBgkqhkiG9w0BAQsFADAbMRkwFwYDVQQDDBBWZWN0b3JzIFJvb3QgUlNBMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowGzEZMBcGA1UEAwwQVmVjdG9ycyBSb290IFJTQTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALaYJLgKMbuUbgEcjdd0W/ZGPoPTpxWTc9OyJTHbiTRZjH4TxjxaEoTy/LZDnMQsA+kXgVs/pIpm7g/0I4HdIwEArBzikBHD++TI1Jmg87UY2nu5kFyjHNp2jJ7Kksl3tPRwZNHJA7tgHbmDrQYUX9NRHTYMpCNBfgQqlaajNAtaklBOFoSqKbvqLIUyZ5X42Uxsz932tns/2qSq26x17FpggkjfALVwQDGaN7g8VIAfmUOUWya1LNkuVXyWAbnoOODd/BFdS8dDMW77qATHXO7eW0sjbiilB9Jr7hEKGC0pRDfwBMiFd/HiZpmyk+IVEF3mtbshJE3J4/NQMPOKn/MCAwEAAaMjMCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwDQYJKoZIhvcNAQELBQADggEBAF79mlr68WEh2OeRXDtGA6sdRCxwTBvuHCAm+ELbUcBrpFEElWAMF8cVbDZrB49PbmSrQwP35rBQPP35wVzCtL9hc4YQSdlMXA7aC0yN2SvbYywil7WDuSUnSAqqVBcbiZyQZqjQoi6LSHOvkDaSmqhQ9NgHGeDZX9mkY44TPfu9l20uFpQMqV7EU0dM0ZexErFoklnIiDGutxLP+zAihX0BGTsbCrHdC7Idipgjzwi0JGA6XnMyspy0OlgwNzRZE2kBQ3l94ouuUbcNQu2qYXloFK3dcKbUAqK73hdSTWby+UpUsLlTr1zFDV2bEK9fbsIIiVMg/VwCSxIsYNhUkXA=",
+    "reading": "strict"
+  },
+  "expect": {
+    "ok": {
+      "version": 3,
+      "serial": "0a",
+      "issuer": [
+        [
+          "2.5.4.3",
+          "Vectors Root RSA"
+        ]
+      ],
+      "subject": [
+        [
+          "2.5.4.3",
+          "Vectors Root RSA"
+        ]
+      ],
+      "not_before": 1735689600,
+      "not_after": 2051222400,
+      "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtpgkuAoxu5RuARyN13Rb9kY+g9OnFZNz07IlMduJNFmMfhPGPFoShPL8tkOcxCwD6ReBWz+kimbuD/Qjgd0jAQCsHOKQEcP75MjUmaDztRjae7mQXKMc2naMnsqSyXe09HBk0ckDu2AduYOtBhRf01EdNgykI0F+BCqVpqM0C1qSUE4WhKopu+oshTJnlfjZTGzP3fa2ez/apKrbrHXsWmCCSN8AtXBAMZo3uDxUgB+ZQ5RbJrUs2S5VfJYBueg44N38EV1Lx0MxbvuoBMdc7t5bSyNuKKUH0mvuEQoYLSlEN/AEyIV38eJmmbKT4hUQXea1uyEkTcnj81Aw84qf8wIDAQAB",
+      "extensions": [
+        [
+          "2.5.29.19",
+          true,
+          "30030101ff"
+        ],
+        [
+          "2.5.29.15",
+          true,
+          "03020106"
+        ]
+      ],
+      "basic_constraints": {
+        "authority": true,
+        "longest_path": null
+      },
+      "may_sign_certificates": true,
+      "purposes": null
+    }
+  }
+}
