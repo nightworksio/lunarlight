@@ -212,6 +212,20 @@ final class CsvTest extends TestCase
         self::assertSame("a,b\r\n", $writer->row(new ArrayIterator(['a', 'b'])));
     }
 
+    public function testACellThatStartsWithAMarkIsQuotedSoNoReaderTakesItForTheFiles(): void
+    {
+        $writer = new Writer();
+        self::assertSame("\"\u{FEFF}a\"", $writer->cell("\u{FEFF}a"));
+        self::assertSame("a\u{FEFF}", $writer->cell("a\u{FEFF}"));
+        // The bytes a fuzzer found: UTF-16 whose first character after its mark is a second mark.
+        $table = new Reading()->delimiter("\t")->read("\xFE\xFF\xFE\xFF\xD1\xD5\xEF\xBB\xBF\xBB");
+        $first = $table->rows()[0]->cells;
+        self::assertSame(["\u{FEFF}\u{D1D5}\u{EFBB}\u{BFBB}"], $first);
+        $again = new Reading()->delimiter(',')->text($writer->row($first));
+        self::assertFalse($again->marked());
+        self::assertSame($first, $again->rows()[0]->cells);
+    }
+
     public function testEveryCellReadsBackAsItWasWritten(): void
     {
         $pieces = ['', "'", '=', ' ', "\t", "\r", "\n", 'a', '-', '＠', 'x'];
