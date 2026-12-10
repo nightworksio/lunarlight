@@ -275,6 +275,7 @@ version = ["dep:lunarlight-version"]
 webauthn = ["dep:lunarlight-webauthn"]
 webhook = [
   "dep:lunarlight-webhook",
+  "lunarlight-webhook/id-token",
   "lunarlight-webhook/sign",
 ]
 webpush = ["dep:lunarlight-webpush"]
