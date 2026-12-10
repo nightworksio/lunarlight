@@ -191,6 +191,14 @@ class Workflow(unittest.TestCase):
         code = "\n".join(line for line in self.TEXT.splitlines() if not line.lstrip().startswith("#"))
         self.assertNotRegex(code, r"--force|\+\$\{TARGET\}|\s-f\b")
 
+    def test_every_dependabot_update_is_made_against_next(self):
+        text = (ROOT / ".github/dependabot.yml").read_text()
+        entries = re.split(r"(?m)^  - package-ecosystem: ", text)[1:]
+        self.assertTrue(entries)
+        for entry in entries:
+            with self.subTest(ecosystem=entry.split()[0]):
+                self.assertIn(f"\n    target-branch: {promote.NEXT}\n", entry)
+
     def test_the_gate_runs_on_a_push_to_next_alone(self):
         for workflow in promote.GATE + promote.PATHS:
             with self.subTest(workflow=workflow):

@@ -1,12 +1,17 @@
 # In every ecosystem a release waits seven days before it is offered, so a
 # revision pulled shortly after publication is one somebody else has already
 # run. Security updates are never held by a cooldown.
+#
+# Every update is made against next, where a batch is pushed and the gate
+# runs: main takes it from there once the gate passes (promote.yml), and
+# its ruleset lets nothing else update it.
 
 version: 2
 
 updates:
   - package-ecosystem: cargo
     directory: /
+    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -32,6 +37,7 @@ updates:
       - /fuzz
       - /standalone/lunarlight-store-fastly-kv
       - /bindings/php
+    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -50,6 +56,7 @@ updates:
   # and the formatter, and the libraries the packages' tests are run against.
   - package-ecosystem: composer
     directory: /packages/php/tools
+    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -66,6 +73,7 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    target-branch: next
     schedule:
       interval: daily
       time: "05:00"
@@ -90,6 +98,7 @@ updates:
   # back a release for the same seven days (pnpm-workspace.yaml).
   - package-ecosystem: npm
     directory: /packages/ts
+    target-branch: next
     schedule:
       interval: weekly
       day: monday
@@ -107,6 +116,7 @@ updates:
   # Miniflare, which the workerd job installs from this directory's lockfile.
   - package-ecosystem: npm
     directory: /.github/workerd
+    target-branch: next
     schedule:
       interval: weekly
       day: monday
