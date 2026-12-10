@@ -38,13 +38,15 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// At most `length` bytes, space around a version included.
+    /// The reader's own limits: at most 256 bytes, space around a version
+    /// included, as npm reads a version: longer than any a registry carries.
     #[must_use]
-    pub const fn new(length: usize) -> Self {
-        Self { length }
+    pub const fn new() -> Self {
+        Self { length: 256 }
     }
 
-    /// The same limits, reading a version of at most `length` bytes.
+    /// The same limits, reading a version of at most `length` bytes, space
+    /// around it included.
     #[must_use]
     pub const fn length(mut self, length: usize) -> Self {
         self.length = length;
@@ -69,10 +71,10 @@ impl Limits {
     }
 }
 
-/// 256 bytes, as npm reads a version: longer than any a registry carries.
+/// 256 bytes.
 impl Default for Limits {
     fn default() -> Self {
-        Self::new(256)
+        Self::new()
     }
 }
 
