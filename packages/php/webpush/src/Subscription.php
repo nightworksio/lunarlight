@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\WebPush;
 
-use JsonException;
+use Lunarlight\Bytes\Json;
 use Lunarlight\Crypto\AgreementPublicKey;
 use Lunarlight\Crypto\AuthSecret;
 use Lunarlight\Crypto\KeyError;
@@ -22,11 +22,6 @@ final readonly class Subscription
     /** The most bytes a subscription's JSON is read from: a browser writes well under one. */
     public const int MOST_BYTES = 4096;
 
-    /**
-     * How deep the JSON is read, as the Rust crate's reader reads it: 127 arrays and objects within
-     * each other, and no more.
-     */
-    private const int DEPTH = 128;
 
     /** The name the auth secret is held under, where the caller gives none. */
     private const string AUTH = 'auth';
@@ -80,11 +75,9 @@ final readonly class Subscription
         if (\strlen($json) > self::MOST_BYTES) {
             throw $refused;
         }
-        try {
-            $object = json_decode($json, false, self::DEPTH, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw $refused;
-        }
+        // Read as the Rust crate reads it, with serde_json: half a character escaped and a number
+        // past the largest there is are refused, and a name may start with U+0000.
+        $object = Json::tree($json)[0] ?? null;
         $endpoint = $object instanceof stdClass ? $object->endpoint ?? null : null;
         $keys = $object instanceof stdClass ? $object->keys ?? null : null;
         $p256dh = $keys instanceof stdClass ? $keys->p256dh ?? null : null;

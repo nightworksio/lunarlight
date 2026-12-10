@@ -6,6 +6,7 @@
   "require": {
     "php": "^8.4",
     "ext-openssl": "*",
+    "nightworksio/lunarlight-bytes": "self.version",
     "nightworksio/lunarlight-clock": "self.version",
     "nightworksio/lunarlight-crypto": "self.version",
     "nightworksio/lunarlight-crypto-rustcrypto": "self.version",
