@@ -405,6 +405,10 @@ fn a_kept_breaker_out_of_range_is_refused() {
             "unknown field",
         ),
         (r#"{"trips":0}"#, "missing field"),
+        (
+            "[0,0,null,null,null]",
+            "invalid type: sequence, expected a breaker as it is kept, an object",
+        ),
     ] {
         let refused = serde_json::from_str::<Breaker>(kept)
             .unwrap_err()
