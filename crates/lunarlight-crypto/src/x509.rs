@@ -47,8 +47,11 @@ use jiff::civil::{Date, Time};
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::der::{self, Reader, Tag};
-use crate::port::Verifier;
 use crate::public::PublicKey;
+
+mod chain;
+
+pub use chain::{ACCEPTED, Check};
 
 /// The most bytes a certificate is read from: room for one that carries
 /// the longest ML-DSA key and is signed by another, near 7.5 KiB, twice.
@@ -647,173 +650,6 @@ impl Certificate {
         self.extensions
             .iter()
             .all(|extension| !extension.critical || UNDERSTOOD.contains(&extension.oid.as_str()))
-    }
-
-    /// Whether `above` signed it, as `verifier` checks it, under an
-    /// algorithm among `accepted`: [`ChainError::UnacceptedAlgorithm`]
-    /// where it is signed under another, and [`ChainError::Unsigned`]
-    /// where the signature is not `above`'s key's or the verifier refuses
-    /// the key.
-    async fn signed_by(
-        &self,
-        key: &PublicKey,
-        verifier: &impl Verifier,
-        accepted: &[Algorithm],
-    ) -> Result<(), ChainError> {
-        let algorithm = self
-            .signed_with(key)
-            .filter(|algorithm| accepted.contains(algorithm))
-            .ok_or(ChainError::UnacceptedAlgorithm)?;
-        // X.509 writes an ECDSA signature as DER, and the ports take `r`
-        // and `s` at the length of the curve.
-        let signature = match key.kind() {
-            KeyKind::Ec(curve) => curve.signature_from_der(&self.signature),
-            _ => Some(self.signature.clone()),
-        };
-        let signature = signature.ok_or(ChainError::Unsigned)?;
-        match verifier
-            .verify(algorithm, key.into(), &self.signed, &signature)
-            .await
-        {
-            Ok(true) => Ok(()),
-            _ => Err(ChainError::Unsigned),
-        }
-    }
-}
-
-/// Which certificates' dates a chain is held to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Dated {
-    Every,
-    ButTheKeys,
-}
-
-/// How a chain is checked: to which roots, at what moment, under which
-/// algorithms, and whether the key's own certificate is held to its dates.
-#[derive(Debug, Clone, Copy)]
-pub struct Check<'a> {
-    roots: &'a [Certificate],
-    now: Timestamp,
-    accepted: &'a [Algorithm],
-    dated: Dated,
-}
-
-/// The algorithms a chain is checked under unless the caller says
-/// otherwise: every one a certificate is signed under, but RSA over SHA-1,
-/// whose collisions are made to order.
-pub const ACCEPTED: [Algorithm; 11] = [
-    Algorithm::RsaPkcs1Sha256,
-    Algorithm::RsaPkcs1Sha384,
-    Algorithm::RsaPkcs1Sha512,
-    Algorithm::EcdsaP256Sha256,
-    Algorithm::EcdsaP256Sha384,
-    Algorithm::EcdsaP384Sha256,
-    Algorithm::EcdsaP384Sha384,
-    Algorithm::Ed25519,
-    Algorithm::MlDsa44,
-    Algorithm::MlDsa65,
-    Algorithm::MlDsa87,
-];
-
-impl<'a> Check<'a> {
-    /// A check to `roots` at `now`, under [`ACCEPTED`], with every
-    /// certificate held to its dates.
-    #[must_use]
-    pub const fn new(roots: &'a [Certificate], now: Timestamp) -> Self {
-        Self {
-            roots,
-            now,
-            accepted: &ACCEPTED,
-            dated: Dated::Every,
-        }
-    }
-
-    /// The same check under the algorithms `accepted` alone: RSA over
-    /// SHA-1 among them, for a chain an old authenticator carries.
-    #[must_use]
-    pub const fn accepting(self, accepted: &'a [Algorithm]) -> Self {
-        Self { accepted, ..self }
-    }
-
-    /// The same check, with the dates of the key's own certificate set
-    /// aside, which the device that made the key wrote.
-    #[must_use]
-    pub const fn ignoring_the_keys_dates(self) -> Self {
-        Self {
-            dated: Dated::ButTheKeys,
-            ..self
-        }
-    }
-
-    /// Whether `chain`, the key's own certificate first, vouches for its
-    /// key, as `verifier` checks its signatures.
-    ///
-    /// # Errors
-    ///
-    /// The [`ChainError`] of the first rule of the module it breaks.
-    pub fn verify<'s>(
-        &'s self,
-        verifier: &'s impl Verifier,
-        chain: &'s [Certificate],
-    ) -> impl Future<Output = Result<(), ChainError>> + Send + 's {
-        self.verified(verifier, chain)
-    }
-
-    /// What [`Check::verify`] answers, as a future of a type nobody names,
-    /// which `verify` promises is `Send`.
-    async fn verified(
-        &self,
-        verifier: &impl Verifier,
-        chain: &[Certificate],
-    ) -> Result<(), ChainError> {
-        let Some(last) = chain.last() else {
-            return Err(ChainError::Empty);
-        };
-        if chain.len() > MOST_CHAIN {
-            return Err(ChainError::TooLong);
-        }
-        if !chain.iter().all(Certificate::understood) {
-            return Err(ChainError::CriticalExtension);
-        }
-        let mut dated = chain
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| self.dated == Dated::Every || *at > 0);
-        if !dated.all(|(_, certificate)| certificate.holds_at(self.now)) {
-            return Err(ChainError::OutOfDate);
-        }
-        let links = chain.iter().zip(chain.iter().skip(1)).enumerate();
-        for (below, (lower, upper)) in links {
-            if lower.issuer.der != upper.subject.der {
-                return Err(ChainError::Unlinked);
-            }
-            let constraints = upper.constraints.filter(|held| held.authority);
-            let Some(constraints) = constraints.filter(|_| upper.may_sign_certificates()) else {
-                return Err(ChainError::NotAnAuthority);
-            };
-            // `below` is how many authorities stand between this one and the
-            // key's own certificate.
-            let exceeded = |longest: u32| usize::try_from(longest).is_ok_and(|most| below > most);
-            if constraints.longest.is_some_and(exceeded) {
-                return Err(ChainError::PathTooLong);
-            }
-            lower.signed_by(&upper.key, verifier, self.accepted).await?;
-        }
-        let own = chain.len() == 1;
-        for root in self.roots {
-            let itself = own && last.subject.der == root.subject.der && last.key == root.key;
-            let named = last.issuer.der == root.subject.der && !itself;
-            // A root of the issuer's name that did not sign it is no root of it.
-            if named
-                && last
-                    .signed_by(&root.key, verifier, self.accepted)
-                    .await
-                    .is_ok()
-            {
-                return Ok(());
-            }
-        }
-        Err(ChainError::NoRoot)
     }
 }
 
