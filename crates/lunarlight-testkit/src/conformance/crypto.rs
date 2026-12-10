@@ -28,8 +28,9 @@ crate::suite! {
     /// What every [`Signer`] does, with the [`Verifier`] that checks what it
     /// signs: a signature holds for the message and the key that made it and
     /// for nothing else, is as long as its algorithm writes it, is the same
-    /// each time where the algorithm draws nothing, and a key of another kind
-    /// than the algorithm takes is refused as [`CryptoError::WrongKey`].
+    /// each time where the algorithm draws nothing, a key of another kind
+    /// than the algorithm takes is refused as [`CryptoError::WrongKey`],
+    /// and an algorithm that is checked and never made is not signed with.
     pub fn signing_conformance<C: Signer + Verifier>:
         a_signature_by_a_shared_key_holds_for_its_message_and_its_key_alone,
         a_signature_by_a_private_key_holds_under_its_public_half_alone,
@@ -37,6 +38,7 @@ crate::suite! {
         a_signature_that_draws_nothing_is_the_same_each_time,
         a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key,
         a_signature_that_cannot_be_read_does_not_hold,
+        an_algorithm_that_is_checked_and_never_made_is_not_signed_with,
 }
 
 crate::suite! {
@@ -142,10 +144,11 @@ const SHARED: [(Algorithm, usize); 3] = [
 
 /// The algorithms of a private key, the key each signs with here, and the
 /// bytes of each one's signature by it.
-const PRIVATE: [(Algorithm, &str, usize); 4] = [
+const PRIVATE: [(Algorithm, &str, usize); 5] = [
     (Algorithm::RsaPkcs1Sha256, RSA, 256),
     (Algorithm::RsaPssSha256, RSA, 256),
     (Algorithm::EcdsaP256Sha256, EC, 64),
+    (Algorithm::EcdsaP256Sha384, EC, 64),
     (Algorithm::Ed25519, ED25519, 64),
 ];
 
@@ -430,6 +433,27 @@ async fn a_key_of_another_kind_than_the_algorithm_takes_is_a_wrong_key<C: Signer
             .await,
         &unnamed(Algorithm::HmacSha256),
         "a public key checked a signature under HMAC",
+    )
+}
+
+/// RSA over SHA-1 is checked and never made, and no implementation signs
+/// with it, whatever the key.
+async fn an_algorithm_that_is_checked_and_never_made_is_not_signed_with<C: Signer + Verifier>(
+    crypto: &C,
+) -> Result<(), Failure> {
+    let rsa = jwk(RSA)?;
+    refused(
+        crypto
+            .sign(
+                Algorithm::RsaPkcs1Sha1,
+                SigningKey::Private(private(&rsa)?),
+                MESSAGE,
+            )
+            .await,
+        &CryptoError::Unsupported {
+            algorithm: Algorithm::RsaPkcs1Sha1,
+        },
+        "a message was signed over SHA-1",
     )
 }
 
