@@ -1,4 +1,5 @@
 import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
+import { nearest } from '@nightworksio/lunarlight-named';
 
 import { UnitsError } from './error.ts';
 import { type System, type Unit, UNITS, UNITS_OF, bytesOf } from './unit.ts';
@@ -104,5 +105,7 @@ function unitOf(written: string, bare: Bare): Unit {
         return UNITS_OF[bare][prefix + 1] ?? 'B';
     }
     const spelt = prefix >= 0 || UNITS.some((unit) => lower(unit) === folded);
-    throw new UnitsError(spelt ? 'ambiguous' : 'unit');
+    // A spelling that could mean several sizes is told apart from a slip of one: `KB` names no one
+    // symbol to suggest, and `MBB` names `MB`.
+    throw spelt ? new UnitsError('ambiguous') : new UnitsError('unit', nearest(written, UNITS));
 }

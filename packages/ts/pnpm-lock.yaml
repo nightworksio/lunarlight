@@ -633,6 +633,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-named':
+        specifier: workspace:^
+        version: link:../named
 
   webhook:
     dependencies:

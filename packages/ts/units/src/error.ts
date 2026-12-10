@@ -39,10 +39,21 @@ export class UnitsError extends Error {
     override readonly name = 'UnitsError';
     /** The reason's name, the same in every language. */
     readonly kind: Reason;
+    /**
+     * Where a unit there is not is a slip of a symbol, as `MBB` is of `MB`, that symbol. It is one of
+     * the units' own symbols, so the error still holds nothing of the text.
+     */
+    readonly meant: string | undefined;
 
     /** @internal */
-    constructor(kind: Reason) {
-        super(SAYS[kind]);
+    constructor(kind: Reason, meant?: string) {
+        super(meant === undefined ? SAYS[kind] : `${SAYS[kind]}${meantSays(meant)}`);
         this.kind = kind;
+        this.meant = meant;
     }
+}
+
+/** What follows the words of `unit` where it names the symbol the unit most likely meant. */
+export function meantSays(meant: string): string {
+    return `; did you mean \`${meant}\`?`;
 }

@@ -16,6 +16,7 @@ import {
     UNITS_OF,
     UnitsError,
     Written,
+    meantSays,
     bytesOf,
     read,
     write,
@@ -26,7 +27,8 @@ const MIB = 1n << 20n;
 const GIB = 1n << 30n;
 
 test("the bounds, the units and each kind's words are the Rust crate's", () => {
-    const { KINDS: kinds, UNITS: units, ...bounds } = tables('units');
+    const { KINDS: kinds, UNITS: units, MEANT: meant, ...bounds } = tables('units');
+    expect(meant).toBe(meantSays('{meant}'));
     expect(bounds).toEqual({
         MOST_BYTES: MOST_BYTES.toString(),
         MOST_FRACTION_DIGITS,
@@ -167,11 +169,8 @@ test('a text that is no size is refused, saying why', () => {
         ['1 b', 'refused', 'ambiguous'],
         ['1 K', 'refused', 'ambiguous'],
         ['1 KB', 'binary', 'ambiguous'],
-        ['1 ZB', 'refused', 'unit'],
         ['1e3 B', 'refused', 'unit'],
-        ['1 Ki', 'binary', 'unit'],
-        ['1 K', 'binary', 'unit'],
-        ['1 k\ud800', 'refused', 'unit'],
+        ['1 bytes', 'refused', 'unit'],
         ['9223372036854775808', 'refused', 'too_large'],
         ['99999999999999999999999 B', 'refused', 'too_large'],
         ['8 EiB', 'refused', 'too_large'],
@@ -183,9 +182,31 @@ test('a text that is no size is refused, saying why', () => {
         try {
             read(text, bare);
         } catch (error) {
-            expect([(error as UnitsError).kind, (error as UnitsError).name]).toEqual([
-                reason,
-                'UnitsError',
+            const { kind, name, meant } = error as UnitsError;
+            expect([kind, name, meant]).toEqual([reason, 'UnitsError', undefined]);
+        }
+    }
+});
+
+test('a unit that is a slip of a symbol is refused with it', () => {
+    const cases: [string, Bare, string][] = [
+        ['10 MBB', 'refused', 'MB'],
+        ['1 ZB', 'refused', 'B'],
+        // `kB` and `KiB` are each one edit from `Ki`; the first listed wins.
+        ['1 Ki', 'binary', 'kB'],
+        ['1 K', 'binary', 'B'],
+        ['1 k\ud800', 'refused', 'kB'],
+    ];
+    for (const [text, bare, meant] of cases) {
+        try {
+            read(text, bare);
+            expect.fail(`${text} is read`);
+        } catch (error) {
+            const refused = error as UnitsError;
+            expect([refused.kind, refused.meant, refused.message], text).toEqual([
+                'unit',
+                meant,
+                `${KINDS[5]?.[1] ?? ''}; did you mean \`${meant}\`?`,
             ]);
         }
     }

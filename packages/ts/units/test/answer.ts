@@ -3,7 +3,13 @@
 // `cases.ts` hands over as `kind`; a count of bytes is a decimal text.
 
 import { type Fields, fields, number, optional, text } from '../../tools/vectors.ts';
-import { type Bare, Places, type System, read, write } from '../src/index.ts';
+import { type Bare, Places, type System, UnitsError, read, write } from '../src/index.ts';
+
+/** What a refusal names beside its kind: the symbol a slip of a unit meant, where it has one. */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    const meant = error instanceof UnitsError ? error.meant : undefined;
+    return meant === undefined ? {} : { meant };
+}
 
 const SYSTEMS: readonly unknown[] = ['decimal', 'binary'];
 const BARES: readonly unknown[] = ['refused', ...SYSTEMS];

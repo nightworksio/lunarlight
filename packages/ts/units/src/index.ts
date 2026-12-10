@@ -14,7 +14,7 @@
  * - {@link UnitsError}, which holds its kind and nothing of the text.
  */
 
-export { KINDS, type Reason, UnitsError } from './error.ts';
+export { KINDS, type Reason, UnitsError, meantSays } from './error.ts';
 export { type Bare, MOST_BYTES, MOST_FRACTION_DIGITS, MOST_TEXT_BYTES, read } from './read.ts';
 export { STEP, type System, type Unit, UNITS, UNITS_OF, bytesOf } from './unit.ts';
 export { MOST_PLACES, Places, Written, write } from './write.ts';
