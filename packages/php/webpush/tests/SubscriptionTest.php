@@ -117,12 +117,12 @@ final class SubscriptionTest extends TestCase
 
     public function testItShowsNeitherTheEndpointsPathNorTheSecret(): void
     {
-        $shown = print_r(
-            Subscription::fromBase64Url(self::ENDPOINT, self::P256DH, Secret::named('auth', self::AUTH)),
-            true,
-        );
+        $subscription = Subscription::fromBase64Url(self::ENDPOINT, self::P256DH, Secret::named('auth', self::AUTH));
+        $shown = print_r($subscription, true);
         self::assertStringContainsString('https://push.example.net', $shown);
-        self::assertStringNotContainsString('JzLQ3raZ', $shown);
-        self::assertStringNotContainsString(self::AUTH, $shown);
+        foreach ([$shown, var_export($subscription, true), print_r((array) $subscription, true)] as $any) {
+            self::assertStringNotContainsString('JzLQ3raZ', $any);
+            self::assertStringNotContainsString(self::AUTH, $any);
+        }
     }
 }
