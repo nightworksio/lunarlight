@@ -1,0 +1,19 @@
+{
+  "component": "webauthn",
+  "case": "authentication/spec/cross-origin-framed",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"top_origins\":[\"https://example.com\"]}",
+    "ceremony": "{\"allowed\":[\"bhBQwNLKLwfHVcssZqdMZPpDBlwY-Tg1TZkV2yvVzlc\"],\"challenge\":\"h2qlF7qD_e5l_P_bykyE7q5dVPgEGh_IXJkeW7snMTc\",\"issued\":1800000000,\"type\":\"authentication\"}",
+    "response": "{\"id\":\"bhBQwNLKLwfHVcssZqdMZPpDBlwY-Tg1TZkV2yvVzlc\",\"rawId\":\"bhBQwNLKLwfHVcssZqdMZPpDBlwY-Tg1TZkV2yvVzlc\",\"type\":\"public-key\",\"response\":{\"clientDataJSON\":\"eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiaDJxbEY3cURfZTVsX1BfYnlreUU3cTVkVlBnRUdoX0lYSmtlVzdzbk1UYyIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5vcmciLCJjcm9zc09yaWdpbiI6dHJ1ZSwiZXh0cmFEYXRhIjoiY2xpZW50RGF0YUpTT04gbWF5IGJlIGV4dGVuZGVkIHdpdGggYWRkaXRpb25hbCBmaWVsZHMgaW4gdGhlIGZ1dHVyZSwgc3VjaCBhcyB0aGlzOiA5MnBjVFZEMEFieS1xNGR0bWo2ZWZnIn0\",\"authenticatorData\":\"v6vDdDKViwYzYNOtZGHJxHNa5_jt1GWSpeDwFFKy5LUFAAAAAA\",\"signature\":\"MEYCIQDrEvzyOxJ2TA8SLiI3H6uS4oOHn9eY847hhByVG25A5wIhAMdiN_-dt3s8VvMIN82moJrPoukVVE5gnAczsRhANtHP\",\"userHandle\":\"dXNlcg\"},\"clientExtensionResults\":{}}",
+    "record": "{\"aaguid\":\"883f4f60-14f1-9c09-d87a-a38123be48d0\",\"algorithm\":-7,\"attestation\":\"none\",\"backup_eligible\":false,\"backup_state\":false,\"discoverable\":null,\"format\":\"none\",\"id\":\"bhBQwNLKLwfHVcssZqdMZPpDBlwY-Tg1TZkV2yvVzlc\",\"key\":\"pQECAyYgASFYICIgCkc_kLEQeIUVUNA7TkSiJ5-MTsonsxU97f4D5Ol9Ilggy9C-ledGrW9agZG-EXVuTAQg5y9ltGbTm8VrixI6nG4\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":true}",
+    "now": 1800000000
+  },
+  "expect": {
+    "ok": {
+      "record": "{\"aaguid\":\"883f4f60-14f1-9c09-d87a-a38123be48d0\",\"algorithm\":-7,\"attestation\":\"none\",\"backup_eligible\":false,\"backup_state\":false,\"discoverable\":null,\"format\":\"none\",\"id\":\"bhBQwNLKLwfHVcssZqdMZPpDBlwY-Tg1TZkV2yvVzlc\",\"key\":\"pQECAyYgASFYICIgCkc_kLEQeIUVUNA7TkSiJ5-MTsonsxU97f4D5Ol9Ilggy9C-ledGrW9agZG-EXVuTAQg5y9ltGbTm8VrixI6nG4\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":true}",
+      "user_verified": true,
+      "counter_regressed": false,
+      "extensions": null
+    }
+  }
+}

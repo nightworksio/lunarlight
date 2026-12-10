@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/discoverable-unknown",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"discoverable\":\"yes\"}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/user-verification-unknown",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"user_verification\":\"always\"}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

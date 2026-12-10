@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/format-twice",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"formats\":[\"none\",\"none\"]}"
+  },
+  "expect": {
+    "error": "formats"
+  }
+}

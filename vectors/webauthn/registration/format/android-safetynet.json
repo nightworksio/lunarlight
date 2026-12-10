@@ -1,0 +1,13 @@
+{
+  "component": "webauthn",
+  "case": "registration/format/android-safetynet",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"]}",
+    "ceremony": "{\"challenge\":\"eGnCt3LUtY66k3jPjynibPk1qnffDaifqZwL3Ap29-U\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dXNlcg\"}",
+    "response": "{\"id\":\"RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw\",\"rawId\":\"RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw\",\"type\":\"public-key\",\"response\":{\"clientDataJSON\":\"eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiZUduQ3QzTFV0WTY2azNqUGp5bmliUGsxcW5mZkRhaWZxWndMM0FwMjktVSIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5vcmciLCJjcm9zc09yaWdpbiI6ZmFsc2UsImV4dHJhRGF0YSI6ImNsaWVudERhdGFKU09OIG1heSBiZSBleHRlbmRlZCB3aXRoIGFkZGl0aW9uYWwgZmllbGRzIGluIHRoZSBmdXR1cmUsIHN1Y2ggYXMgdGhpczogVTloVFh2S0UyVVJrTW5iXzB4WUhWZyJ9\",\"attestationObject\":\"o2NmbXRxYW5kcm9pZC1zYWZldHluZXRnYXR0U3RtdKBoYXV0aERhdGFYpL-rw3QylYsGM2DTrWRhycRzWuf47dRlkqXg8BRSsuS1XQAAAADfhQ4J22r736tRaXeRUGz8ACBFXvNOIEOofbPUr-s5u8tswy35NHx4moZezcoSnL71jKUBAgMmIAEhWCDrFRyBdrIlzGUVWf7PB69FD9hYAgRmVrNMGPbPGThDxSJYIJJ7iqQnor4biDTSM6LTT2HxO_1EEZwyXViW4YP-5ITy\"},\"clientExtensionResults\":{},\"authenticatorAttachment\":\"platform\"}",
+    "now": 1800000000
+  },
+  "expect": {
+    "error": "unsupported_format"
+  }
+}

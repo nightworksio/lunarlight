@@ -1,0 +1,22 @@
+{
+  "component": "webauthn",
+  "case": "authentication-options/any-passkey",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"]}",
+    "drawn": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "now": 1800000000,
+    "allowed": []
+  },
+  "expect": {
+    "ok": {
+      "options": {
+        "allowCredentials": [],
+        "challenge": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+        "rpId": "example.org",
+        "timeout": 300000,
+        "userVerification": "required"
+      },
+      "ceremony": "{\"allowed\":[],\"challenge\":\"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA\",\"issued\":1800000000,\"type\":\"authentication\"}"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/top-origin-app",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"top_origins\":[\"android:apk-key-hash:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"]}"
+  },
+  "expect": {
+    "error": "top_origins"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "webauthn",
+  "case": "registration/client-data/top-origin",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"]}",
+    "ceremony": "{\"challenge\":\"eGnCt3LUtY66k3jPjynibPk1qnffDaifqZwL3Ap29-U\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dXNlcg\"}",
+    "response": "{\"id\":\"RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw\",\"rawId\":\"RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw\",\"type\":\"public-key\",\"response\":{\"clientDataJSON\":\"eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiZUduQ3QzTFV0WTY2azNqUGp5bmliUGsxcW5mZkRhaWZxWndMM0FwMjktVSIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5vcmciLCJ0b3BPcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0\",\"attestationObject\":\"o2NmbXRmcGFja2VkZ2F0dFN0bXSiY2FsZyZjc2lnWEYwRAIgBnogdUq5JQBdvzeAl8khIAMVgccyKNH7T1uIG819qYMCIH_HsUdVjHwOujrxi9nRIfo9OibRf-PyICchePRztgBtaGF1dGhEYXRhWKS_q8N0MpWLBjNg061kYcnEc1rn-O3UZZKl4PAUUrLktV0AAAAA34UOCdtq-9-rUWl3kVBs_AAgRV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9YylAQIDJiABIVgg6xUcgXayJcxlFVn-zwevRQ_YWAIEZlazTBj2zxk4Q8UiWCCSe4qkJ6K-G4g00jOi009h8Tv9RBGcMl1YluGD_uSE8g\"},\"clientExtensionResults\":{},\"authenticatorAttachment\":\"platform\"}",
+    "now": 1800000000
+  },
+  "expect": {
+    "error": "top_origin"
+  }
+}

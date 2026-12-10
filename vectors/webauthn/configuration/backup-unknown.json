@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/backup-unknown",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"backup\":\"no\"}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

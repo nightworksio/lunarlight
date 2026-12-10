@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/localhost",
+  "input": {
+    "configuration": "{\"id\":\"localhost\",\"name\":\"Dev\",\"origins\":[\"http://localhost\",\"http://a.localhost:1\"]}"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "webauthn",
+  "case": "authentication/kept/extensions",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"user_verification\":\"preferred\"}",
+    "ceremony": "{\"allowed\":[\"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q\"],\"challenge\":\"OcDnUhQXulTUPo3JUXT0I97pvzzYBP9tZchXyav01Ag\",\"issued\":1800000000,\"type\":\"authentication\"}",
+    "response": "{\"id\":\"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q\",\"rawId\":\"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q\",\"type\":\"public-key\",\"response\":{\"clientDataJSON\":\"eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiT2NEblVoUVh1bFRVUG8zSlVYVDBJOTdwdnp6WUJQOXRaY2hYeWF2MDFBZyIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5vcmciLCJjcm9zc09yaWdpbiI6ZmFsc2V9\",\"authenticatorData\":\"v6vDdDKViwYzYNOtZGHJxHNa5_jt1GWSpeDwFFKy5LWZAAAAAKFrY3JlZFByb3RlY3QC\",\"signature\":\"MEUCIQD5AqBKY_7nzA7j4biIuLXIajoos2CTazOO5RFq7YZeBgIgYYVWsDQY3c-mr6TOG9SfcruPvCIPU1qR8SaQCWfatq4\",\"userHandle\":\"dXNlcg\"},\"clientExtensionResults\":{}}",
+    "record": "{\"aaguid\":\"8446ccb9-ab1d-b374-750b-2367ff6f3a1f\",\"algorithm\":-7,\"attestation\":\"none\",\"backup_eligible\":true,\"backup_state\":true,\"discoverable\":null,\"format\":\"none\",\"id\":\"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q\",\"key\":\"pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":false}",
+    "now": 1800000000
+  },
+  "expect": {
+    "ok": {
+      "record": "{\"aaguid\":\"8446ccb9-ab1d-b374-750b-2367ff6f3a1f\",\"algorithm\":-7,\"attestation\":\"none\",\"backup_eligible\":true,\"backup_state\":true,\"discoverable\":null,\"format\":\"none\",\"id\":\"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q\",\"key\":\"pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":false}",
+      "user_verified": false,
+      "counter_regressed": false,
+      "extensions": "a16b6372656450726f7465637402"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/unknown-member",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"timeout\":300}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

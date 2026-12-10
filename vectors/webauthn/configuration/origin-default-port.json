@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/origin-default-port",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org:443\"]}"
+  },
+  "expect": {
+    "error": "origins"
+  }
+}

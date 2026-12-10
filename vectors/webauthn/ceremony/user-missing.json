@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "ceremony/user-missing",
+  "input": {
+    "ceremony": "{\"challenge\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"issued\":1800000000,\"type\":\"registration\"}"
+  },
+  "expect": {
+    "error": "ceremony"
+  }
+}

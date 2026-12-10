@@ -1,0 +1,38 @@
+{
+  "component": "webauthn",
+  "case": "authentication-options/named",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"user_verification\":\"preferred\"}",
+    "drawn": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "now": 1800000000,
+    "allowed": [
+      "{\"aaguid\":\"8446ccb9-ab1d-b374-750b-2367ff6f3a1f\",\"algorithm\":-7,\"attestation\":\"none\",\"backup_eligible\":true,\"backup_state\":true,\"discoverable\":null,\"format\":\"none\",\"id\":\"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q\",\"key\":\"pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":false}",
+      "{\"aaguid\":\"df850e09-db6a-fbdf-ab51-697791506cfc\",\"algorithm\":-7,\"attestation\":\"self\",\"backup_eligible\":true,\"backup_state\":true,\"discoverable\":null,\"format\":\"packed\",\"id\":\"RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw\",\"key\":\"pQECAyYgASFYIOsVHIF2siXMZRVZ_s8Hr0UP2FgCBGZWs0wY9s8ZOEPFIlggknuKpCeivhuINNIzotNPYfE7_UQRnDJdWJbhg_7khPI\",\"sign_count\":0,\"transports\":[\"usb\",\"nfc\"],\"user\":\"dXNlcg\",\"uv_initialized\":true}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "options": {
+        "allowCredentials": [
+          {
+            "id": "-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q",
+            "type": "public-key"
+          },
+          {
+            "id": "RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw",
+            "type": "public-key",
+            "transports": [
+              "usb",
+              "nfc"
+            ]
+          }
+        ],
+        "challenge": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+        "rpId": "example.org",
+        "timeout": 300000,
+        "userVerification": "preferred"
+      },
+      "ceremony": "{\"allowed\":[\"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q\",\"RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw\"],\"challenge\":\"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA\",\"issued\":1800000000,\"type\":\"authentication\"}"
+    }
+  }
+}

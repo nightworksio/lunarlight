@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "ceremony/issued-not-whole",
+  "input": {
+    "ceremony": "{\"challenge\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"issued\":0.5,\"type\":\"registration\",\"user\":\"dQ\"}"
+  },
+  "expect": {
+    "error": "ceremony"
+  }
+}

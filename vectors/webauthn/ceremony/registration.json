@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "ceremony/registration",
+  "input": {
+    "ceremony": "{\"challenge\":\"eGnCt3LUtY66k3jPjynibPk1qnffDaifqZwL3Ap29-U\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dXNlcg\"}"
+  },
+  "expect": {
+    "ok": "{\"challenge\":\"eGnCt3LUtY66k3jPjynibPk1qnffDaifqZwL3Ap29-U\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dXNlcg\"}"
+  }
+}

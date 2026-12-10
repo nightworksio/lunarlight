@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/algorithm-twice",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"algorithms\":[-7,-7]}"
+  },
+  "expect": {
+    "error": "algorithms"
+  }
+}

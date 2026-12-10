@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/algorithm-es512",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"algorithms\":[-36]}"
+  },
+  "expect": {
+    "error": "algorithms"
+  }
+}

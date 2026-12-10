@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "ceremony/challenge-short",
+  "input": {
+    "ceremony": "{\"challenge\":\"AAAAAAAAAAAAAAAAAAAA\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dQ\"}"
+  },
+  "expect": {
+    "error": "ceremony"
+  }
+}

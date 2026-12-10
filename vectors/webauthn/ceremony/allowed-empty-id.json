@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "ceremony/allowed-empty-id",
+  "input": {
+    "ceremony": "{\"allowed\":[\"\"],\"challenge\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"issued\":1800000000,\"type\":\"authentication\"}"
+  },
+  "expect": {
+    "error": "ceremony"
+  }
+}

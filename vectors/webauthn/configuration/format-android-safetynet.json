@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/format-android-safetynet",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"formats\":[\"android-safetynet\"]}"
+  },
+  "expect": {
+    "error": "formats"
+  }
+}

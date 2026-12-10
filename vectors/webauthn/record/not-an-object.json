@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "record/not-an-object",
+  "input": {
+    "record": "[]"
+  },
+  "expect": {
+    "error": "record"
+  }
+}

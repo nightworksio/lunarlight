@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/algorithm-hmac",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"algorithms\":[5]}"
+  },
+  "expect": {
+    "error": "algorithms"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/rp-id-address",
+  "input": {
+    "configuration": "{\"id\":\"127.0.0.1\",\"name\":\"Example\",\"origins\":[\"https://example.org\"]}"
+  },
+  "expect": {
+    "error": "rp_id"
+  }
+}

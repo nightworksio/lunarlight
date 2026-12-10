@@ -228,6 +228,7 @@ validator, and is written from the row.
 | `token` | [`token/README.md`](token/README.md) | the directories: `mint/`, `read/`, `once/`, `hash/of/`, `hash/read/` or `random/` |
 | `units` | the head of `crates/lunarlight-units/tests/vectors.rs` | the directory: `write/` or `read/` |
 | `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/` or `mixed/` |
+| `webauthn` | the head of `crates/lunarlight-webauthn/tests/vectors.rs` | the directory: `configuration/`, `registration-options/`, `authentication-options/`, `registration/`, `authentication/`, `record/` or `ceremony/` |
 | `webhook` | [`webhook/README.md`](webhook/README.md) | the key of `input`: `vendor`, `scheme`, `openid` or `id_token` |
 | `webpush` | the head of `crates/lunarlight-webpush/tests/vectors.rs` | the directory: `endpoint/`, `topic/`, `subscription/`, `request/` or `answer/` |
 | `yaml` | [`yaml/README.md`](yaml/README.md) | the directories: `read/`, `stream/`, `suite/`, `where/`, `node/`, `edit/set/` or `edit/put/` |

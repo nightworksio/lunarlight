@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/counter-unknown",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"counter\":\"any\"}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

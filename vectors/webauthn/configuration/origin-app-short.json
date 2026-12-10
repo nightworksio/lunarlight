@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/origin-app-short",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"android:apk-key-hash:AAAA\"]}"
+  },
+  "expect": {
+    "error": "origins"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/name-empty",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"\",\"origins\":[\"https://example.org\"]}"
+  },
+  "expect": {
+    "error": "user"
+  }
+}

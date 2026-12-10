@@ -1,0 +1,77 @@
+{
+  "component": "webauthn",
+  "case": "registration-options/defaults",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"]}",
+    "drawn": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "now": 1800000000,
+    "user": {
+      "id": "dXNlcg",
+      "name": "alice@example.org",
+      "display_name": "Alice"
+    },
+    "excluded": []
+  },
+  "expect": {
+    "ok": {
+      "options": {
+        "attestation": "none",
+        "authenticatorSelection": {
+          "requireResidentKey": false,
+          "residentKey": "preferred",
+          "userVerification": "required"
+        },
+        "challenge": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+        "excludeCredentials": [],
+        "extensions": {
+          "credProps": true
+        },
+        "pubKeyCredParams": [
+          {
+            "alg": -8,
+            "type": "public-key"
+          },
+          {
+            "alg": -7,
+            "type": "public-key"
+          },
+          {
+            "alg": -35,
+            "type": "public-key"
+          },
+          {
+            "alg": -257,
+            "type": "public-key"
+          },
+          {
+            "alg": -37,
+            "type": "public-key"
+          },
+          {
+            "alg": -48,
+            "type": "public-key"
+          },
+          {
+            "alg": -49,
+            "type": "public-key"
+          },
+          {
+            "alg": -50,
+            "type": "public-key"
+          }
+        ],
+        "rp": {
+          "id": "example.org",
+          "name": "Example"
+        },
+        "timeout": 300000,
+        "user": {
+          "displayName": "Alice",
+          "id": "dXNlcg",
+          "name": "alice@example.org"
+        }
+      },
+      "ceremony": "{\"challenge\":\"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dXNlcg\"}"
+    }
+  }
+}

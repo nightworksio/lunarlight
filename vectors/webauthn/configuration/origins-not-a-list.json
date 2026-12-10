@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/origins-not-a-list",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":\"https://example.org\"}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

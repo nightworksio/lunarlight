@@ -1,0 +1,13 @@
+{
+  "component": "webauthn",
+  "case": "authentication-options/random",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"]}",
+    "drawn": "",
+    "now": 1800000000,
+    "allowed": []
+  },
+  "expect": {
+    "error": "random"
+  }
+}

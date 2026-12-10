@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/every-setting",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\",\"https://login.example.org:8443\",\"http://localhost:3000\",\"android:apk-key-hash:oXLO3K5HR0thXFTVEKXYSo3qMDLpWFh0MLQTU4vj8zM\"],\"top_origins\":[\"https://example.com\"],\"user_verification\":\"discouraged\",\"discoverable\":\"required\",\"algorithms\":[-19,-9,-51,-8],\"formats\":[\"packed\"],\"counter\":\"unchecked\",\"backup\":\"refused\",\"lifetime\":600}"
+  },
+  "expect": {
+    "ok": true
+  }
+}
