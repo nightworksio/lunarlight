@@ -9,7 +9,7 @@ import { lower } from '@nightworksio/lunarlight-bytes';
 
 /** The sets of special-use names, a set to a line: its name, then its names. */
 export const SPECIAL_USE: string =
-    'date 2026-05-22\n' +
+    'special-use-domain-names 2026-05-22\n' +
     'registry 10.in-addr.arpa 16.172.in-addr.arpa 168.192.in-addr.arpa 17.172.in-addr.arpa 170.0.0.192.in-addr.arpa 171.0.0.192.in-addr.arpa 18.172.in-addr.arpa 19.172.in-addr.arpa 20.172.in-addr.arpa 21.172.in-addr.arpa 22.172.in-addr.arpa 23.172.in-addr.arpa 24.172.in-addr.arpa 25.172.in-addr.arpa 254.169.in-addr.arpa 26.172.in-addr.arpa 27.172.in-addr.arpa 28.172.in-addr.arpa 29.172.in-addr.arpa 30.172.in-addr.arpa 31.172.in-addr.arpa 6tisch.arpa 8.e.f.ip6.arpa 9.e.f.ip6.arpa a.e.f.ip6.arpa alt b.e.f.ip6.arpa eap-noob.arpa eap.arpa example example.com example.net example.org home.arpa invalid ipv4only.arpa local localhost onion resolver.arpa service.arpa test\n' +
     'private internal\n' +
     'customary lan localdomain\n';
