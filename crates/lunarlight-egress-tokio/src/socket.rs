@@ -31,18 +31,6 @@ use crate::wire::Wire;
 /// it.
 const ACCEPTED: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-/// The headers the handshake writes itself, which no header of the
-/// caller's stands in for.
-const OWN: [&str; 7] = [
-    "host",
-    "upgrade",
-    "connection",
-    "sec-websocket-key",
-    "sec-websocket-version",
-    "sec-websocket-protocol",
-    "sec-websocket-extensions",
-];
-
 /// Where the random bytes a socket masks its frames with come from.
 pub(crate) type Draws = Arc<dyn Random + Send>;
 
@@ -155,27 +143,13 @@ fn accepted(key: &str) -> String {
     STANDARD.encode(hashed.finalize())
 }
 
-/// Whether `name` may be written as a header's name or a sub-protocol and
-/// leave the request one request: visible ASCII, with no colon to end a
-/// name and no comma to split a list.
-fn whole(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_graphic() && byte != b':' && byte != b',')
-}
-
-/// Whether `value` may be sent as a header's value: no line ends in it, and
-/// no other control byte but a tab.
-fn sendable(value: &str) -> bool {
-    value
-        .bytes()
-        .all(|byte| byte == b'\t' || !byte.is_ascii_control())
-}
-
 /// The handshake's request: the protocol's own headers, the sub-protocols
-/// offered and the caller's headers, in a buffer that is wiped.
+/// offered and the caller's headers, in a buffer that is wiped, or why it
+/// cannot be sent, as the handshake says.
 fn request(handshake: &Handshake, at: &Place<'_>, key: &str) -> Result<Zeroizing<String>, String> {
+    if let Some(why) = handshake.unsendable() {
+        return Err(why);
+    }
     let mut asked = Zeroizing::new(String::with_capacity(512));
     for piece in [
         "GET ",
@@ -189,24 +163,12 @@ fn request(handshake: &Handshake, at: &Place<'_>, key: &str) -> Result<Zeroizing
         asked.push_str(piece);
     }
     if !handshake.protocols.is_empty() {
-        if !handshake.protocols.iter().all(|name| whole(name)) {
-            return Err("its sub-protocols cannot be sent".to_owned());
-        }
         asked.push_str("Sec-WebSocket-Protocol: ");
         asked.push_str(&handshake.protocols.join(", "));
         asked.push_str("\r\n");
     }
     for (name, value) in &handshake.headers {
-        if !whole(name) {
-            return Err("a header's name cannot be sent".to_owned());
-        }
-        if OWN.iter().any(|own| own.eq_ignore_ascii_case(name)) {
-            return Err(format!("the header {name} is the handshake's own"));
-        }
         let value = value.expose();
-        if !sendable(&value) {
-            return Err(format!("the header {name} cannot be sent"));
-        }
         asked.push_str(name);
         asked.push_str(": ");
         asked.push_str(&value);
@@ -218,8 +180,9 @@ fn request(handshake: &Handshake, at: &Place<'_>, key: &str) -> Result<Zeroizing
 
 /// Why a server's acceptance of the handshake is no WebSocket's, where it
 /// is not one: it upgrades to a WebSocket, answers the key, chooses a
-/// sub-protocol that was offered where any was, and agrees no extension.
-fn unaccepted(answer: &head::Head, key: &str, offered: &[String]) -> Option<&'static str> {
+/// sub-protocol that was offered where any was, as `handshake` says, and
+/// agrees no extension.
+fn unaccepted(answer: &head::Head, key: &str, handshake: &Handshake) -> Option<&'static str> {
     let upgraded = answer
         .values("upgrade")
         .any(|value| value.eq_ignore_ascii_case("websocket"));
@@ -235,11 +198,8 @@ fn unaccepted(answer: &head::Head, key: &str, offered: &[String]) -> Option<&'st
         return Some("it did not answer the handshake's key");
     }
     let chosen: Vec<&str> = answer.values("sec-websocket-protocol").collect();
-    match chosen.as_slice() {
-        [] if !offered.is_empty() => return Some("it chose none of the sub-protocols offered"),
-        [] => {}
-        [one] if offered.iter().any(|name| name == one) => {}
-        _ => return Some("it chose a sub-protocol that was not offered"),
+    if let Some(why) = handshake.unchosen(&chosen) {
+        return Some(why);
     }
     if answer.has("sec-websocket-extensions") {
         return Some("it agreed an extension none was offered");
@@ -293,7 +253,7 @@ pub(crate) async fn open(
         }
         status => return Err(refused(format!("it answered the handshake with {status}"))),
     }
-    if let Some(why) = unaccepted(&answer, &key, &handshake.protocols) {
+    if let Some(why) = unaccepted(&answer, &key, handshake) {
         return Err(broken(why.to_owned()));
     }
     Ok(NativeSocket {
