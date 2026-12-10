@@ -1,0 +1,34 @@
+{
+  "component": "llm",
+  "case": "answer/anthropic/message-as-an-array",
+  "input": {
+    "provider": "anthropic",
+    "response": {
+      "status": 200,
+      "body": [
+        "claude-opus-5-5-20261101",
+        [
+          {
+            "type": "thinking",
+            "thinking": "The user greets me.",
+            "signature": "EqQBCgIYAhIM"
+          },
+          {
+            "type": "text",
+            "text": "{\"answer\":\"Hello to you too.\"}"
+          }
+        ],
+        "end_turn",
+        {
+          "input_tokens": 20,
+          "cache_creation_input_tokens": 100,
+          "cache_read_input_tokens": 2000,
+          "output_tokens": 60
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -62,13 +62,14 @@ pub(crate) fn data_url(image: &Image) -> String {
     )
 }
 
-/// `envelope` read as the shape `T` a provider writes.
+/// `envelope` read as the shape `T` a provider writes, each struct from an
+/// object alone: serde would read one from an array as well, item by item.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it is not.
 pub(crate) fn shape<T: DeserializeOwned>(envelope: Value) -> Result<T, Error> {
-    serde_json::from_value(envelope).map_err(|_| Error::new(Kind::Malformed))
+    lunarlight_json::strict::from_value(envelope).map_err(|_| Error::new(Kind::Malformed))
 }
 
 /// The sum of the counts, which no provider's count reaches the end of.

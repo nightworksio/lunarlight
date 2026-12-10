@@ -22,8 +22,9 @@ lunarlight-http.workspace = true
 # Every answer is read whole by the bounded reader first, so its size and
 # its depth are bounded before anything recurses over it, and an answer with
 # a key written twice is refused; a place in a schema or an answer is named
-# by its JSON Pointer.
-lunarlight-json.workspace = true
+# by its JSON Pointer; and the shape a provider writes is read from it with
+# each struct from an object alone.
+lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
