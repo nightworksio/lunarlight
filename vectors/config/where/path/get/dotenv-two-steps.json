@@ -1,0 +1,24 @@
+{
+  "component": "config",
+  "case": "where/path/get/dotenv-two-steps",
+  "input": {
+    "format": "dotenv",
+    "text": "A=1\n",
+    "path": [
+      "A",
+      "B"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "path",
+      "at": null,
+      "line": null,
+      "column": null,
+      "path": [
+        "A",
+        "B"
+      ]
+    }
+  }
+}

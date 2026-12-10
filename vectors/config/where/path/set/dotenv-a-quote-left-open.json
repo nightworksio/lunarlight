@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/set/dotenv-a-quote-left-open",
+  "input": {
+    "format": "dotenv",
+    "text": "A=\"never closed\nB=1\n",
+    "path": [
+      "B"
+    ],
+    "value": "a b"
+  },
+  "expect": {
+    "ok": {
+      "error": "unclosed",
+      "at": 0,
+      "line": 1,
+      "column": 1,
+      "path": [
+        "A"
+      ]
+    }
+  }
+}

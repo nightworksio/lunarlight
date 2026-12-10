@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/an-empty-step",
+  "input": {
+    "format": "ini",
+    "text": "",
+    "path": [
+      "s",
+      ""
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "error": "path",
+      "at": null,
+      "line": null,
+      "column": null,
+      "path": [
+        "s",
+        ""
+      ]
+    }
+  }
+}

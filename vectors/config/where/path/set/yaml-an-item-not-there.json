@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/yaml-an-item-not-there",
+  "input": {
+    "format": "yaml",
+    "text": "list:\n  - 1\n",
+    "path": [
+      "list",
+      "3"
+    ],
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "error": "no_path",
+      "at": 8,
+      "line": 2,
+      "column": 3,
+      "path": [
+        "list",
+        "3"
+      ]
+    }
+  }
+}

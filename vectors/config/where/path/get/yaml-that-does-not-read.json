@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/path/get/yaml-that-does-not-read",
+  "input": {
+    "format": "yaml",
+    "text": "a: 1\nb: [1, 2\n",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "syntax",
+      "at": 14,
+      "line": 3,
+      "column": 1,
+      "path": null
+    }
+  }
+}

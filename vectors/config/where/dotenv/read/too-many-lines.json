@@ -1,0 +1,19 @@
+{
+  "component": "config",
+  "case": "where/dotenv/read/too-many-lines",
+  "input": {
+    "text": "A=1\nB=2\nC=3",
+    "limits": {
+      "lines": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_many_lines",
+      "at": 8,
+      "line": 3,
+      "column": 1,
+      "path": null
+    }
+  }
+}

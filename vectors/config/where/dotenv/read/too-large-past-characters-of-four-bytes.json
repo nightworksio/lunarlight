@@ -1,0 +1,19 @@
+{
+  "component": "config",
+  "case": "where/dotenv/read/too-large-past-characters-of-four-bytes",
+  "input": {
+    "text": "A=👩👩x\n",
+    "limits": {
+      "bytes": 10
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 10,
+      "line": 1,
+      "column": 5,
+      "path": null
+    }
+  }
+}

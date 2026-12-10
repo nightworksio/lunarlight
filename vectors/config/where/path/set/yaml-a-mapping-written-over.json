@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/set/yaml-a-mapping-written-over",
+  "input": {
+    "format": "yaml",
+    "text": "a:\n  b: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "error": "not_scalar",
+      "at": 5,
+      "line": 2,
+      "column": 3,
+      "path": [
+        "a"
+      ]
+    }
+  }
+}

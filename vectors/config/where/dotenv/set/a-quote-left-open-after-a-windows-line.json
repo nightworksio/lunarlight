@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/dotenv/set/a-quote-left-open-after-a-windows-line",
+  "input": {
+    "text": "É_OK=1\r\nB=\"ouvert\r\nC=1\r\n",
+    "key": "C",
+    "value": "a b"
+  },
+  "expect": {
+    "ok": {
+      "error": "unclosed",
+      "at": 9,
+      "line": 2,
+      "column": 1,
+      "path": [
+        "B"
+      ]
+    }
+  }
+}

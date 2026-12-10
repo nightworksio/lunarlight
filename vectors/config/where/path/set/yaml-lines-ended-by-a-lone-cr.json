@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/yaml-lines-ended-by-a-lone-cr",
+  "input": {
+    "format": "yaml",
+    "text": "name: x\rmap: {k: 1}\r",
+    "path": [
+      "map",
+      "y"
+    ],
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "error": "flow",
+      "at": 13,
+      "line": 2,
+      "column": 6,
+      "path": [
+        "map",
+        "y"
+      ]
+    }
+  }
+}

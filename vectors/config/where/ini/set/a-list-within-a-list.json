@@ -1,0 +1,33 @@
+{
+  "component": "config",
+  "case": "where/ini/set/a-list-within-a-list",
+  "input": {
+    "text": "[Prefs]\n",
+    "section": "Prefs",
+    "key": "Recent/Files",
+    "typed": {
+      "list": [
+        {
+          "list": [
+            {
+              "text": "a"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "nested",
+      "at": null,
+      "line": null,
+      "column": null,
+      "path": [
+        "Prefs",
+        "Recent",
+        "Files"
+      ]
+    }
+  }
+}

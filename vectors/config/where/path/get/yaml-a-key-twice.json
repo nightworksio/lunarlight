@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/path/get/yaml-a-key-twice",
+  "input": {
+    "format": "yaml",
+    "text": "é: {x: 1, x: 2}\n",
+    "path": [
+      "é"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "error": "duplicate_key",
+      "at": 11,
+      "line": 1,
+      "column": 11,
+      "path": null
+    }
+  }
+}

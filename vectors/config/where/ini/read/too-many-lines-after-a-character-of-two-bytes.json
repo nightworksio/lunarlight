@@ -1,0 +1,19 @@
+{
+  "component": "config",
+  "case": "where/ini/read/too-many-lines-after-a-character-of-two-bytes",
+  "input": {
+    "text": "[é]\na=1\n",
+    "limits": {
+      "lines": 1
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_many_lines",
+      "at": 5,
+      "line": 2,
+      "column": 1,
+      "path": null
+    }
+  }
+}

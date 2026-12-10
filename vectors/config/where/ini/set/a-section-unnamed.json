@@ -1,0 +1,22 @@
+{
+  "component": "config",
+  "case": "where/ini/set/a-section-unnamed",
+  "input": {
+    "text": "",
+    "section": "",
+    "key": "a",
+    "value": "1"
+  },
+  "expect": {
+    "ok": {
+      "error": "key",
+      "at": null,
+      "line": null,
+      "column": null,
+      "path": [
+        "",
+        "a"
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "config",
+  "case": "where/dotenv/read/too-large-inside-a-character",
+  "input": {
+    "text": "A=é\n",
+    "limits": {
+      "bytes": 3
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 3,
+      "line": 1,
+      "column": 3,
+      "path": null
+    }
+  }
+}

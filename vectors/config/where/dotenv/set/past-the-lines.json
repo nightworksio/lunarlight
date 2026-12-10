@@ -1,0 +1,21 @@
+{
+  "component": "config",
+  "case": "where/dotenv/set/past-the-lines",
+  "input": {
+    "text": "A=1\nB=2\n",
+    "key": "C",
+    "value": "3",
+    "limits": {
+      "lines": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_many_lines",
+      "at": 8,
+      "line": 3,
+      "column": 1,
+      "path": null
+    }
+  }
+}

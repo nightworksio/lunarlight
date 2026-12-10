@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/get/dotenv-too-large",
+  "input": {
+    "format": "dotenv",
+    "text": "A=1\nB=2\n",
+    "path": [
+      "A"
+    ],
+    "limits": {
+      "bytes": 5
+    }
+  },
+  "expect": {
+    "ok": {
+      "error": "too_large",
+      "at": 5,
+      "line": 2,
+      "column": 2,
+      "path": null
+    }
+  }
+}

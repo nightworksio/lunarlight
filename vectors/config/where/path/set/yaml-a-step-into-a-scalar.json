@@ -1,0 +1,27 @@
+{
+  "component": "config",
+  "case": "where/path/set/yaml-a-step-into-a-scalar",
+  "input": {
+    "format": "yaml",
+    "text": "a:\n  b: 1\n",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ],
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "error": "mismatch",
+      "at": 8,
+      "line": 2,
+      "column": 6,
+      "path": [
+        "a",
+        "b",
+        "c"
+      ]
+    }
+  }
+}

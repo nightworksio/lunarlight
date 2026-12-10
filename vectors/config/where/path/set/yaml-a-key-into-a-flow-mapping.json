@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/yaml-a-key-into-a-flow-mapping",
+  "input": {
+    "format": "yaml",
+    "text": "name: x\nmap: {k: 1}\n",
+    "path": [
+      "map",
+      "y"
+    ],
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "error": "flow",
+      "at": 13,
+      "line": 2,
+      "column": 6,
+      "path": [
+        "map",
+        "y"
+      ]
+    }
+  }
+}

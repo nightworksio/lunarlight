@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/region/put/an-owner-across-lines",
+  "input": {
+    "opens": "# >>> ",
+    "closes": "# <<< ",
+    "text": "",
+    "owner": "a\nb",
+    "body": "x\n"
+  },
+  "expect": {
+    "ok": {
+      "error": "line_break",
+      "at": null,
+      "line": null,
+      "column": null,
+      "path": null
+    }
+  }
+}
