@@ -2,7 +2,7 @@
 // `Regions` reads and writes them.
 
 import { ConfigError } from './error.ts';
-import type { Limits } from './limits.ts';
+import { Limits } from './limits.ts';
 import { breaks, lineEnd, linesOf, trimmed } from './lines.ts';
 
 /** One region found intact: its owner, where its lines start and end, and its body. */
@@ -27,7 +27,7 @@ export class Regions {
     readonly limits: Limits;
 
     /** @throws {ConfigError} `marks` where either is empty or holds a line end, or one starts the other */
-    constructor(opens: string, closes: string, note = '', limits: Limits = {}) {
+    constructor(opens: string, closes: string, note = '', limits: Limits = new Limits()) {
         const apart = !opens.startsWith(closes) && !closes.startsWith(opens);
         if (
             trimmed(opens) === '' ||

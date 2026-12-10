@@ -18,7 +18,7 @@ export { Dotenv } from './dotenv.ts';
 export { ConfigError, type Reason } from './error.ts';
 export { Ini } from './ini.ts';
 export { type IniKind, IniValue } from './qt.ts';
-export { BYTES, LINES, type Limits } from './limits.ts';
+export { BYTES, LINES, Limits } from './limits.ts';
 export { Marker, Standing } from './marker.ts';
 export { dotted, type Format, get, set } from './path.ts';
 export { Regions } from './regions.ts';

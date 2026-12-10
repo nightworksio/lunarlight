@@ -4,7 +4,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
-import { BYTES, LINES, type Limits } from './limits.ts';
+import type { Limits } from './limits.ts';
 
 /** One line: where it starts, where its text ends before its line end, and where the next starts. */
 export interface Line {
@@ -20,8 +20,8 @@ export interface Line {
  * past them
  */
 export function linesOf(text: string, limits: Limits): Line[] {
-    const bytes = limits.bytes ?? BYTES;
-    const most = limits.lines ?? LINES;
+    const bytes = limits.mostBytes();
+    const most = limits.mostLines();
     const encoded = utf8(text);
     if (encoded.length > bytes) {
         throw new ConfigError('too_large', placed(encoded, bytes, bytes));

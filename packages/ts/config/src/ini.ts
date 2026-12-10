@@ -4,7 +4,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
-import type { Limits } from './limits.ts';
+import { Limits } from './limits.ts';
 import { breaks, lineEnd, lineStart, linesOf, removedFrom } from './lines.ts';
 import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
@@ -100,7 +100,7 @@ export class Ini {
      *
      * @throws {ConfigError} `too_large` and `too_many_lines` for a file past `limits`
      */
-    static read(text: string, limits: Limits = {}): Ini {
+    static read(text: string, limits: Limits = new Limits()): Ini {
         return new Ini(text, limits);
     }
 

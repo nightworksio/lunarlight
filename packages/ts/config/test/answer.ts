@@ -10,7 +10,7 @@ import {
     get,
     Ini,
     IniValue,
-    type Limits,
+    Limits,
     Marker,
     Regions,
     set,
@@ -35,7 +35,13 @@ function answered(input: Fields): unknown {
     const { kind, limits: bounds, ...rest } = input;
     const { tags, ...sizes } =
         bounds === undefined ? {} : fields(bounds, ['bytes', 'lines', 'tags']);
-    const limits: Limits = { ...sizes, yaml: { tags: tags === true } };
+    let limits = new Limits().yaml({ tags: tags === true });
+    if (sizes['bytes'] !== undefined) {
+        limits = limits.bytes(Number(sizes['bytes']));
+    }
+    if (sizes['lines'] !== undefined) {
+        limits = limits.lines(Number(sizes['lines']));
+    }
     const [format, how] = text(kind).split('/');
     switch (format) {
         case 'dotenv':

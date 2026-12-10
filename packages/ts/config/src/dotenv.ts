@@ -4,7 +4,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError, placed } from './error.ts';
-import type { Limits } from './limits.ts';
+import { Limits } from './limits.ts';
 import { type Line, lineEnd, linesOf, removedFrom } from './lines.ts';
 import { closed, unquoted, written } from './quoted.ts';
 import type { DotenvValue } from './value.ts';
@@ -59,7 +59,7 @@ export class Dotenv {
      *
      * @throws {ConfigError} `too_large` and `too_many_lines` for a file past `limits`
      */
-    static read(text: string, limits: Limits = {}): Dotenv {
+    static read(text: string, limits: Limits = new Limits()): Dotenv {
         return new Dotenv(text, limits);
     }
 

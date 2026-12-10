@@ -7,7 +7,7 @@ import { type Node, put, read, Sequence, YamlError, Mapping } from '@nightworksi
 import { Dotenv } from './dotenv.ts';
 import { ConfigError } from './error.ts';
 import { Ini } from './ini.ts';
-import type { Limits } from './limits.ts';
+import { Limits } from './limits.ts';
 
 /** The format of a file a value is reached in by a path, by the name every language gives it. */
 export type Format = 'yaml' | 'ini' | 'dotenv';
@@ -59,7 +59,7 @@ export function get(
     format: Format,
     text: string,
     path: readonly string[],
-    limits: Limits = {},
+    limits: Limits = new Limits(),
 ): string | undefined {
     checked(path);
     if (format === 'dotenv') {
@@ -76,7 +76,7 @@ export function get(
     }
     let root: Node;
     try {
-        root = read(text, limits.yaml).root();
+        root = read(text, limits.yamlOptions()).root();
     } catch (error) {
         if (error instanceof YamlError && error.kind === 'empty') {
             return undefined;
@@ -103,7 +103,7 @@ export function set(
     text: string,
     path: readonly string[],
     value: string,
-    limits: Limits = {},
+    limits: Limits = new Limits(),
 ): string {
     checked(path);
     if (format === 'dotenv') {
@@ -118,7 +118,7 @@ export function set(
         return file.text;
     }
     try {
-        return put(text, path, kept(text, path, value, limits), limits.yaml);
+        return put(text, path, kept(text, path, value, limits), limits.yamlOptions());
     } catch (error) {
         throw error instanceof YamlError ? ConfigError.yaml(error) : error;
     }
@@ -137,7 +137,7 @@ function kept(
     let old: unknown;
     let fresh: unknown;
     try {
-        old = at(read(text, limits.yaml).root(), path)?.value();
+        old = at(read(text, limits.yamlOptions()).root(), path)?.value();
         fresh = read(value).root().value();
     } catch {
         return value;

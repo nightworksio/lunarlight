@@ -12,6 +12,7 @@ import {
     Ini,
     IniValue,
     LINES,
+    Limits,
     Marker,
     Regions,
     set,
@@ -32,7 +33,7 @@ function refusal(edit: () => unknown): ConfigError {
 
 describe('an error', () => {
     test('says where the file is the reason, in bytes, and nothing where it is not', () => {
-        const lines = refusal(() => Dotenv.read('é=1\nb=2\n', { lines: 1 }));
+        const lines = refusal(() => Dotenv.read('é=1\nb=2\n', new Limits().lines(1)));
         expect([lines.kind, lines.at, lines.line, lines.limit]).toEqual([
             'too_many_lines',
             5,
@@ -40,7 +41,7 @@ describe('an error', () => {
             1,
         ]);
         expect(lines.message).toBe('line 2: the file has more than 1 lines');
-        const large = refusal(() => Ini.read('a\nbc', { bytes: 3 }));
+        const large = refusal(() => Ini.read('a\nbc', new Limits().bytes(3)));
         expect([large.kind, large.at, large.line]).toEqual(['too_large', 3, 2]);
         expect(large.message).toBe('line 2: the file is longer than 3 bytes');
         const asked = refusal(() => new Marker(''));
@@ -116,7 +117,11 @@ describe('the lines of a file', () => {
 
     test('end at a line feed, and take the first line end for a line added', () => {
         expect(
-            linesOf('a\r\nb\rc\n\nd', {}).map((line) => [line.start, line.content, line.end]),
+            linesOf('a\r\nb\rc\n\nd', new Limits()).map((line) => [
+                line.start,
+                line.content,
+                line.end,
+            ]),
         ).toEqual([
             [0, 1, 3],
             [3, 6, 7],
@@ -130,6 +135,25 @@ describe('the lines of a file', () => {
         expect(removedFrom('b', 0, 1)).toBe(0);
         expect(removedFrom('a\nb\n', 2, 4)).toBe(2);
         expect([BYTES, LINES]).toEqual([1_048_576, 100_000]);
+    });
+
+    test('limits are a mebibyte, a hundred thousand lines and the YAML defaults, each set apart', () => {
+        const limits = new Limits();
+        expect([limits.mostBytes(), limits.mostLines(), limits.yamlOptions()]).toEqual([
+            BYTES,
+            LINES,
+            {},
+        ]);
+        const yaml = { tags: true };
+        const set = limits.bytes(3).lines(2).yaml(yaml);
+        expect([set.mostBytes(), set.mostLines(), set.yamlOptions()]).toEqual([3, 2, yaml]);
+        expect(set.bytes(4).lines(5).yamlOptions()).toBe(yaml);
+        const plain = set.yaml({});
+        expect([plain.mostBytes(), plain.mostLines()]).toEqual([3, 2]);
+        for (const bound of [-1, 0.5, Number.NaN]) {
+            expect(() => limits.bytes(bound)).toThrow(RangeError);
+            expect(() => limits.lines(bound)).toThrow(RangeError);
+        }
     });
 });
 
@@ -159,7 +183,7 @@ describe('a file of settings', () => {
     test('reads a long run of `$` as referring where its length is odd, as a short one', () => {
         const run = '$$'.repeat(2_000_000);
         const text = `A=${run}$HOME\nB=${run}HOME\nC="${run}$$HOME"\nD=$\nE=a$_\n`;
-        const file = Dotenv.read(text, { bytes: text.length });
+        const file = Dotenv.read(text, new Limits().bytes(text.length));
         expect(['A', 'B', 'C', 'D', 'E'].map((key) => file.get(key)?.refers)).toEqual([
             true,
             false,
@@ -242,7 +266,7 @@ describe('regions', () => {
         expect(refusal(() => regions.put('', '', '')).kind).toBe('key');
         expect(refusal(() => new Regions('a', 'b', 'c\n')).kind).toBe('marks');
         expect(new Regions('a', 'b').note).toBe('');
-        expect(new Regions('a', 'b').limits).toEqual({});
+        expect(new Regions('a', 'b').limits.mostLines()).toBe(LINES);
     });
 
     test('take out every region in one pass as taking them out one by one would', () => {
@@ -290,8 +314,10 @@ describe('a dotted path', () => {
     });
 
     test('hands on what is no refusal of the file', () => {
-        expect(() => get('yaml', 'a: 1\n', ['a'], { yaml: { values: -1 } })).toThrow(RangeError);
-        expect(() => set('yaml', 'a: 1\n', ['a'], 'b', { yaml: { values: -1 } })).toThrow(
+        expect(() => get('yaml', 'a: 1\n', ['a'], new Limits().yaml({ values: -1 }))).toThrow(
+            RangeError,
+        );
+        expect(() => set('yaml', 'a: 1\n', ['a'], 'b', new Limits().yaml({ values: -1 }))).toThrow(
             RangeError,
         );
     });
