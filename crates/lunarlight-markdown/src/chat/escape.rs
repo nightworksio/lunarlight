@@ -50,10 +50,16 @@ pub(crate) fn safe_url(url: &str) -> String {
 /// name. Any other `&` is left as it is, so that a query reads as it was
 /// written.
 pub(crate) fn unreferenced(url: &str) -> String {
-    let mut escaped = String::with_capacity(url.len());
-    for (at, character) in url.char_indices() {
-        let after = url.get(at..).and_then(|rest| rest.strip_prefix('&'));
-        if after.is_some_and(starts_a_reference) {
+    escaped_before(url, starts_a_reference)
+}
+
+/// `text` with a backslash before each `&` that `starts` says begins a
+/// reference, given what follows the `&`.
+pub(crate) fn escaped_before(text: &str, starts: fn(&str) -> bool) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for (at, character) in text.char_indices() {
+        let after = text.get(at..).and_then(|rest| rest.strip_prefix('&'));
+        if after.is_some_and(starts) {
             escaped.push('\\');
         }
         escaped.push(character);

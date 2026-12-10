@@ -229,7 +229,8 @@ fn text_that_would_read_as_markup_is_escaped() {
         md("<p>1234567890. ten digits</p>"),
         "1234567890. ten digits"
     );
-    assert_eq!(md("a &lt;b&gt; &amp; c"), "a \\<b\\> \\& c");
+    assert_eq!(md("a &lt;b&gt; &amp; c"), "a \\<b\\> & c");
+    assert_eq!(md("1 &lt; 2 &amp; *star*"), "1 \\< 2 & \\*star\\*");
     assert_eq!(md("<p>  </p> <p> spaced </p>"), "spaced");
     assert_eq!(md("a<b> </b>c"), "a** **c");
     assert_eq!(md("a <br>b"), "a  \nb");
@@ -881,4 +882,71 @@ fn markdown_reads_back_into_the_blocks_the_html_shows() {
         read.len(),
         wrong.join("\n")
     );
+}
+
+/// The text a `CommonMark` reader finds in `markdown`, every piece of it in
+/// order.
+fn read_text(markdown: &str) -> String {
+    let document = parse(markdown, &Options::new()).unwrap();
+    let mut text = String::new();
+    tree::walk(document.tree(), |node, _| {
+        if let Node::Text(piece) = node {
+            text.push_str(&piece.value);
+        }
+    });
+    text
+}
+
+#[test]
+fn an_ampersand_is_escaped_only_where_commonmark_reads_a_reference() {
+    for (html, written) in [
+        ("<p>a &amp; c</p>", "a & c"),
+        ("<p>AT&amp;T and Q&amp;A</p>", "AT&T and Q&A"),
+        ("<p>&amp;copy;</p>", "\\&copy;"),
+        (
+            "<p>Only &amp;mystery; a summary</p>",
+            "Only &mystery; a summary",
+        ),
+        // A `#` is escaped, so no `&` before one starts a reference.
+        (
+            "<p>&amp;#38; &amp;#x26; &amp;#12345678;</p>",
+            "&\\#38; &\\#x26; &\\#12345678;",
+        ),
+        (
+            "<p>&amp;Amp; &amp;AMP; &amp;copy</p>",
+            "&Amp; \\&AMP; &copy",
+        ),
+        // A reference that text written later ends, with an element that
+        // adds nothing between, is escaped once it is ended.
+        ("<p>a &amp;<span></span>copy; b</p>", "a \\&copy; b"),
+        ("<p>&amp;co<span>p</span>y;</p>", "\\&copy;"),
+        ("<p>&amp;co<span>p</span>y</p>", "&copy"),
+        ("<p>a &amp;<span></span> copy;</p>", "a & copy;"),
+        ("<p>&amp;<b>copy;</b></p>", "&**copy;**"),
+        ("<ul><li>&amp;<span></span>lt;</li></ul>", "- \\&lt;"),
+    ] {
+        let markdown = md(html);
+        assert_eq!(markdown, written, "{html}");
+        // What a reader of the Markdown finds is the text, a list's marker
+        // aside.
+        let text = plain(html);
+        assert_eq!(
+            read_text(&markdown),
+            text.trim_start_matches("- "),
+            "{html}"
+        );
+    }
+    // Code reads no reference, and nothing in it is escaped.
+    assert_eq!(md("<code>&amp;copy;</code>"), "`&copy;`");
+}
+
+#[test]
+fn a_link_s_target_escapes_an_ampersand_only_before_a_reference() {
+    let markdown = md(r#"<a href="https://e.example/?a=1&amp;b=2&amp;copy;=3&amp;mystery;">x</a>"#);
+    assert_eq!(
+        markdown,
+        "[x](https://e.example/?a=1&b=2\\&copy;=3&mystery;)"
+    );
+    let (_, links) = read_back(&markdown);
+    assert_eq!(links, ["https://e.example/?a=1&b=2&copy;=3&mystery;"]);
 }

@@ -45,7 +45,7 @@ use std::fmt::Write as _;
 
 use lunarlight_xml::{Element, Event, Options, Reader};
 
-use crate::chat::escape::{SCHEMES, safe_url, unreferenced};
+use crate::chat::escape::{SCHEMES, escaped_before, safe_url};
 use crate::{Error, Kind, Limits, guard};
 
 /// `html` as Markdown: paragraphs, headings, emphasis, code, lists, quotes
@@ -125,8 +125,14 @@ const BLOCKS: [&str; 15] = [
     "details",
     "summary",
 ];
-/// What Markdown reads as markup wherever it is in text: escaped there.
-const MARKUP: [char; 12] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '~', '|', '&'];
+/// What Markdown reads as markup wherever it is in text: escaped there. An
+/// `&` is markup only where it starts a character reference, and is
+/// escaped there alone ([`reference`]).
+const MARKUP: [char; 11] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '~', '|'];
+/// The most digits of a decimal reference `CommonMark` reads, `&#1234567;`.
+const DECIMAL: usize = 7;
+/// The most digits of a hexadecimal reference `CommonMark` reads, `&#x10FFFF;`.
+const HEXADECIMAL: usize = 6;
 /// The shortest fence around preformatted text.
 const FENCE: usize = 3;
 /// The most digits Markdown reads in a list item's number: a longer
@@ -168,6 +174,12 @@ fn read(html: &str, limits: Limits, mut writer: Writer) -> Result<String, Error>
 /// `text` with what Markdown would read as markup escaped. At the start of
 /// a block, a `-`, `+` or `=` and the dot or parenthesis after a number are
 /// escaped too, since there they would start a list or a heading.
+///
+/// An `&` is escaped where a reference starts at it in what is written,
+/// and any other is left as it is: a `#` is escaped, so no numeric one
+/// does. One that text written later ends as a reference, `a &` and
+/// `copy;` with an element that adds nothing between them, is escaped once
+/// that text is written ([`Writer::text`]).
 fn escaped(text: &str, fresh: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let digits = text.chars().take_while(char::is_ascii_digit).count();
@@ -182,7 +194,46 @@ fn escaped(text: &str, fresh: bool) -> String {
         }
         out.push(character);
     }
-    out
+    escaped_before(&out, reference)
+}
+
+/// Whether `after`, what follows an `&`, makes it a character reference
+/// that `CommonMark` decodes (section 6.2): a name HTML gives a character,
+/// one to seven decimal digits after `#`, or one to six hexadecimal digits
+/// after `#x` or `#X`, then a `;`. `CommonMark` decodes no other `&...;`, so
+/// `&mystery;` is text as it is written.
+fn reference(after: &str) -> bool {
+    let Some((body, _)) = after.split_once(';') else {
+        return false;
+    };
+    let within = |digits: &str, most: usize, of: fn(&u8) -> bool| {
+        (1..=most).contains(&digits.len()) && digits.as_bytes().iter().all(of)
+    };
+    match body.strip_prefix('#') {
+        Some(number) => match number.strip_prefix(['x', 'X']) {
+            Some(hexadecimal) => within(hexadecimal, HEXADECIMAL, u8::is_ascii_hexdigit),
+            None => within(number, DECIMAL, u8::is_ascii_digit),
+        },
+        None => lunarlight_xml::html::is_reference_name(body),
+    }
+}
+
+/// Whether `after`, what follows an `&` to the end of what is written, is
+/// what a reference starts with and no more, so that text written after it
+/// could make it one.
+fn unfinished(after: &str) -> bool {
+    after
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'#')
+}
+
+/// `url` with a backslash before each `&` that starts a character
+/// reference `CommonMark` decodes, which it decodes in a link's target as in
+/// its text: `?a=1&lt;b` would lead to `?a=1<b`, a place its author did
+/// not name. Any other `&` is left as it is, so that a query reads as it
+/// was written.
+fn unreferenced(url: &str) -> String {
+    escaped_before(url, reference)
 }
 
 /// A list open: numbered from the next number, or not; how wide the
@@ -269,6 +320,9 @@ struct Writer {
     /// follows in the paragraph, as a backslash that ends a paragraph is no
     /// break but itself.
     breaks: usize,
+    /// Where an `&` was written last that text written after it could
+    /// still make a reference of, unescaped.
+    unfinished: Option<usize>,
 }
 
 impl Writer {
@@ -290,6 +344,7 @@ impl Writer {
             broken: None,
             heading: false,
             breaks: 0,
+            unfinished: None,
         }
     }
 
@@ -531,13 +586,70 @@ impl Writer {
         } else if self.form == Form::Markdown {
             let fresh = self.fresh && (self.out.is_empty() || self.out.ends_with(['\n', ' ']));
             let written = escaped(&joined, fresh);
+            let from = self.out.len();
             self.out.push_str(&written);
+            self.finish_reference(from);
         } else {
             self.out.push_str(&joined);
         }
         self.fresh = false;
         if raw.ends_with(|character: char| character.is_ascii_whitespace()) {
             self.out.push(' ');
+        }
+    }
+
+    /// The `&` written before `from` that the text written since made a
+    /// reference of, escaped, and the last one written since that text
+    /// written later could still make one of. Text is the one thing
+    /// written that a reference is made of: anything else written between
+    /// holds a character no reference does, and leaves the `&` as it is.
+    fn finish_reference(&mut self, from: usize) {
+        let held = self
+            .unfinished
+            .take()
+            .filter(|at| *at < from && self.out.as_bytes().get(*at) == Some(&b'&'));
+        if let Some(at) = held {
+            let after = self.out.get(at.saturating_add(1)..).unwrap_or_default();
+            if reference(after) {
+                self.out.insert(at, '\\');
+                self.shift(at);
+            } else if unfinished(after) {
+                self.unfinished = Some(at);
+                return;
+            }
+        }
+        let written = self.out.get(from..).unwrap_or_default();
+        self.unfinished = written
+            .rfind('&')
+            .filter(|at| {
+                !written
+                    .get(..*at)
+                    .is_some_and(|before| before.ends_with('\\'))
+            })
+            .filter(|at| unfinished(written.get(at.saturating_add(1)..).unwrap_or_default()))
+            .map(|at| from.saturating_add(at));
+    }
+
+    /// Every place kept in the output after `at` moved on by the one
+    /// character written at it.
+    fn shift(&mut self, at: usize) {
+        let moved = |place: &mut usize| {
+            if *place > at {
+                *place = place.saturating_add(1);
+            }
+        };
+        for link in &mut self.links {
+            moved(&mut link.from);
+        }
+        for item in self.open.iter_mut().filter_map(|open| open.item.as_mut()) {
+            moved(&mut item.start);
+            moved(&mut item.body);
+        }
+        for quote in self.quotes.iter_mut().flatten() {
+            moved(&mut quote.start);
+        }
+        for place in [&mut self.span_end, &mut self.broken].into_iter().flatten() {
+            moved(place);
         }
     }
 
