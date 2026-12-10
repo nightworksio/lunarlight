@@ -105,3 +105,17 @@ fn a_day_that_is_none_is_no_time() {
         "invalid"
     );
 }
+
+#[test]
+fn a_name_that_is_not_text_is_refused_with_no_name_it_meant() {
+    let failure = r#"{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://a","headers":[],"body":{"text":[]}},"failure":5}]}"#;
+    let error = Cassette::from_json(failure, Limits::new()).unwrap_err();
+    assert_eq!(
+        error,
+        ReadError::Invalid {
+            at: "exchanges[0].failure".to_owned(),
+            wanted: "a kind of failure",
+            meant: None,
+        }
+    );
+}
