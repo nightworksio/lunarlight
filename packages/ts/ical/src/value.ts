@@ -170,31 +170,146 @@ function numbers(found: RegExpExecArray): number[] {
  * moment it is.
  */
 export function readWhen(property: Property): When | undefined {
-    const kind = property.findParam('VALUE')?.value().toUpperCase();
-    const value = property.value();
-    if (kind !== undefined && kind !== 'DATE' && kind !== 'DATE-TIME') {
+    return readValue(
+        property.value(),
+        property.findParam('VALUE')?.value(),
+        property.findParam('TZID')?.value(),
+    );
+}
+
+/** The time `value` writes, with the `VALUE` and `TZID` its property has, as {@link readWhen} says. */
+export function readValue(value: string, kind?: string, zone?: string): When | undefined {
+    const upperKind = kind?.toUpperCase();
+    if (upperKind !== undefined && upperKind !== 'DATE' && upperKind !== 'DATE-TIME') {
         return undefined;
     }
+    if (upperKind === 'DATE' || (upperKind === undefined && value.length === 8)) {
+        return DATE.test(value) ? bareWhen(value) : undefined;
+    }
+    const when = value.length === 8 ? undefined : bareWhen(value);
+    if (when?.form !== 'floating' || zone === undefined) {
+        return when;
+    }
     try {
-        if (kind === 'DATE' || (kind === undefined && value.length === 8)) {
-            const found = DATE.exec(value);
-            return found === null
-                ? undefined
-                : When.date(...(numbers(found) as [number, number, number]));
+        return When.zoned(
+            when.year,
+            when.month,
+            when.day,
+            when.hour,
+            when.minute,
+            when.second,
+            zone,
+        );
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * The time `value` writes with no parameter to say its form, as an `UNTIL` does: a day where it is
+ * eight digits, else a date-time, in UTC where it ends in `Z`.
+ */
+export function bareWhen(value: string): When | undefined {
+    try {
+        const day = DATE.exec(value);
+        if (day !== null) {
+            return When.date(...(numbers(day) as [number, number, number]));
         }
         const found = DATE_TIME.exec(value);
         if (found === null) {
             return undefined;
         }
-        const [year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0] = numbers(found);
-        const wall = When.floating(year, month, day, hour, minute, second);
-        if (found[7] !== '') {
-            return When.utc(momentOf(year, month, day, hour, minute, second));
-        }
-        const zone = property.findParam('TZID')?.value();
-        return zone === undefined ? wall : When.zoned(year, month, day, hour, minute, second, zone);
+        const [year = 0, month = 0, day2 = 0, hour = 0, minute = 0, second = 0] = numbers(found);
+        const wall = When.floating(year, month, day2, hour, minute, second);
+        return found[7] === '' ? wall : When.utc(momentOf(year, month, day2, hour, minute, second));
     } catch {
         return undefined;
+    }
+}
+
+/** `when` written with no parameter, as an `UNTIL` is; nothing outside the years 0 to 9999. */
+export function writtenBare(when: When): string | undefined {
+    return whenProperty(when, 'X')?.value();
+}
+
+/**
+ * The wall clock `when` is on, as seconds from 1970 as if it were UTC's: a day at midnight, the wall
+ * clock, or the moment on UTC's clock.
+ */
+export function wallSeconds(when: When): number {
+    return Math.floor(
+        momentOf(when.year, when.month, when.day, when.hour, when.minute, when.second).getTime() /
+            1000,
+    );
+}
+
+/** The parts of the wall clock `seconds` from 1970 as if UTC's: year, month, day, hour, minute, second. */
+export function wallParts(seconds: number): [number, number, number, number, number, number] {
+    const moment = new Date(seconds * 1000);
+    return [
+        moment.getUTCFullYear(),
+        moment.getUTCMonth() + 1,
+        moment.getUTCDate(),
+        moment.getUTCHours(),
+        moment.getUTCMinutes(),
+        moment.getUTCSeconds(),
+    ];
+}
+
+/**
+ * A stretch of time, as `RDATE` and `FREEBUSY` write one: a start and an end, or a start and a
+ * length.
+ */
+export class Period {
+    readonly start: When;
+    readonly end: When | undefined;
+    readonly duration: Duration | undefined;
+
+    private constructor(start: When, end: When | undefined, duration: Duration | undefined) {
+        this.start = start;
+        this.end = end;
+        this.duration = duration;
+    }
+
+    /** From `start` to `end`, before which it lasts. */
+    static ending(start: When, end: When): Period {
+        return new Period(start, end, undefined);
+    }
+
+    /** From `start`, for `duration`. */
+    static lasting(start: When, duration: Duration): Period {
+        return new Period(start, undefined, duration);
+    }
+
+    /**
+     * The period `value` writes, `start/end` or `start/duration`, each time a date-time, in the zone
+     * `zone` names where it has one; nothing where it is not one, or where its length is negative.
+     */
+    static read(value: string, zone?: string): Period | undefined {
+        const slash = value.indexOf('/');
+        if (slash < 0) {
+            return undefined;
+        }
+        const start = readValue(value.slice(0, slash), 'DATE-TIME', zone);
+        const rest = value.slice(slash + 1);
+        if (start === undefined) {
+            return undefined;
+        }
+        if (/^[Pp+]/u.test(rest)) {
+            const duration = Duration.parse(rest);
+            return duration === undefined || duration.negative
+                ? undefined
+                : Period.lasting(start, duration);
+        }
+        const end = readValue(rest, 'DATE-TIME', zone);
+        return end === undefined ? undefined : Period.ending(start, end);
+    }
+
+    /** `start/end` or `start/duration`, or nothing where a time is outside the years 0 to 9999. */
+    written(): string | undefined {
+        const start = writtenBare(this.start);
+        const rest = this.end === undefined ? this.duration?.toString() : writtenBare(this.end);
+        return start === undefined || rest === undefined ? undefined : `${start}/${rest}`;
     }
 }
 

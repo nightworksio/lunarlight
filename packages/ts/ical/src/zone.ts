@@ -1,0 +1,241 @@
+// The zone a `TZID` names: the file's own `VTIMEZONE` where it defines the name, else the zone the
+// caller's lookup answers for it, as the Rust crate reads it. Wall clocks are seconds from 1970 as
+// if they were UTC's, and instants seconds from 1970.
+
+import { fromSeconds, instant, seconds, wallOf } from '@nightworksio/lunarlight-schedule';
+
+import { IcalError } from './error.ts';
+import { Rule } from './rule.ts';
+import type { Component, Property } from './tree.ts';
+import { Period, readValue, readWhen, wallSeconds } from './value.ts';
+import { DAY, walk } from './walk.ts';
+
+/** The name of a zone's component. */
+export const TIME_ZONE = 'VTIMEZONE';
+
+/** An instant a defined zone's offset changes at, with the offsets before and after, in seconds. */
+interface Transition {
+    readonly at: number;
+    readonly from: number;
+    readonly to: number;
+}
+
+/** A zone a time is read in. */
+export interface Zone {
+    /** The instant the wall clock `wall` stands for: shifted in a gap, the first in a fold. */
+    instant(wall: number): number | undefined;
+    /** The wall clock the instant `at` is on. */
+    wall(at: number): number | undefined;
+}
+
+/** A zone of the IANA database, by its name, read through `Intl` with `schedule`'s arithmetic. */
+export class Database implements Zone {
+    readonly #name: string;
+
+    constructor(name: string) {
+        this.#name = name;
+    }
+
+    instant(wall: number): number | undefined {
+        const parts = fromSeconds(wall);
+        return parts === undefined ? undefined : instant(this.#name, parts, 'shift');
+    }
+
+    wall(at: number): number | undefined {
+        const parts = wallOf(this.#name, new Date(at * 1000));
+        return parts === undefined ? undefined : seconds(parts);
+    }
+}
+
+/** UTC, whose clock is its instants, read without `Intl`. */
+export const UTC: Zone = { instant: (wall) => wall, wall: (at) => at };
+
+/** The zone of the IANA database `name` names: UTC at once, any other through `Intl`. */
+export function database(name: string): Zone {
+    return name === 'UTC' ? UTC : new Database(name);
+}
+
+/** A zone a `VTIMEZONE` defines: each change of offset, sorted. */
+class Defined implements Zone {
+    readonly #transitions: readonly Transition[];
+
+    constructor(transitions: readonly Transition[]) {
+        this.#transitions = transitions;
+    }
+
+    /** The offset at the instant `at`; before the first change, the offset it is from. */
+    #offset(at: number): number {
+        let found: Transition | undefined;
+        for (const transition of this.#transitions) {
+            if (transition.at > at) {
+                break;
+            }
+            found = transition;
+        }
+        return found?.to ?? this.#transitions[0]?.from ?? 0;
+    }
+
+    instant(wall: number): number | undefined {
+        const offsets = this.#transitions
+            .filter((transition) => Math.abs(transition.at - wall) <= 2 * DAY)
+            .flatMap((transition) => [transition.from, transition.to]);
+        offsets.push(this.#offset(wall));
+        const found = offsets
+            .map((offset) => wall - offset)
+            .filter((at) => wall - this.#offset(at) === at);
+        if (found.length > 0) {
+            return Math.min(...found);
+        }
+        const gap = this.#transitions.find(
+            (transition) =>
+                wall >= transition.at + transition.from && wall < transition.at + transition.to,
+        );
+        return gap === undefined ? undefined : wall - gap.from;
+    }
+
+    wall(at: number): number {
+        return at + this.#offset(at);
+    }
+}
+
+/** An offset from UTC as a `VTIMEZONE` writes one, `+0100` or `+053045`, in seconds; nothing where it is not. */
+export function offsetOf(value: string): number | undefined {
+    const found = /^([+-])(\d{2})(\d{2})(\d{2})?$/u.exec(value);
+    if (found === null) {
+        return undefined;
+    }
+    const [hours, minutes, secondsOf] = [
+        Number(found[2]),
+        Number(found[3]),
+        Number(found[4] ?? '0'),
+    ];
+    if (hours > 23 || minutes > 59 || secondsOf > 59) {
+        return undefined;
+    }
+    const total = hours * 3600 + minutes * 60 + secondsOf;
+    if (found[1] === '-' && total === 0) {
+        return undefined;
+    }
+    return found[1] === '-' ? -total : total;
+}
+
+/** The zones a calendar's `TZID`s name, each read once. */
+export class Zones {
+    readonly #defined = new Map<string, Component>();
+    readonly #lookup: (name: string) => string | undefined;
+    readonly #days: readonly [number, number];
+    readonly #read = new Map<string, Zone>();
+    cutShort = false;
+
+    /**
+     * The zones of `calendar`, `lookup`'s for any it does not define, a defined zone's changes found
+     * from the day `first` to the day `last` (from 1970).
+     */
+    constructor(
+        calendar: Component,
+        lookup: (name: string) => string | undefined,
+        first: number,
+        last: number,
+    ) {
+        for (const component of calendar.components()) {
+            const name = component.find('TZID');
+            if (
+                component.name() === TIME_ZONE &&
+                name !== undefined &&
+                !this.#defined.has(name.asText())
+            ) {
+                this.#defined.set(name.asText(), component);
+            }
+        }
+        this.#lookup = lookup;
+        this.#days = [first, last];
+    }
+
+    /**
+     * The zone `name` names, or nothing where neither the file nor the caller knows it.
+     *
+     * @throws {IcalError} `value` where the file defines it and its definition cannot be read
+     */
+    get(name: string): Zone | undefined {
+        let zone = this.#read.get(name);
+        if (zone === undefined) {
+            const component = this.#defined.get(name);
+            const known = component === undefined ? this.#lookup(name) : undefined;
+            if (component !== undefined) {
+                zone = new Defined(this.#transitions(component));
+            } else if (known !== undefined) {
+                zone = database(known);
+            } else {
+                return undefined;
+            }
+            this.#read.set(name, zone);
+        }
+        return zone;
+    }
+
+    /** The changes of offset `component` defines, sorted, each instant once. */
+    #transitions(component: Component): Transition[] {
+        const transitions: Transition[] = [];
+        for (const observance of component.components()) {
+            if (observance.name() !== 'STANDARD' && observance.name() !== 'DAYLIGHT') {
+                continue;
+            }
+            const refused = (property?: Property): never => {
+                throw new IcalError('value', property?.line() ?? observance.line());
+            };
+            const start = observance.find('DTSTART') ?? refused();
+            const fromProperty = observance.find('TZOFFSETFROM') ?? refused();
+            const toProperty = observance.find('TZOFFSETTO') ?? refused();
+            const from = offsetOf(fromProperty.value()) ?? refused(fromProperty);
+            const to = offsetOf(toProperty.value()) ?? refused(toProperty);
+            const begins = readWhen(start);
+            const first = begins?.form === 'floating' ? wallSeconds(begins) : refused(start);
+            const onset = (wall: number): Transition => ({ at: wall - from, from, to });
+            transitions.push(onset(first));
+            for (const property of observance.findAll('RDATE')) {
+                const kind = property.findParam('VALUE')?.value();
+                for (const value of property.value().split(',')) {
+                    const when =
+                        kind?.toUpperCase() === 'PERIOD'
+                            ? Period.read(value)?.start
+                            : readValue(value, kind);
+                    if (when?.form === 'floating') {
+                        transitions.push(onset(wallSeconds(when)));
+                    } else if (when?.form === 'utc') {
+                        transitions.push({ at: wallSeconds(when), from, to });
+                    } else {
+                        refused(property);
+                    }
+                }
+            }
+            for (const property of observance.findAll('RRULE')) {
+                let rule: Rule;
+                try {
+                    rule = Rule.parse(property.value());
+                } catch {
+                    return refused(property);
+                }
+                const until = rule.until;
+                const pastUntil = (wall: number): boolean =>
+                    until === undefined
+                        ? false
+                        : until.form === 'utc'
+                          ? wall - from > wallSeconds(until)
+                          : wall > wallSeconds(until);
+                const walked = walk(rule, first, {
+                    lastDay: this.#days[1],
+                    // A year before the first day, so that the offset in force on it is among them.
+                    skipTo: this.#days[0] - 366,
+                    pastUntil,
+                });
+                this.cutShort ||= walked.cutShort;
+                transitions.push(...walked.times.map(onset));
+            }
+        }
+        if (transitions.length === 0) {
+            throw new IcalError('value', component.line());
+        }
+        transitions.sort((a, b) => a.at - b.at || a.from - b.from || a.to - b.to);
+        return transitions.filter((each, at) => at === 0 || transitions[at - 1]?.at !== each.at);
+    }
+}

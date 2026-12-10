@@ -19,6 +19,7 @@ export type Reason =
     | 'several'
     | 'value'
     | 'end_and_duration'
+    | 'zone'
     | 'year'
     | 'name'
     | 'control';
@@ -41,6 +42,7 @@ const WORDS: Readonly<Record<Reason, string>> = {
     several: 'the file holds more than one calendar',
     value: 'a value cannot be read or written as its type',
     end_and_duration: 'an event has both an end and a duration',
+    zone: 'a time zone is neither defined nor known',
     year: 'a time is outside the years 0 to 9999',
     name: 'a name is not letters, digits and -',
     control: 'a value holds a control character',

@@ -5,7 +5,10 @@ import { EVENT, Event } from './event.ts';
 import { Limits } from './limits.ts';
 import { CALENDAR, bytesOf, components } from './read.ts';
 import { Component, Property } from './tree.ts';
+import { type Expansion, type Window, expand } from './expand.ts';
+import { timeZone, yearsNamed } from './vtimezone.ts';
 import { written } from './write.ts';
+import { TIME_ZONE } from './zone.ts';
 
 /** A calendar: its own properties, such as who made it, and the events and other components it holds. */
 export class Calendar {
@@ -88,6 +91,58 @@ export class Calendar {
             .components()
             .filter((component) => component.name() === EVENT)
             .map((component) => Event.read(component));
+    }
+
+    /**
+     * The times its events happen within `window`, in the order they start: each recurrence
+     * expanded on the wall clock of its start, its `EXDATE`s taken out and its overrides put in,
+     * each `TZID` read as the calendar's own `VTIMEZONE` defines it, or else as the IANA zone
+     * `lookup` answers for the name. The work is bounded whatever the file says, and the answer
+     * says where a bound cut it short.
+     *
+     * @throws {IcalError} as {@link Calendar.events}; `zone` where a `TZID` names a zone neither
+     *   the calendar nor `lookup` has, on the line that names it; `value` where a `VTIMEZONE` an
+     *   event uses cannot be read
+     */
+    occurrences(window: Window, lookup: (name: string) => string | undefined): Expansion {
+        return expand(this.#component, window, lookup);
+    }
+
+    /**
+     * The same calendar with a `VTIMEZONE` for each zone its events' `TZID`s name that it does not
+     * define, from the IANA zone `lookup` answers for the name, covering the years the events'
+     * times in it are written in; see {@link timeZone}.
+     *
+     * @throws {IcalError} `zone` where `lookup` does not know a name, `year` where a time is
+     *   outside the years 0 to 9999
+     */
+    withTimeZones(lookup: (name: string) => string | undefined): Calendar {
+        const held = this.#component.components();
+        const defined = new Set(
+            held
+                .filter((component) => component.name() === TIME_ZONE)
+                .flatMap((component) => component.find('TZID')?.asText() ?? []),
+        );
+        const zones = [...yearsNamed(this.#component)]
+            .filter(([name]) => !defined.has(name))
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([name, [first, last]]) => {
+                const known = lookup(name);
+                if (known === undefined) {
+                    throw new IcalError('zone');
+                }
+                return timeZone(name, known, first, last);
+            });
+        const at = held.findIndex((component) => component.name() !== TIME_ZONE);
+        const before = at < 0 ? held.length : at;
+        return new Calendar(
+            new Component(
+                this.#component.name(),
+                this.#component.properties(),
+                [...held.slice(0, before), ...zones, ...held.slice(before)],
+                this.#component.line(),
+            ),
+        );
     }
 
     /**

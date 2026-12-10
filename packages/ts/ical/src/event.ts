@@ -3,8 +3,18 @@
 import { upper } from '@nightworksio/lunarlight-bytes';
 
 import { IcalError } from './error.ts';
+import { Rule } from './rule.ts';
 import { Component, Property } from './tree.ts';
-import { Duration, type When, readWhen, whenProperty, writtenUtc } from './value.ts';
+import { Duration, Period, When, readValue, readWhen, whenProperty, writtenUtc } from './value.ts';
+
+/** A time an event happens at beside those its rules name, `RDATE`: a start, or a period of its own. */
+export type Rdate = When | Period;
+
+/**
+ * Which times of a recurring event an override replaces: `THIS`, the one its `RECURRENCE-ID` names,
+ * or `THISANDFUTURE`, that one and every later one, each moved as far as it moves its own.
+ */
+export type Range = 'THIS' | 'THISANDFUTURE';
 
 /** Whether an event is sure to happen, as `STATUS` says, by the word RFC 5545 writes it as. */
 export type Status = 'TENTATIVE' | 'CONFIRMED' | 'CANCELLED';
@@ -34,6 +44,10 @@ interface Parts {
     readonly duration?: Duration | undefined;
     readonly status?: Status | undefined;
     readonly transparency?: Transparency | undefined;
+    readonly rules?: readonly Rule[] | undefined;
+    readonly rdates?: readonly Rdate[] | undefined;
+    readonly exdates?: readonly When[] | undefined;
+    readonly recurrenceId?: readonly [When, Range] | undefined;
     readonly extra: readonly Property[];
     readonly components: readonly Component[];
     readonly line?: number | undefined;
@@ -143,6 +157,26 @@ export class Event {
         return this.#with({ transparency });
     }
 
+    /** The same event, repeating as `rule` says as well as by any rule it has. */
+    withRule(rule: Rule): Event {
+        return this.#with({ rules: [...this.rules(), rule] });
+    }
+
+    /** The same event, happening at `rdate` as well. */
+    withRdate(rdate: Rdate): Event {
+        return this.#with({ rdates: [...this.rdates(), rdate] });
+    }
+
+    /** The same event, not happening at `exdate`, which its rules or its `RDATE`s name. */
+    withExdate(exdate: When): Event {
+        return this.#with({ exdates: [...this.exdates(), exdate] });
+    }
+
+    /** The same event as an override of the time `recurrenceId` of the event with its `UID`. */
+    withRecurrenceId(recurrenceId: When, range: Range = 'THIS'): Event {
+        return this.#with({ recurrenceId: [recurrenceId, range] });
+    }
+
     /** The same event with `property` after its other properties, written after the ones it is typed by. */
     withProperty(property: Property): Event {
         return this.#with({ extra: [...this.#parts.extra, property] });
@@ -170,6 +204,10 @@ export class Event {
         let duration: Duration | undefined;
         let status: Status | undefined;
         let transparency: Transparency | undefined;
+        const rules: Rule[] = [];
+        const rdates: Rdate[] = [];
+        const exdates: When[] = [];
+        let recurrenceId: [When, Range] | undefined;
         for (const property of component.properties()) {
             const name = property.name();
             const refused = (): never => {
@@ -185,6 +223,36 @@ export class Event {
                     duration === undefined
                         ? (Duration.parse(property.value()) ?? refused())
                         : refused();
+            } else if (name === 'RRULE') {
+                try {
+                    rules.push(Rule.parse(property.value()));
+                } catch {
+                    refused();
+                }
+            } else if (name === 'RDATE' || name === 'EXDATE') {
+                const kind = property.findParam('VALUE')?.value();
+                const zone = property.findParam('TZID')?.value();
+                for (const value of property.value().split(',')) {
+                    if (name === 'EXDATE') {
+                        exdates.push(readValue(value, kind, zone) ?? refused());
+                    } else if (kind?.toUpperCase() === 'PERIOD') {
+                        rdates.push(Period.read(value, zone) ?? refused());
+                    } else {
+                        rdates.push(readValue(value, kind, zone) ?? refused());
+                    }
+                }
+            } else if (name === 'RECURRENCE-ID') {
+                const range = property.findParam('RANGE')?.value().toUpperCase();
+                if (
+                    recurrenceId !== undefined ||
+                    (range !== undefined && range !== 'THISANDFUTURE')
+                ) {
+                    refused();
+                }
+                recurrenceId = [
+                    readWhen(property) ?? refused(),
+                    range === undefined ? 'THIS' : 'THISANDFUTURE',
+                ];
             } else if (TEXTS.includes(name) && texts[name] === undefined) {
                 texts[name] = name === 'URL' ? property.value() : property.asText();
             } else if (name === 'DTSTAMP' && stamp === undefined) {
@@ -206,6 +274,7 @@ export class Event {
                 extra.push(property);
             }
         }
+        recurrenceFits(component, start, rules, rdates, exdates, recurrenceId?.[0]);
         if (end !== undefined && duration !== undefined) {
             const lines = [...component.findAll('DTEND'), ...component.findAll('DURATION')]
                 .map((property) => property.line())
@@ -224,6 +293,10 @@ export class Event {
             duration,
             status,
             transparency,
+            rules,
+            rdates,
+            exdates,
+            recurrenceId,
             extra,
             components: component.components(),
             line: component.line(),
@@ -251,6 +324,15 @@ export class Event {
         if (stamp !== undefined) {
             properties.push(Property.raw('DTSTAMP', writtenUtc(stamp) ?? year()));
         }
+        const id = this.#parts.recurrenceId;
+        if (id !== undefined) {
+            const property = whenProperty(id[0], 'RECURRENCE-ID') ?? year();
+            properties.push(
+                id[1] === 'THISANDFUTURE'
+                    ? property.withParam('RANGE', ['THISANDFUTURE'])
+                    : property,
+            );
+        }
         for (const [name, when] of [
             ['DTSTART', start],
             ['DTEND', end],
@@ -261,6 +343,24 @@ export class Event {
         }
         if (duration !== undefined) {
             properties.push(Property.raw('DURATION', duration.toString()));
+        }
+        for (const rule of this.rules()) {
+            properties.push(Property.raw('RRULE', rule.toString()));
+        }
+        for (const rdate of this.rdates()) {
+            if (rdate instanceof When) {
+                properties.push(whenProperty(rdate, 'RDATE') ?? year());
+            } else {
+                const property = Property.raw('RDATE', rdate.written() ?? year()).withParam(
+                    'VALUE',
+                    ['PERIOD'],
+                );
+                const zone = rdate.start.zone();
+                properties.push(zone === undefined ? property : property.withParam('TZID', [zone]));
+            }
+        }
+        for (const exdate of this.exdates()) {
+            properties.push(whenProperty(exdate, 'EXDATE') ?? year());
         }
         for (const name of ['SUMMARY', 'DESCRIPTION', 'LOCATION']) {
             const text = texts[name];
@@ -340,6 +440,26 @@ export class Event {
         return this.#parts.transparency;
     }
 
+    /** The rules it repeats by, `RRULE`, in order. */
+    rules(): readonly Rule[] {
+        return this.#parts.rules ?? [];
+    }
+
+    /** The times it happens at beside its rules', `RDATE`, in order. */
+    rdates(): readonly Rdate[] {
+        return this.#parts.rdates ?? [];
+    }
+
+    /** The times its rules and `RDATE`s name that it does not happen at, `EXDATE`, in order. */
+    exdates(): readonly When[] {
+        return this.#parts.exdates ?? [];
+    }
+
+    /** Which time of a recurring event it replaces, `RECURRENCE-ID`, and whether the later ones too. */
+    recurrenceId(): readonly [When, Range] | undefined {
+        return this.#parts.recurrenceId;
+    }
+
     /** Every property it is not typed by, and every typed one that could not be read, as written, in order. */
     extra(): readonly Property[] {
         return this.#parts.extra;
@@ -353,5 +473,44 @@ export class Event {
     /** The line its `BEGIN` was read from; nothing for one that was made. */
     line(): number | undefined {
         return this.#parts.line;
+    }
+}
+
+/**
+ * Refuses the times an event recurs by where they are not of its start's kind, a day or a
+ * date-time, as RFC 5545 asks: a rule needs a start, and a rule of a day's event names no time of
+ * day. Each refusal is on the first line of the property it is about.
+ *
+ * @throws {IcalError} `value`
+ */
+function recurrenceFits(
+    component: Component,
+    start: When | undefined,
+    rules: readonly Rule[],
+    rdates: readonly Rdate[],
+    exdates: readonly When[],
+    recurrenceId: When | undefined,
+): void {
+    const date = start === undefined ? undefined : start.form === 'date';
+    const refuse = (name: string): never => {
+        throw new IcalError('value', component.find(name)?.line());
+    };
+    const ruleFits = (rule: Rule): boolean =>
+        date === false ||
+        (date === true &&
+            !rule.withinADay() &&
+            rule.hours.length + rule.minutes.length + rule.seconds.length === 0);
+    const fits = (when: When): boolean => date === undefined || (when.form === 'date') === date;
+    if (!rules.every(ruleFits)) {
+        refuse('RRULE');
+    }
+    if (!rdates.every((rdate) => (rdate instanceof When ? fits(rdate) : date === false))) {
+        refuse('RDATE');
+    }
+    if (!exdates.every(fits)) {
+        refuse('EXDATE');
+    }
+    if (recurrenceId !== undefined && !fits(recurrenceId)) {
+        refuse('RECURRENCE-ID');
     }
 }

@@ -6,7 +6,17 @@ import { cases } from './cases.ts';
 
 test('every vector of fold/, escape/, unescape/, read/, events/ and write/ is answered', async () => {
     const all = cases();
-    for (const part of ['fold/', 'escape/', 'unescape/', 'read/', 'events/', 'write/']) {
+    for (const part of [
+        'fold/',
+        'escape/',
+        'unescape/',
+        'read/',
+        'events/',
+        'write/',
+        'rule/',
+        'expand/',
+        'vtimezone/',
+    ]) {
         expect(all.some(({ path }) => path.startsWith(part))).toBe(true);
     }
     expect(await failures(all, answer, places)).toEqual([]);

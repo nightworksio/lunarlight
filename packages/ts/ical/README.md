@@ -41,9 +41,19 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   `kind` names it, with its `line`.
 - `Calendar.events()` reads each `VEVENT` into an `Event`: its identity, its
   stamp and version, its start, end or `Duration`, its texts, its status and
-  transparency, and every other property as written. The times an event is
-  placed by are refused where they cannot be read; any other property that is
-  not its type is kept as written.
+  transparency, its `Rule`s, `RDATE`s, `EXDATE`s and `RECURRENCE-ID`, and
+  every other property as written. The times an event is placed by or recurs
+  by are refused where they cannot be read; any other property that is not
+  its type is kept as written.
+- `calendar.occurrences(new Window(from, until), lookup)` expands every event
+  within the window, as the crate does: on the wall clock of its start, a
+  time the clocks skip moved on by the gap and one they repeat the first,
+  each `TZID` the file's own `VTIMEZONE` or else the IANA zone `lookup`
+  names, through `Intl` and `@nightworksio/lunarlight-schedule`, an unknown
+  one refused as `zone`. A rule names at most 10,000 times and examines at
+  most a 400-year cycle of days; an expansion answers at most 10,000
+  occurrences, and says when a bound cut it short. `withTimeZones(lookup)`
+  and `timeZone` write a `VTIMEZONE` for the years the events span.
 - `escaped`, `unescaped` and `fold` are what the writer uses: a text escaped
   as RFC 5545 asks, and a line folded at 75 octets of UTF-8, never inside a
   character. A parameter's value is written with RFC 6868's `^n`, `^'` and

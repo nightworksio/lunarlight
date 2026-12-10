@@ -76,8 +76,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // registry among them; its errors are `bytes`' `RefusedAt` each with a name of its own.
     http: 14_800,
     // The reader of a calendar's content lines, its events and their times, the writer with its
-    // escapes and folds, and what each refusal says; UTF-8 and its widths are `bytes`'.
-    ical: 6_000,
+    // escapes and folds, and what each refusal says; recurrence rules read and walked period by
+    // period, the file's own zones, the expansion with its exceptions and overrides, and the
+    // VTIMEZONE written from `Intl`'s offsets. UTF-8 is `bytes`', the calendar's counts and the
+    // database's zones `schedule`'s.
+    ical: 13_500,
     // The whole reader, each value with its span and each key written twice, the limits it reads
     // within, JSON Pointer read, written and resolved, and the compact writer, which keeps a stack
     // of its own; its bytes are read as text by `bytes`.

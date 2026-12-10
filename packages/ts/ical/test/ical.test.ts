@@ -13,11 +13,14 @@ import {
     Limits,
     MOST_BYTES,
     MOST_COMPONENTS,
+    MOST_DAYS_EXAMINED,
     MOST_DEPTH,
     MOST_LINE_BYTES,
     MOST_LINE_OCTETS,
+    MOST_OCCURRENCES,
     MOST_PARAMS,
     MOST_PROPERTIES,
+    MOST_TIMES_OF_A_RULE,
     Property,
     When,
     fold,
@@ -44,11 +47,14 @@ test('the bounds and each kind are the crate tables', () => {
     expect(bounds).toEqual({
         MOST_BYTES,
         MOST_COMPONENTS,
+        MOST_DAYS_EXAMINED,
         MOST_DEPTH,
         MOST_LINE_BYTES,
         MOST_LINE_OCTETS,
+        MOST_OCCURRENCES,
         MOST_PARAMS,
         MOST_PROPERTIES,
+        MOST_TIMES_OF_A_RULE,
     });
     expect(KINDS).toEqual(kinds);
     expect(says('name')).toBe('a name is not letters, digits and -');

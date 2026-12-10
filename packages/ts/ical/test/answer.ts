@@ -12,12 +12,18 @@ import {
     Duration,
     Event,
     Limits,
+    type Occurrence,
+    Period,
     Property,
+    type Rdate,
+    Rule,
     STATUSES,
     TRANSPARENCIES,
     When,
+    Window,
     escaped,
     fold,
+    timeZone,
     unescaped,
 } from '../src/index.ts';
 
@@ -36,7 +42,13 @@ export function answer(input: Fields): unknown {
         case 'events':
             return read(rest).flatMap((calendar) => calendar.events().map(eventOf));
         case 'write':
-            return write(fields(rest, ['product', 'properties', 'events', 'components']));
+            return write(fields(rest, ['product', 'properties', 'events', 'components', 'zones']));
+        case 'rule':
+            return Rule.parse(text(fields(rest, ['text'])['text'])).toString();
+        case 'expand':
+            return expanded(fields(rest, ['text', 'zones', 'from', 'until', 'floating', 'tally']));
+        case 'vtimezone':
+            return zoned(fields(rest, ['zone', 'years']));
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }
@@ -131,6 +143,7 @@ function componentOf(component: Component): Fields {
 /** `event` as the vectors write one, with the parts it has. */
 function eventOf(event: Event): Fields {
     const [stamp, start, end] = [event.stamp(), event.start(), event.end()];
+    const id = event.recurrenceId();
     const parts: Record<string, unknown> = {
         uid: event.uid(),
         stamp: stamp === undefined ? undefined : timeOf(When.utc(stamp))['utc'],
@@ -144,6 +157,11 @@ function eventOf(event: Event): Fields {
         url: event.url(),
         status: event.status()?.toLowerCase(),
         transparency: event.transparency()?.toLowerCase(),
+        rules: event.rules().length === 0 ? undefined : event.rules().map(String),
+        rdates: event.rdates().length === 0 ? undefined : event.rdates().map(rdateOf),
+        exdates: event.exdates().length === 0 ? undefined : event.exdates().map(timeOf),
+        recurrence_id: id === undefined ? undefined : timeOf(id[0]),
+        range: id?.[1] === 'THISANDFUTURE' ? 'this_and_future' : undefined,
         extra: event.extra().length === 0 ? undefined : event.extra().map(propertyOf),
         components:
             event.components().length === 0 ? undefined : event.components().map(componentOf),
@@ -230,6 +248,11 @@ function happening(value: unknown): Event {
         'url',
         'status',
         'transparency',
+        'rules',
+        'rdates',
+        'exdates',
+        'recurrence_id',
+        'range',
         'extra',
         'components',
     ]);
@@ -273,6 +296,19 @@ function happening(value: unknown): Event {
     if (transparency !== undefined) {
         event = event.withTransparency(transparency);
     }
+    for (const rule of list(input['rules'])) {
+        event = event.withRule(Rule.parse(text(rule)));
+    }
+    for (const rdate of list(input['rdates'])) {
+        event = event.withRdate(rdateMade(rdate));
+    }
+    for (const exdate of list(input['exdates'])) {
+        event = event.withExdate(made(exdate));
+    }
+    if (input['recurrence_id'] !== undefined) {
+        const range = optional(input['range']) === 'this_and_future' ? 'THISANDFUTURE' : 'THIS';
+        event = event.withRecurrenceId(made(input['recurrence_id']), range);
+    }
     for (const property of list(input['extra'])) {
         event = event.withProperty(written(property));
     }
@@ -280,6 +316,88 @@ function happening(value: unknown): Event {
         event = event.withComponent(part(component));
     }
     return event;
+}
+
+/** An `RDATE` as the vectors write one: a time, or `{ "period": { "start", "end" or "duration" } }`. */
+function rdateMade(value: unknown): Rdate {
+    const shape = fields(value);
+    if (shape['period'] === undefined) {
+        return made(value);
+    }
+    const period = fields(shape['period'], ['start', 'end', 'duration']);
+    const duration = optional(period['duration']);
+    const length = duration === undefined ? undefined : Duration.parse(duration);
+    return length === undefined
+        ? Period.ending(made(period['start']), made(period['end']))
+        : Period.lasting(made(period['start']), length);
+}
+
+/** An `RDATE` as the vectors write one. */
+function rdateOf(rdate: Rdate): unknown {
+    if (rdate instanceof When) {
+        return timeOf(rdate);
+    }
+    return {
+        period: Object.fromEntries(
+            Object.entries({
+                start: timeOf(rdate.start),
+                end: rdate.end === undefined ? undefined : timeOf(rdate.end),
+                duration: rdate.duration?.toString(),
+            }).filter(([, each]) => each !== undefined),
+        ),
+    };
+}
+
+/** A lookup that knows the zones `names` lists, by those names, and no other. */
+function known(names: unknown): (name: string) => string | undefined {
+    const listed = list(names).map(text);
+    return (name) => (listed.includes(name) ? name : undefined);
+}
+
+/** An occurrence as the vectors write one. */
+function occurrenceOf(occurrence: Occurrence): Fields {
+    const answer: Record<string, unknown> = {
+        start: timeOf(occurrence.start),
+        end: timeOf(occurrence.end),
+    };
+    if (occurrence.recurrenceId !== undefined) {
+        answer['recurrence_id'] = timeOf(occurrence.recurrenceId);
+    }
+    const summary = occurrence.event.summary();
+    if (summary !== undefined) {
+        answer['summary'] = summary;
+    }
+    return answer;
+}
+
+/** The occurrences a file's events have within a window. */
+function expanded(input: Fields): unknown {
+    const window = new Window(
+        new Date(text(input['from'])),
+        new Date(text(input['until'])),
+        optional(input['floating']),
+    );
+    const expansion = Calendar.read(text(input['text'])).occurrences(window, known(input['zones']));
+    const found = expansion.occurrences;
+    const [first, last] = [found.at(0), found.at(-1)];
+    if (input['tally'] === true && first !== undefined && last !== undefined) {
+        return {
+            count: found.length,
+            first: occurrenceOf(first),
+            last: occurrenceOf(last),
+            cut_short: expansion.cutShort,
+        };
+    }
+    return { occurrences: found.map(occurrenceOf), cut_short: expansion.cutShort };
+}
+
+/** A calendar holding the zone's `VTIMEZONE` for the years given. */
+function zoned(input: Fields): string {
+    const zone = text(input['zone']);
+    const [first = 0, last = 0] = list(input['years']).map(Number);
+    return Calendar.new('-//Example//Test//EN')
+        .withComponent(timeZone(zone, zone, first, last))
+        .write();
 }
 
 /** The file a calendar to write is written as. */
@@ -293,6 +411,9 @@ function write(input: Fields): string {
     }
     for (const component of list(input['components'])) {
         calendar = calendar.withComponent(part(component));
+    }
+    if (input['zones'] !== undefined) {
+        calendar = calendar.withTimeZones(known(input['zones']));
     }
     return calendar.write();
 }
