@@ -294,15 +294,26 @@ function identifier(of: number): number[] {
     return [first + 0x1f, ...groups];
 }
 
-/** One DER element of tag `tag` whose content is `parts` one after the other. */
-export function write(tag: number, ...parts: readonly Uint8Array[]): Bytes {
-    const content = joined(parts);
+/**
+ * The tag and the length that open a DER element of `length` bytes of content, each in its shortest
+ * form, the one spelling the reader takes.
+ */
+export function header(tag: number, length: number): Bytes {
     const head: number[] = [];
-    for (let left = content.length; left > 0; left = Math.floor(left / 256)) {
+    for (let left = length; left > 0; left = Math.floor(left / 256)) {
         head.unshift(left % 256);
     }
-    const length = content.length < 0x80 ? [content.length] : [0x80 | head.length, ...head];
-    return joined([Uint8Array.of(...identifier(tag), ...length), content]);
+    const written = length < 0x80 ? [length] : [0x80 | head.length, ...head];
+    return Uint8Array.of(...identifier(tag), ...written);
+}
+
+/**
+ * One DER element of tag `tag` whose content is `parts` one after the other: a structure is written
+ * from the elements it holds, each written first.
+ */
+export function write(tag: number, ...parts: readonly Uint8Array[]): Bytes {
+    const content = joined(parts);
+    return joined([header(tag, content.length), content]);
 }
 
 /** `bytes` without the zeros in front of them, which say nothing of a number. */
@@ -360,9 +371,10 @@ function withoutSpace(text: string): string {
  * The label and the DER of the one PEM block that is the whole of `text`, with only white space
  * around it. Text before or after the block is refused, and so is a second block: either would let
  * a file hold another key than the one that is read. A block with headers, which is how an
- * encrypted key is written, is refused for its colon.
+ * encrypted key is written, is refused for its colon. Where `decode` is false, the block is found
+ * and its body left as it is, and the DER answered is empty.
  */
-export function unarmour(text: string): [string, Bytes] | undefined {
+export function unarmour(text: string, decode = true): [string, Bytes] | undefined {
     const trimmed = withoutSpace(text);
     const opened = trimmed.startsWith('-----BEGIN ') ? trimmed.slice('-----BEGIN '.length) : '';
     const at = opened.indexOf('-----');
@@ -376,6 +388,9 @@ export function unarmour(text: string): [string, Bytes] | undefined {
     const inner = rest.slice(0, end);
     if (inner.includes('-----')) {
         return undefined;
+    }
+    if (!decode) {
+        return [label, new Uint8Array()];
     }
     // The Base64 is read whole, as an encoder writes it, so padding ends the block.
     const der = fromBase64(inner.replace(/[ \t\n\f\r]/g, ''));

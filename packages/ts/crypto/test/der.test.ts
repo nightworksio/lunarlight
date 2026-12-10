@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { INTEGER, MOST_TAG_NUMBER, write } from '../src/der.ts';
-import { CoseKey, KeyError, ML_DSA_44_LENGTH, PublicKey, der } from '../src/index.ts';
+import { CoseKey, KeyError, ML_DSA_44_LENGTH, PublicKey, der, pem } from '../src/index.ts';
 
 const bytes = (...values: number[]): Uint8Array<ArrayBuffer> => Uint8Array.from(values);
 
@@ -84,5 +84,52 @@ describe('an ML-DSA key', () => {
             cose.length,
             'ml_dsa_44',
         ]);
+    });
+});
+
+describe('the writers', () => {
+    test('write the one spelling the reader takes', () => {
+        expect(der.header(der.SEQUENCE, 0)).toEqual(bytes(0x30, 0));
+        expect(der.header(der.OCTET_STRING, 128)).toEqual(bytes(0x04, 0x81, 0x80));
+        expect(der.header(der.OCTET_STRING, 256)).toEqual(bytes(0x04, 0x82, 0x01, 0x00));
+        expect(der.write(der.SEQUENCE, der.integer(bytes(0, 0x80)))).toEqual(
+            bytes(0x30, 4, 0x02, 2, 0x00, 0x80),
+        );
+        expect(der.integer(bytes())).toEqual(bytes(0x02, 1, 0x00));
+        expect(der.integer(bytes(0, 0, 0x7f))).toEqual(bytes(0x02, 1, 0x7f));
+    });
+});
+
+describe('a PEM block', () => {
+    test('is written and read back with its label', () => {
+        const block = pem.armour('CERTIFICATE', bytes(1, 2, 3));
+        expect(block).toBe('-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n');
+        expect(pem.unarmour(`\n${block} `)).toEqual({ label: 'CERTIFICATE', der: bytes(1, 2, 3) });
+        expect(pem.unarmour(pem.armour('', bytes())).label).toBe('');
+    });
+
+    test('of a private key is neither written nor read', () => {
+        for (const label of ['PRIVATE KEY', 'EC PRIVATE KEY', 'ENCRYPTED PRIVATE KEY']) {
+            expect(() => pem.armour(label, bytes(1))).toThrow(
+                expect.objectContaining({ kind: 'private', name: 'PemError' }),
+            );
+            const block = `-----BEGIN ${label}-----\nnot base64!\n-----END ${label}-----\n`;
+            expect(() => pem.unarmour(block)).toThrow(expect.objectContaining({ kind: 'private' }));
+        }
+    });
+
+    test('has a label RFC 7468 allows, and is one block alone', () => {
+        for (const label of [' A', 'A ', 'A  B', 'A- B', '-A', 'A\tB', 'É']) {
+            expect(() => pem.armour(label, bytes(1)), label).toThrow(
+                expect.objectContaining({ kind: 'label' }),
+            );
+        }
+        const block = pem.armour('X509 CRL', bytes(1));
+        for (const text of [`${block}${block}`, 'AQ==', `x${block}`]) {
+            expect(() => pem.unarmour(text)).toThrow(expect.objectContaining({ kind: 'armour' }));
+        }
+        const broken = '-----BEGIN A-----\nnot base64!\n-----END A-----\n';
+        expect(() => pem.unarmour(broken)).toThrow(expect.objectContaining({ kind: 'armour' }));
+        expect(new pem.PemError('label').message.startsWith('the ')).toBe(true);
     });
 });

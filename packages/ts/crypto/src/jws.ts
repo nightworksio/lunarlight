@@ -7,7 +7,7 @@
 // bound, in exactly three parts, each in the one spelling of base64url JWS writes, and the header
 // is a JSON object whose `kid`, where it has one, is text (section 4.1.4). The algorithm is the header's `alg`, taken only where the caller accepts it,
 // and a header that marks a member as critical asks for an extension not understood here
-// (section 4.1.11). The key is the one the header's `kid` names in a JWK set, or with no `kid` the
+// (section 4.1.11), a refusal of its own, `critical`. The key is the one the header's `kid` names in a JWK set, or with no `kid` the
 // only key the set holds, and it has to fit the algorithm. A signature longer than the longest any
 // algorithm makes is no signature, which is told once the key is, so that a key that cannot be
 // used is said first.
@@ -49,6 +49,7 @@ export const MOST_SIGNATURE_BYTES: number = MOST_RSA_BITS / 8;
 export type JwsReason =
     | 'malformed'
     | 'algorithm'
+    | 'critical'
     | 'unknown_key'
     | 'unfit_key'
     | 'unusable_key'
@@ -58,8 +59,9 @@ export type JwsReason =
 /** What each refusal means. */
 const SAYS: Readonly<Record<Exclude<JwsReason, ChainReason>, string>> = {
     malformed: 'the token is not a JWS in its compact form',
-    algorithm:
-        'the token is signed with an algorithm that is not accepted, or asks for an extension that is not understood',
+    algorithm: 'the token is signed with an algorithm that is not accepted',
+    critical:
+        'the token marks a member of its header as critical, an extension that is not understood',
     unknown_key: 'the token names a key that is not among the keys given',
     unfit_key: 'the key the token names is not one for the algorithm it is signed with',
     unusable_key:
@@ -230,16 +232,16 @@ export class Compact {
     /**
      * The algorithm the header names, where it is one of `accepted` and the header marks no member
      * as critical. It is asked before a key is looked for, so that no token chooses how it is
-     * checked, and throws a {@link JwsError} of `algorithm` otherwise.
+     * checked, and throws a {@link JwsError} of `critical` where the header has a `crit`, whatever
+     * it lists, and of `algorithm` otherwise.
      */
     algorithm(accepted: readonly Algorithm[]): Algorithm {
+        if (Object.hasOwn(this.#header, 'crit')) {
+            throw new JwsError('critical');
+        }
         const named = this.member('alg');
         const algorithm = named === undefined ? undefined : fromJws(named);
-        if (
-            Object.hasOwn(this.#header, 'crit') ||
-            algorithm === undefined ||
-            !accepted.includes(algorithm)
-        ) {
+        if (algorithm === undefined || !accepted.includes(algorithm)) {
             throw new JwsError('algorithm');
         }
         return algorithm;

@@ -1,0 +1,87 @@
+// The PEM armour keys and certificates travel in (RFC 7468), written and read for anything public,
+// as `lunarlight-crypto` makes it public as its `pem` module. Exported as `pem`.
+//
+// A block whose label names a private key is refused by both, as `private`: its DER would sit in a
+// plain string or array, which prints what it holds. A private key is read and written by
+// `PrivateKey`, which keeps it in a `Secret`.
+//
+// A label is what RFC 7468 allows (section 3): printable ASCII, with a single space or hyphen
+// between two other characters. A block is written in lines of 64 characters, and read as the one
+// block that is the whole of the text, with nothing around it but white space.
+
+import type { Bytes } from '@nightworksio/lunarlight-bytes';
+
+import { armour as armoured, unarmour as unarmoured } from './der.ts';
+
+/** Why a block is not written or not read: the name it has in every language. */
+export type PemReason = 'armour' | 'label' | 'private';
+
+const MESSAGES: Readonly<Record<PemReason, string>> = {
+    armour: 'the text is not one PEM block with nothing around it',
+    label: 'the label is not printable ASCII with single spaces or hyphens between words',
+    private: 'the block holds a private key, which is read and written as a PrivateKey',
+};
+
+/** Why a block is not written or not read. It names what is wrong and never a part of the block. */
+export class PemError extends TypeError {
+    override readonly name = 'PemError';
+    readonly kind: PemReason;
+
+    constructor(kind: PemReason) {
+        super(MESSAGES[kind]);
+        this.kind = kind;
+    }
+}
+
+/** One PEM block that was read: its label and the DER it holds. */
+export interface Pem {
+    readonly label: string;
+    readonly der: Bytes;
+}
+
+/** What every label that names a private key ends with. */
+const PRIVATE = 'PRIVATE KEY';
+
+/**
+ * The PEM block of `der` labelled `label`, such as `CERTIFICATE` or `PUBLIC KEY`, in lines of 64
+ * characters, each ending with a line feed.
+ *
+ * @throws {@link PemError} `label` where the label is not one RFC 7468 allows, and `private` where it
+ * names a private key.
+ */
+export function armour(label: string, der: Bytes): string {
+    publicLabel(label);
+    return armoured(der, label);
+}
+
+/**
+ * The one PEM block that is the whole of `text`, with only white space around it. A private key's
+ * block is refused before its body is decoded.
+ *
+ * @throws {@link PemError} `armour` where `text` is not one block or its body is not base64,
+ * `label` where its label is not one RFC 7468 allows, and `private` where it names a private key.
+ */
+export function unarmour(text: string): Pem {
+    // The label is read alone first, so a private key's body is never decoded here.
+    const label = unarmoured(text, false)?.[0];
+    if (label === undefined) {
+        throw new PemError('armour');
+    }
+    publicLabel(label);
+    const read = unarmoured(text) ?? [];
+    const der = read[1];
+    if (der === undefined) {
+        throw new PemError('armour');
+    }
+    return { label, der };
+}
+
+/** Refuses a label RFC 7468 does not allow, or one that names a private key. */
+function publicLabel(label: string): void {
+    if (!/^(?:[\x21-\x2c\x2e-\x7e](?:[ -]?[\x21-\x2c\x2e-\x7e])*)?$/.test(label)) {
+        throw new PemError('label');
+    }
+    if (label.endsWith(PRIVATE)) {
+        throw new PemError('private');
+    }
+}

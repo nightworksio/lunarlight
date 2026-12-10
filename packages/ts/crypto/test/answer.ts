@@ -1,4 +1,4 @@
-// What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `cose-key/`, `key/`,
+// What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 // `digest/`, `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
@@ -28,6 +28,7 @@ import {
     der,
     fromBase64url,
     fromCose,
+    pem,
     fromHttp,
     fromJws,
     httpNameOf,
@@ -109,6 +110,19 @@ export async function answer(input: Fields): Promise<unknown> {
     if (path.startsWith('der/')) {
         fields(input, ['case', 'hex']);
         return derRead(unhex(text(input['hex'])));
+    }
+    if (path.startsWith('der-write/')) {
+        fields(input, ['case', 'tag', 'parts', 'integer']);
+        return derWrite(input);
+    }
+    if (path.startsWith('pem/armour/')) {
+        fields(input, ['case', 'label', 'der']);
+        return pem.armour(text(input['label']), fromBase64(text(input['der'])) ?? new Uint8Array());
+    }
+    if (path.startsWith('pem/unarmour/')) {
+        fields(input, ['case', 'text']);
+        const read = pem.unarmour(text(input['text']));
+        return { label: read.label, der: base64(read.der) };
     }
     if (path.startsWith('cose-key/')) {
         fields(input, ['case', 'hex']);
@@ -294,6 +308,25 @@ function derRead(bytes: Bytes): unknown {
         });
     }
     return { elements, rest: hex(reader.rest()) };
+}
+
+/** What `der-write/` answers: the element written, which `der/` reads back as it was written. */
+function derWrite(input: Fields): unknown {
+    if ('integer' in input) {
+        return hex(der.integer(unhex(text(input['integer']))));
+    }
+    const given = input['tag'] as Fields;
+    const tag = der.tag(
+        text(given['class']) as der.TagClass,
+        given['constructed'] === true,
+        Number(given['number']),
+    );
+    const written = der.write(tag, ...list(input['parts']).map((part) => unhex(text(part))));
+    const reader = new der.Reader(written);
+    if (reader.any()?.tag !== tag || !reader.empty()) {
+        throw new Error('what is written is not read back');
+    }
+    return hex(written);
 }
 
 /** What `cose-key/` answers: the key, its algorithm's number, and the bytes it took. */

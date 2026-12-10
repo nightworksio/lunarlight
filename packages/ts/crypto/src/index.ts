@@ -27,7 +27,8 @@
  * - The {@link Algorithm} table, with its JWS, HTTP and COSE names, ECDSA over the other curve's
  *   hash and ML-DSA among them, and RSA over SHA-1 and ML-DSA checked and never made
  *   ({@link signs}); the ECDSA signature in its two forms; base64url in its one spelling; and
- *   `der`, the DER reader, with tag numbers of more than one byte. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
+ *   `der`, the DER reader, with tag numbers of more than one byte, and its writers; and `pem`, the
+ *   armour around DER, written and read for anything public, a private key's refused. Every signature is made and checked by `@nightworksio/lunarlight-crypto-rustcrypto`,
  *   as the Rust adapter is beside the core crate.
  * - `x509`, an X.509 certificate read whole within bounds, and a chain of them checked through the
  *   implementation of the ports to roots the caller gives, at the moment the caller gives: each
@@ -74,6 +75,7 @@ export {
 } from './agreement.ts';
 export { base64url, fromBase64url } from './base64url.ts';
 export * as der from './reading.ts';
+export * as pem from './pem.ts';
 export * as x509 from './x509.ts';
 export { signatureFromDer, signatureToDer } from './ecdsa.ts';
 export { KeyError, type Reason } from './error.ts';

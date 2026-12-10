@@ -222,15 +222,19 @@ describe('a token', () => {
         const named = (header: string) => Compact.read(token(header, '{}', new Uint8Array()));
         expect(named('{"alg":"RS256"}').algorithm(accepted)).toBe('RsaPkcs1Sha256');
         expect(named('{"alg":"Ed25519"}').algorithm(accepted)).toBe('Ed25519');
-        for (const header of [
-            '{"alg":"HS256"}',
-            '{"alg":"none"}',
-            '{"alg":7}',
-            '{}',
-            '{"alg":"RS256","crit":[]}',
-        ]) {
+        for (const header of ['{"alg":"HS256"}', '{"alg":"none"}', '{"alg":7}', '{}']) {
             expect(() => named(header).algorithm(accepted), header).toThrow(
                 expect.objectContaining({ kind: 'algorithm' }),
+            );
+        }
+        // Asked first, so an extension is told whatever the algorithm is.
+        for (const header of [
+            '{"alg":"RS256","crit":[]}',
+            '{"alg":"RS256","crit":["exp"],"exp":1}',
+            '{"alg":"HS256","crit":["b64"]}',
+        ]) {
+            expect(() => named(header).algorithm(accepted), header).toThrow(
+                expect.objectContaining({ kind: 'critical' }),
             );
         }
     });
@@ -281,6 +285,7 @@ describe('a token', () => {
         for (const kind of [
             'malformed',
             'algorithm',
+            'critical',
             'unknown_key',
             'unfit_key',
             'unusable_key',

@@ -1,6 +1,7 @@
-// The DER reader `lunarlight-crypto` makes public, as its `der` module: one element at a time, in
-// the one spelling DER gives each, with tag numbers of more than one byte, and never past the bytes
-// it is handed. Exported as `der`, beside the keys it reads.
+// The DER reader and writers `lunarlight-crypto` makes public, as its `der` module: one element at a
+// time, in the one spelling DER gives each, with tag numbers of more than one byte, and never past
+// the bytes it is handed; and the writers of that spelling. Exported as `der`, beside the keys it
+// reads.
 
 export {
     BIT_STRING,
@@ -23,6 +24,8 @@ export {
     UTF8_STRING,
     bits,
     explicit,
+    header,
+    integer,
     implicit,
     tag,
     tagClass,
@@ -30,4 +33,5 @@ export {
     tagNumber,
     unsigned,
     whole,
+    write,
 } from './der.ts';
