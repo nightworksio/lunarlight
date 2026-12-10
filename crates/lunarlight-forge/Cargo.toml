@@ -23,6 +23,9 @@ lunarlight-named.workspace = true
 # release was made, changed and closed.
 jiff.workspace = true
 lunarlight-http.workspace = true
+# Every answer read through serde, each struct from an object alone, as the
+# PHP and TypeScript packages read one.
+lunarlight-json = { workspace = true, features = ["serde"] }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # Every answer, and every body sent, is JSON. A number in what a forge said

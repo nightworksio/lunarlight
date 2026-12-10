@@ -1999,6 +1999,7 @@ dependencies = [
  "jiff",
  "lunarlight-cassette",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-secret",

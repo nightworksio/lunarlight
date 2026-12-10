@@ -795,6 +795,7 @@ dependencies = [
  "base64",
  "jiff",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-named",
  "lunarlight-secret",
  "serde",
@@ -901,6 +902,8 @@ name = "lunarlight-json"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

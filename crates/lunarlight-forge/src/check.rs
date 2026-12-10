@@ -6,7 +6,7 @@ use lunarlight_http::{Flow, Request, Response, Step, status};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-use crate::answer::{checked, json};
+use crate::answer::{Object, checked, json};
 use crate::api::Forge;
 use crate::error::Error;
 use crate::list::{List, Listed};
@@ -396,7 +396,7 @@ struct HubRule {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum HubParameters {
-    Checks(HubRuleChecks),
+    Checks(Object<HubRuleChecks>),
     Other(IgnoredAny),
 }
 
@@ -431,7 +431,7 @@ fn rules(_forge: Forge, body: &[u8]) -> Result<(Vec<String>, usize), Error> {
         if rule.kind != "required_status_checks" {
             continue;
         }
-        let Some(HubParameters::Checks(named)) = rule.parameters else {
+        let Some(HubParameters::Checks(Object(named))) = rule.parameters else {
             return Err(Error::new(crate::Kind::Malformed));
         };
         checks.extend(

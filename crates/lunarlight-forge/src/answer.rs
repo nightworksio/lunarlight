@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use lunarlight_http::{Response, status};
+use lunarlight_json::strict::{self, Strict};
 use lunarlight_secret::withheld::Quoted;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
@@ -62,13 +63,26 @@ pub(crate) fn written(forge: Forge, response: &Response) -> Result<&[u8], Error>
     Err(Error::answered(kind, response.status, said(response)))
 }
 
-/// `body` read as `T`.
+/// `body` read as `T`, each struct from an object alone: serde would read
+/// one from an array as well, item by item, where the PHP and TypeScript
+/// packages ask for an object.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where it is not.
 pub(crate) fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, Error> {
-    serde_json::from_slice(body).map_err(|_| Error::new(Kind::Malformed))
+    strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))
+}
+
+/// A `T` read from an object alone where serde reads it from a value it
+/// buffered, as it does for each arm of an untagged enum, which the reader
+/// of [`json`] does not reach into.
+pub(crate) struct Object<T>(pub(crate) T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        T::deserialize(Strict(deserializer)).map(Object)
+    }
 }
 
 /// A number a forge wrote, an issue's, a pull request's or a comment's: a
@@ -155,7 +169,7 @@ struct Said {
 /// with each, written as its JSON. At most [`MOST_SAID`] characters of it
 /// are kept, withheld before they are cut.
 fn said(response: &Response) -> Option<Quoted> {
-    let said: Said = serde_json::from_slice(response.body.as_deref()?).ok()?;
+    let said: Said = strict::from_slice(response.body.as_deref()?).ok()?;
     let value = said.message.or(said.error)?;
     let text = match value {
         Value::String(text) => text,
@@ -215,6 +229,43 @@ mod tests {
         );
         assert_eq!(json::<Vec<u8>>(b"[1]").unwrap(), [1]);
         assert_eq!(json::<Vec<u8>>(b"{").unwrap_err().reason(), Kind::Malformed);
+    }
+
+    #[derive(Debug, Deserialize, PartialEq)]
+    struct Named {
+        name: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Named(Object<Named>),
+        Other(serde::de::IgnoredAny),
+    }
+
+    #[test]
+    fn a_struct_is_read_from_an_object_alone() {
+        assert_eq!(json::<Named>(br#"{"name":"a"}"#).unwrap().name, "a");
+        assert_eq!(
+            json::<Named>(br#"["a"]"#).unwrap_err().reason(),
+            Kind::Malformed
+        );
+        assert_eq!(
+            json::<Vec<Named>>(br#"[["a"]]"#).unwrap_err().reason(),
+            Kind::Malformed
+        );
+        // An untagged enum buffers what it reads, and its arm reads that
+        // from an object alone too.
+        let read = |body: &[u8]| matches!(json::<Either>(body), Ok(Either::Named(Object(_))));
+        assert!(read(br#"{"name":"a"}"#));
+        assert!(!read(br#"["a"]"#));
+        let said = |body: &str| {
+            refused(Forge::GitHub, &response(400, &[], body))
+                .said()
+                .map(ToString::to_string)
+        };
+        assert_eq!(said(r#"{"message":"no"}"#).as_deref(), Some("no"));
+        assert_eq!(said(r#"["no", null]"#), None);
     }
 
     #[test]
