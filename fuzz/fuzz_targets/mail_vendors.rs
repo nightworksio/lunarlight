@@ -7,7 +7,9 @@
 //! taken is a `2xx`, with an id of printable ASCII within its bound and
 //! none from Microsoft Graph. A refusal is any other status, its code a
 //! word within its bound, its wait asked for only where it is one to send
-//! again, and its excerpt within its bound.
+//! again, and its excerpt within its bound and what withholding its cut
+//! again adds: a cut that leaves a value alone, as `token: a` of
+//! `token: a b`, puts the marker in its place, of one character at least.
 
 #![no_main]
 
@@ -75,7 +77,9 @@ fuzz_target!(|data: &[u8]| {
                 assert!(error.transient());
             }
             if let Some(said) = error.said() {
-                assert!(said.as_str().chars().count() <= MOST_SAID);
+                let marker = lunarlight_secret::REDACTED.chars().count();
+                let most = MOST_SAID.saturating_mul(1 + marker);
+                assert!(said.as_str().chars().count() <= most, "{said}");
             }
             let _ = (error.to_string(), format!("{error:?}"));
         }
