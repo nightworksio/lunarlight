@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use LogicException;
 use SensitiveParameter;
+use SensitiveParameterValue;
 use Stringable;
 
 /**
@@ -19,13 +21,24 @@ use Stringable;
  * The rule is read from the text the caller gave, byte by byte, and the text is kept as written, so
  * every language refuses the same URLs and sends to the same ones. The scheme is written in lower
  * case, as a URL parser writes it back; the host is compared without regard to case.
+ *
+ * A URL a credential is sent below may itself be one, as a push endpoint is, so a dump shows
+ * whether it is plain and its origin alone: the text is kept in a `SensitiveParameterValue`, which
+ * neither `var_export`, a cast to an array nor `json_encode` reads into, and a base is not
+ * serialised. {@see Base::asStr()} writes it.
  */
 final readonly class Base implements Stringable
 {
     /** The hosts that are this machine's own, as a URL writes them. */
     private const array LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
 
-    private function __construct(#[SensitiveParameter] private string $text) {}
+    /** The URL, as it was written, out of every dump's reach. */
+    private SensitiveParameterValue $text;
+
+    private function __construct(#[SensitiveParameter] string $text)
+    {
+        $this->text = new SensitiveParameterValue($text);
+    }
 
     /**
      * `text` as a base: a root other URLs are below, with no query.
@@ -105,31 +118,32 @@ final readonly class Base implements Stringable
     /** The URL, as it was written. */
     public function asStr(): string
     {
-        return $this->text;
+        /** @var string */
+        return $this->text->getValue();
     }
 
     /** The URL, as it was written: {@see Base::asStr}. */
     public function __toString(): string
     {
-        return $this->text;
+        return $this->asStr();
     }
 
     /** Whether it is plain `http`. */
     public function isPlain(): bool
     {
-        return str_starts_with($this->text, 'http:');
+        return str_starts_with($this->asStr(), 'http:');
     }
 
     /** Its path, as it was written: empty where it has none. */
     public function path(): string
     {
-        return Reference::split($this->text)->path;
+        return Reference::split($this->asStr())->path;
     }
 
     /** Its query, as it was written, where it has one. */
     public function query(): ?string
     {
-        return Reference::split($this->text)->query;
+        return Reference::split($this->asStr())->query;
     }
 
     /** Whether it is an origin alone: a path of at most `/`, and no query. */
@@ -141,7 +155,7 @@ final readonly class Base implements Stringable
     /** Its origin, in the form origins are compared in, as {@see Base::originOf} writes it. */
     public function origin(): string
     {
-        return self::originOf($this->text) ?? '';
+        return self::originOf($this->asStr()) ?? '';
     }
 
     /**
@@ -162,6 +176,18 @@ final readonly class Base implements Stringable
     public function __debugInfo(): array
     {
         return ['plain' => $this->isPlain(), 'origin' => $this->origin()];
+    }
+
+    /** @return never */
+    public function __serialize(): array
+    {
+        throw new LogicException('a base is not serialised: write it with asStr where it has to be kept');
+    }
+
+    /** @param array<mixed> $data */
+    public function __unserialize(#[SensitiveParameter] array $data): never
+    {
+        throw new LogicException('a base is not unserialised: read it with Base::new or Base::endpoint');
     }
 
     private static function read(#[SensitiveParameter] string $text, Plain $plain, bool $query): self

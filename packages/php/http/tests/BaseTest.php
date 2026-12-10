@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Tests;
 
+use LogicException;
 use Lunarlight\Http\Base;
 use Lunarlight\Http\BaseError;
 use Lunarlight\Http\BaseFault;
@@ -173,6 +174,22 @@ final class BaseTest extends TestCase
             ['scheme' => 'https', 'authority' => 11, 'path' => 2, 'query' => null, 'fragment' => 0],
             Reference::split('https://u:hunter2@a/x#')->__debugInfo(),
         );
+    }
+
+    public function testNoExportNorSerialisingShowsTheText(): void
+    {
+        $base = Base::endpoint('https://push.example/send/c4p4b1l1ty?t=1');
+        self::assertSame('https://push.example/send/c4p4b1l1ty?t=1', (string) $base);
+        foreach ([var_export($base, true), print_r((array) $base, true), (string) json_encode($base)] as $shown) {
+            self::assertStringNotContainsString('c4p4b1l1ty', $shown);
+        }
+        try {
+            serialize($base);
+            self::fail('serialised');
+        } catch (LogicException) {
+        }
+        $this->expectException(LogicException::class);
+        unserialize(\sprintf('O:%d:"%s":0:{}', \strlen(Base::class), Base::class));
     }
 
     private static function fault(string $text, Plain $plain = Plain::Refused): ?BaseFault
