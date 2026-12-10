@@ -26,7 +26,7 @@
 use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
-use lunarlight_clock::Clock;
+use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::Algorithm;
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
@@ -116,10 +116,10 @@ struct Stamp {
 }
 
 impl Stamp {
-    /// The time `at`, written in whole seconds.
+    /// The time `at`, written as the whole second it is in.
     fn of(at: Timestamp) -> Self {
         Self {
-            written: at.as_second().to_string(),
+            written: whole_second(at).to_string(),
             at,
         }
     }
@@ -217,15 +217,16 @@ impl Input {
         self
     }
 
-    /// With `created`, when the signature is made, to the second.
+    /// With `created`, when the signature is made, written as the whole
+    /// second `at` is in.
     #[must_use]
     pub fn with_created(mut self, at: Timestamp) -> Self {
         self.created = Some(Stamp::of(at));
         self
     }
 
-    /// With `expires`, after which the signature is not to be accepted, to
-    /// the second.
+    /// With `expires`, after which the signature is not to be accepted,
+    /// written as the whole second `at` is in.
     #[must_use]
     pub fn with_expires(mut self, at: Timestamp) -> Self {
         self.expires = Some(Stamp::of(at));

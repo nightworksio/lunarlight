@@ -41,6 +41,20 @@ fn parameters_are_written_in_the_order_they_were_set() {
     assert_eq!(input.parameters().len(), 7);
 }
 
+/// A time is written as the whole second it is in, rounded down, so that
+/// half a second before 1970 is in the last second before it.
+#[test]
+fn a_time_is_the_whole_second_it_is_in_before_1970_too() {
+    let input = Input::new([Component::Method])
+        .with_created(Timestamp::new(0, -500_000_000).unwrap())
+        .with_expires(Timestamp::new(-1, -500_000_000).unwrap());
+    assert_eq!(
+        input.params().as_deref(),
+        Ok(r#"("@method");created=-1;expires=-2"#)
+    );
+    assert_eq!(input.created(), Some(at(-1)));
+}
+
 #[test]
 fn a_parameter_set_again_keeps_its_place() {
     let input = Input::new([])

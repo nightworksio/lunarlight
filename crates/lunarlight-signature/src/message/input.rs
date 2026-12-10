@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use jiff::Timestamp;
+use lunarlight_clock::whole_second;
 use lunarlight_http::structured::{Bare, InnerList, Item, Member, Parameters, write_dictionary};
 use lunarlight_secret::Secret;
 
@@ -79,16 +80,18 @@ impl Input {
         self
     }
 
-    /// With `created`, when the signature is made.
+    /// With `created`, when the signature is made: the whole second `at`
+    /// is in.
     #[must_use]
     pub fn with_created(self, at: Timestamp) -> Self {
-        self.with(CREATED, Bare::Integer(at.as_second()))
+        self.with(CREATED, Bare::Integer(whole_second(at)))
     }
 
-    /// With `expires`, after which the signature is not to be accepted.
+    /// With `expires`, after which the signature is not to be accepted: the
+    /// whole second `at` is in.
     #[must_use]
     pub fn with_expires(self, at: Timestamp) -> Self {
-        self.with(EXPIRES, Bare::Integer(at.as_second()))
+        self.with(EXPIRES, Bare::Integer(whole_second(at)))
     }
 
     /// With `nonce`, a value never used twice, by which a receiver refuses

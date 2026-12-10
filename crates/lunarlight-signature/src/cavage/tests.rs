@@ -208,6 +208,21 @@ fn a_signature_s_own_times_are_covered_as_they_are_written() {
     );
 }
 
+/// A time is written as the whole second it is in, rounded down, so that
+/// half a second before 1970 is in the last second before it.
+#[test]
+fn a_signature_s_own_times_are_the_whole_seconds_they_are_in_before_1970_too() {
+    let headers = Headers::new();
+    let request = request(&headers);
+    let input = Input::new("k", [CREATED, EXPIRES])
+        .with_created(Timestamp::new(0, -500_000_000).unwrap())
+        .with_expires(Timestamp::new(1, -500_000_000).unwrap());
+    assert_eq!(
+        input.signing_string(&request).map(|string| text(&string)),
+        Ok("(created): -1\n(expires): 0".to_owned())
+    );
+}
+
 #[test]
 fn a_name_that_names_nothing_is_refused() {
     let headers = sent(SIGNED);
