@@ -1,6 +1,6 @@
 // The run's own OIDC ID token, from what its CI hands the job, as the Rust crate has it.
 
-import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, textOf } from '@nightworksio/lunarlight-bytes';
 import { fromBase64url } from '@nightworksio/lunarlight-crypto';
 import {
     Base,
@@ -242,7 +242,7 @@ export function unreachable(error: HttpError): IdTokenError {
  * that takes it to check, against the CI's keys.
  */
 function checked(token: string, audience: string | undefined, ci: Ci): Secret {
-    const claims = utf8(token).length > MOST_ID_TOKEN_BYTES ? undefined : claimsOf(token);
+    const claims = longerThan(token, MOST_ID_TOKEN_BYTES) ? undefined : claimsOf(token);
     if (claims === undefined) {
         throw new IdTokenError('unreadable', ci);
     }
