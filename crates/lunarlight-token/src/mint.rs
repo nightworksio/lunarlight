@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_clock::Clock;
+use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::Signer;
 use lunarlight_rand::Random;
 
@@ -14,7 +14,6 @@ use crate::format::{
 };
 use crate::hash::Hash;
 use crate::keys::Signing;
-use crate::read::second;
 use crate::token::Token;
 
 /// What a token is made for: a purpose, how long it lasts, and a subject
@@ -147,7 +146,7 @@ impl Signing {
         {
             return Err(Error::new(Kind::BadSubject));
         }
-        let issued = second(clock.now());
+        let issued = whole_second(clock.now());
         // `lasts` is at most `MOST_LIFE`, so it is an `i64`.
         let expires = i64::try_from(lasts)
             .ok()

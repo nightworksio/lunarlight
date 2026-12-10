@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_clock::Clock;
+use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::Verifier;
 
 use crate::error::{Error, Kind};
@@ -211,7 +211,7 @@ impl Keys {
         if parts.purpose != expect.purpose {
             return Err(Error::new(Kind::WrongPurpose));
         }
-        let now = second(clock.now());
+        let now = whole_second(clock.now());
         let leeway = i64::try_from(expect.leeway.min(MOST_LIFE).as_secs()).unwrap_or_default();
         if now.saturating_add(leeway) < parts.issued {
             return Err(Error::new(Kind::NotYetValid));
@@ -232,17 +232,6 @@ impl Keys {
                 until: at(until),
             },
         })
-    }
-}
-
-/// The whole second `now` is in, rounded down, as a token writes its times:
-/// half a second before 1970 is in its last second, not its first.
-pub(crate) fn second(now: Timestamp) -> i64 {
-    let whole = now.as_second();
-    if now.subsec_nanosecond() < 0 {
-        whole.saturating_sub(1)
-    } else {
-        whole
     }
 }
 

@@ -159,14 +159,6 @@ fn a_verifier_that_cannot_check_is_no_refusal_of_the_token() {
 }
 
 #[test]
-fn a_second_is_the_whole_second_an_instant_is_in() {
-    assert_eq!(second(Timestamp::new(5, 999_999_999).unwrap()), 5);
-    assert_eq!(second(Timestamp::new(0, 0).unwrap()), 0);
-    assert_eq!(second(Timestamp::new(-1, 500_000_000).unwrap()), -1);
-    assert_eq!(second(Timestamp::new(0, -1).unwrap()), -1);
-}
-
-#[test]
 fn claims_print_what_they_say_and_never_the_token() {
     let token = invite();
     let claims = read(&token, NOW).unwrap();
