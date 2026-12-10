@@ -347,6 +347,30 @@ fn a_proxy_that_is_no_url_is_refused_without_being_shown() {
     assert!(!error.to_string().contains("hunter"), "{error}");
 }
 
+#[test]
+fn a_user_is_told_to_a_proxy_over_https_alone() {
+    let clear = SecretText::plain("http://ana:")
+        .then_secret(token(["hunter", "2"]))
+        .then("@proxy.example:3128");
+    let error = ReqwestHttp::new(through(Proxy::At(clear))).unwrap_err();
+    assert_eq!(error.kind(), "proxy");
+    assert!(!error.to_string().contains("hunter"), "{error}");
+    let secured = SecretText::plain("https://ana:")
+        .then_secret(token(["hunter", "2"]))
+        .then("@proxy.example:3128");
+    assert!(ReqwestHttp::new(through(Proxy::At(secured))).is_ok());
+    let anonymous = SecretText::plain("http://proxy.example:3128");
+    assert!(ReqwestHttp::new(through(Proxy::At(anonymous))).is_ok());
+}
+
+#[test]
+fn the_environment_s_users_are_judged_as_a_policy_s_are() {
+    assert!(refuse_a_user_in_the_clear(["http://ana@proxy.example"]).is_err());
+    assert!(refuse_a_user_in_the_clear(["https://ana@proxy.example"]).is_ok());
+    assert!(refuse_a_user_in_the_clear(["proxy.example:3128", ""]).is_ok());
+    assert!(refuse_a_user_in_the_clear(Vec::<String>::new()).is_ok());
+}
+
 /// The environment is a process's own, so this test runs itself again in one
 /// whose environment names a proxy.
 #[tokio::test]

@@ -18,6 +18,10 @@ impl Explain for BuildError {
                 "The proxy cannot be used while requests are kept out of internal addresses.",
                 "Take the proxy out, or allow internal addresses and have the proxy refuse them.",
             ),
+            Self::Proxy { .. } => (
+                "The proxy could not be used.",
+                "Give a user and a password to an https proxy alone, or take them out of the http one's URL.",
+            ),
             Self::Roots { .. } => (
                 "The certificate authorities could not be read.",
                 "Check that the file holds certificates in PEM.",

@@ -15,6 +15,12 @@ pub enum BuildError {
     /// The policy names a proxy and keeps requests out of internal addresses.
     /// A proxy looks names up itself, so nothing here could keep that.
     Proxied,
+    /// The proxy is reached over `http` and its URL carries a user, who would
+    /// be sent in the clear.
+    Proxy {
+        /// Why, without the proxy's URL, which may hold a password.
+        reason: String,
+    },
     /// The certificate authorities the policy adds cannot be read.
     Roots {
         /// Where they were read from.
@@ -42,6 +48,7 @@ impl BuildError {
         match self {
             Self::Unchecked => "unchecked",
             Self::Proxied => "proxied",
+            Self::Proxy { .. } => "proxy",
             Self::Roots { .. } => "roots",
             Self::Identity { .. } => "identity",
             Self::Client { .. } => "client",
@@ -58,6 +65,7 @@ impl fmt::Display for BuildError {
             Self::Proxied => f.write_str(
                 "a proxy looks names up itself, so a policy that names one has to allow internal addresses",
             ),
+            Self::Proxy { reason } => write!(f, "the proxy cannot be used: {reason}"),
             Self::Roots { origin, reason } => {
                 write!(f, "the certificate authorities in {origin} could not be read: {reason}")
             }
@@ -123,6 +131,13 @@ mod tests {
                 BuildError::Proxied,
                 "proxied",
                 "a proxy looks names up itself, so a policy that names one has to allow internal addresses",
+            ),
+            (
+                BuildError::Proxy {
+                    reason: "it is told no one".to_owned(),
+                },
+                "proxy",
+                "the proxy cannot be used: it is told no one",
             ),
             (
                 BuildError::Roots {

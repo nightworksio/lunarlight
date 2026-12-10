@@ -38,8 +38,8 @@ impl ReqwestHttp {
     /// # Errors
     ///
     /// When the policy leaves names unchecked, when it names a proxy and keeps
-    /// requests out of internal addresses, or when its roots or its proxy
-    /// cannot be read.
+    /// requests out of internal addresses, when a proxy reached over `http`
+    /// is given a user, or when its roots or its proxy cannot be read.
     pub fn new(policy: Policy) -> Result<Self, BuildError> {
         if policy.outward == Outward::NamesUnchecked {
             return Err(BuildError::Unchecked);
@@ -49,8 +49,15 @@ impl ReqwestHttp {
         let builder = match policy.through() {
             Proxy::Direct => builder.no_proxy(),
             _ if policy.outward == Outward::Only => return Err(BuildError::Proxied),
-            Proxy::Environment => builder,
-            Proxy::At(url) => builder.proxy(reqwest::Proxy::all(url.expose().as_str())?),
+            Proxy::Environment => {
+                let named = ENVIRONMENT.iter().filter_map(|name| std::env::var(name).ok());
+                refuse_a_user_in_the_clear(named)?;
+                builder
+            }
+            Proxy::At(url) => {
+                refuse_a_user_in_the_clear([url.expose().as_str()])?;
+                builder.proxy(reqwest::Proxy::all(url.expose().as_str())?)
+            }
         };
         Ok(Self {
             unheld: builder.build()?,
@@ -83,6 +90,35 @@ impl ReqwestHttp {
             .dns_resolver(Arc::new(Held(addresses.clone())))
             .build())
     }
+}
+
+/// The variables a client takes a proxy from, in either case.
+const ENVIRONMENT: [&str; 6] = [
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+];
+
+/// Refuses a proxy reached over `http` whose URL carries a user: no policy
+/// allows a secret in the clear (see [`Proxy`]). A URL that cannot be read
+/// is left to the client, which refuses it without showing it.
+fn refuse_a_user_in_the_clear<S: AsRef<str>>(
+    proxies: impl IntoIterator<Item = S>,
+) -> Result<(), BuildError> {
+    let told_in_the_clear = proxies.into_iter().any(|proxy| {
+        Url::parse(proxy.as_ref())
+            .is_ok_and(|url| url.scheme() == "http" && !url.username().is_empty())
+    });
+    if told_in_the_clear {
+        return Err(BuildError::Proxy {
+            reason: "its user would be sent in the clear, so it is reached over https or told no user"
+                .to_owned(),
+        });
+    }
+    Ok(())
 }
 
 /// What every client of `policy` is built from. A redirect is the answer:
