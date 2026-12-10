@@ -2338,6 +2338,7 @@ name = "lunarlight-statement"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-csv",
  "lunarlight-lines",
  "lunarlight-named",
  "lunarlight-problem",

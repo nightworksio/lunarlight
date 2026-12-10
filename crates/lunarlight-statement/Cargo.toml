@@ -20,6 +20,8 @@ lunarlight-named.workspace = true
 # The calendar day an entry is booked on, and its `Serialize` as the ISO 8601
 # day every language writes.
 jiff = { workspace = true, features = ["serde"] }
+# A bank's CSV cut into rows of cells, as every reader of CSV cuts it.
+lunarlight-csv.workspace = true
 # The line a fault is on, for an error that says where.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }

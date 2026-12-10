@@ -10,8 +10,8 @@ use std::str::FromStr;
 
 use serde::{Serialize, Serializer};
 
-use crate::csv::rows::{Row, rows};
 use crate::csv::{Named, Positional};
+use crate::csv::{Row, rows};
 use crate::error::Error;
 use crate::limit::Options;
 use crate::model::Statement;
@@ -224,7 +224,7 @@ pub fn detect(bytes: &[u8]) -> Option<Format> {
         return Some(Format::Coda);
     }
     let rows = rows(head, ',', &Options::in_year(0).limits).ok()?;
-    csv(rows.iter().find(|row| !row.blank())?)
+    csv(rows.iter().find(|row| !row.is_blank())?)
 }
 
 /// Detects the format of `bytes` and reads them as it.

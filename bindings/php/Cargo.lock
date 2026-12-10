@@ -1161,6 +1161,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-csv"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+]
+
+[[package]]
 name = "lunarlight-glob"
 version = "0.0.0"
 
@@ -1264,6 +1271,7 @@ name = "lunarlight-statement"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "lunarlight-csv",
  "lunarlight-lines",
  "lunarlight-named",
  "lunarlight-xml",

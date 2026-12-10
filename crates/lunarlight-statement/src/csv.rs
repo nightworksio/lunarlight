@@ -22,12 +22,51 @@
 mod named;
 mod positional;
 mod profiles;
-pub(crate) mod rows;
 
+use lunarlight_csv::{Kind, Reading};
+
+pub(crate) use lunarlight_csv::Row;
+
+use crate::error::Error;
+use crate::limit::Limits;
 use crate::model::{Account, Entry, Remark, Statement};
 
 pub use named::{Amounts, Denomination, Named};
 pub use positional::Positional;
+
+/// Every row of `text`, its cells cut at `delimiter`, as `lunarlight-csv`
+/// cuts them, held to the limits of a line, the lines and a field.
+///
+/// The file was held to its bytes before it was decoded, so the text is not
+/// held to them again: Windows-1252 decodes into more bytes than it was.
+///
+/// # Errors
+///
+/// The error of the limit the text passes, and [`Error::Malformed`] for a
+/// quoted cell that never closes, each on the line its row starts.
+pub(crate) fn rows(text: &str, delimiter: char, limits: &Limits) -> Result<Vec<Row>, Error> {
+    let held = lunarlight_csv::Limits::new()
+        .bytes(usize::MAX)
+        .rows(limits.most_lines())
+        .row_bytes(limits.most_line())
+        .cell_bytes(limits.most_field());
+    let reading = Reading::new().delimiter(delimiter).limits(held);
+    Ok(reading.text(text).map_err(refused)?.into_rows())
+}
+
+/// `error` as the kind of this crate it is: a line, the lines and a field
+/// are what `csv` calls a row, the rows and a cell.
+fn refused(error: lunarlight_csv::Error) -> Error {
+    let line = error.line().unwrap_or_default();
+    match error.reason() {
+        Kind::Unclosed => Error::Malformed { line },
+        Kind::RowTooLong { most } => Error::LineTooLong { line, limit: most },
+        Kind::TooManyRows { most } => Error::TooManyLines { limit: most },
+        Kind::CellTooLong { most } => Error::FieldTooLong { line, limit: most },
+        Kind::TooLarge { most } => Error::TooLarge { limit: most },
+        _ => Error::NotText,
+    }
+}
 
 /// The statements a file's rows are filed into, one per account of the
 /// customer's.
@@ -80,5 +119,50 @@ impl Filed {
             statement
         });
         finished.collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_cut_as_csv_cuts_it_within_the_statement_s_limits() {
+        let read = rows("a,b\n\nc,\"d\ne\"\nf", ',', &Limits::default()).unwrap();
+        let lines: Vec<usize> = read.iter().map(Row::line).collect();
+        assert_eq!(lines, [1, 2, 3, 5]);
+        assert_eq!(read[2].cells(), ["c", "d\ne"]);
+        // A text is not held to the file's bytes again.
+        let small = Limits::default().bytes(1);
+        assert_eq!(rows("ab,cd", ',', &small).map(|rows| rows.len()), Ok(1));
+    }
+
+    #[test]
+    fn each_refusal_of_csv_is_the_kind_this_crate_names_it() {
+        let limits = Limits::default().line(4).lines(2).field(2);
+        assert_eq!(
+            rows("a\nb,\"c\nd\n", ',', &Limits::default()),
+            Err(Error::Malformed { line: 2 })
+        );
+        assert_eq!(
+            rows("a\nb\nc", ',', &limits),
+            Err(Error::TooManyLines { limit: 2 })
+        );
+        assert_eq!(
+            rows("ab\nab,cde", ',', &limits.field(9)),
+            Err(Error::LineTooLong { line: 2, limit: 4 })
+        );
+        assert_eq!(
+            rows("ab\nab,cde", ',', &limits.line(9)),
+            Err(Error::FieldTooLong { line: 2, limit: 2 })
+        );
+        // What a text already read cannot be refused for is named all the
+        // same.
+        let large = Reading::new()
+            .limits(lunarlight_csv::Limits::new().bytes(0))
+            .text("a");
+        assert_eq!(large.map_err(refused), Err(Error::TooLarge { limit: 0 }));
+        let not_text = Reading::new().read(b"\xFF");
+        assert_eq!(not_text.map_err(refused), Err(Error::NotText));
     }
 }

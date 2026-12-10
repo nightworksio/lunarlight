@@ -1,7 +1,7 @@
 //! Reading a CSV whose first row names its columns.
 
 use super::Filed;
-use super::rows::{Row, rows};
+use super::{Row, rows};
 use crate::amount;
 use crate::date;
 use crate::error::Error;
@@ -163,7 +163,7 @@ impl Layout<'_> {
 
     /// The amount of `row`, signed as it moved the account.
     fn amount(&self, row: &Row, currency: Currency) -> Result<Money, Error> {
-        let line = row.line;
+        let line = row.line();
         let figure = |column: usize| {
             amount::loose(row.cell(column), self.profile.decimal, currency)
                 .map_err(|flaw| flaw.at(line))
@@ -189,7 +189,7 @@ impl Layout<'_> {
     /// The account a row is of, and its entry, or no entry for a row the
     /// bank has not booked.
     fn entry(&self, row: &Row) -> Result<(Option<String>, Option<Entry>), Error> {
-        let line = row.line;
+        let line = row.line();
         let own = Self::told(row, self.own_account);
         let booked = self.profile.state.zip(Self::told(row, self.state));
         if booked.is_some_and(|((_, booked), state)| !booked.contains(&state.as_str())) {
@@ -233,7 +233,7 @@ impl Layout<'_> {
         entry.remittance = stated(&described.join(" / "));
         entry.bank_reference = Self::told(row, self.reference);
         entry.kind = Self::told(row, self.kind);
-        for (header, cell) in self.headers.iter().zip(&row.cells) {
+        for (header, cell) in self.headers.iter().zip(row.cells()) {
             entry.note(header.trim(), cell);
         }
         Ok((own, Some(entry)))
@@ -245,7 +245,7 @@ impl Named<'_> {
     /// there has to be one: a profile that names no signature recognises
     /// nothing.
     pub(crate) fn recognises(&self, header: &Row) -> bool {
-        let columns = Columns(header.cells.iter().map(|cell| normal(cell)).collect());
+        let columns = Columns(header.cells().iter().map(|cell| normal(cell)).collect());
         !self.signature.is_empty()
             && self
                 .signature
@@ -255,7 +255,7 @@ impl Named<'_> {
 
     /// Every column the profile names, located in `header`.
     fn layout<'a>(&'a self, header: &'a Row) -> Result<Layout<'a>, Error> {
-        let columns = Columns(header.cells.iter().map(|cell| normal(cell)).collect());
+        let columns = Columns(header.cells().iter().map(|cell| normal(cell)).collect());
         if !self
             .signature
             .iter()
@@ -287,7 +287,7 @@ impl Named<'_> {
         let description = self.description.iter().map(|column| columns.index(column));
         Ok(Layout {
             profile: self,
-            headers: &header.cells,
+            headers: header.cells(),
             date: columns.index(self.date)?,
             value_date: columns.optional(self.value_date)?,
             figures,
@@ -318,15 +318,15 @@ impl Named<'_> {
         options.limits.admit(bytes)?;
         let text = decode(bytes);
         let rows = rows(&text, self.delimiter, &options.limits)?;
-        let mut rows = rows.iter().filter(|row| !row.blank());
+        let mut rows = rows.iter().filter(|row| !row.is_blank());
         let header = rows.next().ok_or(Error::NotThisFormat)?;
         let layout = self.layout(header)?;
         let mut filed = Filed::default();
         for (count, row) in rows.enumerate() {
             // Fewer rows than bytes, so one more is never past `usize`.
             options.limits.admit_entries(count.saturating_add(1))?;
-            if row.cells.len() != header.cells.len() {
-                return Err(Error::RaggedRow { line: row.line });
+            if row.cells().len() != header.cells().len() {
+                return Err(Error::RaggedRow { line: row.line() });
             }
             let (own, entry) = layout.entry(row)?;
             filed.file(own.as_deref(), entry);

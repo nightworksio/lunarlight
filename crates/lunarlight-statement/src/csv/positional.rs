@@ -1,7 +1,7 @@
 //! Reading a CSV that names no columns, by where each fact stands.
 
 use super::Filed;
-use super::rows::{Row, rows};
+use super::{Row, rows};
 use crate::amount;
 use crate::date;
 use crate::error::Error;
@@ -70,7 +70,7 @@ impl Positional<'_> {
     /// Whether `row` opens with the header some versions of the export
     /// have.
     fn headed(&self, row: &Row) -> bool {
-        let leading = row.cells.iter().map(|cell| cell.trim());
+        let leading = row.cells().iter().map(|cell| cell.trim());
         !self.header.is_empty()
             && leading
                 .take(self.header.len())
@@ -83,13 +83,13 @@ impl Positional<'_> {
     pub(crate) fn recognises(&self, first: &Row) -> bool {
         let day = date::patterned(self.date_pattern, first.cell(self.booked).trim());
         let figure = amount::exact(first.cell(self.amount), self.decimal, self.fallback);
-        let row = self.widths.contains(&first.cells.len()) && day.is_ok() && figure.is_ok();
+        let row = self.widths.contains(&first.cells().len()) && day.is_ok() && figure.is_ok();
         self.headed(first) || row
     }
 
     /// The account a row is of, and its entry.
     fn entry(&self, row: &Row) -> Result<(Option<String>, Entry), Error> {
-        let line = row.line;
+        let line = row.line();
         let told = |column: Option<usize>| column.and_then(|column| stated(row.cell(column)));
         let day = |column: usize| {
             let written = stated(row.cell(column));
@@ -117,7 +117,7 @@ impl Positional<'_> {
         let described: Vec<String> = described.filter(|part| !part.is_empty()).collect();
         entry.remittance = stated(&described.join(" / "));
         entry.bank_reference = told(self.reference);
-        for (at, cell) in row.cells.iter().enumerate() {
+        for (at, cell) in row.cells().iter().enumerate() {
             entry.note(&format!("column_{at:02}"), cell);
         }
         Ok((told(self.own_account), entry))
@@ -137,11 +137,11 @@ impl Positional<'_> {
         options.limits.admit(bytes)?;
         let text = decode(bytes);
         let rows = rows(&text, self.delimiter, &options.limits)?;
-        let mut rows = rows.iter().filter(|row| !row.blank()).peekable();
+        let mut rows = rows.iter().filter(|row| !row.is_blank()).peekable();
         let headed = rows.next_if(|first| self.headed(first));
         let first = rows
             .peek()
-            .is_some_and(|first| self.widths.contains(&first.cells.len()));
+            .is_some_and(|first| self.widths.contains(&first.cells().len()));
         if !first && (headed.is_none() || rows.peek().is_some()) {
             return Err(Error::NotThisFormat);
         }
@@ -149,8 +149,8 @@ impl Positional<'_> {
         for (count, row) in rows.enumerate() {
             // Fewer rows than bytes, so one more is never past `usize`.
             options.limits.admit_entries(count.saturating_add(1))?;
-            if !self.widths.contains(&row.cells.len()) {
-                return Err(Error::RaggedRow { line: row.line });
+            if !self.widths.contains(&row.cells().len()) {
+                return Err(Error::RaggedRow { line: row.line() });
             }
             let (own, entry) = self.entry(row)?;
             filed.file(own.as_deref(), Some(entry));

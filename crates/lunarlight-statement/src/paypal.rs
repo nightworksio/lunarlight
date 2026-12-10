@@ -47,7 +47,7 @@
 use jiff::civil::Date;
 
 use crate::amount;
-use crate::csv::rows::{Row, rows};
+use crate::csv::{Row, rows};
 use crate::date;
 use crate::error::Error;
 use crate::limit::Options;
@@ -270,7 +270,7 @@ impl Rollup<'_> {
         let conversions = self.conversions(index, line);
         let read = conversions
             .iter()
-            .map(|leg| (leg.row.line, self.columns.gross(leg.row)));
+            .map(|leg| (leg.row.line(), self.columns.gross(leg.row)));
         let (legs, lost): (Vec<_>, Vec<_>) = read.partition(|(_, leg)| leg.is_some());
         let legs: Vec<Money> = legs.into_iter().filter_map(|(_, leg)| leg).collect();
         let lost: Vec<usize> = lost.into_iter().map(|(line, _)| line).collect();
@@ -304,7 +304,7 @@ impl Rollup<'_> {
             entry.settled = single(&home);
         }
         let converted = contested || !legs.is_empty();
-        let unsettled = (converted && entry.settled.is_none()).then_some(line.row.line);
+        let unsettled = (converted && entry.settled.is_none()).then_some(line.row.line());
         entry.kind = told(language.event);
         entry.bank_reference.clone_from(&line.id);
         entry.counterparty = Counterparty {
@@ -313,7 +313,7 @@ impl Rollup<'_> {
             bic: None,
         }
         .or_none();
-        for (header, cell) in self.columns.headers.iter().zip(&line.row.cells) {
+        for (header, cell) in self.columns.headers.iter().zip(line.row.cells()) {
             entry.note(header, cell);
         }
         let ids = conversions.iter().filter_map(|leg| leg.id.as_deref());
@@ -342,7 +342,7 @@ impl Rollup<'_> {
         let rows = self.lines.iter().enumerate();
         let own = rows.filter(|(_, line)| self.parent(line).is_none());
         let own: Vec<_> = own
-            .map(|(index, line)| (index, line.conversion, line.row.line))
+            .map(|(index, line)| (index, line.conversion, line.row.line()))
             .collect();
         for (index, conversion, at) in own {
             match self.entries(index, wallet) {
@@ -380,7 +380,7 @@ fn language(headers: &[&str]) -> Option<&'static Language> {
 /// Whether `header` is the header row of an export in a language this
 /// crate has a profile for.
 pub(crate) fn speaks(header: &Row) -> bool {
-    let headers: Vec<&str> = header.cells.iter().map(|cell| cell.trim()).collect();
+    let headers: Vec<&str> = header.cells().iter().map(|cell| cell.trim()).collect();
     language(&headers).is_some()
 }
 
@@ -397,11 +397,11 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     options.limits.admit(bytes)?;
     let text = decode(bytes);
     let rows = rows(&text, ',', &options.limits)?;
-    let mut rows = rows.iter().filter(|row| !row.blank());
+    let mut rows = rows.iter().filter(|row| !row.is_blank());
     let header = rows.next().ok_or(Error::NotThisFormat)?;
     // PayPal pads some headers with a space, and not the same ones in
     // every export.
-    let headers: Vec<&str> = header.cells.iter().map(|cell| cell.trim()).collect();
+    let headers: Vec<&str> = header.cells().iter().map(|cell| cell.trim()).collect();
     let Some(language) = language(&headers) else {
         let paypal = headers.contains(&REFERENCE);
         return Err(if paypal {
@@ -420,8 +420,8 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
     for (count, row) in rows.enumerate() {
         // Fewer rows than bytes, so one more is never past `usize`.
         options.limits.admit_entries(count.saturating_add(1))?;
-        if row.cells.len() != header.cells.len() {
-            return Err(Error::RaggedRow { line: row.line });
+        if row.cells().len() != header.cells().len() {
+            return Err(Error::RaggedRow { line: row.line() });
         }
         let Some(event) = rollup.columns.told(row, language.event) else {
             continue;
@@ -432,7 +432,7 @@ pub fn read(bytes: &[u8], options: &Options) -> Result<Vec<Statement>, Error> {
         }
         let conversion = language.conversions.contains(&event.as_str());
         if !conversion && !language.payments.contains(&event.as_str()) {
-            return Err(Error::UnknownEvent { line: row.line });
+            return Err(Error::UnknownEvent { line: row.line() });
         }
         let id = rollup.columns.told(row, language.id);
         let reference = rollup.columns.told(row, REFERENCE);
