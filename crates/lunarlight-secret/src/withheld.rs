@@ -123,6 +123,9 @@ impl<'a> Withholder<'a> {
     /// cannot be withheld one way in a log and another way on a settings page.
     #[must_use]
     pub fn withheld_by(&self, line: &str, vouched_for: &dyn Fn(&str) -> bool) -> String {
+        // A JWT is known by its shape wherever it stands, before the line is read for a
+        // name: no list vouches for one.
+        let line = &self.without_tokens(line);
         let Some((at, separator)) = line
             .char_indices()
             .find(|(_, character)| *character == ':' || *character == '=')
@@ -434,6 +437,64 @@ impl<'a> Withholder<'a> {
         let (_, query) = token.split_once('?')?;
         query.contains('=').then(|| self.without_query(token))
     }
+}
+
+impl Withholder<'_> {
+    /// `text` with each JWT in it withheld.
+    ///
+    /// A service that refuses a bearer token says so with the token in its sentence, and
+    /// a JWT turns up there bare, with no name in front of it to say what it is. Its
+    /// shape says it alone: a header and a payload in base64url, each a JSON object and
+    /// so starting `eyJ`, the `{"` it encodes, joined by dots to what follows them. No
+    /// word of a sentence has that shape, so this rule fires in prose where the others
+    /// wait for a name.
+    fn without_tokens(&self, text: &str) -> String {
+        let mut shown = String::new();
+        let mut rest = text;
+        while let Some((start, end)) = jwt_in(rest) {
+            shown.push_str(rest.get(..start).unwrap_or_default());
+            shown.push_str(self.marker);
+            rest = rest.get(end..).unwrap_or_default();
+        }
+        shown.push_str(rest);
+        shown
+    }
+}
+
+/// Whether `byte` is one base64url writes.
+const fn is_base64url(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+}
+
+/// How many of the bytes at the start of `text` base64url writes.
+fn base64url_run(text: &str) -> usize {
+    text.bytes().take_while(|&byte| is_base64url(byte)).count()
+}
+
+/// Where the first JWT in `text` starts and ends: a run of base64url that starts `eyJ`
+/// where no base64url stands before it, a dot, another such run, a dot, and every
+/// base64url and dot after that, the signature and the parts of an encrypted token.
+fn jwt_in(text: &str) -> Option<(usize, usize)> {
+    text.match_indices("eyJ").find_map(|(start, _)| {
+        let first = start == 0
+            || !text
+                .as_bytes()
+                .get(start.checked_sub(1)?)
+                .is_some_and(|&byte| is_base64url(byte));
+        let header = text.get(start..)?;
+        let dot = base64url_run(header);
+        let payload = header.get(dot..)?.strip_prefix('.')?;
+        let second = payload
+            .strip_prefix("eyJ")
+            .map(|_| base64url_run(payload))?;
+        let after = payload.get(second..)?.strip_prefix('.')?;
+        let rest = after
+            .bytes()
+            .take_while(|&byte| is_base64url(byte) || byte == b'.')
+            .count();
+        let end = text.len().checked_sub(after.len())?.checked_add(rest)?;
+        first.then_some((start, end))
+    })
 }
 
 /// One line of prose as it is safe to show, with [`REDACTED`] in place of each

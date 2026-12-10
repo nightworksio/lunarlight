@@ -883,3 +883,29 @@ fn a_name_is_compared_in_lower_case_without_what_parts_its_words() {
     assert_eq!(plain_name("_- "), "");
     assert!(is_secret("TO_KEN") && is_secret("api key"));
 }
+
+#[test]
+fn a_bare_jwt_is_withheld_by_its_shape() {
+    let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl";
+    assert_eq!(
+        withheld(&format!("the token {jwt} has expired")),
+        "the token [REDACTED] has expired"
+    );
+    assert_eq!(withheld(&format!("({jwt}),")), "([REDACTED]),");
+    assert_eq!(withheld(&format!("\"{jwt}\"")), "\"[REDACTED]\"");
+    // Unsigned, and encrypted in five parts, each withheld to its end.
+    assert_eq!(withheld("eyJhbGciOiJub25lIn0.eyJ4IjoxfQ."), "[REDACTED]");
+    assert_eq!(withheld("eyJh.eyJi.a.b-c.d_e x"), "[REDACTED] x");
+    assert_eq!(withheld(&format!("{jwt}/{jwt}")), "[REDACTED]/[REDACTED]");
+    // What only starts like one, or runs on from a word, is prose.
+    for kept in [
+        "eyJhbGci",
+        "eyJh.eyJi",
+        "eyJh.xyz.abc",
+        "keyJh.eyJi.c",
+        "eyJh..eyJi.c",
+        "a.eyJi.c",
+    ] {
+        assert_eq!(withheld(kept), kept, "{kept}");
+    }
+}
