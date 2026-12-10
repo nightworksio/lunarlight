@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/compound-alone",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"formats\":[\"compound\"]}"
+  },
+  "expect": {
+    "error": "formats"
+  }
+}
