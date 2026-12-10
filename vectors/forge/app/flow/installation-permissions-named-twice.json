@@ -1,0 +1,46 @@
+{
+  "component": "forge",
+  "case": "app/flow/installation-permissions-named-twice",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "id": 1
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"permissions\": {\"é\": \"read\", \"z\": \"write\", \"a\": \"read\", \"a\": \"write\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 1,
+        "app": null,
+        "account": null,
+        "target": null,
+        "selection": null,
+        "permissions": {
+          "a": "write",
+          "z": "write",
+          "é": "read"
+        },
+        "suspended": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/app/installations/1",
+          "body": null
+        }
+      ]
+    }
+  }
+}

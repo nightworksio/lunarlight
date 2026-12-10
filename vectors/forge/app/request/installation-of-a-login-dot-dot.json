@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "app/request/installation-of-a-login-dot-dot",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "organization": ".."
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "app/flow/token-for-a-repository-not-installed",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42,
+        "repositories": [
+          "Hello-World"
+        ],
+        "permissions": [
+          [
+            "issues",
+            "write"
+          ],
+          [
+            "contents",
+            "read"
+          ]
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 422,
+        "headers": [],
+        "body": "{\"message\": \"There is at least one repository that does not exist or is not accessible to the parent installation.\", \"documentation_url\": \"https://docs.github.com/rest\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}

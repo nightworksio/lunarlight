@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "app/request/token-permission-twice",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42,
+        "permissions": [
+          [
+            "issues",
+            "read"
+          ],
+          [
+            "issues",
+            "write"
+          ]
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

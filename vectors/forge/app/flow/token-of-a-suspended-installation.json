@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "app/flow/token-of-a-suspended-installation",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42
+      }
+    },
+    "answers": [
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"message\": \"This installation has been suspended\", \"documentation_url\": \"https://docs.github.com/rest/apps/apps#create-an-installation-access-token-for-an-app\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

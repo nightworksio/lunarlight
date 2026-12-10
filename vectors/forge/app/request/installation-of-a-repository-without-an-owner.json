@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "app/request/installation-of-a-repository-without-an-owner",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "repository": "app"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_repository"
+  }
+}

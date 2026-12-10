@@ -1,0 +1,45 @@
+{
+  "component": "forge",
+  "case": "app/flow/installation-of-a-bot",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "id": 1
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"account\": {\"login\": \"acme[bot]\", \"type\": \"Bot\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 1,
+        "app": null,
+        "account": {
+          "login": "acme[bot]",
+          "bot": true
+        },
+        "target": null,
+        "selection": null,
+        "permissions": {},
+        "suspended": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/app/installations/1",
+          "body": null
+        }
+      ]
+    }
+  }
+}

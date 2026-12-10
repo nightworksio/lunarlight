@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:repository/|request/|answer/|pages/|flow/|event/)"
+      "pattern": "^(?:repository/|request/|answer/|pages/|flow/|event/|app/jwt/|app/request/|app/flow/)"
     },
     "component": {
       "const": "forge"

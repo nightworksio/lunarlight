@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "app/flow/installation-permission-not-text",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "id": 1
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"permissions\": {\"contents\": 1}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

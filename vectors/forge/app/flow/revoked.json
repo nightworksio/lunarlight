@@ -1,0 +1,32 @@
+{
+  "component": "forge",
+  "case": "app/flow/revoked",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "ghs_<>16C7e42F292c6912E7710c838347Ae178B4a"
+    },
+    "call": {
+      "revoke_installation_token": {}
+    },
+    "answers": [
+      {
+        "status": 204,
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "DELETE",
+          "url": "https://api.github.com/installation/token",
+          "body": null
+        }
+      ]
+    }
+  }
+}

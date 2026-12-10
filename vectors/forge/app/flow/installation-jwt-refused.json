@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "app/flow/installation-jwt-refused",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "id": 1
+      }
+    },
+    "answers": [
+      {
+        "status": 401,
+        "headers": [],
+        "body": "{\"message\": \"'Expiration time' claim ('exp') is too far in the future\", \"documentation_url\": \"https://docs.github.com/rest\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

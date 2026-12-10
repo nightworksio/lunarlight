@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "app/flow/token-longer-than-is-read",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42
+      }
+    },
+    "answers": [
+      {
+        "status": 201,
+        "headers": [],
+        "body": null
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "component": "forge",
+  "case": "app/request/token-permissions-alone",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42,
+        "permissions": [
+          [
+            "actions",
+            "write"
+          ]
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://api.github.com/app/installations/42/access_tokens",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Authorization: Bearer eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "permissions": {
+          "actions": "write"
+        }
+      }
+    }
+  }
+}

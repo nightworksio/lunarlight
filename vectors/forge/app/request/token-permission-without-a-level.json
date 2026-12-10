@@ -1,0 +1,24 @@
+{
+  "component": "forge",
+  "case": "app/request/token-permission-without-a-level",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42,
+        "permissions": [
+          [
+            "issues",
+            ""
+          ]
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

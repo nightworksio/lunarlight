@@ -88,9 +88,9 @@ component's to say.
   surrogate, so every language's JSON reader takes it.
 - A text that may hold a credential's shape has a seam in it, `<>`, where a
   secret scanner would otherwise match it, in the components whose own
-  README says so (`redact`, `webhook` and `oauth`). An implementation
-  removes every `<>` from every string of `input` and `expect`, keys
-  included, before it uses them.
+  README says so (`redact`, `webhook`, `oauth` and `forge`). An
+  implementation removes every `<>` from every string of `input` and
+  `expect`, keys included, before it uses them.
 
 ### Bytes and text that is not UTF-8
 
@@ -198,7 +198,7 @@ validator, and is written from the row.
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
 | `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | one kind: a feed read |
 | `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directory: `below/` |
-| `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `flow/` or `event/` |
+| `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `flow/` or `event/`, or a GitHub App's `app/jwt/`, `app/request/` or `app/flow/` |
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directory: `discord/` or `slack/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |

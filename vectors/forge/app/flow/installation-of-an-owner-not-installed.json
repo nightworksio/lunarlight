@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "app/flow/installation-of-an-owner-not-installed",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "owner": "octocat"
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/orgs/octocat/installation",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/users/octocat/installation",
+          "body": null
+        }
+      ]
+    }
+  }
+}

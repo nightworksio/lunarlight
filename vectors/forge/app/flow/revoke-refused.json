@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "app/flow/revoke-refused",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "ghs_<>16C7e42F292c6912E7710c838347Ae178B4a"
+    },
+    "call": {
+      "revoke_installation_token": {}
+    },
+    "answers": [
+      {
+        "status": 401,
+        "headers": [],
+        "body": "{\"message\": \"Bad credentials\", \"documentation_url\": \"https://docs.github.com/rest\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

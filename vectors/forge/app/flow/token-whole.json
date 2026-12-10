@@ -1,0 +1,44 @@
+{
+  "component": "forge",
+  "case": "app/flow/token-whole",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42
+      }
+    },
+    "answers": [
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"token\": \"ghs_<>16C7e42F292c6912E7710c838347Ae178B4a\", \"expires_at\": \"2026-11-16T13:00:00Z\", \"permissions\": {\"contents\": \"read\", \"metadata\": \"read\"}, \"repository_selection\": \"all\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "token": "ghs_<>16C7e42F292c6912E7710c838347Ae178B4a",
+        "expires": "2026-11-16T13:00:00Z",
+        "permissions": {
+          "contents": "read",
+          "metadata": "read"
+        },
+        "selection": "all",
+        "repositories": null,
+        "within": true
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/app/installations/42/access_tokens",
+          "body": null
+        }
+      ]
+    }
+  }
+}

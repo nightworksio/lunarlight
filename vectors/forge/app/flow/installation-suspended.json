@@ -1,0 +1,42 @@
+{
+  "component": "forge",
+  "case": "app/flow/installation-suspended",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "id": 1
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 1, \"app_id\": 2, \"account\": null, \"target_type\": \"Enterprise\", \"suspended_at\": \"2026-03-04T05:06:07+01:00\", \"suspended_by\": {\"login\": \"admin\", \"type\": \"User\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 1,
+        "app": 2,
+        "account": null,
+        "target": "Enterprise",
+        "selection": null,
+        "permissions": {},
+        "suspended": "2026-03-04T04:06:07Z"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/app/installations/1",
+          "body": null
+        }
+      ]
+    }
+  }
+}

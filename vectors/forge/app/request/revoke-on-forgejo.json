@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "app/request/revoke-on-forgejo",
+  "input": {
+    "forge": "forgejo",
+    "token": {
+      "access": "ghs_<>16C7e42F292c6912E7710c838347Ae178B4a"
+    },
+    "call": {
+      "revoke_installation_token": {}
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

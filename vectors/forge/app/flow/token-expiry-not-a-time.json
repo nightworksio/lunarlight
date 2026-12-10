@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "app/flow/token-expiry-not-a-time",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42
+      }
+    },
+    "answers": [
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"token\": \"ghs_<>16C7e42F292c6912E7710c838347Ae178B4a\", \"expires_at\": \"in an hour\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

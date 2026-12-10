@@ -1,0 +1,71 @@
+{
+  "component": "forge",
+  "case": "app/flow/token-made",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42,
+        "repositories": [
+          "Hello-World"
+        ],
+        "permissions": [
+          [
+            "issues",
+            "write"
+          ],
+          [
+            "contents",
+            "read"
+          ]
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"token\": \"ghs_<>16C7e42F292c6912E7710c838347Ae178B4a\", \"expires_at\": \"2016-07-11T22:14:10Z\", \"permissions\": {\"issues\": \"write\", \"contents\": \"read\"}, \"repository_selection\": \"selected\", \"repositories\": [{\"id\": 1296269, \"node_id\": \"MDEwOlJlcG9zaXRvcnkxMjk2MjY5\", \"name\": \"Hello-World\", \"full_name\": \"octocat/Hello-World\", \"owner\": {\"login\": \"octocat\", \"id\": 1, \"type\": \"User\", \"site_admin\": false}, \"private\": false, \"html_url\": \"https://github.com/octocat/Hello-World\", \"description\": \"This your first repo!\", \"fork\": false, \"url\": \"https://api.github.com/repos/octocat/Hello-World\", \"default_branch\": \"master\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "token": "ghs_<>16C7e42F292c6912E7710c838347Ae178B4a",
+        "expires": "2016-07-11T22:14:10Z",
+        "permissions": {
+          "issues": "write",
+          "contents": "read"
+        },
+        "selection": "selected",
+        "repositories": [
+          {
+            "id": 1296269,
+            "name": "Hello-World",
+            "full_name": "octocat/Hello-World"
+          }
+        ],
+        "within": true
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/app/installations/42/access_tokens",
+          "body": {
+            "repositories": [
+              "Hello-World"
+            ],
+            "permissions": {
+              "issues": "write",
+              "contents": "read"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

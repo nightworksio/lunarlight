@@ -1,0 +1,59 @@
+{
+  "component": "forge",
+  "case": "app/flow/token-reaching-none",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42,
+        "repositories": [
+          "app"
+        ],
+        "permissions": [
+          [
+            "actions",
+            "write"
+          ]
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"token\": \"ghs_<>16C7e42F292c6912E7710c838347Ae178B4a\", \"expires_at\": \"2026-11-16T13:00:00Z\", \"permissions\": {\"actions\": \"write\"}, \"repository_selection\": \"selected\", \"repositories\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "token": "ghs_<>16C7e42F292c6912E7710c838347Ae178B4a",
+        "expires": "2026-11-16T13:00:00Z",
+        "permissions": {
+          "actions": "write"
+        },
+        "selection": "selected",
+        "repositories": [],
+        "within": false
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/app/installations/42/access_tokens",
+          "body": {
+            "repositories": [
+              "app"
+            ],
+            "permissions": {
+              "actions": "write"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
