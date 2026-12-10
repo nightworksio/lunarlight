@@ -11,8 +11,8 @@ the Rust crates do:
 - `utf8`, `textOf` and `lossy`: a text as UTF-8, and bytes as the text they
   are, strictly or with U+FFFD for each byte that is none. A byte order mark
   is a character of the text, and is kept.
-- `joined` and `same`: several runs of bytes as one, and whether two hold the
-  same.
+- `joined`, `same` and `bytewise`: several runs of bytes as one, whether two
+  hold the same, and their order as bytes compare.
 - `base64`, `fromBase64` and `fromLenientBase64`: standard Base64, written
   padded or not, read back only where it is written exactly as an encoder
   writes it, or as leniently as a secret may be hidden in it.

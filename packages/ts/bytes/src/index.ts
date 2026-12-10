@@ -14,6 +14,7 @@ export { RefusedAt } from './refused.ts';
 export { hex, Sha256, sha256 } from './sha256.ts';
 export {
     type Bytes,
+    bytewise,
     debugQuoted,
     decoderOf,
     first,

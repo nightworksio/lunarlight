@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { failures } from '../../tools/vectors.ts';
 import {
     base64,
+    bytewise,
     counts,
     debugQuoted,
     decoderOf,
@@ -124,6 +125,17 @@ test('bytes are the same where each is, and as many', () => {
     expect(same(utf8('ab'), utf8('a'))).toBe(false);
     expect(same(utf8('a'), utf8('ab'))).toBe(false);
     expect(same(new Uint8Array(), new Uint8Array())).toBe(true);
+});
+
+test('bytes are ordered by the first that differs, and a shorter before a longer it begins', () => {
+    expect(bytewise(utf8('ab'), utf8('ac'))).toBeLessThan(0);
+    expect(bytewise(utf8('ac'), utf8('ab'))).toBeGreaterThan(0);
+    expect(bytewise(utf8('ab'), utf8('ab'))).toBe(0);
+    expect(bytewise(utf8('a'), utf8('ab'))).toBeLessThan(0);
+    expect(bytewise(utf8('ab'), utf8('a'))).toBeGreaterThan(0);
+    expect(bytewise(Uint8Array.of(0), new Uint8Array())).toBeGreaterThan(0);
+    expect(bytewise(new Uint8Array(), new Uint8Array())).toBe(0);
+    expect(bytewise(Uint8Array.of(0x7f), Uint8Array.of(0x80))).toBeLessThan(0);
 });
 
 test('Base64 is written as every encoder writes it, and read back only as it is written', () => {

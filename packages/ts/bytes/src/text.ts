@@ -120,6 +120,20 @@ export function joined(parts: readonly Uint8Array[]): Bytes {
     return all;
 }
 
+/**
+ * The order of `one` and `other` by their bytes, a shorter before a longer it begins: below zero
+ * where `one` comes first, zero where they are the same, above zero where `other` does. For text
+ * written as UTF-8 it is the order of the characters, and for CBOR the order of map keys.
+ */
+export function bytewise(one: Uint8Array, other: Uint8Array): number {
+    const at = one.findIndex((byte, index) => byte !== other[index]);
+    if (at < 0) {
+        return one.length - other.length;
+    }
+    // The first that differs is a byte of `one`, and past the end of `other` where that is shorter.
+    return Number(one[at]) - (other[at] ?? -1);
+}
+
 /** Whether `one` and `other` hold the same bytes. Not for a secret: it stops where they differ. */
 export function same(one: Uint8Array, other: Uint8Array): boolean {
     return one.length === other.length && one.every((byte, at) => byte === other[at]);
