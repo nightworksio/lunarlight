@@ -1,4 +1,4 @@
-import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
+import { counts, fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 import { UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
@@ -27,19 +27,17 @@ export class Limits {
     /**
      * Limits of at most `bytes` bytes of UTF-8 of a file read.
      *
-     * @throws {RangeError} where the bound is negative
+     * @throws {RangeError} where the bound is not a whole number, or is negative
      */
     constructor(bytes: number = BYTES) {
-        if (bytes < 0) {
-            throw new RangeError('limits are not negative');
-        }
+        counts(bytes);
         this.#bytes = bytes;
     }
 
     /**
      * The same limits, reading at most `bytes` bytes of UTF-8 of a file.
      *
-     * @throws {RangeError} where the bound is negative
+     * @throws {RangeError} where the bound is not a whole number, or is negative
      */
     bytes(bytes: number): Limits {
         return new Limits(bytes);

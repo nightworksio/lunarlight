@@ -97,8 +97,8 @@ test('a file is read within its limits, in bytes', () => {
         new Limits(3).mostBytes(),
         set.mostBytes(),
     ]).toEqual([BYTES, 0, 3, cassette.length]);
-    expect(() => new Limits(-1)).toThrow(new RangeError('limits are not negative'));
-    expect(() => new Limits().bytes(-1)).toThrow(new RangeError('limits are not negative'));
+    expect(() => new Limits(-1)).toThrow(new RangeError('a limit is a count, not -1'));
+    expect(() => new Limits().bytes(0.5)).toThrow(new RangeError('a limit is a count, not 0.5'));
 });
 
 test('a whole number may have a point', () => {
