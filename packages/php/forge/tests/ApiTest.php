@@ -176,6 +176,12 @@ final class ApiTest extends TestCase
         ] as [$api, $path]) {
             self::assertSame(Kind::BadRepository, self::refused(static fn() => $api->repository($path)));
         }
+        // A path of millions of slashes is refused by its length, before it is cut into names.
+        $slashes = str_repeat('/', 20 * 1024 * 1024);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        self::assertSame(Kind::BadRepository, self::refused(static fn() => Api::gitlab()->repository($slashes)));
+        self::assertLessThan($before + 1024 * 1024, memory_get_peak_usage());
     }
 
     public function testWhatIsAskedIsRefusedBeforeItIsSent(): void

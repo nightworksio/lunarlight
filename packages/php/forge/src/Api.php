@@ -192,12 +192,16 @@ final readonly class Api
      */
     public function repository(#[SensitiveParameter] string $path): Repository
     {
+        // The length is asked first, so a path of millions of slashes is never cut into its names.
+        if (\strlen($path) > Repository::MOST_PATH) {
+            throw new ForgeError(Kind::BadRepository);
+        }
         $names = explode('/', $path);
         $counted = $this->forge === Forge::GitLab
             ? \count($names) >= 2 && \count($names) <= Repository::MOST_GITLAB_NAMES
             : \count($names) === 2;
         $named = array_all($names, static fn(string $name): bool => !\in_array($name, ['', '.', '..'], true));
-        if (\strlen($path) > Repository::MOST_PATH || !$counted || !$named) {
+        if (!$counted || !$named) {
             throw new ForgeError(Kind::BadRepository);
         }
         $url = $this->forge === Forge::GitLab
