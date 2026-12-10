@@ -377,9 +377,12 @@ final class WithholderTest extends TestCase
     /** Starts of token after token, finished or not, are read in time linear in the text. */
     public function testStartsOfTokenAfterTokenAreReadInTimeLinearInTheText(): void
     {
-        self::assertSame('[REDACTED]', Withholder::standard()->withheld(str_repeat('eyJ.a.', 100_000)));
-        $unfinished = str_repeat('eyJ..a. ', 100_000);
+        $run = str_repeat('eyJ', 200_000);
+        self::assertSame($run, Withholder::standard()->withheld($run));
+        $unfinished = str_repeat('eyJhbGciOiIifQ..a.%0A', 50_000);
         self::assertSame($unfinished, Withholder::standard()->withheld($unfinished));
+        $finished = str_repeat('eyJhbGciOiIifQ.eyJ.%0A', 50_000);
+        self::assertSame(str_repeat('[REDACTED]%0A', 50_000), Withholder::standard()->withheld($finished));
     }
 
     /**

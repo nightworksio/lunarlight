@@ -25,6 +25,7 @@ final class TablesTest extends TestCase
         yield 'credential words' => ['CREDENTIAL_WORDS', Withholder::CREDENTIAL_WORDS];
         yield 'account words' => ['ACCOUNT_WORDS', Withholder::ACCOUNT_WORDS];
         yield 'whole words' => ['WHOLE_WORDS', Withholder::WHOLE_WORDS];
+        yield 'the JWT rule' => ['JWT', Withholder::JWT];
         yield 'secret headers' => ['SECRET_HEADERS', Names::SECRET_HEADERS];
         yield 'key length' => ['KEY_LENGTH', Address::KEY_LENGTH];
         yield 'redacted' => ['REDACTED', Secret::REDACTED];

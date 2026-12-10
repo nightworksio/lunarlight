@@ -12,6 +12,7 @@ use Lunarlight\Bytes\Pcre;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Secret\Internal\Address;
+use Lunarlight\Secret\Internal\Jwts;
 use Lunarlight\Secret\Internal\Names;
 use SensitiveParameter;
 
@@ -45,24 +46,34 @@ final readonly class Withholder
     public const string REDACTED = Secret::REDACTED;
 
     /**
-     * A JWT, withheld by its shape, where no base64url stands before it. A signed one is a header
-     * and a payload in base64url, each a JSON object opening `{"`, as every JOSE library writes
-     * one, and so starting `eyJ`, joined by dots to the signature after them. An encrypted one is
-     * such a header and four parts after it, each after a dot: the encrypted key, which is empty
-     * where the key is agreed beforehand (`dir`), the initialization vector, the ciphertext and
-     * the tag, none of which has a shape of its own, so five parts are what tell it. Every
-     * base64url and dot after them is withheld with them, so that nothing a token carries past
-     * them is left showing. A service that refuses a bearer token says so with the token in its
-     * sentence, with no name in front of it.
+     * The one rule a JWT is told by, as a pattern PCRE, JavaScript and Rust read alike: what may
+     * stand before it, then the token itself as the first group. It is the Rust crate's, which
+     * `lunarlight-redact` takes as its `jwt` shape, so a token is the same token to every reader.
      *
-     * A header or payload whose JSON opens with white space, as `{ "` does, which encodes as
-     * `eyAi`, is not matched: no JOSE library writes one, and a start widened to every encoding of
-     * `{` would take in words of prose. Each start is read for at most five parts, so the time
-     * stays linear in the text.
+     * - The header is a JSON object, which every JOSE library writes opening `{"`, so it starts
+     *   `eyJ`. It names its algorithm, so it is at least `{"alg":""}`, fourteen characters: `eyJ`
+     *   and eleven more, which keeps out a short word that happens to start `eyJ`. A header whose
+     *   JSON opens with white space (`eyAi`) is not taken: no JOSE library writes one, and a start
+     *   widened to every encoding of `{` would take in words of prose.
+     * - A signed token is the header, the payload and the signature. The payload of a JWT is its
+     *   claims, a JSON object (RFC 7519, section 7.2), so it starts `eyJ` too; that second anchor
+     *   keeps a dotted name after a header out, so no part needs a length of its own. The
+     *   signature may be empty: an unsecured JWT still carries the claims somebody presents.
+     * - An encrypted token is the header and four parts: the encrypted key, empty where the key is
+     *   agreed beforehand (`dir`, ECDH-ES), then the initialization vector, the ciphertext and the
+     *   tag, none of them empty. Five parts are what tell one, and it is tried first, so that no
+     *   two of its parts are left showing.
+     * - What stands before it is the start, a byte base64url does not write, or an escape, `\n`,
+     *   `\r`, `\t` or a percent-encoded byte: a token logged inside a JSON string or a URL follows
+     *   one, and the escape's last characters are base64url's own.
+     * - It ends at its last part: a full stop after it is the sentence's.
+     *
+     * Each place a search may start reads at most five parts, so the time stays linear in the
+     * text, also where PCRE goes back to try another way.
      */
-    private const string JWT = '/(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]*\.'
-        . '(?:eyJ[A-Za-z0-9_-]*\.|[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-])'
-        . '[A-Za-z0-9_.-]*/';
+    public const string JWT = '(?:^|[^A-Za-z0-9_-]|\\\\[nrt]|%[0-9A-Fa-f]{2})'
+        . '(eyJ[A-Za-z0-9_-]{11,}\.(?:[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'
+        . '|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*))';
 
     /**
      * The words that name a credential itself: a setting called by one is secret, and a path
@@ -214,7 +225,7 @@ final readonly class Withholder
     {
         // A JWT is known by its shape wherever it stands, before the line is read for a name: no
         // list vouches for one.
-        $line = Pcre::replacedBy(self::JWT, fn(): string => $this->marker, Utf8::lossy($line));
+        $line = Jwts::withheld(Utf8::lossy($line), $this->marker);
         $at = strcspn($line, ':=');
         if ($at === \strlen($line)) {
             return $line;
