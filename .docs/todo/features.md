@@ -373,7 +373,14 @@ the architecture table lands with the crate.
       software; a chained format listed with no roots is refused when
       the relying party is built, unless the caller opts in; and real
       authenticators' samples come from py_webauthn (BSD-3) or
-      SimpleWebAuthn (MIT), each with its licence beside it.
+      SimpleWebAuthn (MIT), each with its licence beside it. Confirmed
+      after phase 5: `crypto`'s certificate reader takes ECDSA written with
+      a NULL parameter and a negative serial number, as real authenticators
+      write them, and a strict setting refuses both; a basic-constraints
+      default written out is still refused; a TPM statement signed with
+      RS1 is taken wherever `tpm` is; a record says `certified` or
+      `uncertified`; Apple's statement with an `alg` is refused; and TPM
+      manufacturer ids are not checked.
 - [ ] **P9.23 `ip`: address ranges, and special-use names.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, S) A new L0
       component, `ip`, with PHP and TS twins and vectors every language
@@ -542,6 +549,11 @@ the architecture table lands with the crate.
       `lunarlight-extractor`, S) Dependabot's commit message read into
       the packages it bumps, from and to, beside P9.33's titles, in the
       crate and its TS twin, with vectors; a consumer reads it today.
+- [ ] **P9.43 `webauthn`: Android keys checked against Google's
+      revocation list.** (agent: `lunarlight-extractor`, S) The caller
+      hands the status list in as it hands roots, and a key whose
+      certificate it revokes is refused, in the crate and its TS twin,
+      with vectors.
 
 Not now, each with what would change that:
 
