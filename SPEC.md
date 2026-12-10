@@ -293,7 +293,7 @@ answer is asked through its question loop.
 | `glob`, `codeowners` | package | no | no | no | A PHP application asks who owns the paths a change touches, as the forge asks it; a file is read once and is small, which crossing into a binding costs more than. No TypeScript application asks it. |
 | `ip` | package | package | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into a binding costs more than. |
 | `named` | package | package | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into a binding costs more than. The macro that finds a name in a closed set is Rust's alone. |
-| `cbor` | package | no | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into a binding costs more than. |
+| `cbor` | package | package | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into a binding costs more than. |
 | `csv` | package | package | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
 | `token` | package | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; each package signs and checks with its own language's `crypto`. |
 | `webpush` | package | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; each package signs and seals with its own language's `crypto-rustcrypto`, as the crate does through its ports. |

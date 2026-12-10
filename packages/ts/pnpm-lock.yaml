@@ -312,6 +312,12 @@ importers:
 
   clock: {}
 
+  cbor:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   ci:
     dependencies:
       '@nightworksio/lunarlight-bytes':

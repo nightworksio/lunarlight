@@ -20,6 +20,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // reads it, a text cut after its first characters, and the bytes and the depth every reader's
     // limits hold. Raised to hold what the packages share.
     bytes: 3_100,
+    // The reader of CTAP2's canonical CBOR, each item asked as the crate asks it, with an integer
+    // held whole as a bigint; UTF-8 and the order of bytes are `bytes`'.
+    cbor: 2_300,
     cassette: 12_000,
     // Each CI told by its variable, the request for the run's ID token and its answer read, and the
     // JWT's claims checked; base64url is `crypto`'s, the request and the URL's checks `http`'s.
