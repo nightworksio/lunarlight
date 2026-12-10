@@ -17,7 +17,10 @@ use crate::message::{Message, Written};
 /// The delimiter of the form a message is sent to Mailgun in. It holds
 /// `=_`, which no quoted-printable body and no base64 holds, and no line
 /// of a message starts with `--` but a boundary of its own, none of which
-/// starts with this one, so no line of the message is read as it.
+/// starts with this one, so no line of the message is read as it. Each tag
+/// and each metadata value is written at the start of a line of the form,
+/// so one that starts with `--` or holds this is refused, and no line of
+/// either is read as it either.
 pub const FORM_BOUNDARY: &str = "=_form";
 /// `message` written within `api`'s bound, refused where it would be
 /// larger: the only way [`Message::written`] fails once the inline parts
@@ -86,13 +89,15 @@ pub(super) fn mailgun(api: &Api, message: &Message, extras: &Extras) -> Result<R
 /// characters, no tag twice in any case, since Mailgun reads a tag in any
 /// case as one; each variable's name of ASCII letters, digits, `_` and
 /// `-`, which a form's field is named by unquoted, and its value with no
-/// control character, no name twice; and the options within the bytes
-/// Mailgun takes.
+/// control character, no name twice; no tag and no value that the form
+/// would read as its boundary ([`bounding`]); and the options within the
+/// bytes Mailgun takes.
 fn mailgun_labels(extras: &Extras, options: &[(String, String)]) -> Result<(), Error> {
     let tags = extras.tags.len() <= MOST_MAILGUN_TAGS
         && extras.tags.iter().enumerate().all(|(at, tag)| {
             (1..=MOST_MAILGUN_TAG).contains(&tag.len())
                 && tag.bytes().all(|byte| matches!(byte, b' '..=b'~'))
+                && !bounding(tag)
                 && !extras
                     .tags
                     .iter()
@@ -105,6 +110,7 @@ fn mailgun_labels(extras: &Extras, options: &[(String, String)]) -> Result<(), E
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
             && !value.chars().any(char::is_control)
+            && !bounding(value)
     });
     let bytes = options
         .iter()
@@ -114,6 +120,15 @@ fn mailgun_labels(extras: &Extras, options: &[(String, String)]) -> Result<(), E
         return Err(Error::new(Kind::BadTag, Provider::Mailgun));
     }
     Ok(())
+}
+
+/// Whether `value`, written at the start of a line of the form, could be
+/// read as the form's boundary, which a line that starts with `--` and the
+/// boundary is: where it starts with `--` at all, or holds the boundary
+/// anywhere, since a reader that is lax about where a boundary may stand
+/// would find it there too.
+fn bounding(value: &str) -> bool {
+    value.starts_with("--") || value.contains(FORM_BOUNDARY)
 }
 
 /// The request sending `message` through Microsoft Graph's `sendMail`, of

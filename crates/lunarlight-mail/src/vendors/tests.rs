@@ -558,6 +558,16 @@ fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixte
     assert!(fine(
         &Extras::new().metadata("k", &"v".repeat(16 * 1024 - 3))
     ));
+    // A dash or two that do not start the line, and a boundary of another
+    // form, are no boundary of this one.
+    assert!(fine(
+        &Extras::new()
+            .tag("-release")
+            .tag("a--b")
+            .tag("=_for")
+            .metadata("k", "-")
+            .metadata("j", "x--y")
+    ));
     for extras in [
         Extras::new().tag("a").tag("b").tag("c").tag("d"),
         Extras::new().tag(&"t".repeat(129)),
@@ -570,6 +580,13 @@ fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixte
         Extras::new().metadata("k", "a\r\nb"),
         Extras::new().metadata("k", "1").metadata("k", "2"),
         Extras::new().metadata("k", &"v".repeat(16 * 1024 - 2)),
+        Extras::new().tag("--=_form--"),
+        Extras::new().tag("--"),
+        Extras::new().tag("--release"),
+        Extras::new().tag("a=_form"),
+        Extras::new().metadata("k", "--=_form--"),
+        Extras::new().metadata("k", "--"),
+        Extras::new().metadata("k", "x =_form y"),
     ] {
         let error = api.request(&message(), &extras).unwrap_err();
         assert_eq!(
