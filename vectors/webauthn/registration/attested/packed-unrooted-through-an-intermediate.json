@@ -1,0 +1,17 @@
+{
+  "component": "webauthn",
+  "case": "registration/attested/packed-unrooted-through-an-intermediate",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"unrooted\":\"allowed\"}",
+    "ceremony": "{\"challenge\":\"wRhKX934BF4T3Ef1S2H1pla2ZrWQGPFthw6SVumVIBI\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dXNlcg\"}",
+    "response": "{\"id\":\"yab1s0YtAoc_6gxWhiI0-Z8IFygITlEbt3YCAaiQVKU\",\"rawId\":\"yab1s0YtAoc_6gxWhiI0-Z8IFygITlEbt3YCAaiQVKU\",\"type\":\"public-key\",\"response\":{\"clientDataJSON\":\"eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoid1JoS1g5MzRCRjRUM0VmMVMySDFwbGEyWnJXUUdQRnRodzZTVnVtVklCSSIsIm9yaWdpbiI6Imh0dHBzOi8vZXhhbXBsZS5vcmciLCJjcm9zc09yaWdpbiI6ZmFsc2UsImV4dHJhRGF0YSI6ImNsaWVudERhdGFKU09OIG1heSBiZSBleHRlbmRlZCB3aXRoIGFkZGl0aW9uYWwgZmllbGRzIGluIHRoZSBmdXR1cmUsIHN1Y2ggYXMgdGhpczogOWE4Yk5ZaktDZ1dyQlhVLWZDbDFhZyJ9\",\"attestationObject\":\"o2NmbXRmcGFja2VkZ2F0dFN0bXSjY2FsZyZjc2lnWEcwRQIgPxnsSyKfRquMRe_ym5BP8QwDkNxAvxIW8Ep49M66NCUCIQD-cEGjJ1mv8FoPnybHCpmceihEUbqJI0odNIPCXiGSW2N4NWOCWQHGMIIBwjCCAUmgAwIBAgICEAEwCgYIKoZIzj0EAwIwMjEVMBMGA1UEAwwMSW50ZXJtZWRpYXRlMQwwCgYDVQQKDANXM0MxCzAJBgNVBAYTAkFBMCAXDTI0MDEwMTAwMDAwMFoYDzMwMjMxMjI4MTYwMDAwWjBfMR4wHAYDVQQDDBVXZWJBdXRobiB0ZXN0IHZlY3RvcnMxDDAKBgNVBAoMA1czQzEiMCAGA1UECwwZQXV0aGVudGljYXRvciBBdHRlc3RhdGlvbjELMAkGA1UEBhMCQUEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASpG6Q4lAndOKQoFBlAyo_rGsDXtDUFWBBKN3ekkyLzeYRA83izOYqy07t7-RMiyS6yNVb1mtCoNv7Ex2Y7Dk3DoyAwHjAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB_wQEAwIHgDAKBggqhkjOPQQDAgNnADBkAjA4NfIja-CdNTpjA7_Z9mGqMy19qSOjq8dXVoI4P0x5UfdW4GIh9h3Cg6kSz8mKRj0CMD4bfOfomN0yGxROsjw2P4GiEHXtkj_PpBLF-jgkv1D4D18V6M-XRE6zimcMKGLhwVkByjCCAcYwggFsoAMCAQICAiACMAoGCCqGSM49BAMCMGIxHjAcBgNVBAMMFVdlYkF1dGhuIHRlc3QgdmVjdG9yczEMMAoGA1UECgwDVzNDMSUwIwYDVQQLDBxBdXRoZW50aWNhdG9yIEF0dGVzdGF0aW9uIENBMQswCQYDVQQGEwJBQTAgFw0yNDAxMDEwMDAwMDBaGA8zMDIzMTIyODE2MDAwMFowMjEVMBMGA1UEAwwMSW50ZXJtZWRpYXRlMQwwCgYDVQQKDANXM0MxCzAJBgNVBAYTAkFBMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEfv1HnpyFrHuUB5FuGNZAfuuiFa01ALBqgREzQKqXZrZEmZRd3utCMAMUvZX8pwDkRuXcq1zkArLEyf5aL_H45sgZHU1vjVcCrUxc19oopryOqBf8s0z7kZ3DddkeKwX4oyMwITAPBgNVHRMBAf8EBTADAQH_MA4GA1UdDwEB_wQEAwIBBjAKBggqhkjOPQQDAgNIADBFAiA0YoBgezDpeo0jZICqhmmW8OiiMmDT0Me04r4PKpM_EAIhAL8BWLE7pKl64Mh4a0JwmDlII0uExskO61WZHI5aNVBeaGF1dGhEYXRhWKS_q8N0MpWLBjNg061kYcnEc1rn-O3UZZKl4PAUUrLktU0AAAAAh2yk9SBxw-myVQnvLN9-1gAgyab1s0YtAoc_6gxWhiI0-Z8IFygITlEbt3YCAaiQVKWlAQIDJiABIVggHPJ_JdpZEgikI5wuMk8QT1hVJUeaKe3u3YMPSOd66uUiWCBZ5LfabAEG4gbOOQyTq5ihWl7DiH5X8Mwr7OgDuSDEIw\"},\"clientExtensionResults\":{},\"authenticatorAttachment\":\"platform\"}",
+    "now": 1800000000
+  },
+  "expect": {
+    "ok": {
+      "record": "{\"aaguid\":\"876ca4f5-2071-c3e9-b255-09ef2cdf7ed6\",\"algorithm\":-7,\"attestation\":\"uncertified\",\"backup_eligible\":true,\"backup_state\":false,\"discoverable\":null,\"format\":\"packed\",\"id\":\"yab1s0YtAoc_6gxWhiI0-Z8IFygITlEbt3YCAaiQVKU\",\"key\":\"pQECAyYgASFYIBzyfyXaWRIIpCOcLjJPEE9YVSVHmint7t2DD0jneurlIlggWeS32mwBBuIGzjkMk6uYoVpew4h-V_DMK-zoA7kgxCM\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":true}",
+      "user_verified": true,
+      "extensions": null
+    }
+  }
+}

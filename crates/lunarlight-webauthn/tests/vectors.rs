@@ -34,12 +34,30 @@
 //! # Sources
 //!
 //! - `registration/spec/` and `authentication/spec/` are Web
-//!   Authentication Level 3's section 16.2 to 16.6, each under the
+//!   Authentication Level 3's section 16.2 to 16.16, each under the
 //!   configuration it holds under, and refused under the default where its
-//!   flags, drawn at random, do not hold under it.
+//!   flags, drawn at random, do not hold under it. Each attestation's chain
+//!   is checked to section 16.1's root, which the configuration gives as
+//!   the format's root, base64 with padding, as every other root.
+//! - `registration/real/py_webauthn/` and
+//!   `registration/real/simplewebauthn/` are registrations real
+//!   authenticators made, as the tests of
+//!   [py_webauthn](https://github.com/duo-labs/py_webauthn/tree/e2c5c26a61c2dbf9fb526c8a84596768826c0aee/tests)
+//!   (BSD-3-Clause, `tests/test_verify_registration_response_*.py`) and of
+//!   [SimpleWebAuthn](https://github.com/MasterKale/SimpleWebAuthn/tree/b1aa6ebe43917a012887de021b3488cf5af8fdf4/packages/server/src/registration)
+//!   (MIT, `verifications/**/*.test.ts` and
+//!   `verifyRegistrationResponse.test.ts`) keep them, each under the
+//!   licence beside its cases, `LICENSE.txt`. The authenticator's bytes
+//!   are as the source keeps them, written in base64url, and each is
+//!   answered at a moment its certificates hold. Apple's root and Google's
+//!   are as `py_webauthn`'s `webauthn/helpers/known_root_certs.py` keeps
+//!   them; a sample whose root neither keeps is answered with a chain that
+//!   reaches none taken.
 //! - Every other ceremony is one of those changed so that it fails one
 //!   check, or holds where a rule allows what it changed; one whose data
-//!   changed is signed again with the example's own private key.
+//!   changed is signed again with the example's own private key. A
+//!   certificate a refusal needs is built for these vectors and signed by
+//!   section 16.1's key, or by a key made for them alone.
 
 #[cfg(test)]
 mod runner {

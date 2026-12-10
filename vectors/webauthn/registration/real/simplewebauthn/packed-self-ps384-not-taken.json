@@ -1,0 +1,13 @@
+{
+  "component": "webauthn",
+  "case": "registration/real/simplewebauthn/packed-self-ps384-not-taken",
+  "input": {
+    "configuration": "{\"id\":\"localhost\",\"name\":\"Real\",\"origins\":[\"http://localhost:8000\"],\"user_verification\":\"preferred\"}",
+    "ceremony": "{\"challenge\":\"p-jaXHfYJdld6y5nrIsa6rnZf6rgSC-Fo1q7ASMU7k8\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dXNlcg\"}",
+    "response": "{\"id\":\"BCwirFmTkTdTUjVqn_uSy-UOSK-iMBgzpfFunE-Hnb0\",\"rawId\":\"BCwirFmTkTdTUjVqn_uSy-UOSK-iMBgzpfFunE-Hnb0\",\"type\":\"public-key\",\"response\":{\"clientDataJSON\":\"eyJvcmlnaW4iOiJodHRwOi8vbG9jYWxob3N0OjgwMDAiLCJjaGFsbGVuZ2UiOiJwLWphWEhmWUpkbGQ2eTVucklzYTZyblpmNnJnU0MtRm8xcTdBU01VN2s4IiwidHlwZSI6IndlYmF1dGhuLmNyZWF0ZSJ9\",\"attestationObject\":\"o2NmbXRmcGFja2VkZ2F0dFN0bXSiY2FsZzglY3NpZ1kBAB7Tn5jK2sn5U4SBuxYzmR-Rg6iU5nox23mUxw6c10RsWcCw0h3aSKaon3gcn_Sfy8cov1YSsJVeUy9jVYJSpfQSS9ZMZXD5btGPf_YKH34j9YSGyTyutquZRxJ01mou2krDIaiXJOGLFpCJfVUBe-ben68MESby_Q2VFA6u3pjayC6Tu_iUJKPwdWPPaJM2P2KwyYtPy2jGIKqn6UFekfHOKpIDInW7QmzZF6JKUXNWqmwddq0vfzBpHlcyCBRDKmbGv667lkOUz9d7h_Lw0ho2HBrqEQuXhfmog5viDsezgHjQ196JZTwIgAO20vWioXiDWwJKjXGUmQxt9OGlQ1doYXV0aERhdGFZAWZJlg3liA6MaHQ0Fw9kdmBbj-SuuaKGMseZXPO6gx2XY0EAAABjBuy6aWZcQpm9f0NUYyTRzQAgBCwirFmTkTdTUjVqn_uSy-UOSK-iMBgzpfFunE-Hnb2kAQMDOCUgWQEApgFt6NaWotNSJIfFKOsdNlOtc7vdG7b78Rrnk7oCyUYg9PFVXRhgwSNAKBwimjeRILxcra5roznykpbcv3RIWNaej-tfxG2KYINh5ts8V2I3R2PgtlgwMfSSH9tv65gAzAFRk7tyizHelODhhNUbMVPMc-qTmnBzZANd06w0PN8xnWgCHPaG2MHZkFAOqiNkL4Kv0PPFbQTpy9HZd9ofdQhpKL71iXU4pMFJSSLG8jhY-HM2EwBM2HBTqb06qDjt6UOThCqCqd-ltNRllKWfstkUKQT0XOB-NpZ88037onupO2qDaMSudwolToh3-muuGAYCSANRS3TcNPuYP-s-6yFDAQAB\",\"transports\":[]},\"clientExtensionResults\":{}}",
+    "now": 1800000000
+  },
+  "expect": {
+    "error": "algorithm"
+  }
+}

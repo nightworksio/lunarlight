@@ -1,0 +1,77 @@
+{
+  "component": "webauthn",
+  "case": "registration-options/direct-for-packed-roots",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"roots\":{\"packed\":[\"MIICBzCCAa2gAwIBAgIRAO1/kF2L0LQU0XhJExcKkLYwCgYIKoZIzj0EAwIwYjEeMBwGA1UEAwwVV2ViQXV0aG4gdGVzdCB2ZWN0b3JzMQwwCgYDVQQKDANXM0MxJTAjBgNVBAsMHEF1dGhlbnRpY2F0b3IgQXR0ZXN0YXRpb24gQ0ExCzAJBgNVBAYTAkFBMCAXDTI0MDEwMTAwMDAwMFoYDzMwMjQwMTAxMDAwMDAwWjBiMR4wHAYDVQQDDBVXZWJBdXRobiB0ZXN0IHZlY3RvcnMxDDAKBgNVBAoMA1czQzElMCMGA1UECwwcQXV0aGVudGljYXRvciBBdHRlc3RhdGlvbiBDQTELMAkGA1UEBhMCQUEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQyaTAOX/e2mQFfcM+AqHY79wW8LirwwbOc/3GLfDWIDKMPMZB42RsDOJoAb9/IodzYTt+gfTCqE0dKJIoNq1uqo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQURa/3FbDdeGdB/umW68FlR6OTGx4wCgYIKoZIzj0EAwIDSAAwRQIgSDBjtrsI3Mg9ozoCwR0vQiAxdok1VNE4xhSjaQhyTMgCIQD17yyRLUUAs+L1tZHQYiSR6fIg39H5c07EhLt+kIh2Yw==\"]}}",
+    "drawn": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "now": 1800000000,
+    "user": {
+      "id": "dXNlcg",
+      "name": "alice@example.org",
+      "display_name": "Alice"
+    },
+    "excluded": []
+  },
+  "expect": {
+    "ok": {
+      "options": {
+        "attestation": "direct",
+        "authenticatorSelection": {
+          "requireResidentKey": false,
+          "residentKey": "preferred",
+          "userVerification": "required"
+        },
+        "challenge": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+        "excludeCredentials": [],
+        "extensions": {
+          "credProps": true
+        },
+        "pubKeyCredParams": [
+          {
+            "alg": -8,
+            "type": "public-key"
+          },
+          {
+            "alg": -7,
+            "type": "public-key"
+          },
+          {
+            "alg": -35,
+            "type": "public-key"
+          },
+          {
+            "alg": -257,
+            "type": "public-key"
+          },
+          {
+            "alg": -37,
+            "type": "public-key"
+          },
+          {
+            "alg": -48,
+            "type": "public-key"
+          },
+          {
+            "alg": -49,
+            "type": "public-key"
+          },
+          {
+            "alg": -50,
+            "type": "public-key"
+          }
+        ],
+        "rp": {
+          "id": "example.org",
+          "name": "Example"
+        },
+        "timeout": 300000,
+        "user": {
+          "displayName": "Alice",
+          "id": "dXNlcg",
+          "name": "alice@example.org"
+        }
+      },
+      "ceremony": "{\"challenge\":\"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA\",\"issued\":1800000000,\"type\":\"registration\",\"user\":\"dXNlcg\"}"
+    }
+  }
+}

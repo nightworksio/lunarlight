@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/root-not-text",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"roots\":{\"packed\":[1]}}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

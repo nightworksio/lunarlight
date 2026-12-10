@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/unrooted-allowed",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"unrooted\":\"allowed\",\"keystore\":\"hardware\"}"
+  },
+  "expect": {
+    "ok": true
+  }
+}

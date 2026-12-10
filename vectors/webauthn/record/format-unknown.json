@@ -2,7 +2,7 @@
   "component": "webauthn",
   "case": "record/format-unknown",
   "input": {
-    "record": "{\"aaguid\":\"df850e09-db6a-fbdf-ab51-697791506cfc\",\"algorithm\":-7,\"attestation\":\"self\",\"backup_eligible\":true,\"backup_state\":true,\"discoverable\":null,\"format\":\"tpm\",\"id\":\"RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw\",\"key\":\"pQECAyYgASFYIOsVHIF2siXMZRVZ_s8Hr0UP2FgCBGZWs0wY9s8ZOEPFIlggknuKpCeivhuINNIzotNPYfE7_UQRnDJdWJbhg_7khPI\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":true}"
+    "record": "{\"aaguid\":\"df850e09-db6a-fbdf-ab51-697791506cfc\",\"algorithm\":-7,\"attestation\":\"self\",\"backup_eligible\":true,\"backup_state\":true,\"discoverable\":null,\"format\":\"android-safetynet\",\"id\":\"RV7zTiBDqH2z1K_rObvLbMMt-TR8eJqGXs3KEpy-9Yw\",\"key\":\"pQECAyYgASFYIOsVHIF2siXMZRVZ_s8Hr0UP2FgCBGZWs0wY9s8ZOEPFIlggknuKpCeivhuINNIzotNPYfE7_UQRnDJdWJbhg_7khPI\",\"sign_count\":0,\"transports\":[],\"user\":\"dXNlcg\",\"uv_initialized\":true}"
   },
   "expect": {
     "error": "record"
