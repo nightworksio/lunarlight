@@ -5,6 +5,8 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::io::{AsyncRead, AsyncWrite};
+
 use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_native::Accepting;
@@ -15,6 +17,7 @@ use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
 use crate::error::BuildError;
+use crate::link::Link;
 use crate::proxy::{Via, via};
 use crate::socket;
 use crate::stream::NativeStream;
@@ -90,21 +93,21 @@ impl Native {
     }
 
     async fn opened(&self, dial: &Dial, place: &SecretText) -> Result<Wire, HttpError> {
-        let socket = self.socket(dial, place).await?;
+        let link = self.link(dial, place).await?;
         if !dial.opens_secured() {
-            return Ok(Wire::Plain(socket));
+            return Ok(Wire::Plain(link));
         }
-        let secured = secure(&self.tls, dial.host(), socket).await;
+        let secured = secure(&self.tls, dial.host(), link).await;
         secured
             .map(|tls| Wire::Tls(Box::new(tls)))
             .map_err(|why| HttpError::new(UnansweredKind::Unconnected, place, why))
     }
 
-    /// A socket to where `dial` is held: to each address it is held to in
+    /// A link to where `dial` is held: to each address it is held to in
     /// turn, or to its host where it is held to none and that is allowed;
     /// through the proxy where there is one and the host is not one it is
     /// bypassed for.
-    async fn socket(&self, dial: &Dial, place: &SecretText) -> Result<TcpStream, HttpError> {
+    async fn link(&self, dial: &Dial, place: &SecretText) -> Result<Link, HttpError> {
         let refused = |why: &str| HttpError::new(UnansweredKind::Refused, place, why);
         let unconnected = |why: String| HttpError::new(UnansweredKind::Unconnected, place, why);
         let targets: Vec<Target> = match &dial.addresses {
@@ -128,14 +131,14 @@ impl Native {
         let mut last = String::from("there is nowhere to connect to");
         for target in targets {
             let connected = match (via, &target) {
-                (Some(via), _) => via.tunnel(&target.to_string()).await,
-                (None, Target::At(address)) => TcpStream::connect(address).await,
-                (None, Target::Named(host, port)) => {
-                    TcpStream::connect((host.as_str(), *port)).await
-                }
+                (Some(via), _) => via.tunnel(&self.tls, &target.to_string()).await,
+                (None, Target::At(address)) => TcpStream::connect(address).await.map(Link::Socket),
+                (None, Target::Named(host, port)) => TcpStream::connect((host.as_str(), *port))
+                    .await
+                    .map(Link::Socket),
             };
             match connected {
-                Ok(socket) => return Ok(socket),
+                Ok(link) => return Ok(link),
                 Err(error) => last = error.to_string(),
             }
         }
@@ -160,12 +163,13 @@ impl fmt::Display for Target {
 }
 
 /// `socket` secured with TLS for `host`, its certificate checked for that
-/// name, which is sent as the server's name, never an address.
-pub(crate) async fn secure(
+/// name, which is sent as the server's name, never an address: a host's, or
+/// a proxy's.
+pub(crate) async fn secure<S: AsyncRead + AsyncWrite + Unpin>(
     tls: &TlsConnector,
     host: &str,
-    socket: TcpStream,
-) -> Result<tokio_rustls::client::TlsStream<TcpStream>, String> {
+    socket: S,
+) -> Result<tokio_rustls::client::TlsStream<S>, String> {
     let name = ServerName::try_from(host.to_owned()).map_err(|error| error.to_string())?;
     tls.connect(name, socket)
         .await

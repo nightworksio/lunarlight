@@ -24,7 +24,8 @@ pub enum BuildError {
         /// Why, without the key.
         reason: String,
     },
-    /// The proxy cannot be read, or is not one this speaks to.
+    /// The proxy cannot be read, is not one this speaks to, or would be
+    /// told who asks in the clear.
     Proxy {
         /// Why, without the proxy's URL, which may hold a password.
         reason: String,

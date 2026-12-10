@@ -36,7 +36,10 @@ pub(crate) struct Served {
 }
 
 pub(crate) fn served() -> Served {
-    let made = rcgen::generate_simple_self_signed([HOST.to_owned()]).unwrap();
+    // A proxy on loopback is reached by its address, and shows the same
+    // certificate.
+    let made =
+        rcgen::generate_simple_self_signed([HOST.to_owned(), "127.0.0.1".to_owned()]).unwrap();
     let der: CertificateDer<'static> = made.cert.der().clone();
     let key: PrivateKeyDer<'static> =
         PrivatePkcs8KeyDer::from(made.signing_key.serialize_der()).into();

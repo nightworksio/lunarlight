@@ -5,3 +5,5 @@
 mod peer;
 #[cfg(test)]
 mod policy;
+#[cfg(test)]
+mod proxy;

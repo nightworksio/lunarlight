@@ -1,18 +1,19 @@
-//! The bytes under a connection: a socket, or TLS over one.
+//! The bytes under a connection: a link, or TLS over one.
 
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use tokio::net::TcpStream;
 use tokio_rustls::client::TlsStream;
 
-/// A connection's bytes, plain or over TLS. Neither reads ahead of what is
-/// asked of it but for TLS's own records, which are TLS's.
+use crate::link::Link;
+
+/// A connection's bytes, plain or over TLS with its host. Neither reads
+/// ahead of what is asked of it but for TLS's own records, which are TLS's.
 pub(crate) enum Wire {
-    Plain(TcpStream),
-    Tls(Box<TlsStream<TcpStream>>),
+    Plain(Link),
+    Tls(Box<TlsStream<Link>>),
 }
 
 impl AsyncRead for Wire {

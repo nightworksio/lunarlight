@@ -1,14 +1,12 @@
 //! One stream: bytes both ways, and TLS turned on in place.
 
-use std::future::poll_fn;
 use std::mem;
-use std::task::Poll;
 use std::time::Duration;
 
 use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Stream};
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, ReadBuf};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio_rustls::TlsConnector;
 
 use crate::native::secure;
@@ -65,8 +63,8 @@ impl Stream for NativeStream {
     }
 
     async fn start_tls(&mut self) -> Result<(), HttpError> {
-        let socket = match self.wire.take() {
-            Some(Wire::Plain(socket)) => socket,
+        let mut link = match self.wire.take() {
+            Some(Wire::Plain(link)) => link,
             other => {
                 self.wire = other;
                 return Err(self.failed(UnansweredKind::Refused, "it is secured already"));
@@ -74,23 +72,13 @@ impl Stream for NativeStream {
         };
         // What the other side sent beyond what was read would be read as
         // if it came over TLS (RFC 3207 §6), so none may be waiting.
-        let mut peeked = [0; 1];
-        let mut peeked = ReadBuf::new(&mut peeked);
-        let waiting = poll_fn(|context| {
-            Poll::Ready(match socket.poll_peek(context, &mut peeked) {
-                Poll::Ready(Ok(count)) => count > 0,
-                Poll::Ready(Err(_)) | Poll::Pending => false,
-            })
-        })
-        .await;
-        if waiting {
+        if link.waiting().await {
             return Err(self.failed(
                 UnansweredKind::Broken,
                 "more was received than was read before TLS began",
             ));
         }
-        let secured =
-            tokio::time::timeout(self.connect, secure(&self.tls, &self.host, socket)).await;
+        let secured = tokio::time::timeout(self.connect, secure(&self.tls, &self.host, link)).await;
         match secured {
             Ok(Ok(tls)) => {
                 self.wire = Some(Wire::Tls(Box::new(tls)));

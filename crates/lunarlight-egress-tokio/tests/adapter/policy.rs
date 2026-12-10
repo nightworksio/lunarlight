@@ -32,13 +32,21 @@ fn a_policy_that_cannot_be_kept_builds_no_client() {
     assert!(client(proxied.clone()).is_ok());
     assert!(client(proxied.internal_allowed()).is_ok());
     let unreadable = Policy {
-        proxy: Proxy::At(SecretText::plain("https://proxy.example")),
+        proxy: Proxy::At(SecretText::plain("socks5://proxy.example")),
         ..internal()
     };
     assert_eq!(
         client(unreadable).err().map(|error| error.kind()),
         Some("proxy")
     );
+    // No policy allows a secret in the clear, and a proxy's user is one.
+    let told = Policy {
+        proxy: Proxy::At(SecretText::plain("http://mail:s3cret@proxy.example:3128")),
+        ..Policy::STANDARD
+    };
+    let refused = client(told).err().unwrap();
+    assert_eq!(refused.kind(), "proxy");
+    assert!(!refused.to_string().contains("s3cret"), "{refused}");
     let roots = Policy {
         roots: Some(lunarlight_egress::Roots {
             origin: "ca.pem".to_owned(),
@@ -150,7 +158,7 @@ async fn proxy(status: &'static str) -> (u16, tokio::task::JoinHandle<String>) {
 }
 
 fn through(port: u16) -> Policy {
-    let url = format!("http://mail%2Bbox:s%40cret@127.0.0.1:{port}");
+    let url = format!("http://127.0.0.1:{port}");
     Policy {
         proxy: Proxy::At(SecretText::plain(url)),
         ..internal()
@@ -209,8 +217,7 @@ async fn a_policy_s_proxy_tunnels_to_the_checked_address() {
     );
     assert_eq!(
         asked.await.unwrap(),
-        "CONNECT 192.0.2.7:587 HTTP/1.1\r\nHost: 192.0.2.7:587\r\n\
-         Proxy-Authorization: Basic bWFpbCtib3g6c0BjcmV0\r\n\r\n"
+        "CONNECT 192.0.2.7:587 HTTP/1.1\r\nHost: 192.0.2.7:587\r\n\r\n"
     );
 }
 
@@ -229,7 +236,13 @@ async fn a_tunnel_the_proxy_refuses_is_unconnected_with_its_status() {
 
 #[test]
 fn what_it_connects_as_is_shown_and_never_the_proxy_s_user() {
-    let native = Native::new(&through(3128)).unwrap();
+    let told = Policy {
+        proxy: Proxy::At(SecretText::plain(
+            "https://mail%2Bbox:s%40cret@127.0.0.1:3128",
+        )),
+        ..internal()
+    };
+    let native = Native::new(&told).unwrap();
     let shown = format!("{native:?}");
     assert!(shown.contains("checks: false"), "{shown}");
     assert!(

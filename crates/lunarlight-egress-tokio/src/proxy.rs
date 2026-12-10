@@ -1,26 +1,34 @@
-//! A tunnel through a proxy, as HTTP's `CONNECT` asks for one.
+//! A tunnel through a proxy, as HTTP's `CONNECT` asks for one, reached in
+//! the clear or over TLS.
 
 use std::io;
 
 use lunarlight_egress::Proxy;
-use lunarlight_http::Authorization;
+use lunarlight_http::{Authorization, percent};
 use lunarlight_secret::{Secret, SecretText};
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::io::AsyncWriteExt as _;
 use tokio::net::TcpStream;
+use tokio_rustls::TlsConnector;
 use zeroize::Zeroizing;
 
 use crate::error::BuildError;
+use crate::head;
+use crate::link::Link;
+use crate::native::secure;
 
-/// The most bytes of a proxy's answer to `CONNECT` that are read: its
-/// status line and headers, and nothing of what comes after.
-const MOST_ANSWER: usize = 8 << 10;
-
-/// A proxy that tunnels: where it is, what it is told of who asks, and the
-/// hosts that are reached without it.
+/// A proxy that tunnels: where it is, whether it is reached over TLS, what
+/// it is told of who asks, and the hosts that are reached without it.
+///
+/// Who asks is a secret, so it is sent over TLS alone: a proxy whose URL
+/// carries a user is one reached over TLS, whose certificate is checked as
+/// any host's is, and the user is sent once it is. An `http` proxy is told
+/// nothing of who asks. No policy allows a secret in the clear, so one
+/// whose URL carries a user is refused rather than told it there.
 #[derive(Clone)]
 pub(crate) struct Via {
     host: String,
     port: u16,
+    secured: bool,
     authorization: Option<SecretText>,
     bypassed: Vec<String>,
 }
@@ -68,10 +76,17 @@ fn read(url: &SecretText) -> Result<Via, BuildError> {
         reason: reason.to_owned(),
     };
     let parsed = url::Url::parse(&url.expose()).map_err(|_| unusable("its URL cannot be read"))?;
-    if parsed.scheme() != "http" {
-        return Err(unusable("a tunnel is asked of an http proxy alone"));
-    }
-    // An http URL always names a host: the reader refuses one without.
+    let secured = match parsed.scheme() {
+        "http" => false,
+        "https" => true,
+        _ => {
+            return Err(unusable(
+                "a tunnel is asked of an http or https proxy alone",
+            ));
+        }
+    };
+    // An http or https URL always names a host: the reader refuses one
+    // without.
     let host = parsed.host_str().unwrap_or_default();
     let host = host
         .trim_start_matches('[')
@@ -79,6 +94,11 @@ fn read(url: &SecretText) -> Result<Via, BuildError> {
         .to_owned();
     let authorization = match parsed.username() {
         "" => None,
+        _ if !secured => {
+            return Err(unusable(
+                "its user would be sent in the clear, so it is reached over https or told no user",
+            ));
+        }
         user => {
             let user = percent_decoded(user);
             let password = Secret::new(percent_decoded(parsed.password().unwrap_or_default()));
@@ -88,20 +108,17 @@ fn read(url: &SecretText) -> Result<Via, BuildError> {
     };
     Ok(Via {
         host,
-        port: parsed.port().unwrap_or(80),
+        port: parsed.port().unwrap_or(if secured { 443 } else { 80 }),
+        secured,
         authorization,
         bypassed: Vec::new(),
     })
 }
 
 /// `text` with its percent-escapes read, as a URL writes a user and a
-/// password.
+/// password. What it was read into is wiped.
 fn percent_decoded(text: &str) -> String {
-    let bytes: Vec<u8> =
-        url::form_urlencoded::parse(format!("x={}", text.replace('+', "%2B")).as_bytes())
-            .next()
-            .map(|(_, value)| value.into_owned().into_bytes())
-            .unwrap_or_default();
+    let bytes = Zeroizing::new(percent::decode(text));
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
@@ -120,54 +137,49 @@ impl Via {
     }
 
     /// A connection to `target`, a host and a port, tunnelled through the
-    /// proxy.
-    pub(crate) async fn tunnel(&self, target: &str) -> io::Result<TcpStream> {
-        let mut stream = TcpStream::connect((self.host.as_str(), self.port)).await?;
-        let mut asked = format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n");
-        if let Some(authorization) = &self.authorization {
+    /// proxy: over TLS with it, checked by `tls` for its name, where it is
+    /// reached over TLS, and in the clear otherwise. Who asks is sent only
+    /// once the proxy is secured.
+    pub(crate) async fn tunnel(&self, tls: &TlsConnector, target: &str) -> io::Result<Link> {
+        let socket = TcpStream::connect((self.host.as_str(), self.port)).await?;
+        let mut link = if self.secured {
+            let secured = secure(tls, &self.host, socket).await.map_err(|why| {
+                io::Error::other(format!("TLS with the proxy could not be agreed: {why}"))
+            })?;
+            Link::Proxied(Box::new(secured))
+        } else {
+            Link::Socket(socket)
+        };
+        let mut asked = Zeroizing::new(format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n"));
+        if let Some(authorization) = self.authorization.as_ref().filter(|_| self.secured) {
             asked.push_str("Proxy-Authorization: ");
             asked.push_str(&authorization.expose());
             asked.push_str("\r\n");
         }
         asked.push_str("\r\n");
-        let asked = Zeroizing::new(asked);
-        stream.write_all(asked.as_bytes()).await?;
-        answered(&mut stream).await?;
-        Ok(stream)
-    }
-}
-
-/// Reads the proxy's answer to `CONNECT` a byte at a time, so that nothing
-/// the tunnelled host sends after it is taken, and fails unless it is a
-/// `2xx`.
-async fn answered(stream: &mut TcpStream) -> io::Result<()> {
-    let mut answer = Vec::new();
-    while !answer.ends_with(b"\r\n\r\n") {
-        if answer.len() >= MOST_ANSWER {
-            return Err(io::Error::other("the proxy's answer is too long"));
+        link.write_all(asked.as_bytes()).await?;
+        link.flush().await?;
+        // Read a byte at a time, so that nothing the tunnelled host sends
+        // after the answer is taken.
+        let answer = head::read(&mut link).await?;
+        if answer.status / 100 == 2 {
+            Ok(link)
+        } else {
+            Err(io::Error::other(format!(
+                "the proxy answered the tunnel with {}",
+                answer.status
+            )))
         }
-        answer.push(stream.read_u8().await?);
-    }
-    let status = answer
-        .split(|byte| *byte == b' ')
-        .nth(1)
-        .unwrap_or_default();
-    if status.first() == Some(&b'2') && status.len() == 3 {
-        Ok(())
-    } else {
-        let status = String::from_utf8_lossy(status).into_owned();
-        Err(io::Error::other(format!(
-            "the proxy answered the tunnel with {status}"
-        )))
     }
 }
 
-/// Where it is, and nothing of who asks.
+/// Where it is and how it is reached, and nothing of who asks.
 impl std::fmt::Debug for Via {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Via")
             .field("host", &self.host)
             .field("port", &self.port)
+            .field("secured", &self.secured)
             .finish_non_exhaustive()
     }
 }

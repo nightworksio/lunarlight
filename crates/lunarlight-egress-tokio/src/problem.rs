@@ -24,7 +24,7 @@ impl Explain for BuildError {
             ),
             Self::Proxy { .. } => (
                 "The proxy could not be used.",
-                "Check that the proxy's URL is an http URL with a host.",
+                "Check that the proxy's URL is an http or https URL with a host, and give a user and a password to an https one alone.",
             ),
             Self::Unmade { .. } => (
                 "The connections could not be set up.",
