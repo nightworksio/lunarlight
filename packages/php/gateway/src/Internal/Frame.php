@@ -75,10 +75,7 @@ final class Frame
     {
         $found = null;
         foreach ($object?->kind === 'object' ? $object->children() : [] as $member) {
-            if (
-                $key
-                === /* @infection-ignore-all equivalent: every member of an object has a key */ $member->key?->name()
-            ) {
+            if ($key === /* @infection-ignore-all equivalent: an object's member has a key */ $member->key?->name()) {
                 $found = $member;
             }
         }
