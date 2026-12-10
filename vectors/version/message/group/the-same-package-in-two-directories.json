@@ -1,0 +1,33 @@
+{
+  "component": "version",
+  "case": "message/group/the-same-package-in-two-directories",
+  "input": {
+    "message": "Bump the npm group across 2 directories with 3 updates\n\nUpdates `a` from 1 to 2\nUpdates `a` from 1 to 2\nUpdates `a` from 5 to 6\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "npm",
+      "declared": 3,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        },
+        {
+          "package": "a",
+          "from": "5",
+          "to": "6",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/none/a-metadata-block-with-no-subject-of-a-bot-s",
+  "input": {
+    "message": "Release 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n...\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

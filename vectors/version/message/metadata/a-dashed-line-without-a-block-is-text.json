@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "message/metadata/a-dashed-line-without-a-block-is-text",
+  "input": {
+    "message": "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n---\nnothing: here\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 1,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

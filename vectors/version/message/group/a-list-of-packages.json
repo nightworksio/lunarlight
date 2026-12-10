@@ -1,0 +1,33 @@
+{
+  "component": "version",
+  "case": "message/group/a-list-of-packages",
+  "input": {
+    "message": "Bump serde and tokio\n\nUpdates `serde` from 1 to 2\nUpdates `tokio` from 3 to 4\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "serde",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        },
+        {
+          "package": "tokio",
+          "from": "3",
+          "to": "4",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

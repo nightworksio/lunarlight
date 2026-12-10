@@ -1,0 +1,42 @@
+{
+  "component": "version",
+  "case": "message/group/a-list-of-three",
+  "input": {
+    "message": "Bump a, b and c in /web\n\nUpdates `a` from 1 to 2\nUpdates `b` from 3 to 4\nUpdates `c` from 5 to 6\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        },
+        {
+          "package": "b",
+          "from": "3",
+          "to": "4",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        },
+        {
+          "package": "c",
+          "from": "5",
+          "to": "6",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

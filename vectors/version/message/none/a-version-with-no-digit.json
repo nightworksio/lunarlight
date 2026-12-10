@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/none/a-version-with-no-digit",
+  "input": {
+    "message": "Bump the x group with 1 update\n\nUpdates `a` from x to y\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

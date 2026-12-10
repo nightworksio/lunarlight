@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "message/single/a-title-with-a-group-suffix",
+  "input": {
+    "message": "build(deps): Bump crate-ci/typos from 1.52.1 to 1.52.2 in the actions group\n\nBumps the actions group with 1 update: [crate-ci/typos](https://x).\n\nUpdates `crate-ci/typos` from 1.52.1 to 1.52.2\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "crate-ci/typos",
+          "from": "1.52.1",
+          "to": "1.52.2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "message/metadata/a-name-with-no-version-is-dropped",
+  "input": {
+    "message": "Bump the x group with 1 update\n\nUpdates `a` from 1 to 2\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-name: b\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 1,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "both"
+        }
+      ]
+    }
+  }
+}

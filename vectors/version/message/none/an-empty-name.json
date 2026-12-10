@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/none/an-empty-name",
+  "input": {
+    "message": "Bump the x group with 1 update\n\nUpdates `` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

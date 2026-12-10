@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "message/metadata/the-block-with-another-version-loses",
+  "input": {
+    "message": "Bump a from 1 to 2\n\nBumps [a](https://x) from 1 to 2.\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 3\n  update-type: version-update:semver-major\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": "version-update:semver-major",
+          "group": null,
+          "evidence": "text_over_metadata"
+        }
+      ]
+    }
+  }
+}

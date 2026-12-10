@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "message/single/a-requirement",
+  "input": {
+    "message": "Update rubocop requirement from ~> 0.80 to ~> 0.81\n\nUpdates the requirements on [rubocop](https://github.com/rubocop/rubocop) to permit the latest version.\nUpdates `rubocop` to 0.81.0\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "rubocop",
+          "from": null,
+          "to": "0.81.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

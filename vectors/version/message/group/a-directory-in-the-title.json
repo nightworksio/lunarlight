@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "message/group/a-directory-in-the-title",
+  "input": {
+    "message": "Bump the npm_and_yarn group in /web with 1 update\n\nUpdates `@types/node` from 20.11.5 to 20.11.6\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "npm_and_yarn",
+      "declared": 1,
+      "updates": [
+        {
+          "package": "@types/node",
+          "from": "20.11.5",
+          "to": "20.11.6",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

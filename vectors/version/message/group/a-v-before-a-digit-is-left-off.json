@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "message/group/a-v-before-a-digit-is-left-off",
+  "input": {
+    "message": "Bump the x group with 1 update\n\nUpdates `a` from v1.0 to v2.0\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "x",
+      "declared": 1,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1.0",
+          "to": "2.0",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

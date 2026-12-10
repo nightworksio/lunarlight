@@ -1,0 +1,24 @@
+{
+  "component": "version",
+  "case": "message/group/a-group-without-a-count",
+  "input": {
+    "message": "Bump the dev-dependencies group\n\nUpdates `a` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": {
+      "group": "dev-dependencies",
+      "declared": null,
+      "updates": [
+        {
+          "package": "a",
+          "from": "1",
+          "to": "2",
+          "dependency_type": null,
+          "update_type": null,
+          "group": null,
+          "evidence": "text"
+        }
+      ]
+    }
+  }
+}

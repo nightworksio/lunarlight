@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/group/a-list-that-is-not-the-body-s-is-none",
+  "input": {
+    "message": "Bump a, b and c\n\nUpdates `a` from 1 to 2\nUpdates `b` from 3 to 4\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

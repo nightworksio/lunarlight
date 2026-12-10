@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/bounds/a-name-past-the-bound-is-not-read",
+  "input": {
+    "message": "Bump the x group with 1 update\n\nUpdates `nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

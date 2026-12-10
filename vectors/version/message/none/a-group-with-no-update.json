@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/none/a-group-with-no-update",
+  "input": {
+    "message": "Bump the cargo group with 2 updates\n\nNothing here.\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

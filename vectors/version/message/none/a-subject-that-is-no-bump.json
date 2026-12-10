@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/none/a-subject-that-is-no-bump",
+  "input": {
+    "message": "Bump version\n\nUpdates `a` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}

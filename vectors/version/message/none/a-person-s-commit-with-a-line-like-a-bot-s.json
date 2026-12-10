@@ -1,0 +1,10 @@
+{
+  "component": "version",
+  "case": "message/none/a-person-s-commit-with-a-line-like-a-bot-s",
+  "input": {
+    "message": "Fix the parser\n\nUpdates `serde` from 1 to 2\n"
+  },
+  "expect": {
+    "ok": null
+  }
+}
