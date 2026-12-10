@@ -93,7 +93,7 @@ fn each_vendor_writes_markdown_in_its_own_markup() {
     );
     assert_eq!(
         written[2].0,
-        "**Notes**\n\n**Bold** and a link ([https://example.org/a_b](https://example.org/a_b)) for @\u{200B}everyone\n\n- one"
+        "**Notes**\n\n**Bold** and a link ([https\\:\\/\\/example\\.org\\/a\\_b](https://example.org/a_b)) for @\u{200B}everyone\n\n- one"
     );
     assert_eq!(
         written[3].0,

@@ -47,7 +47,7 @@
                     },
                     {
                       "type": "TextBlock",
-                      "text": "[https://example.org/widget/releases/tag/v0.1.0](https://example.org/widget/releases/tag/v0.1.0)",
+                      "text": "[https\\:\\/\\/example\\.org\\/widget\\/releases\\/tag\\/v0\\.1\\.0](https://example.org/widget/releases/tag/v0.1.0)",
                       "wrap": true
                     }
                   ]

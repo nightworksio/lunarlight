@@ -149,7 +149,7 @@ fn a_teams_message_is_one_adaptive_card() {
             card(json!([
                 { "type": "TextBlock", "text": "Release 2\\.0", "size": "Large", "weight": "Bolder", "wrap": true },
                 { "type": "TextBlock", "text": "First _part_\\.", "wrap": true },
-                { "type": "TextBlock", "text": "[https://example.org/r?a=1](https://example.org/r?a=1)", "wrap": true },
+                { "type": "TextBlock", "text": "[https\\:\\/\\/example\\.org\\/r\\?a\\=1](https://example.org/r?a=1)", "wrap": true },
             ])),
             card(json!([{ "type": "TextBlock", "text": "Second part\\.", "wrap": true }])),
         ]
