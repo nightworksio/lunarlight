@@ -46,9 +46,8 @@ final class Answer
         if ($response->status === 429 || $response->status === 503) {
             throw new Failure(Reason::Busy, $response->status, retryAfter: $response->retryAfter());
         }
-        $body = $response->body !== null && \strlen($response->body) <= Token::MOST_ANSWER_BYTES
-            ? $response->body
-            : null;
+        $body = $response->body();
+        $body = $body !== null && \strlen($body) <= Token::MOST_ANSWER_BYTES ? $body : null;
         if ($response->status < 200 || $response->status >= 300) {
             throw self::refusal($response->status, $body ?? '');
         }
