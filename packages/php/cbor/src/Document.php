@@ -63,7 +63,16 @@ final readonly class Document
             if (\count($nodes) >= $limits->mostItems()) {
                 throw new CborError(Reason::Items, $at);
             }
-            [$shape, $value, $count, $end] = self::shape($bytes, $major, $info, $argument, $end, $at, \count($open), $limits);
+            [$shape, $value, $count, $end] = self::shape(
+                $bytes,
+                $major,
+                $info,
+                $argument,
+                $end,
+                $at,
+                \count($open),
+                $limits,
+            );
             $index = \count($nodes);
             $nodes[] = new Node($shape, $value, $count, $at, $end, $index + 1);
             $start = $at;
