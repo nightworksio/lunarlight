@@ -1,0 +1,57 @@
+{
+  "component": "gateway",
+  "case": "driven/discord/message-over-the-limit-closed-1009-resumes",
+  "input": {
+    "until_ms": 2000,
+    "settings": {
+      "limits": {
+        "bytes": 1024,
+        "depth": 128
+      }
+    },
+    "sockets": [
+      {
+        "url": "wss://gateway.discord.gg/?v=10&encoding=json",
+        "script": [
+          {
+            "text": "{\"op\":10,\"d\":{\"heartbeat_interval\":40000}}"
+          },
+          {
+            "expects": "{\"op\":2,\"d\":{\"token\":\"discord-bot-token\",\"intents\":0,\"properties\":{\"os\":\"test\",\"browser\":\"test\",\"device\":\"test\"}}}"
+          },
+          {
+            "text": "{\"op\":0,\"s\":1,\"t\":\"READY\",\"d\":{\"session_id\":\"abc\",\"resume_gateway_url\":\"wss://resume.discord.gg\"}}"
+          },
+          {
+            "closed": 1009
+          }
+        ]
+      },
+      {
+        "url": "wss://resume.discord.gg/?v=10&encoding=json",
+        "silent": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "events": [
+        {
+          "at_ms": 0,
+          "dispatch": "READY"
+        }
+      ],
+      "transcript": [
+        "open wss://gateway.discord.gg/?[REDACTED]",
+        "T: {\"op\":2,\"d\":{\"token\":[REDACTED],\"intents\":0,\"properties\":{\"os\":\"test\",\"browser\":\"test\",\"device\":\"test\"}}}",
+        "open wss://resume.discord.gg/?[REDACTED]"
+      ],
+      "most": [
+        1024,
+        1024
+      ],
+      "ended_ms": 2000,
+      "finished": true
+    }
+  }
+}

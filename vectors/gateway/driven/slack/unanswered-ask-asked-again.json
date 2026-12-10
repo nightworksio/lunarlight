@@ -1,0 +1,47 @@
+{
+  "component": "gateway",
+  "case": "driven/slack/unanswered-ask-asked-again",
+  "input": {
+    "until_ms": 2000,
+    "answers": [
+      {
+        "unanswered": "unconnected"
+      },
+      {
+        "status": 200,
+        "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1\"}"
+      }
+    ],
+    "sockets": [
+      {
+        "url": "wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1",
+        "script": [
+          {
+            "text": "{\"type\":\"hello\",\"num_connections\":1}"
+          },
+          {
+            "silent": true
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "events": [
+        {
+          "at_ms": 1000,
+          "hello": 1
+        }
+      ],
+      "transcript": [
+        "open wss://wss-primary.slack.com/link/?[REDACTED]"
+      ],
+      "most": [
+        4194304
+      ],
+      "ended_ms": 2000,
+      "finished": true
+    }
+  }
+}

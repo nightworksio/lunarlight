@@ -1,0 +1,32 @@
+{
+  "component": "gateway",
+  "case": "driven/slack/token-refused-stops",
+  "input": {
+    "until_ms": 1000,
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"ok\": false, \"error\": \"invalid_auth\"}"
+      }
+    ],
+    "sockets": []
+  },
+  "expect": {
+    "ok": {
+      "events": [
+        {
+          "at_ms": 0,
+          "stop": {
+            "kind": "refused",
+            "status": 200,
+            "said": "invalid_auth"
+          }
+        }
+      ],
+      "transcript": [],
+      "most": [],
+      "ended_ms": 0,
+      "finished": true
+    }
+  }
+}

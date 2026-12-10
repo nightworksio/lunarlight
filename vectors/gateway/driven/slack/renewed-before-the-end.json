@@ -1,0 +1,67 @@
+{
+  "component": "gateway",
+  "case": "driven/slack/renewed-before-the-end",
+  "input": {
+    "until_ms": 3400000,
+    "silence_ms": 7200000,
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=t-2&app_id=A1\"}"
+      }
+    ],
+    "sockets": [
+      {
+        "url": "wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1",
+        "script": [
+          {
+            "text": "{\"type\":\"hello\",\"num_connections\":2,\"debug_info\":{\"approximate_connection_time\":3600}}"
+          },
+          {
+            "silent": true
+          }
+        ]
+      },
+      {
+        "url": "wss://wss-primary.slack.com/link/?ticket=t-2&app_id=A1",
+        "script": [
+          {
+            "text": "{\"type\":\"hello\",\"num_connections\":1}"
+          },
+          {
+            "silent": true
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "events": [
+        {
+          "at_ms": 0,
+          "hello": 2
+        },
+        {
+          "at_ms": 3300000,
+          "hello": 1
+        }
+      ],
+      "transcript": [
+        "open wss://wss-primary.slack.com/link/?[REDACTED]",
+        "open wss://wss-primary.slack.com/link/?[REDACTED]",
+        "CLOSE 1000"
+      ],
+      "most": [
+        4194304,
+        4194304
+      ],
+      "ended_ms": 3400000,
+      "finished": true
+    }
+  }
+}

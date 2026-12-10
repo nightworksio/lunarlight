@@ -72,10 +72,21 @@
 //!   "retry_attempt", "retry_reason" }`, the payload as a JSON value and
 //!   the reason `null` where Slack gave none.
 //!
+//! # Driven sessions
+//!
+//! A case under `driven/discord/` or `driven/slack/` is a session carried
+//! by its platform's `Driven` over scripted sockets, on a fake clock, as
+//! the head of `vectors/driven.rs` says.
+//!
 //! Error kinds: `unreadable`, `too_large`, `too_deep`, `repeated`,
 //! `malformed`, `closed`, `disabled`, `refused`, `unreachable`, `outside`,
 //! `bad_url`, `not_ready`, `bad_payload`, `oversized`, `reserved` and
 //! `limited`.
+
+/// The cases of `driven/`.
+#[cfg(test)]
+#[path = "vectors/driven.rs"]
+mod driven;
 
 #[cfg(test)]
 mod runner {
@@ -102,7 +113,7 @@ mod runner {
 
     #[derive(Default, Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Settings {
+    pub(crate) struct Settings {
         token: Option<String>,
         domains: Option<Vec<String>>,
         backoff: Option<Waits>,
@@ -155,7 +166,9 @@ mod runner {
 
     /// A key that is there, `null` included, as distinct from one that is
     /// not.
-    fn present<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Option<Json>, D::Error> {
+    pub(crate) fn present<'de, D: serde::Deserializer<'de>>(
+        reader: D,
+    ) -> Result<Option<Json>, D::Error> {
         Json::deserialize(reader).map(Some)
     }
 
@@ -168,7 +181,7 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Answer {
+    pub(crate) struct Answer {
         status: Option<u16>,
         #[serde(default)]
         headers: Vec<(String, String)>,
@@ -184,7 +197,7 @@ mod runner {
         payload: Option<Json>,
     }
 
-    fn at(millis: i64) -> Timestamp {
+    pub(crate) fn at(millis: i64) -> Timestamp {
         Timestamp::from_millisecond(millis).unwrap()
     }
 
@@ -229,7 +242,7 @@ mod runner {
         serde_json::from_str(&text.expose()).unwrap()
     }
 
-    fn stopped(error: &Error) -> Json {
+    pub(crate) fn stopped(error: &Error) -> Json {
         let mut stop = json!({ "kind": error.kind() });
         if let Some(code) = error.code() {
             stop["code"] = json!(code);
@@ -311,8 +324,8 @@ mod runner {
         }
     }
 
-    fn discord_session(input: &Input) -> Vec<Json> {
-        let settings = &input.settings;
+    /// The Discord session `settings` and `draws` make.
+    pub(crate) fn discord_made(settings: &Settings, draws: &[u16]) -> discord::Session<FakeRandom> {
         let mut chosen = discord::Settings::new()
             .backoff(backoff(settings))
             .limits(limits(settings));
@@ -335,12 +348,12 @@ mod runner {
             identify = identify.shard(id, count).unwrap();
         }
         let token = settings.token.as_deref().unwrap_or("discord-bot-token");
-        let mut session = match &settings.resume_from {
+        match &settings.resume_from {
             Some(left) => discord::Session::resume_from(
                 Secret::new(token),
                 identify,
                 chosen,
-                random(&input.draws),
+                random(draws),
                 discord::Resumable::new(
                     Secret::new(left.session_id.as_str()),
                     left.sequence,
@@ -348,10 +361,12 @@ mod runner {
                 )
                 .unwrap(),
             ),
-            None => {
-                discord::Session::new(Secret::new(token), identify, chosen, random(&input.draws))
-            }
-        };
+            None => discord::Session::new(Secret::new(token), identify, chosen, random(draws)),
+        }
+    }
+
+    fn discord_session(input: &Input) -> Vec<Json> {
+        let mut session = discord_made(&input.settings, &input.draws);
         input
             .steps
             .iter()
@@ -393,7 +408,7 @@ mod runner {
             .collect()
     }
 
-    fn slack_answer(answer: &Answer) -> Result<Response, HttpError> {
+    pub(crate) fn slack_answer(answer: &Answer) -> Result<Response, HttpError> {
         match &answer.unanswered {
             Some(kind) => {
                 let kind = match kind.as_str() {
@@ -417,8 +432,8 @@ mod runner {
         }
     }
 
-    fn slack_session(input: &Input) -> Vec<Json> {
-        let settings = &input.settings;
+    /// The Slack session `settings` and `draws` make.
+    pub(crate) fn slack_made(settings: &Settings, draws: &[u16]) -> slack::Session<FakeRandom> {
         let mut chosen = slack::Settings::new()
             .backoff(backoff(settings))
             .limits(limits(settings));
@@ -435,7 +450,11 @@ mod runner {
             chosen = chosen.api(api);
         }
         let token = settings.token.as_deref().unwrap_or("slack-app-token");
-        let mut session = slack::Session::new(Secret::new(token), chosen, random(&input.draws));
+        slack::Session::new(Secret::new(token), chosen, random(draws))
+    }
+
+    fn slack_session(input: &Input) -> Vec<Json> {
+        let mut session = slack_made(&input.settings, &input.draws);
         let mut newest = slack::Link::new(0);
         input
             .steps
@@ -473,10 +492,13 @@ mod runner {
             .collect()
     }
 
-    fn answer_case(case: &str, input: &Input) -> Json {
-        let steps = match case.split('/').next() {
-            Some("discord") => discord_session(input),
-            Some("slack") => slack_session(input),
+    fn answer_case(case: &str, input: Json) -> Json {
+        let mut kinds = case.split('/');
+        let session = |input| serde_json::from_value::<Input>(input).unwrap();
+        let steps = match (kinds.next(), kinds.next()) {
+            (Some("driven"), Some(platform)) => return crate::driven::answer(platform, input),
+            (Some("discord"), _) => discord_session(&session(input)),
+            (Some("slack"), _) => slack_session(&session(input)),
             _ => panic!("a case the runner does not know: {case}"),
         };
         json!({ "ok": steps })
@@ -487,8 +509,8 @@ mod runner {
         lunarlight_testkit::vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/gateway"),
             "gateway",
-            |vector: Vector<Input>| {
-                let answer = answer_case(&vector.case, &vector.input);
+            |vector: Vector<Json>| {
+                let answer = answer_case(&vector.case, vector.input);
                 (vector.expect, answer)
             },
         )

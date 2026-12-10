@@ -188,7 +188,8 @@ whose work is another service's requests and answers; the others are in
   deadline, and answer with the next event. A socket that cannot be
   opened or breaks off is a lost connection; one silent for `SILENCE`
   (thirty seconds unless told otherwise) is pinged and given up after as
-  long again. They are Rust's alone.
+  long again. They are Rust's alone, and so are their vectors under
+  `vectors/gateway/driven/`.
 - A wait before connecting again is a `backoff::Backoff`: a second,
   doubled each time the platform did not take the session up, to a
   minute, spread between half of it and all of it by a draw. A wait the

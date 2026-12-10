@@ -1,0 +1,65 @@
+{
+  "component": "gateway",
+  "case": "driven/discord/beat-on-the-callers-clock-and-a-silence-pinged",
+  "input": {
+    "until_ms": 45000,
+    "sockets": [
+      {
+        "url": "wss://gateway.discord.gg/?v=10&encoding=json",
+        "script": [
+          {
+            "text": "{\"op\":10,\"d\":{\"heartbeat_interval\":40000}}"
+          },
+          {
+            "expects": "{\"op\":2,\"d\":{\"token\":\"discord-bot-token\",\"intents\":0,\"properties\":{\"os\":\"test\",\"browser\":\"test\",\"device\":\"test\"}}}"
+          },
+          {
+            "text": "{\"op\":0,\"s\":1,\"t\":\"READY\",\"d\":{\"session_id\":\"abc\",\"resume_gateway_url\":\"wss://resume.discord.gg\"}}"
+          },
+          {
+            "pings": true
+          },
+          {
+            "expects": "{\"op\":1,\"d\":1}"
+          },
+          {
+            "text": "{\"op\":11}",
+            "at_ms": 40000
+          },
+          {
+            "text": "{\"op\":0,\"s\":2,\"t\":\"MESSAGE_CREATE\",\"d\":{}}",
+            "at_ms": 42000
+          },
+          {
+            "silent": true
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "events": [
+        {
+          "at_ms": 0,
+          "dispatch": "READY"
+        },
+        {
+          "at_ms": 42000,
+          "dispatch": "MESSAGE_CREATE"
+        }
+      ],
+      "transcript": [
+        "open wss://gateway.discord.gg/?[REDACTED]",
+        "T: {\"op\":2,\"d\":{\"token\":[REDACTED],\"intents\":0,\"properties\":{\"os\":\"test\",\"browser\":\"test\",\"device\":\"test\"}}}",
+        "PING",
+        "T: {\"op\":1,\"d\":1}"
+      ],
+      "most": [
+        4194304
+      ],
+      "ended_ms": 45000,
+      "finished": true
+    }
+  }
+}

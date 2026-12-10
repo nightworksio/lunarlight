@@ -200,7 +200,7 @@ validator, and is written from the row.
 | `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | one kind: a feed read |
 | `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directory: `below/` |
 | `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `flow/` or `event/`, or a GitHub App's `app/jwt/`, `app/request/` or `app/flow/` |
-| `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directory: `discord/` or `slack/` |
+| `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directories: `discord/`, `slack/`, `driven/discord/` or `driven/slack/` |
 | `glob` | the head of `crates/lunarlight-glob/tests/vectors.rs` | the directory: `match/` or `below/` |
 | `hls` | the head of `crates/lunarlight-hls/tests/vectors.rs` | the directory: `read/`, `rewrite/` or `value/` |
 | `http` | the head of `crates/lunarlight-http/tests/vectors.rs` | the directories: `template/check/`, `template/match/`, `template/fill/`, `host/read/`, `host/refused/`, `host/same/`, `host/special/`, `resolve/`, `date/`, `retry-after/`, `structured/dictionary/`, `base/read/`, `base/below/`, `base/origin/`, `rate-limit/`, `link/`, `cookie/set/`, `cookie/header/`, `cookie/write/`, `cookie/pairs/`, `cookie/jar/`, `idempotency/new/`, `idempotency/random/`, `idempotency/read/`, `unanswered/kind/`, `unanswered/error/`, `call/answer/`, `call/request/`, `authorization/read/`, `authorization/write/`, `target/read/`, `media/read/`, `percent/encode/`, `percent/form/`, `percent/decode/` or `percent/text/` |

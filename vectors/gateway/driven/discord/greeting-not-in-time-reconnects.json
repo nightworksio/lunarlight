@@ -1,0 +1,37 @@
+{
+  "component": "gateway",
+  "case": "driven/discord/greeting-not-in-time-reconnects",
+  "input": {
+    "until_ms": 25000,
+    "sockets": [
+      {
+        "url": "wss://gateway.discord.gg/?v=10&encoding=json",
+        "script": [
+          {
+            "silent": true
+          }
+        ]
+      },
+      {
+        "url": "wss://gateway.discord.gg/?v=10&encoding=json",
+        "silent": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "events": [],
+      "transcript": [
+        "open wss://gateway.discord.gg/?[REDACTED]",
+        "CLOSE 4200",
+        "open wss://gateway.discord.gg/?[REDACTED]"
+      ],
+      "most": [
+        4194304,
+        4194304
+      ],
+      "ended_ms": 25000,
+      "finished": true
+    }
+  }
+}

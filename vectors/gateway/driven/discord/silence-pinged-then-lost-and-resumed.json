@@ -1,0 +1,69 @@
+{
+  "component": "gateway",
+  "case": "driven/discord/silence-pinged-then-lost-and-resumed",
+  "input": {
+    "until_ms": 12000,
+    "silence_ms": 5000,
+    "sockets": [
+      {
+        "url": "wss://gateway.discord.gg/?v=10&encoding=json",
+        "script": [
+          {
+            "text": "{\"op\":10,\"d\":{\"heartbeat_interval\":40000}}"
+          },
+          {
+            "expects": "{\"op\":2,\"d\":{\"token\":\"discord-bot-token\",\"intents\":0,\"properties\":{\"os\":\"test\",\"browser\":\"test\",\"device\":\"test\"}}}"
+          },
+          {
+            "text": "{\"op\":0,\"s\":1,\"t\":\"READY\",\"d\":{\"session_id\":\"abc\",\"resume_gateway_url\":\"wss://resume.discord.gg\"}}"
+          },
+          {
+            "pings": true
+          },
+          {
+            "silent": true
+          }
+        ]
+      },
+      {
+        "url": "wss://resume.discord.gg/?v=10&encoding=json",
+        "script": [
+          {
+            "text": "{\"op\":10,\"d\":{\"heartbeat_interval\":40000}}",
+            "at_ms": 11000
+          },
+          {
+            "expects": "{\"op\":6,\"d\":{\"token\":\"discord-bot-token\",\"session_id\":\"abc\",\"seq\":1}}"
+          },
+          {
+            "silent": true
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "events": [
+        {
+          "at_ms": 0,
+          "dispatch": "READY"
+        }
+      ],
+      "transcript": [
+        "open wss://gateway.discord.gg/?[REDACTED]",
+        "T: {\"op\":2,\"d\":{\"token\":[REDACTED],\"intents\":0,\"properties\":{\"os\":\"test\",\"browser\":\"test\",\"device\":\"test\"}}}",
+        "PING",
+        "CLOSE 4200",
+        "open wss://resume.discord.gg/?[REDACTED]",
+        "T: {\"op\":6,\"d\":{\"token\":[REDACTED],\"session_id\":[REDACTED],\"seq\":1}}"
+      ],
+      "most": [
+        4194304,
+        4194304
+      ],
+      "ended_ms": 12000,
+      "finished": true
+    }
+  }
+}

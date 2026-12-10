@@ -1,0 +1,56 @@
+{
+  "component": "gateway",
+  "case": "driven/slack/asked-connected-delivered-acknowledged",
+  "input": {
+    "until_ms": 1000,
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"ok\": true, \"url\": \"wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1\"}"
+      }
+    ],
+    "acknowledge": true,
+    "sockets": [
+      {
+        "url": "wss://wss-primary.slack.com/link/?ticket=t-1&app_id=A1",
+        "script": [
+          {
+            "text": "{\"type\":\"hello\",\"num_connections\":1}"
+          },
+          {
+            "text": "{\"envelope_id\":\"e-1\",\"type\":\"events_api\",\"payload\":{\"event\":{}}}"
+          },
+          {
+            "expects": "{\"envelope_id\":\"e-1\"}"
+          },
+          {
+            "silent": true
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "events": [
+        {
+          "at_ms": 0,
+          "hello": 1
+        },
+        {
+          "at_ms": 0,
+          "envelope": "e-1"
+        }
+      ],
+      "transcript": [
+        "open wss://wss-primary.slack.com/link/?[REDACTED]",
+        "T: {\"envelope_id\":\"e-1\"}"
+      ],
+      "most": [
+        4194304
+      ],
+      "ended_ms": 1000,
+      "finished": true
+    }
+  }
+}

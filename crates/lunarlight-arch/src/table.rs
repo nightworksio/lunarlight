@@ -379,7 +379,11 @@ pub const TABLE: Table<Layer> = Table {
     // the crate's alone: no binding or twin carries them. Nor does any carry
     // the drivers that hold a protocol over a connection port, which are
     // shapes of a Rust program.
-    crate_only: &["mail/conversation", "messageformat/placeholder"],
+    crate_only: &[
+        "gateway/driven",
+        "mail/conversation",
+        "messageformat/placeholder",
+    ],
 };
 
 /// Where SPEC.md and the files of its layers name the components, and the
