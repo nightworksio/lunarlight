@@ -396,9 +396,7 @@ function keepComment(asked: Repository, value: unknown): Flow<unknown> {
     } else {
         throw new TypeError('a comment is kept on an issue or a pull request');
     }
-    const keeping = asked.keepComment(on, text(marker), text(body));
-    const login = optional(by);
-    return login === undefined ? keeping : keeping.by(login);
+    return asked.keepComment(on, text(by), text(marker), text(body));
 }
 
 /** The flow that commits the change `value` names. */

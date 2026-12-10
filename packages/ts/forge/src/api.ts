@@ -858,19 +858,20 @@ export class Repository {
 
     /**
      * The flow that keeps the comment `marker` names on what it is `on` up to date with `text`,
-     * which is written with the marker after it.
+     * which is written with the marker after it, as the account `author`: the one whose token the
+     * flow is run with, and the only one whose comment it edits.
      *
      * @throws {ForgeError} `empty` where `text` is blank, and `bad_name` where the number is not a
-     *   whole number of none or more, or is larger than {@link MOST_NUMBER}, or the marker is
-     *   blank, longer than {@link MOST_NAME}, on more than one line, holds `--`, `<` or `>`, or
-     *   starts or ends with `-`
+     *   whole number of none or more, or is larger than {@link MOST_NUMBER}, the author is blank,
+     *   or the marker is blank, longer than {@link MOST_NAME}, on more than one line, holds `--`,
+     *   `<` or `>`, or starts or ends with `-`
      */
-    keepComment(on: On, marker: string, text: string): Keeping {
+    keepComment(on: On, author: string, marker: string, text: string): Keeping {
         if (blank(text)) {
             throw new ForgeError('empty');
         }
         const number = numbered(on.number);
-        if (!marked(marker)) {
+        if (blank(author) || !marked(marker)) {
             throw new ForgeError('bad_name');
         }
         const forge = this.forge();
@@ -884,7 +885,7 @@ export class Repository {
         }
         const line = `<!-- ${marker} -->`;
         const list = new Listing(this, this.#url + tail, (at, body) => Comment.page(at, body));
-        return new Keeping(this, on, line, `${text}\n\n${line}`, list);
+        return new Keeping(this, on, author, line, `${text}\n\n${line}`, list);
     }
 
     /** How many items a page of its listings asks for. */

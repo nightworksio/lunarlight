@@ -91,7 +91,7 @@ describe('what CI said', () => {
         expect(new Required().pipeline()).toBe(false);
         const kept = await Api.gitlab()
             .repository('a/b')
-            .keepComment(On.issue(1), 'r', 't')
+            .keepComment(On.issue(1), 'bot', 'r', 't')
             .run(answering('[]', '{"id":1,"body":"t","created_at":"2026-01-01T00:00:00Z"}'));
         expect(kept).toBeInstanceOf(Kept);
         expect([kept?.name(), kept?.comment().id()]).toEqual(['made', 1]);
@@ -126,20 +126,28 @@ describe('what CI said', () => {
             'm'.repeat(1025),
         ]) {
             expect(
-                kindOf(() => github.keepComment(On.issue(1), marker, 't')),
+                kindOf(() => github.keepComment(On.issue(1), 'bot', marker, 't')),
                 marker,
             ).toBe('bad_name');
         }
-        expect(kindOf(() => github.keepComment(On.issue(1), 'é'.repeat(513), 't'))).toBe(
+        expect(kindOf(() => github.keepComment(On.issue(1), 'bot', 'é'.repeat(513), 't'))).toBe(
             'bad_name',
         );
-        expect(github.keepComment(On.issue(1), 'm'.repeat(1024), 't').start().url.expose()).toBe(
-            'https://api.github.com/repos/a/b/issues/1/comments?per_page=100',
-        );
+        expect(
+            github.keepComment(On.issue(1), 'bot', 'm'.repeat(1024), 't').start().url.expose(),
+        ).toBe('https://api.github.com/repos/a/b/issues/1/comments?per_page=100');
         expect([On.pull(3).pull, On.pull(3).number]).toEqual([true, 3]);
         for (const number of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-            expect(kindOf(() => github.keepComment(On.issue(number), 'r', 't'))).toBe('bad_name');
+            expect(kindOf(() => github.keepComment(On.issue(number), 'bot', 'r', 't'))).toBe(
+                'bad_name',
+            );
         }
-        expect(kindOf(() => github.keepComment(On.issue(1), 'r', ' \t'))).toBe('empty');
+        expect(kindOf(() => github.keepComment(On.issue(1), 'bot', 'r', ' \t'))).toBe('empty');
+        for (const author of ['', ' ', '\t\n']) {
+            expect(
+                kindOf(() => github.keepComment(On.issue(1), author, 'r', 't')),
+                author,
+            ).toBe('bad_name');
+        }
     });
 });

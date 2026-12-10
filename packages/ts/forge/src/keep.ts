@@ -73,47 +73,40 @@ type Stage = 'listing' | 'editing' | 'making';
 
 /**
  * The flow that keeps a comment on an issue or a pull request up to date: the first, oldest first,
- * that carries its marker is edited to its text, or left as it is where it holds it already, and
- * where none does within the limits its comments are listed within, one is made. It finds nothing
- * where the forge has no such issue, pull request or repository, or shows none to the token.
+ * that its author wrote and that carries its marker is edited to its text, or left as it is where
+ * it holds it already, and where none does within the limits its comments are listed within, one
+ * is made. It finds nothing where the forge has no such issue, pull request or repository, or shows
+ * none to the token.
  *
  * The marker is written at the end of the text, on a line of its own, as an HTML comment, which the
- * forges show nothing of. Anyone who may comment may write it too, so a caller that can say who
- * writes the comment says so with {@link Keeping.by}, and a comment of anyone else is not taken
- * for it.
+ * forges show nothing of. Anyone who may comment may write it too, so only a comment of the account
+ * the flow is told writes it is taken for it: a marker in anyone else's is passed over, and their
+ * comment is never edited.
  */
 export class Keeping implements Flow<Kept | undefined> {
     readonly #repository: Repository;
     readonly #on: On;
+    readonly #author: string;
     readonly #marker: string;
     readonly #body: string;
     readonly #list: Listing<Comment>;
-    readonly #author: string | undefined;
     #stage: Stage = 'listing';
 
     /** @internal */
     constructor(
         repository: Repository,
         on: On,
+        author: string,
         marker: string,
         body: string,
         list: Listing<Comment>,
-        author?: string,
     ) {
         this.#repository = repository;
         this.#on = on;
+        this.#author = author;
         this.#marker = marker;
         this.#body = body;
         this.#list = list;
-        this.#author = author;
-    }
-
-    /**
-     * The same flow, taking only a comment `login` wrote for the one it keeps: the account whose
-     * token the flow is run with.
-     */
-    by(login: string): Keeping {
-        return new Keeping(this.#repository, this.#on, this.#marker, this.#body, this.#list, login);
     }
 
     start(): HttpRequest {
@@ -155,8 +148,7 @@ export class Keeping implements Flow<Kept | undefined> {
 
     /** Whether `comment` is the one kept. */
     #holds(comment: Comment): boolean {
-        const author = this.#author === undefined || comment.author()?.login() === this.#author;
-        return author && comment.body().includes(this.#marker);
+        return comment.author()?.login() === this.#author && comment.body().includes(this.#marker);
     }
 
     /**
