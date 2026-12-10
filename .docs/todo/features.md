@@ -425,6 +425,12 @@ the architecture table lands with the crate.
       per stage; a TLS client certificate on the policy; a full WebSocket
       (text, binary, pings, close with a code); the drivers Rust only; the
       first `egress` vectors; and the Workers adapter as the last batch.
+      Confirmed after the first batch: the ports are `lunarlight-socket`,
+      which fails with `http`'s error; the shared native piece is
+      `lunarlight-native`, TLS always and the system resolver behind a
+      feature that `store-postgres` leaves off; the native adapter is
+      `lunarlight-egress-tokio`; and the Workers adapter is a crate of its
+      own beside it.
 - [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
       `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
       installation looked up, and its token asked for and read, sans-IO,
