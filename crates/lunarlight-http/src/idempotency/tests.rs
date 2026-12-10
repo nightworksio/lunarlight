@@ -118,3 +118,27 @@ fn an_error_says_where_and_what_rule() {
         "an idempotency key is at most 255 bytes"
     );
 }
+
+#[test]
+fn a_uuid_is_five_hyphenated_groups_of_hexadecimal_digits() {
+    for text in [
+        "8e03978e-40d5-43e8-bc93-6894a57f9324",
+        "8E03978E-40D5-43E8-BC93-6894A57F9324",
+        "00000000-0000-0000-0000-000000000000",
+    ] {
+        assert!(is_uuid(text), "{text}");
+    }
+    for text in [
+        "",
+        "8e03978e40d543e8bc936894a57f9324",
+        "8e03978e-40d5-43e8-bc93",
+        "8e03978e-40d5-43e8-bc93-6894a57f9324-0",
+        "8e03978e-40d5-43e8-bc93-6894a57f932",
+        "8e03978e-40d5-43e8-bc93-6894a57f93245",
+        "8e03978e-40d5-43e8-bc93-6894a57f932g",
+        "8e03978-e40d5-43e8-bc93-6894a57f9324",
+        "8e03978e-40d5-43e8-bc93-6894a57f932\u{e9}",
+    ] {
+        assert!(!is_uuid(text), "{text}");
+    }
+}

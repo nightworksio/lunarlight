@@ -123,6 +123,20 @@ impl fmt::Display for IdempotencyKey {
     }
 }
 
+/// Whether `text` is a UUID (or GUID) in its hyphenated form: five groups
+/// of 8, 4, 4, 4 and 12 hexadecimal digits, in either case. It checks the
+/// shape alone, as services that mint their ids as UUIDs write them, and no
+/// version or variant, which a vendor's own ids do not always keep.
+#[must_use]
+pub fn is_uuid(text: &str) -> bool {
+    let mut groups = text.split('-');
+    [8, 4, 4, 4, 12].into_iter().all(|length| {
+        groups.next().is_some_and(|group| {
+            group.len() == length && group.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+    }) && groups.next().is_none()
+}
+
 /// The rest of a structured-field string after its opening quote, its
 /// escapes undone, where it is closed at its end (RFC 9651, section
 /// 4.2.5): a `\` stands only before a `"` or a `\`.
