@@ -8,6 +8,12 @@
 //! presented is not: a token is sent as it is, and the fuzzer wrote both the
 //! key and the header it came in.
 //!
+//! The token it writes is held to ID token rules too, and to a bearer
+//! token's, screened with no key and then checked with the keys it wrote:
+//! an ID token is signed with a private key alone, so one the check takes
+//! is a forgery, and a finding. The screen and the check refuse it, each
+//! for a reason it can say.
+//!
 //! Each signature is checked through the pure implementation of the ports,
 //! which answers at once, so each answer is ready the first time it is
 //! polled.
@@ -24,6 +30,9 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
+use lunarlight_crypto::JwkSet;
+use lunarlight_testkit::FakeClock;
+use lunarlight_webhook::openid::Rules;
 use lunarlight_webhook::{Key, Keys, ProofKind, Sent, vendors, verify, verify_sent};
 
 /// More headers than a delivery of any vendor carries.
@@ -37,6 +46,10 @@ struct Delivery {
     sent: Option<(String, String)>,
     now: i64,
     body: Vec<u8>,
+    token: String,
+    jwks: Vec<u8>,
+    bearer: bool,
+    fewest_rsa_bits: u16,
 }
 
 /// What `future` answers when it is polled once. One that waits is a
@@ -94,4 +107,29 @@ fuzz_target!(|delivery: Delivery| {
             Err(refused) => drop((refused.kind(), refused.to_string())),
         }
     }
+    token(&delivery, now);
 });
+
+/// The token the fuzzer wrote, screened and checked with the keys it wrote.
+fn token(delivery: &Delivery, now: Timestamp) {
+    let (issuer, audience) = ("https://token.actions.example", "https://hooks.example");
+    let rules = if delivery.bearer {
+        Rules::jwt(issuer, audience)
+    } else {
+        Rules::new(issuer, audience)
+    };
+    let rules = rules.fewest_rsa_bits(usize::from(delivery.fewest_rsa_bits));
+    let clock = FakeClock::at(now);
+    match rules.screen(&delivery.token, &clock) {
+        Ok(screened) => drop((screened.issuer().len(), format!("{screened:?}"))),
+        Err(refused) => drop((refused.kind(), refused.to_string())),
+    }
+    let Ok(keys) = JwkSet::read(&delivery.jwks) else {
+        return;
+    };
+    let verifier = RustCrypto::verifying();
+    match at_once(rules.check(&verifier, &delivery.token, &keys, &clock)) {
+        Ok(_) => panic!("a token nobody signed was taken"),
+        Err(refused) => drop((refused.kind(), refused.to_string())),
+    }
+}
