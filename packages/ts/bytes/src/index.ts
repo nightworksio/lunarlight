@@ -23,6 +23,7 @@ export {
     lower,
     same,
     textOf,
+    trimmedEnd,
     upper,
     utf8,
     validUpTo,

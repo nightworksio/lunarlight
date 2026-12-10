@@ -19,7 +19,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // both ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json
     // reads it, a text cut after its first characters, and the bytes and the depth every reader's
     // limits hold. Raised to hold what the packages share.
-    bytes: 3_000,
+    bytes: 3_100,
     cassette: 12_000,
     // Each CI told by its variable, the request for the run's ID token and its answer read, and the
     // JWT's claims checked; base64url is `crypto`'s, the request and the URL's checks `http`'s.

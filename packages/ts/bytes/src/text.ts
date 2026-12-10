@@ -56,6 +56,18 @@ export function wellFormed(text: string): string {
 }
 
 /**
+ * `text` without the `character`s at its end, read one at a time from the end: a pattern anchored
+ * at the end would read a long run of them again from each of its characters.
+ */
+export function trimmedEnd(text: string, character: string): string {
+    let end = text.length;
+    while (end > 0 && text.charAt(end - 1) === character) {
+        end -= 1;
+    }
+    return text.slice(0, end);
+}
+
+/**
  * At most the first `most` characters of `text`, each a code point as Rust counts one. They are
  * within twice as many code units, and a pair the slice cuts in two falls after them.
  */
