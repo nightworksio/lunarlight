@@ -37,6 +37,32 @@ final readonly class Node
         public bool $shadowed,
     ) {}
 
+    /**
+     * The path to it from the root of its document: each key and index on the way.
+     *
+     * @return list<int|string>
+     */
+    public function path(): array
+    {
+        return $this->path;
+    }
+
+    /** What a string says, a number as it is written, or a bool; null for any other value. */
+    public function said(): string|bool|null
+    {
+        return $this->said;
+    }
+
+    /**
+     * Its items or its members' values, in order; none for a scalar.
+     *
+     * @return list<Node>
+     */
+    public function children(): array
+    {
+        return $this->children;
+    }
+
     /** The pointer that names it, from the root of its document, as its path names it. */
     public function pointer(): Pointer
     {

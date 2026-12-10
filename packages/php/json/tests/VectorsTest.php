@@ -116,12 +116,12 @@ final class VectorsTest extends VectorsTestCase
     /** @return array<string, mixed> */
     private static function node(Node $node): array
     {
-        $shown = ['kind' => $node->kind, 'path' => $node->path, 'span' => $node->span];
+        $shown = ['kind' => $node->kind, 'path' => $node->path(), 'span' => $node->span];
         if ($node->key !== null) {
-            $shown['key'] = ['name' => $node->key->name, 'span' => $node->key->span];
+            $shown['key'] = ['name' => $node->key->name(), 'span' => $node->key->span];
         }
         if (!\in_array($node->kind, ['null', 'array', 'object'], true)) {
-            $shown['value'] = $node->said;
+            $shown['value'] = $node->said();
         }
         if ($node->shadowed) {
             $shown['shadowed'] = true;

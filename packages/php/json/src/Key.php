@@ -12,6 +12,12 @@ final readonly class Key
     /** @param array{int, int} $span */
     public function __construct(#[SensitiveParameter] public string $name, #[SensitiveParameter] public array $span) {}
 
+    /** What it says, its escapes undone. */
+    public function name(): string
+    {
+        return $this->name;
+    }
+
     /**
      * Where it is written, never what it says: an object may be keyed by a token.
      *

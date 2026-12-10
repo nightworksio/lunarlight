@@ -14,6 +14,12 @@ final readonly class JsonNumber
 {
     public function __construct(#[SensitiveParameter] public string $written) {}
 
+    /** The number as it is written. */
+    public function written(): string
+    {
+        return $this->written;
+    }
+
     /** @return array{} nothing: what it is is its class, and what it says is not shown */
     public function __debugInfo(): array
     {

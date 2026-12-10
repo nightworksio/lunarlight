@@ -64,7 +64,7 @@ final readonly class Document
             $node = match ($node->kind) {
                 'object' => self::member($node, $token),
                 'array' => preg_match('/\A(?:0|[1-9][0-9]*)\z/', $token) === 1
-                    ? $node->children[$token] ?? null
+                    ? $node->children()[$token] ?? null
                     : null,
                 default => null,
             };
@@ -104,8 +104,8 @@ final readonly class Document
     private static function member(Node $object, #[SensitiveParameter] string $key): ?Node
     {
         $found = null;
-        foreach ($object->children as $member) {
-            if ($member->key !== null && $member->key->name === $key) {
+        foreach ($object->children() as $member) {
+            if ($member->key !== null && $member->key->name() === $key) {
                 $found = $member;
             }
         }

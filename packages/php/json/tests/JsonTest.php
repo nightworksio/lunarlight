@@ -177,7 +177,7 @@ final class JsonTest extends TestCase
             [$error->kind, $error->at, $error->getMessage()],
         );
         self::assertSame([[[]]], Json::read('[[[]]]', new Limits()->bytes(6)->depth(3)));
-        self::assertSame(1, (int) Json::parse('1', new Limits()->bytes(1)->depth(0))->root()->said);
+        self::assertSame(1, (int) Json::parse('1', new Limits()->bytes(1)->depth(0))->root()->said());
     }
 
     public function testALimitIsNotNegative(): void
@@ -229,7 +229,7 @@ final class JsonTest extends TestCase
     {
         $document = Json::parse('{"access_token": "hunter2", "hunter3": [4545, {"pin": true}], "refresh": null}');
         $root = $document->root();
-        [$token, $keyed] = $root->children;
+        [$token, $keyed] = $root->children();
         $value = $document->value();
         self::assertInstanceOf(JsonObject::class, $value);
         $items = $value->member('hunter3');
