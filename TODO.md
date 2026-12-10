@@ -88,6 +88,36 @@ keep the doc-comment style (every item says *why*), and add tests.
 
 ## P4 — Bindings (agent: `lunarlight-bindings`)
 
+- [ ] **P4.0 PHP is the extension alone.** (agent: `lunarlight-bindings`
+      and `lunarlight-architect`, XL, after the P9 boxes) The owner's
+      decision (2026-12-10): shared hosting and other hosts an application
+      cannot add an extension to are out of scope, so the pure-PHP
+      packages under `packages/php/` are retired and PHP applications use
+      `ext-lunarlight`. Confirmed choices: the extension registers every
+      `Lunarlight\…` class natively in Rust, so `use` lines do not change
+      and public properties become methods; only what two carriers carry
+      goes through `bindings/bridge`, the rest is wrapped over its crate;
+      enums with methods get them through ext-php-rs, time-boxed, else a
+      companion class; no pure-PHP fallback for anything, `Secret`
+      included; one Composer package, `nightworksio/lunarlight`, with the
+      stubs and the framework adapters, requiring `ext-lunarlight` at the
+      same version; thread-safe Linux builds beside the others, Windows
+      unbuilt; NativePHP desktop is unsupported on every system; NativePHP
+      mobile reaches Rust through a plugin (P4.6). It starts once the P9
+      boxes are built; until then no new pure-PHP code is written, a part
+      lands in Rust, its vectors and its TypeScript twin, and a PHP package
+      whose crate gains a vector kind it does not answer passes over that
+      kind. The plan, with its order of work, is
+      `.planning/internal/scratch/php-extension-only/PLAN.md`.
+- [ ] **P4.6 A NativePHP plugin for phones.** (agent:
+      `lunarlight-bindings`, L, after P4.0) Swift and Kotlin bridge
+      functions over a C ABI to the Rust engines, built for iOS and
+      Android, with the same `Lunarlight\…` classes in PHP and its own
+      vectors runners. It carries `redact`, with a handler that redacts a
+      batch of log lines in one call, and `secret` as a handle first.
+      Its first spikes: the cost of one call on a device, and how a plugin
+      links a prebuilt framework into NativePHP's generated project.
+
 - [ ] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package
       ships a Monolog processor.
