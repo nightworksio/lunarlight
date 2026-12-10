@@ -7,6 +7,19 @@ use lunarlight_secret::SecretText;
 
 use crate::guard::holds_secret;
 
+/// The headers the protocol writes itself, which no header of the caller's
+/// stands in for: one that did would change what is asked for, or answer
+/// for the server.
+const OWN: [&str; 7] = [
+    "host",
+    "upgrade",
+    "connection",
+    "sec-websocket-key",
+    "sec-websocket-version",
+    "sec-websocket-protocol",
+    "sec-websocket-extensions",
+];
+
 /// How a WebSocket is opened: where, with which headers and sub-protocols,
 /// and how long a message it reads.
 ///
@@ -104,6 +117,70 @@ impl Handshake {
     pub fn holds_secret(&self) -> bool {
         holds_secret(&self.url) || self.headers.iter().any(|(_, value)| holds_secret(value))
     }
+
+    /// Why its sub-protocols or its headers cannot be sent as they are, or
+    /// nothing where they can.
+    ///
+    /// Every adapter asks this before it opens anything, so a handshake is
+    /// refused alike wherever it is sent. A sub-protocol and a header's name
+    /// are visible ASCII, with no colon to end a name and no comma to split
+    /// a list; a header's value has no line end in it, nor any other control
+    /// byte but a tab, so the request stays one request; and no header of
+    /// the caller's is one the protocol writes itself.
+    #[must_use]
+    pub fn unsendable(&self) -> Option<String> {
+        if !self.protocols.iter().all(|name| whole(name)) {
+            return Some("its sub-protocols cannot be sent".to_owned());
+        }
+        for (name, value) in &self.headers {
+            if !whole(name) {
+                return Some("a header's name cannot be sent".to_owned());
+            }
+            if OWN.iter().any(|own| own.eq_ignore_ascii_case(name)) {
+                return Some(format!("the header {name} is the handshake's own"));
+            }
+            if !sendable(&value.expose()) {
+                return Some(format!("the header {name} cannot be sent"));
+            }
+        }
+        None
+    }
+
+    /// Why the sub-protocols a server chose, as its answer's
+    /// `Sec-WebSocket-Protocol` lists them, are not what this handshake
+    /// offered, or nothing where they are.
+    ///
+    /// A server chooses one of those offered, or none where none was. RFC
+    /// 6455 lets a client go on where none is chosen of those it offered;
+    /// a browser does not, and nor does this: a protocol spoken over a
+    /// socket the server did not agree it for is read as something else.
+    #[must_use]
+    pub fn unchosen(&self, chosen: &[&str]) -> Option<&'static str> {
+        match chosen {
+            [] if !self.protocols.is_empty() => Some("it chose none of the sub-protocols offered"),
+            [] => None,
+            [one] if self.protocols.iter().any(|name| name == one) => None,
+            _ => Some("it chose a sub-protocol that was not offered"),
+        }
+    }
+}
+
+/// Whether `name` may be written as a header's name or a sub-protocol and
+/// leave the request one request: visible ASCII, with no colon to end a
+/// name and no comma to split a list.
+fn whole(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && byte != b':' && byte != b',')
+}
+
+/// Whether `value` may be sent as a header's value: no line ends in it, and
+/// no other control byte but a tab.
+fn sendable(value: &str) -> bool {
+    value
+        .bytes()
+        .all(|byte| byte == b'\t' || !byte.is_ascii_control())
 }
 
 #[cfg(test)]

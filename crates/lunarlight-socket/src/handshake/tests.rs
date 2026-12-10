@@ -59,3 +59,109 @@ fn a_secret_in_the_url_or_a_header_is_one_the_handshake_holds() {
     let signed = plain.header("authorization", SecretText::secret(Secret::new("tok")));
     assert!(signed.holds_secret());
 }
+
+fn gateway() -> Handshake {
+    Handshake::new("wss://gateway.example/?v=10")
+}
+
+#[test]
+fn a_header_that_cannot_be_sent_or_stands_in_for_the_protocol_s_is_refused() {
+    for (refused, why) in [
+        (
+            gateway().header("x-a", "1\r\nhost: elsewhere"),
+            "the header x-a cannot be sent",
+        ),
+        (
+            gateway().header("x-a", "1\0"),
+            "the header x-a cannot be sent",
+        ),
+        (
+            gateway().header("x a", "1"),
+            "a header's name cannot be sent",
+        ),
+        (
+            gateway().header("x:a", "1"),
+            "a header's name cannot be sent",
+        ),
+        (
+            gateway().header("x,a", "1"),
+            "a header's name cannot be sent",
+        ),
+        (
+            gateway().header("x\u{e9}", "1"),
+            "a header's name cannot be sent",
+        ),
+        (gateway().header("", "1"), "a header's name cannot be sent"),
+        (
+            gateway().header("Sec-WebSocket-Key", "a2V5"),
+            "the header Sec-WebSocket-Key is the handshake's own",
+        ),
+        (
+            gateway().header("HOST", "elsewhere"),
+            "the header HOST is the handshake's own",
+        ),
+        (
+            gateway().header("sec-websocket-protocol", "v1"),
+            "the header sec-websocket-protocol is the handshake's own",
+        ),
+        (
+            gateway().protocol("v1, v2"),
+            "its sub-protocols cannot be sent",
+        ),
+        (
+            gateway().protocol("v1,v2"),
+            "its sub-protocols cannot be sent",
+        ),
+        (gateway().protocol(""), "its sub-protocols cannot be sent"),
+        (
+            gateway().protocol("v1").header("x a", "1"),
+            "a header's name cannot be sent",
+        ),
+        (
+            gateway().protocol("v 1").header("x a", "1"),
+            "its sub-protocols cannot be sent",
+        ),
+    ] {
+        assert_eq!(refused.unsendable().as_deref(), Some(why));
+    }
+    for sendable in [
+        gateway(),
+        gateway().header("x-a", "tab\tseparated"),
+        gateway().header("x-a", "caf\u{e9}"),
+        gateway().header("x-a", ""),
+        gateway()
+            .protocol("v1.chat")
+            .header("origin", "https://app.example"),
+        gateway().header("x-a", SecretText::secret(Secret::new("tok"))),
+    ] {
+        assert_eq!(sendable.unsendable(), None);
+    }
+}
+
+#[test]
+fn a_server_chooses_one_sub_protocol_of_those_offered_or_none_where_none_was() {
+    let offered = gateway().protocol("v1.chat").protocol("v2.chat");
+    assert_eq!(offered.unchosen(&["v2.chat"]), None);
+    assert_eq!(offered.unchosen(&["v1.chat"]), None);
+    assert_eq!(
+        offered.unchosen(&[]),
+        Some("it chose none of the sub-protocols offered")
+    );
+    for unoffered in [
+        &["v3.chat"][..],
+        &["V1.CHAT"],
+        &["v1.chat, v2.chat"],
+        &["v1.chat", "v2.chat"],
+    ] {
+        assert_eq!(
+            offered.unchosen(unoffered),
+            Some("it chose a sub-protocol that was not offered"),
+            "{unoffered:?}"
+        );
+    }
+    assert_eq!(gateway().unchosen(&[]), None);
+    assert_eq!(
+        gateway().unchosen(&["v1.chat"]),
+        Some("it chose a sub-protocol that was not offered")
+    );
+}

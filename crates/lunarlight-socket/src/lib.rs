@@ -15,7 +15,9 @@
 //!   [`Stream::start_tls`].
 //! - [`WebSockets`], which opens a [`WebSocket`] as a [`Handshake`] says:
 //!   text and binary messages, pings, and a close with a code, each read as
-//!   a [`Received`].
+//!   a [`Received`]. A handshake says what of it cannot be sent and which
+//!   sub-protocol a server may answer with, so every adapter refuses the
+//!   same handshakes and the same answers.
 //! - [`Guarded`], a stream that writes no secret before it is secured
 //!   unless its dial allowed that, for whatever stands in front of an
 //!   adapter.
