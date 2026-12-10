@@ -446,6 +446,12 @@ importers:
         specifier: workspace:^
         version: link:../secret
 
+  ical:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   ip:
     dependencies:
       '@nightworksio/lunarlight-bytes':

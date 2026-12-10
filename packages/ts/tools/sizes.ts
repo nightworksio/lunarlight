@@ -74,6 +74,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // request carries, its target held to its normal form, and the special-use names, IANA's
     // registry among them; its errors are `bytes`' `RefusedAt` each with a name of its own.
     http: 14_800,
+    // The reader of a calendar's content lines, its events and their times, the writer with its
+    // escapes and folds, and what each refusal says; UTF-8 and its widths are `bytes`'.
+    ical: 6_000,
     // The whole reader, each value with its span and each key written twice, the limits it reads
     // within, JSON Pointer read, written and resolved, and the compact writer, which keeps a stack
     // of its own; its bytes are read as text by `bytes`.
