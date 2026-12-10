@@ -38,18 +38,29 @@ fn a_format_is_read_from_its_name_and_a_name_there_is_not_is_refused_quoted() {
     for format in Format::ALL {
         assert_eq!(format.name().parse(), Ok(format));
     }
-    for (name, said) in [
-        ("MT940", r#"there is no format "MT940""#),
-        ("pdf", r#"there is no format "pdf""#),
+    for (name, said, meant) in [
+        (
+            "MT940",
+            r#"there is no format "MT940"; did you mean "mt940"?"#,
+            Some(Format::Mt940),
+        ),
+        (
+            "paypal_csv",
+            r#"there is no format "paypal_csv"; did you mean "paypal-csv"?"#,
+            Some(Format::PaypalCsv),
+        ),
+        ("pdf", r#"there is no format "pdf""#, None),
         (
             "mt940\n\u{200b}\"\\",
             r#"there is no format "mt940\n\u{200b}\"\\""#,
+            None,
         ),
-        ("", r#"there is no format """#),
+        ("", r#"there is no format """#, None),
     ] {
         let refused = name.parse::<Format>().unwrap_err();
         assert_eq!(refused.kind(), "no_such_format");
         assert_eq!(refused.name(), name);
+        assert_eq!(refused.meant(), meant);
         assert_eq!(refused.to_string(), said);
     }
 }

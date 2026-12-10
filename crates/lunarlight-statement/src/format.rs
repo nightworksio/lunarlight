@@ -119,6 +119,7 @@ impl FromStr for Format {
     fn from_str(name: &str) -> Result<Self, NoSuchFormat> {
         Self::named(name).ok_or_else(|| NoSuchFormat {
             name: name.to_owned(),
+            meant: Self::nearest(name),
         })
     }
 }
@@ -128,10 +129,13 @@ impl FromStr for Format {
 /// It is the caller's mistake and says nothing of a file. Its message
 /// quotes the name as Rust's `{:?}` writes a string, so a name with a
 /// control character in it is seen for what it is, and every language
-/// writes the same message for it.
+/// writes the same message for it. Where the name is a slip of one there
+/// is, `nearest` of `lunarlight-named` within its standard budget, the
+/// message names that one too: `mt940` for `MT940`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoSuchFormat {
     name: String,
+    meant: Option<Format>,
 }
 
 impl NoSuchFormat {
@@ -146,11 +150,21 @@ impl NoSuchFormat {
     pub fn name(&self) -> &str {
         &self.name
     }
+
+    /// The format the name most likely meant, where it is near one.
+    #[must_use]
+    pub const fn meant(&self) -> Option<Format> {
+        self.meant
+    }
 }
 
 impl fmt::Display for NoSuchFormat {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "there is no format {:?}", self.name)
+        write!(f, "there is no format {:?}", self.name)?;
+        match self.meant {
+            Some(meant) => write!(f, "; did you mean {:?}?", meant.name()),
+            None => Ok(()),
+        }
     }
 }
 

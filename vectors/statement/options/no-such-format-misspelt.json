@@ -1,0 +1,6 @@
+{
+  "component": "statement",
+  "case": "options/no-such-format-misspelt",
+  "input": { "op": "options", "format": "paypal_csv", "year": 2026 },
+  "expect": { "ok": "there is no format \"paypal_csv\"; did you mean \"paypal-csv\"?" }
+}

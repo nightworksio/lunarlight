@@ -112,7 +112,9 @@ whole number of zero or more, or is past the 64-bit signed numbers, is
 refused as `a limit is a whole number of zero or more`. A limit there
 is not is refused as `there is no limit "<name>"`, and a format there is
 not as `there is no format "<name>"`, the name quoted as Rust's `{:?}`
-writes a string. A `"` is written `\"` and a `\` is `\\`; a tab, a line
+writes a string. Where the name is a slip of a format's, the nearest
+within `named`'s standard budget, compared without ASCII's case, the
+refusal goes on `; did you mean "<format>"?`. A `"` is written `\"` and a `\` is `\\`; a tab, a line
 feed, a carriage return and U+0000 are `\t`, `\n`, `\r` and `\0`; every
 other character that is a control, a format character, private,
 unassigned, a space other than U+0020, a separator of lines or paragraphs,
