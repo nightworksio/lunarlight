@@ -55,8 +55,12 @@ fn errors(errors: &Value) -> Value {
 fn findings(found: &str) -> Value {
     let found = json(found);
     let found = found.as_array().unwrap().iter();
+    // The category a slip of a key meant follows the place, where there is one.
     found
-        .map(|finding| listed(finding, &["kind", "name", "start", "end"]))
+        .map(|finding| match finding["meant"] {
+            Value::Null => listed(finding, &["kind", "name", "start", "end"]),
+            _ => listed(finding, &["kind", "name", "start", "end", "meant"]),
+        })
         .collect()
 }
 

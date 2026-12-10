@@ -133,6 +133,7 @@ fn findings(findings: &[Finding]) -> String {
                 "name": finding.name,
                 "start": finding.span.start,
                 "end": finding.span.end,
+                "meant": finding.meant,
             })
         })
         .collect();
