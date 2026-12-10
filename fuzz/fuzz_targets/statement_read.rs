@@ -17,14 +17,13 @@ use lunarlight_statement::{Format, Limits, Options, Statement, read};
 const YEARS: [i16; 4] = [1970, 1999, 2026, 2050];
 
 /// Limits a short input reaches.
-const TIGHT: Limits = Limits {
-    bytes: 2048,
-    line: 80,
-    lines: 24,
-    field: 64,
-    entries: 3,
-    depth: 8,
-};
+const TIGHT: Limits = Limits::new()
+    .bytes(2048)
+    .line(80)
+    .lines(24)
+    .field(64)
+    .entries(3)
+    .depth(8);
 
 fuzz_target!(|data: &[u8]| {
     let Some((&choice, bytes)) = data.split_first() else {
