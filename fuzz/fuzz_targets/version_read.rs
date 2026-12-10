@@ -10,12 +10,21 @@
 //! from it names a package of one word and versions with a digit, and is
 //! read again from the title written back in Dependabot's form, and its step
 //! in each scheme is the step between its versions read in that scheme.
+//!
+//! Each text read as a bot's commit message, alone and as a group's lines,
+//! is none past the most bytes; the updates it reads are no more than the
+//! most, each of a package of one word within its bound and versions with a
+//! digit, and one the block alone names has no version it goes from; and a
+//! message whose subject reads as a title is never none.
 
 #![no_main]
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_version::{Bump, Limits, MOST_TITLE_BYTES, Scheme, Standing, Step, Version};
+use lunarlight_version::{
+    Bump, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES, MOST_TITLE_BYTES,
+    MOST_UPDATES, Scheme, Standing, Step, Version,
+};
 
 const SCHEMES: [Scheme; 4] = [Scheme::SemVer, Scheme::Composer, Scheme::Pep440, Scheme::Tag];
 
@@ -84,7 +93,12 @@ fuzz_target!(|input: Input| {
     }
     for text in &input.texts {
         bumped(text, &limits);
+        messaged(text);
     }
+    let [package, from, to] = &input.texts;
+    messaged(&format!(
+        "Bump the x group with 1 update\n\nUpdates `{package}` from {from} to {to}\n\n---\nupdated-dependencies:\n- dependency-name: {package}\n  dependency-version: {to}\n..."
+    ));
     // A version of another scheme cannot be told apart from any of these.
     let other = SCHEMES[usize::from(input.other) % SCHEMES.len()];
     if other != scheme {
@@ -119,5 +133,44 @@ fn bumped(title: &str, limits: &Limits) {
         let read = |text: &str| Version::read(scheme, text, limits).ok();
         let both = bump.from.as_deref().and_then(read).zip(read(&bump.to));
         assert_eq!(step, both.map(|(from, to)| from.step(&to)), "{title:?}");
+    }
+}
+
+/// Every promise the packages read from `message` keep.
+fn messaged(message: &str) {
+    let first = message.lines().next().unwrap_or_default();
+    let Some(bumps) = Bumps::read(message) else {
+        assert!(
+            message.len() > MOST_MESSAGE_BYTES || Bump::read(first).is_none(),
+            "{message:?}"
+        );
+        return;
+    };
+    assert!(message.len() <= MOST_MESSAGE_BYTES);
+    assert!(!bumps.updates.is_empty() && bumps.updates.len() <= MOST_UPDATES);
+    assert!(
+        bumps.declared.is_none() || bumps.group.is_some(),
+        "{message:?}"
+    );
+    let digit = |version: &str| version.bytes().any(|byte| byte.is_ascii_digit());
+    for update in &bumps.updates {
+        let bump = &update.bump;
+        assert!(!bump.package.is_empty() && !bump.package.contains([' ', ',']));
+        assert!(bump.package.len() <= MOST_TITLE_BYTES, "{message:?}");
+        assert!(update.evidence != Evidence::Metadata || bump.package.len() <= MOST_FIELD_BYTES);
+        assert!(
+            digit(&bump.to) && bump.from.as_deref().is_none_or(digit),
+            "{message:?}"
+        );
+        if update.evidence == Evidence::Metadata {
+            assert!(bump.from.is_none(), "{message:?}");
+        }
+        for field in [&update.dependency_type, &update.update_type, &update.group] {
+            assert!(
+                field
+                    .as_ref()
+                    .is_none_or(|text| !text.is_empty() && text.len() <= MOST_FIELD_BYTES)
+            );
+        }
     }
 }
