@@ -15,7 +15,13 @@ use crate::problem::{Explain, Problem};
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::TooLong { .. } => "Write it shorter, or match its paths with several globs.",
+            Self::TooLong { .. } => {
+                "Write it shorter, match its paths with several globs, or read it within limits that take it."
+            }
+            Self::Unclosed => {
+                "Close each class with `]`, or write `\\[` where escapes are read for a bracket that stands for itself."
+            }
+            Self::Backward => "Write each range of a class from its lower end, as `[a-z]`.",
             _ => {
                 "Write it from its root down, its segments parted by `/`, with no `..` and no `\\`."
             }
@@ -47,7 +53,15 @@ mod tests {
         for (error, todo) in [
             (
                 long,
-                "Write it shorter, or match its paths with several globs.",
+                "Write it shorter, match its paths with several globs, or read it within limits that take it.",
+            ),
+            (
+                Error::Unclosed,
+                "Close each class with `]`, or write `\\[` where escapes are read for a bracket that stands for itself.",
+            ),
+            (
+                Error::Backward,
+                "Write each range of a class from its lower end, as `[a-z]`.",
             ),
             (Error::Absolute, below),
             (Error::Parent, below),
