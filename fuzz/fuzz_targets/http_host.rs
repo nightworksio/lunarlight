@@ -23,7 +23,7 @@ fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {
         return;
     };
-    let folded = text.strip_suffix('.').unwrap_or(text).to_ascii_lowercase();
+    let folded = text.trim_end_matches('.').to_ascii_lowercase();
     for listed in [special_use(text), customary(text)].into_iter().flatten() {
         let under = folded.strip_suffix(listed);
         assert!(
