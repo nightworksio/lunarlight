@@ -90,8 +90,8 @@ final class Committing implements Flow
     {
         $files = $this->change->len();
         $this->stage = $this->repository->forge() === Forge::GitHub && $files >= 2 ? self::BRANCH : self::WHOLE;
-        $this->at = 0;
-        $this->blobs = array_fill(0, $files, null);
+        // The blobs of a run before are forgotten; where the flow stands is set as it goes.
+        $this->blobs = [];
 
         return $this->request();
     }
@@ -121,14 +121,14 @@ final class Committing implements Flow
                 ]);
                 $this->tree = Read::text($tree, 'sha');
 
-                return $this->go(self::COMPARED, 0);
+                return $this->goTo(self::COMPARED, 0);
             case self::COMPARED:
                 if (!$this->holds($this->at, $response)) {
                     throw new ForgeError(Kind::Conflict);
                 }
                 $next = $this->at + 1;
 
-                return $next < $this->change->len() ? $this->go(self::COMPARED, $next) : $this->blobFrom(0);
+                return $next < $this->change->len() ? $this->goTo(self::COMPARED, $next) : $this->blobFrom(0);
             case self::BLOB:
                 $this->blobs[$this->at] = self::sha(Answer::checked($forge, $response));
 
@@ -136,11 +136,11 @@ final class Committing implements Flow
             case self::TREE:
                 $this->tree = self::sha(Answer::checked($forge, $response));
 
-                return $this->go(self::COMMIT, 0);
+                return $this->go(self::COMMIT);
             case self::COMMIT:
                 $this->commit = self::sha(Answer::checked($forge, $response));
 
-                return $this->go(self::MOVED, 0);
+                return $this->go(self::MOVED);
             default:
                 Answer::written($forge, $response);
 
@@ -166,12 +166,23 @@ final class Committing implements Flow
     /**
      * The request of `stage`, of the file of index `at`, which is where the flow stands after it.
      *
+     * @param self::COMPARED|self::BLOB $stage
+     */
+    private function goTo(#[SensitiveParameter] string $stage, int $at): Send
+    {
+        $this->at = $at;
+
+        return $this->go($stage);
+    }
+
+    /**
+     * The request of `stage`, which is where the flow stands after it.
+     *
      * @param self::COMPARED|self::BLOB|self::TREE|self::COMMIT|self::MOVED $stage
      */
-    private function go(#[SensitiveParameter] string $stage, int $at): Send
+    private function go(#[SensitiveParameter] string $stage): Send
     {
         $this->stage = $stage;
-        $this->at = $at;
 
         return new Send($this->request());
     }
@@ -181,11 +192,11 @@ final class Committing implements Flow
     {
         foreach (\array_slice($this->change->files(), $at, preserve_keys: true) as $index => [, , $content]) {
             if ($content !== null) {
-                return $this->go(self::BLOB, $index);
+                return $this->goTo(self::BLOB, $index);
             }
         }
 
-        return $this->go(self::TREE, 0);
+        return $this->go(self::TREE);
     }
 
     /** The request the stage the flow stands at sends. */

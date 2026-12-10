@@ -16,8 +16,8 @@ final readonly class Required
      */
     public function __construct(
         #[SensitiveParameter]
-        private array $checks = [],
-        private bool $pipeline = false,
+        private array $checks,
+        private bool $pipeline,
     ) {}
 
     /**

@@ -14,6 +14,7 @@ use Lunarlight\Forge\Kind;
 use Lunarlight\Forge\Revision;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Send;
+use Lunarlight\Secret\Secret;
 use Lunarlight\Tools\Dumps;
 use PHPUnit\Framework\TestCase;
 
@@ -64,6 +65,29 @@ final class FilesTest extends TestCase
         );
         self::assertInstanceOf(Committed::class, $made);
         self::assertSame('c1', $made->commit());
+    }
+
+    public function testOnlyTheRequestOfABlobIsSealed(): void
+    {
+        $flow = Api::github()->repository('a/b')->commitFiles('main', Change::new('m')->create('a', 'x')->create(
+            'b',
+            'y',
+        ));
+        $flow->start();
+        $flow->answer(new Response(200, [], '{"commit":{"sha":"h","commit":{"tree":{"sha":"t"}}}}'));
+        $flow->answer(new Response(404, [], '{}'));
+        $sealed = [];
+        $answers = [[404, '{}'], [201, '{"sha":"b1"}'], [201, '{"sha":"b2"}']];
+        $answers = [...$answers, [201, '{"sha":"t2"}'], [201, '{"sha":"c2"}']];
+        foreach ($answers as [$status, $body]) {
+            $next = $flow->answer(new Response($status, [], $body));
+            self::assertInstanceOf(Send::class, $next);
+            $sealed[] = [basename($next->request->url->expose()), $next->request->body() instanceof Secret];
+        }
+        self::assertSame(
+            [['blobs', true], ['blobs', true], ['trees', false], ['commits', false], ['main', false]],
+            $sealed,
+        );
     }
 
     public function testGitHubComparesEachFileAtTheHeadByItsTypeAndSha(): void

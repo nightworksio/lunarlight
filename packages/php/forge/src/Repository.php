@@ -438,7 +438,7 @@ final readonly class Repository
             if (isset($paths[Path::checked($path)])) {
                 throw new ForgeError(Kind::TooMany);
             }
-            $paths[$path] = true;
+            $paths[$path] = $path;
             if ($revision !== null && ($revision->asStr() === '' || \strlen($revision->asStr()) > self::MOST_NAME)) {
                 throw new ForgeError(Kind::BadName);
             }

@@ -21,7 +21,7 @@ use SensitiveParameter;
  */
 final class Written
 {
-    /** @param array<string, mixed> $members */
+    /** @param array<array-key, mixed> $members */
     public static function object(#[SensitiveParameter] array $members): string
     {
         ksort($members, SORT_STRING);
@@ -43,26 +43,8 @@ final class Written
                 ',',
                 Lists::map(self::value(...), $value),
             ) . ']',
-            \is_array($value) => self::object(self::named($value)),
+            \is_array($value) => self::object($value),
             default => 'null',
         };
-    }
-
-    /**
-     * The members of the object `value` is, by their names; none where it is empty, which is the
-     * object `{}`.
-     *
-     * @param array<array-key, mixed> $value
-     *
-     * @return array<string, mixed>
-     */
-    private static function named(#[SensitiveParameter] array $value): array
-    {
-        $named = [];
-        foreach ($value as $name => $member) {
-            $named[(string) $name] = $member;
-        }
-
-        return $named;
     }
 }
