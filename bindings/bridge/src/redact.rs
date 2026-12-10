@@ -10,7 +10,8 @@
 //! ```text
 //! { "marker": "[GONE]",
 //!   "keys": { "sets": ["credentials"], "named": [], "holding": [], "ending": [] },
-//!   "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{8}", "proof": "acme_abcdefgh" }],
+//!   "shapes": [{ "name": "acme", "pattern": "acme_[a-z]{8}", "proof": "acme_abcdefgh" },
+//!              { "name": "account", "pattern": "account ([A-Z0-9 ]+)", "checksum": "iban" }],
 //!   "known": [{ "value": "hunter2", "name": "DATABASE" }] }
 //! ```
 //!
@@ -38,7 +39,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
-use lunarlight_redact::{Builder, Keys, MOST_DEPTH, Report, RuleError, Shape, Spelling};
+use lunarlight_redact::{Builder, Checksum, Keys, MOST_DEPTH, Report, RuleError, Shape, Spelling};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -121,13 +122,15 @@ struct Standard {
     standard: usize,
 }
 
-/// A shape, with the text that proves its pattern can match.
+/// A shape, with the pattern what it finds must also hold, and the checksum
+/// it must hold to, by the name every language gives it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GivenShape {
     name: String,
     pattern: String,
     proof: Option<String>,
+    checksum: Option<String>,
 }
 
 /// A value this process holds, and the name it is reported under.
@@ -209,18 +212,46 @@ fn words(words: &[String]) -> Vec<&str> {
     words.iter().map(String::as_str).collect()
 }
 
-fn shape(given: GivenShape) -> Result<Shape, RuleError> {
-    let shape = Shape::new(&given.name, &given.pattern)?;
-    match given.proof {
-        Some(proof) => shape.proven_by(&proof),
-        None => Ok(shape),
+/// The shape `given` describes. A checksum it names that there is none of
+/// is a request that cannot be read, as a set of keys that does not ship is,
+/// and the refusal names the checksum it most likely meant.
+fn shape(given: GivenShape) -> Result<Shape, Failure> {
+    let checksum = given
+        .checksum
+        .map(|name| Checksum::named(&name).ok_or_else(|| unknown_checksum(&name)))
+        .transpose()?;
+    let shape = Shape::new(&given.name, &given.pattern).map_err(failed)?;
+    let shape = match given.proof {
+        Some(proof) => shape.proven_by(&proof).map_err(failed)?,
+        None => shape,
+    };
+    Ok(match checksum {
+        Some(checksum) => shape.checked_by(checksum),
+        None => shape,
+    })
+}
+
+/// The refusal of a checksum called `name`, which there is none of.
+fn unknown_checksum(name: &str) -> Failure {
+    match Checksum::nearest(name) {
+        Some(meant) => Failure::new(
+            Failure::REQUEST,
+            format_args!(
+                "there is no checksum {name}; the nearest is {}",
+                meant.name()
+            ),
+        ),
+        None => Failure::new(
+            Failure::REQUEST,
+            format_args!("there is no checksum {name}"),
+        ),
     }
 }
 
 /// The shape `given` names.
 fn made(given: Given) -> Result<Shape, Failure> {
     match given {
-        Given::Own(own) => shape(own).map_err(failed),
+        Given::Own(own) => shape(own),
         Given::Standard(Standard { standard }) => {
             let shapes = Shape::standard().map_err(failed)?;
             shapes.into_iter().nth(standard).ok_or_else(|| {
@@ -246,15 +277,17 @@ pub fn standard() -> Result<String, Failure> {
     Ok(written(&names))
 }
 
-/// Checks the shape `shape`, `{ "name", "pattern", "proof" }` as a shape of
-/// one's own is written in rules, as a redactor made with it checks it.
+/// Checks the shape `shape`, `{ "name", "pattern", "proof", "checksum" }` as
+/// a shape of one's own is written in rules, as a redactor made with it
+/// checks it.
 ///
 /// # Errors
 ///
 /// A [`Failure`] of kind `pattern` where its pattern or its proof cannot be
-/// read, and of kind `request` where `shape` is not of that shape.
+/// read, and of kind `request` where `shape` is not of that shape or names a
+/// checksum there is none of.
 pub fn check_shape(shape: &str) -> Result<(), Failure> {
-    self::shape(read(shape)?).map(drop).map_err(failed)
+    self::shape(read(shape)?).map(drop)
 }
 
 /// `error` as the host is told it, by its kind, with what it is about: the

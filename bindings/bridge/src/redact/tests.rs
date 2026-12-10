@@ -119,6 +119,48 @@ fn a_shape_that_ships_is_named_by_its_place_and_one_of_ones_own_is_checked() {
 }
 
 #[test]
+fn a_shape_of_ones_own_holds_to_the_checksum_it_names() {
+    let rules = r#"{ "shapes": [{ "name": "account", "pattern": "account ([A-Z0-9 ]+)", "checksum": "iban" }] }"#;
+    let said: Value = serde_json::from_str(
+        &made(rules).text("account BE68 5390 0754 7034 2026, account BE69 5390 0754 7034"),
+    )
+    .unwrap();
+    assert_eq!(
+        said["text"],
+        "account [REDACTED] 2026, account BE69 5390 0754 7034"
+    );
+    assert_eq!(said["report"]["shape:account"], 1);
+    let proven = r#"{ "shapes": [{ "name": "n", "pattern": "n ([0-9]+)", "proof": "^1", "checksum": "bsn" }] }"#;
+    let said: Value = serde_json::from_str(&made(proven).text("n 123456782 n 725763863")).unwrap();
+    assert_eq!(said["text"], "n [REDACTED] n 725763863");
+    assert_eq!(
+        check_shape(r#"{ "name": "a", "pattern": "a", "checksum": "bsn" }"#),
+        Ok(())
+    );
+    let unknown =
+        check_shape(r#"{ "name": "a", "pattern": "a", "checksum": "luhn" }"#).unwrap_err();
+    assert_eq!(unknown.kind, "request");
+    assert_eq!(unknown.message, "there is no checksum luhn");
+    let misspelt =
+        check_shape(r#"{ "name": "a", "pattern": "a", "checksum": "ibn" }"#).unwrap_err();
+    assert_eq!(misspelt.kind, "request");
+    assert_eq!(
+        misspelt.message,
+        "there is no checksum ibn; the nearest is iban"
+    );
+    assert_eq!(
+        Redactor::new(r#"{ "shapes": [{ "name": "a", "pattern": "a", "checksum": "luhn" }] }"#)
+            .unwrap_err()
+            .kind,
+        "request"
+    );
+    let names: Vec<String> = serde_json::from_str(&standard().unwrap()).unwrap();
+    for name in ["iban", "bsn"] {
+        assert!(names.iter().any(|shape| shape == name), "{name}");
+    }
+}
+
+#[test]
 fn a_value_is_redacted_as_json() {
     let redactor = made("{}");
     let answer = redactor.value(r#"{"password":"hunter2","n":1}"#).unwrap();
