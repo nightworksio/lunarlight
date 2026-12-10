@@ -291,3 +291,14 @@ fn each_refusal_has_its_name_and_says_what_is_wrong() {
     assert!(VapidError::Subject.to_string().contains("512 bytes"));
     assert!(VapidError::Audience.to_string().contains("512 bytes"));
 }
+
+/// The signers these tests sign through tell no key's public half: a
+/// test that needs one reads it from the key.
+#[test]
+fn the_test_signers_refuse_to_tell_a_public_half() {
+    let refused = Err(CryptoError::Refused {
+        name: Some("pem".to_owned()),
+    });
+    assert_eq!(answered(Constant.public(&pkcs8(EC_PKCS8))), refused);
+    assert_eq!(answered(Refusing.public(&pkcs8(EC_PKCS8))), refused);
+}
