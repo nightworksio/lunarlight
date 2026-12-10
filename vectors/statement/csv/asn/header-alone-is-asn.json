@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/asn/header-alone-is-asn",
+  "input": {
+    "op": "detect",
+    "file": "header-alone.csv"
+  },
+  "expect": {
+    "ok": "asn-csv"
+  }
+}
