@@ -5,9 +5,10 @@
 #
 # The component `all` is every package here, the tools themselves among them.
 #
-# The steps are format, fix, analyse, test, mutants, vectors and guard, and
-# check, which is all of them but fix and vectors. `test` asks for every line
-# to be run.
+# The steps are format, fix, analyse, test, suite, mutants, vectors and
+# guard, and check, which is all of them but fix, suite and vectors. `test`
+# asks for every line to be run, and `suite` runs the same tests without
+# asking it.
 #
 # A package that hands its work to ext-lunarlight, which is one with an
 # `Internal\Extension`, runs its suite twice, without the extension and with
@@ -253,6 +254,19 @@ step() {
         cat "${build}/mutants.txt"
       fi
       return "$status"
+      ;;
+    # The suite, without the extension and, for a package that hands its
+    # work to it, with it, as `test` runs it but with no coverage taken and
+    # no bar: what CI's gate holds a package to until P4.0 makes PHP the
+    # extension alone, its tests, its vectors and the tools' rule tests among
+    # them. `test` and `mutants` hold the rest by hand and in whole.yml.
+    suite)
+      php "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress
+      if [[ "$handing" == true ]]; then
+        extension
+        echo "php ${component}: again, with ext-lunarlight"
+        php -d "extension=${library}" "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress
+      fi
       ;;
     vectors) "${tools}/vendor/bin/phpunit" --configuration="${build}/phpunit.xml" --no-progress "${package}/tests/VectorsTest.php" ;;
     guard)

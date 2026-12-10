@@ -57,7 +57,7 @@ class Workflow(unittest.TestCase):
         known = re.search(r'"" \| (.*)\) ;;', run).group(1).split(" | ")
         self.assertEqual(sorted(modes), sorted(known))
 
-    def test_the_mutants_base_reads_every_package_job(self):
+    def test_a_push_s_base_reads_every_package_job(self):
         jobs = re.search(r'green-base\.sh "([^"]+)"', WORKFLOW).group(1)
         kit = (php.ROOT / ".github/workflows/kit-php.yml").read_text()
         self.assertRegex(WORKFLOW, r"(?m)^  packages:\n(?:    .*\n)*?    uses: \./\.github/workflows/kit-php\.yml\b")
@@ -68,6 +68,17 @@ class Workflow(unittest.TestCase):
         for name in names:
             with self.subTest(name=name):
                 self.assertRegex(name, rf"^({jobs})$")
+
+    def test_until_p4_0_the_gate_runs_each_package_s_suite_and_neither_its_coverage_bar_nor_its_mutants(self):
+        shard = (php.ROOT / ".github/scripts/php-shard.sh").read_text()
+        run = (php.ROOT / "packages/php/tools/run.sh").read_text()
+        known = set(re.findall(r"(?m)^    ([a-z]+)\)", run))
+        for steps in re.findall(r"steps=\((.*)\)", shard):
+            with self.subTest(steps=steps):
+                self.assertIn("suite", steps.split())
+                self.assertTrue(set(steps.split()) <= known - {"test", "mutants", "check"}, steps)
+        self.assertNotIn("pcov", WORKFLOW)
+        self.assertNotIn("infection", WORKFLOW.lower())
 
     def test_each_group_has_the_name_the_kit_s_test_jobs_are_named_by(self):
         kit = (php.ROOT / ".github/workflows/kit-php.yml").read_text()

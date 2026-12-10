@@ -1,6 +1,8 @@
 # The PHP packages on the oldest PHP they promise and the newest: format,
-# analysis, every line run, and no mutant surviving (run.sh), and the
-# ext-lunarlight workspace's own gates. `just php` and `just php-ext` run the
+# analysis and the suite (run.sh), and the ext-lunarlight workspace's own
+# gates. Until P4.0 makes PHP the extension alone, every line run and no
+# mutant surviving are no part of this gate (php-shard.sh): whole.yml
+# checks each package whole each night, and reports what it finds. `just php` and `just php-ext` run the
 # same, but for the extension's clippy with each feature alone, which is a
 # job of its own.
 #
@@ -13,11 +15,9 @@
 # check the packages they reach (`lunarlight-arch affected`, affected.sh),
 # every one where they change what every check reads.
 #
-# A pull request mutates the lines its diff adds or changes, against its
-# base, and a push the lines since the last commit where the PHP jobs passed
-# (green-base.sh), the packages' jobs of the kit's test tier among them. Every mutant of every package, which these jobs cannot
-# test within their time, is whole.yml's, a seventh of the packages each
-# night.
+# A push checks the packages reached since the last commit where the PHP
+# jobs passed (green-base.sh), the packages' jobs of the kit's test tier
+# among them, and a pull request those its diff reaches.
 name: php
 
 on:
@@ -41,8 +41,8 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # The commit the mutants start from, what changed since it reaches, the
-  # variants to build, the packages of each job, and the packages whose
+  # The commit a push's change starts from, what changed since it reaches,
+  # the variants to build, the packages of each job, and the packages whose
   # guard modes are jobs of their own.
   plan:
     runs-on: ubuntu-latest
@@ -125,8 +125,6 @@ jobs:
   # any project calls it: a job for each PHP and each of php.py's groups,
   # `packages / php <version> shard <n>` in a run, which loads the extension
   # the build job built for its PHP and checks its packages (php-shard.sh).
-  # Each package's mutant log, which names every mutant that lived, is kept
-  # as an artifact.
   packages:
     needs: [plan, build]
     if: ${{ needs.plan.outputs.shards != '[]' }}
@@ -140,19 +138,12 @@ jobs:
       php-versions: '["8.4", "8.5"]'
       groups: ${{ needs.plan.outputs.shards }}
       test-setup: php
-      test-coverage: pcov
       test-minutes: 90
       php-tools: packages/php/tools
       artifact: php-ext-{0}
       variables: |
-        EVENT=${{ needs.plan.outputs.base && github.event_name || 'everything' }}
-        BASE=${{ needs.plan.outputs.base }}
         GUARDED=${{ join(fromJSON(needs.plan.outputs.guarded), ' ') }}
       test: LUNARLIGHT_PHP_EXTENSION="${KIT_ARTIFACT}/liblunarlight.so" PACKAGES="$(jq -r .packages <<<"$KIT_GROUP")" .github/scripts/php-shard.sh
-      keep: |
-        packages/php/tools/build/*/mutants.txt
-        packages/php/tools/build/*/mutants.json
-      keep-name: php-mutants
 
   # The guard of a package php.py names, a job for each mode: without the
   # extension, with it, with one of another version, and without its
