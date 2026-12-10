@@ -11,10 +11,12 @@
 //! over the whole of it, with its kind, format and conversion. What is not
 //! read alone is what means something only where it stands: an ICU `#`,
 //! within a plural; a star of the `printf` family, within its conversion;
-//! and a placeholder of an MF2 message with declarations, which say what it
-//! reads. The placeholders of a text compared with themselves differ in
-//! nothing, and compared with those of another text of the same syntax give
-//! each mismatch a place within the text it is about.
+//! a placeholder of an MF2 message with declarations, which say what it
+//! reads; and an Android placeholder that a quote opens or closes within
+//! where it holds white space, which a quote reads as itself and the rest
+//! of a resource as one space. The placeholders of a text compared with
+//! themselves differ in nothing, and compared with those of another text of
+//! the same syntax give each mismatch a place within the text it is about.
 
 #![no_main]
 
@@ -90,7 +92,10 @@ fn held(style: Style, text: &str, found: &[Placeholder]) {
         let star = matches!(style, Style::Printf | Style::Apple | Style::PythonPercent)
             && written.starts_with('*');
         let declared = style == Style::Mf2 && text.trim_start().starts_with('.');
-        if (style == Style::Icu && written == "#") || star || declared {
+        let quoted = style == Style::Android
+            && written.contains('"')
+            && written.contains([' ', '\t', '\n', '\r']);
+        if (style == Style::Icu && written == "#") || star || declared || quoted {
             continue;
         }
         let again = style.find(written).expect("a placeholder reads alone");
