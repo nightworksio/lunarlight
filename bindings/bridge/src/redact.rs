@@ -831,15 +831,23 @@ fn secret(given: &str) -> Result<Secret<String>, Failure> {
 ///
 /// # Errors
 ///
-/// A [`Failure`] of kind `request` for a spelling there is not.
+/// A [`Failure`] of kind `request` for a spelling there is not, which
+/// names the one it most likely meant where one is near it.
 pub fn spelled(spelling: &str, value: &str) -> Result<String, Failure> {
     Spelling::named(spelling)
         .map(|named| named.of(value))
-        .ok_or_else(|| {
-            Failure::new(
+        .ok_or_else(|| match Spelling::nearest(spelling) {
+            Some(meant) => Failure::new(
+                Failure::REQUEST,
+                format_args!(
+                    "there is no spelling {spelling}; did you mean {}?",
+                    meant.name()
+                ),
+            ),
+            None => Failure::new(
                 Failure::REQUEST,
                 format_args!("there is no spelling {spelling}"),
-            )
+            ),
         })
 }
 

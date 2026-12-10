@@ -374,6 +374,11 @@ fn a_value_is_spelled_by_the_name_of_its_spelling() {
     let refused = spelled("rot13", "hunter2").unwrap_err();
     assert_eq!(refused.kind, "request");
     assert_eq!(refused.message, "there is no spelling rot13");
+    let slip = spelled("base64-url", "hunter2").unwrap_err();
+    assert_eq!(
+        slip.message,
+        "there is no spelling base64-url; did you mean base64url?"
+    );
     assert_eq!(spellings("a b", false), r#"["a b","a%20b","a+b","YSBi"]"#);
     assert_eq!(spellings(" ", true), "[]");
     let cased: Vec<String> = serde_json::from_str(&spellings("é", true)).unwrap();
