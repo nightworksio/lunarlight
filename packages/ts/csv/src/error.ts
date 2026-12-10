@@ -5,19 +5,25 @@
 export type Reason =
     'too_large' | 'not_text' | 'unclosed' | 'too_many_rows' | 'row_too_long' | 'cell_too_long';
 
+/** What each reason says, without where or how much, in the order the Rust crate declares them. */
+const WORDS: Readonly<Record<Reason, string>> = {
+    too_large: 'the file is larger than is read',
+    not_text: 'a byte is not text in an encoding that is read',
+    unclosed: 'a quoted cell has no closing quote',
+    too_many_rows: 'the file has more rows than are read',
+    row_too_long: 'a row is longer than is read',
+    cell_too_long: 'a cell is longer than is read',
+};
+
 /** Every reason, in the order the Rust crate declares them, with what it says. */
-export const KINDS: readonly (readonly [Reason, string])[] = [
-    ['too_large', 'the file is larger than is read'],
-    ['not_text', 'a byte is not text in an encoding that is read'],
-    ['unclosed', 'a quoted cell has no closing quote'],
-    ['too_many_rows', 'the file has more rows than are read'],
-    ['row_too_long', 'a row is longer than is read'],
-    ['cell_too_long', 'a cell is longer than is read'],
-];
+export const KINDS: readonly (readonly [Reason, string])[] = Object.entries(WORDS) as [
+    Reason,
+    string,
+][];
 
 /** What `reason` says, without where or how much. */
 export function says(reason: Reason): string {
-    return KINDS.find(([kind]) => kind === reason)?.[1] ?? reason;
+    return WORDS[reason];
 }
 
 /** Where a refusal is, and the limit it passed. */
