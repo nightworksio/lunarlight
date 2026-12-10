@@ -65,6 +65,9 @@ test('without a module the own reader reads, and options it cannot take are a Ty
     expect(() => read(file, { year: 2026, format: 'pdf' as never })).toThrow(
         new TypeError('there is no format "pdf"'),
     );
+    expect(() => read(file, { year: 2026, format: 'MT940' as never })).toThrow(
+        new TypeError('there is no format "MT940"; did you mean "mt940"?'),
+    );
     expect(() => read(file, { year: 2026, limits: { width: 1 } as never })).toThrow(
         new TypeError('there is no limit "width"'),
     );

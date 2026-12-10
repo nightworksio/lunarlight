@@ -600,6 +600,9 @@ importers:
       '@nightworksio/lunarlight-handoff':
         specifier: workspace:^
         version: link:../handoff
+      '@nightworksio/lunarlight-named':
+        specifier: workspace:^
+        version: link:../named
 
   token:
     dependencies:

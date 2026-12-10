@@ -3,6 +3,7 @@
 
 import { debugQuoted } from '@nightworksio/lunarlight-bytes';
 import { handoff, through } from '@nightworksio/lunarlight-handoff';
+import { nearest } from '@nightworksio/lunarlight-named';
 
 import { StatementError } from './error.ts';
 import { check } from './own/check.ts';
@@ -146,7 +147,11 @@ function own(
     } else {
         const found = FORMATS.find((each) => each === named);
         if (found === undefined) {
-            throw new TypeError(`there is no format ${debugQuoted(named)}`);
+            const meant = nearest(named, FORMATS);
+            const refused = `there is no format ${debugQuoted(named)}`;
+            throw new TypeError(
+                meant === undefined ? refused : `${refused}; did you mean ${debugQuoted(meant)}?`,
+            );
         }
         format = found;
     }
