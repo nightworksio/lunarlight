@@ -1,11 +1,10 @@
 // The instants a session is told and names, in milliseconds since 1970.
 
-/** The last instant Rust's timestamps hold, late in the year 9999, where every later one ends. */
-const LAST = 253_402_207_200_999;
+import { LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
 
 /** The instant `wait` milliseconds after `now`, or the last there is where that is past it. */
 export function later(now: number, wait: number): number {
-    return Math.min(now + wait, LAST);
+    return Math.min(now + wait, LATEST_TIMESTAMP_MILLIS);
 }
 
 /** `now` in milliseconds since 1970: a `RangeError` where it is no time. */
