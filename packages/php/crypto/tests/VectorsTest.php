@@ -42,6 +42,9 @@ use stdClass;
  * adapter answers them for the core crate. A case of any other kind is refused rather than
  * answered as one it resembles.
  *
+ * The cases of `x509/read/`, `x509/chain/` and `x5c/` are passed over: PHP reaches certificates
+ * through the extension alone, and this package, which the extension replaces, does not read them.
+ *
  * Where a private key is read, its public half is worked out by OpenSSL, as the Rust runner has
  * the implementation of the ports work it out, and is written as this package writes a public key.
  */
