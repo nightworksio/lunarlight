@@ -86,6 +86,7 @@ final class EventTest extends TestCase
         };
         self::assertTrue($read(EventLimits::GITHUB_PUSHED)->cutShort());
         self::assertFalse($read(EventLimits::GITHUB_PUSHED - 1)->cutShort());
+        self::assertFalse($read(25)->cutShort());
         $cut = $read(3, new EventLimits()->commits(2));
         self::assertSame([2, ['f0', 'f1'], true], [\count($cut->commits()), $cut->paths(), $cut->cutShort()]);
         self::assertFalse($read(3, new EventLimits()->githubPushed(4))->cutShort());
