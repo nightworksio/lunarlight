@@ -1,28 +1,36 @@
-# Work reaches main green: batches are pushed to `next`, and once every gate
-# workflow has passed on a commit there (promote.py), main is moved forward
-# to it, a fast-forward or nothing. The move is pushed with PROMOTE_TOKEN,
-# a token the owner adds with `contents: write`, since a push made with the
-# workflow's own token starts no workflow on main; until it is there, the
-# job says so and moves nothing.
+# Work reaches main green: batches are pushed to `next`, the gate runs
+# there, and main is moved forward to the newest commit on next where every
+# gate workflow passed (promote.py), a fast-forward or nothing. It runs when
+# a gate workflow ends on next, and by hand. A next behind main or apart
+# from it is reported, the run red, and left for a person to set right.
+#
+# The move is pushed with PROMOTE_TOKEN, a token the owner adds with
+# `contents: write`, since a push made with the workflow's own token starts
+# no workflow on main, and main's own workflows (codeql, sonar, scorecard,
+# fuzz) run on what it takes. The push names no `+` and no `--force`, so git
+# and GitHub refuse it where main moved meanwhile to a commit the target
+# does not hold. Until the token is there, the job says so and moves nothing.
 name: promote
 
 on:
-  # zizmor: ignore[dangerous-triggers] the job checks out the commit by its hash, runs no code of it, and reads only the API
+  # zizmor: ignore[dangerous-triggers] the job checks out main by name, runs no code of the run's commit, and reads only the API
   workflow_run:
-    workflows: [ci, php, security]
+    workflows: [ci, php, security, kit]
     types: [completed]
     branches: [next]
+  workflow_dispatch:
 
 permissions: {}
 
-# One move at a time, the newest last.
+# One move at a time. Each reads the whole state, so a promote left pending
+# and cancelled by a newer one loses nothing.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
   promote:
-    if: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -46,23 +54,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - if: steps.token.outputs.set == 'yes'
-        id: ready
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if python3 .github/scripts/promote.py "$SHA"; then echo "ready=yes" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.ready.outputs.ready == 'yes'
+          set -euo pipefail
+          git fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main +refs/heads/next:refs/remotes/origin/next
+          python3 .github/scripts/promote.py
+      - if: steps.plan.outputs.target != ''
         env:
           TOKEN: ${{ secrets.PROMOTE_TOKEN }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET: ${{ steps.plan.outputs.target }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          git fetch --quiet origin "$SHA"
-          if ! git merge-base --is-ancestor HEAD "$SHA"; then
-            echo "::error::${SHA} on next does not descend from main, so main is not moved"
-            exit 1
-          fi
-          git push "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" "${SHA}:refs/heads/main"
-          echo "promote: main is ${SHA}"
+          git push "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" "${TARGET}:refs/heads/main"
+          echo "promote: main is ${TARGET}" | tee -a "$GITHUB_STEP_SUMMARY"
