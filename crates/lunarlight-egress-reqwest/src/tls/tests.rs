@@ -8,10 +8,15 @@ use super::*;
 use crate::http::ReqwestHttp;
 use crate::testing::{Made, certificate, get, serve_tls};
 
-/// `der` in PEM.
+/// `der` in PEM, as a certificate.
 fn pem(der: &[u8]) -> String {
+    pem_as("CERTIFICATE", der)
+}
+
+/// `der` in PEM, under `label`.
+fn pem_as(label: &str, der: &[u8]) -> String {
     const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut text = "-----BEGIN CERTIFICATE-----\n".to_owned();
+    let mut text = format!("-----BEGIN {label}-----\n");
     for group in der.chunks(3) {
         let byte = |at: usize| u32::from(group.get(at).copied().unwrap_or(0));
         let bits = byte(0) << 16 | byte(1) << 8 | byte(2);
@@ -24,7 +29,14 @@ fn pem(der: &[u8]) -> String {
             });
         }
     }
-    text + "\n-----END CERTIFICATE-----\n"
+    text + &format!("\n-----END {label}-----\n")
+}
+
+/// A certificate for `name` and its key, each in PEM.
+fn identity_of(name: &str) -> (String, String) {
+    let made = rcgen::generate_simple_self_signed([name.to_owned()]).unwrap();
+    let key = pem_as("PRIVATE KEY", &made.signing_key.serialize_der());
+    (pem(made.cert.der()), key)
 }
 
 fn pinning(pins: &[Pin]) -> Policy {
@@ -145,5 +157,60 @@ fn tls_without_a_cipher_suite_is_not_set_up() {
     assert!(
         matches!(error, Some(BuildError::Client { .. })),
         "{error:?}"
+    );
+}
+
+fn showing(chain: String, key: &str) -> Policy {
+    Policy {
+        identity: Some(Identity::new(chain, lunarlight_secret::Secret::new(key))),
+        ..Policy::STANDARD
+    }
+}
+
+/// Whether TLS made for `policy` has a certificate to show.
+fn shows(policy: &Policy) -> bool {
+    let config = accepting(policy, default_provider()).unwrap();
+    config.client_auth_cert_resolver.has_certs()
+}
+
+#[test]
+fn a_policy_s_identity_is_shown_and_none_where_it_has_none() {
+    let (chain, key) = identity_of("client.example");
+    assert!(shows(&showing(chain.clone(), &key)));
+    assert!(!shows(&Policy::STANDARD));
+    let pinned = Policy {
+        pins: Some(vec![Pin::new([0; 32])]),
+        ..showing(chain, &key)
+    };
+    assert!(shows(&pinned), "beside a pin as well");
+}
+
+#[test]
+fn an_identity_that_cannot_be_read_builds_no_client_and_never_quotes_its_key() {
+    let (chain, key) = identity_of("client.example");
+    let (_, other) = identity_of("other.example");
+    let garbled = key.replace(|letter: char| letter.is_ascii_lowercase(), "!");
+    for (given, key, why) in [
+        (
+            String::new(),
+            key.as_str(),
+            "there is no certificate in its chain",
+        ),
+        (chain.clone(), "", "its key is no private key in PEM"),
+        (
+            chain.clone(),
+            garbled.as_str(),
+            "its key is no private key in PEM",
+        ),
+    ] {
+        let error = accepting(&showing(given, key), default_provider()).err();
+        let reason = why.to_owned();
+        assert_eq!(error, Some(BuildError::Identity { reason }));
+    }
+    let mismatched = showing(chain, &other);
+    let error = accepting(&mismatched, default_provider()).err();
+    assert!(
+        matches!(&error, Some(BuildError::Identity { .. })),
+        "a key that is not the certificate's: {error:?}"
     );
 }

@@ -22,6 +22,10 @@ impl Explain for BuildError {
                 "The certificate authorities could not be read.",
                 "Check that the file holds certificates in PEM.",
             ),
+            Self::Identity { .. } => (
+                "The client's certificate or its key could not be read.",
+                "Check that the chain holds certificates and the key a private key, each in PEM.",
+            ),
             Self::Client { .. } => (
                 "The HTTP client could not be built.",
                 "Check the address of the proxy.",
@@ -62,6 +66,13 @@ mod tests {
                 roots,
                 "The certificate authorities could not be read.",
                 "Check that the file holds certificates in PEM.",
+            ),
+            (
+                BuildError::Identity {
+                    reason: reason.clone(),
+                },
+                "The client's certificate or its key could not be read.",
+                "Check that the chain holds certificates and the key a private key, each in PEM.",
             ),
             (
                 BuildError::Client { reason },

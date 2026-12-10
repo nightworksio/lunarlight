@@ -20,6 +20,11 @@ pub enum BuildError {
         /// Why they cannot be read.
         reason: String,
     },
+    /// The certificate the policy shows, or its key, cannot be read.
+    Identity {
+        /// Why, without the key.
+        reason: String,
+    },
     /// The proxy or the TLS cannot be set up.
     Client {
         /// Why, without any URL.
@@ -36,6 +41,7 @@ impl BuildError {
             Self::Unchecked => "unchecked",
             Self::Proxied => "proxied",
             Self::Roots { .. } => "roots",
+            Self::Identity { .. } => "identity",
             Self::Client { .. } => "client",
         }
     }
@@ -52,6 +58,9 @@ impl fmt::Display for BuildError {
             ),
             Self::Roots { origin, reason } => {
                 write!(f, "the certificate authorities in {origin} could not be read: {reason}")
+            }
+            Self::Identity { reason } => {
+                write!(f, "the client's certificate could not be read: {reason}")
             }
             Self::Client { reason } => write!(f, "the HTTP client could not be built: {reason}"),
         }
@@ -114,6 +123,13 @@ mod tests {
                 },
                 "roots",
                 "the certificate authorities in ca.pem could not be read: it is empty",
+            ),
+            (
+                BuildError::Identity {
+                    reason: "it is empty".to_owned(),
+                },
+                "identity",
+                "the client's certificate could not be read: it is empty",
             ),
             (
                 BuildError::Client {

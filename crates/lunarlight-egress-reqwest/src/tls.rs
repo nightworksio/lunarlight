@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use lunarlight_egress::{Pin, Policy, Roots};
+use lunarlight_egress::{Identity, Pin, Policy, Roots};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
 use rustls::pki_types::pem::PemObject as _;
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
 };
@@ -23,7 +23,8 @@ pub fn pin(der: &[u8]) -> Pin {
 }
 
 /// TLS that accepts what `policy` does: the pinned certificates alone where
-/// it pins any, and otherwise what the Mozilla roots or its own signed.
+/// it pins any, and otherwise what the Mozilla roots or its own signed. It
+/// shows the policy's identity to a service that asks who connects.
 pub(crate) fn accepting(
     policy: &Policy,
     provider: CryptoProvider,
@@ -40,7 +41,37 @@ pub(crate) fn accepting(
             })),
         None => config.with_root_certificates(trusted(policy.roots.as_ref())?),
     };
-    Ok(config.with_no_client_auth())
+    match &policy.identity {
+        None => Ok(config.with_no_client_auth()),
+        Some(identity) => {
+            let (chain, key) = shown(identity)?;
+            config
+                .with_client_auth_cert(chain, key)
+                .map_err(|error| BuildError::Identity {
+                    reason: error.to_string(),
+                })
+        }
+    }
+}
+
+/// The certificates and the key of `identity`, read from their PEM, once.
+///
+/// What is wrong with the key is said in words of this crate's own: a
+/// reader's account of a key it could not read may quote a piece of it.
+fn shown(
+    identity: &Identity,
+) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), BuildError> {
+    let unread = |reason: String| BuildError::Identity { reason };
+    let chain: Vec<CertificateDer<'static>> =
+        CertificateDer::pem_slice_iter(identity.chain.as_bytes())
+            .collect::<Result<_, _>>()
+            .map_err(|error| unread(error.to_string()))?;
+    if chain.is_empty() {
+        return Err(unread("there is no certificate in its chain".to_owned()));
+    }
+    let key = PrivateKeyDer::from_pem_slice(identity.key.expose().as_bytes())
+        .map_err(|_| unread("its key is no private key in PEM".to_owned()))?;
+    Ok((chain, key))
 }
 
 /// The Mozilla roots, and `roots` beside them.
