@@ -52,7 +52,8 @@ final class PluralTest extends TestCase
     {
         $russian = PluralRules::cardinal('ru')->samples();
         self::assertSame(['one', 'few', 'many', 'other'], array_keys($russian));
-        self::assertSame(['1', '21', '31', '41', '51', '61', '71', '81'], self::written($russian['one']->integers));
+        $written = static fn(Sample ...$samples): array => array_map(strval(...), $samples);
+        self::assertSame(['1', '21', '31', '41', '51', '61', '71', '81'], $written(...$russian['one']->integers));
         self::assertTrue($russian['one']->moreIntegers);
         self::assertSame([], $russian['one']->decimals);
         self::assertFalse($russian['one']->moreDecimals);
@@ -60,7 +61,9 @@ final class PluralTest extends TestCase
         self::assertSame('4', $russian['few']->integers[0]->last);
         self::assertSame([], $russian['other']->integers);
         $many = PluralRules::cardinal('fr')->samples()['many'];
-        self::assertSame(['1000000'], self::written($many->integers));
+        self::assertSame(['1000000'], $written(...$many->integers));
+        $cldr = ['2~4', '7', '0.0~1.5'];
+        self::assertSame($cldr, $written(...array_map(Sample::written(...), $cldr)));
         self::assertTrue($many->moreIntegers);
         self::assertSame([], $many->decimals);
         self::assertTrue($many->moreDecimals);
@@ -188,22 +191,5 @@ final class PluralTest extends TestCase
             return $thrown;
         }
         self::fail("no {$class} was thrown");
-    }
-
-    /**
-     * Samples as CLDR writes them: a number, or a range as `first~last`.
-     *
-     * @param list<Sample> $samples
-     *
-     * @return list<string>
-     */
-    private static function written(array $samples): array
-    {
-        return array_map(
-            static fn(Sample $sample): string => $sample->first === $sample->last
-                ? $sample->first
-                : "{$sample->first}~{$sample->last}",
-            $samples,
-        );
     }
 }

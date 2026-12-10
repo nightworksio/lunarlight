@@ -10,7 +10,6 @@ use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\Number;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\PluralRules;
-use Lunarlight\MessageFormat\Sample;
 use Lunarlight\MessageFormat\Samples;
 use Lunarlight\MessageFormat\Unevaluable;
 use Lunarlight\MessageFormat\Unreadable;
@@ -98,9 +97,9 @@ final class VectorsTest extends VectorsTestCase
         if ($input->has('plural_samples')) {
             $samples = static fn(string $kind, string $locale): object => (object) array_map(
                 static fn(Samples $samples): array => [
-                    'integers' => self::samples($samples->integers),
+                    'integers' => array_map(strval(...), $samples->integers),
                     'more_integers' => $samples->moreIntegers,
-                    'decimals' => self::samples($samples->decimals),
+                    'decimals' => array_map(strval(...), $samples->decimals),
                     'more_decimals' => $samples->moreDecimals,
                 ],
                 ($kind === 'cardinal' ? PluralRules::cardinal($locale) : PluralRules::ordinal($locale))->samples(),
@@ -279,22 +278,6 @@ final class VectorsTest extends VectorsTestCase
         return $answer;
     }
 
-    /**
-     * Samples as CLDR writes them: a number, or a range as `first~last`.
-     *
-     * @param list<Sample> $samples
-     *
-     * @return list<string>
-     */
-    private static function samples(array $samples): array
-    {
-        return array_map(
-            static fn(Sample $sample): string => $sample->first === $sample->last
-                ? $sample->first
-                : "{$sample->first}~{$sample->last}",
-            $samples,
-        );
-    }
 
     /**
      * What `answer` gives for each entry of an object, under its name.
