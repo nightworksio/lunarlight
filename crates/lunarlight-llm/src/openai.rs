@@ -51,13 +51,11 @@ pub(crate) fn request(api: &Api, ask: &Ask) -> Request {
             "schema": schema.value(),
         } },
     });
-    if let Some(fields) = body.as_object_mut() {
-        if let Some(system) = ask.instructions() {
-            fields.insert("instructions".to_owned(), Value::from(system));
-        }
-        if let Some(temperature) = ask.at_temperature() {
-            fields.insert("temperature".to_owned(), Value::from(temperature));
-        }
+    if let (Some(system), Some(fields)) = (ask.instructions(), body.as_object_mut()) {
+        fields.insert("instructions".to_owned(), Value::from(system));
+    }
+    if let (Some(temperature), Some(fields)) = (ask.at_temperature(), body.as_object_mut()) {
+        fields.insert("temperature".to_owned(), Value::from(temperature));
     }
     post(api, "/responses", &body, &[], KeyIn::Bearer)
 }

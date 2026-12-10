@@ -5,7 +5,7 @@ use lunarlight_testkit::{ScriptedHttp, answered};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::ask::{Image, ImageType, Message};
+use crate::ask::{Image, ImageType, Message, Role};
 use crate::run;
 
 fn schema() -> Schema {
@@ -322,5 +322,26 @@ fn an_ask_shows_no_word_of_its_prompt() {
         "Ask { model: \"model-1\", system: Some(27), messages: [Message { role: User, \
          parts: [Text { characters: 22 }, Image { kind: Png, bytes: 3 }] }], \
          schema: \"answer\", most_tokens: 64, temperature: None }"
+    );
+}
+
+/// A message is its parts in the order they were given, its texts joined
+/// with a blank line where a provider takes a text alone, and each part
+/// says what it is as the providers write it.
+#[test]
+fn a_message_holds_its_parts_in_order_and_names_them() {
+    let picture = Image::new(ImageType::Gif, vec![1]);
+    let message = Message::user("a").image(picture).text("b");
+    assert_eq!(message.parts().len(), 3);
+    assert_eq!(message.joined(), "a\n\nb");
+    assert!(!message.plain());
+    assert_eq!([Role::User, Role::Model].map(Role::name), ["user", "model"]);
+    let types: Vec<&str> = ImageType::ALL
+        .iter()
+        .map(|kind| kind.media_type())
+        .collect();
+    assert_eq!(
+        types,
+        ["image/png", "image/jpeg", "image/gif", "image/webp"]
     );
 }

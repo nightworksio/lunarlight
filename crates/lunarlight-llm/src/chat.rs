@@ -61,21 +61,19 @@ pub(crate) fn request(api: &Api, ask: &Ask) -> Request {
         "messages": messages,
         "max_tokens": ask.most_tokens(),
     });
-    if let Some(fields) = body.as_object_mut() {
-        if let Some(temperature) = ask.at_temperature() {
-            fields.insert("temperature".to_owned(), Value::from(temperature));
-        }
-        let response_format = match format {
-            ChatFormat::JsonSchema => Some(json!({
-                "type": "json_schema",
-                "json_schema": { "name": schema.name(), "strict": true, "schema": schema.value() },
-            })),
-            ChatFormat::JsonObject => Some(json!({ "type": "json_object" })),
-            ChatFormat::Told => None,
-        };
-        if let Some(response_format) = response_format {
-            fields.insert("response_format".to_owned(), response_format);
-        }
+    if let (Some(temperature), Some(fields)) = (ask.at_temperature(), body.as_object_mut()) {
+        fields.insert("temperature".to_owned(), Value::from(temperature));
+    }
+    let response_format = match format {
+        ChatFormat::JsonSchema => Some(json!({
+            "type": "json_schema",
+            "json_schema": { "name": schema.name(), "strict": true, "schema": schema.value() },
+        })),
+        ChatFormat::JsonObject => Some(json!({ "type": "json_object" })),
+        ChatFormat::Told => None,
+    };
+    if let (Some(response_format), Some(fields)) = (response_format, body.as_object_mut()) {
+        fields.insert("response_format".to_owned(), response_format);
     }
     post(api, "/chat/completions", &body, &[], KeyIn::Bearer)
 }

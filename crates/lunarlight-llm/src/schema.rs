@@ -654,14 +654,15 @@ impl<'r> Check<'r> {
     fn meets(&mut self, schema: &'r Value, value: &Value, at: Pointer) -> Result<(), Miss> {
         self.steps = self.steps.checked_sub(1).ok_or(Miss::Costly)?;
         let root = self.root;
-        if let Some(target) = schema.get("$ref").and_then(Value::as_str) {
-            let def = target
-                .strip_prefix(DEFS)
-                .and_then(|name| root.get("$defs")?.get(name));
-            return match def {
-                Some(def) => self.meets(def, value, at),
-                None => Err(Miss::Off(at, "$ref")),
-            };
+        // The walk took every reference only where `$defs` holds what it
+        // names, so a reference is always followed.
+        if let Some(def) = schema
+            .get("$ref")
+            .and_then(Value::as_str)
+            .and_then(|target| target.strip_prefix(DEFS))
+            .and_then(|name| root.get("$defs")?.get(name))
+        {
+            return self.meets(def, value, at);
         }
         if let Some(Value::Array(members)) = schema.get("anyOf") {
             for member in members {
@@ -673,9 +674,13 @@ impl<'r> Check<'r> {
             }
             return Err(Miss::Off(at, "anyOf"));
         }
-        let Some(typed) = schema.get("type").and_then(typed) else {
-            return Err(Miss::Off(at, "type"));
-        };
+        // The walk took every schema that is neither a reference nor a
+        // union only with a type it knows; one without would be met by no
+        // value, as a type of no name is.
+        let typed = schema.get("type").and_then(typed).unwrap_or(Typed {
+            base: "",
+            nullable: false,
+        });
         if let Some(Value::Array(listed)) = schema.get("enum")
             && !self
                 .enums

@@ -581,3 +581,30 @@ fn an_answer_s_strings_are_found_in_a_long_enum_and_nothing_else_is() {
     assert!(listed.holds(&json!("value-000")) && !listed.holds(&Value::Null));
     assert!(!listed.holds(&json!(["value-000"])));
 }
+
+/// A definition is walked once, where it is first reached, and its height
+/// is held to the bounds again at every other place that names it: eight
+/// objects deep fits below the root and not three objects down.
+#[test]
+fn a_reference_that_fits_where_it_is_first_reached_is_refused_deeper_down() {
+    let mut deep = json!({ "type": "string" });
+    for _ in 0..8 {
+        deep = object(json!({ "x": deep }));
+    }
+    let reference = || json!({ "$ref": "#/$defs/deep" });
+    let mut schema = object(json!({
+        "a": reference(),
+        "b": object(json!({ "c": object(json!({ "d": reference() })) })),
+    }));
+    schema["$defs"] = json!({ "deep": deep });
+    assert_eq!(
+        refused_at(schema.clone()),
+        (
+            "/properties/b/properties/c/properties/d".to_owned(),
+            "$ref".to_owned()
+        )
+    );
+    schema["properties"]["b"] = object(json!({ "c": reference() }));
+    schema["required"] = json!(["a", "b"]);
+    assert!(Schema::new(schema).is_ok());
+}
