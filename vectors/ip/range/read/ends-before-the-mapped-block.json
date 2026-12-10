@@ -1,0 +1,15 @@
+{
+  "component": "ip",
+  "case": "range/read/ends-before-the-mapped-block",
+  "input": {
+    "text": "::/80"
+  },
+  "expect": {
+    "ok": {
+      "range": "::/80",
+      "first": "::",
+      "last": "::fffe:ffff:ffff",
+      "prefix": 80
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "ip",
+  "case": "range/read/ends-with-the-mapped-block-96",
+  "input": {
+    "text": "::ffff:0:0/96"
+  },
+  "expect": {
+    "ok": {
+      "range": "::ffff:0.0.0.0/96",
+      "first": "::ffff:0.0.0.0",
+      "last": "::ffff:255.255.255.255",
+      "prefix": 96
+    }
+  }
+}
