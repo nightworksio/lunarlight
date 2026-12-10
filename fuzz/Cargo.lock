@@ -842,6 +842,7 @@ dependencies = [
  "lunarlight-statement",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-units",
  "lunarlight-version",
  "lunarlight-webhook",
  "lunarlight-webpush",
@@ -1108,6 +1109,10 @@ dependencies = [
  "lunarlight-rand",
  "lunarlight-secret",
 ]
+
+[[package]]
+name = "lunarlight-units"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-version"

@@ -63,6 +63,7 @@ lunarlight-statement = { path = "../crates/lunarlight-statement" }
 # cryptography, which a push is written through.
 lunarlight-testkit = { path = "../crates/lunarlight-testkit", default-features = false, features = ["clock", "crypto", "rand"] }
 lunarlight-token = { path = "../crates/lunarlight-token" }
+lunarlight-units = { path = "../crates/lunarlight-units" }
 lunarlight-version = { path = "../crates/lunarlight-version" }
 lunarlight-webhook = { path = "../crates/lunarlight-webhook" }
 lunarlight-webpush = { path = "../crates/lunarlight-webpush" }
@@ -508,6 +509,16 @@ bench = false
 [[bin]]
 name = "backoff_breaker"
 path = "fuzz_targets/backoff_breaker.rs"
+test = false
+doc = false
+bench = false
+
+# `units`' reader of a size, under each meaning of a bare letter, and each
+# size it reads written in both systems to every number of places and read
+# back as near as they hold.
+[[bin]]
+name = "units_read"
+path = "fuzz_targets/units_read.rs"
 test = false
 doc = false
 bench = false
