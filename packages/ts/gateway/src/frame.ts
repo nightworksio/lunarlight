@@ -31,9 +31,7 @@ export class Limits {
 
     /** At most `bytes` bytes, at most `depth` deep: a `RangeError` where either is no count. */
     constructor(bytes: number = 4 * 1024 * 1024, depth = 128) {
-        counts(bytes, depth);
-        this.#bytes = bytes;
-        this.#depth = depth;
+        [this.#bytes, this.#depth] = counts(bytes, depth);
     }
 
     /**
