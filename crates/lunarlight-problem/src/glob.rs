@@ -43,9 +43,10 @@ mod tests {
     fn each_glob_refused_says_why_and_what_to_do() {
         let below =
             "Write it from its root down, its segments parted by `/`, with no `..` and no `\\`.";
+        let long = lunarlight_glob::Glob::new(&"a".repeat(5000)).unwrap_err();
         for (error, todo) in [
             (
-                Error::TooLong { length: 5000 },
+                long,
                 "Write it shorter, or match its paths with several globs.",
             ),
             (Error::Absolute, below),
