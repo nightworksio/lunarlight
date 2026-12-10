@@ -135,8 +135,20 @@ pub struct Limits {
     answer: usize,
 }
 
+/// Each forge's own page, [`MOST_ITEMS`], [`MOST_PAGES`] and
+/// [`MOST_ANSWER_BYTES`].
 impl Default for Limits {
     fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Limits {
+    /// The reader's own limits: a page of each forge's own size,
+    /// [`MOST_ITEMS`] of a listing over at most [`MOST_PAGES`] of its pages,
+    /// and [`MOST_ANSWER_BYTES`] of an answer.
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             page: None,
             items: MOST_ITEMS,
@@ -144,9 +156,7 @@ impl Default for Limits {
             answer: MOST_ANSWER_BYTES,
         }
     }
-}
 
-impl Limits {
     /// The same limits, asking for `items` on each page of a listing: at
     /// least one, and at most [`MOST_PAGE`].
     #[must_use]
@@ -192,21 +202,29 @@ impl Limits {
         self.page.unwrap_or(forge.page())
     }
 
+    /// The most items a page of a listing asks for, where it is set; each
+    /// forge's own number otherwise, which [`page_on`](Self::page_on)
+    /// answers.
+    #[must_use]
+    pub const fn most_page(self) -> Option<usize> {
+        self.page
+    }
+
     /// The most items of a listing read.
     #[must_use]
-    pub const fn most_items(&self) -> usize {
+    pub const fn most_items(self) -> usize {
         self.items
     }
 
     /// The most pages of a listing read.
     #[must_use]
-    pub const fn most_pages(&self) -> usize {
+    pub const fn most_pages(self) -> usize {
         self.pages
     }
 
     /// The most bytes of an answer read.
     #[must_use]
-    pub const fn most_answer(&self) -> usize {
+    pub const fn most_answer(self) -> usize {
         self.answer
     }
 }
@@ -249,7 +267,7 @@ impl Api {
             base: forge.public_api().to_owned(),
             access: None,
             agent: AGENT.to_owned(),
-            limits: Limits::default(),
+            limits: Limits::new(),
         }
     }
 
@@ -433,6 +451,9 @@ mod tests {
     #[test]
     fn limits_stay_within_what_a_forge_lists() {
         let limits = Limits::default();
+        assert_eq!(limits, Limits::new());
+        assert_eq!(limits.most_page(), None);
+        assert_eq!(limits.page(30).most_page(), Some(30));
         assert_eq!(limits.page_on(Forge::GitHub), 100);
         assert_eq!(limits.page_on(Forge::Forgejo), 50);
         assert_eq!(limits.most_items(), MOST_ITEMS);
