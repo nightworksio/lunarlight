@@ -43,7 +43,8 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
  * credentials, and an error is the thing most often printed. A config file is read by a person who
  * fixes it in an editor, so the line and the column are counted from one as the editor counts them,
  * the column in characters on the lines the format reads. The key path names a setting of the file,
- * so the message does not write it: the caller that shows it to the file's author asks for it.
+ * so the message does not write it: the caller that shows it to the file's author asks for it, as
+ * its steps or, with `withPath`, in the message.
  */
 export class ConfigError extends Error {
     override readonly name = 'ConfigError';
@@ -102,6 +103,25 @@ export class ConfigError extends Error {
             cause: { value: error },
         });
         return refused;
+    }
+
+    /**
+     * The message with the key path of the setting it is about, for a caller that shows it to the
+     * file's author: `line 3, column 5, setting server.port: …`, or `setting server.port: …` where no
+     * place in the file is the reason. The path is written as `dotted` reads it back, a `.` or a `\`
+     * within a step behind a `\`. An error about no one setting says what its own message says.
+     */
+    withPath(): string {
+        if (this.path === undefined) {
+            return this.message;
+        }
+        const setting = `setting ${this.path.map((step) => step.replace(/[.\\]/gu, '\\$&')).join('.')}`;
+        if (this.line === undefined) {
+            return `${setting}: ${this.message}`;
+        }
+        // A placed message is its place, then `: ` and what is wrong.
+        const cut = this.message.indexOf(': ');
+        return `${this.message.slice(0, cut)}, ${setting}${this.message.slice(cut)}`;
     }
 
     /**
