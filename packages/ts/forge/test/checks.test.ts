@@ -97,6 +97,20 @@ describe('what CI said', () => {
         expect([kept?.name(), kept?.comment().id()]).toEqual(['made', 1]);
     });
 
+    test('many required checks are read in time linear in their count', async () => {
+        const names = Array.from({ length: 50_000 }, (_, n) => `"c${n}"`).join(',');
+        const body = `{"enable_status_check":true,"status_check_contexts":[${names},${names}]}`;
+        const flow = Api.codeberg().repository('a/b').requiredChecks('main');
+        for (const run of [1, 2]) {
+            const checks = (await flow.run(answering(body)))?.checks() ?? [];
+            expect([checks.length, checks[0], checks[49_999]], String(run)).toEqual([
+                50_000,
+                'c0',
+                'c49999',
+            ]);
+        }
+    });
+
     test('a marker is one an HTML comment holds whole', () => {
         const github = Api.github().repository('a/b');
         for (const marker of [

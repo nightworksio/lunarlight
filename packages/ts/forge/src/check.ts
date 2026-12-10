@@ -326,6 +326,8 @@ export class Requiring implements Flow<Required | undefined> {
     readonly #rules: Listing<string>;
     #stage: Asking = 'branch';
     #checks: string[] = [];
+    /** The names in `#checks`, so that a name is looked up in time that does not grow with how many a forge lists. */
+    #seen = new Set<string>();
 
     /** @internal */
     constructor(repository: Repository, branch: HttpRequest, rules: Listing<string>) {
@@ -362,6 +364,7 @@ export class Requiring implements Flow<Required | undefined> {
     start(): HttpRequest {
         this.#stage = 'branch';
         this.#checks = [];
+        this.#seen = new Set();
         return this.#branch;
     }
 
@@ -436,10 +439,11 @@ export class Requiring implements Flow<Required | undefined> {
         }
     }
 
-    /** `names` added to what is required, each that is not there yet. */
+    /** `names` added to what is required, each that is not there yet, in the order the forge named them. */
     #add(names: readonly string[]): void {
         for (const name of names) {
-            if (!this.#checks.includes(name)) {
+            if (!this.#seen.has(name)) {
+                this.#seen.add(name);
                 this.#checks.push(name);
             }
         }
@@ -449,6 +453,7 @@ export class Requiring implements Flow<Required | undefined> {
     #done(pipeline: boolean): Step<Required | undefined> {
         const checks = this.#checks;
         this.#checks = [];
+        this.#seen = new Set();
         return { act: 'done', found: new Required(checks, pipeline) };
     }
 }
