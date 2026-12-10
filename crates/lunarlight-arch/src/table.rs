@@ -42,9 +42,10 @@ pub enum Layer {
     /// `config` and `messageformat` also exist in PHP and TypeScript, and
     /// `codeowners` in PHP.
     Engines,
-    /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`, and
-    /// the runtime adapters of `egress`, `store` and `files`. `activitypub`
-    /// also exists in PHP and TypeScript.
+    /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
+    /// the runtime adapters of `egress`, `store` and `files`, and `native`,
+    /// what the native adapters share. `activitypub` also exists in PHP and
+    /// TypeScript.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`. `cassette` and `doctor` also
     /// exist in PHP and TypeScript.

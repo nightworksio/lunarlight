@@ -91,7 +91,7 @@ HTTP fixtures, and `doctor` reports.
 
 1. **Independence.** Each component is one crate (plus its PHP and TS
    twins). A component may depend only on components in a lower layer (2.2),
-   with the seven exceptions 2.2 lists. An architecture test reads
+   with the eight exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge, and on a core
    crate that names an adapter as more than a dev-dependency where its row
    does not allow it. The table it
@@ -191,7 +191,7 @@ L2 engines   redact · webhook · statement · messageformat · facts · markdow
              mail · gateway · forge · config · llm · token · webpush
              ical · webauthn · registry
 L3 edges     egress (+ egress-reqwest, egress-fetch, egress-spin)
-             pace
+             native · pace
              store (+ store-js, store-<backend>, store-fastly-kv)
              files (+ files-std)
              activitypub · chat
@@ -203,7 +203,7 @@ tools        check
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
-or a higher one, with seven exceptions:
+or a higher one, with eight exceptions:
 
 1. An adapter (`crypto-rustcrypto`, `egress-reqwest`,
    `egress-fetch`, `egress-spin`, `store-js`, `store-<backend>`, `store-fastly-kv` in a
@@ -235,6 +235,10 @@ or a higher one, with seven exceptions:
    and a WebSocket opens with a request's headers. `http` names no
    component of its layer but `problem`, which names none, so no circle
    can close through it.
+8. `native`, what the native adapters share, uses `egress`, in its own
+   layer, behind its `system` feature: its system resolver is the
+   policy's `Resolver`. `egress` names no adapter and nothing that names
+   `native`, so no circle can close through it.
 
 The `lunarlight` crate stands above the five layers (ADR-0011). It names
 every component of the root workspace but `testkit`, which is never shipped,
@@ -274,10 +278,10 @@ Each layer's components are described in a file of their own:
   `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
   `config`, `llm`, `token`, `webpush`, `ical`, `webauthn` and `registry`.
-- [L3 edges](.docs/spec/l3.md): `egress`, `pace`, `store`, `store-js`,
-  `files`, `files-std`, `activitypub`, which stands above the engines
-  because it checks a signature through `signature`, and `chat`, which
-  writes a post through `markdown`'s chat profiles.
+- [L3 edges](.docs/spec/l3.md): `egress`, `native`, `pace`, `store`,
+  `store-js`, `files`, `files-std`, `activitypub`, which stands above the
+  engines because it checks a signature through `signature`, and `chat`,
+  which writes a post through `markdown`'s chat profiles.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

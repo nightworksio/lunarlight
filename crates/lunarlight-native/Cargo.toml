@@ -1,0 +1,31 @@
+[package]
+name = "lunarlight-native"
+description = "What the native adapters share: the TLS a client speaks and the system resolver"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# The system resolver, as the policy's `Resolver`. Off by default, so that an
+# adapter that connects where no policy holds it brings in none of it.
+system = ["dep:lunarlight-egress", "tokio/net", "tokio/time"]
+
+[dependencies]
+aws-lc-rs.workspace = true
+lunarlight-egress = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+rustls.workspace = true
+tokio = { workspace = true, optional = true }
+webpki-roots.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
+tokio-rustls.workspace = true
+
+[lints]
+workspace = true

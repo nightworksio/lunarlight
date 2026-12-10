@@ -1746,16 +1746,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lunarlight-check"
-version = "0.0.0"
-dependencies = [
- "lunarlight-ci",
- "lunarlight-doctor",
- "lunarlight-named",
- "serde_json",
-]
-
-[[package]]
 name = "lunarlight-chat"
 version = "0.0.0"
 dependencies = [
@@ -1770,6 +1760,16 @@ dependencies = [
  "serde",
  "serde_json",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "lunarlight-check"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-ci",
+ "lunarlight-doctor",
+ "lunarlight-named",
+ "serde_json",
 ]
 
 [[package]]
@@ -2232,6 +2232,20 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-native"
+version = "0.0.0"
+dependencies = [
+ "aws-lc-rs",
+ "lunarlight-egress",
+ "lunarlight-secret",
+ "rcgen",
+ "rustls",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots",
 ]
 
 [[package]]

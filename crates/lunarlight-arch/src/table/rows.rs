@@ -230,6 +230,14 @@ pub(super) const ROWS: &[Component] = &[
     ),
     adapter("lunarlight-egress-fetch", Layer::Edges, "lunarlight-egress"),
     adapter("lunarlight-egress-spin", Layer::Edges, "lunarlight-egress"),
+    // What the native adapters share, so it is written once: the TLS a
+    // client speaks and the system resolver. It adapts no one component,
+    // and its resolver is `egress`'s `Resolver`, behind its `system`
+    // feature, a sideways edge SPEC 2.2 lists.
+    Component {
+        siblings: &["lunarlight-egress"],
+        ..Row::new("lunarlight-native", Layer::Edges, Role::Host)
+    },
     core("lunarlight-pace", Layer::Edges),
     core("lunarlight-store", Layer::Edges),
     // What the backends behind a JavaScript binding share, out of the port

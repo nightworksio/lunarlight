@@ -158,6 +158,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
     assert_eq!(
         hosts,
         [
+            "lunarlight-native",
             "lunarlight-php",
             "lunarlight-bridge",
             "lunarlight-wasm",
@@ -166,7 +167,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-redact-probe",
             "lunarlight-check",
         ],
-        "every other crate that is not core adapts a component"
+        "every other crate that is not core adapts a component, or is what the native adapters share"
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()

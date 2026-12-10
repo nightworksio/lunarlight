@@ -1,0 +1,37 @@
+//! Layer 3, edges, host: what the native adapters share, so it is written
+//! once.
+//!
+//! A native adapter that speaks TLS has to decide which certificates it
+//! accepts and which it shows, and one that holds a connection to a policy
+//! has to look names up as this machine does. Each adapter that wrote these
+//! for itself would write them a little differently, and a difference in
+//! what a client trusts is a hole in whichever trusts more. So they are
+//! here, and every native adapter takes them from here.
+//!
+//! What is here:
+//!
+//! - [`client`], the TLS a client speaks, made from plain inputs: an
+//!   [`Accepting`] says which certificate authorities are trusted beside
+//!   Mozilla's ([`Roots`]), or which certificates are accepted in their
+//!   place, each by its [`pin`], and which [`Identity`] is shown to a
+//!   service that asks who connects. It fails with a [`TlsError`].
+//! - [`SystemResolver`], behind the `system` feature, which is off by
+//!   default: the resolver this machine is configured with, as a
+//!   `lunarlight_egress` `Resolver`. An adapter that connects where no
+//!   policy holds it leaves the feature off, and so brings in no part of
+//!   the policy.
+//!
+//! TLS is rustls over aws-lc, never OpenSSL, so a static musl build keeps
+//! working, and the Mozilla roots are built in, so no certificate of the
+//! machine's is read. This crate reads no policy and opens nothing: an
+//! adapter hands it what its own configuration says, and connects.
+
+#![forbid(unsafe_code)]
+
+#[cfg(feature = "system")]
+mod resolver;
+mod tls;
+
+#[cfg(feature = "system")]
+pub use resolver::SystemResolver;
+pub use tls::{Accepting, Identity, PIN, Roots, TlsError, client, pin};
