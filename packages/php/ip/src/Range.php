@@ -63,7 +63,7 @@ final readonly class Range implements Stringable
         if ($prefix === null) {
             throw new IpError(Reason::Prefix);
         }
-        $range = self::around($address, $prefix);
+        $range = new self(self::masked($address, $prefix), $prefix);
 
         return $range->first->same($address) ? $range : throw new IpError(Reason::HostBits);
     }
@@ -72,15 +72,23 @@ final readonly class Range implements Stringable
      * The range of `prefix` bits that holds `address`: the address with every bit past the prefix
      * cleared.
      *
-     * @throws IpError where `prefix` is longer than the address, or negative
+     * An IPv4-mapped address is the IPv4 host it maps, which {@see Range::contains()} matches only by
+     * an IPv4 range or one within `::ffff:0:0/96`, so no range of fewer than 96 bits holds it:
+     * `::ffff:192.0.2.77` around 64 would be `::/64`, and a ban of it would ban everyone but the
+     * client. Such a prefix is refused, and a caller that wants the client's neighbours asks around
+     * the IPv4 address it maps.
+     *
+     * @throws IpError where `prefix` is longer than the address, negative, or shorter than 96 for an
+     *                 IPv4-mapped one
      */
     public static function around(Address $address, int $prefix): self
     {
-        if ($prefix < 0 || $prefix > self::bits($address)) {
+        $mapped = $address->unmapped()->version() !== $address->version();
+        if ($prefix < 0 || $prefix > self::bits($address) || ($mapped && $prefix < self::MAPPED_BITS)) {
             throw new IpError(Reason::Prefix);
         }
 
-        return new self(Address::ofBytes($address->bytes() & self::mask(\strlen($address->bytes()), $prefix)), $prefix);
+        return new self(self::masked($address, $prefix), $prefix);
     }
 
     /**
@@ -145,6 +153,12 @@ final readonly class Range implements Stringable
     private static function bits(Address $address): int
     {
         return \strlen($address->bytes()) * 8;
+    }
+
+    /** `address` with every bit past the first `prefix` cleared. */
+    private static function masked(Address $address, int $prefix): Address
+    {
+        return Address::ofBytes($address->bytes() & self::mask(\strlen($address->bytes()), $prefix));
     }
 
     /** The bytes of a mask of `length` bytes with the leading `prefix` bits set. */
