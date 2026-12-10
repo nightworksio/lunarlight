@@ -1,0 +1,108 @@
+//! An item written as JSON, as the vectors write it.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use lunarlight_forge::{
+    Account, Branch, Check, Comment, Commit, Committed, Entry, File, Issue, Kept, Person,
+    PullRequest, Release, Required,
+};
+use serde_json::{Value as Json, json};
+
+pub(crate) fn file(file: &File) -> Json {
+    json!({
+        "path": file.path(), "sha": file.sha(), "revision": file.revision().as_str(),
+        "base64": STANDARD.encode(file.content()),
+    })
+}
+
+pub(crate) fn committed(committed: &Committed) -> Json {
+    json!({ "commit": committed.commit() })
+}
+
+pub(crate) fn branch(branch: &Branch) -> Json {
+    json!({ "name": branch.name(), "sha": branch.sha(), "protected": branch.protected() })
+}
+
+pub(crate) fn check(check: &Check) -> Json {
+    json!({
+        "name": check.name(), "kind": check.kind().name(), "state": check.state().name(),
+        "said": check.said(), "url": check.url(), "description": check.description(),
+        "allowed_to_fail": check.allowed_to_fail(),
+    })
+}
+
+pub(crate) fn required(required: &Required) -> Json {
+    json!({ "checks": required.checks(), "pipeline": required.pipeline() })
+}
+
+pub(crate) fn kept(kept: &Kept) -> Json {
+    json!({ "kept": kept.name(), "comment": comment(kept.comment()) })
+}
+
+pub(crate) fn entry(entry: &Entry) -> Json {
+    json!({ "path": entry.path(), "sha": entry.sha(), "kind": entry.kind().name() })
+}
+
+pub(crate) fn time(at: Option<Timestamp>) -> Json {
+    at.map_or(Json::Null, |at| json!(at.to_string()))
+}
+
+pub(crate) fn account(account: Option<&Account>) -> Json {
+    account.map_or(
+        Json::Null,
+        |account| json!({ "login": account.login(), "bot": account.bot() }),
+    )
+}
+
+pub(crate) fn person(person: Option<&Person>) -> Json {
+    person.map_or(
+        Json::Null,
+        |person| json!({ "name": person.name(), "email": person.email(), "at": time(person.at()) }),
+    )
+}
+
+pub(crate) fn issue(issue: &Issue) -> Json {
+    json!({
+        "number": issue.number(), "title": issue.title(), "body": issue.body(),
+        "state": issue.state().name(), "author": account(issue.author()),
+        "labels": issue.labels(), "url": issue.url(), "created": time(Some(issue.created())),
+        "updated": time(issue.updated()), "closed": time(issue.closed()),
+        "confidential": issue.confidential(), "reason": issue.reason(),
+    })
+}
+
+pub(crate) fn pull(pull: &PullRequest) -> Json {
+    json!({
+        "number": pull.number(), "title": pull.title(), "body": pull.body(),
+        "state": pull.state().name(), "draft": pull.draft(), "author": account(pull.author()),
+        "base": pull.base(), "head": pull.head(), "head_sha": pull.head_sha(),
+        "merged_by": account(pull.merged_by()), "labels": pull.labels(), "url": pull.url(),
+        "created": time(Some(pull.created())), "updated": time(pull.updated()),
+        "merged": time(pull.merged()), "closed": time(pull.closed()),
+    })
+}
+
+pub(crate) fn commit(commit: &Commit) -> Json {
+    json!({
+        "sha": commit.sha(), "message": commit.message(), "author": person(commit.author()),
+        "committer": person(commit.committer()), "login": commit.login(),
+        "parents": commit.parents(), "url": commit.url(),
+    })
+}
+
+pub(crate) fn release(release: &Release) -> Json {
+    json!({
+        "tag": release.tag(), "name": release.name(), "body": release.body(),
+        "draft": release.draft(), "prerelease": release.prerelease(),
+        "upcoming": release.upcoming(), "url": release.url(),
+        "created": time(release.created()), "published": time(release.published()),
+    })
+}
+
+pub(crate) fn comment(comment: &Comment) -> Json {
+    json!({
+        "id": comment.id(), "body": comment.body(), "author": account(comment.author()),
+        "url": comment.url(), "created": time(Some(comment.created())),
+    })
+}

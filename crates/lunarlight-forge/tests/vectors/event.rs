@@ -1,0 +1,72 @@
+//! The `event/…` cases: a webhook delivery read, and its event written.
+
+use lunarlight_forge::{Delivery, Error, Event, EventLimits, Forge, Push, WorkflowRun};
+use lunarlight_http::Headers;
+use serde_json::{Value as Json, json};
+
+use crate::item::{commit, pull, release};
+use crate::runner::Input;
+
+pub(crate) fn event(input: Input) -> Result<Json, Error> {
+    let headers = Headers::received(input.headers);
+    let delivery = match &input.forge {
+        Some(forge) => Delivery::from_forge(Forge::named(forge).unwrap(), &headers)?,
+        None => Delivery::from_headers(&headers)?,
+    };
+    let mut limits = EventLimits::new();
+    if let Some(bytes) = input.bytes {
+        limits = limits.bytes(bytes);
+    }
+    if let Some(commits) = input.commits {
+        limits = limits.commits(commits);
+    }
+    if let Some(commits) = input.github_pushed {
+        limits = limits.github_pushed(commits);
+    }
+    let body = input.body.unwrap();
+    let event = match delivery.read_within(body.as_bytes(), &limits)? {
+        Event::Push(push) => pushed(&push),
+        Event::Release(event) => json!({
+            "repository": event.repository(), "action": event.action().name(),
+            "said": event.said(), "release": release(event.release()),
+        }),
+        Event::PullRequest(event) => json!({
+            "repository": event.repository(), "action": event.action().name(),
+            "said": event.said(), "before": event.before(), "pull": pull(event.pull()),
+        }),
+        Event::WorkflowRun(run) => ran(&run),
+        _ => Json::Null,
+    };
+    Ok(json!({
+        "forge": delivery.forge().name(), "name": delivery.name(),
+        "kind": delivery.kind().name(), "event": event,
+    }))
+}
+
+pub(crate) fn pushed(push: &Push) -> Json {
+    let commits: Vec<Json> = push
+        .commits()
+        .iter()
+        .map(|pushed| {
+            json!({
+                "commit": commit(pushed.commit()), "added": pushed.added(),
+                "modified": pushed.modified(), "removed": pushed.removed(),
+            })
+        })
+        .collect();
+    json!({
+        "repository": push.repository(), "ref": push.reference(), "branch": push.branch(),
+        "tag": push.tag(), "before": push.before(), "after": push.after(),
+        "created": push.created(), "deleted": push.deleted(), "commits": commits,
+        "paths": push.paths(), "total": push.total(), "cut_short": push.cut_short(),
+    })
+}
+
+pub(crate) fn ran(run: &WorkflowRun) -> Json {
+    json!({
+        "repository": run.repository(), "id": run.id(), "number": run.number(),
+        "attempt": run.attempt(), "workflow": run.workflow(), "event": run.event(),
+        "reference": run.reference(), "sha": run.sha(), "state": run.state().name(),
+        "said": run.said(), "url": run.url(), "title": run.title(),
+    })
+}
