@@ -9,11 +9,22 @@
 //! event read writes and reads back as the same event. A refusal is on a
 //! line the bytes have, or on none, and passes a limit only where the bytes
 //! do.
+//!
+//! Every calendar's events are expanded within a year, with a lookup that
+//! knows a zone by every name of even length: the expansion answers at
+//! most its bound of occurrences, each in the window, in the order they
+//! start, or is refused on a line. Every rule an event has writes in its
+//! one spelling and reads back as the same rule, and the bytes read as a
+//! rule are refused or read back as themselves.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_ical::{Calendar, Error, Event, Kind, Limits, MOST_LINE_OCTETS};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use lunarlight_ical::{
+    Calendar, Error, Event, Kind, Limits, MOST_LINE_OCTETS, MOST_OCCURRENCES, Rule, Window,
+};
 
 fuzz_target!(|data: &[u8]| {
     let Some((&choices, bytes)) = data.split_first() else {
@@ -30,6 +41,11 @@ fuzz_target!(|data: &[u8]| {
     } else {
         Limits::new()
     };
+    if let Ok(text) = std::str::from_utf8(bytes)
+        && let Ok(rule) = Rule::parse(text)
+    {
+        assert_eq!(Rule::parse(&rule.to_string()), Ok(rule), "a rule reads back as itself");
+    }
     match Calendar::read_all(bytes, limits) {
         Ok(calendars) => {
             for calendar in &calendars {
@@ -52,7 +68,11 @@ fn read(calendar: &Calendar) {
     let Ok(events) = calendar.events() else {
         return;
     };
+    expanded(calendar);
     for event in &events {
+        for rule in event.rules() {
+            assert_eq!(Rule::parse(&rule.to_string()).as_ref(), Ok(rule), "a rule reads back");
+        }
         let component = event.to_component().expect("an event read writes");
         let back = Event::read(&component).expect("an event written reads back");
         assert_eq!(
@@ -60,6 +80,36 @@ fn read(calendar: &Calendar) {
             Ok(written_alone(&component)),
             "an event reads back as itself"
         );
+    }
+}
+
+/// Every promise an expansion keeps.
+fn expanded(calendar: &Calendar) {
+    let from: Timestamp = "2026-01-01T00:00:00Z".parse().expect("an instant");
+    let until: Timestamp = "2027-01-01T00:00:00Z".parse().expect("an instant");
+    let window = Window::new(from, until);
+    let lookup = |name: &str| (name.len() % 2 == 0).then_some(TimeZone::UTC);
+    match calendar.occurrences(&window, lookup) {
+        Ok(expansion) => {
+            let found = expansion.occurrences();
+            assert!(found.len() <= MOST_OCCURRENCES, "an expansion is bounded");
+            assert!(
+                found.windows(2).all(|pair| pair[0].starts() <= pair[1].starts()),
+                "occurrences come in the order they start"
+            );
+            for occurrence in found {
+                assert!(occurrence.starts() < until, "an occurrence starts before the end");
+                assert!(occurrence.ends() >= occurrence.starts(), "it takes no less than nothing");
+                assert!(
+                    occurrence.ends() > from || occurrence.starts() >= from,
+                    "an occurrence is in the window"
+                );
+            }
+        }
+        Err(error) => assert!(
+            matches!(error.reason(), Kind::Value | Kind::Zone | Kind::EndAndDuration),
+            "an expansion is refused for a time or a zone"
+        ),
     }
 }
 
