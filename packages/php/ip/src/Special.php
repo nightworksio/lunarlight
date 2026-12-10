@@ -50,7 +50,7 @@ final readonly class Special
      * The blocks of the registries in `data/{file}`, whose lines the data README describes.
      *
      * A file that cannot be read is an error, never an empty registry: read as empty, no address
-     * would be special.
+     * would be special. A name with a `/` in it is refused, so that nothing outside `data/` is read.
      *
      * @internal
      *
@@ -60,6 +60,9 @@ final readonly class Special
     {
         /** @var array<string, list<self>> $read */
         static $read = [];
+        if (str_contains($file, '/')) {
+            throw new RuntimeException("{$file} names no file of data/");
+        }
         if (!isset($read[$file])) {
             $text = @file_get_contents(\dirname(__DIR__) . "/data/{$file}");
             if (!\is_string($text)) {

@@ -83,6 +83,12 @@ final class AddressTest extends TestCase
     public function testARegistryThatCannotBeReadIsAnError(): void
     {
         self::assertCount(\count(Special::blocks()), Special::blocks('special.txt'));
+        try {
+            Special::blocks('../README.md');
+            self::fail('a file outside data/ is read');
+        } catch (RuntimeException $error) {
+            self::assertSame('../README.md names no file of data/', $error->getMessage());
+        }
         $this->expectExceptionObject(new RuntimeException('data/absent.txt cannot be read'));
         Special::blocks('absent.txt');
     }
