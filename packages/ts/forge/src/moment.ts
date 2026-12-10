@@ -1,5 +1,6 @@
 // A moment to the nanosecond, read from RFC 3339 and written back in UTC as the Rust crate writes it.
 
+import { civil } from '@nightworksio/lunarlight-bytes';
 import { timestamp } from '@nightworksio/lunarlight-http';
 
 /**
@@ -64,29 +65,6 @@ export class Moment {
     toJSON(): string {
         return this.toString();
     }
-}
-
-/** The year, the month and the day `days` after 1970-01-01. */
-function civil(days: number): readonly [number, number, number] {
-    const shifted = days + 719_468;
-    const era = Math.trunc((shifted >= 0 ? shifted : shifted - 146_096) / 146_097);
-    const ofEra = shifted - era * 146_097;
-    const yearOfEra = Math.trunc(
-        (ofEra -
-            Math.trunc(ofEra / 1_460) +
-            Math.trunc(ofEra / 36_524) -
-            Math.trunc(ofEra / 146_096)) /
-            365,
-    );
-    const ofYear =
-        ofEra - (365 * yearOfEra + Math.trunc(yearOfEra / 4) - Math.trunc(yearOfEra / 100));
-    const at = Math.trunc((5 * ofYear + 2) / 153);
-    const month = at < 10 ? at + 3 : at - 9;
-    return [
-        yearOfEra + era * 400 + (month <= 2 ? 1 : 0),
-        month,
-        ofYear - Math.trunc((153 * at + 2) / 5) + 1,
-    ];
 }
 
 /** `value` modulo `by`, from none to less than `by`, whatever the sign of `value`. */
