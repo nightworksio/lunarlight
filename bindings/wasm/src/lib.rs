@@ -23,7 +23,8 @@
 //! JavaScript value means, such as a `toJSON` or a `Date`, is settled by the
 //! TypeScript package that calls in, in one place, the same way with and
 //! without this module. A failure is a JavaScript `Error` whose `kind` is
-//! the name the kind has in every language. Where the bridge asks the host
+//! the name the kind has in every language, and whose `detail` names what
+//! else it says, as `timing`. Where the bridge asks the host
 //! a question, as `once` asks the store, the glue puts it to the JavaScript
 //! object it was handed and awaits its promise.
 //!

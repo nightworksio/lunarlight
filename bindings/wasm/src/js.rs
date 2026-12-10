@@ -4,7 +4,7 @@
 //! It compiles for `wasm32-unknown-unknown` alone, where there is a host to
 //! hand a value to. `vectors.sh` runs every vector through it.
 
-use js_sys::{Error, Reflect};
+use js_sys::{Error, Object, Reflect};
 use lunarlight_bridge::Failure;
 use wasm_bindgen::prelude::*;
 
@@ -15,12 +15,28 @@ pub fn versions() -> String {
     crate::versions()
 }
 
-/// `failure` as what the host catches: an `Error` with a `kind`.
-fn thrown(Failure { kind, message, .. }: Failure) -> JsValue {
+/// `failure` as what the host catches: an `Error` with a `kind`, and a
+/// `detail` that holds each text the failure says more by its name, as
+/// `timing` names which time of a delivery is refused. The detail is an
+/// object of its own, so no name of it stands in for one of the error's.
+fn thrown(
+    Failure {
+        kind,
+        message,
+        detail,
+    }: Failure,
+) -> JsValue {
     let error = Error::new(&message);
-    // A property set on an error just made, which nothing else can see yet,
-    // is set: `Reflect.set` fails only on a frozen object or a proxy.
+    let said = Object::new();
+    // A property set on an object just made, which nothing else can see
+    // yet, is set: `Reflect.set` fails only on a frozen object or a proxy.
+    for (name, value) in &detail {
+        if let Some(text) = value.as_str() {
+            let _kept = Reflect::set(&said, &name.as_str().into(), &text.into());
+        }
+    }
     let _kept = Reflect::set(&error, &"kind".into(), &kind.into());
+    let _kept = Reflect::set(&error, &"detail".into(), &said.into());
     error.into()
 }
 
