@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Config\Tests;
+
+use Lunarlight\Config\Limits;
+use Lunarlight\Tools\Tables;
+use PHPUnit\Framework\TestCase;
+
+/** The limits a caller is given where it sets none are the Rust crate's, so the two cannot drift. */
+final class TablesTest extends TestCase
+{
+    public function testTheDefaultLimitsAreTheRustCrates(): void
+    {
+        $limits = new Limits();
+        self::assertSame(
+            Tables::of('config')['LIMITS'] ?? null,
+            ['bytes' => $limits->mostBytes(), 'lines' => $limits->mostLines()],
+        );
+    }
+}
