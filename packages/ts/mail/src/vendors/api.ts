@@ -3,6 +3,7 @@
 
 import { base64, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
+    Authorization,
     Base,
     type HttpRequest,
     type HttpResponse,
@@ -346,14 +347,18 @@ function post(settings: Settings, path: string, kind: string, body: string): Htt
         ['Content-Type', SecretText.of(kind)],
         ['Accept', SecretText.of(JSON_TYPE)],
     ];
-    if (credential !== undefined) {
-        headers.push(
-            provider === 'postmark'
-                ? ['X-Postmark-Server-Token', SecretText.of(credential)]
-                : provider === 'mailgun'
-                  ? ['Authorization', SecretText.of('Basic ').thenSecret(basic(credential))]
-                  : ['Authorization', SecretText.of('Bearer ').thenSecret(credential)],
-        );
+    if (credential !== undefined && provider === 'postmark') {
+        headers.push(['X-Postmark-Server-Token', SecretText.of(credential)]);
+    } else if (credential !== undefined) {
+        // Mailgun's user is `api` and its password the key; a key holding a control character,
+        // which HTTP Basic cannot carry, is not sent, and Mailgun refuses the request.
+        const authorization =
+            provider === 'mailgun'
+                ? Authorization.basicHeader('api', credential)
+                : SecretText.of('Bearer ').thenSecret(credential);
+        if (authorization !== undefined) {
+            headers.push(['Authorization', authorization]);
+        }
     }
     if (agent !== undefined) {
         headers.push(['User-Agent', SecretText.of(agent)]);
@@ -365,11 +370,6 @@ function post(settings: Settings, path: string, kind: string, body: string): Htt
         body,
         mostBytes: MOST_ANSWER_BYTES,
     };
-}
-
-/** The credentials of HTTP Basic for Mailgun's user `api` and the password `key`, named as `key` is. */
-function basic(key: Secret): Secret {
-    return new Secret(base64(utf8(`api:${key.expose()}`)), key.name);
 }
 
 /**

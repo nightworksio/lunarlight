@@ -139,6 +139,8 @@ test('no credential is shown by an API or its request', () => {
     expect(basic.headers.find(([name]) => name === 'Authorization')?.[1].redacted()).toBe(
         'Basic [REDACTED]',
     );
+    const uncarried = Api.mailgun('mg.example.org', Secret.of('k3y\nvalue')).request(message());
+    expect(uncarried.headers.find(([name]) => name === 'Authorization')).toBeUndefined();
 });
 
 test('an inline part needs html through every provider', () => {
