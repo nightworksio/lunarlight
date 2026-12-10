@@ -66,3 +66,17 @@ fn described(request: &Request) -> String {
         request.url.expose().as_str()
     )
 }
+
+/// A flow that asks for more than a test answers is the test's mistake,
+/// and says what it asked.
+#[test]
+#[should_panic(
+    expected = "the flow asks for more: [\"GET https://api.github.com/repos/a/b/issues/1/comments?per_page=100\"]"
+)]
+fn a_flow_that_asks_for_more_than_is_answered_says_so() {
+    let github = crate::Api::github().repository("a/b").unwrap();
+    let keep = github
+        .keep_comment(crate::On::Issue(1), "bot", "report", "x")
+        .unwrap();
+    let _ = asked(keep, &[]);
+}
