@@ -1,12 +1,13 @@
 // What is wrong with a message that can be read: as a message of its language, and as a
 // translation. A finding is its kind, the name it is about and its place.
 import type { Tag } from '@nightworksio/lunarlight-locale';
+import { nearest } from '@nightworksio/lunarlight-named';
 
 import { byBytes } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { marksOf, unpaired } from './marks.ts';
 import { needs } from './needs.ts';
-import { Plural, isCategory } from './plural.ts';
+import { CATEGORIES, Plural, isCategory } from './plural.ts';
 import type { Expression, Pattern, Select, Tree } from './tree.ts';
 
 /** What someone should look at in a message. */
@@ -21,12 +22,17 @@ export type FindingKind =
     | 'missing_markup'
     | 'unknown_markup';
 
-/** Something someone should look at in a message: its kind, the name it is about, and its place. */
+/**
+ * Something someone should look at in a message: its kind, the name it is about, and its place,
+ * and where the name is a slip of one there is, the one it most likely meant: for a key of a number
+ * that is no category, the category nearest it, `one` for `onw`.
+ */
 export interface Finding {
     readonly kind: FindingKind;
     readonly name: string;
     readonly start: number;
     readonly end: number;
+    readonly meant: string | undefined;
 }
 
 /** How a variant is chosen by a number: by these rules, or by nothing but numbers, and whether it is never a fraction. */
@@ -49,7 +55,7 @@ export function check(message: Tree, locale: Tag): Finding[] {
 export function compare(message: Tree, source: Tree): Finding[] {
     const findings: Finding[] = [];
     const find = (kind: FindingKind, name: string, start: number, end: number): void => {
-        findings.push({ kind, name, start, end });
+        findings.push({ kind, name, start, end, meant: undefined });
     };
     const needed = new Map(needs(message).map((argument) => [argument.name, argument]));
     const known = new Map(needs(source).map((argument) => [argument.name, argument]));
@@ -191,7 +197,8 @@ class Checker {
                 continue;
             }
             if (!isCategory(key)) {
-                this.find('bad_variant_key', key, variant.start, variant.end);
+                const meant = nearest(key, CATEGORIES);
+                this.find('bad_variant_key', key, variant.start, variant.end, meant);
             } else if (!has.some(([category]) => category === key)) {
                 this.find('unused_category', key, variant.start, variant.end);
             }
@@ -207,7 +214,7 @@ class Checker {
         }
     }
 
-    find(kind: FindingKind, name: string, start: number, end: number): void {
-        this.findings.push({ kind, name, start, end });
+    find(kind: FindingKind, name: string, start: number, end: number, meant?: string): void {
+        this.findings.push({ kind, name, start, end, meant });
     }
 }

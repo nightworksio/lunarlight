@@ -499,6 +499,9 @@ importers:
       '@nightworksio/lunarlight-locale':
         specifier: workspace:^
         version: link:../locale
+      '@nightworksio/lunarlight-named':
+        specifier: workspace:^
+        version: link:../named
       '@nightworksio/lunarlight-problem':
         specifier: workspace:^
         version: link:../problem

@@ -95,9 +95,16 @@ test('a message is checked for a locale', () => {
     const findings = message.check('ar');
     expect(findings.length).toBeGreaterThan(0);
     for (const finding of findings) {
-        expect(Object.keys(finding).sort()).toEqual(['end', 'kind', 'name', 'start']);
+        expect(Object.keys(finding).sort()).toEqual(['end', 'kind', 'meant', 'name', 'start']);
         expect(finding.kind).toBe('missing_category');
     }
+    const slip = Message.parse('.input {$n :number}\n.match $n\nonw {{one}}\n* {{other}}').check(
+        'en',
+    );
+    expect(slip.map(({ kind, name, meant }) => [kind, name, meant])).toEqual([
+        ['bad_variant_key', 'onw', 'one'],
+        ['missing_category', 'one', undefined],
+    ]);
     expect(() => message.check('')).toThrow(TagError);
 });
 

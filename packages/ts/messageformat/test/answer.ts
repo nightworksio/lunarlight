@@ -139,7 +139,9 @@ function errors(all: readonly { kind: string; start: number; end: number }[]): u
 }
 
 function findings(all: readonly Finding[]): unknown[] {
-    return all.map(({ kind, name, start, end }) => [kind, name, start, end]);
+    return all.map(({ kind, name, start, end, meant }) =>
+        meant === undefined ? [kind, name, start, end] : [kind, name, start, end, meant],
+    );
 }
 
 /** A header as it is written back, or its error, or nothing where there is no header. */
