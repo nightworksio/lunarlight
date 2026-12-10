@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "paypal/nl/cells-past-the-limit",
+  "input": {
+    "op": "read",
+    "format": "paypal-csv",
+    "file": "payments-fees-and-holds.csv",
+    "year": 2026,
+    "limits": {
+      "cells": 3
+    }
+  },
+  "expect": {
+    "error": "too_many_cells"
+  }
+}

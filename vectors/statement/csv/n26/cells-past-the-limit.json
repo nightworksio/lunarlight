@@ -1,0 +1,16 @@
+{
+  "component": "statement",
+  "case": "csv/n26/cells-past-the-limit",
+  "input": {
+    "op": "read",
+    "format": "n26-csv",
+    "file": "signed.csv",
+    "year": 2026,
+    "limits": {
+      "cells": 3
+    }
+  },
+  "expect": {
+    "error": "too_many_cells"
+  }
+}
