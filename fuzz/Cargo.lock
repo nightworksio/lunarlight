@@ -693,6 +693,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-cbor"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-ci"
 version = "0.0.0"
 dependencies = [
@@ -811,6 +815,7 @@ dependencies = [
  "libfuzzer-sys",
  "lunarlight-activitypub",
  "lunarlight-backoff",
+ "lunarlight-cbor",
  "lunarlight-ci",
  "lunarlight-codeowners",
  "lunarlight-config",
