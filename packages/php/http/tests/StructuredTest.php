@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Http\Tests;
 
 use Lunarlight\Http\Bare;
+use Lunarlight\Http\InnerList;
 use Lunarlight\Http\Item;
 use Lunarlight\Http\Structured;
 use Lunarlight\Http\StructuredError;
@@ -34,16 +35,26 @@ final class StructuredTest extends TestCase
     #[DataProvider('read')]
     public function testAMemberIsReadToTheEdgesOfItsKind(string $field, Bare $bare): void
     {
-        self::assertEquals([new Item($bare)], array_values(Structured::dictionary($field)));
+        [$item] = array_values(Structured::dictionary($field));
+        self::assertInstanceOf(Item::class, $item);
+        self::assertSame(
+            [$bare->kind, $bare->value(), []],
+            [$item->bare->kind, $item->bare->value(), $item->parameters],
+        );
     }
 
     public function testADictionaryOfSpacesAloneHasNoMembers(): void
     {
         self::assertSame([], Structured::dictionary(''));
         self::assertSame([], Structured::dictionary('   '));
-        self::assertEquals(
-            ['a' => new Item(new Bare('boolean', true)), 'b' => new Item(new Bare('integer', 2))],
-            Structured::dictionary('  a, b=2  '),
+        self::assertSame(
+            ['a' => ['boolean', true], 'b' => ['integer', 2]],
+            array_map(
+                static fn(Item|InnerList $item): array => $item instanceof Item
+                    ? [$item->bare->kind, $item->bare->value()]
+                    : [],
+                Structured::dictionary('  a, b=2  '),
+            ),
         );
     }
 

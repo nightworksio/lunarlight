@@ -8,6 +8,7 @@ use Lunarlight\Bytes\Lists;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
+use SensitiveParameterValue;
 
 /**
  * One request, as a value: nothing here sends it, so the caller hands it to its own client and the
@@ -16,11 +17,13 @@ use SensitiveParameter;
  * Its URL and its headers are {@see SecretText}, as the Rust crate's are, so a token a URL carries
  * in its path or its query, or a header carries, is not shown where the request is printed, exported
  * or encoded as JSON, and a dump shows its body by its length alone, since what a caller wrote may
- * be in it. A body that carries a credential, as a form with a client's secret
- * does, is a {@see Secret}, which no export or serialisation shows either, as the Rust crate's
- * sealed body is shown by its length alone; the client reads it through
- * {@see Request::exposedBody()}. The client reads at most {@see Request::$mostBytes} of the answer,
- * and hands over a {@see Response} without its body where the answer is longer.
+ * be in it: the body is held in a `SensitiveParameterValue` and read through
+ * {@see Request::body()}, so neither `var_export`, a cast to an array nor `json_encode` reads it,
+ * and a request is not serialised. A body that carries a credential, as a form with a client's
+ * secret does, is a {@see Secret} besides, as the Rust crate's sealed body is, so that only
+ * {@see Request::exposedBody()}, which the client reads, writes it. The client reads at most
+ * {@see Request::$mostBytes} of the answer, and hands over a {@see Response} without its body
+ * where the answer is longer.
  */
 final readonly class Request
 {
@@ -33,9 +36,14 @@ final readonly class Request
     /** The absolute URL, with each secret in it held as one: a text is taken as wholly plain. */
     public SecretText $url;
 
+    /** The body, out of every dump's reach. */
+    private SensitiveParameterValue $body;
+
     /**
      * @param string $method what it does to the resource, in upper case: `GET`, `POST`
      * @param list<array{string, SecretText}> $headers each name and value, in the order they are sent
+     * @param string|Secret|null $body the body, or null where it has none: a {@see Secret} where it
+     *                                 carries a credential
      */
     public function __construct(
         #[SensitiveParameter]
@@ -44,9 +52,8 @@ final readonly class Request
         string|SecretText $url,
         #[SensitiveParameter]
         public array $headers = [],
-        /** The body, or null where it has none: a {@see Secret} where it carries a credential. */
         #[SensitiveParameter]
-        public string|Secret|null $body = null,
+        string|Secret|null $body = null,
         /** The most bytes of the answer's body that are read. */
         public int $mostBytes = self::MOST,
         /**
@@ -56,6 +63,7 @@ final readonly class Request
         public bool $repeatable = false,
     ) {
         $this->url = SecretText::of($url);
+        $this->body = new SensitiveParameterValue($body);
     }
 
     /**
@@ -82,7 +90,7 @@ final readonly class Request
         ));
         $headers[] = [$name, $value];
 
-        return new self($this->method, $this->url, $headers, $this->body, $this->mostBytes, $this->repeatable);
+        return new self($this->method, $this->url, $headers, $this->body(), $this->mostBytes, $this->repeatable);
     }
 
     /**
@@ -94,7 +102,7 @@ final readonly class Request
     {
         $keyed = $this->replacing(IdempotencyKey::HEADER, SecretText::of($key->asString()));
 
-        return new self($this->method, $this->url, $keyed->headers, $this->body, $this->mostBytes, true);
+        return new self($this->method, $this->url, $keyed->headers, $this->body(), $this->mostBytes, true);
     }
 
     /** The value of the header `name`, in any case, where it is sent: the first where it is sent more than once. */
@@ -122,7 +130,8 @@ final readonly class Request
     /** The body, or null where it has none: a {@see Secret} where it carries a credential. */
     public function body(): string|Secret|null
     {
-        return $this->body;
+        /** @var string|Secret|null */
+        return $this->body->getValue();
     }
 
     /**
@@ -131,7 +140,9 @@ final readonly class Request
      */
     public function exposedBody(): ?string
     {
-        return $this->body instanceof Secret ? $this->body->expose() : $this->body;
+        $body = $this->body();
+
+        return $body instanceof Secret ? $body->expose() : $body;
     }
 
     /** @return array{method: string, url: string, headers: list<string>, body: string} */
@@ -144,7 +155,7 @@ final readonly class Request
                 static fn(#[SensitiveParameter] array $header): string => "{$header[0]}: {$header[1]->redacted()}",
                 $this->headers,
             ),
-            'body' => $this->body === null ? 'none' : \strlen((string) $this->exposedBody()) . ' bytes',
+            'body' => $this->body() === null ? 'none' : \strlen((string) $this->exposedBody()) . ' bytes',
         ];
     }
 }

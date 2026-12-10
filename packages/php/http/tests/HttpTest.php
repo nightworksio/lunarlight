@@ -95,24 +95,43 @@ final class HttpTest extends TestCase
     {
         $members = Structured::dictionary('b=1, a=(x "y");p=?0, b=:aGk=:;q=@5, c=%"%c3%a9", d=-0.5, e');
         self::assertSame(['b', 'a', 'c', 'd', 'e'], array_keys($members));
-        self::assertEquals(new Item(new Bare('bytes', 'hi'), ['q' => new Bare('date', 5)]), $members['b']);
-        self::assertEquals(
-            new InnerList(
+        self::assertSame(
+            self::said(new Item(new Bare('bytes', 'hi'), ['q' => new Bare('date', 5)])),
+            self::said($members['b']),
+        );
+        self::assertSame(
+            self::said(new InnerList(
                 [new Item(new Bare('token', 'x')), new Item(new Bare('string', 'y'))],
                 ['p' => new Bare('boolean', false)],
-            ),
-            $members['a'],
+            )),
+            self::said($members['a']),
         );
-        self::assertEquals(new Item(new Bare('display', "\u{e9}")), $members['c']);
-        self::assertEquals(new Item(new Bare('decimal', -500)), $members['d']);
-        self::assertEquals(new Item(new Bare('boolean', true)), $members['e']);
+        self::assertSame(self::said(new Item(new Bare('display', "\u{e9}"))), self::said($members['c']));
+        self::assertSame(self::said(new Item(new Bare('decimal', -500))), self::said($members['d']));
+        self::assertSame(self::said(new Item(new Bare('boolean', true))), self::said($members['e']));
+    }
+
+    /**
+     * What a member or an item says, each value read through its method: no comparison of two
+     * objects reads a value, which no dump reaches.
+     *
+     * @return array<mixed>
+     */
+    private static function said(Item|InnerList|Bare $value): array
+    {
+        return match (true) {
+            $value instanceof Bare => [$value->kind, $value->value()],
+            $value instanceof Item => [self::said($value->bare), array_map(self::said(...), $value->parameters)],
+            default => [array_map(self::said(...), $value->items), array_map(self::said(...), $value->parameters)],
+        };
     }
 
     public function testABareItemIsDumpedByItsKindAlone(): void
     {
         $bare = new Bare('token', 'hunter2');
         self::assertSame(['kind' => 'token'], $bare->__debugInfo());
-        self::assertStringNotContainsString('hunter2', print_r($bare, true));
+        self::assertStringNotContainsString('hunter2', print_r($bare, true) . Dumps::of($bare));
+        self::assertSame('hunter2', $bare->value());
     }
 
     /** @return iterable<string, array{string, int}> */

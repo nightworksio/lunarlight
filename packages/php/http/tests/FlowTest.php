@@ -15,6 +15,7 @@ use Lunarlight\Http\Send;
 use Lunarlight\Http\Step;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
+use Lunarlight\Tools\Dumps;
 use Override;
 use PHPUnit\Framework\TestCase;
 
@@ -100,6 +101,9 @@ final class FlowTest extends TestCase
         $sealed = new Request('POST', 'https://api.example', [], Secret::of('secret=hunter2'));
         self::assertSame(['secret=hunter2', '14 bytes'], [$sealed->exposedBody(), $sealed->__debugInfo()['body']]);
         self::assertStringNotContainsString('hunter2', var_export($sealed, true) . json_encode($sealed));
+        $written = new Request('POST', 'https://api.example', [], '{"password":"hunter2"}');
+        self::assertStringNotContainsString('hunter2', Dumps::of($written) . Dumps::of($sealed));
+        self::assertSame('{"password":"hunter2"}', $written->body());
         self::assertSame('{}', $request->exposedBody());
         $replaced = $request->replacing('AUTHORIZATION', SecretText::of('y'));
         self::assertSame(
