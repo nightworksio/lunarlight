@@ -94,9 +94,9 @@
       "why": "Exactly this one: it is the Spin that lunarlight-store-spin's suite is served by, and its key-value store is the one the adapter is held to."
     },
     "pnpm": {
-      "version": "11.5.0",
+      "version": "12.26.0",
       "url": "https://github.com/pnpm/pnpm/releases/download/v{version}/pnpm-linux-x64.tar.gz",
-      "sha256": "d45c4338299cae5b7fcaf5e95294643edb10de98258fc0b1d566ffa00b0c353c",
+      "sha256": "1b27412c9d86763b5722a6e563c34f894e9ddcfa8f613d8778a476633b4e4402",
       "member": "pnpm",
       "whole": true,
       "why": "The version is the `packageManager` of packages/ts/package.json, and test_pins.py holds the two together. The command reads its dist/ directory from beside it."

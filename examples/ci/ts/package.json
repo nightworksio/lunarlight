@@ -3,7 +3,7 @@
   "description": "A project that builds on Lunarlight, as small as one can be, which kit.yml holds kit-ts.yml's tiers to.",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.5.0",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=24"
   },
