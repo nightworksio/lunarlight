@@ -60,9 +60,9 @@ final class PackagesTest extends TestCase
      * passed by its name, and every other one is kept out of stack traces.
      */
     private const array WRITTEN_BY_A_PROGRAMMER = [
-        'algorithm', 'algorithms', 'audience', 'audiences', 'byte', 'code', 'codes', 'commands', 'component', 'docs',
-        'endings', 'entries', 'extension', 'file', 'index', 'issuer', 'issuers', 'keyPrefix', 'kind',
-        'marker', 'means', 'message', 'name', 'names', 'optional', 'or', 'party', 'pattern', 'prefix', 'proof',
+        'algorithm', 'algorithms', 'audience', 'audiences', 'byte', 'code', 'codes', 'commands', 'component',
+        'delimiter', 'docs', 'endings', 'entries', 'extension', 'file', 'index', 'issuer', 'issuers', 'keyPrefix',
+        'kind', 'marker', 'means', 'message', 'name', 'names', 'optional', 'or', 'party', 'pattern', 'prefix', 'proof',
         'reason', 'refusals', 'required', 'retired', 'rule', 'separator', 'settings', 'shapes', 'spans', 'title',
         'todo', 'type', 'unread', 'what', 'word', 'words',
     ];
