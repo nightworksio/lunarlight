@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\ActivityPub;
 
+use InvalidArgumentException;
+use Lunarlight\Bytes\Bounds;
+
 /**
  * How much of a document is read: its bytes, and how deep its arrays and objects nest.
  *
@@ -11,20 +14,31 @@ namespace Lunarlight\ActivityPub;
  * naming a hostile document costs its reader little. A document is read whole before any of it is
  * used, so the bytes bound the time and the memory a reading takes.
  *
- * `new Limits()` gives those, and each method that sets a bound answers new limits. A bound below
- * zero reads nothing: no document is that short or that shallow.
+ * `new Limits()` gives those, and each method that sets a bound answers new limits.
  */
 final readonly class Limits
 {
-    public function __construct(private int $bytes = 256 * 1024, private int $depth = 32) {}
+    /** @throws InvalidArgumentException where either is negative */
+    public function __construct(private int $bytes = 256 * 1024, private int $depth = 32)
+    {
+        Bounds::counts($bytes, $depth);
+    }
 
-    /** The same limits, reading at most `bytes` bytes of a document. */
+    /**
+     * The same limits, reading at most `bytes` bytes of a document.
+     *
+     * @throws InvalidArgumentException where it is negative
+     */
     public function bytes(int $bytes): self
     {
         return new self($bytes, $this->depth);
     }
 
-    /** The same limits, reading arrays and objects nested at most `depth` deep. */
+    /**
+     * The same limits, reading arrays and objects nested at most `depth` deep.
+     *
+     * @throws InvalidArgumentException where it is negative
+     */
     public function depth(int $depth): self
     {
         return new self($this->bytes, $depth);

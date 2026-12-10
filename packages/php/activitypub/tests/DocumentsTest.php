@@ -205,7 +205,7 @@ final class DocumentsTest extends TestCase
         self::assertSame('not_object', self::kind(static fn() => Jrd::read('[]')));
         self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{"a":[[]]}', new Limits()->depth(2))));
         self::assertSame('ok', self::kind(static fn() => Jrd::read('{"a":[]}', new Limits()->depth(2))));
-        self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{}', new Limits()->depth(-1))));
+        self::assertSame('too_deep', self::kind(static fn() => Jrd::read('{}', new Limits()->depth(0))));
         self::assertSame('too_large', self::kind(static fn() => Jrd::read('{}', new Limits()->bytes(1))));
         self::assertSame('ok', self::kind(static fn() => Jrd::read('{}', new Limits()->bytes(2))));
     }
@@ -223,7 +223,7 @@ final class DocumentsTest extends TestCase
             'shape',
             self::kind(static fn() => Activity::read("{{$streams},{$follow},\"object\":{\"actor\":5}}")),
         );
-        self::assertSame('too_large', self::kind(static fn() => Jrd::read('', new Limits()->bytes(-1))));
+        self::assertSame('too_large', self::kind(static fn() => Jrd::read('{}', new Limits()->bytes(0))));
         self::assertSame([256 * 1024, 32], [new Limits()->mostBytes(), new Limits()->mostDepth()]);
         $set = new Limits()->bytes(5)->depth(6);
         self::assertSame([5, 6], [$set->mostBytes(), $set->mostDepth()]);
