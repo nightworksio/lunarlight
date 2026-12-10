@@ -1,0 +1,11 @@
+{
+  "component": "statement",
+  "case": "csv/ing-nl/utf-16-head-ends-with-a-pair",
+  "input": {
+    "op": "detect",
+    "file": "utf-16-head-ends-with-a-pair.csv"
+  },
+  "expect": {
+    "ok": "ing-nl-csv"
+  }
+}
