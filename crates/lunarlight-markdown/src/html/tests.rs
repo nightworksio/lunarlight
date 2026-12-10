@@ -111,7 +111,7 @@ fn an_item_that_holds_nothing_is_left_out_of_markdown() {
     assert_eq!(md("a<ul><li> <p></p></li></ul>"), "a");
     assert_eq!(md("<ol><li></li><li>b</li><li></ol>"), "2. b");
     assert_eq!(md("<ul><li>a<li><ul><li></ul><li><li>b</ul>"), "- a\n- b");
-    assert_eq!(md("<ul><li><ul><li>x</ul></ul>"), "-\n  - x");
+    assert_eq!(md("<ul><li><ul><li>x</ul></ul>"), "- - x");
     assert_eq!(plain("a<ul><li></li><li>b</li></ul>"), "a\n-\n- b");
     let fuzzed = "<l<li><li>i><<AA><X><li><li><lii><li>i><<AA><X><li><li><li><";
     let written = md(fuzzed);
@@ -421,4 +421,125 @@ fn preformatted_text_a_block_would_keep_from_reading_back_is_code_spans() {
         assert!(parse(written, &Options::new()).is_ok(), "{written}");
     }
     assert_eq!(md("<pre>x\n---\na\n--</pre>"), "```\nx\n---\na\n--\n```");
+}
+
+/// Every line that holds nothing but the markers of list items, and the
+/// `>` of quotes: a marker alone, which Markdown reads as the underline of
+/// a heading or as more of a paragraph.
+fn bare_markers(markdown: &str) -> Vec<&str> {
+    markdown
+        .lines()
+        .filter(|line| {
+            let mut tokens = line.split([' ', '>']).filter(|token| !token.is_empty());
+            tokens.clone().next().is_some() && tokens.all(marker)
+        })
+        .collect()
+}
+
+/// Whether a reader of `markdown` finds a heading in it.
+fn headed(markdown: &str) -> bool {
+    let document = parse(markdown, &Options::new()).unwrap();
+    let mut found = false;
+    tree::walk(document.tree(), |node, _| {
+        found |= matches!(node, Node::Heading(_));
+    });
+    found
+}
+
+/// A block an item starts with is written beside the item's marker, which
+/// alone on its line would underline the line above it, or carry on its
+/// paragraph. What the block spans of more lines is indented into the item.
+#[test]
+fn a_block_an_item_starts_with_is_written_beside_its_marker() {
+    for (html, written) in [
+        ("a<ul><li><ul><li>x</ul></ul>", "a\n- - x"),
+        ("a<ol><li><ol><li>x</ol></ol>", "a\n1. 1. x"),
+        ("a<ul><li><ul><li>x<li>y</ul>z</ul>", "a\n- - x\n  - y\n\nz"),
+        ("<ol><li><ul><li>x<li>y</ul></ol>", "1. - x\n   - y"),
+        ("a<ul><li><hr></ul>", "a\n- ***"),
+        ("a<ul><li><ul><li><hr></ul></ul>", "a\n- - ***"),
+        ("<blockquote>a<li><ul><li><hr>", "> a\n> - - ***"),
+        (
+            "a<ul><li><blockquote><p>q</p><p>r</p></blockquote></ul>",
+            "a\n- > q\n  >\n  > r",
+        ),
+        (
+            "<ul><li><blockquote><ul><li>x<li>y</ul></blockquote></ul>",
+            "- > - x\n  > - y",
+        ),
+        (
+            "a<ul><li><pre>x\n\ny</pre>b</ul>",
+            "a\n- ```\n  x\n\n  y\n  ```\n\nb",
+        ),
+        ("a<ul><li><p>x</p></ul>", "a\n- x"),
+        ("a<ul><li><br>x</ul>", "a\n- x"),
+        ("a<ul><li><h2>h</h2></ul>", "a\n- ## h"),
+    ] {
+        let markdown = md(html);
+        assert_eq!(markdown, written, "{html}");
+        assert!(parse(&markdown, &Options::new()).is_ok(), "{markdown}");
+    }
+    let fenced = md("a<ul><li><pre>-\n---</pre></ul>");
+    assert_eq!(fenced, "a\n- ```\n  -\n  ---\n  ```");
+    assert!(!headed(&fenced));
+    let spanned = md("<ul><li><pre>-\n---\na\n--\n\n`%</pre></ul>");
+    assert_eq!(
+        spanned,
+        "- `-`\\\n  `---`\\\n  `a`\\\n  `--`\\\n  \\\n  \\``%`"
+    );
+    assert!(parse(&spanned, &Options::new()).is_ok(), "{spanned}");
+    assert_eq!(plain("<ul><li><ul><li>x</ul></ul>"), "-\n  - x");
+}
+
+/// Every HTML of up to six of these pieces is read into Markdown that reads
+/// back, with no heading the HTML did not have and no marker alone on a
+/// line. An end tag with nothing of its name open before it is left out
+/// by the reader, so the HTML it is in is read as a shorter one already
+/// tried, and is skipped.
+#[test]
+fn no_item_s_marker_is_left_alone_on_its_line() {
+    const PIECES: [&str; 12] = [
+        "a",
+        "<ul>",
+        "</ul>",
+        "<ol>",
+        "</ol>",
+        "<li>",
+        "<blockquote>",
+        "</blockquote>",
+        "<hr>",
+        "<pre>",
+        "<p>",
+        "<br>",
+    ];
+    let mut seen = std::collections::HashSet::new();
+    let mut picks = vec![0_usize; 0];
+    loop {
+        let pieces: Vec<&str> = picks.iter().map(|&pick| PIECES[pick]).collect();
+        let stray = pieces.iter().enumerate().any(|(at, piece)| {
+            piece
+                .strip_prefix("</")
+                .is_some_and(|name| !pieces[..at].contains(&format!("<{name}").as_str()))
+        });
+        let html = pieces.concat();
+        let markdown = if stray { String::new() } else { md(&html) };
+        if !stray && seen.insert(markdown.clone()) {
+            assert_eq!(
+                bare_markers(&markdown),
+                Vec::<&str>::new(),
+                "{html:?} {markdown:?}"
+            );
+            assert!(!headed(&markdown), "{html:?} {markdown:?}");
+        }
+        // The next pick of pieces, counting in base twelve, one longer
+        // once every pick of this length is done.
+        match picks.iter().rposition(|&pick| pick + 1 < PIECES.len()) {
+            Some(at) => {
+                picks[at] += 1;
+                picks[at + 1..].fill(0);
+            }
+            None if picks.len() < 6 => picks = vec![0; picks.len() + 1],
+            None => break,
+        }
+    }
 }
