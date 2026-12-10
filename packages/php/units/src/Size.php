@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\Units;
 
 use InvalidArgumentException;
+use Lunarlight\Named\Nearest;
 use Lunarlight\Units\Internal\Exact;
 use SensitiveParameter;
 
@@ -132,7 +133,11 @@ final class Size
             static fn(Unit $unit): bool => strtolower($unit->value) === $folded,
         );
 
-        throw new UnitsError($spelt ? Reason::Ambiguous : Reason::Unit);
+        // A spelling that could mean several sizes is told apart from a slip of one: `KB` names no
+        // one symbol to suggest, and `MBB` names `MB`.
+        $symbols = array_map(static fn(Unit $unit): string => $unit->value, Unit::cases());
+
+        throw $spelt ? new UnitsError(Reason::Ambiguous) : new UnitsError(Reason::Unit, Nearest::to($written, $symbols));
     }
 
     /**

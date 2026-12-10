@@ -52,7 +52,9 @@ final class VectorsTest extends VectorsTestCase
         try {
             return ['ok' => ['bytes' => (string) Size::read($input->text('text'), $bare)]];
         } catch (UnitsError $error) {
-            return ['error' => $error->kind()];
+            return $error->meant === null
+                ? ['error' => $error->kind()]
+                : ['error' => $error->kind(), 'meant' => $error->meant];
         }
     }
 }

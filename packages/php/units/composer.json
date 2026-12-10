@@ -4,7 +4,8 @@
   "type": "library",
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
-    "php": "^8.4"
+    "php": "^8.4",
+    "nightworksio/lunarlight-named": "self.version"
   },
   "autoload": {
     "psr-4": {

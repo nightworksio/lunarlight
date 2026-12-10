@@ -9,6 +9,7 @@ use Lunarlight\Units\Places;
 use Lunarlight\Units\Reason;
 use Lunarlight\Units\Size;
 use Lunarlight\Units\Unit;
+use Lunarlight\Units\UnitsError;
 use PHPUnit\Framework\TestCase;
 
 /** What is written in two languages is the same in both: the Rust crate's tables say what it is. */
@@ -24,7 +25,7 @@ final class TablesTest extends TestCase
                 'MOST_TEXT_BYTES' => Size::MOST_TEXT_BYTES,
                 'PLACES' => Places::one()->get(),
             ],
-            array_diff_key(Tables::of('units'), ['KINDS' => true, 'UNITS' => true]),
+            array_diff_key(Tables::of('units'), ['KINDS' => true, 'MEANT' => true, 'UNITS' => true]),
         );
     }
 
@@ -34,6 +35,11 @@ final class TablesTest extends TestCase
             Tables::of('units')['UNITS'] ?? null,
             array_map(static fn(Unit $unit): array => [$unit->value, (string) $unit->bytes()], Unit::cases()),
         );
+    }
+
+    public function testAUnitsMeantSymbolIsSaidInTheCratesWords(): void
+    {
+        self::assertSame(Tables::of('units')['MEANT'] ?? null, UnitsError::meantSays('{meant}'));
     }
 
     public function testEachReasonHasTheCratesNameAndWords(): void

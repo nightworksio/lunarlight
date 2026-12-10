@@ -177,10 +177,8 @@ final class SizeTest extends TestCase
             'a small b' => ['1 b', $refused, Reason::Ambiguous],
             'a bare letter' => ['1 K', $refused, Reason::Ambiguous],
             'KB whatever a bare letter means' => ['1 KB', Bare::Binary, Reason::Ambiguous],
-            'a zettabyte' => ['1 ZB', $refused, Reason::Unit],
             'an exponent' => ['1e3 B', $refused, Reason::Unit],
-            'two letters' => ['1 Ki', Bare::Binary, Reason::Unit],
-            'a unit that is no UTF-8' => ["1 k\xFF", $refused, Reason::Unit],
+            'bytes written out' => ['1 bytes', $refused, Reason::Unit],
             'a byte past the most' => ['9223372036854775808', $refused, Reason::TooLarge],
             'past 64 bits' => ['18446744073709551616', $refused, Reason::TooLarge],
             'a number of more digits' => ['99999999999999999999999 B', $refused, Reason::TooLarge],
@@ -192,6 +190,32 @@ final class SizeTest extends TestCase
         ];
     }
 
+    /** @return array<string, array{string, Bare, string}> */
+    public static function misspelt(): array
+    {
+        return [
+            'a letter too many' => ['10 MBB', Bare::Refused, 'MB'],
+            'a zettabyte' => ['1 ZB', Bare::Refused, 'B'],
+            'two letters, the first listed of two equally near' => ['1 Ki', Bare::Binary, 'kB'],
+            'a no-break space after it' => ["1 kB\u{A0}", Bare::Refused, 'kB'],
+            'a unit that is no UTF-8' => ["1 k\xFF", Bare::Refused, 'kB'],
+        ];
+    }
+
+    #[DataProvider('misspelt')]
+    public function testAUnitThatIsASlipOfASymbolIsRefusedWithIt(string $text, Bare $bare, string $meant): void
+    {
+        try {
+            Size::read($text, $bare);
+            self::fail("{$text} is read");
+        } catch (UnitsError $error) {
+            self::assertSame(
+                [Reason::Unit, $meant, Reason::Unit->says() . "; did you mean `{$meant}`?"],
+                [$error->reason(), $error->meant, $error->getMessage()],
+            );
+        }
+    }
+
     #[DataProvider('refused')]
     public function testATextThatIsNoSizeIsRefusedSayingWhy(string $text, Bare $bare, Reason $reason): void
     {
@@ -200,8 +224,8 @@ final class SizeTest extends TestCase
             self::fail("{$text} is read");
         } catch (UnitsError $error) {
             self::assertSame(
-                [$reason, $reason->value, $reason->says()],
-                [$error->reason(), $error->kind(), $error->getMessage()],
+                [$reason, $reason->value, $reason->says(), null],
+                [$error->reason(), $error->kind(), $error->getMessage(), $error->meant],
             );
         }
     }
