@@ -1,0 +1,49 @@
+{
+  "component": "registry",
+  "case": "versions/npm-unpublished-and-untimed",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"versions\":{\"1.0.0\":{},\"1.1.0-beta.1\":{},\"2.0.0\":{}},\"time\":{\"created\":\"2025-01-01T00:00:00Z\",\"1.0.0\":\"2026-01-01T00:00:00.000Z\",\"1.1.0-beta.1\":\"2026-02-01T00:00:00.000Z\",\"0.9.0\":\"2025-06-01T00:00:00Z\",\"unpublished\":{\"time\":\"2026-03-01T00:00:00Z\",\"versions\":[\"0.9.0\"]}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "1.1.0-beta.1",
+            "published": "2026-02-01T00:00:00Z",
+            "pre_release": true
+          },
+          {
+            "version": "1.0.0",
+            "published": "2026-01-01T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "2.0.0",
+            "published": null,
+            "pre_release": false
+          }
+        ],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": "1.1.0-beta.1",
+        "highest": "2.0.0",
+        "highest_stable": "2.0.0"
+      },
+      "asked": [
+        "https://registry.npmjs.org/left-pad"
+      ]
+    }
+  }
+}

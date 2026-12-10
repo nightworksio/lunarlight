@@ -1,0 +1,49 @@
+{
+  "component": "registry",
+  "case": "versions/pypi-html-yanked",
+  "input": {
+    "registry": "pypi",
+    "name": "six",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/vnd.pypi.simple.v1+html"
+          ]
+        ],
+        "body": "<!DOCTYPE html><html><head><meta name=\"pypi:repository-version\" content=\"1.0\"></head><body><a href=\"https://files.example/six-1.16.0.tar.gz#sha256=00\">six-1.16.0.tar.gz</a><br/><a href=\"https://files.example/six-1.17.0.tar.gz#sha256=00\" data-yanked=\"\">six-1.17.0.tar.gz</a><br/><a href=\"https://files.example/six-2.0b1-py3-none-any.whl#sha256=00\">six-2.0b1-py3-none-any.whl</a></body></html>"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "2.0b1",
+            "published": null,
+            "pre_release": true
+          },
+          {
+            "version": "1.16.0",
+            "published": null,
+            "pre_release": false
+          }
+        ],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": null,
+        "highest": "2.0b1",
+        "highest_stable": "1.16.0"
+      },
+      "asked": [
+        "https://pypi.org/simple/six/"
+      ]
+    }
+  }
+}

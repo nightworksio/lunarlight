@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "namespace/docker-hub-next-elsewhere",
+  "input": {
+    "registry": "docker-hub",
+    "namespace": "acme",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"next\":\"https://evil.example/v2/x\",\"results\":[{\"name\":\"a\",\"namespace\":\"acme\",\"is_private\":false}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}

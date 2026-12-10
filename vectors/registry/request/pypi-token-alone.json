@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "request/pypi-token-alone",
+  "input": {
+    "registry": "pypi",
+    "call": "versions",
+    "name": "six",
+    "token": "t"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

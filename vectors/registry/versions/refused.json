@@ -1,0 +1,19 @@
+{
+  "component": "registry",
+  "case": "versions/refused",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "token": "t",
+    "answers": [
+      {
+        "status": 401,
+        "headers": [],
+        "body": "{\"error\":\"no\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "registry",
+  "case": "versions/pypi-json-of-another-major",
+  "input": {
+    "registry": "pypi",
+    "name": "six",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/vnd.pypi.simple.v1+json"
+          ]
+        ],
+        "body": "{\"meta\":{\"api-version\":\"2.0\"},\"versions\":[],\"files\":[]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unknown_format"
+  }
+}

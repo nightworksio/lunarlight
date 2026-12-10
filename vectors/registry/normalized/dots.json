@@ -1,0 +1,10 @@
+{
+  "component": "registry",
+  "case": "normalized/dots",
+  "input": {
+    "project": "zope.interface"
+  },
+  "expect": {
+    "ok": "zope-interface"
+  }
+}

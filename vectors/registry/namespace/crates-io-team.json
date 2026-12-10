@@ -1,0 +1,57 @@
+{
+  "component": "registry",
+  "case": "namespace/crates-io-team",
+  "input": {
+    "registry": "crates-io",
+    "namespace": "team:github:serde-rs:publish",
+    "agent": "bot (help@bot.example)",
+    "limits": {
+      "page": 2
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"team\":{\"id\":8138,\"login\":\"github:serde-rs:publish\",\"name\":\"publish\"}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"crates\":[{\"id\":\"serde\",\"name\":\"serde\"},{\"id\":\"serde_core\",\"name\":\"serde_core\"}],\"meta\":{\"total\":3,\"next_page\":\"?team_id=8138&per_page=2&page=2\",\"prev_page\":null}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"crates\":[{\"id\":\"serde_derive\",\"name\":\"serde_derive\"}],\"meta\":{\"total\":3,\"next_page\":null,\"prev_page\":\"?team_id=8138&per_page=2&page=1\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "packages": [
+          {
+            "name": "serde",
+            "private": null
+          },
+          {
+            "name": "serde_core",
+            "private": null
+          },
+          {
+            "name": "serde_derive",
+            "private": null
+          }
+        ],
+        "etag": null,
+        "last_modified": null
+      },
+      "asked": [
+        "https://crates.io/api/v1/teams/github%3Aserde-rs%3Apublish",
+        "https://crates.io/api/v1/crates?team_id=8138&per_page=2",
+        "https://crates.io/api/v1/crates?team_id=8138&per_page=2&page=2"
+      ]
+    }
+  }
+}

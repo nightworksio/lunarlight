@@ -1,0 +1,22 @@
+{
+  "component": "registry",
+  "case": "request/packagist-token",
+  "input": {
+    "registry": "packagist",
+    "call": "versions",
+    "name": "monolog/monolog",
+    "token": "hunter2"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://repo.packagist.org/p2/monolog/monolog.json",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry",
+        "Authorization: Basic dG9rZW46aHVudGVyMg=="
+      ],
+      "body": null
+    }
+  }
+}

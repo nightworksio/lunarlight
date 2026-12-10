@@ -1,0 +1,61 @@
+{
+  "component": "registry",
+  "case": "versions/docker-hub-read-back-to-the-end",
+  "input": {
+    "registry": "docker-hub",
+    "name": "acme/app",
+    "since": "2020-01-01T00:00:00Z",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"results\":[{\"name\":\"latest\",\"tag_last_pushed\":\"2026-03-01T00:00:00Z\"},{\"name\":\"1.1\",\"tag_last_pushed\":\"2026-03-01T00:00:00Z\"}],\"next\":\"https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2&page_size=100&ordering=last_updated\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"results\":[{\"name\":\"1.0\",\"last_updated\":\"2026-02-01T00:00:00Z\"},{\"name\":\"untimed\"}],\"next\":null}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "latest",
+            "published": "2026-03-01T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "1.1",
+            "published": "2026-03-01T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "1.0",
+            "published": "2026-02-01T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "untimed",
+            "published": null,
+            "pre_release": false
+          }
+        ],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": "latest",
+        "highest": "1.1",
+        "highest_stable": "1.1"
+      },
+      "asked": [
+        "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=last_updated",
+        "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2&page_size=100&ordering=last_updated"
+      ]
+    }
+  }
+}

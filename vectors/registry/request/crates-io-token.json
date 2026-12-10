@@ -1,0 +1,14 @@
+{
+  "component": "registry",
+  "case": "request/crates-io-token",
+  "input": {
+    "registry": "crates-io",
+    "call": "versions",
+    "name": "jiff",
+    "agent": "bot (help@bot.example)",
+    "token": "t"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

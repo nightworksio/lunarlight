@@ -1,0 +1,16 @@
+{
+  "component": "registry",
+  "case": "package/mirror-has-no-page",
+  "input": {
+    "registry": "npm",
+    "api": "https://npm.example/",
+    "name": "left-pad",
+    "version": "1.3.0"
+  },
+  "expect": {
+    "ok": {
+      "name": "left-pad",
+      "page": null
+    }
+  }
+}

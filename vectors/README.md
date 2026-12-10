@@ -219,6 +219,7 @@ validator, and is written from the row.
 | `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `send/` or `outcome/` |
 | `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/`, `declared/` or `retry/` |
 | `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `gate`, `alike` or `learned` |
+| `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
 | `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `quiet/` or `instant/` |
 | `secret` | the head of `crates/lunarlight-secret/tests/vectors.rs` | the directory: `setting/`, `withheld/` or `excerpt/` |
 | `shown` | the head of `crates/lunarlight-shown/tests/vectors.rs` | the directory: `value/` or `lines/` |

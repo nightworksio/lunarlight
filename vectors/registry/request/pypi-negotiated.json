@@ -1,0 +1,20 @@
+{
+  "component": "registry",
+  "case": "request/pypi-negotiated",
+  "input": {
+    "registry": "pypi",
+    "call": "versions",
+    "name": "Python_Dateutil"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://pypi.org/simple/python-dateutil/",
+      "headers": [
+        "Accept: application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html;q=0.2, text/html;q=0.01",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": null
+    }
+  }
+}

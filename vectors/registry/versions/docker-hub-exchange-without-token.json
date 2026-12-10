@@ -1,0 +1,22 @@
+{
+  "component": "registry",
+  "case": "versions/docker-hub-exchange-without-token",
+  "input": {
+    "registry": "docker-hub",
+    "name": "acme/app",
+    "account": {
+      "username": "ci",
+      "token": "dckr_pat_1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"access_token\":\"\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}

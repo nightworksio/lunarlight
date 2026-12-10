@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "namespace/npm-refused",
+  "input": {
+    "registry": "npm",
+    "namespace": "@acme",
+    "answers": [
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"error\":\"Forbidden\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

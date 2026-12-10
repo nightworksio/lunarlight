@@ -1,0 +1,184 @@
+{
+  "component": "registry",
+  "case": "versions/docker-hub-caddy",
+  "input": {
+    "registry": "docker-hub",
+    "name": "caddy",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"count\":606,\"next\":\"https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?ordering=last_updated&page=2&page_size=30\",\"previous\":null,\"results\":[{\"creator\":1156886,\"id\":95334838,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":24871432,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:26.99066804Z\",\"last_pushed\":\"2026-10-21T23:52:21.299415822Z\"}],\"last_updated\":\"2026-10-30T11:53:06.696085Z\",\"last_updater\":1156886,\"name\":\"latest\",\"repository\":8830020,\"full_size\":24871432,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:01.237751257Z\",\"tag_last_pushed\":\"2026-10-30T11:53:06.696085Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e\"},{\"creator\":1156886,\"id\":119007745,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:420db7c0f6927c7e8140c666628915fb4a9141282fc5c344716ebf3879fe8f9b\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":83886465,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:07.664438856Z\",\"last_pushed\":\"2026-10-22T02:52:24.939559082Z\"}],\"last_updated\":\"2026-10-30T11:53:03.231736Z\",\"last_updater\":1156886,\"name\":\"builder-alpine\",\"repository\":8830020,\"full_size\":83886465,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.47066037Z\",\"tag_last_pushed\":\"2026-10-30T11:53:03.231736Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:95a5e7e2692b5eb9545aadc5b90a39f6f509bee59c9508a493f83ee902eaef63\"},{\"creator\":1156886,\"id\":95334836,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:420db7c0f6927c7e8140c666628915fb4a9141282fc5c344716ebf3879fe8f9b\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":83886465,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:07.664438856Z\",\"last_pushed\":\"2026-10-22T02:52:24.939559082Z\"}],\"last_updated\":\"2026-10-30T11:53:00.563117Z\",\"last_updater\":1156886,\"name\":\"builder\",\"repository\":8830020,\"full_size\":83886465,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.47066037Z\",\"tag_last_pushed\":\"2026-10-30T11:53:00.563117Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:c4cd20eaa0b69112fd5d4f721ffc9671687e1d5d0b155c8620cf7546dbef94c0\"},{\"creator\":1156886,\"id\":95334834,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":24871432,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:26.99066804Z\",\"last_pushed\":\"2026-10-21T23:52:21.299415822Z\"}],\"last_updated\":\"2026-10-30T11:52:57.785605Z\",\"last_updater\":1156886,\"name\":\"alpine\",\"repository\":8830020,\"full_size\":24871432,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:33:58.272311706Z\",\"tag_last_pushed\":\"2026-10-30T11:52:57.785605Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5\"},{\"creator\":1156886,\"id\":1336584573,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:420db7c0f6927c7e8140c666628915fb4a9141282fc5c344716ebf3879fe8f9b\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":83886465,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:07.664438856Z\",\"last_pushed\":\"2026-10-22T02:52:24.939559082Z\"}],\"last_updated\":\"2026-10-30T11:52:52.781576Z\",\"last_updater\":1156886,\"name\":\"2.11.7-builder-alpine\",\"repository\":8830020,\"full_size\":83886465,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.47066037Z\",\"tag_last_pushed\":\"2026-10-30T11:52:52.781576Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:95a5e7e2692b5eb9545aadc5b90a39f6f509bee59c9508a493f83ee902eaef63\"},{\"creator\":1156886,\"id\":1336584537,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:420db7c0f6927c7e8140c666628915fb4a9141282fc5c344716ebf3879fe8f9b\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":83886465,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:07.664438856Z\",\"last_pushed\":\"2026-10-22T02:52:24.939559082Z\"}],\"last_updated\":\"2026-10-30T11:52:50.084281Z\",\"last_updater\":1156886,\"name\":\"2.11.7-builder\",\"repository\":8830020,\"full_size\":83886465,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.47066037Z\",\"tag_last_pushed\":\"2026-10-30T11:52:50.084281Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:c4cd20eaa0b69112fd5d4f721ffc9671687e1d5d0b155c8620cf7546dbef94c0\"},{\"creator\":1156886,\"id\":1336584485,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":24871432,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:26.99066804Z\",\"last_pushed\":\"2026-10-21T23:52:21.299415822Z\"}],\"last_updated\":\"2026-10-30T11:52:47.26372Z\",\"last_updater\":1156886,\"name\":\"2.11.7-alpine\",\"repository\":8830020,\"full_size\":24871432,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:33:58.272311706Z\",\"tag_last_pushed\":\"2026-10-30T11:52:47.26372Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5\"},{\"creator\":1156886,\"id\":1336584463,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":24871432,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:26.99066804Z\",\"last_pushed\":\"2026-10-21T23:52:21.299415822Z\"}],\"last_updated\":\"2026-10-30T11:52:44.570871Z\",\"last_updater\":1156886,\"name\":\"2.11.7\",\"repository\":8830020,\"full_size\":24871432,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:01.237751257Z\",\"tag_last_pushed\":\"2026-10-30T11:52:44.570871Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e\"},{\"creator\":1156886,\"id\":1026737308,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:420db7c0f6927c7e8140c666628915fb4a9141282fc5c344716ebf3879fe8f9b\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":83886465,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:07.664438856Z\",\"last_pushed\":\"2026-10-22T02:52:24.939559082Z\"}],\"last_updated\":\"2026-10-30T11:52:39.352654Z\",\"last_updater\":1156886,\"name\":\"2.11-builder-alpine\",\"repository\":8830020,\"full_size\":83886465,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.47066037Z\",\"tag_last_pushed\":\"2026-10-30T11:52:39.352654Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:95a5e7e2692b5eb9545aadc5b90a39f6f509bee59c9508a493f83ee902eaef63\"},{\"creator\":1156886,\"id\":1026737267,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:420db7c0f6927c7e8140c666628915fb4a9141282fc5c344716ebf3879fe8f9b\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":83886465,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:07.664438856Z\",\"last_pushed\":\"2026-10-22T02:52:24.939559082Z\"}],\"last_updated\":\"2026-10-30T11:52:36.558794Z\",\"last_updater\":1156886,\"name\":\"2.11-builder\",\"repository\":8830020,\"full_size\":83886465,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.47066037Z\",\"tag_last_pushed\":\"2026-10-30T11:52:36.558794Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:c4cd20eaa0b69112fd5d4f721ffc9671687e1d5d0b155c8620cf7546dbef94c0\"},{\"creator\":1156886,\"id\":1026737077,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":24871432,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:26.99066804Z\",\"last_pushed\":\"2026-10-21T23:52:21.299415822Z\"}],\"last_updated\":\"2026-10-30T11:52:33.61711Z\",\"last_updater\":1156886,\"name\":\"2.11-alpine\",\"repository\":8830020,\"full_size\":24871432,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:33:58.272311706Z\",\"tag_last_pushed\":\"2026-10-30T11:52:33.61711Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5\"},{\"creator\":1156886,\"id\":1026737051,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":24871432,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:26.99066804Z\",\"last_pushed\":\"2026-10-21T23:52:21.299415822Z\"}],\"last_updated\":\"2026-10-30T11:52:30.795889Z\",\"last_updater\":1156886,\"name\":\"2.11\",\"repository\":8830020,\"full_size\":24871432,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:01.237751257Z\",\"tag_last_pushed\":\"2026-10-30T11:52:30.795889Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e\"},{\"creator\":1156886,\"id\":119007675,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:420db7c0f6927c7e8140c666628915fb4a9141282fc5c344716ebf3879fe8f9b\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":83886465,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:07.664438856Z\",\"last_pushed\":\"2026-10-22T02:52:24.939559082Z\"}],\"last_updated\":\"2026-10-30T11:52:25.475867Z\",\"last_updater\":1156886,\"name\":\"2-builder-alpine\",\"repository\":8830020,\"full_size\":83886465,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.47066037Z\",\"tag_last_pushed\":\"2026-10-30T11:52:25.475867Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:95a5e7e2692b5eb9545aadc5b90a39f6f509bee59c9508a493f83ee902eaef63\"},{\"creator\":1156886,\"id\":98768896,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:420db7c0f6927c7e8140c666628915fb4a9141282fc5c344716ebf3879fe8f9b\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":83886465,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:07.664438856Z\",\"last_pushed\":\"2026-10-22T02:52:24.939559082Z\"}],\"last_updated\":\"2026-10-30T11:52:22.393881Z\",\"last_updater\":1156886,\"name\":\"2-builder\",\"repository\":8830020,\"full_size\":83886465,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.47066037Z\",\"tag_last_pushed\":\"2026-10-30T11:52:22.393881Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:c4cd20eaa0b69112fd5d4f721ffc9671687e1d5d0b155c8620cf7546dbef94c0\"},{\"creator\":1156886,\"id\":98768857,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":24871432,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:26.99066804Z\",\"last_pushed\":\"2026-10-21T23:52:21.299415822Z\"}],\"last_updated\":\"2026-10-30T11:52:16.056137Z\",\"last_updater\":1156886,\"name\":\"2-alpine\",\"repository\":8830020,\"full_size\":24871432,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:33:58.272311706Z\",\"tag_last_pushed\":\"2026-10-30T11:52:16.056137Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5\"},{\"creator\":1156886,\"id\":98768841,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:04913b1da43339a40ad1ea87827d70a576ac5aa6cf674c6e24fdca675887533a\",\"os\":\"linux\",\"os_features\":\"\",\"os_version\":null,\"size\":24871432,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:29:26.99066804Z\",\"last_pushed\":\"2026-10-21T23:52:21.299415822Z\"}],\"last_updated\":\"2026-10-30T11:52:12.869485Z\",\"last_updater\":1156886,\"name\":\"2\",\"repository\":8830020,\"full_size\":24871432,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:01.237751257Z\",\"tag_last_pushed\":\"2026-10-30T11:52:12.869485Z\",\"media_type\":\"application/vnd.oci.image.index.v1+json\",\"content_type\":\"image\",\"digest\":\"sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e\"},{\"creator\":1156886,\"id\":912806807,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:8ae7b4e7732735282857ea423514281da29c33ac1c6a7ff9a827bc901412bfd9\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.26100.33674\",\"size\":2512001726,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:40:23.462611191Z\",\"last_pushed\":\"2026-10-28T02:52:19.399553273Z\"}],\"last_updated\":\"2026-10-28T02:52:59.008929Z\",\"last_updater\":1156886,\"name\":\"builder-windowsservercore-ltsc2025\",\"repository\":8830020,\"full_size\":2512001726,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.462611191Z\",\"tag_last_pushed\":\"2026-10-28T02:52:59.008929Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:1bf557ad6a8ac589e0d414dc17ea17b75bb194bd88e124523d4e625652eb36e9\"},{\"creator\":1156886,\"id\":204824538,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:a5b5433a308ce347c5c3baa4854535b1a69d5de25b1a6802082ea9a23271e856\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.5773\",\"size\":2346969212,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:40:23.33446189Z\",\"last_pushed\":\"2026-10-28T02:52:20.08089586Z\"}],\"last_updated\":\"2026-10-28T02:52:57.39216Z\",\"last_updater\":1156886,\"name\":\"builder-windowsservercore-ltsc2022\",\"repository\":8830020,\"full_size\":2346969212,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.33446189Z\",\"tag_last_pushed\":\"2026-10-28T02:52:57.39216Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:9487d8bb634c807b0e429d965bb4922479bd91b34cb419c0c191c70ec171fd54\"},{\"creator\":1156886,\"id\":1336584596,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:8ae7b4e7732735282857ea423514281da29c33ac1c6a7ff9a827bc901412bfd9\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.26100.33674\",\"size\":2512001726,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:40:23.462611191Z\",\"last_pushed\":\"2026-10-28T02:52:19.399553273Z\"}],\"last_updated\":\"2026-10-28T02:52:49.086421Z\",\"last_updater\":1156886,\"name\":\"2.11.7-builder-windowsservercore-ltsc2025\",\"repository\":8830020,\"full_size\":2512001726,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.462611191Z\",\"tag_last_pushed\":\"2026-10-28T02:52:49.086421Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:1bf557ad6a8ac589e0d414dc17ea17b75bb194bd88e124523d4e625652eb36e9\"},{\"creator\":1156886,\"id\":1336584580,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:a5b5433a308ce347c5c3baa4854535b1a69d5de25b1a6802082ea9a23271e856\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.5773\",\"size\":2346969212,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:40:23.33446189Z\",\"last_pushed\":\"2026-10-28T02:52:20.08089586Z\"}],\"last_updated\":\"2026-10-28T02:52:47.503182Z\",\"last_updater\":1156886,\"name\":\"2.11.7-builder-windowsservercore-ltsc2022\",\"repository\":8830020,\"full_size\":2346969212,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.33446189Z\",\"tag_last_pushed\":\"2026-10-28T02:52:47.503182Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:9487d8bb634c807b0e429d965bb4922479bd91b34cb419c0c191c70ec171fd54\"},{\"creator\":1156886,\"id\":1026737335,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:8ae7b4e7732735282857ea423514281da29c33ac1c6a7ff9a827bc901412bfd9\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.26100.33674\",\"size\":2512001726,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:40:23.462611191Z\",\"last_pushed\":\"2026-10-28T02:52:19.399553273Z\"}],\"last_updated\":\"2026-10-28T02:52:38.066303Z\",\"last_updater\":1156886,\"name\":\"2.11-builder-windowsservercore-ltsc2025\",\"repository\":8830020,\"full_size\":2512001726,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.462611191Z\",\"tag_last_pushed\":\"2026-10-28T02:52:38.066303Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:1bf557ad6a8ac589e0d414dc17ea17b75bb194bd88e124523d4e625652eb36e9\"},{\"creator\":1156886,\"id\":1026737318,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:a5b5433a308ce347c5c3baa4854535b1a69d5de25b1a6802082ea9a23271e856\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.5773\",\"size\":2346969212,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:40:23.33446189Z\",\"last_pushed\":\"2026-10-28T02:52:20.08089586Z\"}],\"last_updated\":\"2026-10-28T02:52:36.327241Z\",\"last_updater\":1156886,\"name\":\"2.11-builder-windowsservercore-ltsc2022\",\"repository\":8830020,\"full_size\":2346969212,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.33446189Z\",\"tag_last_pushed\":\"2026-10-28T02:52:36.327241Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:9487d8bb634c807b0e429d965bb4922479bd91b34cb419c0c191c70ec171fd54\"},{\"creator\":1156886,\"id\":912806635,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:8ae7b4e7732735282857ea423514281da29c33ac1c6a7ff9a827bc901412bfd9\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.26100.33674\",\"size\":2512001726,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:40:23.462611191Z\",\"last_pushed\":\"2026-10-28T02:52:19.399553273Z\"}],\"last_updated\":\"2026-10-28T02:52:26.520604Z\",\"last_updater\":1156886,\"name\":\"2-builder-windowsservercore-ltsc2025\",\"repository\":8830020,\"full_size\":2512001726,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.462611191Z\",\"tag_last_pushed\":\"2026-10-28T02:52:26.520604Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:1bf557ad6a8ac589e0d414dc17ea17b75bb194bd88e124523d4e625652eb36e9\"},{\"creator\":1156886,\"id\":204824385,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:a5b5433a308ce347c5c3baa4854535b1a69d5de25b1a6802082ea9a23271e856\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.5773\",\"size\":2346969212,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:40:23.33446189Z\",\"last_pushed\":\"2026-10-28T02:52:20.08089586Z\"}],\"last_updated\":\"2026-10-28T02:52:24.444392Z\",\"last_updater\":1156886,\"name\":\"2-builder-windowsservercore-ltsc2022\",\"repository\":8830020,\"full_size\":2346969212,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:23.33446189Z\",\"tag_last_pushed\":\"2026-10-28T02:52:24.444392Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:9487d8bb634c807b0e429d965bb4922479bd91b34cb419c0c191c70ec171fd54\"},{\"creator\":1156886,\"id\":912806834,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:4f89bc0bd6d941ed140398625405472b17ac05858883a0395fd6de93ede3c60a\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.26100.33674\",\"size\":2411742218,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:34:00.509498196Z\",\"last_pushed\":\"2026-10-27T20:52:17.020958652Z\"}],\"last_updated\":\"2026-10-27T20:54:02.451527Z\",\"last_updater\":1156886,\"name\":\"windowsservercore-ltsc2025\",\"repository\":8830020,\"full_size\":2411742218,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:40:11.101054312Z\",\"tag_last_pushed\":\"2026-10-27T20:54:02.451527Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:cbab47bfc991e4c2d81c9685235f9d09d4cefe106d3f02c0f23f5675e02c095d\"},{\"creator\":1156886,\"id\":204824557,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:4d79be504a4de266d8a021799801eab693a55dd5a8968da65b82c31359014ea6\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.5773\",\"size\":2246723818,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:34:01.237751257Z\",\"last_pushed\":\"2026-10-27T20:52:17.644783368Z\"}],\"last_updated\":\"2026-10-27T20:54:00.800199Z\",\"last_updater\":1156886,\"name\":\"windowsservercore-ltsc2022\",\"repository\":8830020,\"full_size\":2246723818,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:12.374779422Z\",\"tag_last_pushed\":\"2026-10-27T20:54:00.800199Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:9da2283f04311e114cd0b26ecf069a11ba3655b979c456185810e26641490770\"},{\"creator\":1156886,\"id\":96419473,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:4d79be504a4de266d8a021799801eab693a55dd5a8968da65b82c31359014ea6\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.5773\",\"size\":2246723818,\"status\":\"active\",\"last_pulled\":\"2026-11-01T03:34:01.237751257Z\",\"last_pushed\":\"2026-10-27T20:52:17.644783368Z\"}],\"last_updated\":\"2026-10-27T20:53:59.068684Z\",\"last_updater\":1156886,\"name\":\"windowsservercore\",\"repository\":8830020,\"full_size\":2411742218,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:13.185326866Z\",\"tag_last_pushed\":\"2026-10-27T20:53:59.068684Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:b183ba11f574bcdd2f1d3e74b0379c86130948961c103ddf77b147b2da71774f\"},{\"creator\":1156886,\"id\":1026737943,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:454491d9853869531e2397123a4e42ca700ced704a085fcfb8ee907c7023a322\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.26100.33674\",\"size\":219136499,\"status\":\"active\",\"last_pulled\":\"2026-11-01T02:50:57.624191604Z\",\"last_pushed\":\"2026-10-27T20:52:46.18863086Z\"}],\"last_updated\":\"2026-10-27T20:53:57.353401Z\",\"last_updater\":1156886,\"name\":\"nanoserver-ltsc2025\",\"repository\":8830020,\"full_size\":219136499,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:13.995516244Z\",\"tag_last_pushed\":\"2026-10-27T20:53:57.353401Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:2cf20450b8bbf247d22afdef1e6aae5e49e146b7a2b940d0dfecb0129f96b467\"},{\"creator\":1156886,\"id\":1026737920,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:f9833251961235075e45c3069f1b477bc9f7ca3560c231a0ab11e108f79c5cbc\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.5773\",\"size\":145145523,\"status\":\"active\",\"last_pulled\":\"2026-11-01T02:50:58.542453285Z\",\"last_pushed\":\"2026-10-27T20:52:46.849793723Z\"}],\"last_updated\":\"2026-10-27T20:53:55.726767Z\",\"last_updater\":1156886,\"name\":\"nanoserver-ltsc2022\",\"repository\":8830020,\"full_size\":145145523,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:14.808673523Z\",\"tag_last_pushed\":\"2026-10-27T20:53:55.726767Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:40804b0295e8f7d89cf98817894ceb67fa67e95588707855f08594270ecd58e1\"},{\"creator\":1156886,\"id\":1026737908,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:f9833251961235075e45c3069f1b477bc9f7ca3560c231a0ab11e108f79c5cbc\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.5773\",\"size\":145145523,\"status\":\"active\",\"last_pulled\":\"2026-11-01T02:50:58.542453285Z\",\"last_pushed\":\"2026-10-27T20:52:46.849793723Z\"}],\"last_updated\":\"2026-10-27T20:53:54.127615Z\",\"last_updater\":1156886,\"name\":\"nanoserver\",\"repository\":8830020,\"full_size\":219136499,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-11-01T03:34:15.63849808Z\",\"tag_last_pushed\":\"2026-10-27T20:53:54.127615Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:54b8eac7bf409089833f26e544ac5babea0f70d15fd911256a0020b4422c4166\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "asked": [
+        "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page_size=100&ordering=last_updated"
+      ],
+      "found": {
+        "etag": null,
+        "highest": "2.11.7-builder-alpine",
+        "highest_stable": "2.11.7-builder-alpine",
+        "last_modified": null,
+        "newest": "latest",
+        "reached": false,
+        "releases": [
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:53:06.696085Z",
+            "version": "latest"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:53:03.231736Z",
+            "version": "builder-alpine"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:53:00.563117Z",
+            "version": "builder"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:57.785605Z",
+            "version": "alpine"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:52.781576Z",
+            "version": "2.11.7-builder-alpine"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:50.084281Z",
+            "version": "2.11.7-builder"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:47.26372Z",
+            "version": "2.11.7-alpine"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:44.570871Z",
+            "version": "2.11.7"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:39.352654Z",
+            "version": "2.11-builder-alpine"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:36.558794Z",
+            "version": "2.11-builder"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:33.61711Z",
+            "version": "2.11-alpine"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:30.795889Z",
+            "version": "2.11"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:25.475867Z",
+            "version": "2-builder-alpine"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:22.393881Z",
+            "version": "2-builder"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:16.056137Z",
+            "version": "2-alpine"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-30T11:52:12.869485Z",
+            "version": "2"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-28T02:52:59.008929Z",
+            "version": "builder-windowsservercore-ltsc2025"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-28T02:52:57.39216Z",
+            "version": "builder-windowsservercore-ltsc2022"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-28T02:52:49.086421Z",
+            "version": "2.11.7-builder-windowsservercore-ltsc2025"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-28T02:52:47.503182Z",
+            "version": "2.11.7-builder-windowsservercore-ltsc2022"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-28T02:52:38.066303Z",
+            "version": "2.11-builder-windowsservercore-ltsc2025"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-28T02:52:36.327241Z",
+            "version": "2.11-builder-windowsservercore-ltsc2022"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-28T02:52:26.520604Z",
+            "version": "2-builder-windowsservercore-ltsc2025"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-28T02:52:24.444392Z",
+            "version": "2-builder-windowsservercore-ltsc2022"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-27T20:54:02.451527Z",
+            "version": "windowsservercore-ltsc2025"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-27T20:54:00.800199Z",
+            "version": "windowsservercore-ltsc2022"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-27T20:53:59.068684Z",
+            "version": "windowsservercore"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-27T20:53:57.353401Z",
+            "version": "nanoserver-ltsc2025"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-27T20:53:55.726767Z",
+            "version": "nanoserver-ltsc2022"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-10-27T20:53:54.127615Z",
+            "version": "nanoserver"
+          }
+        ],
+        "whole": false
+      }
+    }
+  }
+}

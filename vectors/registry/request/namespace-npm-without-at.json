@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "request/namespace-npm-without-at",
+  "input": {
+    "registry": "npm",
+    "call": "namespace",
+    "namespace": "acme"
+  },
+  "expect": {
+    "error": "bad_namespace"
+  }
+}

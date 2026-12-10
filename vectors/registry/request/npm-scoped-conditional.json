@@ -1,0 +1,26 @@
+{
+  "component": "registry",
+  "case": "request/npm-scoped-conditional",
+  "input": {
+    "registry": "npm",
+    "call": "versions",
+    "name": "@types/node",
+    "conditional": {
+      "etag": "\"a\"",
+      "last_modified": "Tue, 29 Sep 2026 19:21:45 GMT"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://registry.npmjs.org/@types%2Fnode",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry",
+        "If-None-Match: \"a\"",
+        "If-Modified-Since: Tue, 29 Sep 2026 19:21:45 GMT"
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "registry",
+  "case": "versions/too-many",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "limits": {
+      "versions": 1
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"versions\":{\"1.0.0\":{},\"2.0.0\":{}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

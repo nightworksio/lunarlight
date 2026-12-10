@@ -1,0 +1,47 @@
+{
+  "component": "registry",
+  "case": "versions/docker-hub-hello-world",
+  "input": {
+    "registry": "docker-hub",
+    "name": "hello-world",
+    "limits": {
+      "page": 2
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"count\":10,\"next\":\"https://hub.docker.com/v2/namespaces/library/repositories/hello-world/tags?ordering=last_updated&page=2&page_size=2\",\"previous\":null,\"results\":[{\"creator\":1156886,\"id\":833602807,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:15d4a8ebe0b030049143689007a9bfde2295b9c41a107b395db92bb7b6d75a53\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.26100.34029\",\"size\":200483020,\"status\":\"active\",\"last_pulled\":\"2026-12-10T19:30:33.289974161Z\",\"last_pushed\":\"2026-12-09T00:41:15.333875061Z\"}],\"last_updated\":\"2026-12-09T00:41:24.778561Z\",\"last_updater\":1156886,\"name\":\"nanoserver-ltsc2025\",\"repository\":31760,\"full_size\":200483020,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-12-10T19:32:10.618935052Z\",\"tag_last_pushed\":\"2026-12-09T00:41:24.778561Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:87412c37f36bbb5757c60efdfe03d56092eff28e7f0d1e0a00e3918069df9557\"},{\"creator\":1156886,\"id\":164125618,\"images\":[{\"architecture\":\"amd64\",\"features\":\"\",\"variant\":null,\"digest\":\"sha256:dffd9ea67e74128e644c1202b08711cdb417542b93e3b5bf9cf93957187f1bad\",\"os\":\"windows\",\"os_features\":\"\",\"os_version\":\"10.0.20348.6016\",\"size\":126659182,\"status\":\"active\",\"last_pulled\":\"2026-12-10T19:34:35.10662909Z\",\"last_pushed\":\"2026-12-09T00:41:15.678146237Z\"}],\"last_updated\":\"2026-12-09T00:41:22.787779Z\",\"last_updater\":1156886,\"name\":\"nanoserver-ltsc2022\",\"repository\":31760,\"full_size\":126659182,\"v2\":true,\"tag_status\":\"active\",\"tag_last_pulled\":\"2026-12-10T19:34:35.10662909Z\",\"tag_last_pushed\":\"2026-12-09T00:41:22.787779Z\",\"media_type\":\"application/vnd.docker.distribution.manifest.list.v2+json\",\"content_type\":\"image\",\"digest\":\"sha256:14d5a2e6ae2bfc07a6f474fd227da312f09fee53df50e37a1d76b36ca32ab442\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "asked": [
+        "https://hub.docker.com/v2/namespaces/library/repositories/hello-world/tags?page_size=2&ordering=last_updated"
+      ],
+      "found": {
+        "etag": null,
+        "highest": null,
+        "highest_stable": null,
+        "last_modified": null,
+        "newest": "nanoserver-ltsc2025",
+        "reached": false,
+        "releases": [
+          {
+            "pre_release": false,
+            "published": "2026-12-09T00:41:24.778561Z",
+            "version": "nanoserver-ltsc2025"
+          },
+          {
+            "pre_release": false,
+            "published": "2026-12-09T00:41:22.787779Z",
+            "version": "nanoserver-ltsc2022"
+          }
+        ],
+        "whole": false
+      }
+    }
+  }
+}

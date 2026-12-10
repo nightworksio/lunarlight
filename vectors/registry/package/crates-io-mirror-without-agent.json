@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "package/crates-io-mirror-without-agent",
+  "input": {
+    "registry": "crates-io",
+    "api": "https://crates.example/api/v1",
+    "name": "jiff",
+    "version": "1.0.0"
+  },
+  "expect": {
+    "error": "no_agent"
+  }
+}

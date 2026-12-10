@@ -1,0 +1,16 @@
+{
+  "component": "registry",
+  "case": "request/packagist-account",
+  "input": {
+    "registry": "packagist",
+    "call": "versions",
+    "name": "monolog/monolog",
+    "account": {
+      "username": "ci",
+      "token": "t"
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

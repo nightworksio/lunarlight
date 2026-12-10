@@ -1,0 +1,57 @@
+{
+  "component": "registry",
+  "case": "versions/crates-io-read-back",
+  "input": {
+    "registry": "crates-io",
+    "name": "jiff",
+    "agent": "bot (help@bot.example)",
+    "since": "2026-09-15T00:00:00Z",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"versions\":[{\"num\":\"0.2.38\",\"created_at\":\"2026-10-06T00:00:00Z\",\"yanked\":false}],\"meta\":{\"next_page\":\"?per_page=100&sort=date&seek=a\"}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"versions\":[{\"num\":\"0.2.37\",\"created_at\":\"2026-09-20T00:00:00Z\",\"yanked\":false},{\"num\":\"0.2.36\",\"created_at\":\"2026-09-01T00:00:00Z\",\"yanked\":false}],\"meta\":{\"next_page\":\"?per_page=100&sort=date&seek=b\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "0.2.38",
+            "published": "2026-10-06T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "0.2.37",
+            "published": "2026-09-20T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "0.2.36",
+            "published": "2026-09-01T00:00:00Z",
+            "pre_release": false
+          }
+        ],
+        "whole": false,
+        "reached": true,
+        "etag": null,
+        "last_modified": null,
+        "newest": "0.2.38",
+        "highest": "0.2.38",
+        "highest_stable": "0.2.38"
+      },
+      "asked": [
+        "https://crates.io/api/v1/crates/jiff/versions?per_page=100&sort=date",
+        "https://crates.io/api/v1/crates/jiff/versions?per_page=100&sort=date&seek=a"
+      ]
+    }
+  }
+}

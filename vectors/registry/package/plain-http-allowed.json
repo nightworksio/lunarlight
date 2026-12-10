@@ -1,0 +1,17 @@
+{
+  "component": "registry",
+  "case": "package/plain-http-allowed",
+  "input": {
+    "registry": "npm",
+    "api": "http://localhost:4873",
+    "http": true,
+    "name": "left-pad",
+    "version": "1"
+  },
+  "expect": {
+    "ok": {
+      "name": "left-pad",
+      "page": null
+    }
+  }
+}

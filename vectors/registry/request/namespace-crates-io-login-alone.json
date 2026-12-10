@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "request/namespace-crates-io-login-alone",
+  "input": {
+    "registry": "crates-io",
+    "call": "namespace",
+    "namespace": "dtolnay",
+    "agent": "bot (help@bot.example)"
+  },
+  "expect": {
+    "error": "bad_namespace"
+  }
+}

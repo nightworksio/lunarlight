@@ -1,0 +1,16 @@
+{
+  "component": "registry",
+  "case": "package/crates-io",
+  "input": {
+    "registry": "crates-io",
+    "agent": "bot (help@bot.example)",
+    "name": "jiff",
+    "version": "0.2.38"
+  },
+  "expect": {
+    "ok": {
+      "name": "jiff",
+      "page": "https://crates.io/crates/jiff/0.2.38"
+    }
+  }
+}

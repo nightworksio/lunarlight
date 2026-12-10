@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "package/packagist-without-vendor",
+  "input": {
+    "registry": "packagist",
+    "name": "monolog",
+    "version": "1"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

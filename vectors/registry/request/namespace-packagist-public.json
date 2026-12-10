@@ -1,0 +1,21 @@
+{
+  "component": "registry",
+  "case": "request/namespace-packagist-public",
+  "input": {
+    "registry": "packagist",
+    "call": "namespace",
+    "namespace": "psr",
+    "token": "t"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://packagist.org/packages/list.json?vendor=psr",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": null
+    }
+  }
+}

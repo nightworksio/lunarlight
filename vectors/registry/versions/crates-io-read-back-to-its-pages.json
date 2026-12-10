@@ -1,0 +1,44 @@
+{
+  "component": "registry",
+  "case": "versions/crates-io-read-back-to-its-pages",
+  "input": {
+    "registry": "crates-io",
+    "name": "jiff",
+    "agent": "bot (help@bot.example)",
+    "since": "2020-01-01T00:00:00Z",
+    "limits": {
+      "pages": 1
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"versions\":[{\"num\":\"1.0.0\",\"created_at\":\"2026-01-01T00:00:00Z\",\"yanked\":false}],\"meta\":{\"next_page\":\"?seek=a\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "1.0.0",
+            "published": "2026-01-01T00:00:00Z",
+            "pre_release": false
+          }
+        ],
+        "whole": false,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": "1.0.0",
+        "highest": "1.0.0",
+        "highest_stable": "1.0.0"
+      },
+      "asked": [
+        "https://crates.io/api/v1/crates/jiff/versions?per_page=100&sort=date"
+      ]
+    }
+  }
+}

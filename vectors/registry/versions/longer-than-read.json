@@ -1,0 +1,21 @@
+{
+  "component": "registry",
+  "case": "versions/longer-than-read",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "limits": {
+      "answer": 8
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"versions\":{}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

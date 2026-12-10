@@ -1,0 +1,42 @@
+{
+  "component": "registry",
+  "case": "namespace/npm-scope-unscoped",
+  "input": {
+    "registry": "npm",
+    "namespace": "@acme",
+    "unscoped": true,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"@acme/a\": \"write\", \"@ACME/b\": \"read\", \"@other/c\": \"write\", \"plain\": \"write\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "packages": [
+          {
+            "name": "@acme/a",
+            "private": null
+          },
+          {
+            "name": "@ACME/b",
+            "private": null
+          },
+          {
+            "name": "plain",
+            "private": null
+          }
+        ],
+        "etag": null,
+        "last_modified": null
+      },
+      "asked": [
+        "https://registry.npmjs.org/-/org/acme/package"
+      ]
+    }
+  }
+}

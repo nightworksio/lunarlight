@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "package/npm-scope-alone",
+  "input": {
+    "registry": "npm",
+    "name": "@types",
+    "version": "1"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

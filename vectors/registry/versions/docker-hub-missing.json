@@ -1,0 +1,24 @@
+{
+  "component": "registry",
+  "case": "versions/docker-hub-missing",
+  "input": {
+    "registry": "docker-hub",
+    "name": "acme/app",
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\":\"object not found\",\"errinfo\":{}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "missing",
+      "found": null,
+      "asked": [
+        "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=last_updated"
+      ]
+    }
+  }
+}

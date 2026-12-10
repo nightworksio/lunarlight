@@ -1,0 +1,15 @@
+{
+  "component": "registry",
+  "case": "package/docker-hub-own",
+  "input": {
+    "registry": "docker-hub",
+    "name": "acme/app",
+    "version": "0.1.0"
+  },
+  "expect": {
+    "ok": {
+      "name": "acme/app",
+      "page": "https://hub.docker.com/r/acme/app/tags?name=0.1.0"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "registry",
+  "case": "request/pypi-username-with-colon",
+  "input": {
+    "registry": "pypi",
+    "call": "versions",
+    "name": "six",
+    "account": {
+      "username": "a:b",
+      "token": "t"
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

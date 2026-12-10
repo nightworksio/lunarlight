@@ -1,0 +1,23 @@
+{
+  "component": "registry",
+  "case": "versions/pypi-html-of-another-major",
+  "input": {
+    "registry": "pypi",
+    "name": "six",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "text/html"
+          ]
+        ],
+        "body": "<meta name=\"pypi:repository-version\" content=\"2.0\"><a href=\"x\">six-1.0.tar.gz</a>"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unknown_format"
+  }
+}

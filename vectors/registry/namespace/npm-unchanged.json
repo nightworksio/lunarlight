@@ -1,0 +1,27 @@
+{
+  "component": "registry",
+  "case": "namespace/npm-unchanged",
+  "input": {
+    "registry": "npm",
+    "namespace": "@acme",
+    "conditional": {
+      "etag": "\"f\""
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "unchanged",
+      "found": null,
+      "asked": [
+        "https://registry.npmjs.org/-/org/acme/package"
+      ]
+    }
+  }
+}

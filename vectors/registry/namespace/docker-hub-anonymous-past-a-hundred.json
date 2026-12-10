@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "namespace/docker-hub-anonymous-past-a-hundred",
+  "input": {
+    "registry": "docker-hub",
+    "namespace": "acme",
+    "answers": [
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"message\":\"pagination offset too large for anonymous requests; sign in to page further\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "registry",
+  "case": "request/crates-io-agent",
+  "input": {
+    "registry": "crates-io",
+    "call": "versions",
+    "name": "jiff",
+    "agent": "bot (help@bot.example)"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://crates.io/api/v1/crates/jiff/versions?per_page=100&sort=date",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: bot (help@bot.example)"
+      ],
+      "body": null
+    }
+  }
+}

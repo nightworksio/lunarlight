@@ -1,0 +1,10 @@
+{
+  "component": "registry",
+  "case": "normalized/underscore",
+  "input": {
+    "project": "Python_Dateutil"
+  },
+  "expect": {
+    "ok": "python-dateutil"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "component": "registry",
+  "case": "namespace/docker-hub-namespace",
+  "input": {
+    "registry": "docker-hub",
+    "namespace": "caddy",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"count\":2,\"next\":null,\"previous\":null,\"results\":[{\"name\":\"caddy\",\"namespace\":\"caddy\",\"repository_type\":\"image\",\"status\":1,\"is_private\":false},{\"name\":\"ingress\",\"namespace\":\"caddy\",\"repository_type\":\"image\",\"status\":1,\"is_private\":false}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "packages": [
+          {
+            "name": "caddy/caddy",
+            "private": false
+          },
+          {
+            "name": "caddy/ingress",
+            "private": false
+          }
+        ],
+        "etag": null,
+        "last_modified": null
+      },
+      "asked": [
+        "https://hub.docker.com/v2/namespaces/caddy/repositories?page_size=100"
+      ]
+    }
+  }
+}

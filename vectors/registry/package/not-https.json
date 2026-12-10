@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "package/not-https",
+  "input": {
+    "registry": "npm",
+    "api": "http://npm.example",
+    "name": "left-pad",
+    "version": "1"
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

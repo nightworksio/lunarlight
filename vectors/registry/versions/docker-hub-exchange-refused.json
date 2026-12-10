@@ -1,0 +1,22 @@
+{
+  "component": "registry",
+  "case": "versions/docker-hub-exchange-refused",
+  "input": {
+    "registry": "docker-hub",
+    "name": "acme/app",
+    "account": {
+      "username": "ci",
+      "token": "dckr_pat_1"
+    },
+    "answers": [
+      {
+        "status": 401,
+        "headers": [],
+        "body": "{\"message\":\"unauthorized\",\"errinfo\":{}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unauthorized"
+  }
+}

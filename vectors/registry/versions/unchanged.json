@@ -1,0 +1,27 @@
+{
+  "component": "registry",
+  "case": "versions/unchanged",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "conditional": {
+      "etag": "\"a\""
+    },
+    "answers": [
+      {
+        "status": 304,
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "unchanged",
+      "found": null,
+      "asked": [
+        "https://registry.npmjs.org/left-pad"
+      ]
+    }
+  }
+}

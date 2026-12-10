@@ -1,0 +1,23 @@
+{
+  "component": "registry",
+  "case": "versions/pypi-media-not-read",
+  "input": {
+    "registry": "pypi",
+    "name": "six",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/json"
+          ]
+        ],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unknown_format"
+  }
+}

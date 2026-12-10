@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "package/docker-hub-three-names",
+  "input": {
+    "registry": "docker-hub",
+    "name": "a/b/c",
+    "version": "1"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

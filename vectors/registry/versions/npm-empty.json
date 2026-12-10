@@ -1,0 +1,33 @@
+{
+  "component": "registry",
+  "case": "versions/npm-empty",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": null,
+        "highest": null,
+        "highest_stable": null
+      },
+      "asked": [
+        "https://registry.npmjs.org/left-pad"
+      ]
+    }
+  }
+}

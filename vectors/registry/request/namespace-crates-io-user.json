@@ -1,0 +1,21 @@
+{
+  "component": "registry",
+  "case": "request/namespace-crates-io-user",
+  "input": {
+    "registry": "crates-io",
+    "call": "namespace",
+    "namespace": "user:dtolnay",
+    "agent": "bot (help@bot.example)"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://crates.io/api/v1/users/dtolnay",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: bot (help@bot.example)"
+      ],
+      "body": null
+    }
+  }
+}

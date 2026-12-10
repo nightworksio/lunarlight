@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "request/docker-hub-token-alone",
+  "input": {
+    "registry": "docker-hub",
+    "call": "versions",
+    "name": "acme/app",
+    "token": "t"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

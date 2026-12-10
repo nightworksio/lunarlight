@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "versions/packagist-no-version",
+  "input": {
+    "registry": "packagist",
+    "name": "a/b",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"minified\":\"composer/2.0\",\"packages\":{\"a/b\":[{\"version\":\"1.0.0\"},{\"version\":\"__unset\"}]}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "registry",
+  "case": "request/packagist-dev",
+  "input": {
+    "registry": "packagist",
+    "call": "dev_versions",
+    "name": "psr/log"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://repo.packagist.org/p2/psr/log~dev.json",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": null
+    }
+  }
+}

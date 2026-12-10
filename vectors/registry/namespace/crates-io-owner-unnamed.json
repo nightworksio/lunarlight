@@ -1,0 +1,19 @@
+{
+  "component": "registry",
+  "case": "namespace/crates-io-owner-unnamed",
+  "input": {
+    "registry": "crates-io",
+    "namespace": "user:nobody",
+    "agent": "bot (help@bot.example)",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

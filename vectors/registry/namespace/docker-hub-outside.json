@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "namespace/docker-hub-outside",
+  "input": {
+    "registry": "docker-hub",
+    "namespace": "acme",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"next\":null,\"results\":[{\"name\":\"b\",\"namespace\":\"evil\",\"is_private\":false}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "outside"
+  }
+}

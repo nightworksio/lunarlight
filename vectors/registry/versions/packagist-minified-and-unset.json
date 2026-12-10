@@ -1,0 +1,69 @@
+{
+  "component": "registry",
+  "case": "versions/packagist-minified-and-unset",
+  "input": {
+    "registry": "packagist",
+    "name": "a/b",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"minified\":\"composer/2.0\",\"packages\":{\"A/B\":[{\"name\":\"a/b\",\"version\":\"2.0.0\",\"time\":\"2026-01-02T00:00:00+00:00\",\"require\":{\"php\":\">=8.1\"}},{\"version\":\"2.0.0-RC1\",\"time\":\"2025-12-01T00:00:00+00:00\"},{\"version\":\"1.0.0\",\"time\":\"__unset\"},{\"version\":\"0.9.0\"},{\"version\":\"0.8.0\",\"time\":\"2025-01-01 10:00:00\"},{\"version\":\"0.7.0\",\"time\":\"2024-01-01\"},{\"version\":\"0.6.0\",\"time\":\"last spring\"}]}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "2.0.0",
+            "published": "2026-01-02T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "2.0.0-RC1",
+            "published": "2025-12-01T00:00:00Z",
+            "pre_release": true
+          },
+          {
+            "version": "0.8.0",
+            "published": "2025-01-01T10:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "0.7.0",
+            "published": "2024-01-01T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "1.0.0",
+            "published": null,
+            "pre_release": false
+          },
+          {
+            "version": "0.9.0",
+            "published": null,
+            "pre_release": false
+          },
+          {
+            "version": "0.6.0",
+            "published": null,
+            "pre_release": false
+          }
+        ],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": "2.0.0",
+        "highest": "2.0.0",
+        "highest_stable": "2.0.0"
+      },
+      "asked": [
+        "https://repo.packagist.org/p2/a/b.json"
+      ]
+    }
+  }
+}

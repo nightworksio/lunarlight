@@ -1,0 +1,60 @@
+{
+  "component": "registry",
+  "case": "namespace/docker-hub-paged-with-an-account",
+  "input": {
+    "registry": "docker-hub",
+    "namespace": "acme",
+    "limits": {
+      "page": 2
+    },
+    "account": {
+      "username": "ci",
+      "token": "dckr_pat_1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"access_token\":\"short\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"count\":3,\"next\":\"https://hub.docker.com/v2/namespaces/acme/repositories?page=2&page_size=2\",\"results\":[{\"name\":\"api\",\"namespace\":\"acme\",\"is_private\":false},{\"name\":\"web\",\"namespace\":\"acme\",\"is_private\":true}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"count\":3,\"next\":null,\"results\":[{\"name\":\"db\",\"namespace\":\"acme\",\"is_private\":false}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "packages": [
+          {
+            "name": "acme/api",
+            "private": false
+          },
+          {
+            "name": "acme/web",
+            "private": true
+          },
+          {
+            "name": "acme/db",
+            "private": false
+          }
+        ],
+        "etag": null,
+        "last_modified": null
+      },
+      "asked": [
+        "https://hub.docker.com/v2/auth/token",
+        "https://hub.docker.com/v2/namespaces/acme/repositories?page_size=2",
+        "https://hub.docker.com/v2/namespaces/acme/repositories?page=2&page_size=2"
+      ]
+    }
+  }
+}

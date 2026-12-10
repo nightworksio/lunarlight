@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "versions/npm-versions-as-a-list",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"versions\":[\"1.0.0\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

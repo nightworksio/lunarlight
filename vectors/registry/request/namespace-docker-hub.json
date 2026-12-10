@@ -1,0 +1,24 @@
+{
+  "component": "registry",
+  "case": "request/namespace-docker-hub",
+  "input": {
+    "registry": "docker-hub",
+    "call": "namespace",
+    "namespace": "caddy",
+    "conditional": {
+      "etag": "\"a\"",
+      "last_modified": "Tue, 29 Sep 2026 19:21:45 GMT"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://hub.docker.com/v2/namespaces/caddy/repositories?page_size=100",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": null
+    }
+  }
+}

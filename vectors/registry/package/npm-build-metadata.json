@@ -1,0 +1,15 @@
+{
+  "component": "registry",
+  "case": "package/npm-build-metadata",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "version": "1.0.0+build.1"
+  },
+  "expect": {
+    "ok": {
+      "name": "left-pad",
+      "page": "https://www.npmjs.com/package/left-pad/v/1.0.0%2Bbuild.1"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "registry",
+  "case": "package/npm-scoped",
+  "input": {
+    "registry": "npm",
+    "name": "@types/node",
+    "version": "20.0.0"
+  },
+  "expect": {
+    "ok": {
+      "name": "@types/node",
+      "page": "https://www.npmjs.com/package/@types/node/v/20.0.0"
+    }
+  }
+}

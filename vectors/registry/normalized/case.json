@@ -1,0 +1,10 @@
+{
+  "component": "registry",
+  "case": "normalized/case",
+  "input": {
+    "project": "Foo..BAR"
+  },
+  "expect": {
+    "ok": "foo-bar"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "registry",
+  "case": "request/docker-hub",
+  "input": {
+    "registry": "docker-hub",
+    "call": "versions",
+    "name": "caddy",
+    "limits": {
+      "page": 30
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://hub.docker.com/v2/namespaces/library/repositories/caddy/tags?page_size=30&ordering=last_updated",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": null
+    }
+  }
+}

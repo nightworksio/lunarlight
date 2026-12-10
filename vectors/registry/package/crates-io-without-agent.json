@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "package/crates-io-without-agent",
+  "input": {
+    "registry": "crates-io",
+    "name": "jiff",
+    "version": "0.2.38"
+  },
+  "expect": {
+    "error": "no_agent"
+  }
+}

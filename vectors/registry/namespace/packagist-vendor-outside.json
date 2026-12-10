@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "namespace/packagist-vendor-outside",
+  "input": {
+    "registry": "packagist",
+    "namespace": "acme",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"packageNames\":[\"ACME/a\",\"evil/b\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "outside"
+  }
+}

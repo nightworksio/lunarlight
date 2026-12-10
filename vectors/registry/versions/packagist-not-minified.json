@@ -1,0 +1,44 @@
+{
+  "component": "registry",
+  "case": "versions/packagist-not-minified",
+  "input": {
+    "registry": "packagist",
+    "name": "a/b",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"packages\":{\"a/b\":[{\"version\":\"2.0.0\",\"time\":\"2026-01-02T00:00:00+00:00\"},{\"version\":\"1.0.0\"}]}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "2.0.0",
+            "published": "2026-01-02T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "1.0.0",
+            "published": null,
+            "pre_release": false
+          }
+        ],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": "2.0.0",
+        "highest": "2.0.0",
+        "highest_stable": "2.0.0"
+      },
+      "asked": [
+        "https://repo.packagist.org/p2/a/b.json"
+      ]
+    }
+  }
+}

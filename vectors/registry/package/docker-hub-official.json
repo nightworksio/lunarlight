@@ -1,0 +1,15 @@
+{
+  "component": "registry",
+  "case": "package/docker-hub-official",
+  "input": {
+    "registry": "docker-hub",
+    "name": "caddy",
+    "version": "2.11.7"
+  },
+  "expect": {
+    "ok": {
+      "name": "library/caddy",
+      "page": "https://hub.docker.com/_/caddy/tags?name=2.11.7"
+    }
+  }
+}

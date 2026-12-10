@@ -1,0 +1,15 @@
+{
+  "component": "registry",
+  "case": "package/pypi-normalized-page",
+  "input": {
+    "registry": "pypi",
+    "name": "Python_Dateutil",
+    "version": "2.9.0rc1"
+  },
+  "expect": {
+    "ok": {
+      "name": "Python_Dateutil",
+      "page": "https://pypi.org/project/python-dateutil/2.9.0rc1/"
+    }
+  }
+}

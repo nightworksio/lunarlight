@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "request/npm-dev",
+  "input": {
+    "registry": "npm",
+    "call": "dev_versions",
+    "name": "left-pad"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

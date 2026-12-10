@@ -1,0 +1,21 @@
+{
+  "component": "registry",
+  "case": "namespace/too-many",
+  "input": {
+    "registry": "docker-hub",
+    "namespace": "acme",
+    "limits": {
+      "listed": 1
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"next\":null,\"results\":[{\"name\":\"a\",\"namespace\":\"acme\"},{\"name\":\"b\",\"namespace\":\"acme\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "registry",
+  "case": "namespace/npm-missing",
+  "input": {
+    "registry": "npm",
+    "namespace": "@acme",
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"error\":\"Not found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "missing",
+      "found": null,
+      "asked": [
+        "https://registry.npmjs.org/-/org/acme/package"
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "registry",
+  "case": "versions/rate-limited",
+  "input": {
+    "registry": "docker-hub",
+    "name": "caddy",
+    "answers": [
+      {
+        "status": 429,
+        "headers": [
+          [
+            "Retry-After",
+            "60"
+          ]
+        ],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited"
+  }
+}

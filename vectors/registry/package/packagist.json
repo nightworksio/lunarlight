@@ -1,0 +1,15 @@
+{
+  "component": "registry",
+  "case": "package/packagist",
+  "input": {
+    "registry": "packagist",
+    "name": "monolog/monolog",
+    "version": "3.12.1"
+  },
+  "expect": {
+    "ok": {
+      "name": "monolog/monolog",
+      "page": "https://packagist.org/packages/monolog/monolog#3.12.1"
+    }
+  }
+}

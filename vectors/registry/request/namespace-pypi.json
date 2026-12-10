@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "request/namespace-pypi",
+  "input": {
+    "registry": "pypi",
+    "call": "namespace",
+    "namespace": "acme"
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

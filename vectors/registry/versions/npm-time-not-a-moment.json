@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "versions/npm-time-not-a-moment",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"versions\":{\"1.0.0\":{}},\"time\":{\"1.0.0\":\"yesterday\"}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

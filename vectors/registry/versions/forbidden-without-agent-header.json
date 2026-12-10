@@ -1,0 +1,19 @@
+{
+  "component": "registry",
+  "case": "versions/forbidden-without-agent-header",
+  "input": {
+    "registry": "crates-io",
+    "name": "jiff",
+    "agent": "bot (help@bot.example)",
+    "answers": [
+      {
+        "status": 403,
+        "headers": [],
+        "body": "{\"errors\":[{\"detail\":\"We require that all requests include a `User-Agent` header.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "forbidden"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "component": "registry",
+  "case": "versions/pypi-json-yanked-and-untimed",
+  "input": {
+    "registry": "pypi",
+    "name": "Python_Dateutil",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "Content-Type",
+            "application/vnd.pypi.simple.v1+json"
+          ]
+        ],
+        "body": "{\"meta\":{\"api-version\":\"1.1\",\"_last-serial\":7},\"name\":\"python-dateutil\",\"versions\":[\"2.8.0\",\"2.8.1\",\"2.8.2\",\"2.9.0rc1\",\"3.0\"],\"files\":[{\"filename\":\"python-dateutil-2.8.2.tar.gz\",\"url\":\"u\",\"hashes\":{},\"upload-time\":\"2021-07-08T10:00:00.000000Z\",\"yanked\":false},{\"filename\":\"python_dateutil-2.8.2-py2.py3-none-any.whl\",\"url\":\"u\",\"hashes\":{},\"upload-time\":\"2021-07-08T09:00:00.123456Z\"},{\"filename\":\"python-dateutil-2.8.1.tar.gz\",\"url\":\"u\",\"hashes\":{},\"upload-time\":\"2019-11-03T10:00:00Z\",\"yanked\":true},{\"filename\":\"python-dateutil-2.8.0.tar.gz\",\"url\":\"u\",\"hashes\":{},\"upload-time\":\"2019-02-05T10:00:00Z\",\"yanked\":\"broken\"},{\"filename\":\"python-dateutil-2.9.0rc1.tar.gz\",\"url\":\"u\",\"hashes\":{}},{\"filename\":\"python-dateutil-2.8.2.tar.gz.asc\",\"url\":\"u\",\"hashes\":{},\"upload-time\":\"2021-07-08T10:00:00Z\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "2.8.2",
+            "published": "2021-07-08T09:00:00.123456Z",
+            "pre_release": false
+          },
+          {
+            "version": "2.9.0rc1",
+            "published": null,
+            "pre_release": true
+          }
+        ],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": "2.8.2",
+        "highest": "2.9.0rc1",
+        "highest_stable": "2.8.2"
+      },
+      "asked": [
+        "https://pypi.org/simple/python-dateutil/"
+      ]
+    }
+  }
+}

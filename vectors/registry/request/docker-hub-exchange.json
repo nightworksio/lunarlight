@@ -1,0 +1,28 @@
+{
+  "component": "registry",
+  "case": "request/docker-hub-exchange",
+  "input": {
+    "registry": "docker-hub",
+    "call": "versions",
+    "name": "acme/app",
+    "account": {
+      "username": "ci",
+      "token": "dckr_pat_1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://hub.docker.com/v2/auth/token",
+      "headers": [
+        "Accept: application/json",
+        "Content-Type: application/json",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": {
+        "identifier": "ci",
+        "secret": "dckr_pat_1"
+      }
+    }
+  }
+}

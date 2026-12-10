@@ -1,0 +1,21 @@
+{
+  "component": "registry",
+  "case": "request/namespace-crates-io-team",
+  "input": {
+    "registry": "crates-io",
+    "call": "namespace",
+    "namespace": "team:github:serde-rs:publish",
+    "agent": "bot (help@bot.example)"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://crates.io/api/v1/teams/github%3Aserde-rs%3Apublish",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: bot (help@bot.example)"
+      ],
+      "body": null
+    }
+  }
+}

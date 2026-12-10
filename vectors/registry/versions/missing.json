@@ -1,0 +1,24 @@
+{
+  "component": "registry",
+  "case": "versions/missing",
+  "input": {
+    "registry": "npm",
+    "name": "left-pad",
+    "answers": [
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"error\":\"Not found\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "missing",
+      "found": null,
+      "asked": [
+        "https://registry.npmjs.org/left-pad"
+      ]
+    }
+  }
+}

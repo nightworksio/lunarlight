@@ -1,0 +1,49 @@
+{
+  "component": "registry",
+  "case": "versions/docker-hub-exchanged",
+  "input": {
+    "registry": "docker-hub",
+    "name": "acme/app",
+    "account": {
+      "username": "ci",
+      "token": "dckr_pat_1"
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"access_token\":\"jwt-1\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"results\":[{\"name\":\"0.1.0\",\"tag_last_pushed\":\"2026-10-01T00:00:00Z\"}],\"next\":null}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "0.1.0",
+            "published": "2026-10-01T00:00:00Z",
+            "pre_release": false
+          }
+        ],
+        "whole": true,
+        "reached": false,
+        "etag": null,
+        "last_modified": null,
+        "newest": "0.1.0",
+        "highest": "0.1.0",
+        "highest_stable": "0.1.0"
+      },
+      "asked": [
+        "https://hub.docker.com/v2/auth/token",
+        "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=last_updated"
+      ]
+    }
+  }
+}

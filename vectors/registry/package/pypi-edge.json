@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "package/pypi-edge",
+  "input": {
+    "registry": "pypi",
+    "name": "-dateutil",
+    "version": "1"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

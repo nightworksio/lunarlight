@@ -1,0 +1,23 @@
+{
+  "component": "registry",
+  "case": "request/namespace-packagist-private",
+  "input": {
+    "registry": "packagist",
+    "call": "namespace",
+    "namespace": "acme",
+    "api": "https://repo.packagist.com/acme",
+    "token": "hunter2"
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://repo.packagist.com/acme/packages.json",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry",
+        "Authorization: Basic dG9rZW46aHVudGVyMg=="
+      ],
+      "body": null
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "registry",
+  "case": "package/climbing",
+  "input": {
+    "registry": "docker-hub",
+    "name": "a/../b",
+    "version": "1"
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

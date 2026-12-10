@@ -1,0 +1,19 @@
+{
+  "component": "registry",
+  "case": "namespace/packagist-composer-repository-by-pattern",
+  "input": {
+    "registry": "packagist",
+    "namespace": "acme",
+    "api": "https://repo.packagist.com/acme",
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"packages\":{},\"metadata-url\":\"/p2/%package%.json\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

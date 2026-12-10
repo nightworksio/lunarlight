@@ -1,0 +1,18 @@
+{
+  "component": "registry",
+  "case": "versions/server-error",
+  "input": {
+    "registry": "packagist",
+    "name": "a/b",
+    "answers": [
+      {
+        "status": 500,
+        "headers": [],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered"
+  }
+}
