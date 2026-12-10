@@ -28,6 +28,9 @@
     "sunset",
     "www-authenticate"
   ],
+  "LIMITS": {
+    "bytes": 16777216
+  },
   "MOST_BODY_BYTES": 1048576,
   "MOST_MARKER_CHARS": 128,
   "NAMED": [

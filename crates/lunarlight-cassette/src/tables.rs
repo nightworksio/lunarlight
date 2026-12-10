@@ -6,11 +6,11 @@
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::VERSION;
 use crate::credentials::{HEADERS, TELLING};
 use crate::json::{NAMED, NAMING};
 use crate::marker::MOST_MARKER_CHARS;
 use crate::scrub::{KEPT, MOST_BODY_BYTES};
+use crate::{Limits, VERSION};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -18,6 +18,7 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "HEADERS": HEADERS,
             "KEPT": KEPT,
+            "LIMITS": { "bytes": Limits::new().most_bytes() },
             "MOST_BODY_BYTES": MOST_BODY_BYTES,
             "MOST_MARKER_CHARS": MOST_MARKER_CHARS,
             "NAMED": NAMED,
