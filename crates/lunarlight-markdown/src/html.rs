@@ -128,6 +128,9 @@ const BLOCKS: [&str; 15] = [
 const MARKUP: [char; 12] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '~', '|', '&'];
 /// The shortest fence around preformatted text.
 const FENCE: usize = 3;
+/// The most digits Markdown reads in a list item's number: a longer
+/// number and its dot are text.
+const DIGITS: usize = 9;
 
 fn read(html: &str, limits: Limits, mut writer: Writer) -> Result<String, Error> {
     if html.len() > limits.most_bytes() {
@@ -167,7 +170,7 @@ fn escaped(text: &str, fresh: bool) -> String {
         let starts = fresh
             && ((index == 0 && matches!(character, '-' | '+' | '='))
                 || (index == digits
-                    && (1..=9).contains(&digits)
+                    && (1..=DIGITS).contains(&digits)
                     && matches!(character, '.' | ')')));
         if starts || MARKUP.contains(&character) {
             out.push('\\');
@@ -175,15 +178,6 @@ fn escaped(text: &str, fresh: bool) -> String {
         out.push(character);
     }
     out
-}
-
-/// Whether `token` is the marker of a list item as an item is written: a
-/// `-`, or a number and a dot.
-fn marker(token: &str) -> bool {
-    token == "-"
-        || token.strip_suffix('.').is_some_and(|number| {
-            !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
-        })
 }
 
 /// A list open: numbered from the next number, or not, how wide the
@@ -197,19 +191,19 @@ struct List {
     quotes: usize,
 }
 
-/// An element open, and, for a list item, where its line starts and where
-/// its marker ends, so that an item that holds nothing can be taken out.
+/// An element open, and, for a list item, where it is written.
 struct Open {
     name: String,
     item: Option<Item>,
 }
 
-/// Where a list item's line starts in the output, and where its marker
-/// ends, the space after it left out.
+/// Where a list item's line starts in the output, and where its text
+/// starts, after its marker and a space, so that an item that holds
+/// nothing can be taken out.
 #[derive(Clone, Copy)]
 struct Item {
     start: usize,
-    marker: usize,
+    body: usize,
 }
 
 /// A quote open: where it starts in the output, and how far each of its
@@ -322,7 +316,7 @@ impl Writer {
     fn emptied(&mut self, item: Item) {
         let empty = self
             .out
-            .get(item.marker..)
+            .get(item.body..)
             .is_some_and(|rest| rest.trim().is_empty());
         if self.form == Form::Markdown && empty {
             self.out.truncate(item.start);
@@ -337,7 +331,8 @@ impl Writer {
     }
 
     /// How wide the line being written is, where it holds nothing yet but
-    /// the indent and the markers of the list items it starts, in Markdown.
+    /// the indent and the markers of the list items it starts, in Markdown:
+    /// where what was written last is the marker of an item still open.
     ///
     /// A block that starts there is written on that line. Its marker alone
     /// on a line of its own would be a line of `-`, which Markdown reads as
@@ -346,15 +341,18 @@ impl Writer {
     /// starts the item the block is in: `- - x`, `- > q`, `1. 1. x`. The
     /// block's lines after the first are indented by the width, so that
     /// they stay in the item.
+    ///
+    /// Where each marker ends is kept as it is written, not read back from
+    /// the line: an item's text can look like a marker, as ten digits and
+    /// a dot do, which Markdown reads as text.
     fn beside_marker(&self) -> Option<usize> {
-        if self.form != Form::Markdown {
-            return None;
-        }
+        let marked = self.form == Form::Markdown
+            && self
+                .open
+                .iter()
+                .any(|open| open.item.is_some_and(|item| item.body == self.out.len()));
         let start = self.out.rfind('\n').map_or(0, |at| at.saturating_add(1));
-        let line = self.out.get(start..)?;
-        let mut tokens = line.split(' ').filter(|token| !token.is_empty());
-        let marked = line.ends_with(' ') && tokens.clone().next().is_some();
-        (marked && tokens.all(marker)).then_some(line.len())
+        marked.then(|| self.out.len().saturating_sub(start))
     }
 
     fn trim_end(&mut self) {
@@ -664,7 +662,7 @@ impl Writer {
         self.fresh = true;
         Item {
             start,
-            marker: self.out.len().saturating_sub(1),
+            body: self.out.len(),
         }
     }
 

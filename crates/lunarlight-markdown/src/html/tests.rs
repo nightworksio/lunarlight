@@ -423,6 +423,15 @@ fn preformatted_text_a_block_would_keep_from_reading_back_is_code_spans() {
     assert_eq!(md("<pre>x\n---\na\n--</pre>"), "```\nx\n---\na\n--\n```");
 }
 
+/// Whether `token` is the marker of a list item as an item is written: a
+/// `-`, or a number and a dot.
+fn marker(token: &str) -> bool {
+    token == "-"
+        || token.strip_suffix('.').is_some_and(|number| {
+            !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+        })
+}
+
 /// Every line that holds nothing but the markers of list items, and the
 /// `>` of quotes: a marker alone, which Markdown reads as the underline of
 /// a heading or as more of a paragraph.
@@ -489,6 +498,30 @@ fn a_block_an_item_starts_with_is_written_beside_its_marker() {
     );
     assert!(parse(&spanned, &Options::new()).is_ok(), "{spanned}");
     assert_eq!(plain("<ul><li><ul><li>x</ul></ul>"), "-\n  - x");
+}
+
+/// Text that looks like a marker but is none, as ten digits and a dot, is
+/// text: the block after it is on a line of its own.
+#[test]
+fn text_that_looks_like_a_marker_is_no_marker() {
+    for (html, written) in [
+        (
+            "<ul><li>1234567890. <ul><li>x</ul></ul>",
+            "- 1234567890.\n  - x",
+        ),
+        (
+            "<ol><li>99999999999. <ol><li>x</ol></ol>",
+            "1. 99999999999.\n   1. x",
+        ),
+        ("1234567890. <hr>", "1234567890.\n\n---"),
+        ("<p>1234567890. <h2>h</h2>", "1234567890.\n\n## h"),
+        (
+            "1234567890. <blockquote>q</blockquote>",
+            "1234567890.\n\n> q",
+        ),
+    ] {
+        assert_eq!(md(html), written, "{html}");
+    }
 }
 
 /// Every HTML of up to six of these pieces is read into Markdown that reads
