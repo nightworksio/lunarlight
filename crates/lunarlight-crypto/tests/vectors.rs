@@ -117,6 +117,11 @@
 //!   `malformed` for one longer than 1024 bytes and `wrong_signature`, in
 //!   the order they are asked. Every token a case that is not checked
 //!   accepts is its key's signature, which this runner checks too.
+//! - `claims/…`: `input` is `{ "token" }`, a token in the compact form.
+//!   `expect` is `{ "ok": <the claims> }`, its payload as the JSON object
+//!   it is, read without its signature checked, or the error `malformed`
+//!   for a token that is not in its form, whose signature is empty, or
+//!   whose payload is not a JSON object.
 //!
 //! - `vapid/key/…`: `input` is `{ "form", "written" }`, a VAPID key in one
 //!   of the forms of `key/private/`, or in the form `pair`, written as `{
@@ -187,7 +192,8 @@
 //! refuses were computed with the reference arithmetic of RFC 8032, each
 //! so that a check that is not strict accepts it. The tokens of `jws/` are
 //! those of RFC 7515's appendices A.1 to A.3 and RFC 8037's A.4, and others
-//! signed by OpenSSL with the same keys; the sets of `jwk-set/` named after
+//! signed by OpenSSL with the same keys; those of `claims/` are A.1's, and
+//! A.1's with a part written anew; the sets of `jwk-set/` named after
 //! an RFC are RFC 7517's appendix A. The VAPID keys are RFC 7515's A.3 and
 //! RFC 8291's section 5; `vapid/token/rfc8292` holds the claims of RFC
 //! 8292's section 2.4, whose token `verify/rfc8292-vapid` checks by the
@@ -746,6 +752,11 @@ mod runner {
             jwk_set(input)
         } else if case.starts_with("jws/") {
             jws(input)
+        } else if case.starts_with("claims/") {
+            Compact::read(text(&input["token"]))
+                .and_then(|token| token.unverified_claims())
+                .map(Value::Object)
+                .map_err(JwsError::kind)
         } else if case.starts_with("vapid/key/") {
             vapid_key(input)
         } else if case.starts_with("vapid/subject/") {

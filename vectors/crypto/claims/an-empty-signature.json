@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "claims/an-empty-signature",
+  "input": {
+    "token": "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJqb2UiLA0KICJleHAiOjEzMDA4MTkzODAsDQogImh0dHA6Ly9leGFtcGxlLmNvbS9pc19yb290Ijp0cnVlfQ."
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
