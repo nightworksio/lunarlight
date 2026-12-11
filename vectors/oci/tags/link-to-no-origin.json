@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "tags/link-to-no-origin",
+  "input": {
+    "page": 5,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
+        "link": "<http://[>; rel=\"next\""
+      }
+    ]
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}
