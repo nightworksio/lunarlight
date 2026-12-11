@@ -99,6 +99,9 @@ impl Http for FetchHttp {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         let total = milliseconds(self.total);
         SendWrapper::new(async move {
+            if let Some(refused) = unsendable(&request) {
+                return Err(refused);
+            }
             exchange(&request, total)
                 .await
                 .map_err(|(unanswered, why)| HttpError::new(unanswered, &request.url, why))
@@ -106,11 +109,9 @@ impl Http for FetchHttp {
     }
 }
 
-/// What `request` is answered with, within `total` milliseconds.
+/// What `request`, which may be sent, is answered with, within `total`
+/// milliseconds.
 async fn exchange(request: &Request, total: i32) -> Result<Response, (UnansweredKind, String)> {
-    if let Some(why) = unsendable(request) {
-        return Err((UnansweredKind::Refused, why));
-    }
     let limit = Limit::timeout(total);
     // What the host says of a request it does not take quotes the header it
     // stumbled on, which may hold a credential.

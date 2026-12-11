@@ -3,14 +3,15 @@
 use std::time::Duration;
 
 use lunarlight_egress::{counted, held_to_addresses};
-use lunarlight_http::{Method, Request};
+use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
 
 /// Why `request` cannot be sent with `fetch` as it is, or nothing where it can:
-/// first a header that cannot be written as one header, which `fetch` would
-/// refuse in words of its own that may quote it.
-pub(crate) fn unsendable(request: &Request) -> Option<String> {
-    if let Some(refused) = request.headers.unsendable() {
-        return Some(refused.to_string());
+/// first what no client sends, as [`Request::unsendable`] says, such as a
+/// header that cannot be written as one header, which `fetch` would refuse in
+/// words of its own that may quote it; then what this host cannot keep.
+pub(crate) fn unsendable(request: &Request) -> Option<HttpError> {
+    if let Some(refused) = request.unsendable() {
+        return Some(refused);
     }
     let bodied = match request.method {
         _ if request.body.is_empty() => None,
@@ -20,7 +21,7 @@ pub(crate) fn unsendable(request: &Request) -> Option<String> {
     };
     held_to_addresses(request.addresses.as_deref())
         .or(bodied)
-        .map(str::to_owned)
+        .map(|why| HttpError::new(UnansweredKind::Refused, &request.url, why))
 }
 
 /// `limit` in the milliseconds a JavaScript timer takes. One past the longest
@@ -48,42 +49,45 @@ mod tests {
         Request::new(method, SecretText::plain("https://api.example/")).body(body)
     }
 
+    /// Why `request` is refused, where it is, as a refusal.
+    fn refused(request: &Request) -> Option<String> {
+        unsendable(request).map(|refused| {
+            assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+            refused.reason().to_owned()
+        })
+    }
+
     #[test]
     fn what_fetch_cannot_keep_or_cannot_send_is_refused() {
-        assert_eq!(unsendable(&request(Method::Get, "")), None);
-        assert_eq!(unsendable(&request(Method::Post, "{}")), None);
+        assert_eq!(refused(&request(Method::Get, "")), None);
+        assert_eq!(refused(&request(Method::Post, "{}")), None);
         assert_eq!(
-            unsendable(&request(Method::Get, "{}")).as_deref(),
+            refused(&request(Method::Get, "{}")).as_deref(),
             Some("it is a GET with a body, which this host does not send")
         );
-        assert_eq!(unsendable(&request(Method::Head, "")), None);
+        assert_eq!(refused(&request(Method::Head, "")), None);
         assert_eq!(
-            unsendable(&request(Method::Head, "{}")).as_deref(),
+            refused(&request(Method::Head, "{}")).as_deref(),
             Some("it is a HEAD with a body, which this host does not send")
-        );
-        let broken = request(Method::Get, "{}").header("X Test", SecretText::plain("a"));
-        assert_eq!(
-            unsendable(&broken).as_deref(),
-            Some("a header's name is a token of RFC 9110, at byte 1"),
-            "a header that cannot be written is said first"
         );
         let held = Request {
             addresses: Some(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]),
             ..request(Method::Get, "")
         };
         assert_eq!(
-            unsendable(&held).as_deref(),
+            refused(&held).as_deref(),
             Some("it is held to addresses, and this host looks names up itself")
         );
-        let both = Request {
-            addresses: Some(Vec::new()),
-            ..request(Method::Get, "{}")
-        };
-        assert_eq!(
-            unsendable(&both),
-            unsendable(&held),
-            "the first reason is given"
-        );
+        // What no client sends is refused as every client refuses it, first.
+        for unsent in [
+            request(Method::Get, "{}").header("X Test", SecretText::plain("a")),
+            Request {
+                addresses: Some(Vec::new()),
+                ..request(Method::Get, "{}")
+            },
+        ] {
+            assert_eq!(unsendable(&unsent), unsent.unsendable(), "{unsent}");
+        }
     }
 
     #[test]
