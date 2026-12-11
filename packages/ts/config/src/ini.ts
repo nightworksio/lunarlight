@@ -8,8 +8,12 @@ import { Limits } from './limits.ts';
 import { breaks, lineEnd, lineStart, linesOf, removedFrom } from './lines.ts';
 import { escaped, escapedKey, IniValue, unescaped, unescapedKey } from './qt.ts';
 
-/** A character Qt trims from a key and a section's name. */
-const BLANK = /[ \t\n\v\f\r]/u;
+/**
+ * A character Qt trims from a key and a section's name. The vertical tab is written by its code
+ * point: Stryker's regex mutator reads `\v` as a class and negates it to `\V`, which a `u` pattern
+ * refuses, and the module would not load.
+ */
+const BLANK = /[ \t\n\u000b\f\r]/u;
 
 /**
  * `text` without the characters `one` matches at its edges, a character at a time from each end,
