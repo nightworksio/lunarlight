@@ -299,6 +299,7 @@ test('a Signature header is read only where it is a list of parameters, once, in
         [`${signed},created=x`, 'malformed'],
         [`${signed},created=.5`, 'malformed'],
         [`${signed},created=99999999999999`, 'malformed'],
+        [`${signed},created=253402207201`, 'malformed'],
         [`${signed},headers="${'a '.repeat(17)}"`, 'too_many'],
         [`${signed},headers=""`, 'nothing'],
         [`${signed},headers="(foo)"`, 'component'],
@@ -312,6 +313,8 @@ test('a Signature header is read only where it is a list of parameters, once, in
     const stamped = presented(' keyId=k, signature="AQ==" ,created=1700000000.5 ');
     expect([stamped.keyId, stamped.covered]).toEqual(['k', ['(created)']]);
     expect(presented(signed).covered).toEqual(['date']);
+    // The last second a moment is held to is a time, and the one after it is none.
+    expect(presented(`${signed},created=253402207200`).keyId).toBe('k');
 });
 
 test('a signature meets what is demanded only when it was made, and until it expires', () => {
