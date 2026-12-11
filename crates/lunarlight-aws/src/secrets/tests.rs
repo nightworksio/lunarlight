@@ -298,6 +298,16 @@ fn an_answer_longer_than_is_read_is_too_long() {
 }
 
 #[test]
+fn the_largest_secret_escaped_at_worst_is_read() {
+    // A secret holds at most 65,536 bytes, and a control character is
+    // written in six.
+    let escaped = "\\u0001".repeat(65_536);
+    let body = format!(r#"{{"Name":"n","SecretString":"{escaped}"}}"#);
+    let value = SecretValue::read(answer(200, &body)).unwrap();
+    assert_eq!(value.text().unwrap().expose().len(), 65_536);
+}
+
+#[test]
 fn a_refusal_is_named_by_its_type_and_says_what_it_said_withheld() {
     let refused = |status: u16, body: &str| SecretValue::read(answer(status, body)).unwrap_err();
     let error = refused(

@@ -277,11 +277,11 @@ impl SecretValue {
         let not_object = || SecretsError::new(SecretsKind::NotObject);
         let text = self.text.as_ref().ok_or_else(not_object)?;
         let document = object(text.expose().as_bytes()).ok_or_else(not_object)?;
-        let Value::Object(members) = document.root().value() else {
-            return Err(not_object());
-        };
-        members
-            .members()
+        // The document is an object, as `object` holds, so its children are
+        // its members.
+        document
+            .root()
+            .children()
             .map(|member| {
                 let name = member.name();
                 let value = match member.value() {
