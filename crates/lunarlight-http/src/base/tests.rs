@@ -407,6 +407,8 @@ fn an_authority_is_split_into_its_host_and_port_one_way() {
         ("[::1]:", AuthorityError::Port),
         ("[::1]:x", AuthorityError::Port),
         ("[::1]]:80", AuthorityError::Port),
+        // What follows the brackets is read before what is in them.
+        ("[]x", AuthorityError::Port),
         ("", AuthorityError::Host),
         (":443", AuthorityError::Host),
         ("[::1", AuthorityError::Host),
