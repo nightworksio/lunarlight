@@ -11,7 +11,7 @@ use crate::server::{Door, Reply, Sent, When, certified, serve, serving};
 /// A connection to a server in plain text that answers with `replies`.
 async fn driven(replies: Vec<(&'static str, Reply)>) -> (Postgres, Sent) {
     let (port, sent) = serve(Door::Plain, replies).await;
-    let sql = connected(&format!("localhost:{port}/notes?sslmode=disable"), None).await;
+    let sql = connected(&format!("127.0.0.1:{port}/notes?sslmode=disable"), None).await;
     (sql.unwrap(), sent)
 }
 
@@ -212,7 +212,7 @@ async fn an_error_tells_its_code_and_quotes_nothing_once_a_value_is_bound() {
 async fn a_database_that_stops_answering_is_given_up_on_and_connected_to_again() {
     let silent = fails(When::Silent, "", None);
     let (port, sent) = serve(Door::Plain, vec![("SILENT", silent)]).await;
-    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
     let sql = connected_with(&at, &brief()).await.unwrap();
     let asked = Instant::now();
     let error = sql
@@ -243,7 +243,7 @@ async fn a_database_that_stops_answering_is_given_up_on_and_connected_to_again()
 async fn a_database_that_never_answers_the_login_is_not_waited_for() {
     let silent = fails(When::Silent, "", None);
     let (port, _) = serve(Door::Plain, vec![("LOGIN", silent)]).await;
-    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
     let asked = Instant::now();
     let error = connected_with(&at, &brief()).await.unwrap_err();
     assert!(
@@ -275,13 +275,13 @@ async fn a_connection_is_encrypted_to_a_server_whose_certificate_is_trusted() {
     // A server that is not trusted is not spoken to, whether the address asks for
     // TLS or says nothing of it.
     for mode in ["", "?sslmode=prefer", "?sslmode=require"] {
-        let untrusted = connected(&format!("localhost:{port}/notes{mode}"), None).await;
+        let untrusted = connected(&format!("127.0.0.1:{port}/notes{mode}"), None).await;
         let error = untrusted.unwrap_err();
         assert_eq!(error.failed(), FailedKind::Unavailable);
         assert_eq!(error.reason(), "error performing TLS handshake");
     }
     assert_eq!(sent.lock().unwrap().len(), 0);
-    let sql = connected(&format!("localhost:{port}/notes"), Some(pem))
+    let sql = connected(&format!("127.0.0.1:{port}/notes"), Some(pem))
         .await
         .unwrap();
     assert_eq!(sql.transaction(vec![]).await.unwrap(), []);
@@ -306,7 +306,7 @@ async fn a_login_that_is_refused_is_told_by_its_code() {
     let (pem, door) = certified();
     let login = fails(When::Run, "28P01", None);
     let (port, sent) = serve(door, vec![("LOGIN", login)]).await;
-    let refused = connected(&format!("localhost:{port}/notes"), Some(pem)).await;
+    let refused = connected(&format!("127.0.0.1:{port}/notes"), Some(pem)).await;
     let error = refused.unwrap_err();
     assert_eq!(error.failed(), FailedKind::Refused);
     assert_eq!(error.reason(), "error 28P01");
@@ -330,7 +330,7 @@ async fn a_server_without_tls_is_spoken_to_only_where_the_address_says_so() {
         stream.read_to_end(&mut rest).unwrap();
         rest
     });
-    let error = connected(&format!("localhost:{port}/notes"), None).await;
+    let error = connected(&format!("127.0.0.1:{port}/notes"), None).await;
     assert_eq!(
         error.unwrap_err().reason(),
         "error performing TLS handshake"
@@ -393,7 +393,7 @@ fn unmade(why: &str, code: &str) -> String {
 async fn a_connection_the_database_ended_during_a_statement_says_why_until_one_is_made_again() {
     let ended = fails(When::Terminated, "57P01", None);
     let (port, sent, refusing) = serving(Door::Plain, vec![("ENDED", ended)]).await;
-    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
     let sql = connected(&at, None).await.unwrap();
     let first = || Statement::change("FIRST", vec![]);
     let statements = vec![first(), Statement::change("ENDED", vec![])];
@@ -420,7 +420,7 @@ async fn a_connection_the_database_ended_during_a_statement_says_why_until_one_i
 async fn a_connection_the_database_ended_between_transactions_says_why_as_during_one() {
     let ending = fails(When::Ending, "", None);
     let (port, _, refusing) = serving(Door::Plain, vec![("ENDING", ending)]).await;
-    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
     let sql = connected(&at, None).await.unwrap();
     let ran = sql.transaction(vec![Statement::change("ENDING", vec![])]);
     assert_eq!(ran.await.unwrap(), [Answer::changed(0)]);
@@ -438,7 +438,7 @@ async fn a_connection_the_database_ended_between_transactions_says_why_as_during
 async fn a_connection_that_closed_without_a_word_says_so() {
     let closed = fails(When::Closed, "", None);
     let (port, _, refusing) = serving(Door::Plain, vec![("CLOSED", closed)]).await;
-    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
     let sql = connected(&at, None).await.unwrap();
     let error = sql.transaction(vec![Statement::change("CLOSED", vec![])]);
     assert_eq!(
@@ -454,7 +454,7 @@ async fn a_connection_that_closed_without_a_word_says_so() {
 async fn a_database_that_stopped_answering_says_so_when_none_can_be_made_again() {
     let silent = fails(When::Silent, "", None);
     let (port, _, refusing) = serving(Door::Plain, vec![("SILENT", silent)]).await;
-    let at = format!("localhost:{port}/notes?sslmode=disable");
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
     let sql = connected_with(&at, &brief()).await.unwrap();
     let error = sql.transaction(vec![Statement::change("SILENT", vec![])]);
     let error = error.await.unwrap_err();

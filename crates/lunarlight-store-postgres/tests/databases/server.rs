@@ -84,9 +84,12 @@ fn pem(der: &[u8]) -> String {
     text + "\n-----END CERTIFICATE-----\n"
 }
 
-/// A certificate for `localhost` in PEM, and a door that has it.
+/// A certificate for `localhost` and `127.0.0.1` in PEM, and a door that has
+/// it. Tests name the address the server listens on (see [`serving`]), and
+/// its certificate holds it as an IP address, as a client checks one.
 pub fn certified() -> (String, Door) {
-    let made = rcgen::generate_simple_self_signed(["localhost".to_owned()]).unwrap();
+    let names = ["localhost".to_owned(), "127.0.0.1".to_owned()];
+    let made = rcgen::generate_simple_self_signed(names).unwrap();
     let key = PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = ServerConfig::builder_with_provider(provider)
@@ -109,6 +112,10 @@ pub async fn serve(door: Door, replies: Vec<(&'static str, Reply)>) -> (u16, Sen
 }
 
 /// As [`serve`], with the logins it refuses from then on.
+///
+/// It listens on `127.0.0.1` alone, so a test names that address: where
+/// `localhost` is also `::1`, as on macOS, a client tries each address and
+/// answers with the last one's error, from the address nothing listens on.
 pub async fn serving(door: Door, replies: Vec<(&'static str, Reply)>) -> (u16, Sent, Logins) {
     let logins = Logins::default();
     let refusing = Arc::clone(&logins);
