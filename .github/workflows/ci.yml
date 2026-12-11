@@ -103,6 +103,9 @@ jobs:
       # them is held to the same lints.
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      # markdown reads HTML without its parser, the build its `html` feature
+      # promises, so its tests build that way too. alone.sh builds no test.
+      - run: cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
       - &save
         uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
@@ -190,6 +193,8 @@ jobs:
         # with it the order of every map they write, so the crates whose bytes a map's order could change
         # run their suites with it on too.
         cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
+        # markdown reads HTML without its parser, the build its `html` feature promises, so its suite runs that way too.
+        cargo nextest run --locked --profile ci -p lunarlight-markdown --no-default-features --features html --all-targets
       # Every line of the workspace, the architecture tooling and its binary
       # included. Nothing is excluded: a crate that is a stub has no line to
       # miss. A line counts as run when any instance of its function runs it.

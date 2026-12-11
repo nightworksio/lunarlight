@@ -59,9 +59,12 @@ fmt:
 # first and the oldest toolchain checks them.
 
 # Clippy, pedantic, with every warning an error, without and with features.
+# markdown reads HTML without its parser, the build its `html` feature
+# promises, so its tests build that way too.
 clippy:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+    cargo clippy -p lunarlight-markdown --no-default-features --features html --all-targets --locked -- -D warnings
 
 # nextest runs each test in a process of its own. It runs no doctest, so
 # cargo test runs those beside it: an example in a doc comment is a promise
@@ -70,10 +73,13 @@ clippy:
 # `preserve_order` on, which keeps an object's keys in the order they came
 # in, so its suite runs a second time with that feature.
 
-# The suite, the architecture tests among it.
+# The suite, the architecture tests among it. markdown's runs a second
+# time with HTML alone, which its `html` feature promises reads without the
+# parser.
 test:
     cargo nextest run --workspace --all-features --locked --profile ci
     cargo nextest run --all-features --locked --profile ci -p lunarlight-activitypub --features serde_json/preserve_order
+    cargo nextest run --locked --profile ci -p lunarlight-markdown --no-default-features --features html --all-targets
     cargo test --doc --workspace --all-features --locked
 
 # The architecture tests alone: layering, runtimes, sources, vector format.
