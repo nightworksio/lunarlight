@@ -118,7 +118,9 @@ function askedOfGithub(url: Secret, token: Secret, ask: Ask, ci: Ci): Asking {
     const request: HttpRequest = {
         method: 'GET',
         url:
-            ask.audience === undefined ? asked.text() : asked.with('audience', ask.audience).text(),
+            ask.audience === undefined
+                ? textOf(asked)
+                : textOf(withParameter(asked, 'audience', ask.audience)),
         headers: [['Accept', SecretText.of(JSON_TYPE)], bearer(token)],
         body: undefined,
         mostBytes: MOST_ID_TOKEN_ANSWER_BYTES,
@@ -143,11 +145,11 @@ function azure(variables: Variables, ask: Ask): Asking {
         throw new IdTokenError('unnamed', ci);
     }
     const named = endpoint(Secret.named(AZURE_REQUEST_URL, url), ci);
-    const versioned = named.with('api-version', AZURE_API_VERSION);
+    const versioned = withParameter(named, 'api-version', AZURE_API_VERSION);
     const json = SecretText.of(JSON_TYPE);
     const request: HttpRequest = {
         method: 'POST',
-        url: versioned.with('serviceConnectionId', connection).text(),
+        url: textOf(withParameter(versioned, 'serviceConnectionId', connection)),
         headers: [
             ['Content-Type', json],
             ['Accept', json],
@@ -164,31 +166,30 @@ function bearer(token: Secret): readonly [string, SecretText] {
 }
 
 /**
- * The URL a request goes to: the secret one it is made of, as an endpoint, and what is added to its
- * query after it, as text.
+ * The URL a request goes to: the secret one it is made of, as an endpoint, whether it has a query,
+ * and what is added to its query after it, as text. Its secret shows itself redacted, so a log of
+ * one shows the secret's name or that there is one.
  */
-class Url {
-    readonly #secret: Secret;
-    readonly #query: boolean;
-    readonly #added: string;
+interface Url {
+    readonly secret: Secret;
+    readonly query: boolean;
+    readonly added: string;
+}
 
-    constructor(secret: Secret, query: boolean, added: string) {
-        this.#secret = secret;
-        this.#query = query;
-        this.#added = added;
-    }
+/** `url` with `name=value` as its query's next parameter, or as its query where it has none. */
+function withParameter(url: Url, name: string, value: string): Url {
+    const joint = url.query ? '&' : '?';
+    return {
+        secret: url.secret,
+        query: true,
+        added: `${url.added}${joint}${name}=${percentEncode(value)}`,
+    };
+}
 
-    /** The URL with `name=value` as its query's next parameter, or as its query where it has none. */
-    with(name: string, value: string): Url {
-        const joint = this.#query ? '&' : '?';
-        return new Url(this.#secret, true, `${this.#added}${joint}${name}=${percentEncode(value)}`);
-    }
-
-    /** The URL as a request carries it: the secret, and what is added after it. */
-    text(): SecretText {
-        const secret = SecretText.of(this.#secret);
-        return this.#added === '' ? secret : secret.then(this.#added);
-    }
+/** `url` as a request carries it: the secret, and what is added after it. */
+function textOf(url: Url): SecretText {
+    const secret = SecretText.of(url.secret);
+    return url.added === '' ? secret : secret.then(url.added);
 }
 
 /**
@@ -204,7 +205,7 @@ function endpoint(url: Secret, ci: Ci): Url {
         throw new IdTokenError('address', ci);
     }
     const kept = url.name === undefined ? Secret.of(written) : Secret.named(url.name, written);
-    return new Url(kept, written.includes('?'), '');
+    return { secret: kept, query: written.includes('?'), added: '' };
 }
 
 /**
