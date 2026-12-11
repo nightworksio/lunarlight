@@ -409,3 +409,18 @@ fn each_fault_says_its_code_its_kind_and_why() {
         assert_eq!(fault.to_string(), said);
     }
 }
+
+#[test]
+fn what_was_received_is_wiped_as_soon_as_all_of_it_is_read() {
+    let mut frames = Frames::new(64);
+    let frame = served(0x81, b"hunter2");
+    frames.space()[..frame.len()].copy_from_slice(&frame);
+    frames.filled(frame.len());
+    assert_eq!(frames.arrived(), Some(Ok(text("hunter2"))));
+    assert_eq!(frames.arrived(), None);
+    assert!(
+        frames.inbox.iter().all(|byte| *byte == 0),
+        "what was read waits for the next read to be wiped"
+    );
+    assert_eq!((frames.start, frames.end), (0, 0));
+}
