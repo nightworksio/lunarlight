@@ -334,6 +334,19 @@ async fn an_answer_that_is_neither_an_upgrade_nor_a_redirect_is_refused() {
 }
 
 #[tokio::test]
+async fn a_url_whose_place_cannot_be_dialed_is_refused_before_anything_is_sent() {
+    // A URL may name port 0, and nothing can be dialed there.
+    let native = Native::new(&Policy::STANDARD.internal_allowed()).unwrap();
+    let refused = native
+        .open(Handshake::new("ws://localhost:0/"))
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert!(refused.to_string().contains("port"), "{refused}");
+}
+
+#[tokio::test]
 async fn a_handshake_not_answered_in_time_is_given_up_on() {
     let (handshake, held, native) = serving(
         |_| String::new(),

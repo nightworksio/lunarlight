@@ -137,6 +137,18 @@ async fn a_policy_that_allows_internal_addresses_connects_by_name() {
 }
 
 #[tokio::test]
+async fn a_name_that_stands_for_nothing_is_unconnected() {
+    // RFC 6761 §6.4: no name under `invalid` stands for an address.
+    let outward = client(internal()).unwrap();
+    let none = outward
+        .dial(Dial::plain("nowhere.invalid", 25).unwrap())
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(none.unanswered(), UnansweredKind::Unconnected);
+}
+
+#[tokio::test]
 async fn nothing_listening_is_unconnected_and_silence_runs_out_of_time() {
     let native = Native::new(&Policy {
         connect: Duration::from_millis(200),
