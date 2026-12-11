@@ -14,7 +14,9 @@
  * - {@link JwkSet}, the keys an issuer publishes, which passes over a member it cannot read, and
  *   {@link Compact}, a JSON Web Signature read within bounds, with its algorithm checked, its key
  *   looked up in a set and its signature checked through the implementation of the ports a caller
- *   hands over; {@link signingInput}, {@link compact} and {@link sign} write one.
+ *   hands over; {@link signingInput}, {@link compact} and {@link sign} write one, and
+ *   {@link jwtHeader} and {@link JwtClaims} write a JWT's header and its claims in the order the
+ *   caller gives them.
  * - {@link VapidKey}, an application server's key on P-256 with the point it carries; {@link Subject}
  *   and {@link Claims}, what a VAPID token holds; {@link vapidToken}, which signs one through the
  *   implementation of the ports a caller hands over, and {@link vapidAuthorization}, the value that
@@ -93,6 +95,7 @@ export {
     sign,
     signingInput,
 } from './jws.ts';
+export { JwtClaims, jwtHeader } from './jwt.ts';
 export { DIGEST_LENGTH, Digest, type Framing, Parts, bucket, rollout } from './parts.ts';
 export { ED25519_SEED_LENGTH, PrivateKey, SharedKey } from './private.ts';
 export {

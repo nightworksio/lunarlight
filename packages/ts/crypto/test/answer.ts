@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
-// `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
+// `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 // `digest/`, `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
@@ -16,6 +16,7 @@ import {
     type Framing,
     Jwk,
     JwkSet,
+    JwtClaims,
     Limits,
     Parts,
     PrivateKey,
@@ -33,6 +34,7 @@ import {
     fromJws,
     httpNameOf,
     jwsNameOf,
+    jwtHeader,
     keyOf,
     rollout,
     signs,
@@ -84,6 +86,20 @@ export async function answer(input: Fields): Promise<unknown> {
     if (path.startsWith('claims/')) {
         fields(input, ['case', 'token']);
         return Compact.read(text(input['token'])).unverifiedClaims();
+    }
+    if (path.startsWith('jwt/')) {
+        fields(input, ['case', 'algorithm', 'key_id', 'claims']);
+        const claims = list(input['claims']).reduce((made: JwtClaims, claim) => {
+            const [name, value] = list(claim);
+            return typeof value === 'string'
+                ? made.text(text(name), value)
+                : made.number(text(name), Number(value));
+        }, new JwtClaims());
+        const keyId = input['key_id'] === undefined ? undefined : text(input['key_id']);
+        return {
+            header: jwtHeader(algorithm(text(input['algorithm'])), keyId) ?? null,
+            claims: claims.written() ?? null,
+        };
     }
     if (path.startsWith('x509/read/')) {
         fields(input, ['case', 'der', 'reading']);
@@ -494,4 +510,9 @@ function pemPrivate(input: Fields): unknown {
         throw new TypeError('the block is not the DER between a BEGIN and an END of its label');
     }
     return { label, lines, shown: block.redacted() };
+}
+
+/** The algorithm a vector names: by its JWS name, or by its name here where JWS gives it none. */
+function algorithm(name: string): Algorithm {
+    return fromJws(name) ?? (name as Algorithm);
 }

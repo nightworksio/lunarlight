@@ -1,5 +1,5 @@
 // The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/crypto/algorithm/`,
-// `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `x509/read/`, `vapid/key/`,
+// `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`, `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`,
 // `vapid/subject/`, `parts/`, `digest/`, `bucket/` and `rollout/`. The cases of `sign/`, `verify/`,
 // `x509/chain/`, `x5c/` and `vapid/token/` are `crypto-rustcrypto`'s, and sealing is the ports',
 // whose implementations are Rust's.
@@ -19,6 +19,7 @@ const OURS = [
     'jwk-set/',
     'jws/',
     'claims/',
+    'jwt/',
     'x509/read/',
     'vapid/key/',
     'vapid/subject/',
