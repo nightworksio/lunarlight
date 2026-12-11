@@ -10,6 +10,7 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
         (Kind::BadUrl, "bad_url"),
         (Kind::BadName, "bad_name"),
         (Kind::BadNamespace, "bad_namespace"),
+        (Kind::BadToken, "bad_token"),
         (Kind::Unsupported, "unsupported"),
         (Kind::NoAgent, "no_agent"),
         (Kind::Malformed, "malformed"),

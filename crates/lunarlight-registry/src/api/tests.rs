@@ -107,6 +107,31 @@ fn each_registry_takes_a_credential_its_own_way_or_none() {
     );
     let api = Api::public(Registry::Npm).token(token()).unwrap();
     assert!(!format!("{api:?}").contains("hunter2"));
+    // A token HTTP Basic carries is refused when it is given where it
+    // cannot carry it, and taken where it is sent another way.
+    for uncarried in ["hunter\n2", "hunter2\u{7f}", "\thunter2"] {
+        let given = || Secret::new(uncarried.to_owned());
+        assert_eq!(
+            reason(Api::public(Registry::Packagist).token(given())),
+            Some(Kind::BadToken),
+            "{uncarried:?}"
+        );
+        assert_eq!(
+            reason(Api::public(Registry::PyPi).account("ci", given())),
+            Some(Kind::BadToken),
+            "{uncarried:?}"
+        );
+        assert!(
+            Api::public(Registry::DockerHub)
+                .account("ci", given())
+                .is_ok()
+        );
+    }
+    // A username that cannot be carried is named before the token.
+    assert_eq!(
+        reason(Api::public(Registry::PyPi).account("a:b", Secret::new("t\n".to_owned()))),
+        Some(Kind::BadName)
+    );
 }
 
 #[test]
@@ -252,18 +277,4 @@ fn a_docker_hub_account_is_exchanged_in_a_sealed_body() {
             .name(),
         None
     );
-}
-
-#[test]
-fn a_token_http_basic_cannot_carry_is_not_sent() {
-    let packagist = Api::public(Registry::Packagist)
-        .token(Secret::new("t\u{7f}".to_owned()))
-        .unwrap();
-    let asked = packagist.get(&format!("{PACKAGIST_API}/p2/a/b.json"), media::JSON, None);
-    assert_eq!(header(&asked, "Authorization"), None);
-    let pypi = Api::public(Registry::PyPi)
-        .account("ci", Secret::new("t\r".to_owned()))
-        .unwrap();
-    let asked = pypi.get(&format!("{PYPI_API}/six/"), media::JSON, None);
-    assert_eq!(header(&asked, "Authorization"), None);
 }

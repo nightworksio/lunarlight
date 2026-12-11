@@ -20,18 +20,17 @@ pub const AGENT: &str = "lunarlight-registry";
 /// The credential a request carries to the registry.
 ///
 /// Each holds a [`Secret`], so its `Debug` shows none. One sent as HTTP
-/// Basic is written as `http` writes it, and a token holding a control
-/// character, which HTTP Basic cannot carry, is not sent: the registry
-/// answers as it does a request without one.
+/// Basic is written as `http` writes it when it is given, so that one HTTP
+/// Basic cannot carry is refused there and never sent without.
 #[derive(Debug, Clone)]
 enum Access {
-    /// A token: npm's, sent as a bearer token, or Private Packagist's,
-    /// sent as HTTP Basic with the user `token`.
-    Token(Secret<String>),
-    /// A token of an account: a private Python index's, sent as HTTP Basic
-    /// with the username, or a Docker Hub personal access token, exchanged
-    /// with the username for a token of Docker Hub's own.
-    Account {
+    /// The `Authorization` every request carries: npm's token as a bearer
+    /// token, Private Packagist's as HTTP Basic with the user `token`, and
+    /// a private Python index's account as HTTP Basic with its username.
+    Sent(SecretText),
+    /// A Docker Hub personal access token of the account `username`,
+    /// exchanged with the username for a token of Docker Hub's own.
+    Exchanged {
         username: String,
         token: Secret<String>,
     },
@@ -108,17 +107,21 @@ impl Api {
     ///
     /// [`Kind::Unsupported`] on crates.io, which is read with none, and on
     /// `PyPI` and Docker Hub, which take a token with its account's username,
-    /// through [`account`](Self::account).
+    /// through [`account`](Self::account); and [`Kind::BadToken`] on
+    /// Packagist where `token` holds an ASCII control character, which HTTP
+    /// Basic cannot carry.
     pub fn token(self, token: Secret<String>) -> Result<Self, Error> {
-        match self.registry {
-            Registry::Npm | Registry::Packagist => Ok(Self {
-                access: Some(Access::Token(token)),
-                ..self
-            }),
+        let sent = match self.registry {
+            Registry::Npm => bearer(token),
+            Registry::Packagist => basic("token", &token)?,
             Registry::CratesIo | Registry::PyPi | Registry::DockerHub => {
-                Err(Error::new(Kind::Unsupported))
+                return Err(Error::new(Kind::Unsupported));
             }
-        }
+        };
+        Ok(Self {
+            access: Some(Access::Sent(sent)),
+            ..self
+        })
     }
 
     /// The same API, each request carrying `token` of the account
@@ -130,9 +133,11 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] on npm, crates.io and Packagist, which take no
-    /// username, and [`Kind::BadName`] where `username` is empty or is one
+    /// username, [`Kind::BadName`] where `username` is empty or is one
     /// HTTP Basic cannot carry: one that holds a `:` or an ASCII control
-    /// character (RFC 7617 §2).
+    /// character (RFC 7617 §2), and [`Kind::BadToken`] on `PyPI` where
+    /// `token` holds an ASCII control character. Docker Hub is sent the
+    /// token in JSON, which carries any.
     pub fn account(self, username: &str, token: Secret<String>) -> Result<Self, Error> {
         if !matches!(self.registry, Registry::PyPi | Registry::DockerHub) {
             return Err(Error::new(Kind::Unsupported));
@@ -145,11 +150,15 @@ impl Api {
         if !carried {
             return Err(Error::new(Kind::BadName));
         }
-        Ok(Self {
-            access: Some(Access::Account {
+        let access = match self.registry {
+            Registry::DockerHub => Access::Exchanged {
                 username: username.to_owned(),
                 token,
-            }),
+            },
+            _ => Access::Sent(basic(username, &token)?),
+        };
+        Ok(Self {
+            access: Some(access),
             ..self
         })
     }
@@ -262,14 +271,8 @@ impl Api {
         }
         let authorization = match (&self.access, self.registry) {
             (_, Registry::DockerHub) => exchanged.map(|token| bearer(token.clone())),
-            (Some(Access::Token(token)), Registry::Packagist) => {
-                Authorization::basic_header("token", token)
-            }
-            (Some(Access::Token(token)), _) => Some(bearer(token.clone())),
-            (Some(Access::Account { username, token }), _) => {
-                Authorization::basic_header(username, token)
-            }
-            (None, _) => None,
+            (Some(Access::Sent(sent)), _) => Some(sent.clone()),
+            (Some(Access::Exchanged { .. }) | None, _) => None,
         };
         match authorization {
             Some(value) => request.header("Authorization", value),
@@ -282,12 +285,9 @@ impl Api {
     /// the username and the token as JSON, sent as a sealed body, so that
     /// no `Debug` of the request shows the token.
     pub(crate) fn exchange(&self) -> Option<Request> {
-        let Some(Access::Account { username, token }) = &self.access else {
+        let Some(Access::Exchanged { username, token }) = &self.access else {
             return None;
         };
-        if self.registry != Registry::DockerHub {
-            return None;
-        }
         let body = serde_json::json!({ "identifier": username, "secret": token.expose() });
         let url = format!("{}/auth/token", self.base);
         let request = Request::new(Method::Post, SecretText::plain(url))
@@ -316,8 +316,8 @@ impl Api {
     pub(crate) fn exchanged(&self, response: &Response) -> Result<Secret<String>, Error> {
         let token = hub::exchanged(checked(response)?)?;
         let named = match &self.access {
-            Some(Access::Account { token, .. } | Access::Token(token)) => token.name(),
-            None => None,
+            Some(Access::Exchanged { token, .. }) => token.name(),
+            Some(Access::Sent(_)) | None => None,
         };
         Ok(match named {
             Some(name) => Secret::named(name, token),
@@ -329,6 +329,17 @@ impl Api {
 /// `token` as a bearer token's `Authorization`.
 fn bearer(token: Secret<String>) -> SecretText {
     SecretText::plain("Bearer ").then_secret(token)
+}
+
+/// `user` and `token` as an `Authorization` of HTTP Basic, as `http`
+/// writes it.
+///
+/// # Errors
+///
+/// [`Kind::BadToken`] where HTTP Basic cannot carry them: the user is
+/// checked before, so it is the token.
+fn basic(user: &str, token: &Secret<String>) -> Result<SecretText, Error> {
+    Authorization::basic_header(user, token).ok_or(Error::new(Kind::BadToken))
 }
 
 #[cfg(test)]

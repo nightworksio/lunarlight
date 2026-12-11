@@ -20,6 +20,11 @@ impl Explain for Error {
                 UNASKED,
                 "Name the API by its HTTPS URL, and the package or the namespace as the registry writes it, such as `vendor/name` on Packagist or `@scope` on npm.",
             ),
+            Kind::BadToken => (
+                "The token cannot be sent as the registry takes it.",
+                UNASKED,
+                "Give the token as the registry issued it, without a control character such as a line break.",
+            ),
             Kind::Unsupported => (
                 "The registry cannot do what was asked of it.",
                 UNASKED,
@@ -80,6 +85,7 @@ mod tests {
     fn each_kind_says_what_it_means_and_what_to_do() {
         for (kind, what) in [
             (Kind::BadName, "The registry, the package or the namespace"),
+            (Kind::BadToken, "The token cannot be sent"),
             (Kind::Unsupported, "The registry cannot do"),
             (Kind::NoAgent, "crates.io refuses"),
             (Kind::NoToken, "The registry refuses the credential"),
