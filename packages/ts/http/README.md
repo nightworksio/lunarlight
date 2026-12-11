@@ -68,8 +68,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   against the date: services copy examples that name the wrong one.
 - `retryAfter` is the wait in seconds: decimal digits, with a fraction where a
   service writes one, or the time from the response's `Date` to the date it
-  names. No sign, exponent or word is read as a number. `header` is the first
-  value of a header, its name in any case.
+  names. No sign, exponent or word is read as a number, and the number is
+  read exactly as it is written, as `units`' `readDecimalDuration` reads it,
+  a part of a nanosecond a whole one. `header` is the first value of a
+  header, its name in any case.
 - `HttpResponse` is what a request came to, as the caller's client received
   it: the status, the headers in order, and the body, or `null` where it was
   longer than the client reads. `headerOf`, `retryAfterOf` and `succeeded`
