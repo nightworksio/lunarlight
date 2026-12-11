@@ -9,7 +9,7 @@ use lunarlight_store_js::message;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use crate::stamp::never_given;
+use crate::stamp::{never_given, respelled};
 
 #[wasm_bindgen]
 extern "C" {
@@ -66,7 +66,7 @@ impl DenoKv {
     }
 
     /// Writes `value` at `key`, or deletes it where there is none, if its
-    /// versionstamp is `expected`. Answers the versionstamp of the write.
+    /// versionstamp is `expected`, as text. Answers the versionstamp of the write.
     fn write(
         &self,
         key: &[String],
@@ -76,6 +76,10 @@ impl DenoKv {
         let store = self.store.clone();
         let key = SendWrapper::new(parts(key));
         SendWrapper::new(async move {
+            // Deno would hold it, and no key's versionstamp is that text.
+            if expected.as_ref().is_some_and(|stamp| respelled(&stamp.0)) {
+                return Ok(None);
+            }
             let expected = expected.map_or(JsValue::NULL, |stamp| stamp.0.into());
             let check = object(&[("key", &key), ("versionstamp", &expected)]);
             let atomic = store.atomic().map_err(failed)?;

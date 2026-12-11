@@ -71,12 +71,14 @@ const wasm = JSON.parse(built.match(/"[^"]*deno_kv_suite\.wasm"/)[0]);
 const out = mkdtempSync(join(tmpdir(), "lunarlight-"));
 try {
   execFileSync("wasm-bindgen", ["--target", "web", "--out-dir", out, "--out-name", "suite", wasm]);
-  const { conformance, initSync, refusals } = await import(pathToFileURL(join(out, "suite.js")));
+  const { conformance, initSync, refusals, respelled } = await import(pathToFileURL(join(out, "suite.js")));
   initSync({ module: readFileSync(join(out, "suite_bg.wasm")) });
 
   using kv = await Deno.openKv(":memory:");
   const suites = [await conformance(kv), await conformance(counting())];
   console.log(suites.every((said) => said === "it conforms") ? "it conforms" : suites.join("\n"));
+  const upper = await respelled(kv);
+  if (upper !== "not held") console.log(upper);
 
   using other = await Deno.openKv(":memory:");
   await other.set(["other"], "text");
