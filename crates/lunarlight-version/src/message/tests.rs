@@ -93,6 +93,53 @@ fn the_text_stands_where_the_block_says_another_version() {
 }
 
 #[test]
+fn a_block_without_a_version_says_none_and_keeps_its_other_fields() {
+    for version in ["", "  dependency-version: next\n"] {
+        let message = SINGLE.replace("  dependency-version: 1.0.2\n", version);
+        let bumps = read(&message);
+        assert_eq!(
+            packages(&bumps),
+            [("serde", Some("1.0.1"), "1.0.2", "text")]
+        );
+        assert_eq!(
+            bumps.updates[0].dependency_type.as_deref(),
+            Some("direct:production")
+        );
+    }
+    // An entry that agrees is taken before one without a version, and that
+    // one before an entry that says another version.
+    let entry = |version: &str, kind: &str| {
+        format!("- dependency-name: serde\n{version}  dependency-type: {kind}\n")
+    };
+    let block = |entries: &[String]| {
+        format!(
+            "Bump serde from 1.0.1 to 1.0.2\n\n---\nupdated-dependencies:\n{}...\n",
+            entries.concat()
+        )
+    };
+    let (agrees, none, other) = (
+        entry("  dependency-version: 1.0.2\n", "agrees"),
+        entry("", "none"),
+        entry("  dependency-version: 9\n", "other"),
+    );
+    // An entry left over that says a version is the block's alone.
+    let left = ("serde", None, "9", "metadata");
+    for (entries, kind, evidence) in [
+        (vec![other.clone(), none.clone(), agrees], "agrees", "both"),
+        (vec![other.clone(), none], "none", "text"),
+        (vec![other], "other", "text_over_metadata"),
+    ] {
+        let bumps = read(&block(&entries));
+        let mut expected = vec![("serde", Some("1.0.1"), "1.0.2", evidence)];
+        if evidence != "text_over_metadata" {
+            expected.push(left);
+        }
+        assert_eq!(packages(&bumps), expected);
+        assert_eq!(bumps.updates[0].dependency_type.as_deref(), Some(kind));
+    }
+}
+
+#[test]
 fn a_package_the_text_does_not_name_is_the_block_s_alone() {
     let message = GROUP.replace("Updates `tokio` from 1.1.0 to 1.2.0\n", "");
     assert_eq!(

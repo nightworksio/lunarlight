@@ -25,9 +25,11 @@
 //! message is text a person may have edited and a bot may have cut short, so
 //! neither is trusted over the other without saying so: for each package the
 //! text names, [`Update::evidence`] says whether the block agrees
-//! ([`Evidence::Both`]), has nothing to say ([`Evidence::Text`]) or gives
-//! another version ([`Evidence::TextOverMetadata`]), and then the text's
-//! versions stand, as they are what the reader of the message sees. A
+//! ([`Evidence::Both`]), has no version to say ([`Evidence::Text`]) or
+//! gives another version ([`Evidence::TextOverMetadata`]), and then the
+//! text's versions stand, as they are what the reader of the message sees.
+//! A block that names the package without a version it reads still gives
+//! its kind of dependency and of update. A
 //! package only the block names is [`Evidence::Metadata`], with no version
 //! it goes from. The block is read as the few lines of YAML Dependabot
 //! writes, never as YAML: no anchors, no nesting, nothing to run away with.
@@ -63,7 +65,9 @@ pub const MOST_FIELD_BYTES: usize = 256;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Evidence {
-    /// The text names it, and the metadata block does not, or is not there.
+    /// The text names it, and the metadata block says no version of it:
+    /// the block does not name it, is not there, or names it without a
+    /// version that reads as one, and then the block's other fields stand.
     Text,
     /// The metadata block names it and the text does not.
     Metadata,
@@ -208,27 +212,28 @@ impl Bumps {
 }
 
 /// `bump` with what the block says of it, taking the block's entry for the
-/// package, the one that agrees on the version first.
+/// package: the first that agrees on the version, else the first with no
+/// version that reads, else the first.
 fn merged(bump: Bump, entries: &mut [Entry]) -> Update {
-    let agrees = |entry: &Entry| {
-        entry
-            .version
-            .as_deref()
-            .and_then(|written| version(written, false))
-            .is_none_or(|written| written == bump.to)
+    let said = |entry: &Entry| {
+        let written = entry.version.as_deref();
+        match written.and_then(|written| version(written, false)) {
+            Some(written) if written == bump.to => Evidence::Both,
+            Some(_) => Evidence::TextOverMetadata,
+            None => Evidence::Text,
+        }
     };
     let named = |entry: &Entry| !entry.used && entry.name == bump.package;
-    let found = entries
-        .iter_mut()
-        .find(|entry| named(entry) && agrees(entry));
-    let (entry, evidence) = match found {
-        Some(entry) => (Some(entry), Evidence::Both),
-        None => (
-            entries.iter_mut().find(|entry| named(entry)),
-            Evidence::TextOverMetadata,
-        ),
-    };
-    let Some(entry) = entry else {
+    let found = [Evidence::Both, Evidence::Text, Evidence::TextOverMetadata]
+        .into_iter()
+        .find_map(|evidence| {
+            let at = entries
+                .iter()
+                .position(|entry| named(entry) && said(entry) == evidence)?;
+            Some((at, evidence))
+        });
+    let found = found.and_then(|(at, evidence)| Some((entries.get_mut(at)?, evidence)));
+    let Some((entry, evidence)) = found else {
         return Update {
             bump,
             dependency_type: None,
