@@ -41,8 +41,12 @@ final class TablesTest extends TestCase
             $tables['CIS'] ?? null,
             array_map(static fn(Ci $ci): array => [$ci->value, $ci->title()], Ci::cases()),
         );
+        // `bad_token`, a token a header cannot carry as it is written, is the crate's alone: this
+        // package does not check one.
+        $kinds = $tables['ID_TOKEN_KINDS'] ?? null;
+        self::assertIsArray($kinds);
         self::assertSame(
-            $tables['ID_TOKEN_KINDS'] ?? null,
+            array_values(array_filter($kinds, static fn(mixed $kind): bool => $kind !== 'bad_token')),
             array_map(static fn(IdTokenKind $kind): string => $kind->value, IdTokenKind::cases()),
         );
         self::assertSame(

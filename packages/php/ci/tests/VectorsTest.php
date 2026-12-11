@@ -35,7 +35,8 @@ use RuntimeException;
  *
  * The request for an ID token a caller makes of a URL and a token it holds itself,
  * `id-token/held-by-the-caller/`, is passed over: this package does not make it, and the extension
- * carries no `ci`, so no PHP engine does.
+ * carries no `ci`, so no PHP engine does. So are the requests whose token a header cannot carry as
+ * it is written, which the crate refuses as `bad_token` and this package does not check.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -45,7 +46,11 @@ final class VectorsTest extends VectorsTestCase
     private const array CARRIED = ['id-token/', 'uses/', 'workflow/', 'action/'];
 
     /** The cases passed over, by the start of their paths. */
-    protected const array PASSED_OVER = ['id-token/held-by-the-caller/'];
+    protected const array PASSED_OVER = [
+        'id-token/azure-pipelines/access-token-unwritable-',
+        'id-token/github-actions/request-token-unwritable-',
+        'id-token/held-by-the-caller/',
+    ];
 
     /** @return array<string, array{string}> */
     #[Override]
