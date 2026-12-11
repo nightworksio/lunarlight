@@ -1,18 +1,11 @@
 // The wait a response's `Retry-After` asks for, read as the Rust crate `lunarlight-http` reads it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { httpDate } from './date.ts';
-import { trimmed } from './trim.ts';
 
 /** A response's headers: each name and value, in the order they were received. */
 export type Headers = readonly (readonly [string, string])[];
-
-/**
- * A character Rust's `str::trim` takes from either end: Unicode's white space, which holds the
- * spaces and tabs HTTP allows around a field's value.
- */
-const WHITE = /\p{White_Space}/u;
 
 /** The longest count of seconds read: anything longer is no wait. */
 const MOST = 64;
@@ -45,7 +38,9 @@ export function retryAfter(headers: Headers): number | undefined {
     if (value === undefined) {
         return undefined;
     }
-    const after = trimmed(value, WHITE);
+    // Rust's `str::trim` takes Unicode's white space, which holds the spaces and tabs HTTP allows
+    // around a field's value.
+    const after = trimmedWhite(value);
     if (utf8(after).length <= MOST && /^\d+(?:\.\d+)?$/.test(after)) {
         const seconds = Number(after);
         return seconds < LONGEST ? seconds : undefined;
