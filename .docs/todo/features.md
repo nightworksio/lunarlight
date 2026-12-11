@@ -640,7 +640,27 @@ the architecture table lands with the crate.
       of its own. Nor a consumer's own wording of an error: the error
       holds what it is worded from.
 
+- [ ] **P9.46 A `Link` field read as it is written.** (agent:
+      `lunarlight-extractor`, S, then `lunarlight-bindings` for the TS
+      twin) Asked 2026-12-11 by a consumer that judges each target
+      itself, so a bad `next` target reaches it to refuse in its own words
+      rather than ending a listing unsaid. Beside `parse` (strict, the
+      default) and `parse_lenient`, a third reading, opt-in (owner,
+      2026-12-11): the field split at each comma outside a `<…>` target
+      and outside a quoted string (backslash escapes within); a piece
+      written as `<target>` and `;`-led parameters is a link, any other is
+      passed over; the target as written, unchecked; parameters named in
+      any case, only the first `rel` counted, `rel` a list split at white
+      space and compared in any case; several field lines read in order.
+      It keeps the 16 KiB and 64-link bound of the others (owner). With
+      `Response`'s reading of it, the TS twin and vectors.
+
 Not now, each with what would change that:
 
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each
   is taken when the owner asks for it.
+- **A private key armoured under another label.** `pem::armour_private`
+  writes `PRIVATE KEY` alone. Only that and `ENCRYPTED PRIVATE KEY` are
+  RFC 7468's labels of a private key; `RSA PRIVATE KEY` and
+  `EC PRIVATE KEY` are older forms with DER of their own. Taken when a
+  caller needs one, its labels a closed set and its PEM a `Secret`.
