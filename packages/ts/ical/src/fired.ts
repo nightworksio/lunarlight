@@ -7,7 +7,7 @@ import type { Alarm } from './alarm.ts';
 import type { Event } from './event.ts';
 import { type Occurrence, Window, expand } from './expand.ts';
 import type { Component } from './tree.ts';
-import { Duration } from './value.ts';
+import { Duration, held } from './value.ts';
 import { DAY } from './walk.ts';
 import { UTC, type Zone } from './zone.ts';
 
@@ -42,6 +42,10 @@ export interface Alarms {
     readonly cutShort: boolean;
 }
 
+/** The repeat of an alarm that says none: it fires once. */
+// Stryker disable next-line BooleanLiteral: a length of nothing is never negative.
+const ONCE: readonly [number, Duration] = [0, new Duration(false, 0, 0)];
+
 /** A length's seconds, its days taken as 24 hours each, signed. */
 function secondsOf(length: Duration): number {
     return (length.negative ? -1 : 1) * (length.days * DAY + length.seconds);
@@ -52,12 +56,11 @@ function secondsOf(length: Duration): number {
  * as RFC 5545 counts a length; nothing outside the instants the crate holds.
  */
 function shifted(zone: Zone, base: number, length: Duration, times: number): number | undefined {
-    const sign = length.negative ? -1 : 1;
-    const days = length.days * times * sign;
-    // A wall clock a zone has none for is no number, and no instant is read from it.
+    const scale = length.negative ? -times : times;
+    const days = length.days * scale;
+    // A wall clock a zone has none for is no number, and no instant is read or held from it.
     const moved = days === 0 ? base : zone.instant(Number(zone.wall(base)) + days * DAY);
-    const at = moved === undefined ? Number.NaN : moved + length.seconds * times * sign;
-    return at >= EARLIEST_TIMESTAMP && at <= LATEST_TIMESTAMP ? at : undefined;
+    return held(Number(moved) + length.seconds * scale);
 }
 
 /** The firings found so far, at most one past {@link MOST_FIRINGS}. */
@@ -82,14 +85,16 @@ class Found {
         first: number,
         zone: Zone,
     ): void {
-        const [count, every] = alarm.repeat() ?? [0, new Duration(false, 0, 0)];
+        const [count, every] = alarm.repeat() ?? ONCE;
         const step = secondsOf(every);
-        const behind = this.#from - first;
+        // The seconds from the first time it fires to the window.
+        const gap = this.#from - first;
         let skipped = 0;
         if (step !== 0) {
-            // Seconds are exact; days on a clock are a day give or take its changes.
-            skipped =
-                every.days === 0 ? Math.ceil(behind / step) : Math.floor((behind - SLACK) / step);
+            // Seconds are exact, so the first repeat in the window is known; days on a clock are a
+            // day give or take its changes, so they are counted from three days before it.
+            // Stryker disable next-line ConditionalExpression: counted from three days before, more repeats before the window are walked past, to the same answer.
+            skipped = every.days === 0 ? Math.ceil(gap / step) : Math.floor((gap - SLACK) / step);
         }
         for (let repeat = Math.max(skipped, 0); repeat <= count; repeat += 1) {
             if (this.fired.length > MOST_FIRINGS) {
@@ -126,7 +131,7 @@ export function fired(
         const trigger = alarm.trigger();
         if ('offset' in trigger) {
             const offset = secondsOf(trigger.offset);
-            const [count, every] = alarm.repeat() ?? [0, new Duration(false, 0, 0)];
+            const [count, every] = alarm.repeat() ?? ONCE;
             back = Math.max(back, offset + count * secondsOf(every));
             ahead = Math.max(ahead, -offset);
         }
@@ -164,10 +169,8 @@ export function fired(
             }
         });
     }
-    const all = found.fired
-        .map((each, order) => [each, order] as const)
-        .sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1])
-        .map(([each]) => each[1]);
+    // The sort is stable: firings at the same instant stay in the order they were found.
+    const all = found.fired.sort((a, b) => a[0] - b[0]).map(([, each]) => each);
     return {
         fired: all.slice(0, MOST_FIRINGS),
         cutShort: expansion.cutShort || all.length > MOST_FIRINGS,

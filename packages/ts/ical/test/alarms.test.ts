@@ -356,3 +356,80 @@ test('a time of a free/busy answer is a moment in UTC, and in four digits of yea
         expect(() => answer.toComponent()).toThrow(refusal('year'));
     }
 });
+
+test('a length of seconds from a time in a fold is exact from that very instant', () => {
+    // Two hours from half past one end at the second half past two of the clock going back.
+    const fired = alarmed(
+        'DTSTART;TZID=Europe/Amsterdam:20261025T013000\r\nDURATION:PT2H',
+        'ACTION:AUDIO',
+        'TRIGGER;RELATED=END:-PT5M',
+    ).alarms(window('2026-10-24T00:00:00Z', '2026-10-26T00:00:00Z'), (name) => name);
+    expect(fired.fired.map((firing) => firing.at)).toEqual([new Date('2026-10-25T01:25:00Z')]);
+});
+
+test('repeats at once fire at once where the window starts at them', () => {
+    const fired = alarmed(
+        'DTSTART:20261224T090000Z',
+        'ACTION:AUDIO',
+        'TRIGGER:-PT5M',
+        'REPEAT:2',
+        'DURATION:PT0S',
+    ).alarms(window('2026-12-24T08:55:00Z', '2026-12-25T00:00:00Z'), () => undefined);
+    expect(fired.fired.map((firing) => firing.repeat)).toEqual([0, 1, 2]);
+});
+
+test('the times of events are looked for as far back as their alarms reach, and no further', () => {
+    const repeated = alarmed(
+        'DTSTART:20261220T090000Z',
+        'ACTION:AUDIO',
+        'TRIGGER:PT0S',
+        'REPEAT:10',
+        'DURATION:P1D',
+    ).alarms(window('2026-12-28T00:00:00Z', '2026-12-29T00:00:00Z'), () => undefined);
+    expect(repeated.fired.map((firing) => firing.repeat)).toEqual([8]);
+    // A time every day from 1990: a walk from the window is a few days, and one from 1970 more
+    // days than are named at most.
+    const often = alarmed(
+        'DTSTART:19900101T000000Z\r\nRRULE:FREQ=DAILY',
+        'ACTION:AUDIO',
+        'TRIGGER:PT0S',
+    ).alarms(window('2026-06-01T00:00:00Z', '2026-06-03T00:00:00Z'), () => undefined);
+    expect([often.fired.length, often.cutShort]).toEqual([2, false]);
+});
+
+test('firings are in the order of their instants, those at one instant in the order found', () => {
+    const fired = calendar(
+        'BEGIN:VEVENT',
+        'UID:a',
+        'DTSTART:20261224T090000Z',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER:-PT1H',
+        'END:VALARM',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20261224T070000Z',
+        'END:VALARM',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER;VALUE=DATE-TIME:20261224T080000Z',
+        'END:VALARM',
+        'END:VEVENT',
+    ).alarms(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
+    expect(fired.fired.map((firing) => [firing.at.toISOString(), firing.index])).toEqual([
+        ['2026-12-24T07:00:00.000Z', 1],
+        ['2026-12-24T08:00:00.000Z', 0],
+        ['2026-12-24T08:00:00.000Z', 2],
+    ]);
+});
+
+test('as many firings as are answered at most are every one there is', () => {
+    const fired = alarmed(
+        'DTSTART:20261224T090000Z',
+        'ACTION:AUDIO',
+        'TRIGGER:-PT5M',
+        'REPEAT:9999',
+        'DURATION:PT0S',
+    ).alarms(window('2026-12-24T00:00:00Z', '2026-12-25T00:00:00Z'), () => undefined);
+    expect([fired.fired.length, fired.cutShort]).toEqual([MOST_FIRINGS, false]);
+});
