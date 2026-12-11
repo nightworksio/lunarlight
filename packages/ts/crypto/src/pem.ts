@@ -76,9 +76,14 @@ export function unarmour(text: string): Pem {
     return { label, der };
 }
 
-/** Refuses a label RFC 7468 does not allow, or one that names a private key. */
+/**
+ * Refuses a label RFC 7468 does not allow (section 3), or one that names a private key: it allows
+ * characters from `!` to `~` other than `-`, with a single space or hyphen between two of them, and
+ * may be empty. Its characters and what stands between them are read apart, as a group repeated
+ * over a label would take a frame of the stack for each character.
+ */
 function publicLabel(label: string): void {
-    if (!/^(?:[\x21-\x2c\x2e-\x7e](?:[ -]?[\x21-\x2c\x2e-\x7e])*)?$/.test(label)) {
+    if (!/^[\x20-\x7e]*$/.test(label) || /^[ -]|[ -]$|[ -]{2}/.test(label)) {
         throw new PemError('label');
     }
     if (label.endsWith(PRIVATE)) {

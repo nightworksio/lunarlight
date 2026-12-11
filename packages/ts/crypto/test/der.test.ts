@@ -134,11 +134,12 @@ describe('a PEM block', () => {
     });
 
     test('has a label RFC 7468 allows, and is one block alone', () => {
-        for (const label of [' A', 'A ', 'A  B', 'A- B', '-A', 'A\tB', 'É']) {
+        for (const label of [' A', 'A ', 'A  B', 'A- B', '-A', 'A-', 'A--B', 'A\tB', 'É']) {
             expect(() => pem.armour(label, bytes(1)), label).toThrow(
                 expect.objectContaining({ kind: 'label' }),
             );
         }
+        expect(pem.unarmour(pem.armour('A-B C!', bytes(1))).label).toBe('A-B C!');
         const block = pem.armour('X509 CRL', bytes(1));
         for (const text of [`${block}${block}`, 'AQ==', `x${block}`]) {
             expect(() => pem.unarmour(text)).toThrow(expect.objectContaining({ kind: 'armour' }));
