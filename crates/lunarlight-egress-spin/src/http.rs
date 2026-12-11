@@ -54,11 +54,12 @@ pub fn client(policy: Policy) -> Result<Egress<SpinHttp, NoResolver>, Unkept> {
 impl Http for SpinHttp {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
         poll_fn(move |_| {
-            Poll::Ready(
-                self.exchange(&request).map_err(|Failed(unanswered, why)| {
-                    HttpError::new(unanswered, &request.url, why)
-                }),
-            )
+            Poll::Ready(Asked::of(&request).and_then(|asked| {
+                self.exchange(&request, &asked)
+                    .map_err(|Failed(unanswered, why)| {
+                        HttpError::new(unanswered, &request.url, why)
+                    })
+            }))
         })
     }
 }
@@ -95,10 +96,9 @@ impl Deadline {
 }
 
 impl SpinHttp {
-    /// What the host answers `request` with.
-    fn exchange(&self, request: &Request) -> Result<Response, Failed> {
-        let asked = Asked::of(request).map_err(Failed::refused)?;
-        let outgoing = outgoing(request.method, &asked)?;
+    /// What the host answers `request`, which is `asked`, with.
+    fn exchange(&self, request: &Request, asked: &Asked) -> Result<Response, Failed> {
+        let outgoing = outgoing(request.method, asked)?;
         let unsent = |()| Failed::refused("the host gave it no body");
         let body = outgoing.body().map_err(unsent)?;
         let options = RequestOptions::new();

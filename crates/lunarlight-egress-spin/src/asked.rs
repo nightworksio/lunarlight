@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use lunarlight_egress::{counted, held_to_addresses};
-use lunarlight_http::{Method, Request};
+use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
 use url::{Position, Url};
 
 /// A request in the parts `wasi:http` takes one in. It holds them with their
@@ -20,18 +20,20 @@ pub(crate) struct Asked {
 }
 
 impl Asked {
-    /// `request` in its parts, or why it cannot be sent: first a header that
+    /// `request` in its parts, or why it cannot be sent: first what no
+    /// client sends, as [`Request::unsendable`] says, such as a header that
     /// cannot be written as one header, which the host would refuse in words
-    /// of its own.
-    pub(crate) fn of(request: &Request) -> Result<Self, String> {
-        if let Some(refused) = request.headers.unsendable() {
-            return Err(refused.to_string());
+    /// of its own; then what this host cannot keep or read.
+    pub(crate) fn of(request: &Request) -> Result<Self, HttpError> {
+        if let Some(refused) = request.unsendable() {
+            return Err(refused);
         }
+        let refused = |why: &str| HttpError::new(UnansweredKind::Refused, &request.url, why);
         if let Some(why) = held_to_addresses(request.addresses.as_deref()) {
-            return Err(why.to_owned());
+            return Err(refused(why));
         }
         let url =
-            Url::parse(&request.url.expose()).map_err(|_| "its URL cannot be read".to_owned())?;
+            Url::parse(&request.url.expose()).map_err(|_| refused("its URL cannot be read"))?;
         let mut headers: Vec<(String, Vec<u8>)> = request
             .headers
             .iter()
@@ -68,6 +70,14 @@ mod tests {
 
     fn request(method: Method, url: &str) -> Request {
         Request::new(method, SecretText::plain(url))
+    }
+
+    /// Why `request` is refused, where it is, as a refusal.
+    fn refused(request: &Request) -> Option<String> {
+        Asked::of(request).err().map(|refused| {
+            assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+            refused.reason().to_owned()
+        })
     }
 
     #[test]
@@ -118,22 +128,26 @@ mod tests {
             ..request(Method::Get, "https://api.example/")
         };
         assert_eq!(
-            Asked::of(&held).err().as_deref(),
+            refused(&held).as_deref(),
             Some("it is held to addresses, and this host looks names up itself")
         );
         assert_eq!(
-            Asked::of(&request(Method::Get, "/path")).err().as_deref(),
+            refused(&request(Method::Get, "/path")).as_deref(),
             Some("its URL cannot be read")
         );
-        let broken = Request {
-            addresses: Some(Vec::new()),
-            ..request(Method::Get, "/path").header("X-Test", SecretText::plain("a\r\nb"))
-        };
-        assert_eq!(
-            Asked::of(&broken).err().as_deref(),
-            Some("a header's value holds no carriage return, line feed or NUL, at byte 1"),
-            "a header that cannot be written is said first"
-        );
+        // What no client sends is refused as every client refuses it, first.
+        for unsent in [
+            Request {
+                addresses: Some(Vec::new()),
+                ..request(Method::Get, "/path").header("X-Test", SecretText::plain("a\r\nb"))
+            },
+            Request {
+                addresses: Some(Vec::new()),
+                ..request(Method::Get, "/path")
+            },
+        ] {
+            assert_eq!(Asked::of(&unsent).err(), unsent.unsendable(), "{unsent}");
+        }
     }
 
     #[test]
