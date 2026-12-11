@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "send/untimed/a-named-wait-is-not-taken",
+  "input": {
+    "untimed": true,
+    "answers": [
+      {
+        "status": 429,
+        "headers": [
+          [
+            "Retry-After",
+            "1"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 429
+      }
+    }
+  }
+}

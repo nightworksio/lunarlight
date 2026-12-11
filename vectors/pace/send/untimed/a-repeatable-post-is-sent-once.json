@@ -1,0 +1,23 @@
+{
+  "component": "pace",
+  "case": "send/untimed/a-repeatable-post-is-sent-once",
+  "input": {
+    "untimed": true,
+    "method": "POST",
+    "repeatable": true,
+    "answers": [
+      {
+        "status": 502
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 502
+      }
+    }
+  }
+}

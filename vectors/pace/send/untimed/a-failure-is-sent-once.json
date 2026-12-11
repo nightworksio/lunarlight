@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "send/untimed/a-failure-is-sent-once",
+  "input": {
+    "untimed": true,
+    "answers": [
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

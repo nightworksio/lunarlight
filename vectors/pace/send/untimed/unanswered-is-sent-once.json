@@ -1,0 +1,22 @@
+{
+  "component": "pace",
+  "case": "send/untimed/unanswered-is-sent-once",
+  "input": {
+    "untimed": true,
+    "answers": [
+      {
+        "unanswered": "unconnected"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "unanswered": "unconnected",
+        "attempts": 1
+      }
+    }
+  }
+}
