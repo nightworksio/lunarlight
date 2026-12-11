@@ -11,20 +11,14 @@
 //! secured, unless what opened it allowed cleartext.
 
 use lunarlight_http::{HttpError, Method, Request};
-use lunarlight_secret::{Secret, SecretText, Segment};
-use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
+use lunarlight_socket::{
+    Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, NotASocket, WebSockets,
+};
 
 use super::Egress;
 use crate::outward::{self, Inward};
 use crate::policy::{Outward, SpecialUse};
 use crate::resolver::Resolver;
-
-/// The schemes a WebSocket's URL is read with, each as the web scheme whose
-/// host and port rules it shares.
-const AS_WEB: &[(&str, &str)] = &[("ws", "http"), ("wss", "https")];
-
-/// The same, back.
-const AS_SOCKET: &[(&str, &str)] = &[("http", "ws"), ("https", "wss")];
 
 impl<C, R: Resolver> Egress<C, R> {
     /// `dial`, as the policy lets it be made, or why it may not be: held to
@@ -84,33 +78,45 @@ impl<C, R: Resolver> Egress<C, R> {
     /// held to the addresses its host was checked against, where the policy
     /// checks names.
     ///
-    /// Its URL is read as the web URL it shares a host and a port with, and
-    /// judged as a request to that URL is, then spelled back. A socket that
-    /// is not secured sends no secret in its handshake, unless the handshake
-    /// allows cleartext. Every handshake passes here; it is public as
+    /// Its URL is read as every adapter reads it, `socket`'s
+    /// `Handshake::place`, and refused where no socket is opened to it;
+    /// then the web URL it shares a host and a port with is judged as a
+    /// request to it is, and spelled back. A socket that is not secured
+    /// sends no secret in its handshake, unless the handshake allows
+    /// cleartext. Every handshake passes here; it is public as
     /// [`dialing`](Self::dialing) is.
     ///
     /// # Errors
     ///
     /// Where the policy does not let it be sent, as [`Inward`] says.
     pub async fn opening(&self, handshake: Handshake) -> Result<Handshake, Inward> {
-        let url = rescheme(&handshake.url, AS_WEB).ok_or(Inward::Nameless)?;
+        let url = handshake.web().map_err(unplaced)?;
         let request = Request {
             addresses: handshake.addresses.clone(),
             ..Request::new(Method::Get, url)
         };
         let judged = self.judged(request).await?;
         // The policy spells a URL with a web scheme, so it reads back.
-        let url = rescheme(&judged.url, AS_SOCKET).ok_or(Inward::Nameless)?;
         let handshake = Handshake {
-            url,
             addresses: judged.addresses,
             ..handshake
-        };
-        if !handshake.secured() && !handshake.cleartext && handshake.holds_secret() {
+        }
+        .at_web(&judged.url)
+        .map_err(unplaced)?;
+        if handshake.exposes_secret() {
             return Err(Inward::Cleartext);
         }
         Ok(handshake)
+    }
+}
+
+/// Why a handshake is refused whose URL no socket is opened to: one that
+/// names a user is refused as a request's URL is, and any other names no
+/// host a socket reaches.
+const fn unplaced(why: NotASocket) -> Inward {
+    match why {
+        NotASocket::User => Inward::Addressed,
+        _ => Inward::Nameless,
     }
 }
 
@@ -123,65 +129,5 @@ impl<W: WebSockets, R: Resolver> WebSockets for Egress<W, R> {
             .map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
         let socket = self.client.open(handshake.clone()).await?;
         Ok(Box::new(Guarded::socket(socket, &handshake)))
-    }
-}
-
-/// `url` with its scheme replaced as `schemes` pair them, any case of it
-/// matched, or nothing where it has none of them.
-///
-/// The scheme is in the first part of the text. Where that part is a
-/// secret, the part with its scheme replaced is one too, and its value is
-/// written once, into the secret that holds it.
-fn rescheme(url: &SecretText, schemes: &[(&str, &str)]) -> Option<SecretText> {
-    let (first, rest) = url.segments().split_first()?;
-    let replaced = |text: &str| {
-        let (scheme, after) = text.split_once(':')?;
-        let (_, to) = schemes
-            .iter()
-            .find(|(from, _)| scheme.eq_ignore_ascii_case(from))?;
-        Some(format!("{to}:{after}"))
-    };
-    let mut rewritten = match first {
-        Segment::Plain(text) => SecretText::plain(replaced(text)?),
-        Segment::Secret(secret) => SecretText::secret(Secret::new(replaced(secret.expose())?)),
-    };
-    for segment in rest {
-        rewritten = match segment {
-            Segment::Plain(text) => rewritten.then(text.as_str()),
-            Segment::Secret(secret) => rewritten.then_secret(secret.clone()),
-        };
-    }
-    Some(rewritten)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_scheme_is_replaced_in_any_case_and_the_secrets_stay_where_they_were() {
-        let ticket =
-            SecretText::plain("WSS://push.example/?ticket=").then_secret(Secret::new("t-1"));
-        let web = rescheme(&ticket, AS_WEB).unwrap();
-        assert_eq!(web.expose().as_str(), "https://push.example/?ticket=t-1");
-        assert_eq!(web.redacted(), "https://push.example/?ticket=[REDACTED]");
-        let back = rescheme(&web, AS_SOCKET).unwrap();
-        assert_eq!(back.expose().as_str(), "wss://push.example/?ticket=t-1");
-    }
-
-    #[test]
-    fn a_url_held_whole_as_a_secret_is_one_still() {
-        let whole = SecretText::secret(Secret::new("ws://gateway.example/?t=1"));
-        let web = rescheme(&whole, AS_WEB).unwrap();
-        assert_eq!(web.expose().as_str(), "http://gateway.example/?t=1");
-        assert!(matches!(web.segments(), [Segment::Secret(_)]));
-    }
-
-    #[test]
-    fn a_url_of_another_scheme_or_none_is_not_rewritten() {
-        for url in ["https://gateway.example/", "gateway.example", "", "wss"] {
-            assert_eq!(rescheme(&SecretText::plain(url), AS_WEB), None, "{url}");
-        }
-        assert_eq!(rescheme(&SecretText::default(), AS_WEB), None);
     }
 }

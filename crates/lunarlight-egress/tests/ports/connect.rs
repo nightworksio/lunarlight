@@ -193,6 +193,16 @@ fn a_handshake_is_judged_as_a_request_to_its_web_url_and_spelled_back() {
         ("https://api.out-there/", Inward::Nameless),
         ("wss://user@api.out-there/", Inward::Addressed),
         ("wss://localhost./", Inward::SpecialUse("localhost")),
+        // A browser reads each of these as a URL of `api.out-there`, and
+        // no adapter opens a socket to it: each is refused as the adapters
+        // read it, so nothing is judged that is not opened.
+        (
+            "wss://api.out-there\\@elsewhere.example/",
+            Inward::Addressed,
+        ),
+        ("wss:///api.out-there/", Inward::Nameless),
+        ("wss://api.out-there/a b", Inward::Nameless),
+        ("wss://api.out-there:/", Inward::Nameless),
     ] {
         let refused = opened(Policy::STANDARD, &resolver, Handshake::new(url));
         assert_eq!(refused, Err(why), "{url}");

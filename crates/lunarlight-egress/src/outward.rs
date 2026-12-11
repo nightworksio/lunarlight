@@ -51,7 +51,8 @@ pub enum Inward {
     /// The URL is not one that names a host by a scheme it may be sent by,
     /// `http` and `https` for a request and `ws` and `wss` for a WebSocket,
     /// or its name has an empty label, as `localhost..` has, which no DNS
-    /// name has.
+    /// name has. A WebSocket's URL is also refused where no adapter opens a
+    /// socket to it, as `socket`'s `Handshake::place` reads it.
     Nameless,
     /// The URL names a user. Readers of a URL disagree about where a user
     /// ends and the host begins, and some clients refuse one outright. A
