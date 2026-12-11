@@ -117,6 +117,28 @@ export class Link {
         return read(text, 'lenient');
     }
 
+    /**
+     * Every link in `text` as it is written, its target unchecked, in the order they were written:
+     * for a caller that judges each target itself, so that a target no strict reading takes
+     * reaches it to be refused in its own words, rather than passed over unsaid.
+     *
+     * The text is split into links as {@link Link.parseLenient} splits it, at each comma outside a
+     * target and a quoted string, and a part written as `<target>` and the parameters each `;`
+     * leads is a link: any other part is passed over, and so is one with more than
+     * {@link Link.MOST_PARAMETERS} parameters. The target is whatever stands between the `<` and
+     * the first `>`, a space, a control character or another `<` among it, so it is held apart from
+     * a {@link Link}'s, as a {@link WrittenLink}'s {@link WrittenLink.targetUnchecked}. The
+     * parameters are read as for any link: each named in any case, and the relations those of the
+     * first `rel`, split at white space and matched in any case.
+     *
+     * @throws {LinkError} where the text is longer than {@link Link.MOST_BYTES}, or holds more than
+     *   {@link Link.MOST_LINKS} links that can be read: the bounds are the same as for the other
+     *   readings, and a field past them is refused whole
+     */
+    static parseAsWritten(text: string): WrittenLink[] {
+        return read(text, 'as_written').map((link) => new WrittenLink(link));
+    }
+
     /** Where the link leads, as it was written. */
     target(): SecretText {
         return this.#target;
@@ -159,6 +181,51 @@ export class Link {
 }
 
 /**
+ * One link as it is written, its target unchecked, as {@link Link.parseAsWritten} reads it.
+ *
+ * Its target may hold what no URI reference does, a space, a control character or a `<`, so it is
+ * no {@link Link}, and is reached through {@link WrittenLink.targetUnchecked} alone: a caller that
+ * follows it judges it first. It is held as a secret, as a {@link Link}'s is, and is printed
+ * redacted.
+ */
+export class WrittenLink {
+    readonly #link: Link;
+
+    /** @internal */
+    constructor(link: Link) {
+        this.#link = link;
+    }
+
+    /**
+     * Where the link leads, as it was written and unchecked: whatever stands between its `<` and
+     * its first `>`.
+     */
+    targetUnchecked(): SecretText {
+        return this.#link.target();
+    }
+
+    /** What the link is to the response, as {@link Link.relations} says. */
+    relations(): readonly string[] {
+        return this.#link.relations();
+    }
+
+    /** Whether the link is `relation` to the response, whatever its case, as {@link Link.is} says. */
+    is(relation: string): boolean {
+        return this.#link.is(relation);
+    }
+
+    /** The value of the parameter `name`, as {@link Link.parameter} says. */
+    parameter(name: string): SecretText | undefined {
+        return this.#link.parameter(name);
+    }
+
+    /** Every parameter, as {@link Link.parameters} says. */
+    parameters(): readonly (readonly [string, SecretText])[] {
+        return this.#link.parameters();
+    }
+}
+
+/**
  * Every link of the `Link` fields of `headers`, in the order they were written: the fields read as
  * one list, so the bytes and the links are counted across all of them. None where there is no
  * `Link`. Nothing is read of a field that is not whole: a list missing links reads as a shorter
@@ -183,11 +250,22 @@ export function linksLenientIn(headers: Headers): Link[] {
 }
 
 /**
+ * Every link of the `Link` fields of `headers` as it is written, its target unchecked, in the order
+ * they were written, as {@link Link.parseAsWritten} reads them.
+ *
+ * @throws {LinkError} where the fields together are longer or hold more links that can be read than
+ *   are read: the bounds are the same as for {@link linksIn}
+ */
+export function linksAsWrittenIn(headers: Headers): WrittenLink[] {
+    return linksRead(headers, (text) => Link.parseAsWritten(text));
+}
+
+/**
  * Every link of the `Link` fields of `headers`, each field read by `read` and the bounds held
  * across all of them: the fields are one list.
  */
-function linksRead(headers: Headers, read: (text: string) => Link[]): Link[] {
-    const links: Link[] = [];
+function linksRead<T>(headers: Headers, read: (text: string) => T[]): T[] {
+    const links: T[] = [];
     let length = 0;
     for (const [name, value] of headers) {
         if (lowered(name) !== 'link') {
@@ -207,9 +285,10 @@ function linksRead(headers: Headers, read: (text: string) => Link[]): Link[] {
 
 /**
  * How a field's links are read: as RFC 8288 writes them, the field refused at the first that is
- * not or each that is not passed over.
+ * not or each that is not passed over, or as the lenient reading reads them with the target
+ * unchecked.
  */
-type Rule = 'strict' | 'lenient';
+type Rule = 'strict' | 'lenient' | 'as_written';
 
 /** Every link in `text`, read by `rule`. */
 function read(text: string, rule: Rule): Link[] {
@@ -223,14 +302,14 @@ function read(text: string, rule: Rule): Link[] {
             continue;
         }
         // Strictly, a field of more links than are read is refused before the one past the bound
-        // is looked at; leniently, only a link that can be read counts, so the bound is checked
+        // is looked at; otherwise only a link that can be read counts, so the bound is checked
         // once one is.
         if (rule === 'strict' && links.length === Link.MOST_LINKS) {
             throw new LinkError('too_many');
         }
         let link: Link;
         try {
-            link = new Reader(element).link();
+            link = new Reader(element).link(rule !== 'as_written');
         } catch (refused) {
             if (rule === 'strict' || !(refused instanceof LinkError)) {
                 throw refused;
@@ -347,11 +426,12 @@ class Reader {
 
     /**
      * The element read whole as a link: `<target>` and its parameters, and nothing after them but
-     * white space.
+     * white space. Where `checked`, the target is held to the grammar of a URI reference: no white
+     * space, control character or `<` in it.
      */
-    link(): Link {
+    link(checked: boolean): Link {
         this.#space();
-        const link = this.#link();
+        const link = this.#link(checked);
         this.#space();
         if (this.#at < this.#text.length) {
             throw new LinkError('malformed');
@@ -364,7 +444,7 @@ class Reader {
     }
 
     /** `<target>` and its parameters. */
-    #link(): Link {
+    #link(checked: boolean): Link {
         if (this.#text[this.#at] !== '<') {
             throw new LinkError('malformed');
         }
@@ -373,7 +453,7 @@ class Reader {
             throw new LinkError('malformed');
         }
         const target = this.#text.slice(this.#at + 1, close);
-        if (/[<\p{White_Space}\p{Cc}]/u.test(target)) {
+        if (checked && /[<\p{White_Space}\p{Cc}]/u.test(target)) {
             throw new LinkError('malformed');
         }
         this.#at = close + 1;

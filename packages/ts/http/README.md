@@ -118,7 +118,12 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   `too_long`, `too_many` or `malformed`. `linksLenientOf` and
   `Link.parseLenient` pass over a link that cannot be read, to the next
   comma outside a target and a quoted string, and read the rest within the
-  same bounds, for a service that writes one link no reader takes.
+  same bounds, for a service that writes one link no reader takes: a `<`
+  opens a target only where a link starts, and a `"` a quoted string only
+  where a named parameter's value starts. `linksAsWrittenOf` and
+  `Link.parseAsWritten` split the field the same way and keep each link
+  whatever its target holds, as a `WrittenLink` whose `targetUnchecked` is
+  for a caller that judges each target itself.
 - `timestamp` reads an RFC 3339 timestamp, with what ISO 8601 also allows of
   it and any RFC 9557 annotations, as its seconds since 1970 and the
   nanoseconds after them: a float holds no nanoseconds this far from 1970,

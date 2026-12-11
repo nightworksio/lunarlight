@@ -3,7 +3,14 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { Link, LinkError, type LinkFault, linksLenientOf, linksOf } from '../src/index.ts';
+import {
+    Link,
+    LinkError,
+    type LinkFault,
+    linksAsWrittenOf,
+    linksLenientOf,
+    linksOf,
+} from '../src/index.ts';
 
 function fault(text: string): LinkFault | undefined {
     try {
@@ -143,4 +150,85 @@ test("leniently a response's Link fields are one list, each link that cannot be 
     expect(linksLenientOf(response).map((link) => link.target().expose())).toEqual(['/c', '/d']);
     expect(() => linksOf(response)).toThrow(LinkError);
     expect(linksLenientOf({ status: 200, headers: [], body: '' })).toEqual([]);
+});
+
+function written(text: string): string[] {
+    return Link.parseAsWritten(text).map((link) => link.targetUnchecked().expose());
+}
+
+test('as written a target is kept unchecked and what is no link passed over', () => {
+    const cases: [string, string[]][] = [
+        ['</a b>; rel=next, </c>', ['/a b', '/c']],
+        ['<a<b>, <\u0001>, <>', ['a<b', '\u0001', '']],
+        // A comma in a target is a part of it, as in every reading.
+        ['<a b,c>; rel=x, </d>', ['a b,c', '/d']],
+        ['</a, </b>, </c>', ['/a, </b', '/c']],
+        // What is not `<target>` and its parameters is passed over.
+        ['nowhere, </a> </b>, </c>; =x, </d>; rel=next x, </e>', ['/e']],
+        ['</a>; rel=<x, </b>; rel=ne"xt, </c>', ['/c']],
+        ['</a>; title="x, y" z, </d>', ['/d']],
+        ['</a>; title="\u0001", </d>', ['/d']],
+        ['</a, </b, </c', []],
+        ['</a>; title="x\\', []],
+        ['</a>, </b', ['/a']],
+        ['', []],
+        [' , ,</a>,', ['/a']],
+        [`</a>${';x'.repeat(Link.MOST_PARAMETERS + 1)}, </b>`, ['/b']],
+    ];
+    for (const [text, read] of cases) {
+        expect(written(text), text).toEqual(read);
+    }
+});
+
+test("as written a link's parameters and relations are read as any link's", () => {
+    const [link] = Link.parseAsWritten(
+        '</a b>; REL="Next  last"; rel=prev; Title="the \\"end\\""; anchor=x',
+    );
+    expect(link?.relations()).toEqual(['Next', 'last']);
+    expect(link?.is('next')).toBe(true);
+    expect(link?.is('LAST')).toBe(true);
+    expect(link?.is('prev')).toBe(false);
+    expect(link?.parameter('TITLE')?.expose()).toBe('the "end"');
+    expect(link?.parameters().map(([name]) => name)).toEqual(['rel', 'rel', 'title', 'anchor']);
+    expect(link?.targetUnchecked().redacted()).toBe('[REDACTED]');
+    expect(inspect(link?.targetUnchecked())).toBe('[REDACTED]');
+    expect(link?.parameter('anchor')?.redacted()).toBe('[REDACTED]');
+});
+
+test('as written the bounds are the same', () => {
+    const listed = Array<string>(Link.MOST_LINKS).fill('<a b>').join(',');
+    expect(written(`${listed},x`)).toHaveLength(Link.MOST_LINKS);
+    expect(() => Link.parseAsWritten(`${listed},<b>`)).toThrow(LinkError);
+    expect(() => Link.parseAsWritten(`</a>${' '.repeat(Link.MOST_BYTES - 3)}`)).toThrow(
+        'its links are longer than are read',
+    );
+});
+
+test("as written a response's Link fields are one list, each target unchecked", () => {
+    const response = {
+        status: 200,
+        headers: [
+            ['Link', '</a b>; rel=prev, nowhere, </c>; rel=next'],
+            ['link', '</d>; rel=last'],
+        ] as [string, string][],
+        body: '',
+    };
+    const links = linksAsWrittenOf(response);
+    expect(links.map((link) => link.targetUnchecked().expose())).toEqual(['/a b', '/c', '/d']);
+    expect(links[2]?.is('last')).toBe(true);
+    expect(linksAsWrittenOf({ status: 200, headers: [], body: '' })).toEqual([]);
+    const half = Array<string>(Link.MOST_LINKS / 2)
+        .fill('< >')
+        .join(',');
+    const counted = (extra: string): number =>
+        linksAsWrittenOf({
+            status: 200,
+            headers: [
+                ['Link', half],
+                ['Link', `${half}${extra}`],
+            ],
+            body: '',
+        }).length;
+    expect(counted(',x')).toBe(Link.MOST_LINKS);
+    expect(() => counted(',< >')).toThrow(LinkError);
 });

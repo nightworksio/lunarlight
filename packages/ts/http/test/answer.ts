@@ -24,7 +24,7 @@ import {
     JAR_TOTAL,
     Jar,
     JarError,
-    type Link,
+    Link,
     MediaType,
     type MediaReading,
     type Member,
@@ -38,6 +38,7 @@ import {
     dictionary,
     httpDate,
     isToken,
+    linksAsWrittenOf,
     linksLenientOf,
     linksOf,
     originOf,
@@ -51,6 +52,7 @@ import {
     jsonBodyOf,
     withJson,
     type Unanswered,
+    type WrittenLink,
     connected,
     unsent,
     cookieHeader,
@@ -183,6 +185,9 @@ export function answer(input: Fields): unknown {
     if (path.startsWith('link/')) {
         fields(input, ['case', 'headers', 'reading']);
         const response = { status: 200, headers: headersOf(input), body: '' };
+        if (input['reading'] === 'as_written') {
+            return linksAsWrittenOf(response).map(shown);
+        }
         const read = readingOf(input) === 'lenient' ? linksLenientOf : linksOf;
         return read(response).map(shown);
     }
@@ -521,9 +526,9 @@ function percent(input: Fields, path: string): unknown {
 }
 
 /** A link as a vector writes it: its target, its relations and its parameters, all exposed. */
-function shown(link: Link): unknown {
+function shown(link: Link | WrittenLink): unknown {
     return {
-        target: link.target().expose(),
+        target: (link instanceof Link ? link.target() : link.targetUnchecked()).expose(),
         relations: link.relations(),
         parameters: link.parameters().map(([name, value]) => [name, value.expose()]),
     };

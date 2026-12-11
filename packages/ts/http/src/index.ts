@@ -57,7 +57,7 @@ export {
     uuidText,
 } from './idempotency.ts';
 export { JAR_PER_KEY, JAR_TOTAL, Jar, JarError, type JarKind, type Scope } from './jar.ts';
-export { Link, LinkError, type LinkFault } from './link.ts';
+export { Link, LinkError, type LinkFault, WrittenLink } from './link.ts';
 export {
     FORM_TYPE,
     HTML_TYPE,
@@ -86,6 +86,7 @@ export {
     type HttpResponse,
     cookiesSetBy,
     headerOf,
+    linksAsWrittenOf,
     linksLenientOf,
     linksOf,
     mediaTypeOf,
