@@ -5,6 +5,7 @@ import {
     longerThan,
     lossy,
     textOf,
+    trimmedWhiteEnd,
     utf8,
     validUpTo,
     widthOf,
@@ -65,12 +66,9 @@ export class Row {
 
     /** Whether no cell holds anything but white space, as the empty line at the end of an export does not. */
     isBlank(): boolean {
-        return this.#cells.every((cell) => BLANK.test(cell));
+        return this.#cells.every((cell) => trimmedWhiteEnd(cell) === '');
     }
 }
-
-/** A cell of nothing but the white space of Unicode, as Rust's `trim` takes it off. */
-const BLANK = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/;
 
 /** The rows of a file, with the delimiter they were cut at and the encoding they were read in. */
 export class Table {
