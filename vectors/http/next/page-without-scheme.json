@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/page-without-scheme",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</x>; rel=next"
+      ]
+    ],
+    "page": "/v2/a/tags/list"
+  },
+  "expect": {
+    "error": "elsewhere",
+    "origin": null
+  }
+}

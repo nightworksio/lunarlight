@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/no-origin",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<ftp://r.example/x>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2"
+  },
+  "expect": {
+    "error": "elsewhere",
+    "origin": null
+  }
+}

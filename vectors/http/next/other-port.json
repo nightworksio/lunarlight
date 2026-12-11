@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/other-port",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<https://r.example:8443/x>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2"
+  },
+  "expect": {
+    "error": "elsewhere",
+    "origin": "https://r.example:8443"
+  }
+}

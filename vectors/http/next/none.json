@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "next/none",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; rel=prev"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2"
+  },
+  "expect": {
+    "ok": null
+  }
+}

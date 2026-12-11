@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "next/no-link",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2"
+  },
+  "expect": {
+    "ok": null
+  }
+}

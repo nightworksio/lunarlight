@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/other-scheme",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<http://r.example/x>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2"
+  },
+  "expect": {
+    "error": "elsewhere",
+    "origin": "http://r.example"
+  }
+}

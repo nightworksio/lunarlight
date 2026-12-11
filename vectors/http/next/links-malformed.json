@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "next/links-malformed",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

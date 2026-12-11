@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "next/relation-in-any-case",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</x>; rel=NEXT"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2"
+  },
+  "expect": {
+    "ok": "https://r.example/x"
+  }
+}
