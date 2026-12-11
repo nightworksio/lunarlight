@@ -154,13 +154,14 @@ fn a_listing_that_cannot_be_read_is_refused() {
             vec![response(200, &[("Link", "nonsense")], listing(&["a"]))],
             Kind::BadLink,
         ),
+        // A next page at no origin is at none that is the registry's.
         (
             vec![response(
                 200,
                 &[("Link", r#"<http://[>; rel="next""#)],
                 listing(&["a"]),
             )],
-            Kind::BadLink,
+            Kind::Elsewhere,
         ),
         (
             vec![response(200, &[("Link", elsewhere)], listing(&["a"]))],

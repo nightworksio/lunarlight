@@ -5,14 +5,13 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use lunarlight_http::base::{led, origin_of};
-use lunarlight_http::{Method, Request, Response, Step, encode_segment, status};
+use lunarlight_http::{Method, NextPageError, Request, Response, Step, encode_segment, status};
 use lunarlight_secret::SecretText;
 
 use crate::error::{Error, Kind};
-use crate::flow::{Asking, joined};
+use crate::flow::Asking;
 use crate::read::read_body;
-use crate::registry::{MOST_PAGE_BYTES, Registry};
+use crate::registry::MOST_PAGE_BYTES;
 use crate::session::{Answer, Session};
 
 /// What a listing names: how one page of it is read, and the name each
@@ -115,7 +114,7 @@ impl<T: Listed> Paging<T> {
         let Some(last) = last else {
             return Ok(Step::Done(Some(std::mem::take(&mut self.found))));
         };
-        let next = match linked(&self.url, session.registry(), &response)? {
+        let next = match linked(&self.url, &response)? {
             Some(next) => next,
             None if full => {
                 SecretText::plain(format!("{}&last={}", self.start, encode_segment(&last)))
@@ -136,27 +135,18 @@ fn page(session: &Session, url: SecretText) -> Request {
         .at_most(MOST_PAGE_BYTES)
 }
 
-/// The next page `response`'s `Link` names, read against `url`, the page it
-/// answered, where it names one at `registry`'s origin.
+/// The next page `response`'s `Link` names, resolved against `url`, the page
+/// it answered, as [`Response::next_page`] resolves it, where it names one
+/// at the page's origin: the first page is at the registry's, and so is
+/// every page after it.
 ///
 /// # Errors
 ///
-/// [`Kind::BadLink`] where its links are not written as RFC 8288 says, or
-/// the next is no URL, and [`Kind::Elsewhere`] where it is at another
-/// origin.
-fn linked(
-    url: &str,
-    registry: &Registry,
-    response: &Response,
-) -> Result<Option<SecretText>, Error> {
-    let links = response.links().map_err(|_| Error::new(Kind::BadLink))?;
-    let Some(link) = links.iter().find(|link| link.is("next")) else {
-        return Ok(None);
-    };
-    let next = joined(url, &link.target().expose()).ok_or_else(|| Error::new(Kind::BadLink))?;
-    let origin = origin_of(next.as_str());
-    if origin.as_deref() != Some(registry.base()) {
-        return Err(Error::at(Kind::Elsewhere, origin));
-    }
-    Ok(Some(led(next.as_str())))
+/// [`Kind::BadLink`] where its links are not written as RFC 8288 says, and
+/// [`Kind::Elsewhere`] where the next page is at another origin.
+fn linked(url: &str, response: &Response) -> Result<Option<SecretText>, Error> {
+    response.next_page(url).map_err(|refused| match refused {
+        NextPageError::Elsewhere(origin) => Error::at(Kind::Elsewhere, origin),
+        _ => Error::new(Kind::BadLink),
+    })
 }
