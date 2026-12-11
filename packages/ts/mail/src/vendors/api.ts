@@ -12,6 +12,7 @@ import {
     JSON_TYPE,
     idempotent,
     percentEncode,
+    withHeader,
 } from '@nightworksio/lunarlight-http';
 import { NewValue } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret';
@@ -255,7 +256,10 @@ export class Api {
         return new Api({ ...this.#settings, base: trimmedEnd(read.asStr(), '/') });
     }
 
-    /** The same, each request saying it is sent by `agent` in its `User-Agent`. */
+    /**
+     * The same, each request saying it is sent by `agent` in its `User-Agent`. An agent that cannot
+     * be written as one header makes each request http's `HeaderError` where it is made.
+     */
     identified(agent: string): Api {
         return new Api({ ...this.#settings, agent });
     }
@@ -304,7 +308,8 @@ export class Api {
     /**
      * The request sending `message` with `extras`. It throws a {@link VendorError} before anything
      * is written in base64: `ascii_only`, `too_many_recipients`, `blind_unwritten`,
-     * `inline_without_html`, `too_large`, `bad_tag` or `unsupported`.
+     * `inline_without_html`, `too_large`, `bad_tag` or `unsupported`; and http's `HeaderError`
+     * where the agent it was {@link Api.identified} by cannot be written as one header.
      */
     request(message: Message, extras: Extras = {}): HttpRequest {
         const settings = this.#settings;
@@ -388,27 +393,25 @@ function bearer(token: Credential): readonly [string, SecretText] {
 
 /**
  * The `POST` of a body of the media type `kind` to `path` below the base, with the credential and
- * the agent every request carries.
+ * the agent every request carries. Each header is given through http's `withHeader`, so an agent
+ * that cannot be written as one header, which would end the header and add another, is a
+ * `HeaderError`.
  */
 function post(settings: Settings, path: string, kind: string, body: string): HttpRequest {
     const { credential, agent } = settings;
-    const headers: [string, SecretText][] = [
-        ['Content-Type', SecretText.of(kind)],
-        ['Accept', SecretText.of(JSON_TYPE)],
-    ];
-    if (credential !== undefined) {
-        headers.push([credential[0], credential[1]]);
-    }
-    if (agent !== undefined) {
-        headers.push(['User-Agent', SecretText.of(agent)]);
-    }
-    return {
+    let request: HttpRequest = {
         method: 'POST',
         url: SecretText.of(`${settings.base}${path}`),
-        headers,
+        headers: [],
         body,
         mostBytes: MOST_ANSWER_BYTES,
     };
+    request = withHeader(request, 'Content-Type', SecretText.of(kind));
+    request = withHeader(request, 'Accept', SecretText.of(JSON_TYPE));
+    if (credential !== undefined) {
+        request = withHeader(request, ...credential);
+    }
+    return agent === undefined ? request : withHeader(request, 'User-Agent', SecretText.of(agent));
 }
 
 /**
