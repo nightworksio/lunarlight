@@ -1,10 +1,10 @@
 // What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `jwt/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
-// `digest/`, `bucket/` and `rollout/`, here
+// `digest/`, `hash/`, `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
 // Rust runner has the implementation of the ports work it out.
 
-import { type Bytes, base64, fromBase64, hex, same } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, base64, fromBase64, hex, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
@@ -13,6 +13,7 @@ import {
     Compact,
     type Curve,
     Digest,
+    type DigestHash,
     type Framing,
     Jwk,
     JwkSet,
@@ -27,6 +28,7 @@ import {
     bucket,
     coseOf,
     der,
+    digestBy,
     fromBase64url,
     fromCose,
     pem,
@@ -58,6 +60,11 @@ export async function answer(input: Fields): Promise<unknown> {
     if (path.startsWith('digest/')) {
         fields(input, ['case', 'text', 'hex']);
         return written(Digest.of('hex' in input ? unhex(text(input['hex'])) : text(input['text'])));
+    }
+    if (path.startsWith('hash/')) {
+        fields(input, ['case', 'hash', 'text', 'hex']);
+        const bytes = 'hex' in input ? unhex(text(input['hex'])) : utf8(text(input['text']));
+        return hex(await digestBy(text(input['hash']) as DigestHash, bytes));
     }
     if (path.startsWith('bucket/')) {
         fields(input, ['case', 'experiment', 'subject', 'count']);

@@ -26,6 +26,9 @@
  *   written as hex whole or half; {@link bucket}, a subject's stable bucket in an experiment, and
  *   {@link rollout}, whether a percentage rollout reaches a subject, read from one with no modulo
  *   bias.
+ * - {@link digestBy}, the digest of bytes by a {@link DigestHash}, SHA-1 or a SHA-2 hash by the name
+ *   FIPS 180-4 gives it: a format that names the hash of a digest of its own maps its names onto
+ *   these.
  * - The {@link Algorithm} table, with its JWS, HTTP and COSE names, ECDSA over the other curve's
  *   hash and ML-DSA among them, and RSA over SHA-1 and ML-DSA checked and never made
  *   ({@link signs}); the ECDSA signature in its two forms; base64url in its one spelling; and
@@ -82,6 +85,7 @@ export * as pem from './pem.ts';
 export * as x509 from './x509.ts';
 export { signatureFromDer, signatureToDer } from './ecdsa.ts';
 export { KeyError, type Reason } from './error.ts';
+export { DIGEST_HASHES, type DigestHash, digestBy } from './hash.ts';
 export { Jwk, JwkSet, Limits } from './jwk.ts';
 export {
     Compact,

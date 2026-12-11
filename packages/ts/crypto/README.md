@@ -147,6 +147,9 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   no modulo bias. `bucket` is a subject's stable bucket in an
   experiment, and `rollout` whether a percentage rollout reaches a
   subject, the same as the crate's for the same names.
+- `digestBy` is the digest of bytes by a `DigestHash`, `'SHA-1'`,
+  `'SHA-256'`, `'SHA-384'` or `'SHA-512'` (`DIGEST_HASHES`), the hash a
+  format names a digest of its own by, mapped onto these.
 - `KeyError` says why a key is refused, by the kind every language names it
   with: `armour`, `encoding`, `json`, `unsupported`, `invalid` or
   `too_large`. It names the secret, never the key. `CryptoError` says why
