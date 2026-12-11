@@ -66,6 +66,7 @@ fn a_channel_and_a_room_are_written_as_their_vendor_writes_them() {
     assert!(Target::discord(secret("t"), "1").is_ok());
     assert!(Target::discord(secret("t"), &"9".repeat(20)).is_ok());
     assert!(Target::matrix("https://m.example", secret("t"), "!a:m.example").is_ok());
+    assert!(Target::slack(secret("t"), &"C".repeat(MOST_PLACE_BYTES)).is_ok());
     let refused = [
         Target::slack(secret("t"), ""),
         Target::slack(secret("t"), "C 1"),

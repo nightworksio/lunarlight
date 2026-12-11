@@ -59,6 +59,11 @@ fn a_short_post_is_one_message_with_its_title() {
 }
 
 #[test]
+fn the_limits_by_default_are_the_vendors_own() {
+    assert_eq!(Limits::default(), Limits::new());
+}
+
+#[test]
 fn a_post_of_no_text_is_its_title_alone() {
     let thread = slack().cut(&post("Release 2.0", "")).unwrap();
     assert_eq!(thread.len(), 1);
