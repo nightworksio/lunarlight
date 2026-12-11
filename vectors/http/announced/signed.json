@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/signed",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "+12"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

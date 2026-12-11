@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "announced/repeated-in-two-fields",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "6"
+      ],
+      [
+        "Content-Length",
+        "6"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 6
+  }
+}

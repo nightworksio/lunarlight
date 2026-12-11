@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/not-modified",
+  "input": {
+    "status": 304,
+    "headers": [
+      [
+        "Content-Length",
+        "12"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/a-redirect",
+  "input": {
+    "status": 302,
+    "headers": [
+      [
+        "Content-Length",
+        "12"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 12
+  }
+}

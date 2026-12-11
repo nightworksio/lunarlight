@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/in-any-case",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "content-LENGTH",
+        "12"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 12
+  }
+}

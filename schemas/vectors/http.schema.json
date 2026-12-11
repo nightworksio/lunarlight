@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:template/check/|template/match/|template/fill/|host/read/|host/refused/|host/same/|host/special/|resolve/|date/|retry-after/|structured/dictionary/|next/|base/read/|base/below/|base/origin/|base/authority/|rate-limit/|link/|cookie/set/|cookie/header/|cookie/write/|cookie/pairs/|cookie/jar/|idempotency/new/|idempotency/random/|idempotency/read/|unanswered/kind/|unanswered/error/|call/answer/|call/request/|authorization/read/|authorization/write/|credential/|target/read/|media/read/|percent/encode/|percent/form/|percent/decode/|percent/text/|token/check/)"
+      "pattern": "^(?:template/check/|template/match/|template/fill/|host/read/|host/refused/|host/same/|host/special/|resolve/|date/|retry-after/|structured/dictionary/|next/|base/read/|base/below/|base/origin/|base/authority/|rate-limit/|announced/|link/|cookie/set/|cookie/header/|cookie/write/|cookie/pairs/|cookie/jar/|idempotency/new/|idempotency/random/|idempotency/read/|unanswered/kind/|unanswered/error/|call/answer/|call/request/|authorization/read/|authorization/write/|credential/|target/read/|media/read/|percent/encode/|percent/form/|percent/decode/|percent/text/|token/check/)"
     },
     "component": {
       "const": "http"

@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/between-spaces",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        " \t12\t "
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 12
+  }
+}

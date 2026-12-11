@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/past-64-bits",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "18446744073709551616"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

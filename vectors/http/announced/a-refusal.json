@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/a-refusal",
+  "input": {
+    "status": 404,
+    "headers": [
+      [
+        "Content-Length",
+        "12"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 12
+  }
+}

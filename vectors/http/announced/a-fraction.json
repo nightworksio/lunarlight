@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/a-fraction",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "12.0"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

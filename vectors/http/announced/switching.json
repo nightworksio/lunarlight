@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/switching",
+  "input": {
+    "status": 101,
+    "headers": [
+      [
+        "Content-Length",
+        "12"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

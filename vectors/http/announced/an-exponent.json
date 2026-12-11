@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/an-exponent",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "1e3"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

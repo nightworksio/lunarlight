@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/wide-digits",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "１２"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

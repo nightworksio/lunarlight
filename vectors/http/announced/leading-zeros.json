@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/leading-zeros",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "007"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 7
+  }
+}

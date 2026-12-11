@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "announced/content-encoding",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "12"
+      ],
+      [
+        "Content-Encoding",
+        "gzip"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

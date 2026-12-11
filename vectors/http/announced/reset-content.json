@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "announced/reset-content",
+  "input": {
+    "status": 205,
+    "headers": [
+      [
+        "Content-Length",
+        "0"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": 0
+  }
+}
