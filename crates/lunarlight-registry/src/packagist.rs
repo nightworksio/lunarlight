@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
-use jiff::civil::{Date, DateTime};
+use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use lunarlight_http::encode_segment;
 use lunarlight_version::Scheme;
@@ -87,13 +87,8 @@ fn moment(time: &str) -> Option<Timestamp> {
     if let Ok(at) = time.parse::<Timestamp>() {
         return Some(at);
     }
-    let civil = match time.parse::<DateTime>() {
-        Ok(civil) => civil,
-        Err(_) => time
-            .parse::<Date>()
-            .ok()?
-            .to_datetime(jiff::civil::Time::midnight()),
-    };
+    // A date alone is read as its midnight.
+    let civil = time.parse::<DateTime>().ok()?;
     TimeZone::UTC.to_timestamp(civil).ok()
 }
 
