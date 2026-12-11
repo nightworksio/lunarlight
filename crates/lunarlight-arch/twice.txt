@@ -158,6 +158,5 @@ crates/lunarlight-redact/tests/vectors.rs:runner::exposed
 crates/lunarlight-store-dynamodb/src/key.rs:tests::key
 crates/lunarlight-store-dynamodb/src/table/tests.rs:key
 crates/lunarlight-store-dynamodb/tests/table/modelled.rs:key
-crates/lunarlight-store-spin/src/key.rs:tests::key
 crates/lunarlight-store/src/names/tests.rs:key
 standalone/lunarlight-store-fastly-kv/src/key.rs:tests::key

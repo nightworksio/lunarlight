@@ -80,7 +80,6 @@
 
 mod bucket;
 mod cell;
-mod key;
 mod kv;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod spin;

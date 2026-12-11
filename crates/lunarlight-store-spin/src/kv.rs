@@ -4,11 +4,10 @@ use std::fmt;
 use std::future::ready;
 
 use lunarlight_rand::Random;
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp, names};
 
 use crate::bucket::Bucket;
 use crate::cell::{self, Stamp};
-use crate::key;
 
 /// How often a value is read again because it was replaced between the read of its
 /// cell and the read of its row.
@@ -111,7 +110,7 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
         value: &[u8],
         expected: Option<&Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let name = key::name(key)?;
+        let name = names::name(key)?;
         let held = match expected {
             None => Some(self.begun(&name)?),
             Some(_) => self.held(&name)?,
@@ -138,7 +137,7 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
     /// The cell stays, as that of a key without a value: the host has no delete
     /// that names what it deletes, and a cell is made once.
     fn delete(&self, key: &[String], expected: &Versionstamp) -> Result<bool, StoreError> {
-        let name = key::name(key)?;
+        let name = names::name(key)?;
         let Some((Some(there), held)) = self.held(&name)? else {
             return Ok(false);
         };
@@ -153,13 +152,13 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
     }
 
     fn under(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        let prefix = key::prefix(prefix);
+        let prefix = names::prefix(prefix);
         let mut pairs = Vec::new();
         for name in self.bucket.names()? {
             if name == prefix || !name.starts_with(&prefix) {
                 continue;
             }
-            let Some(key) = key::read(&name) else {
+            let Some(key) = names::read(&name) else {
                 continue;
             };
             if let Some(Stamped { value, .. }) = self.value(&name)? {
@@ -174,7 +173,7 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
 /// is done the first time it is asked.
 impl<B: Bucket, R: Random> Kv for SpinKv<B, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        ready(key::name(key).and_then(|name| self.value(&name))).await
+        ready(names::name(key).and_then(|name| self.value(&name))).await
     }
 
     async fn set_if(
