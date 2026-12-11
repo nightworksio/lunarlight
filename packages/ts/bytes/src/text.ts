@@ -83,7 +83,7 @@ export function widthOf(point: number): number {
 }
 
 /** ASCII's white space as Rust's `trim_ascii` takes it: space, tab, line feed, form feed, return. */
-const ASCII_SPACE = ' \t\n\f\r';
+const ASCII_SPACE: ReadonlySet<string> = new Set(' \t\n\f\r');
 
 /**
  * `text` without ASCII white space at either end, as Rust's `trim_ascii`, which keeps a vertical
@@ -92,14 +92,16 @@ const ASCII_SPACE = ' \t\n\f\r';
  * characters.
  */
 export function trimmedAscii(text: string): string {
+    // Past either end is no character, `''`, which is no space, so each walk stops at the end.
     let start = 0;
-    while (start < text.length && ASCII_SPACE.includes(text.charAt(start))) {
+    while (ASCII_SPACE.has(text.charAt(start))) {
         start += 1;
     }
     let end = text.length;
-    while (end > start && ASCII_SPACE.includes(text.charAt(end - 1))) {
+    while (ASCII_SPACE.has(text.charAt(end - 1))) {
         end -= 1;
     }
+    // Where the text is all space, the walks pass each other, and nothing is left between them.
     return text.slice(start, end);
 }
 
