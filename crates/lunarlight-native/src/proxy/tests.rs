@@ -85,6 +85,12 @@ fn each_kind_of_connection_goes_through_the_proxy_named_for_it() {
         goes(&uppercase_first, Carrying::Http, "api.example", 80),
         Some(("upper.example".to_owned(), 80))
     );
+    let plain = uppercase_first.through(Carrying::Http, "api.example", 80);
+    assert_eq!(plain.map(Proxied::secured), Some(false));
+    // A proxy for either kind of connection alone is a proxy.
+    assert!(!proxies.is_empty());
+    assert!(!from(&[("HTTPS_PROXY", "http://p:1")]).is_empty());
+    assert!(!from(&[("HTTP_PROXY", "http://p:1")]).is_empty());
 }
 
 #[test]
