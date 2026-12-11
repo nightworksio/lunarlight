@@ -3,7 +3,7 @@
 // of work. Instants are seconds from 1970 here, and wall clocks the same as if they were UTC's.
 
 import { IcalError } from './error.ts';
-import { EVENT, Event, type Rdate } from './event.ts';
+import { EVENT, Event, type Range, type Rdate } from './event.ts';
 import type { Rule } from './rule.ts';
 import type { Component } from './tree.ts';
 import { Duration, When, held, wallParts, wallSeconds } from './value.ts';
@@ -90,7 +90,10 @@ type Length = { readonly days: number; readonly seconds: number } | { readonly e
 /** The most whole days a length may take. */
 function daysOf(length: Length): number {
     const [days, seconds] = 'exact' in length ? [0, length.exact] : [length.days, length.seconds];
-    return days + Math.ceil(seconds / DAY) + 1;
+    const whole = days + Math.ceil(seconds / DAY);
+    // A day more for a change of the clocks on the way.
+    // Stryker disable next-line ArithmeticOperator: a day less still reaches back past every time that lasts into the window, as a walk starts three days before it.
+    return whole + 1;
 }
 
 /** A length as `duration` writes it, either way. */
@@ -107,30 +110,28 @@ interface Frame {
     readonly utc: boolean;
 }
 
-/** `at` as `frame` writes a time, or nothing outside the years a time holds. */
-function form(frame: Frame, at: number): When | undefined {
-    try {
-        if (frame.utc) {
-            return When.utc(new Date(at * 1000));
-        }
-        const wall = frame.zone.wall(at);
-        if (wall === undefined) {
-            return undefined;
-        }
-        const [year, month, day, hour, minute, second] = wallParts(wall);
-        if (frame.date) {
-            return When.date(year, month, day);
-        }
-        return frame.name === undefined
-            ? When.floating(year, month, day, hour, minute, second)
-            : When.zoned(year, month, day, hour, minute, second, frame.name);
-    } catch {
-        return undefined;
+/**
+ * The instant `at` as `frame` writes a time. An instant is one the crate holds, and an offset is less
+ * than a day, so its wall clock in any zone is of the years -9999 to 9999, which a time holds.
+ */
+function form(frame: Frame, at: number): When {
+    if (frame.utc) {
+        return When.utc(new Date(at * 1000));
     }
+    const [year, month, day, hour, minute, second] = wallParts(Number(frame.zone.wall(at)));
+    if (frame.date) {
+        return When.date(year, month, day);
+    }
+    return frame.name === undefined
+        ? When.floating(year, month, day, hour, minute, second)
+        : When.zoned(year, month, day, hour, minute, second, frame.name);
 }
 
 /** An override of a time and every later one: the time, how far it moves them, for how long, how, as which event. */
 type Future = readonly [number, number, Length, Frame, Event];
+
+/** An override of a recurring event: its component, the event it is, the time it replaces, and which times from there. */
+type Override = readonly [Component, Event, When, Range];
 
 /** An expansion under way. */
 class Expanding {
@@ -161,8 +162,9 @@ class Expanding {
 
     /** The frame `start` is read in. */
     frame(component: Component, start: When): Frame {
+        // Only a time of a zone names one.
         const name = start.zone();
-        if (start.form === 'zoned' && name !== undefined) {
+        if (name !== undefined) {
             return { zone: this.#zone(component, name), name, date: false, utc: false };
         }
         const utc = start.form === 'utc';
@@ -180,7 +182,7 @@ class Expanding {
         if (when.form === 'utc') {
             return wallSeconds(when);
         }
-        if (when.form === 'zoned' && name !== undefined) {
+        if (name !== undefined) {
             return this.#zone(component, name).instant(wallSeconds(when));
         }
         return frame.zone.instant(wallSeconds(when));
@@ -189,23 +191,26 @@ class Expanding {
     /** How long each time of `event` lasts, never less than nothing. */
     length(component: Component, event: Event, frame: Frame): Length {
         const start = event.start();
+        if (start === undefined) {
+            return { exact: 0 };
+        }
         const end = event.end();
         const duration = event.duration();
         let length: Length = { exact: 0 };
-        if (start !== undefined && end !== undefined && start.form === 'date') {
+        if (end !== undefined && start.form === 'date') {
             length = {
                 days: Math.floor((wallSeconds(end) - wallSeconds(start)) / DAY),
                 seconds: 0,
             };
-        } else if (start !== undefined && end !== undefined) {
+        } else if (end !== undefined) {
             const [starts, ends] = [
                 this.place(component, start, frame),
                 this.place(component, end, frame),
             ];
             length = { exact: starts === undefined || ends === undefined ? 0 : ends - starts };
-        } else if (start !== undefined && duration !== undefined) {
+        } else if (duration !== undefined) {
             length = nominal(duration);
-        } else if (start?.form === 'date') {
+        } else if (start.form === 'date') {
             length = { days: 1, seconds: 0 };
         }
         return 'exact' in length
@@ -225,16 +230,16 @@ class Expanding {
         if ('exact' in length) {
             ends = held(starts + length.exact);
         } else {
-            const wall = frame.zone.wall(starts);
-            const later =
-                wall === undefined ? undefined : frame.zone.instant(wall + length.days * DAY);
+            // The instant's wall clock is there, as `form` says.
+            const wall = Number(frame.zone.wall(starts));
+            const later = frame.zone.instant(wall + length.days * DAY);
             ends = later === undefined ? undefined : held(later + length.seconds);
         }
-        const start = form(frame, starts);
-        const end = ends === undefined ? undefined : form(frame, ends);
-        return start === undefined || end === undefined || ends === undefined
-            ? undefined
-            : [starts, ends, new Occurrence(event, [start, end], [starts, ends], id, frame.zone)];
+        if (ends === undefined) {
+            return undefined;
+        }
+        const both: [When, When] = [form(frame, starts), form(frame, ends)];
+        return [starts, ends, new Occurrence(event, both, [starts, ends], id, frame.zone)];
     }
 
     /** Answers `occurrence` where it is in the window. */
@@ -244,13 +249,12 @@ class Expanding {
         }
     }
 
-    /** The one time of an event that does not recur, or of an override. */
-    single(component: Component, event: Event, master?: Frame): void {
+    /**
+     * The one time of an event that does not recur, or of an override, from `start`: its `DTSTART`,
+     * or an override's `RECURRENCE-ID` where it has none.
+     */
+    single(component: Component, event: Event, start: When, master?: Frame): void {
         const id = event.recurrenceId()?.[0];
-        const start = event.start() ?? id;
-        if (start === undefined) {
-            return;
-        }
         const frame = this.frame(component, start);
         const length = this.length(component, event, frame);
         const readBy = master ?? frame;
@@ -264,21 +268,17 @@ class Expanding {
     }
 
     /** Answers each override, and says the times it replaces and those it moves with the later ones. */
-    #overrides(
-        overrides: readonly (readonly [Component, Event])[],
-        frame: Frame,
-    ): [number[], Future[]] {
+    #overrides(overrides: readonly Override[], frame: Frame): [number[], Future[]] {
         const replaced: number[] = [];
         const futures: Future[] = [];
-        for (const [component, each] of overrides) {
-            const [id, range] = each.recurrenceId() ?? [undefined, undefined];
-            const at = id === undefined ? undefined : this.place(component, id, frame);
-            if (id === undefined || at === undefined) {
+        for (const [component, each, id, range] of overrides) {
+            const at = this.place(component, id, frame);
+            if (at === undefined) {
                 continue;
             }
             replaced.push(at);
+            const start = each.start() ?? id;
             if (range === 'THISANDFUTURE') {
-                const start = each.start() ?? id;
                 const own = this.frame(component, start);
                 const starts = this.place(component, start, own);
                 futures.push([
@@ -289,26 +289,22 @@ class Expanding {
                     each,
                 ]);
             }
-            this.single(component, each, frame);
+            this.single(component, each, start, frame);
         }
         return [replaced, futures];
     }
 
     /** Every time of a recurring `event` in the window, less its exceptions, its overrides applied. */
-    recurring(
-        component: Component,
-        event: Event,
-        overrides: readonly (readonly [Component, Event])[],
-    ): void {
+    recurring(component: Component, event: Event, overrides: readonly Override[]): void {
         const start = event.start();
         if (start === undefined) {
             return;
         }
         if (event.rules().length === 0 && event.rdates().length === 0) {
-            for (const [each, override] of overrides) {
-                this.single(each, override);
+            for (const [each, override, id] of overrides) {
+                this.single(each, override, override.start() ?? id);
             }
-            this.single(component, event);
+            this.single(component, event, start);
             return;
         }
         const frame = this.frame(component, start);
@@ -351,23 +347,20 @@ class Expanding {
             event.exdates().map((exdate) => this.place(component, exdate, frame)),
         );
         times.sort((a, b) => a[0] - b[0]);
-        for (const [at, own] of times.filter(
-            (each, index) => index === 0 || times[index - 1]?.[0] !== each[0],
-        )) {
+        // The first has none before it, and is kept.
+        for (const [at, own] of times.filter((each, index) => times[index - 1]?.[0] !== each[0])) {
             if (excluded.has(at) || replaced.includes(at)) {
                 continue;
             }
             const id = form(frame, at);
+            // Stryker disable next-line EqualityOperator: a future's own time is one it replaces, passed over above.
             const mover = futures.filter((future) => future[0] < at).at(-1);
-            if (mover === undefined) {
-                this.keep(Expanding.occurrence(event, frame, at, own ?? length, id));
-                continue;
-            }
-            // A time moved past the instants there are is none.
-            const moved = held(at + mover[1]);
-            if (moved !== undefined) {
-                this.keep(Expanding.occurrence(mover[4], mover[3], moved, mover[2], id));
-            }
+            // A time moved past the last instant ends past it too, and is none.
+            this.keep(
+                mover === undefined
+                    ? Expanding.occurrence(event, frame, at, own ?? length, id)
+                    : Expanding.occurrence(mover[4], mover[3], at + mover[1], mover[2], id),
+            );
         }
     }
 
@@ -380,7 +373,9 @@ class Expanding {
             const end = this.place(component, rdate.end, frame);
             return end === undefined ? undefined : { exact: Math.max(0, end - at) };
         }
-        return rdate.duration === undefined ? undefined : nominal(rdate.duration);
+        // A period has its end or its length, and never both.
+        const { duration } = rdate as { readonly duration: Duration };
+        return nominal(duration);
     }
 
     /** The wall clocks `rule` names from `start`. */
@@ -428,29 +423,34 @@ export function expand(
         const start = event.start();
         return start === undefined ? [] : [Math.floor(wallSeconds(start) / DAY)];
     });
+    // Stryker disable next-line ArithmeticOperator: a defined zone's changes are found from a year before this day, so two days either way change none of them read.
     const earliest = Math.min(byDays(window.from), ...starts) - 2;
     const zones = new Zones(calendar, lookup, earliest, byDays(window.until) + 3);
     const expanding = new Expanding(window, zones);
-    events.forEach(([component, event], index) => {
-        if (event.recurrenceId() !== undefined) {
+    events.forEach(([component, event]) => {
+        const id = event.recurrenceId();
+        if (id !== undefined) {
+            // An override is answered with the event it overrides, or on its own where the file
+            // has no such event.
             const master = events.some(
                 ([, each]) => each.recurrenceId() === undefined && each.uid() === event.uid(),
             );
             if (!master) {
-                expanding.single(component, event);
+                expanding.single(component, event, event.start() ?? id[0]);
             }
             return;
         }
-        const overrides = events.filter(
-            ([, each], other) =>
-                other !== index && each.recurrenceId() !== undefined && each.uid() === event.uid(),
-        );
+        // The event itself, which has no `RECURRENCE-ID`, is none of its overrides.
+        const overrides = events.flatMap(([each, override]): Override[] => {
+            const id = override.recurrenceId();
+            return id !== undefined && override.uid() === event.uid()
+                ? [[each, override, ...id]]
+                : [];
+        });
         expanding.recurring(component, event, overrides);
     });
-    const found = expanding.found
-        .map((each, order) => [each, order] as const)
-        .sort((a, b) => a[0][0] - b[0][0] || a[1] - b[1])
-        .map(([each]) => each[2]);
+    // The sort is stable: those that start at the same instant stay in the order they were found.
+    const found = expanding.found.sort((a, b) => a[0] - b[0]).map((each) => each[2]);
     const cutShort = expanding.cutShort || zones.cutShort || found.length > MOST_OCCURRENCES;
     return { occurrences: found.slice(0, MOST_OCCURRENCES), cutShort };
 }
