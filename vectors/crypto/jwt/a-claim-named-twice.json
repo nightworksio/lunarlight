@@ -1,0 +1,27 @@
+{
+  "component": "crypto",
+  "case": "jwt/a-claim-named-twice",
+  "input": {
+    "algorithm": "HS256",
+    "claims": [
+      [
+        "iss",
+        "a"
+      ],
+      [
+        "sub",
+        "b"
+      ],
+      [
+        "iss",
+        "a"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "claims": null
+    }
+  }
+}

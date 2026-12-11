@@ -1,0 +1,19 @@
+{
+  "component": "crypto",
+  "case": "jwt/an-algorithm-jws-gives-no-name",
+  "input": {
+    "algorithm": "MlDsa44",
+    "claims": [
+      [
+        "iss",
+        "app"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "header": null,
+      "claims": "{\"iss\":\"app\"}"
+    }
+  }
+}

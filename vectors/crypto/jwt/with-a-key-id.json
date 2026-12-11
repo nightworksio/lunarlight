@@ -1,0 +1,28 @@
+{
+  "component": "crypto",
+  "case": "jwt/with-a-key-id",
+  "input": {
+    "algorithm": "EdDSA",
+    "key_id": "2026-01",
+    "claims": [
+      [
+        "iss",
+        "app"
+      ],
+      [
+        "sub",
+        "app"
+      ],
+      [
+        "aud",
+        "https://server.example.com/token"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"EdDSA\",\"typ\":\"JWT\",\"kid\":\"2026-01\"}",
+      "claims": "{\"iss\":\"app\",\"sub\":\"app\",\"aud\":\"https://server.example.com/token\"}"
+    }
+  }
+}

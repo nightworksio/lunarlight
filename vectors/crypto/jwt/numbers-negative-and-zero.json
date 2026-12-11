@@ -1,0 +1,31 @@
+{
+  "component": "crypto",
+  "case": "jwt/numbers-negative-and-zero",
+  "input": {
+    "algorithm": "HS256",
+    "claims": [
+      [
+        "nbf",
+        0
+      ],
+      [
+        "iat",
+        -1
+      ],
+      [
+        "exp",
+        -62135596800
+      ],
+      [
+        "max",
+        253402300799
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "claims": "{\"nbf\":0,\"iat\":-1,\"exp\":-62135596800,\"max\":253402300799}"
+    }
+  }
+}

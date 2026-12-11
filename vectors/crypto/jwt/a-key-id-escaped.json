@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "jwt/a-key-id-escaped",
+  "input": {
+    "algorithm": "ES256",
+    "key_id": "k\"\\/\u0001\u00e9",
+    "claims": []
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"ES256\",\"typ\":\"JWT\",\"kid\":\"k\\\"\\\\/\\u0001\u00e9\"}",
+      "claims": "{}"
+    }
+  }
+}

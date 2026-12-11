@@ -1,0 +1,27 @@
+{
+  "component": "crypto",
+  "case": "jwt/texts-escaped-as-json-stringify-escapes-them",
+  "input": {
+    "algorithm": "HS256",
+    "claims": [
+      [
+        "s",
+        "a\"b\\c/d\b\t\n\f\r\u0001\u001f \u00e9\ud83d\ude00\u007f\u2028\u2029"
+      ],
+      [
+        "na\u0000me",
+        ""
+      ],
+      [
+        "",
+        "empty name"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "claims": "{\"s\":\"a\\\"b\\\\c/d\\b\\t\\n\\f\\r\\u0001\\u001f \u00e9\ud83d\ude00\u007f\u2028\u2029\",\"na\\u0000me\":\"\",\"\":\"empty name\"}"
+    }
+  }
+}

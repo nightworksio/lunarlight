@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "jwt/no-claims",
+  "input": {
+    "algorithm": "HS256",
+    "claims": []
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "claims": "{}"
+    }
+  }
+}

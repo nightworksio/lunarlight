@@ -1,0 +1,27 @@
+{
+  "component": "crypto",
+  "case": "jwt/in-the-order-added",
+  "input": {
+    "algorithm": "RS256",
+    "claims": [
+      [
+        "iat",
+        1300819320
+      ],
+      [
+        "exp",
+        1300819920
+      ],
+      [
+        "iss",
+        "Iv1.app"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"RS256\",\"typ\":\"JWT\"}",
+      "claims": "{\"iat\":1300819320,\"exp\":1300819920,\"iss\":\"Iv1.app\"}"
+    }
+  }
+}

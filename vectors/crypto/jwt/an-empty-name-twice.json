@@ -1,0 +1,23 @@
+{
+  "component": "crypto",
+  "case": "jwt/an-empty-name-twice",
+  "input": {
+    "algorithm": "HS256",
+    "claims": [
+      [
+        "",
+        "1"
+      ],
+      [
+        "",
+        2
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "header": "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+      "claims": null
+    }
+  }
+}

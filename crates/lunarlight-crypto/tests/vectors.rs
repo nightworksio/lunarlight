@@ -170,6 +170,14 @@
 //!   it is, read without its signature checked, or the error `malformed`
 //!   for a token that is not in its form, whose signature is empty, or
 //!   whose payload is not a JSON object.
+//! - `jwt/…`: `input` is `{ "algorithm", "claims" }`, and `key_id` where
+//!   the header names a key: the algorithm by its JWS name, or by its
+//!   name here where JWS gives it none, and the claims a list of
+//!   `[name, value]` in the order they are added, each value a text or a
+//!   whole number. `expect` is `{ "ok": { "header", "claims" } }`, the
+//!   texts a JWT's header and its claims are written as, with no space,
+//!   each `null` where it is not written: a header of an algorithm JWS
+//!   gives no name, claims that name one twice.
 //! - `x509/read/…`: `input` is `{ "der" }`, one certificate, and
 //!   `reading`, `strict` where it is read strictly rather than leniently.
 //!   `expect` is `{ "ok": { "version", "serial", "issuer", "subject",
@@ -321,7 +329,7 @@ mod runner {
 
     use base64::Engine as _;
     use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-    use lunarlight_crypto::jws::{Compact, JwsError, MOST_COMPACT_BYTES};
+    use lunarlight_crypto::jws::{self, Compact, JwsError, MOST_COMPACT_BYTES};
     use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
@@ -391,6 +399,27 @@ mod runner {
                     .find(|algorithm| format!("{algorithm:?}") == name)
             })
             .unwrap()
+    }
+
+    /// What `jwt/` answers: the header and the claims, as they are written.
+    fn jwt(input: &Value) -> Value {
+        let claims =
+            input["claims"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .fold(jws::Claims::new(), |claims, claim| {
+                    let name = text(&claim[0]);
+                    match &claim[1] {
+                        Value::String(value) => claims.text(name, value),
+                        value => claims.number(name, value.as_i64().unwrap()),
+                    }
+                });
+        let key_id = input.get("key_id").map(text);
+        json!({
+            "header": jws::jwt_header(algorithm(&input["algorithm"]), key_id),
+            "claims": claims.written(),
+        })
     }
 
     /// What `cose-key/` answers.
@@ -921,6 +950,8 @@ mod runner {
                 .and_then(|token| token.unverified_claims())
                 .map(Value::Object)
                 .map_err(JwsError::kind)
+        } else if case.starts_with("jwt/") {
+            Ok(jwt(input))
         } else if case.starts_with("x509/read/") {
             x509::read(input)
         } else if case.starts_with("x509/chain/") {
