@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/as-written/control-in-quote",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>; title=\"\u0001\", </c>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/c",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

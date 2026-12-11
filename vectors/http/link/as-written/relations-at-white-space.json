@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "link/as-written/relations-at-white-space",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>; rel=\"next\tlast \""
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/a b",
+        "relations": [
+          "next",
+          "last"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next\tlast "
+          ]
+        ]
+      }
+    ]
+  }
+}

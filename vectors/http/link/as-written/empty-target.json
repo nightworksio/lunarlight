@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "link/as-written/empty-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<>; rel=next"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/as-written/too-many-parameters",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>;x;x;x;x;x;x;x;x;x;x;x;x;x;x;x;x;x, </c d>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/c d",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

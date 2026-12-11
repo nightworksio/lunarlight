@@ -1,0 +1,38 @@
+{
+  "component": "http",
+  "case": "link/as-written/parameters-in-any-case",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>; REL=\"Next  last\"; rel=prev; Title=x"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/a b",
+        "relations": [
+          "Next",
+          "last"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "Next  last"
+          ],
+          [
+            "rel",
+            "prev"
+          ],
+          [
+            "title",
+            "x"
+          ]
+        ]
+      }
+    ]
+  }
+}

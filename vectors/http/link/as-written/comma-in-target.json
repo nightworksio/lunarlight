@@ -1,0 +1,34 @@
+{
+  "component": "http",
+  "case": "link/as-written/comma-in-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a b,c>; rel=x, </d>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a b,c",
+        "relations": [
+          "x"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "x"
+          ]
+        ]
+      },
+      {
+        "target": "/d",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "link/as-written/none",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": []
+  }
+}

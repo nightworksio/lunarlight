@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/as-written/escaped-quote",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; title=\"x\\\", y\" z, </d e>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/d e",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

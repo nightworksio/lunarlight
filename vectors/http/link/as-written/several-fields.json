@@ -1,0 +1,49 @@
+{
+  "component": "http",
+  "case": "link/as-written/several-fields",
+  "input": {
+    "headers": [
+      [
+        "link",
+        "</a b>; rel=prev"
+      ],
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "LINK",
+        "</c d>; rel=next"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/a b",
+        "relations": [
+          "prev"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "prev"
+          ]
+        ]
+      },
+      {
+        "target": "/c d",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}

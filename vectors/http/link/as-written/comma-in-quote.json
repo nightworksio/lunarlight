@@ -1,0 +1,32 @@
+{
+  "component": "http",
+  "case": "link/as-written/comma-in-quote",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>; title=\"x, y\", </c>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/a b",
+        "relations": [],
+        "parameters": [
+          [
+            "title",
+            "x, y"
+          ]
+        ]
+      },
+      {
+        "target": "/c",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

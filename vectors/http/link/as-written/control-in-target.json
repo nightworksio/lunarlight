@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "link/as-written/control-in-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a\tb>, <\u0001>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/a\tb",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "\u0001",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

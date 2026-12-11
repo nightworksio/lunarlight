@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/as-written/no-parameter-name",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>; =x, </c d>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/c d",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

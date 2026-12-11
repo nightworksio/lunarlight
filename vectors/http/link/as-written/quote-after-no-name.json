@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "link/as-written/quote-after-no-name",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; =\", </b c>; rel=next"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/b c",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}

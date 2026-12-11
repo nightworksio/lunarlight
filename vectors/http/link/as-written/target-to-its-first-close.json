@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "link/as-written/target-to-its-first-close",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a, </b>, </c>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/a, </b",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "/c",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

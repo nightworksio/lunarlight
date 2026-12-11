@@ -1,0 +1,27 @@
+{
+  "component": "http",
+  "case": "link/as-written/white-space-before-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        " \t<a b, c>, </d>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a b, c",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "/d",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

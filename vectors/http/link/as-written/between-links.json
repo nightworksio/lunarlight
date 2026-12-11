@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/as-written/between-links",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a> </b>, </c d>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/c d",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

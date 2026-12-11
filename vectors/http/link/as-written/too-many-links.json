@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "link/as-written/too-many-links",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>,<a b>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

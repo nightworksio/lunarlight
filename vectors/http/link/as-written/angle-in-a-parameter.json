@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "link/as-written/angle-in-a-parameter",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; rel=<x, </b c>; rel=next"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/b c",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/as-written/non-ascii-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</café menu>"
+      ]
+    ],
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/café menu",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}
