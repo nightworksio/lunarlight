@@ -78,7 +78,9 @@
 //! its target as written, its relations as the first `rel` names them, and
 //! each parameter as its name in lower case and its value, empty where it
 //! has none. Where the fields are refused, `expect` is its kind:
-//! `too_long`, `too_many` or `malformed`.
+//! `too_long`, `too_many` or `malformed`. A case of `link/lenient/` says
+//! `reading: lenient` in its `input`, and each link that cannot be read is
+//! passed over.
 //!
 //! A case of `percent/` has `text` in its `input`.
 //!
@@ -382,7 +384,12 @@ mod runner {
     fn links(input: &Input) -> Json {
         let headers = input.headers.clone().expect("the vector names headers");
         let response = Response::new(200, Headers::received(headers), "");
-        match response.links() {
+        let read = match input.reading.as_deref() {
+            None => response.links(),
+            Some("lenient") => response.links_lenient(),
+            Some(other) => panic!("{other} is no reading of a link"),
+        };
+        match read {
             Ok(links) => json!({ "ok": links.iter().map(link_of).collect::<Vec<_>>() }),
             Err(refused) => json!({ "error": refused.kind() }),
         }

@@ -49,30 +49,30 @@ impl Link {
     /// parameters, or is not written as RFC 8288 says, as [`LinkError`]
     /// says.
     pub fn parse(text: &str) -> Result<Vec<Self>, LinkError> {
-        if text.len() > MOST_BYTES {
-            return Err(LinkError::TooLong);
-        }
-        let mut reading = Reading(text);
-        let mut links = Vec::new();
-        loop {
-            reading.space();
-            if reading.0.is_empty() {
-                return Ok(links);
-            }
-            // An empty element of a list is read past (RFC 9110, section
-            // 5.6.1).
-            if reading.eat(',') {
-                continue;
-            }
-            if links.len() == MOST_LINKS {
-                return Err(LinkError::TooMany);
-            }
-            links.push(reading.link()?);
-            reading.space();
-            if !reading.0.is_empty() && !reading.eat(',') {
-                return Err(LinkError::Malformed);
-            }
-        }
+        read(text, false)
+    }
+
+    /// Every link in `text` that can be read, in the order they were
+    /// written, each link that cannot passed over.
+    ///
+    /// Some services write a field with one link no reader takes, a target
+    /// with a space in it or a parameter with no name, beside the links a
+    /// caller wants, such as the next page of a listing. A link not written
+    /// as RFC 8288 says, or with more than [`MOST_PARAMETERS`] parameters,
+    /// is passed over to the next comma outside a target and a quoted
+    /// string, and the rest are read as [`parse`](Self::parse) reads them.
+    /// A target or a quoted string left open runs to the end of the text,
+    /// and so is passed over with all that follows it: where it would have
+    /// ended cannot be told.
+    ///
+    /// # Errors
+    ///
+    /// Where the text is longer than [`MOST_BYTES`], or holds more than
+    /// [`MOST_LINKS`] links that can be read, as [`LinkError`] says: the
+    /// bounds are the same as for a strict reading, and a field past them is
+    /// refused whole.
+    pub fn parse_lenient(text: &str) -> Result<Vec<Self>, LinkError> {
+        read(text, true)
     }
 
     /// Where the link leads, as it was written.
@@ -119,6 +119,68 @@ impl Link {
     }
 }
 
+/// Every link in `text`, read strictly or, where `lenient`, with each link
+/// that cannot be read passed over.
+fn read(text: &str, lenient: bool) -> Result<Vec<Link>, LinkError> {
+    if text.len() > MOST_BYTES {
+        return Err(LinkError::TooLong);
+    }
+    let mut reading = Reading(text);
+    let mut links = Vec::new();
+    loop {
+        reading.space();
+        if reading.0.is_empty() {
+            return Ok(links);
+        }
+        // An empty element of a list is read past (RFC 9110, section
+        // 5.6.1).
+        if reading.eat(',') {
+            continue;
+        }
+        // Strictly, a field of more links than are read is refused before
+        // the one past the bound is looked at; leniently, only a link that
+        // can be read counts, so the bound is checked once one is.
+        if !lenient && links.len() == MOST_LINKS {
+            return Err(LinkError::TooMany);
+        }
+        let element = reading.0;
+        match reading.element() {
+            Ok(_) if links.len() == MOST_LINKS => return Err(LinkError::TooMany),
+            Ok(link) => links.push(link),
+            Err(_) if lenient => reading.0 = past_element(element),
+            Err(refused) => return Err(refused),
+        }
+    }
+}
+
+/// What follows the element of a list that `text` starts with, and the comma
+/// that ends it: everything up to the first comma outside a `<target>` and
+/// a quoted string, whose own commas are a part of them.
+fn past_element(text: &str) -> &str {
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            ',' => return chars.as_str(),
+            // A target and a quoted string each run to their end, or to
+            // the end of the text where they have none.
+            '<' => chars.by_ref().take_while(|&c| c != '>').for_each(drop),
+            '"' => {
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => {
+                            chars.next();
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    ""
+}
+
 /// Why the links a response points onward with could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -161,6 +223,17 @@ impl std::error::Error for LinkError {}
 
 /// A link, read from a field.
 impl Reading<'_> {
+    /// One element of the list: a link, and the comma after it or the end
+    /// of the field.
+    fn element(&mut self) -> Result<Link, LinkError> {
+        let link = self.link()?;
+        self.space();
+        if !self.0.is_empty() && !self.eat(',') {
+            return Err(LinkError::Malformed);
+        }
+        Ok(link)
+    }
+
     /// `<target>` and its parameters.
     fn link(&mut self) -> Result<Link, LinkError> {
         if !self.eat('<') {

@@ -231,6 +231,29 @@ impl Response {
     /// Nothing is read of a field that is not whole: a list missing links
     /// reads as a shorter list.
     pub fn links(&self) -> Result<Vec<Link>, LinkError> {
+        self.links_read(Link::parse)
+    }
+
+    /// Every link of the response's `Link` fields that can be read, in the
+    /// order they were written, each link that cannot passed over as
+    /// [`Link::parse_lenient`] passes it over: for a service that writes
+    /// one link no reader takes beside those a caller wants.
+    ///
+    /// # Errors
+    ///
+    /// Where the fields together are longer or hold more links that can be
+    /// read than are read, as [`LinkError`] says: the bounds are the same as
+    /// for [`links`](Self::links).
+    pub fn links_lenient(&self) -> Result<Vec<Link>, LinkError> {
+        self.links_read(Link::parse_lenient)
+    }
+
+    /// Every link of the `Link` fields, each field read by `read` and the
+    /// bounds held across all of them: the fields are one list.
+    fn links_read(
+        &self,
+        read: fn(&str) -> Result<Vec<Link>, LinkError>,
+    ) -> Result<Vec<Link>, LinkError> {
         let mut links = Vec::new();
         let mut length = 0_usize;
         for field in self.headers.all("link") {
@@ -239,7 +262,7 @@ impl Response {
             if length > MOST_BYTES {
                 return Err(LinkError::TooLong);
             }
-            links.extend(Link::parse(&text)?);
+            links.extend(read(&text)?);
             if links.len() > MOST_LINKS {
                 return Err(LinkError::TooMany);
             }

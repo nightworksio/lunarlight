@@ -223,3 +223,67 @@ fn each_error_reads_as_a_sentence_without_the_field() {
         assert_eq!(error.kind(), kind);
     }
 }
+
+fn lenient(text: &str) -> Vec<String> {
+    Link::parse_lenient(text)
+        .unwrap()
+        .iter()
+        .map(target)
+        .collect()
+}
+
+#[test]
+fn leniently_a_link_that_cannot_be_read_is_passed_over_and_the_rest_are_read() {
+    for (text, read) in [
+        // A target with a space in it, which strictly refuses the field.
+        ("</a b>; rel=prev, </c>; rel=next", vec!["/c"]),
+        // Two links with no comma between them are one element.
+        ("</a> </b>, </c>", vec!["/c"]),
+        ("</a>, nowhere, </c>", vec!["/a", "/c"]),
+        ("</a>; =x, </c>; rel=next", vec!["/c"]),
+        ("</a>; rel=next x, </c>", vec!["/c"]),
+        ("</a<b>; rel=next, </c>", vec!["/c"]),
+        // A comma in a target or a quoted string is a part of it.
+        ("<a b,c>; rel=x, </d>", vec!["/d"]),
+        (r#"</a>; title="x, y" z, </d>"#, vec!["/d"]),
+        (r#"</a>; title="x\", y" z, </d>"#, vec!["/d"]),
+        ("</a>; title=\"\u{1}, y\", </d>", vec!["/d"]),
+        // A target runs to its first `>`, and one left open to the end, all
+        // that follows it passed over.
+        ("</a, </b>, </c>", vec!["/c"]),
+        ("</a, </b, </c", vec![]),
+        (r#"</a>; title="x, </b>"#, vec![]),
+        (r#"</a>; title="x\"#, vec![]),
+        ("</a>, </b", vec!["/a"]),
+        // A stray `>` outside a target is no part of one.
+        ("</a>>, </c>", vec!["/c"]),
+        ("", vec![]),
+        (" , ,</a>,", vec!["/a"]),
+    ] {
+        assert_eq!(lenient(text), read, "{text:?}");
+    }
+    let read = Link::parse_lenient(r#"</a b>, </c>; rel="next last"; title="the end""#).unwrap();
+    assert!(read[0].is("last"));
+    assert_eq!(parameter(&read[0], "title").as_deref(), Some("the end"));
+}
+
+#[test]
+fn leniently_a_link_past_the_parameters_read_is_passed_over() {
+    let described = format!("</a>{}, </b>", ";x".repeat(MOST_PARAMETERS + 1));
+    assert_eq!(lenient(&described), ["/b"]);
+}
+
+/// Only a link that can be read counts toward [`MOST_LINKS`], and the bytes
+/// are held as a strict reading holds them.
+#[test]
+fn leniently_the_bounds_are_the_same() {
+    let listed = vec!["</a>"; MOST_LINKS].join(",");
+    assert_eq!(lenient(&format!("{listed},x")).len(), MOST_LINKS);
+    assert_eq!(
+        Link::parse_lenient(&format!("{listed},</b>")),
+        Err(LinkError::TooMany)
+    );
+    assert_eq!(Link::parse(&format!("{listed},x")), Err(LinkError::TooMany));
+    let padded = format!("</a>{}", " ".repeat(MOST_BYTES - 3));
+    assert_eq!(Link::parse_lenient(&padded), Err(LinkError::TooLong));
+}
