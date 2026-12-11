@@ -99,7 +99,8 @@ function fake(
     return { module, asked };
 }
 
-const failed = (kind: string, message: string) => Object.assign(new Error(message), { kind });
+const failed = (kind: string, message: string, detail: Record<string, string> = {}) =>
+    Object.assign(new Error(message), { kind, detail });
 const NOW = new Date('2026-01-01T00:00:00Z');
 const body = new TextEncoder().encode('a');
 const delivery = {
@@ -299,12 +300,15 @@ test('an ID token is handed over with its keys and its rules, and read back', as
 });
 
 test('a refusal of a time by the module names which, as the package does', async () => {
-    for (const [said, timing] of [
-        ["the delivery's time is not accepted: it says no time it was issued", 'no_issue'],
-        ["the delivery's time is not accepted: it is not valid yet", 'not_yet'],
-        ["the delivery's time is not accepted: it is somewhere else", undefined],
+    for (const [detail, timing, said] of [
+        [{ timing: 'no_issue' }, 'no_issue', 'says no time it was issued'],
+        [{ timing: 'not_yet' }, 'not_yet', 'is not valid yet'],
+        [{ timing: 'somewhen' }, 'expired', 'was signed too long ago, or has expired'],
+        [{}, 'expired', 'was signed too long ago, or has expired'],
     ] as const) {
-        await useWasm(fake(undefined, failed('outside_tolerance', said)).module);
+        // The module's words are its own, and the package says the detail in its own.
+        const thrown = failed('outside_tolerance', 'in other words', detail);
+        await useWasm(fake(undefined, thrown).module);
         const check = {
             token: Secret.of('t'),
             jwks: null,
@@ -314,7 +318,11 @@ test('a refusal of a time by the module names which, as the package does', async
         };
         const error = await checkIdToken(check).catch((thrown: unknown) => thrown);
         expect(error).toBeInstanceOf(Refused);
-        expect(error).toMatchObject({ kind: 'outside_tolerance', timing: timing ?? 'expired' });
+        expect(error).toMatchObject({
+            kind: 'outside_tolerance',
+            timing,
+            message: `the delivery's time is not accepted: it ${said}`,
+        });
     }
 });
 
@@ -328,7 +336,8 @@ test('a token that names no one is read back with no subject', async () => {
 
 test('a refusal of an ID token by the module names the claim as the package does', async () => {
     const said = 'the token carries no accepted value of the claim repository';
-    await useWasm(fake(undefined, failed('wrong_claim', said)).module);
+    const thrown = failed('wrong_claim', 'in other words', { what: 'repository' });
+    await useWasm(fake(undefined, thrown).module);
     const check = { token: Secret.of('t'), jwks: null, now: NOW, issuers: ['i'], audiences: ['a'] };
     const error = await checkIdToken(check).catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(Refused);
@@ -340,30 +349,22 @@ test('a refusal of the module is one of the package, in its words', async () => 
         await useWasm(fake(undefined, failure).module);
         return verify('stripe', delivery).catch((error: unknown) => error);
     };
-    for (const [message, kind, said] of [
+    for (const [what, kind, said] of [
+        ['stripe-signature', 'missing', 'the delivery carries no stripe-signature'],
+        ['a', 'repeated', 'the delivery carries a more than once'],
+        ['b', 'malformed', "the delivery's b is not in its form"],
         [
-            'the delivery carries no stripe-signature',
-            'missing',
-            'the delivery carries no stripe-signature',
-        ],
-        [
-            'the delivery carries a more than once',
-            'repeated',
-            'the delivery carries a more than once',
-        ],
-        ["the delivery's b is not in its form", 'malformed', "the delivery's b is not in its form"],
-        [
-            'whether the delivery was accepted before could not be kept: full',
+            'the store\nis full',
             'unkept',
-            'whether the delivery was accepted before could not be kept: full',
+            'whether the delivery was accepted before could not be kept: the store\nis full',
         ],
-        ['no key verifies the delivery', 'wrong_signature', 'no key verifies the delivery'],
-        ['other words', 'malformed', 'other words'],
-        ['other words', 'wrong_signature', 'no key verifies the delivery'],
+        [undefined, 'wrong_signature', 'no key verifies the delivery'],
     ] as const) {
-        const error = await refused(failed(kind, message));
+        // The module's words are its own, and the package says the detail in its own.
+        const detail = what === undefined ? {} : { what };
+        const error = await refused(failed(kind, 'in other words', detail));
         expect(error).toBeInstanceOf(Refused);
-        expect(error).toMatchObject({ kind, message: said });
+        expect(error).toMatchObject({ kind, message: said, timing: undefined });
     }
     const typed = await refused(
         failed('request', 'the request cannot be read, at line 1 column 2'),

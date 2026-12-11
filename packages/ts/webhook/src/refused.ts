@@ -56,14 +56,6 @@ export const KINDS: readonly Kind[] = Object.keys(MESSAGES) as Kind[];
 /** Every timing, in the order the Rust crate declares them. */
 export const TIMING_NAMES: readonly Timing[] = Object.keys(TIMINGS) as Timing[];
 
-/** The kinds of refusal that name what they are about. */
-export const NAMING: readonly Kind[] = KINDS.filter((kind) => MESSAGES[kind].includes('{what}'));
-
-/** The end of the sentence `timing` is. */
-export function timingSays(timing: Timing): string {
-    return TIMINGS[timing];
-}
-
 /**
  * Why a delivery is refused.
  *

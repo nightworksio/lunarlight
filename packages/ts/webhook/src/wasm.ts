@@ -2,22 +2,19 @@
 // and the package's own code otherwise. The two answer the same.
 
 import { nameOf } from '@nightworksio/lunarlight-crypto';
-import { handoff, through as handed, translated } from '@nightworksio/lunarlight-handoff';
+import {
+    type Detail,
+    handoff,
+    through as handed,
+    translated,
+} from '@nightworksio/lunarlight-handoff';
 
 import { type Scheme, type Vendor, row } from './catalogue.ts';
 import { instant, nearest } from './clock.ts';
 import { type Delivery, exposed } from './delivery.ts';
 import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
 import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
-import {
-    KINDS,
-    type Kind,
-    NAMING,
-    Refused,
-    TIMING_NAMES,
-    type Timing,
-    timingSays,
-} from './refused.ts';
+import { KINDS, type Kind, Refused, TIMING_NAMES } from './refused.ts';
 import {
     type Outgoing,
     PrivateKey,
@@ -371,29 +368,14 @@ function through<T>(call: () => T): T {
     return handed(call, refusal);
 }
 
-/** The refusal of the package's own code for the module's of `kind`, which says `said`. */
-function refusal(kind: string, said: string): Refused | undefined {
+/**
+ * The refusal of the package's own code for the module's of `kind`, built from its detail: what it
+ * is about, as `what`, and which time is not accepted, as `timing`.
+ */
+function refusal(kind: string, _said: string, detail: Detail): Refused | undefined {
     if (!(KINDS as readonly string[]).includes(kind)) {
         return undefined;
     }
-    // The header a refusal names, which the package's own words put in their own place. Where
-    // the module's words name none, they are kept as they are.
-    const what = WHAT.map((form) => form.exec(said)?.[1]).find((one) => one !== undefined);
-    // Which time is not accepted, which the module's words end with.
-    const timing = TIMING_NAMES.find((one: Timing) => said.endsWith(`: it ${timingSays(one)}`));
-    const refused = new Refused(kind as Kind, what, timing);
-    if (what === undefined && NAMING.includes(kind as Kind)) {
-        refused.message = said;
-    }
-    return refused;
+    const timing = TIMING_NAMES.find((one) => one === detail['timing']);
+    return new Refused(kind as Kind, detail['what'], timing);
 }
-
-/** How the module names the part of a delivery a refusal is about. */
-const WHAT: readonly RegExp[] = [
-    /^the delivery carries no (.+)$/,
-    /^the delivery carries (.+) more than once$/,
-    /^the delivery's (.+) is not in its form$/,
-    // What a store said may run over lines, and is taken whole.
-    /^whether the delivery was accepted before could not be kept: (.+)$/s,
-    /^the token carries no accepted value of the claim (.+)$/,
-];
