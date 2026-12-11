@@ -183,29 +183,31 @@ fn read(
         let value = String::from_utf8_lossy(&value).into_owned();
         (name, value)
     }));
-    let body = if request.method.answered_with_body() {
-        body(response, request.most, deadline)?
-    } else {
-        Some(Vec::new())
-    };
-    Ok(Response {
-        status: response.status(),
-        headers,
-        body,
-    })
+    let mut answer = Response::new(response.status(), headers, Vec::new());
+    if request.method.answered_with_body() {
+        let announced = answer.announced_length();
+        answer.body = body(response, request.most, announced, deadline)?;
+    }
+    Ok(answer)
 }
 
-/// The body of `response`, or nothing where it is longer than `most`.
+/// The body of `response`, or nothing where it is longer than `most`: not
+/// read at all where `announced` says so, so that a body that then breaks
+/// off or stalls is still too long rather than a failure.
 fn body(
     response: &IncomingResponse,
     most: usize,
+    announced: Option<u64>,
     deadline: &Deadline,
 ) -> Result<Option<Vec<u8>>, Failed> {
+    let mut body = Capped::new(most);
+    if body.announced(announced).is_err() {
+        return Ok(None);
+    }
     let unread = |()| ErrorCode::HttpResponseIncomplete;
     let incoming = response.consume().map_err(unread)?;
     let stream = incoming.stream().map_err(unread)?;
     let ready = stream.subscribe();
-    let mut body = Capped::new(most);
     loop {
         deadline.wait(&ready)?;
         match stream.read(PART) {
