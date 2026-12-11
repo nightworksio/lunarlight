@@ -30,7 +30,6 @@ lunarlight-secret.workspace = true
 # The ports, and the WebSocket frames every adapter over bytes reads and
 # writes alike.
 lunarlight-socket.workspace = true
-rustls.workspace = true
 # The hash a server answers a WebSocket's key with (RFC 6455 §4.2.2).
 sha1.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "time"] }
@@ -42,6 +41,8 @@ zeroize.workspace = true
 futures-util.workspace = true
 lunarlight-testkit = { workspace = true, features = ["socket"] }
 rcgen.workspace = true
+# The servers' TLS of a test's other end.
+rustls.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }
 # The other end of each connection a test makes: a TLS server, and a
 # WebSocket's, written by others than this crate's frames, so each suite

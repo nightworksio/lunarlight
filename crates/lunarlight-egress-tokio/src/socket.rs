@@ -14,7 +14,7 @@ use std::sync::Arc;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_native::Carrying;
+use lunarlight_native::{Carrying, Head};
 use lunarlight_rand::Random;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::frame::{Arrived, Fault, Frames, Opcode, closing, frame};
@@ -23,7 +23,6 @@ use sha1::{Digest as _, Sha1};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use zeroize::Zeroizing;
 
-use crate::head;
 use crate::native::Native;
 use crate::wire::Wire;
 
@@ -105,7 +104,7 @@ fn request(handshake: &Handshake, at: &Place, key: &str) -> Result<Zeroizing<Str
 /// is not one: it upgrades to a WebSocket, answers the key, chooses a
 /// sub-protocol that was offered where any was, as `handshake` says, and
 /// agrees no extension.
-fn unaccepted(answer: &head::Head, key: &str, handshake: &Handshake) -> Option<&'static str> {
+fn unaccepted(answer: &Head, key: &str, handshake: &Handshake) -> Option<&'static str> {
     let upgraded = answer
         .values("upgrade")
         .any(|value| value.eq_ignore_ascii_case("websocket"));
@@ -163,10 +162,10 @@ pub(crate) async fn open(
     drop(asked);
     // Read a byte at a time, so the first frame, which may follow at once,
     // is left for the frames to read.
-    let answer = head::read(&mut wire)
+    let answer = Head::read(&mut wire)
         .await
         .map_err(|error| broken(error.to_string()))?;
-    match answer.status {
+    match answer.status() {
         101 => {}
         status @ 300..=399 => {
             return Err(refused(format!(

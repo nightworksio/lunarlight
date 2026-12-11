@@ -5,20 +5,15 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncWrite};
-
 use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_native::{Accepting, BuildError, Carrying, Proxies};
+use lunarlight_native::{Accepting, BuildError, Carrying, Link, Proxies, secure};
 use lunarlight_rand::{Random, SystemRandom};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
-use rustls::pki_types::ServerName;
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
-use crate::link::Link;
-use crate::proxy::tunnel;
 use crate::race::{Attempt, HEAD_START, interleaved, raced};
 use crate::socket::{self, Draws};
 use crate::stream::NativeStream;
@@ -160,12 +155,14 @@ impl Native {
             (Some(via), Target::At(addresses)) => interleaved(addresses)
                 .into_iter()
                 .map(|address| {
-                    let tunnelled = tunnel(via, &self.proxy_tls, address.to_string());
+                    let target = address.to_string();
+                    let tunnelled = async move { via.tunnel(&self.proxy_tls, &target).await };
                     Box::pin(tunnelled) as Attempt<'_, Link>
                 })
                 .collect(),
             (Some(via), Target::Named(host, port)) => {
-                let tunnelled = tunnel(via, &self.proxy_tls, format!("{host}:{port}"));
+                let target = format!("{host}:{port}");
+                let tunnelled = async move { via.tunnel(&self.proxy_tls, &target).await };
                 vec![Box::pin(tunnelled)]
             }
             (None, Target::At(addresses)) => connections(addresses),
@@ -211,7 +208,7 @@ fn connections(addresses: Vec<SocketAddr>) -> Vec<Attempt<'static, Link>> {
     interleaved(addresses)
         .into_iter()
         .map(|address| {
-            let connected = async move { TcpStream::connect(address).await.map(Link::Socket) };
+            let connected = async move { TcpStream::connect(address).await.map(Link::from) };
             Box::pin(connected) as Attempt<'static, Link>
         })
         .collect()
@@ -225,20 +222,6 @@ fn connections(addresses: Vec<SocketAddr>) -> Vec<Attempt<'static, Link>> {
 enum Target {
     At(Vec<SocketAddr>),
     Named(String, u16),
-}
-
-/// `socket` secured with TLS for `host`, its certificate checked for that
-/// name, which is sent as the server's name, never an address: a host's, or
-/// a proxy's.
-pub(crate) async fn secure<S: AsyncRead + AsyncWrite + Unpin>(
-    tls: &TlsConnector,
-    host: &str,
-    socket: S,
-) -> Result<tokio_rustls::client::TlsStream<S>, String> {
-    let name = ServerName::try_from(host.to_owned()).map_err(|error| error.to_string())?;
-    tls.connect(name, socket)
-        .await
-        .map_err(|error| error.to_string())
 }
 
 impl Dialer for Native {

@@ -72,10 +72,7 @@
 
 #![forbid(unsafe_code)]
 
-mod head;
-mod link;
 mod native;
-mod proxy;
 mod race;
 mod socket;
 mod stream;

@@ -4,10 +4,9 @@ use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
+use lunarlight_native::Link;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio_rustls::client::TlsStream;
-
-use crate::link::Link;
 
 /// A connection's bytes, plain or over TLS with its host. Neither reads
 /// ahead of what is asked of it but for TLS's own records, which are TLS's.

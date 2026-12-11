@@ -4,12 +4,12 @@ use std::mem;
 use std::time::Duration;
 
 use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_native::secure;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Stream};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio_rustls::TlsConnector;
 
-use crate::native::secure;
 use crate::wire::Wire;
 
 /// A stream over tokio. It holds nothing it read and did not hand out, so
