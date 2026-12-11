@@ -45,7 +45,6 @@ use Lunarlight\Http\Unanswered;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Tools\Input;
-use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -56,10 +55,16 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * `unanswered/`, `call/`, `authorization/read/` and `target/`, answered as the Rust crate's
  * `tests/vectors.rs` describes them. The rest of the crate is Rust's alone, and so is
  * `authorization/write/`, the `Basic` value a client sends, which this package does not write.
+ *
+ * The links read leniently, `link/lenient/`, are passed over: this package, which the extension is
+ * to replace, reads links strictly alone.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'http';
+
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = ['link/lenient/'];
 
     /** The vector that is answered, which says what kind of answer a host name's or a base's case wants. */
     private string $case = '';
@@ -69,7 +74,7 @@ final class VectorsTest extends VectorsTestCase
     public static function vectors(): array
     {
         return array_filter(
-            Vector::paths(self::COMPONENT),
+            parent::vectors(),
             static fn(string $case): bool => str_starts_with($case, 'date/')
                 || str_starts_with($case, 'retry-after/')
                 || str_starts_with($case, 'structured/dictionary/')
