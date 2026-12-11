@@ -3,6 +3,7 @@
 import {
     decoderOf,
     longerThan,
+    lossy,
     textOf,
     utf8,
     validUpTo,
@@ -266,7 +267,7 @@ function decoded(
         return [decoderOf('windows-1252')?.decode(bytes) ?? oldText(bytes), 'windows-1252', false];
     }
     const read = validUpTo(body);
-    throw notText(textOf(body.subarray(0, read)) ?? '', mark + read);
+    throw notText(lossy(body.subarray(0, read)), mark + read);
 }
 
 /** `bytes` read as Windows-1252 a byte at a time. @internal */
@@ -304,8 +305,8 @@ function utf16(bytes: Uint8Array, encoding: 'utf-16le' | 'utf-16be'): string {
 function walked(bytes: Uint8Array, low: boolean): string {
     const unit = (at: number): number =>
         low
-            ? (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8)
-            : ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0);
+            ? Number(bytes[at]) | (Number(bytes[at + 1]) << 8)
+            : (Number(bytes[at]) << 8) | Number(bytes[at + 1]);
     const parts: string[] = [];
     for (let at = 2; at + 1 < bytes.length; at += 2) {
         const first = unit(at);
@@ -368,7 +369,7 @@ function cut(text: string, delimiter: string, limits: Limits, first: boolean): R
         }
     };
     for (let at = 0; at < text.length;) {
-        const point = text.codePointAt(at) ?? 0;
+        const point = Number(text.codePointAt(at));
         const glyph = String.fromCodePoint(point);
         const width = widthOf(point);
         at += glyph.length;

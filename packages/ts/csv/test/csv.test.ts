@@ -1,6 +1,6 @@
 import { inspect } from 'node:util';
 
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { decoderOf } from '@nightworksio/lunarlight-bytes';
@@ -270,6 +270,35 @@ test('utf-16 is read in either byte order', () => {
         expect(table.rows()[1]?.cells()).toEqual(['\u{1f469}', 'c']);
     }
     expect(new Reading().read(Uint8Array.of(0xff, 0xfe)).rows()).toEqual([]);
+});
+
+test('where the runtime has no decoder of an encoding, it is read a unit at a time', async () => {
+    const low = Uint8Array.of(0xff, 0xfe, 0x61, 0, 0x3d, 0xd8, 0x69, 0xdc, 0x0a, 0);
+    const high = Uint8Array.of(0xfe, 0xff, 0, 0x61, 0xd8, 0x3d, 0xdc, 0x69, 0, 0x0a);
+    const old = Uint8Array.of(0x80, 0x61, 0xe9);
+    const Decoder = globalThis.TextDecoder;
+    // A runtime that reads UTF-8 alone, as one built without the other encodings is.
+    vi.stubGlobal(
+        'TextDecoder',
+        class extends Decoder {
+            constructor(encoding?: string, options?: TextDecoderOptions) {
+                if (encoding !== 'utf-8') {
+                    throw new RangeError(`no ${encoding}`);
+                }
+                super(encoding, options);
+            }
+        },
+    );
+    vi.resetModules();
+    try {
+        const bare = await import('../src/index.ts');
+        expect(new bare.Reading().decode(low)).toBe('a\u{1f469}\n');
+        expect(new bare.Reading().decode(high)).toBe('a\u{1f469}\n');
+        expect(new bare.Reading().windows1252().decode(old)).toBe('\u20aca\u00e9');
+    } finally {
+        vi.unstubAllGlobals();
+        vi.resetModules();
+    }
 });
 
 test('the text of bytes is what a reading reads them as', () => {
