@@ -1,7 +1,8 @@
 // What this package answers for a vector of `vectors/units/`, whose shapes are written at the head
 // of `crates/lunarlight-units/tests/vectors.rs`. The kind of a case is its directory, the first
 // two below `duration/` and `rate/`, which `cases.ts` hands over as `kind`; a count of bytes is a
-// decimal text, and a length of time a number of milliseconds.
+// decimal text, a length of time a number of milliseconds, and one read in decimal a decimal text
+// of nanoseconds.
 
 import { type Fields, fields, number, optional, text } from '../../tools/vectors.ts';
 import {
@@ -12,7 +13,9 @@ import {
     TimeError,
     UnitsError,
     read,
+    readDecimalDuration,
     readDuration,
+    readTimeUnit,
     write,
     writeDuration,
 } from '../src/index.ts';
@@ -49,6 +52,10 @@ export function answer(input: Fields): unknown {
         }
         case 'duration/read':
             return { milliseconds: readDuration(text(fields(rest, ['text'])['text'])) };
+        case 'duration/decimal': {
+            const { text: written, unit } = fields(rest, ['text', 'unit']);
+            return readDecimalDuration(text(written), readTimeUnit(text(unit)))?.toString() ?? null;
+        }
         case 'duration/write':
             return {
                 written: writeDuration(number(fields(rest, ['milliseconds'])['milliseconds'])),

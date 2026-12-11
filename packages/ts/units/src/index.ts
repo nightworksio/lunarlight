@@ -16,8 +16,12 @@
  *   whole number and a symbol, `ms`, `s`, `m`, `h`, `d` or `w`, and written in the largest unit
  *   that holds it whole; {@link Rate}, a count, a slash and a unit, `120/m`. A symbol in another
  *   case is refused, since `M` is a month to some programs, and a {@link TimeError} says why.
+ * - {@link readDecimalDuration}: a number of a unit, a fraction and an exponent among it, read
+ *   exactly as it is written in decimal to a `bigint` of nanoseconds, a part of one a whole one: a
+ *   wait a service names, `1.5` seconds or `2500.5` milliseconds.
  */
 
+export { readDecimalDuration } from './decimal.ts';
 export { KINDS, type Reason, UnitsError, meantSays } from './error.ts';
 export { type Bare, MOST_BYTES, MOST_FRACTION_DIGITS, MOST_TEXT_BYTES, read } from './read.ts';
 export { STEP, type System, type Unit, UNITS, UNITS_OF, bytesOf } from './unit.ts';

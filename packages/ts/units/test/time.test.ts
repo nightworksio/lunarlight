@@ -12,6 +12,7 @@ import {
     TimeError,
     meantSays,
     millisecondsOf,
+    readDecimalDuration,
     readDuration,
     readTimeUnit,
     writeDuration,
@@ -86,4 +87,36 @@ test('a rate is read, written as it was read, and compared by what it allows', (
     expect(Rate.read('4294967295/ms').exceeds(Rate.read('4294967295/w'))).toBe(true);
     expect(() => Rate.read('0/m')).toThrow(new TimeError('zero'));
     expect(() => Rate.read('120')).toThrow(new TimeError('rate'));
+});
+
+test('a number of a unit is read in decimal exactly as it is written, to the nanosecond', () => {
+    expect(readDecimalDuration('1.5', 's')).toBe(1_500_000_000n);
+    expect(readDecimalDuration('0.1', 's')).toBe(100_000_000n);
+    expect(readDecimalDuration('2500.5', 'ms')).toBe(2_500_500_000n);
+    expect(readDecimalDuration('1.5', 'm')).toBe(90_000_000_000n);
+    expect(readDecimalDuration('9.99', 'd')).toBe(863_136_000_000_000n);
+    expect(readDecimalDuration('0.00000000002', 'm')).toBe(2n);
+    expect(readDecimalDuration('1e-10', 's')).toBe(1n);
+    expect(readDecimalDuration('-0.0e5', 'w')).toBe(0n);
+    for (const unread of [
+        '',
+        '-',
+        '+1',
+        '.5',
+        '5.',
+        '1e',
+        '1e+',
+        ' 1',
+        '1 ',
+        '0x10',
+        'inf',
+        '-1',
+    ]) {
+        expect(readDecimalDuration(unread, 's')).toBeUndefined();
+    }
+    expect(readDecimalDuration(`${String(2n ** 64n - 1n)}.999999999`, 's')).toBe(
+        2n ** 64n * 1_000_000_000n - 1n,
+    );
+    expect(readDecimalDuration(String(2n ** 64n), 's')).toBeUndefined();
+    expect(readDecimalDuration('1e99999999999999999999999999999999999999999', 's')).toBeUndefined();
 });

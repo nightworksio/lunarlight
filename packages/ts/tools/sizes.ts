@@ -137,9 +137,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The form of a token read and written as the Rust crate does, the ring of keys and the claims;
     // its signatures are made and checked by `crypto-rustcrypto`, and SHA-256 is `bytes`'.
     token: 3_700,
-    // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words, and
-    // lengths of time and rates with theirs, near 800 of it.
-    units: 2_600,
+    // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words,
+    // lengths of time and rates with theirs, near 800 of it, and a number of a unit read in decimal
+    // to the nanosecond.
+    units: 2_800,
     // A bot's title read into its package and its two versions, and a bot's commit message into
     // every package it bumps and which of its text and its metadata block says so, each form as the
     // Rust crate reads it; a text's length in UTF-8 is `bytes`'.
