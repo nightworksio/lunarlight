@@ -2113,6 +2113,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-slack",
  "lunarlight-socket",
  "lunarlight-testkit",
  "serde",

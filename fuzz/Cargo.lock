@@ -913,6 +913,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-slack",
  "lunarlight-socket",
  "url",
  "zeroize",
@@ -1147,6 +1148,10 @@ dependencies = [
  "lunarlight-secret",
  "sha2",
 ]
+
+[[package]]
+name = "lunarlight-slack"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-socket"

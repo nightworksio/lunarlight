@@ -35,6 +35,9 @@ lunarlight-backoff.workspace = true
 lunarlight-rand.workspace = true
 # Every token is held as one, and every frame that carries one.
 lunarlight-secret.workspace = true
+# Which of Slack's error codes refuse the token, from the one list `chat`
+# reads too.
+lunarlight-slack.workspace = true
 # The WebSockets a driven session is carried over.
 lunarlight-socket.workspace = true
 # An address the platform names, read as a WebSocket client reads it.

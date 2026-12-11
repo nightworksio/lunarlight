@@ -161,6 +161,16 @@ fn a_refused_token_stops_the_session() {
             200,
             Some("token_revoked"),
         ),
+        (
+            Ok(answer(200, r#"{"ok": false, "error": "access_denied"}"#)),
+            200,
+            Some("access_denied"),
+        ),
+        (
+            Ok(answer(200, r#"{"ok": false, "error": "invalid_token"}"#)),
+            200,
+            Some("invalid_token"),
+        ),
         (Ok(answer(401, "")), 401, None),
         (Ok(answer(403, "{}")), 403, None),
     ] {
@@ -447,16 +457,6 @@ fn a_session_stopped_closes_its_connection_and_does_nothing_more() {
     asking.start();
     assert_eq!(asking.stop(), []);
     assert_eq!(asking.answered(at(0), &Ok(opened())), []);
-}
-
-#[test]
-fn a_code_is_a_short_word_of_lower_case_letters() {
-    assert!(is_code("invalid_auth"));
-    assert!(!is_code(""));
-    assert!(!is_code("Invalid"));
-    assert!(!is_code("invalid-auth"));
-    assert!(is_code(&"a".repeat(MOST_CODE)));
-    assert!(!is_code(&"a".repeat(MOST_CODE + 1)));
 }
 
 #[test]

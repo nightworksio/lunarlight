@@ -23,6 +23,7 @@ use lunarlight_http::{HostName, HttpError, Method, Request, Response, Unanswered
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse};
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
+use lunarlight_slack::{Refusal, is_code};
 
 mod driven;
 
@@ -84,22 +85,6 @@ pub(crate) const SHORTEST_LIFETIME: Duration = Duration::from_mins(10);
 /// The reason a disconnect gives where Socket Mode was turned off for the
 /// app.
 pub(crate) const LINK_DISABLED: &str = "link_disabled";
-
-/// The error codes with which Slack refuses the token itself, or what it is
-/// allowed to do: asking again with the same token is refused again.
-pub(crate) const REFUSED: [&str; 8] = [
-    "invalid_auth",
-    "not_authed",
-    "account_inactive",
-    "token_revoked",
-    "token_expired",
-    "not_allowed_token_type",
-    "missing_scope",
-    "no_permission",
-];
-
-/// The longest error code a refusal is named by.
-pub(crate) const MOST_CODE: usize = 64;
 
 /// Where a session asks for a connection, where it connects, how long it
 /// waits before it asks again, and how much of a frame it reads.
@@ -727,11 +712,11 @@ impl<R: Random> Session<R> {
             let code = member(&root, "error")
                 .and_then(|node| node.as_str())
                 .filter(|code| is_code(code));
-            return match code {
-                Some(code) if REFUSED.contains(&code) => {
+            return match code.and_then(|code| Some((code, Refusal::of(code)?))) {
+                Some((code, Refusal::Token)) => {
                     Opened::Stop(Error::refused(response.status, Some(code)))
                 }
-                Some("ratelimited") => Opened::Again(response.retry_after()),
+                Some((_, Refusal::RateLimited)) => Opened::Again(response.retry_after()),
                 _ => Opened::Again(None),
             };
         }
@@ -822,15 +807,6 @@ fn ticketed(address: &str) -> SecretText {
         }
         None => SecretText::plain(address),
     }
-}
-
-/// Whether `code` names a refusal the way Slack names one: a short word of
-/// lower-case letters and `_`.
-fn is_code(code: &str) -> bool {
-    (1..=MOST_CODE).contains(&code.len())
-        && code
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
 }
 
 #[cfg(test)]
