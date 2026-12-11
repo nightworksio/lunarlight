@@ -75,8 +75,8 @@ try {
   initSync({ module: readFileSync(join(out, "suite_bg.wasm")) });
 
   using kv = await Deno.openKv(":memory:");
-  const told = [await conformance(kv), await conformance(counting())];
-  console.log(told.every((said) => said === "it conforms") ? "it conforms" : told.join("\n"));
+  const suites = [await conformance(kv), await conformance(counting())];
+  console.log(suites.every((said) => said === "it conforms") ? "it conforms" : suites.join("\n"));
 
   using other = await Deno.openKv(":memory:");
   await other.set(["other"], "text");
