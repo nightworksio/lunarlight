@@ -7,4 +7,4 @@
  */
 
 export { type Handoff, handoff } from './handoff.ts';
-export { type Own, through, translated } from './thrown.ts';
+export { type Detail, type Own, through, translated } from './thrown.ts';

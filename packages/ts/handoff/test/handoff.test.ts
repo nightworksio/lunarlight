@@ -159,6 +159,18 @@ class Kind extends Error {
 const own = (kind: string, said: string) =>
     kind === 'known' ? new RangeError(`${kind}: ${said}`) : undefined;
 
+test('what a module says beside its message is handed to the package as it is', () => {
+    const asked: unknown[] = [];
+    const told = (kind: string, said: string, detail: unknown) => {
+        asked.push(detail);
+        return new RangeError(`${kind}: ${said}`);
+    };
+    const timed = Object.assign(new Kind('late', 'too late'), { detail: { timing: 'expired' } });
+    expect(translated(timed, told)).toEqual(new RangeError('late: too late'));
+    translated(new Kind('late', 'too late'), told);
+    expect(asked).toEqual([{ timing: 'expired' }, {}]);
+});
+
 test('what a module throws is read by its kind', () => {
     expect(translated(new Kind('request', 'no JSON'), own)).toEqual(new TypeError('no JSON'));
     expect(translated(new Kind('request', 'no JSON'), own)).toBeInstanceOf(TypeError);

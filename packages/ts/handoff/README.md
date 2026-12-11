@@ -15,4 +15,6 @@ It holds the one copy of what those packages share:
   whichever settles first, and the choice in place stays until it has settled.
   `whyNot()` says in words why the module in question was refused, for a log.
 - `through(call, own)` and `translated(error, own)` turn what the module
-  throws into what the package's own code throws for the same mistake.
+  throws into what the package's own code throws for the same mistake. `own`
+  is handed the error's kind, its message and its detail, what else it says
+  by name, from which the package builds its own error.
