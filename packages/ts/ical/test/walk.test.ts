@@ -311,3 +311,74 @@ test('a day of the week is Monday first, and a weekly rule of no days takes the 
     ]);
     expect(DAY).toBe(86_400);
 });
+
+/** Every second of every day, as a rule's `BY` parts name them, the leap second among them. */
+const EVERY_SECOND = [
+    'BYDAY=MO,TU,WE,TH,FR,SA,SU',
+    `BYHOUR=${Array.from({ length: 24 }, (_, at) => at).join(',')}`,
+    `BYMINUTE=${Array.from({ length: 60 }, (_, at) => at).join(',')}`,
+    `BYSECOND=${Array.from({ length: 61 }, (_, at) => at).join(',')}`,
+].join(';');
+
+test('a set position reaches its time without the period’s being listed', () => {
+    // Every second of a year is 31 million times a period, and four hundred of them are walked:
+    // each pick is found by its place alone.
+    const start = wall(2026, 1, 1);
+    const first = named(`FREQ=YEARLY;BYSETPOS=1;${EVERY_SECOND}`, start, [9999, 1, 1]);
+    expect([first.times.length, first.times[0], first.times.at(-1), first.cutShort]).toEqual([
+        399,
+        '2027-01-01T00:00:00',
+        '2425-01-01T00:00:00',
+        true,
+    ]);
+    expect(named(`FREQ=YEARLY;BYSETPOS=-1;COUNT=3;${EVERY_SECOND}`, start, [9999, 1, 1])).toEqual({
+        times: ['2026-12-31T23:59:59', '2027-12-31T23:59:59'],
+        cutShort: false,
+    });
+    // With no position, the times are offered one at a time until the count is reached, and the
+    // rest of the year is never reached.
+    expect(named(`FREQ=YEARLY;COUNT=3;${EVERY_SECOND}`, start, [9999, 1, 1]).times).toEqual([
+        '2026-01-01T00:00:01',
+        '2026-01-01T00:00:02',
+    ]);
+});
+
+test('a set position past either end of a period names nothing', () => {
+    const start = wall(2026, 1, 5, 9);
+    const last = [2026, 1, 12] as const;
+    // A week of Monday, Wednesday and Friday holds three times: the third from either end is its
+    // first or its last, and the fourth is none.
+    expect(named('FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=3,4', start, last).times).toEqual([
+        '2026-01-09T09:00:00',
+    ]);
+    expect(named('FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=-3,-4', start, last).times).toEqual([
+        '2026-01-12T09:00:00',
+    ]);
+    // A place named twice, from the start and from the end, is one time.
+    expect(named('FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=-1,2,3', start, last).times).toEqual([
+        '2026-01-07T09:00:00',
+        '2026-01-09T09:00:00',
+    ]);
+    // A day of no time of day holds no place to pick.
+    expect(named('FREQ=DAILY;BYSECOND=60;BYSETPOS=1', start, last)).toEqual({
+        times: [],
+        cutShort: false,
+    });
+});
+
+test('a set position counts across the days and the times of a period', () => {
+    // The Mondays of January 2026 at nine and at five: the second time is the 5th at five, and the
+    // second from the end the 26th at nine.
+    expect(
+        named(
+            'FREQ=MONTHLY;BYDAY=MO;BYHOUR=9,17;BYMINUTE=0;BYSETPOS=2,-2',
+            wall(2026, 1, 5, 9),
+            [2026, 2, 28],
+        ).times,
+    ).toEqual([
+        '2026-01-05T17:00:00',
+        '2026-01-26T09:00:00',
+        '2026-02-02T17:00:00',
+        '2026-02-23T09:00:00',
+    ]);
+});

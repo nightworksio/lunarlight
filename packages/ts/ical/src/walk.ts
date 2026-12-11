@@ -5,9 +5,11 @@
 // seconds a day of them) is taken in turn, every `INTERVAL`-th one from the start's. Its days are
 // every day of the period that passes each `BY` part about days, once the defaults from the start
 // are set; its times of day those `BYHOUR`, `BYMINUTE` and `BYSECOND` name, the start's where they
-// name none; `BYSETPOS` picks out of them by place. A walk ends once it has named `MOST_TIMES`
-// times, or once the days of the periods it examined would pass a 400-year cycle of the calendar,
-// and then says it was cut short.
+// name none. A period's times are each of its days at each time of day, in order, reached one at a
+// time: `BYSETPOS` finds the one at a place from its day and its time of day by arithmetic, so a
+// period of every second of a year costs no more than the times it picks. A walk ends once it has
+// named `MOST_TIMES` times, or once the days of the periods it examined would pass a 400-year cycle
+// of the calendar, and then says it was cut short.
 
 import { civil, days as fromCivil } from '@nightworksio/lunarlight-bytes';
 import { daysIn, leap, weekday as sundayFirst } from '@nightworksio/lunarlight-schedule';
@@ -164,6 +166,38 @@ function positioned(positions: readonly number[], count: number): number[] {
     return [...places].sort((a, b) => a - b);
 }
 
+/**
+ * The places a rule takes of `count` things it holds in order: every one where it names no
+ * `BYSETPOS`, else those its positions name. They are given one at a time, so a period of many
+ * times is never listed.
+ */
+function* places(positions: readonly number[], count: number): Generator<number> {
+    if (positions.length === 0) {
+        for (let place = 0; place < count; place += 1) {
+            yield place;
+        }
+    } else {
+        yield* positioned(positions, count);
+    }
+}
+
+/**
+ * The times at the places `taken` of a period of `days` each at `times`, as seconds from 1970: the
+ * day `place / times`, at the time of day `place % times`.
+ */
+function* grid(
+    days: readonly number[],
+    times: readonly number[],
+    taken: Iterable<number>,
+): Generator<number> {
+    for (const place of taken) {
+        yield (
+            Number(days[Math.floor(place / times.length)]) * DAY +
+            Number(times[place % times.length])
+        );
+    }
+}
+
 /** Every whole number from 0 up to `to`. */
 function upTo(to: number): number[] {
     return Array.from({ length: to }, (_, at) => at);
@@ -299,14 +333,7 @@ function periods(
         const days = upTo(length)
             .map((at) => firstDay + at)
             .filter((day) => filter.passes(day));
-        const count = days.length * times.length;
-        const places =
-            rule.positions.length === 0 ? upTo(count) : positioned(rule.positions, count);
-        const found = places.map(
-            (place) =>
-                Number(days[Math.floor(place / times.length)]) * DAY +
-                Number(times[place % times.length]),
-        );
+        const found = grid(days, times, places(rule.positions, days.length * times.length));
         if (offerAll(found)) {
             return;
         }
@@ -344,10 +371,7 @@ function withinDays(
         }
     }
     const inner = [...within];
-    const picked =
-        rule.positions.length === 0
-            ? inner
-            : positioned(rule.positions, inner.length).map((place) => Number(inner[place]));
+    const picked = [...places(rule.positions, inner.length)].map((place) => Number(inner[place]));
     const interval = rule.interval;
     const firstPlace = Math.floor(start / unit);
     // The periods by their remainder over the interval, so that a day's are found at once. Where the
