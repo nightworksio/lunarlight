@@ -13,7 +13,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyper::header::{HOST, HeaderValue};
+use hyper::header::{ACCEPT, HOST, HeaderValue};
 use hyper::{Request as HyperRequest, Uri};
 use hyper_util::rt::TokioIo;
 use lunarlight_egress::Policy;
@@ -83,6 +83,11 @@ impl Tunnels {
         if let Ok(named) = HeaderValue::from_str(&authority) {
             request.headers_mut().entry(HOST).or_insert(named);
         }
+        // reqwest's client adds its default `accept` as it sends, which a
+        // request it only builds lacks, so one through a tunnel asks as
+        // one reqwest sends does.
+        let any = HeaderValue::from_static("*/*");
+        request.headers_mut().entry(ACCEPT).or_insert(any);
         let target = format!("{host}:{port}");
         let opened = tokio::time::timeout(self.connect, async {
             let link = via.tunnel(&self.proxy, &target).await?;

@@ -144,6 +144,7 @@ async fn a_proxy_is_checked_against_the_policy_s_roots_and_never_the_host_s_pins
         "{told:?}"
     );
     assert!(told.asked.contains("host: service.example\r\n"), "{told:?}");
+    assert!(told.asked.contains("accept: */*\r\n"), "{told:?}");
 
     let elsewhere = certificate();
     let (port, _told) = proxy(
@@ -215,6 +216,7 @@ async fn a_request_in_the_clear_goes_through_the_tunnel_in_the_clear_unless_cert
         "{told:?}"
     );
     assert!(told.asked.contains("host: [2001:db8::7]\r\n"), "{told:?}");
+    assert!(told.asked.contains("accept: */*\r\n"), "{told:?}");
 
     let pinned = pinning(through(1, &[&at]), &certificate());
     let refused = sent(pinned, "http://service.example/").await.unwrap_err();
