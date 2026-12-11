@@ -1,0 +1,36 @@
+{
+  "component": "webhook",
+  "case": "twilio/settings-after-a-next-line",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "vendor": "twilio",
+    "headers": [
+      [
+        "X-Twilio-Signature",
+        "I3eHxtIINM1cEVlkCFo2wAkpEPooDHqnNI4uWqAtvAk="
+      ],
+      [
+        "X-Twilio-Webhooks-Signature-Settings",
+        "key=webhooks_sharedkey_1,\u0085algorithm=HMAC_SHA256"
+      ]
+    ],
+    "body": "To=%2B31201234567&Body=H%C3%A9+there&From=%2B31207654321&Body=again&Body=again",
+    "keys": [
+      {
+        "secret": "an invented signing secret"
+      },
+      {
+        "secret": "the secret that replaces it",
+        "id": "webhooks_sharedkey_1"
+      }
+    ],
+    "method": "POST",
+    "url": "https://hooks.example.com/sms?foo=1&bar=2"
+  },
+  "expect": {
+    "ok": {
+      "proof": "signed",
+      "id": "twilio:9f1d5f781a7cdbc961139a60a6aa24909174fd410b35821003ea7266e2121ea7"
+    }
+  }
+}
