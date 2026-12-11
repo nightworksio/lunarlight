@@ -1,10 +1,13 @@
 use std::future::ready;
 
-use lunarlight_secret::SecretText;
+use lunarlight_http::{Headers, Response};
+use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::WebSocket;
-use lunarlight_testkit::{FakeClock, FakeTimer, answered};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSockets, answered};
 
 use super::*;
+use crate::driven::testing::Held;
+use crate::slack::{Session as Slack, Settings};
 
 const SECOND: Duration = Duration::from_secs(1);
 
@@ -114,4 +117,46 @@ fn what_a_socket_received_comes_before_the_time_and_the_time_comes_where_none_di
         timer.ran(first(&mut links, None, &clock, &timer)).err(),
         Some(lunarlight_testkit::StillWaiting)
     );
+}
+
+/// A Slack session, not started.
+fn slack() -> Slack<FakeRandom> {
+    Slack::new(
+        Secret::new("app-level-token".to_owned()),
+        Settings::new(),
+        FakeRandom::of([]),
+    )
+    .unwrap()
+}
+
+// A wait that came to nothing is a turn of the loop, which a test of the
+// loop never sees end where the wait is done wrong: so a wait is asked here
+// one at a time.
+#[test]
+fn a_wait_runs_to_the_deadline_and_a_deadline_come_is_ticked() {
+    let held = Held::new();
+    let sockets = ScriptedWebSockets::default();
+    // Asked once for a connection it was not given, it waits before it
+    // asks again.
+    let mut session = slack();
+    session.start();
+    session.answered(
+        held.clock.now(),
+        &Ok(Response::new(500, Headers::new(), "")),
+    );
+    let due = session.deadline().unwrap();
+    let mut driver = Driver::new(session, &sockets, &held.clock, &held.timer);
+    assert_eq!(held.ran(driver.waited()), Ok(None));
+    assert_eq!(held.clock.now(), due);
+    assert!(driver.effects.is_empty(), "ticked before the deadline");
+    assert_eq!(held.ran(driver.waited()), Ok(None));
+    assert_eq!(driver.effects.len(), 1, "the deadline come was not ticked");
+}
+
+#[test]
+fn a_wait_for_nothing_is_not_ready() {
+    let held = Held::new();
+    let sockets = ScriptedWebSockets::default();
+    let mut driver = Driver::new(slack(), &sockets, &held.clock, &held.timer);
+    assert_eq!(held.ran(driver.waited()), Err(Error::new(Reason::NotReady)));
 }

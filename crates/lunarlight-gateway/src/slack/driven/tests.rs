@@ -319,3 +319,41 @@ fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
     sendable(driven.next());
     sendable(driven.acknowledge("e-1", None));
 }
+
+// The loop reads the session through these alone, and one that answered
+// otherwise would spin the loop rather than fail a test of it.
+#[test]
+fn the_driver_is_told_the_session_s_own_deadline_and_tick() {
+    let mut session = Session::new(
+        Secret::new("app-level-token".to_owned()),
+        Settings::new(),
+        FakeRandom::of([]),
+    )
+    .unwrap();
+    assert_eq!(Carried::deadline(&session), None);
+    let now = Timestamp::UNIX_EPOCH;
+    assert_eq!(Carried::start(&mut session, now).len(), 1);
+    session.answered(now, &Ok(Response::new(500, Headers::new(), "")));
+    let due = Carried::deadline(&session).unwrap();
+    assert!(due > now, "{due}");
+    assert_eq!(Carried::tick(&mut session, due).len(), 1);
+}
+
+#[test]
+fn a_frame_heard_puts_off_the_ping_of_a_silent_connection() {
+    let held = Held::new();
+    let http = opening(ScriptedHttp::default(), ADDRESS);
+    let socket = ScriptedWebSocket::default()
+        .receives(text(HELLO))
+        .receives_at(Received::Heard, SECOND * 4, &held.timer)
+        .pings(true)
+        .silent();
+    let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
+    let mut driven = carried(&held, &sockets, &http).silence(SECOND * 5);
+    assert_eq!(hello(held.ran(driven.next())), Some(1));
+    // Silent for five seconds from the fourth, it is pinged at the ninth.
+    assert_eq!(held.within(driven.next(), SECOND * 8), None);
+    assert_eq!(sockets.transcript(), [OPENED]);
+    assert_eq!(held.within(driven.next(), SECOND * 2), None);
+    assert_eq!(sockets.transcript(), [OPENED, "PING"]);
+}
