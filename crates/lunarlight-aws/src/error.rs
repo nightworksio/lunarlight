@@ -21,6 +21,10 @@ pub enum Error {
     /// A presigned URL is asked to hold for no time, or for longer than the
     /// seven days AWS honours one for.
     Expires,
+    /// The access key's id or the session token is empty, or holds a byte
+    /// that is not printable ASCII or a space, or a space at an end, so the
+    /// header it is written into cannot carry it as it is.
+    Credentials,
 }
 
 impl Error {
@@ -32,6 +36,7 @@ impl Error {
             Self::Name => "bad_name",
             Self::Url => "bad_url",
             Self::Expires => "bad_expires",
+            Self::Credentials => "bad_credentials",
         }
     }
 }
@@ -47,6 +52,9 @@ impl fmt::Display for Error {
             }
             Self::Expires => {
                 "a presigned URL holds for at least a second and at most seven days"
+            }
+            Self::Credentials => {
+                "the access key's id or the session token holds a character its header cannot carry as it is written"
             }
         })
     }
@@ -74,6 +82,11 @@ mod tests {
         assert_eq!(Error::Name.kind(), "bad_name");
         assert_eq!(Error::Url.kind(), "bad_url");
         assert_eq!(Error::Expires.kind(), "bad_expires");
+        assert_eq!(Error::Credentials.kind(), "bad_credentials");
+        assert_eq!(
+            Error::Credentials.to_string(),
+            "the access key's id or the session token holds a character its header cannot carry as it is written"
+        );
         assert_eq!(
             Error::Expires.to_string(),
             "a presigned URL holds for at least a second and at most seven days"

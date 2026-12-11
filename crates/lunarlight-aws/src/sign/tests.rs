@@ -344,6 +344,22 @@ fn a_region_or_a_service_that_is_not_a_name_is_refused() {
 }
 
 #[test]
+fn an_id_or_a_session_token_a_header_cannot_carry_as_it_is_is_refused() {
+    for given in ["", "t\n", "t\r\nX-Other: 1", " t", "t ", "t\u{f6}"] {
+        let id = Credentials::new(Secret::new(given), Secret::new("secret"));
+        let refused = Signer::new(id, "us-east-1", "service");
+        assert_eq!(refused, Err(Error::Credentials), "{given:?}");
+        let token = documented(None).with_session_token(Secret::new(given));
+        let refused = Signer::new(token, "us-east-1", "service");
+        assert_eq!(refused, Err(Error::Credentials), "{given:?}");
+    }
+    // The secret access key is never written into a header, only signed
+    // with, so it is taken as it is.
+    let secret = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new(" any\nkey"));
+    assert!(Signer::new(secret, "us-east-1", "service").is_ok());
+}
+
+#[test]
 fn a_request_to_no_host_is_not_signed() {
     for url in ["/relative", "data:,x", "mailto:someone@example.com"] {
         let asked = request(Method::Get, url);

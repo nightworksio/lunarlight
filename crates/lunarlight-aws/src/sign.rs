@@ -3,7 +3,7 @@
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use lunarlight_crypto::Digest;
-use lunarlight_http::Request;
+use lunarlight_http::{Credential, Request};
 use lunarlight_secret::{Secret, SecretText};
 use sha2::Sha256;
 use zeroize::Zeroizing;
@@ -211,8 +211,19 @@ impl Signer {
     /// # Errors
     ///
     /// [`Error::Name`] when the region or the service is not named as AWS
-    /// names one.
+    /// names one, and [`Error::Credentials`] when the access key's id or the
+    /// session token is not one a header carries as it is, as `http`'s
+    /// [`Credential`] checks one: the id is written into `Authorization`
+    /// and the token into `X-Amz-Security-Token`, where a line end would end
+    /// the header and write another.
     pub fn new(credentials: Credentials, region: &str, service: &str) -> Result<Self, Error> {
+        let carried = |secret: &Secret<String>| {
+            Credential::new(secret.clone()).map_err(|_| Error::Credentials)
+        };
+        carried(&credentials.access_key_id)?;
+        if let Some(token) = &credentials.session_token {
+            carried(token)?;
+        }
         Ok(Self {
             keys: credentials,
             region: named(region)?.to_owned(),

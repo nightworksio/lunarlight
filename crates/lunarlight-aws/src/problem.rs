@@ -25,6 +25,10 @@ impl Explain for Error {
                 "A presigned AWS URL is asked to hold for a time AWS does not honour.",
                 "Ask for a URL that holds for at least a second and at most seven days.",
             ),
+            Self::Credentials => (
+                "The AWS access key's id or session token is not written as a header carries it.",
+                "Give the credentials as AWS issued them, with no line end, no space at either end and nothing beyond ASCII.",
+            ),
         };
         Problem::new(
             code,
@@ -136,6 +140,11 @@ mod tests {
                 Error::Expires,
                 "A presigned AWS URL is asked to hold for a time AWS does not honour.",
                 "Ask for a URL that holds for at least a second and at most seven days.",
+            ),
+            (
+                Error::Credentials,
+                "The AWS access key's id or session token is not written as a header carries it.",
+                "Give the credentials as AWS issued them, with no line end, no space at either end and nothing beyond ASCII.",
             ),
         ] {
             let problem = error.explain(AWS);
