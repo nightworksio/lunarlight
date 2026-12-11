@@ -47,8 +47,6 @@ pub struct Model {
     signer: Signer,
     clock: FakeClock,
     page: usize,
-    /// The names of its partition key and its sort key.
-    keys: (String, String),
     state: Mutex<State>,
 }
 
@@ -69,7 +67,6 @@ impl Model {
             signer: Signer::new(credentials, region, "dynamodb").unwrap(),
             clock,
             page: 100,
-            keys: ("pk".to_owned(), "sk".to_owned()),
             state: Mutex::default(),
         }
     }
@@ -77,12 +74,6 @@ impl Model {
     /// The same table, answering a query or a scan with `page` items at most.
     pub fn paged(self, page: usize) -> Self {
         Self { page, ..self }
-    }
-
-    /// The same table, whose partition key and sort key have these names.
-    pub fn keyed(self, partition: &str, sort: &str) -> Self {
-        let keys = (partition.to_owned(), sort.to_owned());
-        Self { keys, ..self }
     }
 
     /// Has `action` fail from now on with `status` and the error `kind`, or
@@ -167,13 +158,12 @@ impl Model {
         if body.get("TableName") != Some(&json!(self.table)) {
             return failed(400, "ResourceNotFoundException", "no such table");
         }
-        let keys = &self.keys;
         let answered = match action {
-            "GetItem" => got(&state, &body, keys),
-            "PutItem" => put(&mut state, &body, keys),
-            "DeleteItem" => deleted(&mut state, &body, keys),
-            "Query" => listed(&state, &body, keys, self.page, true),
-            "Scan" => listed(&state, &body, keys, self.page, false),
+            "GetItem" => got(&state, &body),
+            "PutItem" => put(&mut state, &body),
+            "DeleteItem" => deleted(&mut state, &body),
+            "Query" => listed(&state, &body, self.page, true),
+            "Scan" => listed(&state, &body, self.page, false),
             _ => Err(("UnknownOperationException", "the store asks for no other")),
         };
         match answered {
@@ -211,12 +201,9 @@ fn text<'a>(value: &'a Value, pointer: &str) -> Result<&'a str, Refused> {
         .ok_or((INVALID, "a string is missing"))
 }
 
-/// The names of a table's partition key and its sort key.
-type Keys = (String, String);
-
 /// The key `member` of `body` names, which has its partition key and its sort
 /// key and nothing else.
-fn key(body: &Value, member: &str, (partition, sort): &Keys) -> Result<(String, String), Refused> {
+fn key(body: &Value, member: &str) -> Result<(String, String), Refused> {
     let key = body
         .get(member)
         .and_then(Value::as_object)
@@ -224,8 +211,8 @@ fn key(body: &Value, member: &str, (partition, sort): &Keys) -> Result<(String, 
     if key.len() != 2 {
         return Err((INVALID, "a key is its two attributes"));
     }
-    let pk = text(body, &format!("/{member}/{partition}/S"))?;
-    let sk = text(body, &format!("/{member}/{sort}/S"))?;
+    let pk = text(body, &format!("/{member}/pk/S"))?;
+    let sk = text(body, &format!("/{member}/sk/S"))?;
     Ok((pk.to_owned(), sk.to_owned()))
 }
 
@@ -239,9 +226,9 @@ fn consistent(body: &Value) -> Result<(), Refused> {
     }
 }
 
-fn got(state: &State, body: &Value, keys: &Keys) -> Result<Value, Refused> {
+fn got(state: &State, body: &Value) -> Result<Value, Refused> {
     consistent(body)?;
-    Ok(match state.items.get(&key(body, "Key", keys)?) {
+    Ok(match state.items.get(&key(body, "Key")?) {
         Some(item) => json!({ "Item": item }),
         None => json!({}),
     })
@@ -290,69 +277,52 @@ impl<'b> Expression<'b> {
     }
 }
 
-/// Whether two attribute values are equal as DynamoDB compares them: a number
-/// by what it counts.
-fn equal(one: &Value, other: &Value) -> bool {
-    let number = |value: &Value| value.get("N")?.as_str()?.parse::<u128>().ok();
-    match (number(one), number(other)) {
-        (Some(one), Some(other)) => one == other,
-        _ => one == other,
-    }
-}
-
-/// Whether the condition of `body` holds for `current`. A condition is of the
-/// two forms the store writes, joined by `AND`: `attribute_not_exists(#a)` and
-/// `#a = :v`.
+/// Whether the condition of `body` holds for `current`. A condition is of one
+/// of the two forms the store writes: `attribute_not_exists(#a)` and `#a = :v`.
 fn holds(body: &Value, current: Option<&Item>) -> Result<bool, Refused> {
     let condition = body.get("ConditionExpression").and_then(Value::as_str);
     let condition = condition.ok_or((INVALID, "a write of the store has its condition"))?;
     let expression = Expression::of(body)?;
-    let mut holds = true;
-    for term in condition.split(" AND ") {
-        let held = if let Some(absent) = term
-            .strip_prefix("attribute_not_exists(")
-            .and_then(|rest| rest.strip_suffix(')'))
-        {
-            let name = expression.name(absent)?;
-            current.is_none_or(|item| !item.contains_key(name))
-        } else {
-            let (name, value) = term
-                .split_once(" = ")
-                .ok_or((INVALID, "a condition the model does not read"))?;
-            let (name, value) = (expression.name(name)?, expression.value(value)?);
-            current
-                .and_then(|item| item.get(name))
-                .is_some_and(|held| equal(held, value))
-        };
-        holds &= held;
+    if let Some(absent) = condition
+        .strip_prefix("attribute_not_exists(")
+        .and_then(|rest| rest.strip_suffix(')'))
+    {
+        let name = expression.name(absent)?;
+        return Ok(current.is_none_or(|item| !item.contains_key(name)));
     }
-    Ok(holds)
+    let (name, value) = condition
+        .split_once(" = ")
+        .ok_or((INVALID, "a condition the model does not read"))?;
+    let (name, value) = (expression.name(name)?, expression.value(value)?);
+    Ok(current
+        .and_then(|item| item.get(name))
+        .is_some_and(|held| held == value))
 }
 
 /// How many bytes `item` takes, as DynamoDB counts them.
 fn size(item: &Item) -> Result<usize, Refused> {
     item.iter().try_fold(0, |size, (name, value)| {
-        let held = match (value.get("S"), value.get("B"), value.get("N")) {
-            (Some(Value::String(text)), None, None) => text.len(),
-            (None, Some(Value::String(binary)), None) => STANDARD
+        let held = match (value.get("S"), value.get("B")) {
+            (Some(Value::String(text)), None) => text.len(),
+            (None, Some(Value::String(binary))) => STANDARD
                 .decode(binary)
                 .map_err(|_| (INVALID, "binary is base64"))?
                 .len(),
-            (None, None, Some(Value::String(number))) => number.len(),
-            _ => return Err((INVALID, "an attribute is a string, binary or a number")),
+            _ => return Err((INVALID, "an attribute is a string or binary")),
         };
         Ok(size + name.len() + held)
     })
 }
 
-fn put(state: &mut State, body: &Value, keys: &Keys) -> Result<Value, Refused> {
-    let (partition, sort) = keys;
+fn put(state: &mut State, body: &Value) -> Result<Value, Refused> {
     let item = body
         .get("Item")
         .and_then(Value::as_object)
         .ok_or((INVALID, "no item"))?;
-    let at = json!({ "Item": { partition: item.get(partition), sort: item.get(sort) } });
-    let at = key(&at, "Item", keys)?;
+    let at = key(
+        &json!({ "Item": { "pk": item.get("pk"), "sk": item.get("sk") } }),
+        "Item",
+    )?;
     if size(item)? > ITEM_MOST {
         return Err((INVALID, "Item size has exceeded the maximum allowed size"));
     }
@@ -366,8 +336,8 @@ fn put(state: &mut State, body: &Value, keys: &Keys) -> Result<Value, Refused> {
     Ok(json!({}))
 }
 
-fn deleted(state: &mut State, body: &Value, keys: &Keys) -> Result<Value, Refused> {
-    let at = key(body, "Key", keys)?;
+fn deleted(state: &mut State, body: &Value) -> Result<Value, Refused> {
+    let at = key(body, "Key")?;
     if !holds(body, state.items.get(&at))? {
         return Err((
             "ConditionalCheckFailedException",
@@ -380,21 +350,13 @@ fn deleted(state: &mut State, body: &Value, keys: &Keys) -> Result<Value, Refuse
 
 /// A page of a query, which reads one partition from where a sort key
 /// begins, or of a scan, which reads the whole table.
-fn listed(
-    state: &State,
-    body: &Value,
-    keys: &Keys,
-    page: usize,
-    query: bool,
-) -> Result<Value, Refused> {
+fn listed(state: &State, body: &Value, page: usize, query: bool) -> Result<Value, Refused> {
     consistent(body)?;
     let under = if query {
         let condition = body.get("KeyConditionExpression").and_then(Value::as_str);
         let expression = Expression::of(body)?;
         let names = (expression.name("#pk")?, expression.name("#sk")?);
-        if condition != Some("#pk = :pk AND begins_with(#sk, :sk)")
-            || names != (keys.0.as_str(), keys.1.as_str())
-        {
+        if condition != Some("#pk = :pk AND begins_with(#sk, :sk)") || names != ("pk", "sk") {
             return Err((
                 INVALID,
                 "a query of the store is of a partition and a prefix",
@@ -407,7 +369,7 @@ fn listed(
         None
     };
     let after = match body.get("ExclusiveStartKey") {
-        Some(_) => Some(key(body, "ExclusiveStartKey", keys)?),
+        Some(_) => Some(key(body, "ExclusiveStartKey")?),
         None => None,
     };
     let found: Vec<(&(String, String), &Item)> = state
@@ -423,8 +385,7 @@ fn listed(
     if found.len() > page
         && let Some(((pk, sk), _)) = found.get(page - 1)
     {
-        let (partition, sort) = keys;
-        answer["LastEvaluatedKey"] = json!({ partition: { "S": pk }, sort: { "S": sk } });
+        answer["LastEvaluatedKey"] = json!({ "pk": { "S": pk }, "sk": { "S": sk } });
     }
     Ok(answer)
 }

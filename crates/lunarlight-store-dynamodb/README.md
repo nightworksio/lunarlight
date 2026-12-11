@@ -8,11 +8,6 @@ AWS Signature Version 4 from `lunarlight-aws`. So it needs no SDK, and runs
 wherever something can send a request. A table is reached in its region's
 partition, or at the endpoint the caller or the platform names.
 
-A table that another program writes as well is read in its own `Layout`:
-other names for its attributes, and a write held to the value it read by a
-versionstamp drawn for each write, or by an epoch drawn when the item is
-made and a count of its writes, `{epoch}.{n}`.
-
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

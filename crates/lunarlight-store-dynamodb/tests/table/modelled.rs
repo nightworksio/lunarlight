@@ -3,7 +3,7 @@
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::Secret;
 use lunarlight_store::{FailedKind, Kv as _, StoreError};
-use lunarlight_store_dynamodb::{Condition, Credentials, DynamoDb, Layout, Table};
+use lunarlight_store_dynamodb::{Credentials, DynamoDb, Table};
 use lunarlight_testkit::FakeClock;
 use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
 
@@ -56,39 +56,6 @@ async fn a_table_passes_the_suite_with_every_request_signed() {
     lease_conformance().run(&kv).await.unwrap();
     let (requests, unsigned) = model.asked();
     assert!(requests > 50, "{requests}");
-    assert_eq!(unsigned, 0);
-}
-
-/// A layout whose names DynamoDB reserves, so each is written as a placeholder,
-/// with a versionstamp of an epoch and a count.
-pub fn counted() -> Layout {
-    Layout {
-        partition: "part".to_owned(),
-        sort: "name".to_owned(),
-        value: "data".to_owned(),
-        condition: Condition::Counted {
-            epoch: "epoch".to_owned(),
-            count: "count".to_owned(),
-        },
-    }
-}
-
-#[tokio::test]
-async fn a_table_in_another_layout_passes_the_suite() {
-    let url = "https://dynamodb.eu-west-1.amazonaws.com/";
-    let model = model(url, "eu-west-1").paged(2).keyed("part", "name");
-    let kv = store(&model, "eu-west-1", None, "the secret");
-    let kv = kv.laid_out(counted()).unwrap();
-    kv_conformance().run(&kv).await.unwrap();
-    lease_conformance().run(&kv).await.unwrap();
-    let made = kv.set_if(&key(&["a"]), vec![1], None).await.unwrap();
-    let made = made.unwrap();
-    let (epoch, count) = made.0.rsplit_once('.').unwrap();
-    assert_eq!((epoch.len(), count), (32, "1"));
-    let epoch = epoch.to_owned();
-    let again = kv.set_if(&key(&["a"]), vec![2], Some(made)).await.unwrap();
-    assert_eq!(again.unwrap().0, format!("{epoch}.2"));
-    let (_, unsigned) = model.asked();
     assert_eq!(unsigned, 0);
 }
 

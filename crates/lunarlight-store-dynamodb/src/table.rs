@@ -14,7 +14,6 @@ use serde_json::{Map, Value, json};
 
 use crate::answer::answered;
 use crate::key::{read, written};
-use crate::layout::{Condition, Layout, counted};
 
 /// The first label of `DynamoDB`'s host in every region, and the name it signs
 /// with.
@@ -23,9 +22,6 @@ const SERVICE: &str = "dynamodb";
 /// `DynamoDB`'s identifier, which the variable naming its own endpoint is made
 /// from.
 const SERVICE_ID: &str = "DynamoDB";
-
-/// The versionstamp of a write, with the attributes that keep it.
-type Next = (Versionstamp, Map<String, Value>);
 
 /// Where a table is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,10 +78,6 @@ impl Table {
 ///
 /// A key and its value are up to 400 KB together. A global table that takes writes
 /// in several regions checks a write in its own region alone, so write to one.
-///
-/// A table that another program writes as well is read in its own [`Layout`],
-/// which [`laid_out`](Self::laid_out) takes: other names for the attributes,
-/// and a versionstamp that is an epoch and a count of writes.
 pub struct DynamoDb<H, C, R> {
     table: String,
     url: String,
@@ -93,7 +85,6 @@ pub struct DynamoDb<H, C, R> {
     http: H,
     clock: C,
     random: R,
-    layout: Layout,
 }
 
 impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
@@ -122,20 +113,6 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
             http,
             clock,
             random,
-            layout: Layout::default(),
-        })
-    }
-
-    /// The same store, in a table whose attributes are named, and whose writes
-    /// are held to what was read, as `layout` says.
-    ///
-    /// # Errors
-    ///
-    /// When an attribute has no name, or two have one.
-    pub fn laid_out(self, layout: Layout) -> Result<Self, StoreError> {
-        Ok(Self {
-            layout: layout.checked()?,
-            ..self
         })
     }
 
@@ -173,110 +150,11 @@ impl<H, C, R> fmt::Debug for DynamoDb<H, C, R> {
     }
 }
 
-impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
-    /// The key of the item that holds `key`.
-    fn item(&self, key: &[String]) -> Result<Map<String, Value>, StoreError> {
-        let (first, rest) = written(key)?;
-        let layout = &self.layout;
-        let attributes = [(&layout.partition, first), (&layout.sort, rest)];
-        let attributes = attributes.map(|(name, text)| (name.clone(), json!({"S": text})));
-        Ok(attributes.into_iter().collect())
-    }
-
-    /// The condition that no item is at the key.
-    fn absent(&self) -> Value {
-        json!({
-            "ConditionExpression": "attribute_not_exists(#pk)",
-            "ExpressionAttributeNames": {"#pk": self.layout.partition},
-        })
-    }
-
-    /// The condition that an item is at `expected`, where that is a
-    /// versionstamp an item may have.
-    fn holding(&self, expected: &Versionstamp) -> Option<Value> {
-        Some(match &self.layout.condition {
-            Condition::Stamp(stamp) => json!({
-                "ConditionExpression": "#stamp = :stamp",
-                "ExpressionAttributeNames": {"#stamp": stamp},
-                "ExpressionAttributeValues": {":stamp": {"S": expected.0}},
-            }),
-            Condition::Counted { epoch, count } => {
-                let (held, n) = counted(&expected.0)?;
-                json!({
-                    "ConditionExpression": "#epoch = :epoch AND #count = :count",
-                    "ExpressionAttributeNames": {"#epoch": epoch, "#count": count},
-                    "ExpressionAttributeValues": {
-                        ":epoch": {"S": held},
-                        ":count": {"N": n.to_string()},
-                    },
-                })
-            }
-        })
-    }
-
-    /// The versionstamp of a write that expects `expected`, with the attributes
-    /// that keep it, or nothing where no item has `expected`.
-    fn next(&self, expected: Option<&Versionstamp>) -> Result<Option<Next>, StoreError> {
-        // Drawn for each write, or each item, so a key that is deleted and made
-        // again has another.
-        let drawn = || {
-            let drawn = self.random.bytes(16).map_err(StoreError::unavailable)?;
-            Ok::<_, StoreError>(base16ct::lower::encode_string(&drawn))
-        };
-        Ok(Some(match &self.layout.condition {
-            Condition::Stamp(stamp) => {
-                let drawn = drawn()?;
-                let kept = Map::from_iter([(stamp.clone(), json!({"S": drawn}))]);
-                (Versionstamp(drawn), kept)
-            }
-            Condition::Counted { epoch, count } => {
-                let (held, n) = match expected {
-                    None => (drawn()?, 1),
-                    Some(expected) => {
-                        let Some((held, n)) = counted(&expected.0) else {
-                            return Ok(None);
-                        };
-                        let more =
-                            || StoreError::refused("an item was written as often as it can be");
-                        (held.to_owned(), n.checked_add(1).ok_or_else(more)?)
-                    }
-                };
-                let kept = Map::from_iter([
-                    (epoch.clone(), json!({"S": held})),
-                    (count.clone(), json!({"N": n.to_string()})),
-                ]);
-                (Versionstamp(format!("{held}.{n}")), kept)
-            }
-        }))
-    }
-
-    /// The value of `item`, and its versionstamp.
-    fn stamped(&self, item: &Value) -> Result<Stamped, StoreError> {
-        let value = text(item, &self.layout.value, "B");
-        let value = value.and_then(|value| STANDARD.decode(value).ok());
-        let stamp = match &self.layout.condition {
-            Condition::Stamp(stamp) => text(item, stamp, "S").map(str::to_owned),
-            Condition::Counted { epoch, count } => {
-                let epoch = text(item, epoch, "S");
-                let count = text(item, count, "N");
-                epoch
-                    .zip(count)
-                    .map(|(epoch, count)| format!("{epoch}.{count}"))
-            }
-        };
-        let (value, stamp) = value.zip(stamp).ok_or_else(foreign)?;
-        Ok(Stamped {
-            value,
-            versionstamp: Versionstamp(stamp),
-        })
-    }
-}
-
 impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        let asked = json!({"Key": self.item(key)?, "ConsistentRead": true});
+        let asked = json!({"Key": item(key)?, "ConsistentRead": true});
         let found = self.call("GetItem", asked).await?.unwrap_or_default();
-        found.get("Item").map(|item| self.stamped(item)).transpose()
+        found.get("Item").map(stamped).transpose()
     }
 
     async fn set_if(
@@ -285,44 +163,32 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let Some((stamp, kept)) = self.next(expected.as_ref())? else {
-            return Ok(None);
-        };
-        let condition = match &expected {
-            Some(expected) => self.holding(expected),
-            None => Some(self.absent()),
-        };
-        let Some(mut asked) = condition else {
-            return Ok(None);
-        };
-        let mut item = self.item(key)?;
-        item.insert(
-            self.layout.value.clone(),
-            json!({"B": STANDARD.encode(value)}),
-        );
-        item.extend(kept);
+        // Drawn for each write, so a key that is deleted and made again has another.
+        let stamp = self.random.bytes(16).map_err(StoreError::unavailable)?;
+        let stamp = base16ct::lower::encode_string(&stamp);
+        let mut item = item(key)?;
+        item.insert("value".to_owned(), json!({"B": STANDARD.encode(value)}));
+        item.insert("stamp".to_owned(), json!({"S": stamp}));
+        let mut asked = expected.as_ref().map_or_else(absent, holding);
         merge(&mut asked, json!({"Item": item}));
         let set = self.call("PutItem", asked).await?;
-        Ok(set.map(|_| stamp))
+        Ok(set.map(|_| Versionstamp(stamp)))
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        let Some(mut asked) = self.holding(&expected) else {
-            return Ok(false);
-        };
-        merge(&mut asked, json!({"Key": self.item(key)?}));
+        let mut asked = holding(&expected);
+        merge(&mut asked, json!({"Key": item(key)?}));
         Ok(self.call("DeleteItem", asked).await?.is_some())
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        let layout = &self.layout;
         let (action, mut asked) = if prefix.is_empty() {
             ("Scan", json!({}))
         } else {
             let (first, rest) = written(prefix)?;
             let under = json!({
                 "KeyConditionExpression": "#pk = :pk AND begins_with(#sk, :sk)",
-                "ExpressionAttributeNames": {"#pk": layout.partition, "#sk": layout.sort},
+                "ExpressionAttributeNames": {"#pk": "pk", "#sk": "sk"},
                 "ExpressionAttributeValues": {":pk": {"S": first}, ":sk": {"S": rest}},
             });
             ("Query", under)
@@ -333,11 +199,11 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
             let page = self.call(action, asked.clone()).await?.unwrap_or_default();
             let items = page.get("Items").and_then(Value::as_array);
             for item in items.into_iter().flatten() {
-                let key = text(item, &layout.partition, "S").zip(text(item, &layout.sort, "S"));
+                let key = text(item, "pk", "S").zip(text(item, "sk", "S"));
                 let key = key
                     .and_then(|(first, rest)| read(first, rest))
                     .ok_or_else(foreign)?;
-                let value = self.stamped(item)?.value;
+                let value = stamped(item)?.value;
                 pairs.push(Pair { key, value });
             }
             match page.get("LastEvaluatedKey") {
@@ -351,6 +217,34 @@ impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
     }
 }
 
+/// The key of the item that holds `key`.
+fn item(key: &[String]) -> Result<Map<String, Value>, StoreError> {
+    let (first, rest) = written(key)?;
+    let attributes = [("pk", first), ("sk", rest)];
+    let attributes = attributes.map(|(name, text)| (name.to_owned(), json!({"S": text})));
+    Ok(attributes.into_iter().collect())
+}
+
+// Each expression names its attributes through placeholders, so that no name
+// DynamoDB reserves can break one.
+
+/// The condition that no item is at the key.
+fn absent() -> Value {
+    json!({
+        "ConditionExpression": "attribute_not_exists(#pk)",
+        "ExpressionAttributeNames": {"#pk": "pk"},
+    })
+}
+
+/// The condition that an item is at `expected`.
+fn holding(expected: &Versionstamp) -> Value {
+    json!({
+        "ConditionExpression": "#stamp = :stamp",
+        "ExpressionAttributeNames": {"#stamp": "stamp"},
+        "ExpressionAttributeValues": {":stamp": {"S": expected.0}},
+    })
+}
+
 /// Sets the members of `more` in `asked`.
 fn merge(asked: &mut Value, more: Value) {
     if let (Value::Object(asked), Value::Object(more)) = (asked, more) {
@@ -361,6 +255,17 @@ fn merge(asked: &mut Value, more: Value) {
 /// The attribute `name` of `item`, of the type `kind`.
 fn text<'a>(item: &'a Value, name: &str, kind: &str) -> Option<&'a str> {
     item.get(name)?.get(kind)?.as_str()
+}
+
+/// The value of `item`, and its versionstamp.
+fn stamped(item: &Value) -> Result<Stamped, StoreError> {
+    let value = text(item, "value", "B").and_then(|value| STANDARD.decode(value).ok());
+    let stamp = text(item, "stamp", "S");
+    let (value, stamp) = value.zip(stamp).ok_or_else(foreign)?;
+    Ok(Stamped {
+        value,
+        versionstamp: Versionstamp(stamp.to_owned()),
+    })
 }
 
 fn foreign() -> StoreError {
