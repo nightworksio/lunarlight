@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
-use InvalidArgumentException;
 use Lunarlight\Bytes\Lists;
+use Lunarlight\Http\Internal\Field;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use SensitiveParameter;
@@ -26,10 +26,11 @@ use SensitiveParameterValue;
  * {@see Request::$mostBytes} of the answer, and hands over a {@see Response} without its body
  * where the answer is longer.
  *
- * No header holds a carriage return or a line feed, in its name or its value: a client that writes
- * it as it is would end the header there, and the rest, which may be what a caller was sent, would
- * be read as a header of its own or as the request's body. Every request is made here, so it is
- * refused here, once, whichever client sends it.
+ * Every header can be written as one header: its name is a token of RFC 9110, and its value holds
+ * no carriage return, line feed or NUL. A client that writes either as it is would end the header
+ * there, and the rest, which may be what a caller was sent, would be read as a header of its own or
+ * as a request of its own. Every request is made here, so such a header is refused here, once,
+ * whichever client sends it.
  */
 final readonly class Request
 {
@@ -51,8 +52,8 @@ final readonly class Request
      * @param string|Secret|null $body the body, or null where it has none: a {@see Secret} where it
      *                                 carries a credential
      *
-     * @throws InvalidArgumentException where a header's name or value holds a carriage return or a
-     *                                  line feed
+     * @throws HeaderError where a header's name is no token, or its value holds a carriage return, a
+     *                     line feed or a NUL
      */
     public function __construct(
         #[SensitiveParameter]
@@ -72,15 +73,30 @@ final readonly class Request
         public bool $repeatable = false,
     ) {
         foreach ($headers as [$name, $value]) {
-            if (strpbrk($name . $value->expose(), "\r\n") !== false) {
-                // Neither is repeated: the value may be a credential, and the name be made of one.
-                throw new InvalidArgumentException(
-                    'a header holds a carriage return or a line feed, which would end it and start another',
-                );
-            }
+            self::writable($name, $value->expose());
         }
         $this->url = SecretText::of($url);
         $this->body = new SensitiveParameterValue($body);
+    }
+
+    /**
+     * Nothing where the header `name: value` can be written as one header: a name that is a token
+     * (section 5.6.2), and a value with no carriage return, line feed or NUL, each of which a client
+     * may read as the end of the header. The name is read first, and neither is repeated.
+     *
+     * @throws HeaderError where it cannot, at the byte of the fault
+     */
+    private static function writable(#[SensitiveParameter] string $name, #[SensitiveParameter] string $value): void
+    {
+        $named = 0;
+        Field::token($name, $named);
+        if ($named === 0 || $named < \strlen($name)) {
+            throw new HeaderError(HeaderKind::Name, $named);
+        }
+        $valued = strcspn($value, "\r\n\0");
+        if ($valued < \strlen($value)) {
+            throw new HeaderError(HeaderKind::Value, $valued);
+        }
     }
 
     /**

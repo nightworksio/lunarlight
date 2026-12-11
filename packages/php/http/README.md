@@ -123,7 +123,10 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   through `exposedBody`; a dump, an export or JSON shows the URL and each
   header redacted and the body by its length. `replacing` sets a header alone, in
   place of any of its name, and `repeats` says whether it may be sent again
-  where it failed in a way that may pass, as a `GET` or a `HEAD` may.
+  where it failed in a way that may pass, as a `GET` or a `HEAD` may. A
+  header whose name is no token, or whose value holds a carriage return, a
+  line feed or a NUL, is refused with a `HeaderError`, which names the byte
+  of its fault and neither the name nor the value.
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.

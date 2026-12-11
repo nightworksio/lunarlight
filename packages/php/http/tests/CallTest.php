@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Tests;
 
-use InvalidArgumentException;
 use Lunarlight\Http\CallError;
 use Lunarlight\Http\CallKind;
+use Lunarlight\Http\HeaderError;
 use Lunarlight\Http\IdempotencyKey;
 use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\Request;
@@ -24,25 +24,32 @@ final class CallTest extends TestCase
         self::assertSame(['{}', 10, true], [$request->body(), $request->mostBytes, $request->repeatable]);
     }
 
-    public function testAHeaderWithACarriageReturnOrALineFeedIsRefusedWithoutRepeatingIt(): void
+    public function testAHeaderThatCannotBeWrittenAsOneIsRefusedWithoutRepeatingIt(): void
     {
         $url = 'https://api.example/';
+        $given = static fn(string $name, string $value): Request => new Request('GET', $url, [
+            [$name, SecretText::of($value)],
+        ]);
         $made = [
-            static fn() => new Request('GET', $url, [['X-Token', SecretText::of("s3cr3t\r\nX-Admin: 1")]]),
-            static fn() => new Request('GET', $url, [['X-Token', SecretText::of("s3cr3t\n")]]),
-            static fn() => new Request('GET', $url, [["X-Token\r", SecretText::of('s3cr3t')]]),
-            static fn() => (new Request('GET', $url))->replacing('X-Token', SecretText::of("\rs3cr3t")),
+            [static fn() => $given('X-Token', "s3cr3t\r\nX-Admin: 1"), 'value', 6],
+            [static fn() => $given('X-Token', "s3cr3t\n"), 'value', 6],
+            [static fn() => $given('X-Token', "s3\0cr3t"), 'value', 2],
+            [static fn() => $given("X-Token\r", 's3cr3t'), 'name', 7],
+            [static fn() => $given('X-s3cr3t:', 'a'), 'name', 8],
+            [static fn() => $given('', 's3cr3t'), 'name', 0],
+            [static fn() => (new Request('GET', $url))->replacing('X-Token', SecretText::of("\rs3cr3t")), 'value', 0],
         ];
-        foreach ($made as $make) {
+        foreach ($made as [$make, $kind, $at]) {
             try {
                 $make();
                 self::fail('the header was taken');
-            } catch (InvalidArgumentException $refused) {
+            } catch (HeaderError $refused) {
+                self::assertSame([$kind, $at], [$refused->kind, $refused->at]);
                 self::assertStringNotContainsString('s3cr3t', $refused->getMessage());
             }
         }
-        $kept = new Request('GET', 'https://api.example/', [['X-Token', SecretText::of("s3cr3t \t\x7F")]]);
-        self::assertSame("s3cr3t \t\x7F", $kept->header('x-token')?->expose());
+        $kept = $given("!#$%&'*+-.^_`|~0aZ", " s3cr3t \t\x7F\x01");
+        self::assertSame(" s3cr3t \t\x7F\x01", $kept->header('!#$%&\'*+-.^_`|~0az')?->expose());
     }
 
     public function testARefusalQuotesItsBodyWithheldAndWithWhatIsNotUtf8Replaced(): void

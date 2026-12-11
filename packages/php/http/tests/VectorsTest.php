@@ -13,6 +13,7 @@ use Lunarlight\Http\BaseError;
 use Lunarlight\Http\CallError;
 use Lunarlight\Http\CookieError;
 use Lunarlight\Http\Cookies;
+use Lunarlight\Http\HeaderError;
 use Lunarlight\Http\Headers;
 use Lunarlight\Http\HostName;
 use Lunarlight\Http\HostNameError;
@@ -287,7 +288,7 @@ final class VectorsTest extends VectorsTestCase
 
     /**
      * The answer to a vector below `call/`: the body of an answer to a JSON call, or why it is
-     * refused, or the headers of a request that sends JSON.
+     * refused, or the headers of a request that sends JSON, or why a header it is given is refused.
      *
      * @return array<string, mixed>
      */
@@ -299,7 +300,12 @@ final class VectorsTest extends VectorsTestCase
                 static fn(array $header): array => [$header[0], SecretText::of($header[1])],
                 $headers,
             );
-            $request = (new Request('POST', 'https://api.example/', $carried))->json($input->text('body'));
+            $body = $input->text('body');
+            try {
+                $request = (new Request('POST', 'https://api.example/', $carried))->json($body);
+            } catch (HeaderError $refused) {
+                return ['error' => $refused->kind, 'at' => $refused->at];
+            }
 
             return ['ok' => [
                 'headers' => array_map(
