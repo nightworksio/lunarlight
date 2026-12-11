@@ -59,6 +59,7 @@
 
 pub mod chat;
 mod error;
+mod escape;
 mod esm;
 mod front;
 mod guard;

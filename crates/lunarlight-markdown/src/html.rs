@@ -45,7 +45,7 @@ use std::fmt::Write as _;
 
 use lunarlight_xml::{Element, Event, Options, Reader};
 
-use crate::chat::escape::{SCHEMES, safe_url};
+use crate::escape::{SCHEMES, safe_url};
 use crate::{Error, Kind, Limits, line};
 use escape::{escaped, reference, unfinished, unreferenced};
 

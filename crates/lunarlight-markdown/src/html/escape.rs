@@ -2,7 +2,7 @@
 //! would read it as markup, and an `&` only where `CommonMark` would decode
 //! a character reference that starts at it.
 
-use crate::chat::escape::{escaped_before, reference_body};
+use crate::escape::{escaped_before, reference_body};
 
 use super::DIGITS;
 

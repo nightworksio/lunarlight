@@ -13,8 +13,9 @@ use std::collections::BTreeMap;
 use markdown::mdast::Node;
 use markdown::{Constructs, ParseOptions};
 
-use super::escape::{language, linkable, safe_url};
+use super::escape::{language, linkable};
 use super::profile::Profile;
+use crate::escape::safe_url;
 use crate::parse::parse_as;
 use crate::{Error, Options, tree};
 
