@@ -42,8 +42,11 @@ import { instant, later, millis } from './time.ts';
 /** A refusal named the way Slack names one: a short word of lower-case letters and `_`. */
 const CODE = new RegExp(`^[a-z_]{1,${String(MOST_CODE)}}$`);
 
-/** Where Slack's Web API is, which the request for a connection goes to where the session is told nowhere else. */
-export const API = 'https://slack.com/api/';
+/**
+ * Where Slack's Web API is, with no `/` at its end, which the request for a connection goes to where
+ * the session is told nowhere else.
+ */
+export const API = 'https://slack.com/api';
 
 /** The domain Socket Mode's addresses are under, the only one a session connects to unless it is told others. */
 export const DOMAIN = 'slack.com';
@@ -89,12 +92,17 @@ interface Held {
     readonly limits: Limits;
 }
 
+/** `api` as the base a method's name is written after: with one `/` at its end, whether it was written with one or not. */
+function base(api: string): string {
+    return api.endsWith('/') ? api : `${api}/`;
+}
+
 /** The settings as a session reads them, which no caller reads. */
 let held: (settings: Settings) => Held;
 
 /** Where a session asks for a connection, where it connects, how long it waits, and how much it reads. */
 export class Settings {
-    #api = API;
+    #api = base(API);
     #domains: readonly string[] = [DOMAIN];
     #backoff: Backoff = Backoff.STANDARD;
     #hello = HELLO_WITHIN;
@@ -115,7 +123,7 @@ export class Settings {
     /** The same, asking for a connection of the Web API at `api`, as where a proxy or a test server stands in for Slack's. */
     api(api: string): Settings {
         return this.#with((settings) => {
-            settings.#api = api.endsWith('/') ? api : `${api}/`;
+            settings.#api = base(api);
         });
     }
 
