@@ -2,9 +2,9 @@
 //
 // What it asks for is written in the tree as the functions of MF2 that do it, so nothing after
 // this has to know which of the two it was.
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { isWhite, lower, trimmedWhite } from '@nightworksio/lunarlight-bytes';
 
-import { byteLength, inName, isDigit, isWhitespace, nfc, trim } from './chars.ts';
+import { byteLength, inName, isDigit, nfc } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { MessageError, Mistake } from './error.ts';
 import { mistaken } from './mf2.ts';
@@ -34,7 +34,7 @@ function inWord(code: number): boolean {
 }
 
 function isBlank(code: number): boolean {
-    return isWhitespace(code) || code === 0x200e || code === 0x200f;
+    return isWhite(String.fromCodePoint(code)) || code === 0x200e || code === 0x200f;
 }
 
 /** What formats a value of this type in this style. */
@@ -260,7 +260,7 @@ class Mf1 {
             }
             reader.next();
         }
-        return trim(reader.text(start, reader.at));
+        return trimmedWhite(reader.text(start, reader.at));
     }
 
     /** A word, and the white space around it. */

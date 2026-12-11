@@ -40,11 +40,6 @@ packages/ts/crypto/test/workerd.ts:cases
 packages/ts/crypto/test/answer.ts:unhex
 packages/ts/webhook/test/signed.ts:bytesOf
 
-# Not in Q13: two packages trim one character from a text's end the same
-# way; bytes holds it.
-packages/ts/messageformat/src/chars.ts:trimmedEnd
-packages/ts/oauth/src/text.ts:trimmedEnd
-
 # Not in Q13: gateway's Discord and Slack sessions hold a count the same way.
 packages/ts/gateway/src/discord.ts:counted
 packages/ts/gateway/src/slack.ts:counted

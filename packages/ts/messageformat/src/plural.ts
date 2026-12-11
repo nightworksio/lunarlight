@@ -2,9 +2,8 @@
 // that has any, and what else CLDR says of each locale, from `data.ts`, which is the crate's
 // `data/locales.txt`, whose README says what its lines hold.
 import type { Tag } from '@nightworksio/lunarlight-locale';
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 
-import { trimmedEnd } from './chars.ts';
 import { LOCALES } from './data.ts';
 import type { Decimal } from './decimal.ts';
 

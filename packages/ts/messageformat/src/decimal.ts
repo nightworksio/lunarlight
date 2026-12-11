@@ -3,7 +3,9 @@
 // which the Rust engine uses, so that each language writes the same digits.
 //
 // Positions are powers of ten: 0 is the ones, -1 the tenths.
-import { item, trimmedEnd } from './chars.ts';
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+
+import { item } from './chars.ts';
 
 export type Mode =
     | 'halfExpand'

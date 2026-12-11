@@ -46,23 +46,6 @@ export function isSpace(code: number): boolean {
     return code === 0x20 || code === 0x09 || code === 0x0d || code === 0x0a || code === 0x3000;
 }
 
-/** Unicode's White_Space, which is Rust's `char::is_whitespace`. */
-export function isWhitespace(code: number): boolean {
-    return (
-        (code >= 0x09 && code <= 0x0d) ||
-        code === 0x20 ||
-        code === 0x85 ||
-        code === 0xa0 ||
-        code === 0x1680 ||
-        (code >= 0x2000 && code <= 0x200a) ||
-        code === 0x2028 ||
-        code === 0x2029 ||
-        code === 0x202f ||
-        code === 0x205f ||
-        code === 0x3000
-    );
-}
-
 /** Whether a name may start with it. */
 export function startsName(code: number): boolean {
     if (code === 0x2b || code === 0x5f) {
@@ -103,20 +86,6 @@ export function points(text: string): number[] {
     return Array.from(text, (character) => Number(character.codePointAt(0)));
 }
 
-/** `text` without Unicode's white space at either end, as Rust's `str::trim`. */
-export function trim(text: string): string {
-    const all = points(text);
-    let start = 0;
-    let end = all.length;
-    while (start < end && isWhitespace(item(all, start, 0))) {
-        start++;
-    }
-    while (end > start && isWhitespace(item(all, end - 1, 0))) {
-        end--;
-    }
-    return String.fromCodePoint(...all.slice(start, end));
-}
-
 /** `text` in NFC, the one form of the texts that only differ in how their characters are put together. */
 export function nfc(text: string): string {
     return text.normalize('NFC');
@@ -146,16 +115,4 @@ export function whole(text: string): string {
 /** How many bytes `text` has in UTF-8. */
 export function byteLength(text: string): number {
     return utf8(text).length;
-}
-
-/**
- * `text` without the run of `character` at its end, read a character at a time from the end, where
- * a pattern anchored at the end would be tried again from every character of a long run.
- */
-export function trimmedEnd(text: string, character: string): string {
-    let end = text.length;
-    while (text.charAt(end - 1) === character) {
-        end -= 1;
-    }
-    return text.slice(0, end);
 }
