@@ -51,7 +51,7 @@ export {
     run,
     withHeader,
 } from './flow.ts';
-export { HeaderError, type HeaderKind, unsendable } from './header.ts';
+export { HeaderError, type HeaderKind, unsendable, unwritable } from './header.ts';
 export {
     HostName,
     HostNameError,

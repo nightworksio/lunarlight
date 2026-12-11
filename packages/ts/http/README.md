@@ -108,7 +108,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   query or fragment; `Base.endpoint` also takes a query. It is read byte by
   byte from the text and kept as written, which `asStr` gives back;
   `isPlain`, `path`, `query`, `isOrigin` and `origin` read it, and `holds`
-  says whether a URL is below it by its origin and path. `originOf` writes
+  says whether a URL is below it by its origin and path, one with a login
+  below none. `originOf` writes
   any `http` or `https` URL's origin as a browser compares it: the scheme
   and host in lower case, no login, and the scheme's own port left out. A
   `BaseError` names the fault, its `kind`, and never the text.
@@ -137,7 +138,7 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   page of a listing: the `next` link, read strictly, resolved against the
   page's URL as RFC 3986 resolves a reference, nothing normalised, and
   held to the page's origin, or a `NextPageError` that names the origin
-  it is at.
+  it is at; one with a login in it is at none.
 - `timestamp` reads an RFC 3339 timestamp, with what ISO 8601 also allows of
   it and any RFC 9557 annotations, as its seconds since 1970 and the
   nanoseconds after them: a float holds no nanoseconds this far from 1970,
@@ -158,10 +159,11 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   name, and `repeats` says whether it may be sent again where it failed in a
   way that may pass, as a `GET` or a `HEAD` may. A header given to either is
   one that can be written as one header, a name that is a token and a value
-  with no carriage return, line feed or NUL, or a `HeaderError` names the
-  byte of its fault and neither the name nor the value; `unsendable` says
-  why a request written as a value cannot be sent, and `run` sends none it
-  answers for.
+  that is a field-value of RFC 9110 (no control character but a tab, and no
+  space or tab at either end), as `unwritable` says, or a `HeaderError`
+  names the byte of its fault and neither the name nor the value;
+  `unsendable` says why a request written as a value cannot be sent, and
+  `run` sends none it answers for.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
 - `Target.read` takes a request's target only in the one normal form every

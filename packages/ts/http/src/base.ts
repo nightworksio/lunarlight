@@ -125,7 +125,7 @@ export class Base {
         ) {
             throw new BaseError('scheme');
         }
-        if (parts.authority.includes('@')) {
+        if (hasLogin(text)) {
             throw new BaseError('login');
         }
         const found = agreed(text);
@@ -185,8 +185,11 @@ export class Base {
     }
 
     /**
-     * Whether `url` is below it, where its credential may go: of the same origin, with a path that
-     * is its path, its `/` at the end left out, and then a `/` and more.
+     * Whether `url` is below it, where its credential may go: of the same origin, with no login,
+     * with a path that is its path, its `/` at the end left out, and then a `/` and more.
+     *
+     * A URL with a login in it is below no base, as no base has one: a client sends the login on
+     * as a credential of its own, beside the base's.
      *
      * The path is compared as it is written, so it is below only where a client sends that path:
      * one with a `\`, which a client reads as a `/`, a character that is not printable ASCII,
@@ -199,11 +202,22 @@ export class Base {
         const { path } = split(url);
         return (
             originOf(url) === this.origin() &&
+            !hasLogin(url) &&
             sentAsWritten(path) &&
             path.startsWith(root) &&
             path[root.length] === '/'
         );
     }
+}
+
+/**
+ * Whether the authority of `url`, as RFC 3986 splits it, holds a login: a user, and perhaps a
+ * password, before an `@`.
+ *
+ * @internal
+ */
+export function hasLogin(url: string): boolean {
+    return split(url).authority?.includes('@') === true;
 }
 
 /**

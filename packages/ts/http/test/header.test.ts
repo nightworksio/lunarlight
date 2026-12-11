@@ -9,6 +9,7 @@ import {
     replacing,
     run,
     unsendable,
+    unwritable,
     withHeader,
     withJson,
 } from '../src/index.ts';
@@ -59,10 +60,26 @@ test('a header that cannot be written as one is refused where it is given, witho
     }
 });
 
-test('a header value may hold any other byte, and a name any sign a token may', () => {
+test('a value is a field-value of RFC 9110, and a name any token', () => {
+    for (const [value, at] of [
+        [' a', 0],
+        ['a ', 1],
+        ['\t', 0],
+        [' ', 0],
+        ['a\t', 1],
+        ['a\u0001b', 1],
+        ['del\u007f', 3],
+        ['é\u001f ', 2],
+    ] as const) {
+        expect([unwritable('X', value)?.kind, unwritable('X', value)?.at], value).toEqual([
+            'value',
+            at,
+        ]);
+    }
     const kept = [
-        ["!#$%&'*+-.^_`|~0aZ", ' tab\tdel\u007f\u0001é '],
+        ["!#$%&'*+-.^_`|~0aZ", 'tab\tand space é~'],
         ['X-Empty', ''],
+        ['X-One', 'é'],
     ] as const;
     let request = get();
     for (const [name, value] of kept) {
@@ -81,7 +98,7 @@ test('a request written as a value is not sent where a header of it cannot be wr
     expect([unsendable(request)?.kind, unsendable(request)?.at]).toEqual(['name', 1]);
     expect(unsendable(withJson(request, '{}'))?.kind).toBe('name');
     expect(unsendable(get([['X-C', SecretText.of('c\n')]]))?.message).toBe(
-        "a header's value holds no carriage return, line feed or NUL, at byte 1",
+        "a header's value holds no control byte but a tab, and no white space at either end, at byte 1",
     );
     const sent: HttpRequest[] = [];
     const once: Flow<number> = {

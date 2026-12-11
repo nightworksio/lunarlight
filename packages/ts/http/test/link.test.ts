@@ -261,6 +261,10 @@ test('the next page is resolved against the page and held to its origin', () => 
             message: "the next page is at no origin that is the page's",
         }),
     );
+    // A login is sent on as a credential of its own.
+    for (const login of ['<https://x:y@r.example/x>; rel=next', '<//x@r.example/x>; rel=next']) {
+        expect(() => next(login), login).toThrow(expect.objectContaining({ origin: undefined }));
+    }
     expect(() =>
         nextPageOf({ status: 200, headers: [['Link', '</x>; rel=next']], body: '' }, '/relative'),
     ).toThrow(NextPageError);

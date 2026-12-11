@@ -3,7 +3,7 @@
 import { lower } from '@nightworksio/lunarlight-bytes';
 import type { SecretText } from '@nightworksio/lunarlight-secret';
 
-import { led, originOf } from './base.ts';
+import { hasLogin, led, originOf } from './base.ts';
 import { SetCookie } from './cookie.ts';
 import { type Link, type WrittenLink, linksAsWrittenIn, linksIn, linksLenientIn } from './link.ts';
 import { type MediaReading, MediaType } from './media.ts';
@@ -168,7 +168,8 @@ export function linksLenientOf(response: HttpResponse): Link[] {
 /**
  * Why the next page a response names is not followed: it is at another origin than the page that
  * names it, the one it is at where it has one. An origin holds no credential, so it is shown; a page
- * that is no URL a reference is resolved against leads to none.
+ * that is no URL a reference is resolved against leads to none, and a next page with a login in it
+ * is at none.
  */
 export class NextPageError extends Error {
     override readonly name = 'NextPageError';
@@ -198,12 +199,14 @@ export class NextPageError extends Error {
  * unsaid. The target is resolved as RFC 3986 §5.2 resolves a reference, with nothing normalised,
  * as {@link resolve} does, so every language follows the same URL; a client that sends it reads a
  * `%2e%2e` in its path as `..`, so a caller that holds its pages below a path holds the path it
- * sends, as a base's `holds` does. The URL is given as {@link led} gives one, its origin shown and
- * the rest held as a secret, since a service signs the links it pages with.
+ * sends, as a base's `holds` does. A next page with a login in its authority is at no origin: a
+ * client sends the login on as a credential of its own, beside the one the listing carries, and
+ * one client refuses such a URL where another sends it. The URL is given as {@link led} gives one,
+ * its origin shown and the rest held as a secret, since a service signs the links it pages with.
  *
  * @throws {LinkError} where the `Link` fields cannot be read, as {@link linksOf} refuses them
- * @throws {NextPageError} where the next page is at another origin than `page`, or `page` is no URL
- *   that a reference is resolved against
+ * @throws {NextPageError} where the next page is at another origin than `page`, or at none, or
+ *   `page` is no URL that a reference is resolved against
  */
 export function nextPageOf(response: HttpResponse, page: string): SecretText | undefined {
     const next = linksOf(response).find((link) => link.is('next'));
@@ -211,7 +214,7 @@ export function nextPageOf(response: HttpResponse, page: string): SecretText | u
         return undefined;
     }
     const url = resolve(page, next.target().expose());
-    const origin = url === undefined ? undefined : originOf(url);
+    const origin = url === undefined || hasLogin(url) ? undefined : originOf(url);
     if (url === undefined || origin === undefined || origin !== originOf(page)) {
         throw new NextPageError(origin);
     }

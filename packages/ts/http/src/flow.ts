@@ -63,8 +63,8 @@ export function headerIn(request: HttpRequest, name: string): SecretText | undef
 
 /**
  * `request` with the header `name` added after the headers it carries, as the Rust crate's
- * `Request::header` adds it: a `HeaderError` where it cannot be written as one header, a name that
- * is no token or a value with a carriage return, a line feed or a NUL in it.
+ * `Request::header` adds it: a `HeaderError` where it cannot be written as one header, as
+ * {@link unwritable} says: a name that is no token, or a value that is no field-value.
  */
 export function withHeader(request: HttpRequest, name: string, value: SecretText): HttpRequest {
     refuse(name, value);
