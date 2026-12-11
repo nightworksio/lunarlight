@@ -135,3 +135,9 @@ fn a_catalog_led_to_a_signed_page_prints_no_signature() {
     assert!(matches!(flow.answer(led), Ok(Step::Send(_))));
     assert!(!format!("{flow:?}").contains("s3cr3t"));
 }
+
+#[test]
+#[should_panic(expected = "asked for more than was answered")]
+fn a_test_that_answers_less_than_the_flow_asks_fails() {
+    let _ = driven(registry(Limits::default()).catalog(), Vec::new());
+}
