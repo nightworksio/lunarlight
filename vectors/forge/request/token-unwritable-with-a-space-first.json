@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/token-unwritable-with-a-space-first",
+  "input": {
+    "forge": "forgejo",
+    "token": {
+      "access": " forgejo-example"
+    },
+    "call": {
+      "issue": 1
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

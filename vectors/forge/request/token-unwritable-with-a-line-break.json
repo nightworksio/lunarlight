@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/token-unwritable-with-a-line-break",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "job": "job-example\r\nX-Other: 1"
+    },
+    "call": {
+      "issue": 1
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

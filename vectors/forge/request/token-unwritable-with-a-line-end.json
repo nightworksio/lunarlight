@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/token-unwritable-with-a-line-end",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "ghp_example\n"
+    },
+    "call": {
+      "issue": 1
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

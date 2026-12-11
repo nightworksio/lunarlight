@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/token-unwritable-empty",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": ""
+    },
+    "call": {
+      "issue": 1
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}
