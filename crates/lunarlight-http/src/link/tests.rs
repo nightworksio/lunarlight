@@ -257,6 +257,16 @@ fn leniently_a_link_that_cannot_be_read_is_passed_over_and_the_rest_are_read() {
         ("</a>, </b", vec!["/a"]),
         // A stray `>` outside a target is no part of one.
         ("</a>>, </c>", vec!["/c"]),
+        // A `<` opens a target only where a link starts, and a `"` a quoted
+        // string only where a named parameter's value starts.
+        ("</a>; rel=<x, </b>; rel=next", vec!["/b"]),
+        ("</a>; rel=ne\"xt, </b>; rel=next", vec!["/b"]),
+        ("a<b, </c>; rel=next", vec!["/c"]),
+        ("</a>; =\", </b>; rel=next", vec!["/b"]),
+        ("</a>; rel x=\", </b>", vec!["/b"]),
+        ("</a> =\", </b>", vec!["/b"]),
+        ("</a>; rel = \t\"x, y\" z, </b>", vec!["/b"]),
+        (" \t<a b, c>, </d>", vec!["/d"]),
         ("", vec![]),
         (" , ,</a>,", vec!["/a"]),
     ] {
