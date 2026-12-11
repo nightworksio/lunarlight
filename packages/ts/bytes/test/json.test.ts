@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 
-import { jsonTree, utf8 } from '../src/index.ts';
+import { jsonMembers, jsonObject, jsonTree, utf8 } from '../src/index.ts';
 
 const read = (text: string): unknown => jsonTree(utf8(text))?.[0];
 
@@ -50,4 +50,35 @@ test('what is not JSON, or not UTF-8, is nothing', () => {
     expect(read('[')).toBeUndefined();
     expect(jsonTree(Uint8Array.of(0x5b, 0xff, 0x5d))).toBeUndefined();
     expect(jsonTree(Uint8Array.of(0xef, 0xbb, 0xbf, 0x31))).toBeUndefined();
+});
+
+test('read exact, a number written as an integer is its exact value, and no other number is', () => {
+    const exact = (text: string): unknown => jsonTree(text, true)?.[0];
+    expect(exact('[0,7,-7,9007199254740993,-9223372036854775809,18446744073709551616]')).toEqual([
+        0n,
+        7n,
+        -7n,
+        9007199254740993n,
+        -9223372036854775809n,
+        18446744073709551616n,
+    ]);
+    expect(exact('[1.0,1e3,1E3,-0,0.5,-0.0]')).toEqual([1, 1000, 1000, -0, 0.5, -0]);
+    expect(Object.is(exact('-0'), -0)).toBe(true);
+    expect(exact('{"a":{"b":[2]}}')).toEqual({ a: { b: [2n] } });
+    expect(exact('["1",true,null]')).toEqual(['1', true, null]);
+    expect(exact('[1e400]')).toBeUndefined();
+    expect(read('[7,1.0]')).toEqual([7, 1]);
+    expect(jsonObject('{"a":7}', true)).toEqual({ a: 7n });
+    expect(jsonObject('{"a":7}')).toEqual({ a: 7 });
+});
+
+test('the members of an object are those of an object alone', () => {
+    const members = { a: 1 };
+    expect(jsonMembers(members)).toBe(members);
+    expect([jsonMembers(null), jsonMembers([]), jsonMembers('a'), jsonMembers(1)]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+    ]);
 });

@@ -15,3 +15,15 @@ export const EARLIEST_TIMESTAMP_MILLIS: number = EARLIEST_TIMESTAMP * 1000;
 
 /** The last millisecond a timestamp holds, the last of {@link LATEST_TIMESTAMP}'s second. */
 export const LATEST_TIMESTAMP_MILLIS: number = LATEST_TIMESTAMP * 1000 + 999;
+
+/**
+ * The whole seconds since 1970 `date` is in, as a Rust crate's timestamp counts them, truncated
+ * toward 1970; nothing where it is no moment a timestamp holds: an Invalid Date, or one before
+ * {@link EARLIEST_TIMESTAMP_MILLIS} or past {@link LATEST_TIMESTAMP_MILLIS}.
+ */
+export function secondsOf(date: Date): number | undefined {
+    const at = date.getTime();
+    return at >= EARLIEST_TIMESTAMP_MILLIS && at <= LATEST_TIMESTAMP_MILLIS
+        ? Math.trunc(at / 1000)
+        : undefined;
+}

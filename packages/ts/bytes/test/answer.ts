@@ -7,6 +7,7 @@ import {
     fromBase64,
     fromLenientBase64,
     joined,
+    jsonTree,
     lossy,
     lower,
     same,
@@ -22,9 +23,22 @@ function bytes(written: unknown): Uint8Array {
 const numbers = (held: Uint8Array | undefined): number[] | null =>
     held === undefined ? null : Array.from(held);
 
-/** Every reading of the `text`, the `bytes` and the `base64` of an input. */
+/**
+ * A list of JSON read exact, each integer written as its decimal digits and an `n`, since the
+ * engine's own source of a number is what tells an integer.
+ */
+function exact(json: string): unknown {
+    return list(jsonTree(json, true)?.[0]).map((value) =>
+        typeof value === 'bigint' ? `${value}n` : value,
+    );
+}
+
+/** Every reading of the `text`, the `bytes` and the `base64` of an input, or the `json` read exact. */
 export function answer(input: Fields): unknown {
-    const given = fields(input, ['text', 'bytes', 'base64']);
+    const given = fields(input, ['text', 'bytes', 'base64', 'json']);
+    if (given['json'] !== undefined) {
+        return exact(text(given['json']));
+    }
     const held = bytes(given['bytes']);
     const written = text(given['base64']);
     return {

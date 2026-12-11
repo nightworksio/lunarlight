@@ -24,15 +24,21 @@ class Refused extends Error {}
  * The text is read as its UTF-8, as every implementation reads one: bytes that are no UTF-8 are
  * refused, as serde_json refuses them, and half a character a string holds as itself, which no
  * UTF-8 can, is read as U+FFFD.
+ *
+ * Where `exact` is set, a number is read by how it is written, as serde_json reads it: one written
+ * as an integer, with no fraction and no exponent, is handed over as a `bigint` of its exact value,
+ * and every other number, `1.0`, `1e3` and `-0` among them, as a `number`, which serde_json reads
+ * as no integer. A reader of an integer takes a `bigint` alone, within the range of the type the
+ * Rust crate reads it as, so that neither `1.0` nor a number past 2⁵³ reads otherwise than there.
  */
-export function jsonTree(json: string | Uint8Array): [unknown] | undefined {
+export function jsonTree(json: string | Uint8Array, exact = false): [unknown] | undefined {
     const text = typeof json === 'string' ? wellFormed(json) : textOf(json);
     if (text === undefined || tooDeep(text)) {
         return undefined;
     }
     try {
         return [
-            JSON.parse(text, (name, value: unknown) => {
+            JSON.parse(text, (name, value: unknown, context: Context = {}) => {
                 if (
                     HALF.test(name) ||
                     (typeof value === 'string' && HALF.test(value)) ||
@@ -41,7 +47,10 @@ export function jsonTree(json: string | Uint8Array): [unknown] | undefined {
                 ) {
                     throw new Refused();
                 }
-                return value;
+                // Only a number's source is written as an integer is. Where the engine gives no
+                // source, the number stays one, which no reader of an integer takes.
+                const source = String(context.source);
+                return exact && INTEGER.test(source) ? BigInt(source) : value;
             }),
         ];
     } catch {
@@ -49,14 +58,28 @@ export function jsonTree(json: string | Uint8Array): [unknown] | undefined {
     }
 }
 
+/** What the engine hands a reviver beside a value: the text of a number, a string or a literal. */
+interface Context {
+    readonly source?: string;
+}
+
+/** A number written as an integer, as serde_json reads one: `-0` is a float there. */
+const INTEGER = /^(?:0|-?[1-9][0-9]*)$/u;
+
 /**
- * The object `json` holds, read as {@link jsonTree} reads it, or nothing where it holds another
- * value or none.
+ * The object `json` holds, read as {@link jsonTree} reads it, `exact` or not, or nothing where it
+ * holds another value or none.
  */
 export function jsonObject(
     json: string | Uint8Array,
+    exact = false,
 ): Readonly<Record<string, unknown>> | undefined {
-    const [value] = jsonTree(json) ?? [];
+    const [value] = jsonTree(json, exact) ?? [];
+    return jsonMembers(value);
+}
+
+/** `value` as the members of a JSON object, where it is one: not `null`, and not a list. */
+export function jsonMembers(value: unknown): Readonly<Record<string, unknown>> | undefined {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : undefined;

@@ -1,5 +1,6 @@
 // The cases `tools/workerd.ts` runs inside workerd, since `vectors/` holds none for these helpers:
-// a text and bytes that every reading agrees on, and ones only the lenient readings take.
+// a text and bytes that every reading agrees on, ones only the lenient readings take, and JSON
+// whose integers are told by the engine's own source of each number.
 import type { Vector } from '../../tools/vectors.ts';
 
 /** Each case, and what it answers. */
@@ -36,6 +37,11 @@ export function cases(): Vector[] {
                     read: [null, [0x66]],
                 },
             },
+        },
+        {
+            path: 'bytes/test/workerd.ts#exact',
+            input: { json: '[7,-7,9007199254740993,1.0,1e3,0.5,"7"]' },
+            expect: { ok: ['7n', '-7n', '9007199254740993n', 1, 1000, 0.5, '7'] },
         },
     ];
 }
