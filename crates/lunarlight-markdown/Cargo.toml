@@ -10,13 +10,20 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
+default = ["parse"]
+# Markdown and MDX read by the parser, their front matter read and changed,
+# and Markdown written for a chat. On by default. A program that only reads
+# HTML into Markdown or text leaves it out, and with it the parser, YAML,
+# TOML and Unicode's segmentation.
+parse = ["dep:lunarlight-yaml", "dep:markdown", "dep:toml", "dep:unicode-segmentation"]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model. A refusal of YAML
 # front matter is explained as `lunarlight-yaml` explains it.
-problem = ["dep:lunarlight-problem", "lunarlight-yaml/problem"]
+problem = ["dep:lunarlight-problem", "lunarlight-yaml?/problem"]
 # HTML read into Markdown or plain text, over `lunarlight-xml`'s HTML
 # reader. Off by default, so that taking this crate for Markdown alone never
-# brings in an XML reader.
+# brings in an XML reader. It needs nothing `parse` brings, so a build that
+# reads HTML alone takes it without the default features.
 html = ["dep:lunarlight-xml", "lunarlight-xml/html"]
 
 [dependencies]
@@ -26,14 +33,14 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-xml = { workspace = true, optional = true }
 # YAML front matter, read and set as `lunarlight-yaml` reads and edits a
 # file, so that it refuses what that reader refuses.
-lunarlight-yaml.workspace = true
+lunarlight-yaml = { workspace = true, optional = true }
 # The parser: CommonMark, GFM and MDX, with the bytes of every node. Its tree
 # is what `parse` hands back.
-markdown.workspace = true
+markdown = { workspace = true, optional = true }
 # TOML front matter, read as a table with its places.
-toml.workspace = true
+toml = { workspace = true, optional = true }
 # Where a grapheme ends, so a message is never cut inside one.
-unicode-segmentation.workspace = true
+unicode-segmentation = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.
@@ -44,7 +51,7 @@ serde_json.workspace = true
 # The vectors are of every part of the crate, `html` among them.
 [[test]]
 name = "vectors"
-required-features = ["html"]
+required-features = ["html", "parse"]
 
 [lints]
 workspace = true

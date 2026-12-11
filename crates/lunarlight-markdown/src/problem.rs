@@ -39,6 +39,7 @@ impl Explain for Error {
             ),
             // `lunarlight-yaml` says what each of its refusals means, and the
             // detail says where in the document it is.
+            #[cfg(feature = "parse")]
             Kind::Yaml(kind) => return kind.explain(code).with_detail(&self.to_string()),
             Kind::TooLarge { .. } | Kind::TooDeep { .. } => {
                 ("The document cannot be read.", LARGER, SPLIT)
@@ -64,6 +65,7 @@ impl Explain for Error {
 }
 
 #[cfg(test)]
+#[cfg(feature = "parse")]
 mod tests {
     use super::*;
     use crate::{FrontMatter, Limits, Options, parse};

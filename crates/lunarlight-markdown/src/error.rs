@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_lines::{Ends, Place};
+use lunarlight_lines::Place;
 
 /// What is wrong.
 ///
@@ -50,7 +50,9 @@ pub enum Kind {
     /// reached through an anchor or an alias where one is set, and the
     /// others of [`lunarlight_yaml::Kind`]. Readers of YAML disagree on what
     /// such a text says, so a field read from it could be another reader's
-    /// other field. Its name is the one `lunarlight-yaml` gives it.
+    /// other field. Its name is the one `lunarlight-yaml` gives it. Only the
+    /// `parse` feature reads front matter, so only it has this kind.
+    #[cfg(feature = "parse")]
     Yaml(lunarlight_yaml::Kind),
     /// No field of the front matter has the path a caller asked for. In
     /// YAML, the path names no scalar: a key or an index that is not there,
@@ -93,6 +95,7 @@ impl Kind {
             Self::OpenBlock => "open_block",
             Self::LooseUnderline => "loose_underline",
             Self::FrontMatter => "front_matter",
+            #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.name(),
             Self::NoField => "no_field",
             Self::Unwritable => "unwritable",
@@ -117,6 +120,7 @@ impl fmt::Display for Kind {
                 "a line that underlines nothing comes before text with an underline of its own",
             ),
             Self::FrontMatter => f.write_str("the front matter is not written in its language"),
+            #[cfg(feature = "parse")]
             Self::Yaml(kind) => kind.fmt(f),
             Self::NoField => f.write_str("the front matter has no field of that path"),
             Self::Unwritable => {
@@ -144,10 +148,11 @@ pub struct Error {
 
 impl Error {
     /// The error of `kind` at byte `at` of `text`.
+    #[cfg(any(feature = "parse", feature = "html"))]
     pub(crate) fn new(kind: Kind, text: &str, at: usize) -> Self {
         Self {
             kind,
-            place: Place::new(text, Ends::All, at),
+            place: Place::new(text, lunarlight_lines::Ends::All, at),
             rule: None,
         }
     }
@@ -156,6 +161,7 @@ impl Error {
     ///
     /// The parser's own sentence is left out: it quotes the document, a
     /// tag's name for one.
+    #[cfg(feature = "parse")]
     pub(crate) fn parser(text: &str, message: &markdown::message::Message) -> Self {
         let at = message.place.as_deref().map_or(0, |place| match place {
             markdown::message::Place::Position(position) => position.start.offset,

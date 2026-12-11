@@ -21,6 +21,12 @@
 //! - With the `html` feature, which is off by default, `html` reads HTML
 //!   from anyone into Markdown or plain text.
 //!
+//! All but `html` is the `parse` feature's, which is on by default. A
+//! program that only reads HTML, in every build it makes, wasm among them,
+//! takes `html` without the default features, and with it neither the
+//! parser nor YAML nor TOML: the HTML reader reads the lines it writes
+//! without the parser.
+//!
 //! The tree is `markdown-rs`'s, re-exported as [`mdast`] and [`unist`], so
 //! a caller matches on it without a dependency of its own. `markdown-rs` is
 //! the one parser in Rust that reads `CommonMark`, GFM and MDX with the
@@ -57,26 +63,42 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+#[cfg(feature = "parse")]
 pub mod chat;
 mod error;
+#[cfg(any(feature = "parse", feature = "html"))]
 mod escape;
+#[cfg(feature = "parse")]
 mod esm;
+#[cfg(feature = "parse")]
 mod front;
+#[cfg(feature = "parse")]
 mod guard;
 #[cfg(feature = "html")]
 pub mod html;
+mod limits;
+#[cfg(any(feature = "parse", feature = "html"))]
 mod line;
+#[cfg(feature = "parse")]
 mod options;
+#[cfg(feature = "parse")]
 mod parse;
 #[cfg(feature = "problem")]
 mod problem;
+#[cfg(feature = "parse")]
 mod tree;
 
 pub use error::{Error, Kind};
+#[cfg(feature = "parse")]
 pub use front::{Field, FrontMatter, Language, Style};
+pub use limits::Limits;
 /// The tree a document is read into: `markdown-rs`'s syntax tree.
+#[cfg(feature = "parse")]
 pub use markdown::mdast;
 /// Where a node is written: `markdown-rs`'s points and positions.
+#[cfg(feature = "parse")]
 pub use markdown::unist;
-pub use options::{Limits, Options};
+#[cfg(feature = "parse")]
+pub use options::Options;
+#[cfg(feature = "parse")]
 pub use parse::{Document, parse};

@@ -120,4 +120,5 @@ fn note(rest: &[u8]) -> usize {
 }
 
 #[cfg(test)]
+#[cfg(feature = "parse")]
 mod tests;

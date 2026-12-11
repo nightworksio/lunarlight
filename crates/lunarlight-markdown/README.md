@@ -23,6 +23,12 @@ writes a new value in the field's own style.
 - With the `html` feature, which is off by default, `html` reads HTML
   from anyone into Markdown or plain text.
 
+All but `html` is the `parse` feature's, which is on by default. A
+program that only reads HTML, in every build it makes, wasm among them,
+takes `html` without the default features, and with it neither the
+parser nor YAML nor TOML: the HTML reader reads the lines it writes
+without the parser.
+
 The tree is `markdown-rs`'s, re-exported as `mdast` and `unist`, so
 a caller matches on it without a dependency of its own. `markdown-rs` is
 the one parser in Rust that reads `CommonMark`, GFM and MDX with the
