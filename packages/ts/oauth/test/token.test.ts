@@ -207,6 +207,9 @@ describe('a held token', () => {
         const late = new StoppedClock(new Date(253_402_207_190_000));
         expect(new Held({ margin: 0 }).keep(token(9), late)).toBe(true);
         expect(new Held({ margin: 0 }).keep(token(11), late)).toBe(false);
+        // One that lasts to the last millisecond there is, and no further, is held.
+        const last = new StoppedClock(new Date(253_402_207_190_999));
+        expect(new Held({ margin: 0 }).keep(token(10), last)).toBe(true);
     });
 
     test('takes no negative time', () => {
