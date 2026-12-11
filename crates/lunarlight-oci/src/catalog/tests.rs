@@ -133,7 +133,11 @@ fn a_catalog_led_to_a_signed_page_prints_no_signature() {
         catalog(&["a"]),
     );
     assert!(matches!(flow.answer(led), Ok(Step::Send(_))));
-    assert!(!format!("{flow:?}").contains("s3cr3t"));
+    for shown in [format!("{flow:?}"), format!("{flow:#?}")] {
+        assert!(shown.starts_with("Catalog {"), "{shown}");
+        assert!(shown.contains("first: false"), "{shown}");
+        assert!(!shown.contains("s3cr3t"), "{shown}");
+    }
 }
 
 #[test]

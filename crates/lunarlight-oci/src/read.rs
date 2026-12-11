@@ -1,10 +1,9 @@
 //! Reading a repository: its tags, a manifest, the image of a platform, and
 //! a blob, each checked against what it was asked for by.
 
-use std::collections::BTreeSet;
 use std::fmt;
 
-use lunarlight_http::base::{led, origin_of};
+use lunarlight_http::base::origin_of;
 use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use lunarlight_secret::SecretText;
 use lunarlight_version::Tag;
@@ -13,11 +12,11 @@ use serde::Deserialize;
 use crate::digest::{Algorithm, Digest};
 use crate::error::{Error, Kind};
 use crate::flow::{Asking, joined};
+use crate::listing::{Listed, Paging};
 use crate::manifest::{Image, Index, Manifest};
 use crate::media;
 use crate::platform::Platform;
 use crate::reference::{tag_of, target_of};
-use crate::registry::{MOST_PAGE_BYTES, Registry};
 use crate::session::{Answer, Session};
 
 /// The statuses a registry redirects a blob with.
@@ -30,18 +29,12 @@ impl Session {
     /// It finds nothing where the registry has no such repository.
     #[must_use]
     pub fn tags(&mut self) -> Tags<'_> {
-        let url = self.url(&format!(
-            "/tags/list?n={}",
-            self.registry().read_within().most_page()
-        ));
-        let asking = Asking::new(self, page(self, SecretText::plain(url.clone())));
+        let limits = self.registry().read_within();
+        let start = self.url(&format!("/tags/list?n={}", limits.most_page()));
+        let paging = Paging::new(self, start, limits.most_tags());
         Tags {
             session: self,
-            asking,
-            url,
-            first: true,
-            found: Vec::new(),
-            seen: BTreeSet::new(),
+            paging,
         }
     }
 
@@ -128,44 +121,43 @@ impl Session {
     }
 }
 
-/// A request for one page of a listing at `url`.
-pub(crate) fn page(session: &Session, url: SecretText) -> Request {
-    session
-        .request(Method::Get, url)
-        .accepting(lunarlight_http::media::JSON)
-        .at_most(MOST_PAGE_BYTES)
-}
-
 /// The flow of [`Session::tags`]: every tag, in the order the registry
 /// lists them.
 pub struct Tags<'s> {
     session: &'s mut Session,
-    asking: Asking,
-    url: String,
-    first: bool,
-    found: Vec<Tag>,
-    seen: BTreeSet<String>,
+    paging: Paging<Tag>,
 }
 
 impl fmt::Debug for Tags<'_> {
-    /// All but the URL of the page it is at, which is the one a page's
-    /// `Link` led to once there is one, and a registry signs the URLs it
-    /// hands out.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Tags")
             .field("session", &self.session)
-            .field("asking", &self.asking)
-            .field("first", &self.first)
-            .field("found", &self.found)
-            .field("seen", &self.seen)
-            .finish_non_exhaustive()
+            .field("paging", &self.paging)
+            .finish()
     }
 }
 
 /// One page of a tag listing, as it is written.
 #[derive(Deserialize)]
-struct Listed {
+struct Page {
     tags: Option<Vec<String>>,
+}
+
+/// A tag a repository lists.
+impl Listed for Tag {
+    fn page(body: &[u8]) -> Result<Vec<Self>, Error> {
+        let page: Page =
+            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
+        page.tags
+            .unwrap_or_default()
+            .iter()
+            .map(|tag| tag_of(tag))
+            .collect()
+    }
+
+    fn name(&self) -> String {
+        self.to_string()
+    }
 }
 
 impl Flow for Tags<'_> {
@@ -173,7 +165,7 @@ impl Flow for Tags<'_> {
     type Error = Error;
 
     fn start(&mut self) -> Request {
-        self.asking.first()
+        self.paging.start()
     }
 
     /// # Errors
@@ -183,83 +175,8 @@ impl Flow for Tags<'_> {
     /// listed before, more tags than are read, or a next page at another
     /// origin.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        let response = match self.asking.answer(self.session, response)? {
-            Answer::Send(request) => return Ok(Step::Send(request)),
-            Answer::Final(response) => response,
-        };
-        if self.first && response.status == status::NOT_FOUND {
-            return Ok(Step::Done(None));
-        }
-        self.first = false;
-        let listed = Self::listed(&response)?;
-        let full = listed.len() >= self.session.registry().read_within().most_page();
-        let last = listed.last().map(ToString::to_string);
-        for tag in listed {
-            if !self.seen.insert(tag.to_string()) {
-                return Err(Error::new(Kind::Repeated));
-            }
-            self.found.push(tag);
-        }
-        if self.found.len() > self.session.registry().read_within().most_tags() {
-            return Err(Error::new(Kind::TooMany));
-        }
-        let Some(last) = last else {
-            return Ok(Step::Done(Some(std::mem::take(&mut self.found))));
-        };
-        let next = match linked(&self.url, self.session.registry(), &response)? {
-            Some(next) => next,
-            None if full => SecretText::plain(format!(
-                "{}/v2/{}/tags/list?n={}&last={last}",
-                self.session.registry().base(),
-                self.session.repository(),
-                self.session.registry().read_within().most_page()
-            )),
-            None => return Ok(Step::Done(Some(std::mem::take(&mut self.found)))),
-        };
-        self.url = next.expose().to_string();
-        self.asking = Asking::new(self.session, page(self.session, next));
-        Ok(Step::Send(self.asking.first()))
+        self.paging.answer(self.session, response)
     }
-}
-
-impl Tags<'_> {
-    /// The tags one page lists.
-    fn listed(response: &Response) -> Result<Vec<Tag>, Error> {
-        let body = read_body(response)?;
-        let listed: Listed =
-            lunarlight_json::strict::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
-        listed
-            .tags
-            .unwrap_or_default()
-            .iter()
-            .map(|tag| tag_of(tag))
-            .collect()
-    }
-}
-
-/// The next page `response`'s `Link` names, read against `url`, the page it
-/// answered, where it names one at `registry`'s origin.
-///
-/// # Errors
-///
-/// [`Kind::BadLink`] where its links are not written as RFC 8288 says, or
-/// the next is no URL, and [`Kind::Elsewhere`] where it is at another
-/// origin.
-pub(crate) fn linked(
-    url: &str,
-    registry: &Registry,
-    response: &Response,
-) -> Result<Option<SecretText>, Error> {
-    let links = response.links().map_err(|_| Error::new(Kind::BadLink))?;
-    let Some(link) = links.iter().find(|link| link.is("next")) else {
-        return Ok(None);
-    };
-    let next = joined(url, &link.target().expose()).ok_or_else(|| Error::new(Kind::BadLink))?;
-    let origin = origin_of(next.as_str());
-    if origin.as_deref() != Some(registry.base()) {
-        return Err(Error::at(Kind::Elsewhere, origin));
-    }
-    Ok(Some(led(next.as_str())))
 }
 
 /// The body of a response that answered what was asked: a success, read

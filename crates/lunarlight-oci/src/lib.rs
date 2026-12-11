@@ -79,6 +79,7 @@ mod catalog;
 mod digest;
 mod error;
 mod flow;
+mod listing;
 mod manifest;
 pub mod media;
 mod platform;
