@@ -49,3 +49,26 @@ fn unanswered(error: &reqwest::Error) -> UnansweredKind {
         UnansweredKind::Broken
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_client_reqwest_cannot_build_is_unmade_by_its_account_and_every_cause() {
+        // A TLS configuration of no backend reqwest knows is refused as the
+        // client is built.
+        let refused = reqwest::Client::builder()
+            .use_preconfigured_tls(())
+            .build()
+            .err()
+            .map(unmade);
+        let Some(BuildError::Unmade { reason }) = refused else {
+            panic!("the client was built, or refused as another error: {refused:?}");
+        };
+        assert_eq!(
+            reason,
+            "builder error: Unknown TLS backend passed to `use_preconfigured_tls`"
+        );
+    }
+}
