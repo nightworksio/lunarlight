@@ -11,6 +11,7 @@ import {
     unsendable,
     unwritable,
     withHeader,
+    withHeaders,
     withJson,
 } from '../src/index.ts';
 
@@ -87,6 +88,27 @@ test('a value is a field-value of RFC 9110, and a name any token', () => {
     }
     expect(unsendable(request)).toBeUndefined();
     expect(request.headers.map(([name, value]) => [name, value.expose()])).toEqual(kept);
+});
+
+test('headers given together are added in order, and the first refused is thrown', () => {
+    const given = withHeaders(get([['Accept', SecretText.of('text/html')]]), [
+        ['X-A', SecretText.of('a')],
+        ['X-B', SecretText.of('b')],
+    ]);
+    expect(given.headers.map(([name, value]) => `${name}: ${value.expose()}`)).toEqual([
+        'Accept: text/html',
+        'X-A: a',
+        'X-B: b',
+    ]);
+    expect(withHeaders(get(), [])).toEqual(get());
+    const error = refused(() =>
+        withHeaders(get(), [
+            ['X-A', SecretText.of('a')],
+            ['X-B', SecretText.of('b\r\nX-Admin: 1')],
+            ['X C', SecretText.of('c')],
+        ]),
+    );
+    expect([error.kind, error.at]).toEqual(['value', 1]);
 });
 
 test('a request written as a value is not sent where a header of it cannot be written', async () => {

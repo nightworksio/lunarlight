@@ -50,6 +50,7 @@ export {
     replacing,
     run,
     withHeader,
+    withHeaders,
 } from './flow.ts';
 export { HeaderError, type HeaderKind, unsendable, unwritable } from './header.ts';
 export {

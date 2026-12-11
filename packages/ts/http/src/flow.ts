@@ -72,6 +72,23 @@ export function withHeader(request: HttpRequest, name: string, value: SecretText
 }
 
 /**
+ * `request` with each of `headers` added after the headers it carries, in their order, each as
+ * {@link withHeader} adds one: a `HeaderError` for the first that cannot be written as one header.
+ * A package that makes a request gives it every header this way, or one at a time, and never
+ * writes one into its headers itself, so that no header a caller's text is in goes unread.
+ */
+export function withHeaders(
+    request: HttpRequest,
+    headers: Iterable<readonly [string, SecretText]>,
+): HttpRequest {
+    let given = request;
+    for (const [name, value] of headers) {
+        given = withHeader(given, name, value);
+    }
+    return given;
+}
+
+/**
  * `request` with the header `name`, in any case of ASCII, set to `value` alone, after the headers it
  * keeps, as the Rust crate's `Request::replacing` sets it: a `HeaderError` where it cannot be
  * written as one header, as {@link withHeader} refuses one.
