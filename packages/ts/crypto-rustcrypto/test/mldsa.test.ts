@@ -127,6 +127,24 @@ describe('ML-DSA', () => {
             bytes(found.signature),
         ];
         expect(mlDsaHoldsIn('ml_dsa_44', key, new Uint8Array(256), message, signature)).toBe(false);
+        // Taken, a context 256 bytes longer would be written with the same byte of length, and the
+        // first bytes of the message after it would read as the rest of a context that holds.
+        const signed = CASES.find(
+            (one) => one.holds && one.context !== '' && one.message.length >= 2 * 256,
+        );
+        if (signed === undefined) {
+            throw new TypeError('a signature in a context, of a message of 256 bytes or more');
+        }
+        const [kind, held, context, whole, sealed] = [
+            kindOf(signed.set),
+            bytes(signed.key),
+            bytes(signed.context),
+            bytes(signed.message),
+            bytes(signed.signature),
+        ];
+        const longer = Uint8Array.of(...context, ...whole.subarray(0, 256));
+        expect(mlDsaHoldsIn(kind, held, context, whole, sealed)).toBe(true);
+        expect(mlDsaHoldsIn(kind, held, longer, whole.subarray(256), sealed)).toBe(false);
     });
 
     test('the hints are read in their one way only', () => {

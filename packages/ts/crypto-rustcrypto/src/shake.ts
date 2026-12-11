@@ -46,6 +46,7 @@ const OFFSETS = Uint8Array.of(
 const CONSTANTS: Uint32Array = (() => {
     const constants = new Uint32Array(2 * ROUNDS);
     let register = 1;
+    // Stryker disable next-line EqualityOperator: a round past the last writes past the end of the constants, which a Uint32Array passes over, and reads none.
     for (let round = 0; round < ROUNDS; round++) {
         for (let j = 0; j < 7; j++) {
             if ((register & 1) === 1) {
@@ -62,7 +63,7 @@ const CONSTANTS: Uint32Array = (() => {
 
 /** The word of `words` at `at`; every place it is asked for is within the words. */
 function word32(words: Uint32Array, at: number): number {
-    return words[at] ?? 0;
+    return Number(words[at]);
 }
 
 /** Keccak-f[1600] on the 25 lanes of `state`, each as its low word and then its high one. */
@@ -72,6 +73,7 @@ function permute(state: Uint32Array): void {
     for (let round = 0; round < ROUNDS; round++) {
         // θ: each column's parity, and each lane given that of the column before it and of the
         // column after it turned by one bit.
+        // Stryker disable next-line EqualityOperator: a column past the last is written past the end of the columns, which a Uint32Array passes over, and is read by none.
         for (let at = 0; at < 10; at++) {
             columns[at] =
                 word32(state, at) ^
@@ -85,6 +87,7 @@ function permute(state: Uint32Array): void {
             const [low, high] = [word32(columns, after), word32(columns, after + 1)];
             const addedLow = word32(columns, before) ^ ((low << 1) | (high >>> 31));
             const addedHigh = word32(columns, before + 1) ^ ((high << 1) | (low >>> 31));
+            // Stryker disable next-line EqualityOperator: a lane past the last is written past the end of the state, which a Uint32Array passes over.
             for (let lane = x; lane < 25; lane += 5) {
                 state[2 * lane] = word32(state, 2 * lane) ^ addedLow;
                 state[2 * lane + 1] = word32(state, 2 * lane + 1) ^ addedHigh;
@@ -93,9 +96,10 @@ function permute(state: Uint32Array): void {
         // ρ and π: the lane at (x, y) turned by its offset and moved to (y, 2x + 3y).
         for (let lane = 0; lane < 25; lane++) {
             const [x, y] = [lane % 5, Math.floor(lane / 5)];
-            const offset = OFFSETS[lane] ?? 0;
+            const offset = Number(OFFSETS[lane]);
             let [low, high] = [word32(state, 2 * lane), word32(state, 2 * lane + 1)];
-            if (offset >= 32) {
+            // A turn by 32 bits or more, up to 63, swaps the words.
+            if ((offset & 32) !== 0) {
                 [low, high] = [high, low];
             }
             const by = offset & 31;
@@ -110,15 +114,16 @@ function permute(state: Uint32Array): void {
             turned[2 * to + 1] = high;
         }
         // χ: each lane given the lane after the next where the next is clear, along its row.
+        // Stryker disable next-line EqualityOperator: a lane past the last is written past the end of the state, which a Uint32Array passes over, of words past the end of those turned, which are read as none.
         for (let lane = 0; lane < 25; lane++) {
             const row = lane - (lane % 5);
             const next = 2 * (row + ((lane + 1) % 5));
             const nextButOne = 2 * (row + ((lane + 2) % 5));
-            for (let half = 0; half < 2; half++) {
-                state[2 * lane + half] =
-                    word32(turned, 2 * lane + half) ^
-                    (~word32(turned, next + half) & word32(turned, nextButOne + half));
-            }
+            state[2 * lane] =
+                word32(turned, 2 * lane) ^ (~word32(turned, next) & word32(turned, nextButOne));
+            state[2 * lane + 1] =
+                word32(turned, 2 * lane + 1) ^
+                (~word32(turned, next + 1) & word32(turned, nextButOne + 1));
         }
         // ι
         state[0] = word32(state, 0) ^ word32(CONSTANTS, 2 * round);

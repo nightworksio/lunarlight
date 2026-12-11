@@ -84,18 +84,19 @@ const SETS: Readonly<Partial<Record<KeyKind, ParameterSet>>> = {
  * factors of the number-theoretic transform, in the order it takes them.
  */
 const ZETAS: Int32Array = (() => {
-    const powers = new Int32Array(N);
     let power = 1;
-    for (let exponent = 0; exponent < N; exponent++) {
-        powers[exponent] = power;
+    const powers = Int32Array.from({ length: N }, () => {
+        const held = power;
         power = (power * 1753) % Q;
-    }
+        return held;
+    });
     return Int32Array.from({ length: N }, (_, m) => {
-        let reversed = 0;
-        for (let bit = 0; bit < 8; bit++) {
-            reversed |= ((m >>> bit) & 1) << (7 - bit);
-        }
-        return powers[reversed] ?? 0;
+        // `m`'s eight bits, read from the other end.
+        const reversed = Number.parseInt(
+            Array.from(m.toString(2).padStart(8, '0')).reverse().join(''),
+            2,
+        );
+        return at(powers, reversed);
     });
 })();
 
@@ -135,6 +136,7 @@ export function mlDsaHoldsIn(
     const zBits = set.gamma1Bits + 1;
     const zBytes = set.columns * 32 * zBits;
     if (
+        // Stryker disable next-line ConditionalExpression: a key of another length is hashed whole into `tr`, so no signature of its set's key holds for it; FIPS 204 asks the length first, which saves the work.
         key.length !== SEED + set.rows * T1_BYTES ||
         signature.length !== set.commitment + zBytes + set.hints + set.rows
     ) {
@@ -161,25 +163,20 @@ export function mlDsaHoldsIn(
     const seed = key.subarray(0, SEED);
     const w1Bits = set.gamma2 === (Q - 1) / 88 ? 6 : 4;
     const w1 = new Uint8Array((set.rows * N * w1Bits) / 8);
-    for (let row = 0; row < set.rows; row++) {
-        const sum = new Int32Array(N);
+    // A row of hints for each row of the matrix.
+    hints.forEach((hinted, row) => {
+        let sum = new Int32Array(N);
         response.forEach((z, column) => {
             const entry = uniform(seed, column, row);
-            for (let i = 0; i < N; i++) {
-                sum[i] = (at(sum, i) + product(at(entry, i), at(z, i))) % Q;
-            }
+            sum = sum.map((value, i) => (value + product(at(entry, i), at(z, i))) % Q);
         });
         const t1 = unpacked(key, SEED + row * T1_BYTES, 10).map((value) => (value << DROPPED) % Q);
         const shifted = ntt(t1);
-        for (let i = 0; i < N; i++) {
-            sum[i] = (at(sum, i) - product(at(challenge, i), at(shifted, i)) + Q) % Q;
-        }
+        sum = sum.map((value, i) => (value - product(at(challenge, i), at(shifted, i)) + Q) % Q);
         const approximate = inverseNtt(sum);
-        const high = approximate.map((r, i) =>
-            highBits(r, hints[row]?.has(i) ?? false, set.gamma2),
-        );
+        const high = approximate.map((r, i) => highBits(r, hinted.has(i), set.gamma2));
         packInto(w1, row * ((N * w1Bits) / 8), high, w1Bits);
-    }
+    });
     const again = shake256(set.commitment, mu, w1);
     return again.every((byte, i) => byte === at(commitment, i));
 }
@@ -194,20 +191,19 @@ function product(a: number, b: number): number {
  * bit, as FIPS 204's `SimpleBitUnpack` reads them.
  */
 function unpacked(bytes: Bytes, from: number, bits: number): Int32Array {
-    const coefficients = new Int32Array(N);
     const mask = (1 << bits) - 1;
-    let [held, count, next] = [0, 0, from];
-    for (let i = 0; i < N; i++) {
-        while (count < bits) {
-            held |= at(bytes, next) << count;
-            next += 1;
-            count += 8;
-        }
-        coefficients[i] = held & mask;
-        held >>>= bits;
-        count -= bits;
-    }
-    return coefficients;
+    return Int32Array.from({ length: N }, (_, i) => {
+        // A coefficient is at most 20 bits, and starts within its first byte, so the four bytes
+        // from that one hold it.
+        const start = i * bits;
+        const first = from + (start >>> 3);
+        const window =
+            at(bytes, first) |
+            (at(bytes, first + 1) << 8) |
+            (at(bytes, first + 2) << 16) |
+            (at(bytes, first + 3) << 24);
+        return (window >>> (start & 7)) & mask;
+    });
 }
 
 /** `coefficients` written into `bytes` from `from`, `bits` bits each, as `SimpleBitPack` writes them. */
@@ -276,15 +272,15 @@ function ball(commitment: Bytes, ones: number): Int32Array {
     const shake = new Shake(256).absorb(commitment);
     const signs = shake.squeeze(8);
     const challenge = new Int32Array(N);
-    for (let i = N - ones; i < N; i++) {
+    // The last `ones` places, each with the next sign.
+    Array.from({ length: ones }, (_, sign) => N - ones + sign).forEach((i, sign) => {
         let j = N;
         while (j > i) {
             j = at(shake.squeeze(1), 0);
         }
-        const sign = i + ones - N;
         challenge[i] = at(challenge, j);
         challenge[j] = ((at(signs, sign >>> 3) >>> (sign & 7)) & 1) === 1 ? Q - 1 : 1;
-    }
+    });
     return challenge;
 }
 
@@ -295,20 +291,16 @@ function ball(commitment: Bytes, ones: number): Int32Array {
  */
 function uniform(seed: Bytes, column: number, row: number): Int32Array {
     const shake = new Shake(128).absorb(seed).absorb(Uint8Array.of(column, row));
-    const entry = new Int32Array(N);
-    let filled = 0;
-    while (filled < N) {
-        // A block of SHAKE128 is 168 bytes, a whole number of threes.
-        const block = shake.squeeze(168);
-        for (let i = 0; i < block.length && filled < N; i += 3) {
-            const drawn = fromThreeBytes(at(block, i), at(block, i + 1), at(block, i + 2));
+    return Int32Array.from({ length: N }, () => {
+        // Three bytes at a time, as SHAKE128 goes on, until they draw a coefficient.
+        for (;;) {
+            const three = shake.squeeze(3);
+            const drawn = fromThreeBytes(at(three, 0), at(three, 1), at(three, 2));
             if (drawn !== undefined) {
-                entry[filled] = drawn;
-                filled += 1;
+                return drawn;
             }
         }
-    }
-    return entry;
+    });
 }
 
 /**
@@ -342,7 +334,7 @@ function ntt(poly: Int32Array): Int32Array {
 function inverseNtt(poly: Int32Array): Int32Array {
     const w = Int32Array.from(poly);
     let m = N;
-    for (let length = 1; length < N; length <<= 1) {
+    for (const length of [1, 2, 4, 8, 16, 32, 64, 128]) {
         for (let start = 0; start < N; start += 2 * length) {
             m -= 1;
             const zeta = Q - at(ZETAS, m);
