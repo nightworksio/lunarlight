@@ -150,6 +150,8 @@ describe('a statement', () => {
                 'attestation_statement',
             );
         }
+        // A compound statement is a list, and a map is none.
+        expect(await attested('compound', 'a0', allowed)).toBe('attestation_statement');
         for (const [second, kind] of [
             // Not a map, a map of no format, one with a member more, a format that is no text, and
             // a statement that is no map.
@@ -337,6 +339,7 @@ describe('a TPM', () => {
             ecc('0016000b', '0003', '0010', x, y),
             ecc('00180012', '0003', '0010', x, y),
             ecc('0010', '0003', '0010', Uint8Array.of(0, ...x), y),
+            ecc('0010', '0003', '0010', x, Uint8Array.of(0, ...y)),
         ]) {
             expect(thrown(() => readPublic(area))).toBe('pub_area');
         }

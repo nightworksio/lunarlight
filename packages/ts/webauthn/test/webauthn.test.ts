@@ -3,9 +3,9 @@
 import { inspect } from 'node:util';
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { CryptoError, KeyError, base64url, x509 } from '@nightworksio/lunarlight-crypto';
+import { CryptoError, KeyError, PublicKey, base64url, x509 } from '@nightworksio/lunarlight-crypto';
 import { codes } from '@nightworksio/lunarlight-problem';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { text } from '../../tools/vectors.ts';
 import {
@@ -19,7 +19,7 @@ import {
     WebAuthnError,
     says,
 } from '../src/index.ts';
-import { fromUuid } from '../src/encoding.ts';
+import { coseKey, fromUuid } from '../src/encoding.ts';
 import { isDomain, isOrigin } from '../src/origin.ts';
 import { input, refusal } from './make.ts';
 import { thrown } from './thrown.ts';
@@ -310,6 +310,20 @@ describe('a ceremony checked', () => {
         expect(handed.userHandle).toEqual(new Uint8Array([7]));
     });
 
+    test('reads what it keeps and is handed as the bytes of its JSON as well as the text', () => {
+        const json = text(input('registration/spec/packed-self-es256')['response']);
+        expect(RegistrationResponse.fromJson(utf8(json)).id).toEqual(
+            RegistrationResponse.fromJson(json).id,
+        );
+        const party = RelyingParty.of(PARTY);
+        const kept = party.beginAuthentication(NOW).ceremony().toJson();
+        expect(Ceremony.fromJson(utf8(kept)).toJson()).toBe(kept);
+        const record = text(input('authentication/spec/none-es256')['record']);
+        expect(CredentialRecord.fromJson(utf8(record)).toJson()).toBe(
+            CredentialRecord.fromJson(record).toJson(),
+        );
+    });
+
     test('keeps a record whose key no longer reads from signing anybody in', () => {
         const record = CredentialRecord.fromJson(
             text(input('authentication/spec/none-es256')['record']),
@@ -395,6 +409,18 @@ test('each kind is named and explained as the crate names and explains it', () =
         refused[1],
         'Begin the ceremony again.',
     ]);
+});
+
+test('a key that fails for what is no refusal of its bytes passes that on', () => {
+    const broken = new RangeError('out of memory');
+    const reading = vi.spyOn(PublicKey, 'fromCose').mockImplementation(() => {
+        throw broken;
+    });
+    try {
+        expect(() => coseKey(new Uint8Array([0xa0]))).toThrow(broken);
+    } finally {
+        reading.mockRestore();
+    }
 });
 
 test('a refusal passes on the refusal of what it read, as what it is', () => {
