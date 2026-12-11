@@ -27,6 +27,7 @@ use Lunarlight\ActivityPub\WebFinger\Link;
 use Lunarlight\ActivityPub\WebFinger\Resource;
 use Lunarlight\ActivityPub\WebFinger\WebFinger;
 use Lunarlight\Clock\StoppedClock;
+use Lunarlight\Http\HeaderError;
 use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
@@ -66,6 +67,9 @@ final class VectorsTest extends VectorsTestCase
             return ['ok' => $this->answered($this->case[0], $this->case[1] ?? '', $input)];
         } catch (ActivityPubError $refused) {
             return ['error' => $refused->kind];
+        } catch (HeaderError $refused) {
+            // A request whose agent cannot be written as one header, as http's vectors write one.
+            return ['error' => $refused->kind, 'at' => $refused->at];
         }
     }
 
@@ -221,7 +225,8 @@ final class VectorsTest extends VectorsTestCase
         if ($sort === 'request') {
             $resource = $input->text('resource');
             $rels = $input->texts('rels');
-            $request = WebFinger::request(Resource::parse($resource), $rels, 'vectors');
+            $agent = $input->maybe('agent') ?? 'vectors';
+            $request = WebFinger::request(Resource::parse($resource), $rels, $agent);
 
             return ['url' => $request->url->expose()];
         }
