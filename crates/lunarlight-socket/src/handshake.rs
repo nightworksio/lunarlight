@@ -106,9 +106,7 @@ impl Handshake {
     /// one.
     #[must_use]
     pub fn secured(&self) -> bool {
-        let url = self.url.expose();
-        url.get(..4)
-            .is_some_and(|scheme| scheme.eq_ignore_ascii_case("wss:"))
+        secured(&self.url)
     }
 
     /// Whether the handshake itself carries a secret, in its URL or in a
@@ -177,6 +175,14 @@ impl Handshake {
             _ => Some("it chose a sub-protocol that was not offered"),
         }
     }
+}
+
+/// Whether a socket to `url` is secured with TLS: whether it is a `wss:`
+/// URL.
+pub(crate) fn secured(url: &SecretText) -> bool {
+    let url = url.expose();
+    url.get(..4)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("wss:"))
 }
 
 /// Whether `value` may be sent as a header's value: no line ends in it, and

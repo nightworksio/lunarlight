@@ -143,6 +143,7 @@ fn a_socket_sends_a_secret_over_wss_alone_unless_cleartext_is_allowed() {
 
     for handshake in [
         Handshake::new("wss://gateway.example/"),
+        Handshake::new("WSS://gateway.example/"),
         plain.cleartext_allowed(),
     ] {
         let mut guarded = Guarded::socket(Kept::default(), &handshake);

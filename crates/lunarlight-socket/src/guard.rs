@@ -6,7 +6,7 @@ use lunarlight_http::{HttpError, UnansweredKind};
 use lunarlight_secret::{SecretText, Segment};
 
 use crate::dial::Dial;
-use crate::handshake::Handshake;
+use crate::handshake::{Handshake, secured};
 use crate::port::{Stream, WebSocket};
 use crate::received::Received;
 
@@ -19,8 +19,9 @@ const UNSECURED: &str = "the connection is not secured yet, so no secret is writ
 /// What stands in front of an adapter wraps each connection it hands out in
 /// one, so the rule holds for every adapter alike: `lunarlight-egress` does.
 /// A stream counts as secured once it says it is, after TLS from its first
-/// byte or after [`start_tls`](Stream::start_tls); a WebSocket once its URL
-/// is a `wss:` one, and never otherwise.
+/// byte or after [`start_tls`](Stream::start_tls), so a stream is asked; a
+/// WebSocket is secured from its first byte where its URL is a `wss:` one,
+/// and never otherwise, so its URL is read.
 ///
 /// Plain text goes through whatever the connection is: a protocol greets and
 /// asks to be secured in the clear. What is refused is a [`SecretText`] that
@@ -30,7 +31,6 @@ pub struct Guarded<C> {
     inner: C,
     place: SecretText,
     cleartext: bool,
-    secured: bool,
 }
 
 impl<C: Stream> Guarded<C> {
@@ -41,7 +41,6 @@ impl<C: Stream> Guarded<C> {
             inner: stream,
             place: dial.place(),
             cleartext: dial.allows_cleartext(),
-            secured: false,
         }
     }
 
@@ -60,7 +59,6 @@ impl<C: WebSocket> Guarded<C> {
             inner: socket,
             place: handshake.url.clone(),
             cleartext: handshake.cleartext,
-            secured: handshake.secured(),
         }
     }
 }
@@ -97,7 +95,7 @@ impl<C: Stream> Stream for Guarded<C> {
 
 impl<C: WebSocket> WebSocket for Guarded<C> {
     async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
-        if !self.secured && !self.cleartext && holds_secret(&text) {
+        if !self.cleartext && holds_secret(&text) && !secured(&self.place) {
             return Err(self.refused());
         }
         self.inner.send(text).await
