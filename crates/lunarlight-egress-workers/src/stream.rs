@@ -218,12 +218,30 @@ impl Open {
         // lets them go, and is answered with a socket of TLS in its place.
         let _ = self.reader.release();
         let _ = self.writer.release();
+        match self.turned().await {
+            // Secured once TLS is agreed and not before, so nothing written
+            // while it is begun, or after it failed, counts as secured.
+            Ok(()) => {
+                self.secured = true;
+                Ok(())
+            }
+            // Its streams were let go, so it is of no use to anyone, and
+            // one left open stays open as long as the Worker that made it.
+            Err(error) => {
+                drop(self.close());
+                Err(error)
+            }
+        }
+    }
+
+    /// The socket turned to TLS in place, its streams taken anew, and TLS
+    /// agreed within the time it may take.
+    async fn turned(&mut self) -> Result<(), HttpError> {
         let secured = self.socket.start_tls().map_err(|thrown| {
             let why = said(&thrown, "TLS could not begin");
             self.failed(UnansweredKind::Broken, &why)
         })?;
         self.socket = secured;
-        self.secured = true;
         let (reader, writer) = ends(&self.socket).map_err(|why| broken(&self.place, &why))?;
         self.reader = reader;
         self.writer = writer;
