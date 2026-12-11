@@ -33,6 +33,8 @@ test('the known name a misspelt one most likely meant is suggested', () => {
 test('nothing is suggested where no known name is close', () => {
     const cases: [string, string[]][] = [
         ['abc', ['ci']],
+        // Two letters swapped are two edits, which only the last row of the count goes past.
+        ['abc', ['acb']],
         ['abcde', ['abxye']],
         ['preBudgetPushed', ['prePushBudget']],
         ['workers', []],

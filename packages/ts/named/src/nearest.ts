@@ -116,7 +116,8 @@ export function nearest(
  */
 export function edits(one: string, other: string): number {
     const [left, right] = [characters(one), characters(other)];
-    return within(left, right, Math.max(left.length, right.length)) ?? Number.MAX_SAFE_INTEGER;
+    // No two texts are further apart than the longer is long.
+    return Number(within(left, right, Math.max(left.length, right.length)));
 }
 
 /** The characters of `text`, each a code point, half a character read as U+FFFD. */
@@ -139,7 +140,7 @@ function within(
         let least = before;
         row[0] = before;
         for (const [column, right] of other.entries()) {
-            const above = row[column + 1] ?? 0;
+            const above = Number(row[column + 1]);
             const value = Math.min(diagonal + (left === right ? 0 : 1), before + 1, above + 1);
             diagonal = above;
             before = value;
@@ -152,6 +153,6 @@ function within(
             return undefined;
         }
     }
-    const counted = row[other.length] ?? 0;
+    const counted = Number(row[other.length]);
     return counted <= most ? counted : undefined;
 }
