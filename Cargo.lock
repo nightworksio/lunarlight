@@ -2191,6 +2191,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
+ "lunarlight-units",
  "serde",
  "serde_json",
  "zeroize",

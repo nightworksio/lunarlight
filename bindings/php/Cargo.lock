@@ -1195,6 +1195,7 @@ name = "lunarlight-json"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+ "lunarlight-units",
  "zeroize",
 ]
 
@@ -1283,6 +1284,13 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-xml",
  "serde",
+]
+
+[[package]]
+name = "lunarlight-units"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
 ]
 
 [[package]]

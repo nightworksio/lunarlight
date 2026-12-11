@@ -22,6 +22,8 @@ serde = ["dep:serde", "dep:serde_json"]
 # The line an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# A number of time read exactly as it is written in decimal.
+lunarlight-units.workspace = true
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 # What a string's escapes are read into is wiped when it is let go of.
