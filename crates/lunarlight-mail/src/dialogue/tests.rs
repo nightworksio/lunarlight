@@ -441,6 +441,7 @@ fn a_session_that_quit_takes_nothing_more() {
         dialogue.receive(b"554 no\r\n"),
         Ok(Step::Quit(Err(_)))
     ));
+    assert_eq!(dialogue.awaiting(), None);
     assert_eq!(
         dialogue.receive(GREETED.as_bytes()).unwrap_err().reason(),
         Kind::Unasked
