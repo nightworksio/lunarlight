@@ -14,8 +14,9 @@ use crate::hint::Hint;
 /// What may pass is a failure of the server's own other than `501`, no
 /// connection, and a connection that broke off: a service still starting,
 /// a host restarting, a moment of load. A host that took the connection
-/// and did not answer in time is not asked again: asking costs the whole
-/// wait again, and a host too slow once is slow the next time too. A rate
+/// and did not answer in time is not asked again, unless
+/// [`timed_out`](Self::timed_out) says so: asking costs the whole wait
+/// again, and a host too slow once is slow the next time too. A rate
 /// limit passes too, once it resets: a `429`, a `403` that some services
 /// answer for the same, or any answer whose body a [`Hint::rate_limited`]
 /// reads as one, where the answer says when to ask again. A `429` or `403`
@@ -53,6 +54,18 @@ pub struct Retry {
     /// The longest wait taken. A doubled wait is held to it, and an answer
     /// that asks for a longer one is not sent again.
     pub longest: Duration,
+    /// Whether a request that timed out is sent again, after the doubling
+    /// wait, as one that never connected is.
+    ///
+    /// Off unless asked for, for two reasons. The host took the request
+    /// and may have acted on it before its answer was given up, so even a
+    /// request that [`repeats`](lunarlight_http::Request::repeats) is
+    /// sent twice only where doing it twice is harmless. And each try costs
+    /// the whole wait again, so three tries of a host that hangs take three
+    /// times as long to fail. A caller whose time-outs are short beside
+    /// its waits, and whose service is known to drop a request now and
+    /// then, turns it on.
+    pub timed_out: bool,
 }
 
 impl Retry {
@@ -63,10 +76,14 @@ impl Retry {
     /// not; a minute, because a rate limit that resets within it is worth
     /// the wait for a run that is under way, and one that resets later is
     /// the run's to plan around.
+    ///
+    /// A request that timed out is not sent again: see
+    /// [`timed_out`](Self::timed_out).
     pub const STANDARD: Self = Self {
         attempts: 3,
         wait: Duration::from_secs(1),
         longest: Duration::from_mins(1),
+        timed_out: false,
     };
 
     /// Nothing sent again: one attempt.
@@ -111,10 +128,12 @@ impl Retry {
             Ok(response) => asked(response, hints),
             Err(error) => match error.unanswered() {
                 UnansweredKind::Unconnected | UnansweredKind::Broken => Asked::Unsaid,
-                // A refusal is not sent again, nor is a request that timed
-                // out, which would cost the whole wait again, nor a way to
-                // go unanswered this does not know: it may have been acted
-                // on.
+                // A request that timed out would cost the whole wait again
+                // and may have been acted on, so it is sent again only
+                // where the caller said so.
+                UnansweredKind::TimedOut if self.timed_out => Asked::Unsaid,
+                // A refusal is not sent again, nor a way to go unanswered
+                // this does not know: it may have been acted on.
                 _ => Asked::Not,
             },
         };

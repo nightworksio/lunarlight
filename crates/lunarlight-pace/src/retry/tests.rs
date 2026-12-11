@@ -30,6 +30,7 @@ fn the_standard_is_two_more_tries_a_second_apart_and_doubling_and_never_is_none(
             attempts: 3,
             wait: SECOND,
             longest: Duration::from_secs(60),
+            timed_out: false,
         }
     );
     assert_eq!(
@@ -59,6 +60,36 @@ fn a_failure_that_may_pass_is_waited_on_doubling_each_time() {
         assert_eq!(again(retry, 2, &answer), Some(SECOND * 4), "{answer:?}");
         assert_eq!(again(retry, 3, &answer), None, "{answer:?}");
     }
+}
+
+#[test]
+fn a_request_that_timed_out_is_backed_off_where_the_caller_asks_and_not_sent_again_where_not() {
+    let timed_out = unanswered(UnansweredKind::TimedOut);
+    let asked = Retry {
+        attempts: 4,
+        timed_out: true,
+        ..Retry::STANDARD
+    };
+    assert_eq!(again(asked, 0, &timed_out), Some(SECOND));
+    assert_eq!(again(asked, 1, &timed_out), Some(SECOND * 2));
+    assert_eq!(again(asked, 2, &timed_out), Some(SECOND * 4));
+    assert_eq!(again(asked, 3, &timed_out), None);
+    // The wait is the sender's own, and so moved where it is jittered.
+    assert_eq!(
+        asked.decide(0, &timed_out, &[]),
+        Some(Wait {
+            after: SECOND,
+            named: false
+        })
+    );
+    assert_eq!(again(Retry::STANDARD, 0, &timed_out), None);
+    // It says nothing of any other way to go unanswered.
+    let refused = unanswered(UnansweredKind::Refused);
+    assert_eq!(again(asked, 0, &refused), None);
+    assert_eq!(
+        again(Retry::STANDARD, 0, &unanswered(UnansweredKind::Broken)),
+        again(asked, 0, &unanswered(UnansweredKind::Broken))
+    );
 }
 
 #[test]
@@ -203,6 +234,7 @@ fn a_doubled_wait_is_never_longer_than_the_longest() {
         attempts: 9,
         wait: SECOND * 4,
         longest: SECOND * 10,
+        ..Retry::STANDARD
     };
     let failed = Ok(answered(500, &[]));
     assert_eq!(again(retry, 0, &failed), Some(SECOND * 4));

@@ -11,10 +11,12 @@
 //! # The shapes
 //!
 //! Every wait is in whole milliseconds; no case names or expects a finer
-//! one. A `retry` is `{ "attempts", "wait_ms", "longest_ms" }`, `attempts`
-//! counting every sending, the first included, and where a case has none it
-//! is the standard one: three attempts, a first wait of 1000 and a longest
-//! of 60000. `hints` is a list of
+//! one. A `retry` is `{ "attempts", "wait_ms", "longest_ms", "timed_out" }`,
+//! `attempts` counting every sending, the first included, and `timed_out`,
+//! `false` where absent, whether a request that timed out is sent again.
+//! Where a case has none it is the standard one: three attempts, a first
+//! wait of 1000, a longest of 60000, and a timeout not sent again. `hints`
+//! is a list of
 //! `{ "path": [<key>, …], "unit": "seconds" | "millis" }`, a wait, or
 //! `{ "path": [<key>, …], "rate_limited": <string> }`, a refusal for the
 //! rate limit where the string stands at the path, each array on the way
@@ -74,6 +76,8 @@ mod runner {
         attempts: u32,
         wait_ms: u64,
         longest_ms: u64,
+        #[serde(default)]
+        timed_out: bool,
     }
 
     #[derive(Deserialize)]
@@ -130,6 +134,7 @@ mod runner {
             attempts: settings.attempts,
             wait: Duration::from_millis(settings.wait_ms),
             longest: Duration::from_millis(settings.longest_ms),
+            timed_out: settings.timed_out,
         })
     }
 

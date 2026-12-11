@@ -54,6 +54,41 @@ fn a_request_that_timed_out_is_not_sent_again_and_one_that_never_connected_is() 
 }
 
 #[test]
+fn a_request_that_timed_out_is_sent_again_a_second_two_and_four_apart_where_asked() {
+    let http = (0..3)
+        .fold(ScriptedHttp::default(), |http, _| {
+            http.failing(Method::Get, NOTES, UnansweredKind::TimedOut)
+        })
+        .answering(Method::Get, NOTES, status(200));
+    let (clock, timer) = time();
+    let asked = Retry {
+        attempts: 4,
+        timed_out: true,
+        ..Retry::STANDARD
+    };
+    let retrying = Retrying::new(&http, &clock, &timer, asked);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(200));
+    assert_eq!(timer.waits(), [SECOND, SECOND * 2, SECOND * 4]);
+    assert_eq!(http.finish(), Ok(()));
+
+    // Once its tries run out, it says how many there were; and a request
+    // that does not repeat is sent once all the same.
+    let http = (0..4).fold(ScriptedHttp::default(), |http, _| {
+        http.failing(Method::Get, NOTES, UnansweredKind::TimedOut)
+    });
+    let retrying = Retrying::new(&http, &clock, &timer, asked);
+    let error = sent(&retrying, &timer, get()).unwrap_err();
+    assert_eq!(error.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(error.attempts(), 4);
+    assert_eq!(http.finish(), Ok(()));
+    let http = ScriptedHttp::default().failing(Method::Post, NOTES, UnansweredKind::TimedOut);
+    let retrying = Retrying::new(&http, &clock, &timer, asked);
+    let post = Request::new(Method::Post, NOTES.into());
+    assert!(sent(&retrying, &timer, post).is_err());
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
 fn a_request_that_does_not_repeat_is_sent_once() {
     let http = ScriptedHttp::default().answering(Method::Post, NOTES, status(503));
     let (clock, timer) = time();
@@ -178,6 +213,7 @@ fn a_wait_too_long_to_reach_the_deadline_by_is_not_taken() {
         attempts: 2,
         wait: Duration::MAX,
         longest: Duration::MAX,
+        ..Retry::STANDARD
     };
     let retrying = Retrying::new(&http, &clock, &timer, endless).until(Timestamp::MAX);
     assert_eq!(sent(&retrying, &timer, get()), Ok(503));
@@ -250,6 +286,7 @@ fn a_wait_it_chose_is_moved_by_a_draw_and_held_to_the_longest() {
         attempts: 4,
         wait: SECOND,
         longest: Duration::from_millis(4_100),
+        ..Retry::STANDARD
     };
     // Drawn: the least, the middle and the most.
     let random = FakeRandom::of([0x00, 0x00, 0x80, 0x00, 0xFF, 0xFF]);
