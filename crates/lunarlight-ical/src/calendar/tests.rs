@@ -241,3 +241,28 @@ fn nothing_a_calendar_says_is_shown() {
         "Calendar(Component { name: \"VCALENDAR\", properties: 2, components: 0, line: None })"
     );
 }
+
+#[test]
+fn the_zones_a_calendar_is_given_are_in_the_order_of_their_names_in_utf8() {
+    // U+FF61 is EF BD A1 in UTF-8 and U+1F600 is F0 9F 98 80, though its first unit in UTF-16 is
+    // the lower, D83D.
+    let zoned = |hour, zone: &str| When::Zoned {
+        wall: jiff::civil::datetime(2026, 1, 5, hour, 0, 0, 0),
+        zone: zone.to_owned(),
+    };
+    let event = Event::new("a", now())
+        .with_start(zoned(9, "\u{1F600}"))
+        .with_end(zoned(10, "\u{FF61}"));
+    let calendar = Calendar::new("p")
+        .with_event(&event)
+        .unwrap()
+        .with_time_zones(|_| TimeZone::get("Europe/Amsterdam").ok())
+        .unwrap();
+    let named: Vec<String> = calendar
+        .component()
+        .components()
+        .iter()
+        .filter_map(|component| component.find("TZID").map(Property::as_text))
+        .collect();
+    assert_eq!(named, ["\u{FF61}", "\u{1F600}"]);
+}
