@@ -9,7 +9,7 @@ use crate::challenge::{self, Challenge, ChallengeError};
 use crate::cookie::SetCookie;
 use crate::date::{http_date, structured_date};
 use crate::headers::Headers;
-use crate::link::{Link, LinkError, MOST_BYTES, MOST_LINKS};
+use crate::link::{Link, LinkError, MOST_BYTES, MOST_LINKS, WrittenLink};
 use crate::media::{MediaReading, MediaType};
 use crate::ratelimit::{self, Reset};
 use crate::status;
@@ -248,12 +248,26 @@ impl Response {
         self.links_read(Link::parse_lenient)
     }
 
+    /// Every link of the response's `Link` fields as it is written, its
+    /// target unchecked, in the order they were written, as
+    /// [`Link::parse_as_written`] reads them: for a caller that judges each
+    /// target itself, so that one no strict reading takes reaches it.
+    ///
+    /// # Errors
+    ///
+    /// Where the fields together are longer or hold more links that can be
+    /// read than are read, as [`LinkError`] says: the bounds are the same as
+    /// for [`links`](Self::links).
+    pub fn links_as_written(&self) -> Result<Vec<WrittenLink>, LinkError> {
+        self.links_read(Link::parse_as_written)
+    }
+
     /// Every link of the `Link` fields, each field read by `read` and the
     /// bounds held across all of them: the fields are one list.
-    fn links_read(
+    fn links_read<T>(
         &self,
-        read: fn(&str) -> Result<Vec<Link>, LinkError>,
-    ) -> Result<Vec<Link>, LinkError> {
+        read: fn(&str) -> Result<Vec<T>, LinkError>,
+    ) -> Result<Vec<T>, LinkError> {
         let mut links = Vec::new();
         let mut length = 0_usize;
         for field in self.headers.all("link") {

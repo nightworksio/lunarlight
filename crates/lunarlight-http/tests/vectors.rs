@@ -80,7 +80,8 @@
 //! has none. Where the fields are refused, `expect` is its kind:
 //! `too_long`, `too_many` or `malformed`. A case of `link/lenient/` says
 //! `reading: lenient` in its `input`, and each link that cannot be read is
-//! passed over.
+//! passed over. A case of `link/as-written/` says `reading: as_written`,
+//! and each link is read as it is written, its target unchecked.
 //!
 //! A case of `percent/` has `text` in its `input`.
 //!
@@ -229,7 +230,7 @@ mod runner {
     use lunarlight_http::{Authorization, HttpError, Method, Request, Target, UnansweredKind};
     use lunarlight_http::{
         Base, Headers, HostName, Link, MediaReading, MediaType, PathTemplate, Plain, Response,
-        http_date,
+        WrittenLink, http_date,
     };
     use lunarlight_http::{
         CookieError, Credential, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
@@ -396,25 +397,41 @@ mod runner {
     fn links(input: &Input) -> Json {
         let headers = input.headers.clone().expect("the vector names headers");
         let response = Response::new(200, Headers::received(headers), "");
+        let shown = |links: Vec<Link>| links.iter().map(link_of).collect::<Vec<_>>();
         let read = match input.reading.as_deref() {
-            None => response.links(),
-            Some("lenient") => response.links_lenient(),
+            None => response.links().map(shown),
+            Some("lenient") => response.links_lenient().map(shown),
+            Some("as_written") => response
+                .links_as_written()
+                .map(|links| links.iter().map(written_of).collect()),
             Some(other) => panic!("{other} is no reading of a link"),
         };
         match read {
-            Ok(links) => json!({ "ok": links.iter().map(link_of).collect::<Vec<_>>() }),
+            Ok(links) => json!({ "ok": links }),
             Err(refused) => json!({ "error": refused.kind() }),
         }
     }
 
     /// A link, as a vector holds it.
     fn link_of(link: &Link) -> Json {
-        let parameters = link
-            .parameters()
-            .map(|(name, value)| json!([name, value.expose().as_str()]));
+        shown_link(link.target(), link.relations(), link.parameters())
+    }
+
+    /// A link read as it is written, as a vector holds it.
+    fn written_of(link: &WrittenLink) -> Json {
+        shown_link(link.target_unchecked(), link.relations(), link.parameters())
+    }
+
+    /// A link's target, relations and parameters, as a vector holds them.
+    fn shown_link<'l>(
+        target: &SecretText,
+        relations: impl Iterator<Item = &'l str>,
+        parameters: impl Iterator<Item = &'l (String, SecretText)>,
+    ) -> Json {
+        let parameters = parameters.map(|(name, value)| json!([name, value.expose().as_str()]));
         json!({
-            "target": link.target().expose().as_str(),
-            "relations": link.relations().collect::<Vec<_>>(),
+            "target": target.expose().as_str(),
+            "relations": relations.collect::<Vec<_>>(),
             "parameters": parameters.collect::<Vec<_>>(),
         })
     }

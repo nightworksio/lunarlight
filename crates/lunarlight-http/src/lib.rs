@@ -28,8 +28,9 @@
 //! - What a response says of itself beside its body: when it was sent, how
 //!   long to wait, whether it refuses for a rate limit, how many requests
 //!   the limit has left and when it resets, when what it answers for is deprecated or ends, and the
-//!   [`Link`]s it points onward with, read strictly or with each link that
-//!   cannot be read passed over. [`http_date`] reads the dates.
+//!   [`Link`]s it points onward with, read strictly, with each link that
+//!   cannot be read passed over, or as written with each target unchecked
+//!   for a caller that judges it. [`http_date`] reads the dates.
 //! - The [`Challenge`]s a response asks for a credential with, in its
 //!   `WWW-Authenticate`.
 //! - The [`Authorization`] a request carries, read as a service reads it:
@@ -144,7 +145,7 @@ pub use headers::Headers;
 pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use jar::{Jar, JarError, JarKind, Scope};
-pub use link::{Link, LinkError};
+pub use link::{Link, LinkError, WrittenLink};
 pub use media::{MediaReading, MediaType};
 pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};

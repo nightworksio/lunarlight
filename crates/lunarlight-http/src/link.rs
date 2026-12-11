@@ -79,6 +79,33 @@ impl Link {
         read(text, Rule::Lenient)
     }
 
+    /// Every link in `text` as it is written, its target unchecked, in the
+    /// order they were written: for a caller that judges each target
+    /// itself, so that a target no strict reading takes reaches it to be
+    /// refused in its own words, rather than passed over unsaid.
+    ///
+    /// The text is split into links as [`parse_lenient`](Self::parse_lenient)
+    /// splits it, at each comma outside a target and a quoted string, and a
+    /// part written as `<target>` and the parameters each `;` leads is a
+    /// link: any other part is passed over, and so is one with more than
+    /// [`MOST_PARAMETERS`] parameters. The target is whatever stands
+    /// between the `<` and the first `>`, a space, a control character or
+    /// another `<` among it, so it is held apart from a [`Link`]'s, as a
+    /// [`WrittenLink`]'s [`target_unchecked`](WrittenLink::target_unchecked).
+    /// The parameters are read as for any link: each named in any case, and
+    /// the relations those of the first `rel`, split at white space and
+    /// matched in any case.
+    ///
+    /// # Errors
+    ///
+    /// Where the text is longer than [`MOST_BYTES`], or holds more than
+    /// [`MOST_LINKS`] links that can be read, as [`LinkError`] says: the
+    /// bounds are the same as for the other readings, and a field past them
+    /// is refused whole.
+    pub fn parse_as_written(text: &str) -> Result<Vec<WrittenLink>, LinkError> {
+        read(text, Rule::AsWritten).map(|links| links.into_iter().map(WrittenLink).collect())
+    }
+
     /// Where the link leads, as it was written.
     #[must_use]
     pub const fn target(&self) -> &SecretText {
@@ -123,6 +150,49 @@ impl Link {
     }
 }
 
+/// One link as it is written, its target unchecked, as
+/// [`Link::parse_as_written`] reads it.
+///
+/// Its target may hold what no URI reference does, a space, a control
+/// character or a `<`, so it is no [`Link`], and is reached through
+/// [`target_unchecked`](Self::target_unchecked) alone: a caller that
+/// follows it judges it first. It is held as a secret, as a [`Link`]'s is,
+/// and its `Debug` shows it redacted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrittenLink(Link);
+
+impl WrittenLink {
+    /// Where the link leads, as it was written and unchecked: whatever
+    /// stands between its `<` and its first `>`.
+    #[must_use]
+    pub const fn target_unchecked(&self) -> &SecretText {
+        self.0.target()
+    }
+
+    /// What the link is to the response, as [`Link::relations`] says.
+    pub fn relations(&self) -> impl Iterator<Item = &str> {
+        self.0.relations()
+    }
+
+    /// Whether the link is `relation` to the response, whatever its case,
+    /// as [`Link::is`] says.
+    #[must_use]
+    pub fn is(&self, relation: &str) -> bool {
+        self.0.is(relation)
+    }
+
+    /// The value of the parameter `name`, as [`Link::parameter`] says.
+    #[must_use]
+    pub fn parameter(&self, name: &str) -> Option<&SecretText> {
+        self.0.parameter(name)
+    }
+
+    /// Every parameter, as [`Link::parameters`] says.
+    pub fn parameters(&self) -> std::slice::Iter<'_, (String, SecretText)> {
+        self.0.parameters()
+    }
+}
+
 /// How a field's links are read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Rule {
@@ -130,6 +200,8 @@ enum Rule {
     Strict,
     /// As RFC 8288 writes them, each that is not passed over.
     Lenient,
+    /// As the lenient reading reads them, with the target unchecked.
+    AsWritten,
 }
 
 /// Every link in `text`, read by `rule`.
@@ -145,12 +217,12 @@ fn read(text: &str, rule: Rule) -> Result<Vec<Link>, LinkError> {
             continue;
         }
         // Strictly, a field of more links than are read is refused before
-        // the one past the bound is looked at; leniently, only a link that
+        // the one past the bound is looked at; otherwise only a link that
         // can be read counts, so the bound is checked once one is.
         if rule == Rule::Strict && links.len() == MOST_LINKS {
             return Err(LinkError::TooMany);
         }
-        match link_in(element) {
+        match link_in(element, rule != Rule::AsWritten) {
             Ok(_) if links.len() == MOST_LINKS => return Err(LinkError::TooMany),
             Ok(link) => links.push(link),
             Err(refused) if rule == Rule::Strict => return Err(refused),
@@ -161,11 +233,12 @@ fn read(text: &str, rule: Rule) -> Result<Vec<Link>, LinkError> {
 }
 
 /// `element`, one element of the list, read whole as a link: `<target>`
-/// and its parameters, and nothing after them but white space.
-fn link_in(element: &str) -> Result<Link, LinkError> {
+/// and its parameters, and nothing after them but white space. Where
+/// `checked`, the target is held to the grammar of a URI reference.
+fn link_in(element: &str, checked: bool) -> Result<Link, LinkError> {
     let mut reading = Reading(element);
     reading.space();
-    let link = reading.link()?;
+    let link = reading.link(checked)?;
     reading.space();
     if reading.done() {
         Ok(link)
@@ -294,13 +367,15 @@ impl std::error::Error for LinkError {}
 
 /// A link, read from a field.
 impl Reading<'_> {
-    /// `<target>` and its parameters.
-    fn link(&mut self) -> Result<Link, LinkError> {
+    /// `<target>` and its parameters, the target held, where `checked`, to
+    /// the grammar of a URI reference: no white space, control character or
+    /// `<` in it.
+    fn link(&mut self, checked: bool) -> Result<Link, LinkError> {
         if !self.eat('<') {
             return Err(LinkError::Malformed);
         }
         let (target, rest) = self.0.split_once('>').ok_or(LinkError::Malformed)?;
-        if target.contains(|c: char| c == '<' || c.is_whitespace() || c.is_control()) {
+        if checked && target.contains(|c: char| c == '<' || c.is_whitespace() || c.is_control()) {
             return Err(LinkError::Malformed);
         }
         self.0 = rest;

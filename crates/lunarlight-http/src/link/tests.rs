@@ -297,3 +297,76 @@ fn leniently_the_bounds_are_the_same() {
     let padded = format!("</a>{}", " ".repeat(MOST_BYTES - 3));
     assert_eq!(Link::parse_lenient(&padded), Err(LinkError::TooLong));
 }
+
+fn written(text: &str) -> Vec<String> {
+    Link::parse_as_written(text)
+        .unwrap()
+        .iter()
+        .map(|link| link.target_unchecked().expose().to_string())
+        .collect()
+}
+
+#[test]
+fn as_written_a_target_is_kept_unchecked_and_what_is_no_link_passed_over() {
+    for (text, read) in [
+        ("</a b>; rel=next, </c>", vec!["/a b", "/c"]),
+        ("<a<b>, <\u{1}>, <>", vec!["a<b", "\u{1}", ""]),
+        // A comma in a target is a part of it, as in every reading.
+        ("<a b,c>; rel=x, </d>", vec!["a b,c", "/d"]),
+        ("</a, </b>, </c>", vec!["/a, </b", "/c"]),
+        // What is not `<target>` and its parameters is passed over.
+        (
+            "nowhere, </a> </b>, </c>; =x, </d>; rel=next x, </e>",
+            vec!["/e"],
+        ),
+        ("</a>; rel=<x, </b>; rel=ne\"xt, </c>", vec!["/c"]),
+        ("</a>; title=\"x, y\" z, </d>", vec!["/d"]),
+        ("</a>; title=\"\u{1}\", </d>", vec!["/d"]),
+        ("</a, </b, </c", vec![]),
+        ("</a>; title=\"x\\", vec![]),
+        ("</a>, </b", vec!["/a"]),
+        ("", vec![]),
+        (" , ,</a>,", vec!["/a"]),
+    ] {
+        assert_eq!(written(text), read, "{text:?}");
+    }
+    let described = format!("</a>{}, </b>", ";x".repeat(MOST_PARAMETERS + 1));
+    assert_eq!(written(&described), ["/b"]);
+}
+
+#[test]
+fn as_written_a_link_s_parameters_and_relations_are_read_as_any_link_s() {
+    let read = Link::parse_as_written(
+        r#"</a b>; REL="Next  last"; rel=prev; Title="the \"end\""; anchor=x"#,
+    )
+    .unwrap();
+    let link = &read[0];
+    assert_eq!(link.relations().collect::<Vec<_>>(), ["Next", "last"]);
+    assert!(link.is("next") && link.is("LAST") && !link.is("prev"));
+    assert_eq!(
+        link.parameter("TITLE")
+            .map(|value| value.expose().to_string())
+            .as_deref(),
+        Some(r#"the "end""#)
+    );
+    let names: Vec<&str> = link.parameters().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["rel", "rel", "title", "anchor"]);
+    let debugged = format!("{link:?}");
+    assert!(!debugged.contains("/a b"), "{debugged}");
+    assert_eq!(link.target_unchecked().redacted(), "[REDACTED]");
+    assert_eq!(link.parameter("anchor").unwrap().redacted(), "[REDACTED]");
+}
+
+/// The bounds are those of a lenient reading: the bytes, and the links that
+/// can be read.
+#[test]
+fn as_written_the_bounds_are_the_same() {
+    let listed = vec!["<a b>"; MOST_LINKS].join(",");
+    assert_eq!(written(&format!("{listed},x")).len(), MOST_LINKS);
+    assert_eq!(
+        Link::parse_as_written(&format!("{listed},<b>")),
+        Err(LinkError::TooMany)
+    );
+    let padded = format!("</a>{}", " ".repeat(MOST_BYTES - 3));
+    assert_eq!(Link::parse_as_written(&padded), Err(LinkError::TooLong));
+}

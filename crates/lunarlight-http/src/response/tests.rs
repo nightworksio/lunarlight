@@ -357,6 +357,32 @@ fn leniently_each_link_field_is_read_with_what_cannot_be_passed_over() {
     assert_eq!(counted(",</b>"), Err(LinkError::TooMany));
 }
 
+#[test]
+fn as_written_each_link_field_is_read_in_order_its_targets_unchecked() {
+    let response = answered(&[
+        ("Link", "</a b>; rel=prev, nowhere, </c>; rel=next"),
+        ("Link", "</d>; rel=last"),
+    ]);
+    let links = response.links_as_written().unwrap();
+    let targets: Vec<String> = links
+        .iter()
+        .map(|link| link.target_unchecked().expose().to_string())
+        .collect();
+    assert_eq!(targets, ["/a b", "/c", "/d"]);
+    assert!(links[0].is("prev") && links[2].is("last"));
+    assert_eq!(answered(&[]).links_as_written(), Ok(Vec::new()));
+
+    let long = format!("</a>{}", " ".repeat(MOST_BYTES / 2 - 4));
+    let halves = answered(&[("Link", long.as_str()), ("Link", &format!("{long} "))]);
+    assert_eq!(halves.links_as_written(), Err(LinkError::TooLong));
+    let half = vec!["< >"; MOST_LINKS / 2].join(",");
+    let counted = |extra: &str| {
+        answered(&[("Link", half.as_str()), ("Link", &format!("{half}{extra}"))]).links_as_written()
+    };
+    assert_eq!(counted(",x").map(|links| links.len()), Ok(MOST_LINKS));
+    assert_eq!(counted(",< >"), Err(LinkError::TooMany));
+}
+
 /// Each field may stay within the bounds while all of them together do not.
 #[test]
 fn the_links_of_all_fields_together_are_held_to_the_bounds() {
