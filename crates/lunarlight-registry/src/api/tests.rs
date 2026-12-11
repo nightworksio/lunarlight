@@ -183,6 +183,15 @@ fn each_request_carries_the_agent_and_the_credential_below_the_base_alone() {
         .as_deref(),
         Some("Bearer jwt-1")
     );
+    // Below the base to RFC 3986, and sent to `evil.example` by a client.
+    let hostile = "https://evil.example\\@hub.docker.com/v2/namespaces/a/repositories/b/tags";
+    assert_eq!(
+        header(
+            &hub.get(hostile, media::JSON, Some(&exchanged)),
+            "Authorization"
+        ),
+        None
+    );
     let anonymous = Api::public(Registry::CratesIo).identified("bot");
     let unsigned = anonymous.get(&format!("{CRATES_IO_API}/crates"), media::JSON, None);
     assert_eq!(unsigned.headers.iter().count(), 2);

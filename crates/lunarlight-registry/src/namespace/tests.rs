@@ -231,6 +231,35 @@ fn a_docker_hub_namespace_is_listed_with_its_exchanged_token_and_whether_each_is
 }
 
 #[test]
+fn a_next_page_a_client_sends_outside_the_api_gets_no_token() {
+    let api = Api::public(Registry::DockerHub)
+        .account("ci", Secret::new("dckr_pat_1"))
+        .unwrap();
+    for hostile in [
+        // RFC 3986 finds `hub.docker.com` after the `@`; a client ends the
+        // authority at the `\` and sends the request to `evil.example`.
+        "https://evil.example\\@hub.docker.com/v2/namespaces/acme/repositories?page=2",
+        "https://evil.example\t@hub.docker.com/v2/namespaces/acme/repositories?page=2",
+        "https://hub.docker.com/v2/namespaces/acme/../../../evil?page=2",
+    ] {
+        let mut flow = api.namespace("acme").unwrap();
+        flow.start();
+        let first = sent(
+            flow.answer(response(200, &[], r#"{"access_token":"short"}"#))
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            header(&first, "Authorization").as_deref(),
+            Some("Bearer short")
+        );
+        let page = repositories(&[("acme/api", false)], Some(hostile));
+        let refused = flow.answer(response(200, &[], page)).unwrap_err();
+        assert_eq!(refused.reason(), Kind::Elsewhere, "{hostile:?}");
+    }
+}
+
+#[test]
 fn a_listing_outside_its_namespace_or_its_api_or_past_its_bound_is_refused() {
     let mut flow = api(Registry::DockerHub).namespace("acme").unwrap();
     flow.start();
