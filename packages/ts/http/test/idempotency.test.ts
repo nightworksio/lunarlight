@@ -67,6 +67,8 @@ test('a random key is a version 4 UUID of the bytes drawn, which are left as the
         '00000000-0000-4000-8000-000000000000',
     );
     expect(() => IdempotencyKey.fromRandom(new Uint8Array(15))).toThrow(RangeError);
+    // Too few to hold the version's byte or the variant's.
+    expect(() => IdempotencyKey.fromRandom(new Uint8Array(4))).toThrow(RangeError);
 });
 
 test('a UUID is written in lower case and read back in either, as the crate does', () => {
