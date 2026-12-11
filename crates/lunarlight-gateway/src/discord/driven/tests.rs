@@ -239,6 +239,24 @@ fn a_socket_that_breaks_off_or_fails_a_send_is_a_lost_connection() {
             "open wss://resume.discord.gg/?[REDACTED]"
         ]
     );
+
+    // A frame the session sends of its own that cannot go loses the
+    // connection as well, and the session connects again.
+    let held = Held::new();
+    let socket = ScriptedWebSocket::default()
+        .receives(text(HELLO))
+        .breaks(UnansweredKind::Broken);
+    let sockets = ScriptedWebSockets::default()
+        .opening(GATEWAY, socket)
+        .silent(GATEWAY);
+    let mut driven = carried(&held, &sockets);
+    assert_eq!(held.within(driven.next(), SECOND * 10), None);
+    let identified = sockets.transcript();
+    assert!(identified[1].starts_with(r#"T: {"op":2,"#));
+    assert_eq!(
+        identified[2..],
+        ["CLOSE 4200", "open wss://gateway.discord.gg/?[REDACTED]"]
+    );
 }
 
 #[test]

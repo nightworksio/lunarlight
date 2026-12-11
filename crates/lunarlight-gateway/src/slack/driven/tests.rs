@@ -85,6 +85,8 @@ fn a_session_asks_for_an_address_connects_there_and_hands_over_what_slack_delive
     );
     let sent = http.sent();
     assert_eq!(sent[0].url.redacted(), OPEN);
+    // The session the driver carries is the one it was given.
+    assert_eq!(driven.session().opening().url.redacted(), OPEN);
     assert_eq!(sockets.opened()[0].most, 4 * 1024 * 1024);
     assert_eq!(http.finish(), Ok(()));
     assert_eq!(sockets.finish(), Ok(()));
