@@ -71,7 +71,8 @@ export class Written {
         const count = countOf(bytes);
         const units = UNITS_OF[system];
         for (let at = 0; ; at += 1) {
-            const unit = units[at] ?? 'B';
+            // The last unit is written in at the latest, so `at` is one of them.
+            const [unit] = units.slice(at) as [Unit];
             const digits = unit === 'B' ? 0 : places.get();
             const scale = 10n ** BigInt(digits);
             const scaled = rounded(count * scale, bytesOf(unit));

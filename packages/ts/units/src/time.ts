@@ -157,9 +157,9 @@ export function readDuration(text: string): number {
     const trimmed = bounded(text);
     // The number runs to the first letter or white space, so that a sign, a point or a digit of
     // another script is the number's fault, and not taken for a unit.
-    const end = trimmed.search(NUMBER_END);
-    const count = digits(end < 0 ? trimmed : trimmed.slice(0, end));
-    const unit = readTimeUnit(end < 0 ? '' : trimmedAscii(trimmed.slice(end)));
+    const number = String(trimmed.split(NUMBER_END, 1)[0]);
+    const count = digits(number);
+    const unit = readTimeUnit(trimmedAscii(trimmed.slice(number.length)));
     const milliseconds = BigInt(count) * BigInt(LENGTHS[unit]);
     if (milliseconds > BigInt(MOST_MILLISECONDS)) {
         throw new TimeError('too_large');
@@ -181,7 +181,9 @@ export function writeDuration(milliseconds: number): string {
     if (whole === 0) {
         return '0s';
     }
-    const unit = [...TIME_UNITS].reverse().find((symbol) => whole % LENGTHS[symbol] === 0) ?? 'ms';
+    const dividing = [...TIME_UNITS].reverse().filter((symbol) => whole % LENGTHS[symbol] === 0);
+    // A millisecond divides every length, so some unit does.
+    const [unit] = dividing as [TimeUnit];
     return `${String(whole / LENGTHS[unit])}${unit}`;
 }
 

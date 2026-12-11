@@ -61,13 +61,12 @@ export function read(text: string, bare: Bare = 'refused'): bigint {
     }
     // The number runs to the first letter or white space, so that a sign, a comma or a digit of
     // another script is the number's fault, and not taken for a unit.
-    const end = trimmed.search(NUMBER_END);
-    const number = end < 0 ? trimmed : trimmed.slice(0, end);
+    const number = String(trimmed.split(NUMBER_END, 1)[0]);
     const digits = NUMBER.exec(number);
     if (digits === null) {
         throw new UnitsError('number');
     }
-    const unit = unitOf(end < 0 ? '' : trimmedAscii(trimmed.slice(end)), bare);
+    const unit = unitOf(trimmedAscii(trimmed.slice(number.length)), bare);
     // Zeros at the end of a fraction say nothing of its size.
     const fraction = trimmedEnd(digits[2] ?? '', '0');
     if (fraction.length > MOST_FRACTION_DIGITS) {
@@ -79,7 +78,7 @@ export function read(text: string, bare: Bare = 'refused'): bigint {
     const size = bytesOf(unit);
     const part =
         fraction === '' ? 0n : rounded(BigInt(fraction) * size, 10n ** BigInt(fraction.length));
-    const bytes = BigInt(digits[1] ?? '0') * size + part;
+    const bytes = BigInt(String(digits[1])) * size + part;
     if (bytes > MOST_BYTES) {
         throw new UnitsError('too_large');
     }
@@ -99,7 +98,8 @@ function unitOf(written: string, bare: Bare): Unit {
     const folded = lower(written);
     const prefix = folded.length === 1 ? PREFIXES.indexOf(folded) : -1;
     if (prefix >= 0 && bare !== 'refused') {
-        return UNITS_OF[bare][prefix + 1] ?? 'B';
+        const [unit] = UNITS_OF[bare].slice(prefix + 1) as [Unit];
+        return unit;
     }
     const spelt = prefix >= 0 || UNITS.some((unit) => lower(unit) === folded);
     // A spelling that could mean several sizes is told apart from a slip of one: `KB` names no one
