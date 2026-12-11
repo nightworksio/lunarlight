@@ -472,6 +472,33 @@ fn a_matrix_and_mastodon_refusal_is_read_by_its_code_and_its_wait() {
 }
 
 #[test]
+fn a_vendor_s_code_names_the_kind_whatever_the_status_says() {
+    let [_, api, _, discord, _, matrix, _] = targets();
+    for (target, body, kind) in [
+        (
+            &api,
+            r#"{"ok":false,"error":"ratelimited"}"#,
+            Kind::RateLimited,
+        ),
+        (
+            &api,
+            r#"{"ok":false,"error":"token_expired"}"#,
+            Kind::AuthFailed,
+        ),
+        (&discord, r#"{"code":50001}"#, Kind::AuthFailed),
+        (&discord, r#"{"code":40005}"#, Kind::TooLarge),
+        (
+            &matrix,
+            r#"{"errcode":"M_UNKNOWN_TOKEN"}"#,
+            Kind::AuthFailed,
+        ),
+        (&matrix, r#"{"errcode":"M_TOO_LARGE"}"#, Kind::TooLarge),
+    ] {
+        assert_eq!(refused(target, &answer(400, &[], body)).0, kind, "{body}");
+    }
+}
+
+#[test]
 fn what_the_vendor_said_is_an_excerpt_withheld() {
     let [_, slack, ..] = targets();
     // A bot token's shape, put together here so that no scanner of this

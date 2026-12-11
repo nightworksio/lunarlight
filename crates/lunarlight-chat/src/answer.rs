@@ -37,7 +37,7 @@ const MOST_DEPTH: usize = 16;
 
 /// Slack's Web API errors that refuse the token, or what it may do
 /// (<https://docs.slack.dev/reference/methods/chat.postMessage/#errors>).
-const SLACK_AUTH: [&str; 10] = [
+const SLACK_AUTH: [&str; 11] = [
     "access_denied",
     "account_inactive",
     "ekm_access_denied",
@@ -47,6 +47,7 @@ const SLACK_AUTH: [&str; 10] = [
     "no_permission",
     "not_allowed_token_type",
     "not_authed",
+    "token_expired",
     "token_revoked",
 ];
 /// Slack's errors that say the webhook, or the channel, is gone: removed,
