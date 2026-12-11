@@ -3,7 +3,7 @@
 // with `stringToVariant`, and `variantToString` with `iniEscapedString` and `iniEscapedStringList`.
 // A JavaScript string is UTF-16, as the text Qt works on is, so a value is read a unit at a time.
 
-import { trimmed } from './lines.ts';
+import { trimmedWhite } from '@nightworksio/lunarlight-bytes';
 
 /** What an {@link IniValue} is. */
 export type IniKind = 'text' | 'list' | 'bytes' | 'rect' | 'size' | 'point' | 'invalid' | 'kept';
@@ -361,7 +361,8 @@ function numbersOf(text: string): number[] {
 
 /** The number `item` says, as `QString::toInt` reads it; 0 for anything else. */
 function number(item: string): number {
-    const said = trimmed(item);
+    // Unicode's white space, which `QChar::isSpace` takes as Rust's `trim` does.
+    const said = trimmedWhite(item);
     if (!/^[+-]?[0-9]+$/u.test(said)) {
         return 0;
     }

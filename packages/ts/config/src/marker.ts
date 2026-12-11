@@ -1,10 +1,10 @@
 // A file that is wholly the caller's, marked so on its first line with the digest of the rest, as
 // the Rust crate's `Marker` marks one.
 
-import { hex, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { hex, sha256, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { ConfigError } from './error.ts';
-import { breaks, lineEnd, trimmed } from './lines.ts';
+import { breaks, lineEnd } from './lines.ts';
 
 /**
  * Whose a file is, as its first line says: `ours`, with the rest of the file under the marked line,
@@ -42,7 +42,7 @@ export class Marker {
 
     /** @throws {ConfigError} `marks` where the prefix says nothing or holds a line end */
     constructor(prefix: string) {
-        if (trimmed(prefix) === '' || breaks(prefix)) {
+        if (trimmedWhite(prefix) === '' || breaks(prefix)) {
             throw new ConfigError('marks');
         }
         this.prefix = prefix;
