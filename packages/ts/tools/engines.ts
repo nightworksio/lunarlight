@@ -52,6 +52,7 @@ export interface Engines {
     readonly verify?: (request: string, body: Uint8Array) => Verified;
     readonly verifyToken?: (request: string) => Verified;
     readonly checkIdToken?: (request: string) => { verified(): Verified };
+    readonly screenIdToken?: (request: string) => string;
     readonly once?: (
         verified: Verified,
         seen: { insert(id: string): Promise<boolean> },
@@ -350,7 +351,13 @@ async function webhook(engines: Engines, input: Fields): Promise<unknown> {
     ]);
     let verified: Verified;
     if (id_token !== undefined) {
-        const request = JSON.stringify({ ...fields(id_token), now });
+        const { screen, jwks, ...rules } = fields(id_token);
+        // Screened first, with no key, where the input asks, and refused by the screen where it
+        // would be.
+        if (screen === true) {
+            present(engines.screenIdToken)(JSON.stringify({ ...rules, now }));
+        }
+        const request = JSON.stringify({ ...rules, jwks, now });
         verified = present(engines.checkIdToken)(request).verified();
     } else if (openid === undefined) {
         const bytes =
