@@ -279,8 +279,10 @@ pub const ALLOWS: &[Allows<Layer>] = &[
             "saphyr-parser",
             "serde",
             "serde_json",
-            // SHA-256, the one primitive `crypto` computes itself: a digest
-            // that is kept needs the one answer every library gives.
+            // SHA-1 and SHA-2: a hash is the one primitive `crypto` computes
+            // itself, as a digest that is kept needs the one answer every
+            // library gives.
+            "sha1",
             "sha2",
             "zeroize",
         ],

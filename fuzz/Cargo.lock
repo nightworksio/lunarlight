@@ -779,6 +779,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-secret",
  "serde_json",
+ "sha1",
  "sha2",
  "zeroize",
 ]

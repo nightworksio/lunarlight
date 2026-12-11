@@ -33,8 +33,10 @@ lunarlight-secret.workspace = true
 # Reading a JWK and a JWK set, which are JSON. The text is bounded before it
 # is read, and the parser bounds how deep it goes.
 serde_json.workspace = true
-# The digest of parts, and the buckets read from it: SHA-256 has one answer,
-# so it is computed here and not through a port.
+# The hashes a digest is taken with, the digest of parts and the buckets
+# read from it among them: a hash has one answer, so it is computed here and
+# not through a port. SHA-1 for the formats that name it.
+sha1.workspace = true
 sha2.workspace = true
 # Zeroing the buffers a private key passes through on its way into a secret.
 zeroize.workspace = true

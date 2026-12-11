@@ -252,6 +252,10 @@
 //! - `digest/…`: `input` is `{ "text" }`, taken as its bytes of UTF-8, or
 //!   `{ "hex" }`, bytes in hex. `expect` is `{ "ok": { "hex", "half" } }`,
 //!   their SHA-256 as `parts/` writes one, with no tag and no framing.
+//! - `hash/…`: `input` is `{ "hash", "text" }` or `{ "hash", "hex" }`: a
+//!   hash by its name, `SHA-1`, `SHA-256`, `SHA-384` or `SHA-512`, and the
+//!   bytes as `digest/` takes them. `expect` is `{ "ok": <their digest by
+//!   it, in lower-case hexadecimal> }`.
 //! - `bucket/…`: `input` is `{ "experiment", "subject", "count" }`, a count
 //!   from 1 to 2^32 - 1. The digest is that of `parts/` framed
 //!   `big_endian` under the tag `lunarlight-crypto/bucket/1`, with the
@@ -274,7 +278,7 @@
 //! that are refused were made for these vectors and are public halves
 //! alone. The signatures the RFCs print are theirs; every other expected
 //! value was made by OpenSSL, so no vector expects what the library under
-//! test made itself. Every digest, bucket and rollout was worked out by
+//! test made itself. Every digest, hash, bucket and rollout was worked out by
 //! Python's `hashlib` from the rules above. Every sealed box, and every box refused, was made or
 //! refused by libsodium, each box made opened by its `crypto_box_seal_open`;
 //! a box sealed with the bytes drawn is libsodium's `crypto_box_easy` under
@@ -333,7 +337,7 @@ mod runner {
     use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
-        BoxPublicKey, Coding, Curve, Digest, Framing, Jwk, JwkSet, Limits, Parts, PrivateKey,
+        BoxPublicKey, Coding, Curve, Digest, Framing, Hash, Jwk, JwkSet, Limits, Parts, PrivateKey,
         PublicKey, Sealing, SharedKey, SigningKey, Subscription, bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
@@ -859,6 +863,16 @@ mod runner {
         written(&digest)
     }
 
+    /// The digest of `hash/`, by the hash it names.
+    fn hashed(input: &Value) -> Value {
+        let hash = Hash::from_name(text(&input["hash"])).unwrap();
+        let bytes = match input.get("hex") {
+            Some(written) => unhex(written),
+            None => text(&input["text"]).as_bytes().to_vec(),
+        };
+        json!(hex(&hash.digest(&bytes)))
+    }
+
     /// A digest as `parts/` and `digest/` write one, whole and half.
     fn written(digest: &Digest) -> Value {
         json!({ "hex": digest.hex(), "half": digest.half_hex() })
@@ -970,6 +984,8 @@ mod runner {
             Ok(parts(input))
         } else if case.starts_with("digest/") {
             Ok(of_bytes(input))
+        } else if case.starts_with("hash/") {
+            Ok(hashed(input))
         } else if case.starts_with("bucket/") {
             Ok(in_bucket(input))
         } else if case.starts_with("rollout/") {

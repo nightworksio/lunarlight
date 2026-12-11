@@ -85,10 +85,13 @@
 //!   [`Digest::of`] is the SHA-256 of bytes as they are.
 //!   Beside it, [`bucket`], a subject's stable bucket in an experiment, and
 //!   [`rollout`], whether a percentage rollout reaches a subject, each read
-//!   from such a digest with no modulo bias. SHA-256 is the one primitive
-//!   this crate computes itself rather than through a port: it has one
-//!   answer, which every library gives, and a digest that is kept needs
-//!   that answer and no host's choice.
+//!   from such a digest with no modulo bias.
+//! - [`Hash`], SHA-1 and the SHA-2 hashes by the names FIPS 180-4 gives
+//!   them, and the digest of bytes by each: a format that names the hash
+//!   of a digest of its own maps its names onto these. The hashes are the
+//!   one primitive this crate computes itself rather than through a port:
+//!   a hash has one answer, which every library gives, and a digest that
+//!   is kept needs that answer and no host's choice.
 //!
 //! Every reader is bounded: a key is read from at most [`MOST_KEY_BYTES`]
 //! of DER or [`MOST_TEXT_BYTES`] of text,
@@ -115,6 +118,7 @@ mod cose;
 pub mod der;
 mod ecdsa;
 mod error;
+mod hash;
 mod jwk;
 pub mod jws;
 mod parts;
@@ -141,6 +145,7 @@ pub use algorithm::{Algorithm, Curve, KeyKind};
 pub use bucket::{bucket, rollout};
 pub use cose::{COSE_KEY_LIMITS, CoseKey};
 pub use error::{CryptoError, KeyError, Reason};
+pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};
 pub use parts::{DIGEST_LENGTH, Digest, Framing, Parts};
 pub use port::{

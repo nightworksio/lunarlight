@@ -1856,6 +1856,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde_json",
+ "sha1",
  "sha2",
  "zeroize",
 ]
