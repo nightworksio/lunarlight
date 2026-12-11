@@ -137,3 +137,22 @@ fn a_project_s_name_is_normalised_as_pep_503_writes_it() {
     assert_eq!(normalized_project("-a-"), "a");
     assert_eq!(normalized_project("Foo.Bar"), "foo-bar");
 }
+
+#[test]
+fn each_registry_orders_its_versions_by_its_scheme_and_pages_as_it_does() {
+    use lunarlight_version::Scheme;
+    let read: Vec<(Scheme, bool)> = Registry::ALL
+        .iter()
+        .map(|registry| (registry.scheme(), registry.pages()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (Scheme::SemVer, false),
+            (Scheme::SemVer, true),
+            (Scheme::Composer, false),
+            (Scheme::Pep440, false),
+            (Scheme::Tag, true),
+        ]
+    );
+}
