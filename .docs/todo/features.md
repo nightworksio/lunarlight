@@ -564,8 +564,8 @@ the architecture table lands with the crate.
       change: a reversed class range under `strict` is an error; `glob`
       has a `Limits` whose pattern bound a caller raises; a token's times
       are read by value and a negative one refused. As built, on the
-      recommendations: the PHP extension answers the new webhook kinds as
-      `algorithm` until P4.0 gives it its own refusal; a refusal `crypto`
+      recommendations: the PHP extension answers each new webhook kind as
+      its own, with its timing (Q15.18); a refusal `crypto`
       adds later falls to `malformed`; claim patterns keep their fixed
       bound; and `screen` is the TS package's own code. So that the wasm
       module a Worker loads to redact and verify keeps its budget, the ID
