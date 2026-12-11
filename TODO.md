@@ -295,11 +295,13 @@ What a review of the committed code asks to change, from the architecture
 down to names. The items are each in a file of their own part, by number,
 so `grep -rn 'Q4.6' TODO.md .docs/todo` finds any box:
 
-- [Q0 to Q10](.docs/todo/quality.md): what the owner chose, then
+- [Q0 to Q10 and Q12 to Q14](.docs/todo/quality.md): what the owner chose, then
   architecture, API, duplication, the five rules, cross-language parity,
   tests, performance and safety, dependencies, docs and style, and build
   and CI.
 - [Q11, the decided follow-ups](.docs/todo/follow-ups.md).
+- [Q15, the review of 2026-12-11](.docs/todo/review.md): what a hostile
+  input reaches, answers that differ between languages, copies, and docs.
 
 ---
 

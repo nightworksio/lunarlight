@@ -1,7 +1,8 @@
 # Lunarlight — TODO, Q: quality and architecture (agent: per item)
 
 Part of [TODO.md](../../TODO.md), where the open phases are. Q11, the
-decided follow-ups, is in [follow-ups.md](follow-ups.md).
+decided follow-ups, is in [follow-ups.md](follow-ups.md), and Q15, the
+review of 2026-12-11, in [review.md](review.md).
 
 What a review of the committed code asks to change, from the architecture
 down to names. Each item gives where (`path:line`), what is wrong and why it
