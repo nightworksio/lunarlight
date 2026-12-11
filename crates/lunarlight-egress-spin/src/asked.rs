@@ -20,12 +20,18 @@ pub(crate) struct Asked {
 }
 
 impl Asked {
-    /// `request` in its parts, or why it cannot be sent.
-    pub(crate) fn of(request: &Request) -> Result<Self, &'static str> {
-        if let Some(why) = held_to_addresses(request.addresses.as_deref()) {
-            return Err(why);
+    /// `request` in its parts, or why it cannot be sent: first a header that
+    /// cannot be written as one header, which the host would refuse in words
+    /// of its own.
+    pub(crate) fn of(request: &Request) -> Result<Self, String> {
+        if let Some(refused) = request.headers.unsendable() {
+            return Err(refused.to_string());
         }
-        let url = Url::parse(&request.url.expose()).map_err(|_| "its URL cannot be read")?;
+        if let Some(why) = held_to_addresses(request.addresses.as_deref()) {
+            return Err(why.to_owned());
+        }
+        let url =
+            Url::parse(&request.url.expose()).map_err(|_| "its URL cannot be read".to_owned())?;
         let mut headers: Vec<(String, Vec<u8>)> = request
             .headers
             .iter()
@@ -112,12 +118,21 @@ mod tests {
             ..request(Method::Get, "https://api.example/")
         };
         assert_eq!(
-            Asked::of(&held).err(),
+            Asked::of(&held).err().as_deref(),
             Some("it is held to addresses, and this host looks names up itself")
         );
         assert_eq!(
-            Asked::of(&request(Method::Get, "/path")).err(),
+            Asked::of(&request(Method::Get, "/path")).err().as_deref(),
             Some("its URL cannot be read")
+        );
+        let broken = Request {
+            addresses: Some(Vec::new()),
+            ..request(Method::Get, "/path").header("X-Test", SecretText::plain("a\r\nb"))
+        };
+        assert_eq!(
+            Asked::of(&broken).err().as_deref(),
+            Some("a header's value holds no carriage return, line feed or NUL, at byte 1"),
+            "a header that cannot be written is said first"
         );
     }
 
