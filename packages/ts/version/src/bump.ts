@@ -165,7 +165,7 @@ function suffixLeftOut(to: string): string {
  * and no space unless it is a requirement.
  */
 export function version(written: string, requirement: boolean): string | undefined {
-    const trimmed = written.replace(/^ +| +$/g, '');
+    const trimmed = written.replace(/^ +|(?<! ) +$/g, '');
     if (!/[0-9]/.test(trimmed) || (!requirement && trimmed.includes(' '))) {
         return undefined;
     }
