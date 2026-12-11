@@ -97,7 +97,8 @@
 //! next page its `next` link names, resolved against the page, or
 //! `{ "ok": null }` where none is named. Where it is refused, `expect` is
 //! its kind: a kind of `link/`'s where the links cannot be read, or
-//! `elsewhere` with `origin`, the origin the next page is at or `null`.
+//! `elsewhere` with `origin`, the origin the next page is at, which is left
+//! out where the next page is at no origin.
 //!
 //! A case of `percent/` has `text` in its `input`.
 //!
@@ -448,7 +449,7 @@ mod runner {
         let response = Response::new(200, Headers::received(headers), "");
         match response.next_page(page) {
             Ok(next) => json!({ "ok": next.map(|url| url.expose().to_string()) }),
-            Err(NextPageError::Elsewhere(origin)) => {
+            Err(NextPageError::Elsewhere(Some(origin))) => {
                 json!({ "error": "elsewhere", "origin": origin })
             }
             Err(refused) => json!({ "error": refused.kind() }),
