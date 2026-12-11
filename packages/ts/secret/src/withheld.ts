@@ -1,4 +1,4 @@
-import { counts, first, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { counts, first, trimmedWhite, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import { withoutJwts } from './jwt.ts';
 import { isSecret } from './names.ts';
@@ -14,7 +14,6 @@ import {
     readsAsKey,
     readsAsName,
     readsAsSetting,
-    trimmed,
     words,
 } from './login.ts';
 
@@ -52,7 +51,7 @@ export class Withholder {
     static of(): Withholder;
     static of(marker: string): Withholder | undefined;
     static of(marker: string = REDACTED): Withholder | undefined {
-        return trimmed(marker) === '' ? undefined : new Withholder(marker);
+        return trimmedWhite(marker) === '' ? undefined : new Withholder(marker);
     }
 
     private constructor(marker: string) {
@@ -111,10 +110,10 @@ export class Withholder {
         const [name, separator, value] = [line.slice(0, at), line.charAt(at), line.slice(at + 1)];
         // A name with nothing after it opens a block, and a value an earlier pass withheld has
         // nothing left to take.
-        if (trimmed(value) === '' || this.alreadyWithheld(value)) {
+        if (trimmedWhite(value) === '' || this.alreadyWithheld(value)) {
             return line;
         }
-        const named = trimmed(name);
+        const named = trimmedWhite(name);
         if (hidesTheLine(named)) {
             return `${name}${separator} ${this.marker}`;
         }
@@ -201,7 +200,7 @@ export class Withholder {
      * text is withheld more than once, and a marker of several words must not be cut in half.
      */
     private alreadyWithheld(value: string): boolean {
-        return this.marker.startsWith(trimmed(value));
+        return this.marker.startsWith(trimmedWhite(value));
     }
 
     /**

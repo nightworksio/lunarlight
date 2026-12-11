@@ -1,7 +1,7 @@
 // What a name says about the value after it, and where an address carries a credential. Whether a
 // setting's name holds a credential is `isSecret`, by its words.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { isWhite, upper } from '@nightworksio/lunarlight-bytes';
 
 import { CREDENTIAL_WORDS } from './names.ts';
 
@@ -23,27 +23,14 @@ export const SECRET_HEADERS: ReadonlySet<string> = new Set([
 export const KEY_LENGTH = 20;
 
 /**
- * What Rust calls white space, which is Unicode's: JavaScript's `\s` also takes U+FEFF and leaves
- * out U+0085, and a line has to be cut where the Rust crate cuts it.
+ * The words of `text`, between runs of white space as Rust calls it, which is Unicode's: JavaScript's
+ * `\s` also takes U+FEFF and leaves out U+0085, and a line has to be cut where the Rust crate cuts
+ * it. Each character of it is one code unit, so a word is cut at each.
  */
-const SPACE = /[\t-\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/u;
-
-/**
- * The white space at either end. The run at the end is tried only where a run starts: tried at
- * every character, a long run in the middle is read again from each of its characters.
- */
-const AROUND = new RegExp(`^${SPACE.source}+|(?<!${SPACE.source})${SPACE.source}+$`, 'gu');
-const BETWEEN = new RegExp(`${SPACE.source}+`, 'u');
-
-/** `text` without the white space around it. */
-export function trimmed(text: string): string {
-    return text.replace(AROUND, '');
-}
-
-/** The words of `text`, between runs of white space. */
 export function words(text: string): string[] {
-    return trimmed(text)
-        .split(BETWEEN)
+    return Array.from(text, (unit) => (isWhite(unit) ? ' ' : unit))
+        .join('')
+        .split(' ')
         .filter((word) => word !== '');
 }
 
@@ -93,9 +80,9 @@ export function cut(text: string, separator: string): [string, string] | undefin
     return at < 0 ? undefined : [text.slice(0, at), text.slice(at + separator.length)];
 }
 
-/** Where in `text` the first of `characters` is, or its length where there is none. */
-function end(text: string, characters: RegExp): number {
-    const at = text.search(characters);
+/** Where in `text` the first code unit `ends` takes is, or its length where there is none. */
+function end(text: string, ends: (unit: string) => boolean): number {
+    const at = text.split('').findIndex(ends);
     return at < 0 ? text.length : at;
 }
 
@@ -113,8 +100,15 @@ export function login(value: string): [string, string, string] | undefined {
     return at === undefined ? undefined : [scheme, rest.slice(0, at), rest.slice(at)];
 }
 
-/** What ends a host within a word: the start of its path, query or fragment, or white space. */
-const HOST_ENDS = new RegExp(`[/?#]|${SPACE.source}`, 'u');
+/** Whether `unit` starts an address's path, query or fragment. */
+function opensPath(unit: string): boolean {
+    return '/?#'.includes(unit);
+}
+
+/** Whether `unit` ends a host within a word: the start of its path, query or fragment, or white space. */
+function endsHost(unit: string): boolean {
+    return opensPath(unit) || isWhite(unit);
+}
 
 /**
  * Where the login ends in what follows an address's `://`: at the `@` that closes it, or nothing
@@ -127,7 +121,7 @@ const HOST_ENDS = new RegExp(`[/?#]|${SPACE.source}`, 'u');
  * port (`http://localhost:3000/@vite/client`), and one that opens on `[` is an IPv6 address.
  */
 export function loginEnds(rest: string): number | undefined {
-    const ends = end(rest, /[/?#]/);
+    const ends = end(rest, opensPath);
     const authority = rest.slice(0, ends);
     const closes = authority.lastIndexOf('@');
     if (closes >= 0) {
@@ -140,12 +134,12 @@ export function loginEnds(rest: string): number | undefined {
     // The `@` has to stand in the same word and in front of any other address.
     const at = rest.indexOf('@', ends);
     const between = rest.slice(ends, at);
-    if (at < 0 || SPACE.test(between) || between.includes('://')) {
+    if (at < 0 || between.split('').some(isWhite) || between.includes('://')) {
         return undefined;
     }
     // From there the host is read as an authority is, within the word.
     const host = rest.slice(at + 1);
-    const more = host.slice(0, end(host, HOST_ENDS)).lastIndexOf('@');
+    const more = host.slice(0, end(host, endsHost)).lastIndexOf('@');
     return more < 0 ? at : at + 1 + more;
 }
 
@@ -167,7 +161,7 @@ export function parts(value: string): Parts | undefined {
     if (scheme === undefined || rest === undefined) {
         return undefined;
     }
-    const ends = end(rest, /[?#]/);
+    const ends = end(rest, (unit) => unit === '?' || unit === '#');
     const [authority, path] = cut(rest.slice(0, ends), '/') ?? [];
     return authority === undefined || path === undefined
         ? undefined
