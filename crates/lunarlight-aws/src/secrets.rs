@@ -22,7 +22,7 @@ use lunarlight_http::{Method, Request, Response};
 use lunarlight_json::{Document, New, Node, Options, Value, parse};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::endpoint::Endpoint;
 use crate::json::member;
@@ -200,7 +200,9 @@ pub struct SecretValue {
 impl SecretValue {
     /// The value `response`, the answer to a [`GetSecretValue`], holds.
     /// The body it came in is wiped once it is read, whatever is read from
-    /// it.
+    /// it, and so is what was read on the way: what a string's escapes
+    /// stand for is wiped with the document that read them, and a
+    /// `SecretBinary` is decoded into room wiped where it is not base64.
     ///
     /// # Errors
     ///
@@ -260,7 +262,8 @@ impl SecretValue {
 
     /// The named values the text holds, as the console writes them: one
     /// JSON object of each name and its value. Each is a [`Secret`] named by
-    /// its name.
+    /// its name, and what the text's escapes stand for is wiped once they
+    /// are read.
     ///
     /// A string is its text. A number, `true` and `false` are their JSON
     /// text, as `5432` for the `port` of a database's credentials: AWS's
@@ -319,7 +322,7 @@ fn answered(response: &Response) -> Result<SecretValue, SecretsError> {
     };
     let string = read("SecretString")?.map(|value| secret(value.to_owned()));
     let binary = read("SecretBinary")?
-        .map(|written| STANDARD.decode(written).map_err(|_| malformed()))
+        .map(|written| decoded(written).ok_or_else(malformed))
         .transpose()?
         .map(|bytes| match name {
             Some(name) => Secret::named(name, bytes),
@@ -344,6 +347,15 @@ fn answered(response: &Response) -> Result<SecretValue, SecretsError> {
         text: string,
         binary,
     })
+}
+
+/// The bytes `written` encodes in base64, decoded into room that is wiped
+/// where the decoding fails partway, so that no part of a secret is left
+/// behind; nothing where it is not base64.
+fn decoded(written: &str) -> Option<Vec<u8>> {
+    let mut bytes = Zeroizing::new(Vec::new());
+    STANDARD.decode_vec(written, &mut bytes).ok()?;
+    Some(std::mem::take(&mut *bytes))
 }
 
 /// The refusal `body` answered with `status` names: the type of its error,
