@@ -17,7 +17,9 @@
 //!   text and binary messages, pings, and a close with a code, each read as
 //!   a [`Received`]. A handshake says what of it cannot be sent and which
 //!   sub-protocol a server may answer with, so every adapter refuses the
-//!   same handshakes and the same answers.
+//!   same handshakes and the same answers, and where its URL leads, a
+//!   [`Place`], so every adapter and the policy in front of them read the
+//!   same host in it, or refuse it alike with a [`NotASocket`].
 //! - [`Guarded`], a stream that writes no secret before it is secured
 //!   unless its dial allowed that, for whatever stands in front of an
 //!   adapter.
@@ -40,8 +42,8 @@
 //! races a read against its caller's timer with [`first`]: every read is
 //! cancel-safe, and loses nothing when it is given up on.
 //!
-//! With the `problem` feature, which is off by default, a [`NotADial`] and
-//! a [`frame::Fault`] each explain themselves as a
+//! With the `problem` feature, which is off by default, a [`NotADial`], a
+//! [`NotASocket`] and a [`frame::Fault`] each explain themselves as a
 //! `lunarlight_problem::Problem`.
 //!
 //! This crate opens nothing. An adapter connects: `lunarlight-egress`
@@ -60,6 +62,7 @@ mod dial;
 pub mod frame;
 mod guard;
 mod handshake;
+mod place;
 mod port;
 #[cfg(feature = "problem")]
 mod problem;
@@ -68,6 +71,7 @@ mod received;
 pub use dial::{Dial, NotADial};
 pub use guard::Guarded;
 pub use handshake::Handshake;
+pub use place::{NotASocket, Place};
 pub use port::{
     Boxed, Dialer, DynDialer, DynStream, DynWebSocket, DynWebSockets, Stream, WebSocket, WebSockets,
 };

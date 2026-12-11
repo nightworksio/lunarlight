@@ -6,6 +6,7 @@ use lunarlight_http::{Headers, is_token};
 use lunarlight_secret::SecretText;
 
 use crate::guard::holds_secret;
+use crate::place::{self, NotASocket, Place};
 
 /// The headers the protocol writes itself, which no header of the caller's
 /// stands in for: one that did would change what is asked for, or answer
@@ -100,6 +101,48 @@ impl Handshake {
     pub const fn cleartext_allowed(mut self) -> Self {
         self.cleartext = true;
         self
+    }
+
+    /// Where its URL leads, read as every adapter reads it: whether it is
+    /// secured, the host and port it is dialed at, and the path and query
+    /// asked for, as [`Place`] says.
+    ///
+    /// # Errors
+    ///
+    /// Where the URL is no WebSocket's a socket can be opened to, as
+    /// [`NotASocket`] says.
+    pub fn place(&self) -> Result<Place, NotASocket> {
+        Place::read(&self.url.expose())
+    }
+
+    /// The web URL its URL shares a host and a port with, `ws:` read as
+    /// `http:` and `wss:` as `https:`, its secrets where they were: what a
+    /// host that upgrades a request to a WebSocket itself is asked for, and
+    /// what a policy judges.
+    ///
+    /// # Errors
+    ///
+    /// Where the URL is no WebSocket's a socket can be opened to, as
+    /// [`place`](Self::place) reads it, so nothing is asked for or judged
+    /// that no adapter opens.
+    pub fn web(&self) -> Result<SecretText, NotASocket> {
+        self.place()?;
+        place::web(&self.url).ok_or(NotASocket::Scheme)
+    }
+
+    /// The same handshake, to the WebSocket URL that `web`, a web URL,
+    /// shares a host and a port with: for a policy that judged the
+    /// [`web`](Self::web) URL and spelled it anew.
+    ///
+    /// # Errors
+    ///
+    /// Where `web` is no `http:` or `https:` URL, or the URL it makes is
+    /// none a socket can be opened to, as [`place`](Self::place) reads it.
+    pub fn at_web(self, web: &SecretText) -> Result<Self, NotASocket> {
+        let url = place::socket(web).ok_or(NotASocket::Scheme)?;
+        let handshake = Self { url, ..self };
+        handshake.place()?;
+        Ok(handshake)
     }
 
     /// Whether the socket is secured with TLS: whether its URL is a `wss:`
