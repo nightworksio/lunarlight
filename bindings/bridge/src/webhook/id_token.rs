@@ -5,7 +5,7 @@
 //!   "issuers": ["https://token.actions.example"], "audiences": ["https://hooks.example"],
 //!   "profile": "id_token", "party": "client", "nonce": "…",
 //!   "algorithms": ["RS256", "EdDSA"], "leeway": 60, "max_age": 600, "lifetime": 3600,
-//!   "fewest_rsa_bits": 3072, "claims": { "repository": "org/*" }, "screen": true,
+//!   "fewest_rsa_bits": 3072, "claims": { "repository": "org/*" },
 //!   "now": "2026-01-01T00:00:00Z" }
 //! ```
 //!
@@ -14,9 +14,12 @@
 //! need not name `sub` or `iat`. The durations are whole seconds, and
 //! `fewest_rsa_bits` only raises the floor: a number past what this machine
 //! counts in is past every key, and refuses every RSA key as one. The
-//! issuer's keys are as it publishes them. Where `screen` is true, the token is held to its rules
-//! with no key first, and refused there where it would be, so a host that
-//! fetches the issuer's keys for each token is told before it does.
+//! issuer's keys are as it publishes them, and keys left out, or `null`, are
+//! none.
+//!
+//! [`screen_id_token`] holds a token to its rules with no key, for a host
+//! that fetches the issuer's keys for each token: the same request, with no
+//! `jwks`.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -38,7 +41,7 @@ use crate::failure::{Failure, read, written};
 #[serde(deny_unknown_fields)]
 struct Presented {
     token: String,
-    jwks: Value,
+    jwks: Option<Value>,
     issuers: Vec<String>,
     audiences: Vec<String>,
     profile: Option<Profile>,
@@ -51,8 +54,6 @@ struct Presented {
     fewest_rsa_bits: Option<u64>,
     #[serde(default)]
     claims: BTreeMap<String, String>,
-    #[serde(default)]
-    screen: bool,
     now: Timestamp,
 }
 
@@ -83,14 +84,22 @@ impl Clock for At {
     }
 }
 
-/// Checks the ID token `request` presents against the rules it states.
+/// What a request states, read: the token, its issuer's keys, the rules it
+/// is held to, and the instant it is held to them at.
+struct Stated {
+    token: String,
+    jwks: Option<Value>,
+    rules: Rules,
+    clock: At,
+}
+
+/// The token and the rules `request` states.
 ///
 /// # Errors
 ///
-/// A [`Failure`] of the kind of the refusal, or of kind `request` where
-/// `request` cannot be read, names no issuer or no audience, or names an
-/// algorithm no token is checked with.
-pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
+/// A [`Failure`] of kind `request` where `request` cannot be read, names no
+/// issuer or no audience, or names an algorithm no token is checked with.
+fn stated(request: &str) -> Result<Stated, Failure> {
     let presented: Presented = read(request)?;
     let mut issuers = presented.issuers.into_iter();
     let mut audiences = presented.audiences.into_iter();
@@ -147,20 +156,69 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
         .claims
         .into_iter()
         .fold(rules, |rules, (name, pattern)| rules.claim(name, pattern));
-    let clock = At(presented.now);
-    if presented.screen {
-        rules
-            .screen(&presented.token, &clock)
-            .map_err(|refused| refusal(&refused))?;
-    }
-    let keys = JwkSet::read(presented.jwks.to_string().as_bytes())
+    Ok(Stated {
+        token: presented.token,
+        jwks: presented.jwks,
+        rules,
+        clock: At(presented.now),
+    })
+}
+
+/// Checks the ID token `request` presents against the rules it states.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the refusal, or of kind `request` where
+/// `request` cannot be read, names no issuer or no audience, or names an
+/// algorithm no token is checked with.
+pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
+    let Stated {
+        token,
+        jwks,
+        rules,
+        clock,
+    } = stated(request)?;
+    let keys = JwkSet::read(jwks.unwrap_or_default().to_string().as_bytes())
         .map_err(|error| refusal(&Refused::from(error)))?;
     let verifier = verifier();
-    at_once(
-        rules.check(&verifier, &presented.token, &keys, &clock),
-        |refused| refusal(&refused),
-    )
+    at_once(rules.check(&verifier, &token, &keys, &clock), |refused| {
+        refusal(&refused)
+    })
     .map(IdToken)
+}
+
+/// The ID token `request` presents held to the rules it states with no
+/// key, as [`Rules::screen`] holds it, for a host that fetches the
+/// issuer's keys for each token: `{ "issuer", "key_id" }`, as JSON, with
+/// the keys that check it, and `key_id` null where the token names no key.
+///
+/// Nothing is proven: a token the screen passes is checked whole with
+/// [`check_id_token`], its signature first.
+///
+/// # Errors
+///
+/// A [`Failure`] of the kind of the refusal, or of kind `request` where
+/// [`check_id_token`] would refuse it as one, or it holds keys, which a
+/// screen does not read.
+pub fn screen_id_token(request: &str) -> Result<String, Failure> {
+    let Stated {
+        token,
+        jwks,
+        rules,
+        clock,
+    } = stated(request)?;
+    if jwks.is_some() {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            "a token is screened with no keys, and these are read where it is checked",
+        ));
+    }
+    let screened = rules
+        .screen(&token, &clock)
+        .map_err(|refused| refusal(&refused))?;
+    Ok(written(
+        &json!({ "issuer": screened.issuer(), "key_id": screened.key_id() }),
+    ))
 }
 
 /// An ID token that was checked. What it says is asked for, and never
@@ -247,7 +305,6 @@ mod tests {
             "lifetime": 310,
             "fewest_rsa_bits": 4096,
             "claims": { "repository": "org/*" },
-            "screen": true,
         });
         assert!(check_id_token(&request(&fine)).is_ok());
         for (changes, refused) in [
@@ -263,10 +320,6 @@ mod tests {
             (json!({ "nonce": "n" }), "wrong_nonce"),
             (json!({ "algorithms": ["RS256"] }), "algorithm"),
             (json!({ "lifetime": 309 }), "outside_tolerance"),
-            (
-                json!({ "screen": true, "issuers": ["https://other.example"] }),
-                "wrong_issuer",
-            ),
             (json!({ "max_age": 600 }), "stale_sign_in"),
             (
                 json!({ "claims": { "repository": "other/*" } }),
@@ -281,6 +334,7 @@ mod tests {
                 "outside_tolerance",
             ),
             (json!({ "jwks": [] }), "unusable_key"),
+            (json!({ "jwks": null }), "unusable_key"),
             (json!({ "token": "a.b" }), "malformed"),
         ] {
             assert_eq!(kind(&changes), refused, "{changes}");
@@ -298,13 +352,45 @@ mod tests {
             json!({ "leeway": -1 }),
             json!({ "more": 1 }),
             json!({ "profile": "saml" }),
-            json!({ "screen": "yes" }),
             json!({ "fewest_rsa_bits": -1 }),
         ] {
             assert_eq!(kind(&changes), "request", "{changes}");
         }
         let failure = check_id_token(&request(&json!({ "algorithms": ["HS256"] }))).unwrap_err();
         assert!(failure.message.contains("HS256"), "{failure}");
+    }
+
+    #[test]
+    fn a_token_is_screened_with_no_key_and_told_which_keys_check_it() {
+        let mut keyless = serde_json::from_str::<Value>(&request(&json!({}))).unwrap();
+        let keys = keyless["jwks"].take();
+        keyless.as_object_mut().unwrap().remove("jwks");
+        let screened: Value =
+            serde_json::from_str(&screen_id_token(&keyless.to_string()).unwrap()).unwrap();
+        assert_eq!(
+            screened,
+            json!({ "issuer": "https://token.actions.example", "key_id": "ed-one" })
+        );
+        // A token signed by another key passes the screen, which proves
+        // nothing, and the rules it asks refuse it before any key is read.
+        keyless["token"] = json!(forged());
+        assert!(screen_id_token(&keyless.to_string()).is_ok());
+        keyless["issuers"] = json!(["https://other.example"]);
+        let refused = screen_id_token(&keyless.to_string()).unwrap_err();
+        assert_eq!(refused.kind, "wrong_issuer");
+        // Keys are read where the token is checked, and a screen given them
+        // is asked what it does not do.
+        keyless["jwks"] = keys;
+        assert_eq!(
+            screen_id_token(&keyless.to_string()).unwrap_err().kind,
+            "request"
+        );
+        keyless["jwks"] = Value::Null;
+        assert_eq!(
+            screen_id_token(&keyless.to_string()).unwrap_err().kind,
+            "wrong_issuer"
+        );
+        assert_eq!(screen_id_token("{}").unwrap_err().kind, "request");
     }
 
     #[test]
@@ -331,11 +417,19 @@ mod tests {
         assert!(!is_token_algorithm("none"));
     }
 
-    #[test]
-    fn the_token_is_quoted_nowhere() {
+    /// A token of the vectors signed by a key that is not the issuer's.
+    fn forged() -> String {
         let text = include_str!("../../../../vectors/webhook/id-token/signed-by-another-key.json");
         let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
-        let forged = vector["input"]["id_token"]["token"].as_str().unwrap();
+        vector["input"]["id_token"]["token"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    #[test]
+    fn the_token_is_quoted_nowhere() {
+        let forged = forged();
         let failure = check_id_token(&request(&json!({ "token": forged }))).unwrap_err();
         assert_eq!(failure.kind, "wrong_signature");
         let signature = forged.rsplit_once('.').unwrap().1;

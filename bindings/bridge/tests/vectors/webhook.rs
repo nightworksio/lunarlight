@@ -4,7 +4,9 @@
 //! and the body as bytes. Where a vector lists what was seen, the delivery
 //! is accepted once through the question loop, of a store this test keeps.
 //! In a build without `webhook-id-token` the vectors of an ID token are
-//! passed over, as a package then checks a token with its own code.
+//! passed over, as a package then checks a token with its own code. A token
+//! whose vector says `screen` is screened first, with no keys, and refused
+//! by the screen where it would be.
 //! In a build with `webhook-sign`, every delivery a vector accepts as
 //! signed is signed again through the bridge, with each of its keys at the
 //! time it carries, and verified back to the same answer; the two schemes
@@ -15,9 +17,9 @@
 
 use std::collections::BTreeSet;
 
-#[cfg(feature = "webhook-id-token")]
-use lunarlight_bridge::webhook::check_id_token;
 use lunarlight_bridge::webhook::{Verified, verify, verify_token};
+#[cfg(feature = "webhook-id-token")]
+use lunarlight_bridge::webhook::{check_id_token, screen_id_token};
 use lunarlight_bridge::{Failure, Step};
 use lunarlight_testkit::vectors::{answer_every, described};
 use serde_json::{Map, Value, json};
@@ -94,6 +96,12 @@ fn answer(input: &Value) -> Result<Verified, Failure> {
     if let Some(given) = input.get("id_token") {
         let mut presented = given.clone();
         presented["now"] = input["now"].clone();
+        let fields = presented.as_object_mut().unwrap();
+        if fields.remove("screen") == Some(json!(true)) {
+            let mut keyless = fields.clone();
+            keyless.remove("jwks");
+            screen_id_token(&Value::Object(keyless).to_string())?;
+        }
         let token = check_id_token(&presented.to_string())?;
         return once(input, token.verified());
     }
