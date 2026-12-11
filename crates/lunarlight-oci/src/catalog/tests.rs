@@ -101,6 +101,20 @@ fn a_catalog_that_cannot_be_read_is_refused() {
 }
 
 #[test]
+fn a_catalog_of_as_many_repositories_as_are_read_is_read_whole() {
+    let registry = registry(Limits::default().page(2).repositories(3));
+    let (found, _) = driven(
+        registry.catalog(),
+        vec![
+            response(200, &[], catalog(&["a", "b"])),
+            response(200, &[], catalog(&["c"])),
+        ],
+    );
+    let read = ["a", "b", "c"].map(str::to_owned).to_vec();
+    assert_eq!(found, Ok(Some(read)));
+}
+
+#[test]
 fn a_catalog_asks_its_token_for_the_catalog_s_scope() {
     let registry = registry(Limits::default());
     let mut flow = registry.catalog();
