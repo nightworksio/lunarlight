@@ -17,9 +17,11 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value};
+use lunarlight_store::{
+    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value,
+};
 use rusqlite::types::{ToSqlOutput, ValueRef};
-use rusqlite::{Connection, Transaction, TransactionBehavior, params_from_iter};
+use rusqlite::{Connection, Row, Transaction, TransactionBehavior, params_from_iter};
 
 use crate::error::{unopened, unread, unrun};
 
@@ -153,8 +155,7 @@ fn answered(
     let mut rows = Vec::new();
     while let Some(row) = found.next().map_err(failed)? {
         if statement.answers == Answers::Rows {
-            let values =
-                (0..columns).map(|column| read(row.get_ref(column).map_err(failed)?, place));
+            let values = (0..columns).map(|column| read(row, column, place));
             rows.push(values.collect::<Result<_, _>>()?);
         }
     }
@@ -176,21 +177,34 @@ fn bound(value: &Value) -> ToSqlOutput<'_> {
     })
 }
 
-/// The value of a column of the statement at `place`.
-fn read(value: ValueRef<'_>, place: usize) -> Result<Value, StoreError> {
-    let holds = |why: &str| {
-        Err(StoreError::refused(format_args!(
-            "statement {place}: a column holds {why}"
-        )))
+/// The value of the column at `index` of `row`, which the statement at `place`
+/// answered.
+///
+/// One that no [`Value`] holds is refused. The reason names no column; the
+/// error's [`Said`] names it and what it held, for a caller that words it.
+fn read(row: &Row<'_>, index: usize, place: usize) -> Result<Value, StoreError> {
+    let holds = |held: Unreadable, why: &str| {
+        let reason = format!("statement {place}: a column holds {why}");
+        let name = row.as_ref().column_name(index).unwrap_or_default();
+        let column = Column {
+            index,
+            name: name.to_owned(),
+            held,
+        };
+        let said = Said::new(format!("a column holds {why}")).with_column(column);
+        Err(StoreError::refused(reason).with_said(said))
     };
-    match value {
+    match row.get_ref(index).map_err(|error| unrun(place, error))? {
         ValueRef::Null => Ok(Value::Null),
         ValueRef::Integer(integer) => Ok(Value::Integer(integer)),
         ValueRef::Blob(bytes) => Ok(Value::Bytes(bytes.to_vec())),
         ValueRef::Text(text) => match std::str::from_utf8(text) {
             Ok(text) => Ok(Value::Text(text.to_owned())),
-            Err(_) => holds("text that is not UTF-8"),
+            Err(_) => holds(Unreadable::TextNotUtf8, "text that is not UTF-8"),
         },
-        ValueRef::Real(_) => holds("a fraction; cast it to text in the statement"),
+        ValueRef::Real(_) => holds(
+            Unreadable::Fraction,
+            "a fraction; cast it to text in the statement",
+        ),
     }
 }

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use lunarlight_store::{Answer, FailedKind, Sql, Statement, Value};
+use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, Unreadable, Value};
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
@@ -138,14 +138,16 @@ async fn a_transaction_waits_for_the_file_as_long_as_it_was_given_and_holds_up_n
 #[tokio::test]
 async fn a_column_of_another_kind_is_refused_and_named_by_its_statement() {
     let sql = Sqlite::in_memory().unwrap();
-    for (statement, reason) in [
+    for (statement, reason, column) in [
         (
-            "SELECT 1.5",
+            "SELECT 1, 1.5 AS price",
             "statement 2: a column holds a fraction; cast it to text in the statement",
+            (1, "price", Unreadable::Fraction),
         ),
         (
             "SELECT CAST(x'ff' AS TEXT)",
             "statement 2: a column holds text that is not UTF-8",
+            (0, "CAST(x'ff' AS TEXT)", Unreadable::TextNotUtf8),
         ),
     ] {
         let error = sql
@@ -154,6 +156,19 @@ async fn a_column_of_another_kind_is_refused_and_named_by_its_statement() {
             .unwrap_err();
         assert_eq!(error.failed(), FailedKind::Refused);
         assert_eq!(error.reason(), reason);
+        let (index, name, held) = column;
+        let said = error.said().unwrap();
+        let column = Column {
+            index,
+            name: name.to_owned(),
+            held,
+        };
+        assert_eq!(said.column(), Some(&column));
+        assert_eq!(
+            said.message().expose(),
+            reason.trim_start_matches("statement 2: ")
+        );
+        assert_eq!((said.sqlite_code(), said.statement()), (None, None));
     }
 }
 
