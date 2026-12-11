@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "link/lenient/quote-in-a-token",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; rel=ne\"xt, </b>; rel=next"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/b",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}
