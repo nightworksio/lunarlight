@@ -5,6 +5,7 @@ import { Compact } from '@nightworksio/lunarlight-crypto';
 import {
     Base,
     CallError,
+    Credential,
     type Flow,
     type HttpError,
     type HttpRequest,
@@ -115,13 +116,17 @@ function github(variables: Variables, ask: Ask, ci: Ci): Asking {
 /** GitHub's request of `ci`, for its URL and its request token. */
 function askedOfGithub(url: Secret, token: Secret, ask: Ask, ci: Ci): Asking {
     const asked = endpoint(url, ci);
+    const credential = carried(token, ci);
     const request: HttpRequest = {
         method: 'GET',
         url:
             ask.audience === undefined
                 ? textOf(asked)
                 : textOf(withParameter(asked, 'audience', ask.audience)),
-        headers: [['Accept', SecretText.of(JSON_TYPE)], bearer(token)],
+        headers: [
+            ['Accept', SecretText.of(JSON_TYPE)],
+            ['Authorization', credential.under('Bearer')],
+        ],
         body: undefined,
         mostBytes: MOST_ID_TOKEN_ANSWER_BYTES,
     };
@@ -145,6 +150,7 @@ function azure(variables: Variables, ask: Ask): Asking {
         throw new IdTokenError('unnamed', ci);
     }
     const named = endpoint(Secret.named(AZURE_REQUEST_URL, url), ci);
+    const credential = carried(Secret.named(AZURE_ACCESS_TOKEN, token), ci);
     const versioned = withParameter(named, 'api-version', AZURE_API_VERSION);
     const json = SecretText.of(JSON_TYPE);
     const request: HttpRequest = {
@@ -153,7 +159,7 @@ function azure(variables: Variables, ask: Ask): Asking {
         headers: [
             ['Content-Type', json],
             ['Accept', json],
-            bearer(Secret.named(AZURE_ACCESS_TOKEN, token)),
+            ['Authorization', credential.under('Bearer')],
         ],
         body: undefined,
         mostBytes: MOST_ID_TOKEN_ANSWER_BYTES,
@@ -161,8 +167,16 @@ function azure(variables: Variables, ask: Ask): Asking {
     return new Asking(request, 'oidcToken', ask.audience, ci);
 }
 
-function bearer(token: Secret): readonly [string, SecretText] {
-    return ['Authorization', SecretText.of('Bearer ').thenSecret(token)];
+/**
+ * `token`, which the request for an ID token of `ci` is made with, checked as one a header carries
+ * as it is written: a `bad_token` where it is not.
+ */
+function carried(token: Secret, ci: Ci): Credential {
+    try {
+        return Credential.of(token);
+    } catch {
+        throw new IdTokenError('bad_token', ci);
+    }
 }
 
 /**

@@ -175,6 +175,12 @@ test('each refusal is said and explained as the crate says it', () => {
             'Give the job',
         ],
         [
+            'bad_token',
+            'azure_pipelines',
+            'the token the request to Azure Pipelines for an ID token is made with holds a character its header cannot carry as it is written',
+            'Give the job',
+        ],
+        [
             'address',
             'github_actions',
             'GitHub Actions names an address for ID tokens that is not https, nor plain http to this machine',
@@ -217,6 +223,45 @@ test('each refusal is said and explained as the crate says it', () => {
         expect(problem.todo.startsWith(todo)).toBe(true);
         expect(problem.detail).toBe(says);
     }
+});
+
+test('a request token a header cannot carry as it is is refused before it is asked with', () => {
+    const kind = (run: () => unknown) => {
+        try {
+            run();
+        } catch (error) {
+            return (error as IdTokenError).kind;
+        }
+        return undefined;
+    };
+    for (const token of ['t\n', 't\r\nX-Other: 1', ' t', 't ', 't\u00f6', '']) {
+        const github = () =>
+            idToken({
+                GITHUB_ACTIONS: 'true',
+                ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.example/idtoken',
+                ACTIONS_ID_TOKEN_REQUEST_TOKEN: token,
+            });
+        const azure = () =>
+            idToken({
+                TF_BUILD: 'True',
+                SYSTEM_OIDCREQUESTURI: 'https://dev.example/acme/_apis/oidctoken',
+                SYSTEM_ACCESSTOKEN: token,
+                AZURESUBSCRIPTION_SERVICE_CONNECTION_ID: 'c',
+            });
+        const held = () =>
+            Asking.github(Secret.of('https://token.example/idtoken'), Secret.of(token));
+        expect([kind(github), kind(azure), kind(held)]).toEqual(
+            token === '' ? ['not_granted', 'not_granted', 'bad_token'] : Array(3).fill('bad_token'),
+        );
+    }
+    // An address that may not be asked is the caller's own text and no secret, so it is refused first.
+    const both = () =>
+        idToken({
+            GITHUB_ACTIONS: 'true',
+            ACTIONS_ID_TOKEN_REQUEST_URL: 'http://token.example/idtoken',
+            ACTIONS_ID_TOKEN_REQUEST_TOKEN: 't\n',
+        });
+    expect(kind(both)).toBe('address');
 });
 
 test('an address that is no URL at all is refused', () => {

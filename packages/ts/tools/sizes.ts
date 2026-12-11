@@ -29,8 +29,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     cbor: 2_300,
     cassette: 12_000,
     // Each CI told by its variable, the request for the run's ID token and its answer read, and the
-    // JWT's claims checked; base64url is `crypto`'s, the request and the URL's checks `http`'s.
-    ci: 2_900,
+    // JWT's claims checked; base64url is `crypto`'s, the request, the URL's checks and the request
+    // token's `http`'s.
+    ci: 3_000,
     clock: 300,
     // A `.env` and an INI reader and editor, Qt's escapes and typed values with them, regions, the
     // marker, dotted paths, the check that a value set reads back, and an error's column and key

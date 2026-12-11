@@ -21,6 +21,7 @@ export type IdTokenKind =
     | 'unnamed'
     | 'not_set'
     | 'not_granted'
+    | 'bad_token'
     | 'address'
     | 'refused'
     | 'too_long'
@@ -36,6 +37,7 @@ export const ID_TOKEN_KINDS: readonly IdTokenKind[] = [
     'unnamed',
     'not_set',
     'not_granted',
+    'bad_token',
     'address',
     'refused',
     'too_long',
@@ -91,6 +93,7 @@ function todo(kind: IdTokenKind): string {
         case 'unnamed':
         case 'not_set':
         case 'not_granted':
+        case 'bad_token':
             return "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job.";
         case 'address':
             return "Run the job where the CI's address for ID tokens is https.";
@@ -126,6 +129,8 @@ function says(
             return azure
                 ? `${named} hands this step no ${AZURE_REQUEST_URL} and ${AZURE_ACCESS_TOKEN}; map System.AccessToken into the step's environment`
                 : `${named} hands this job no ${GITHUB_REQUEST_URL} and ${GITHUB_REQUEST_TOKEN}; give the job write access to id-token in its permissions`;
+        case 'bad_token':
+            return `the token the request to ${named} for an ID token is made with holds a character its header cannot carry as it is written`;
         case 'address':
             return `${named} names an address for ID tokens that is not https, nor plain http to this machine`;
         case 'refused':
