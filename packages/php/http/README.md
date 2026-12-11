@@ -90,7 +90,8 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   query or fragment; `Base::endpoint` also takes a query. It is read byte by
   byte from the text and kept as written, which `asStr` gives back;
   `isPlain`, `path`, `query`, `isOrigin` and `origin` read it, and `holds`
-  says whether a URL is below it by its origin and path. `Base::originOf`
+  says whether a URL is below it by its origin and path, one with a login
+  below none. `Base::originOf`
   writes any `http` or `https` URL's origin as a browser compares it: the
   scheme and host in lower case, no login, and the scheme's own port left
   out. A `BaseError` names its `BaseFault` and never the text.
@@ -124,9 +125,11 @@ Timestamp::parse('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   header redacted and the body by its length. `replacing` sets a header alone, in
   place of any of its name, and `repeats` says whether it may be sent again
   where it failed in a way that may pass, as a `GET` or a `HEAD` may. A
-  header whose name is no token, or whose value holds a carriage return, a
-  line feed or a NUL, is refused with a `HeaderError`, which names the byte
-  of its fault and neither the name nor the value.
+  header whose name is no token, or whose value is no field-value of RFC
+  9110 (a control byte but a tab, or a space or a tab at either end), is
+  refused with a `HeaderError`, which names the byte of its fault and
+  neither the name nor the value; `Headers::unwritable` is the rule, for
+  whatever else writes or reads a header.
 - `Reference::split` parts a text as RFC 3986 does, and
   `Reference::resolve` resolves a reference against a base strictly as its
   section 5.2 says, decoding nothing.

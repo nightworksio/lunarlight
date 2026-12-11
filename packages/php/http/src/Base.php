@@ -222,8 +222,11 @@ final readonly class Base implements Stringable
     }
 
     /**
-     * Whether `url` is below it, where its credential may go: of the same origin, with a path that
-     * is its path, its `/` at the end left out, and then a `/` and more.
+     * Whether `url` is below it, where its credential may go: of the same origin, with no login,
+     * with a path that is its path, its `/` at the end left out, and then a `/` and more.
+     *
+     * A URL with a login in it is below no base, as no base has one: a client sends the login on as
+     * a credential of its own, beside the base's.
      *
      * The path is compared as it is written, so it is below only where a client sends that path:
      * one with a `\`, which a client reads as a `/`, a byte that is not printable ASCII, among them
@@ -233,9 +236,11 @@ final readonly class Base implements Stringable
     public function holds(#[SensitiveParameter] string $url): bool
     {
         $root = rtrim($this->path(), '/');
-        $path = Reference::split($url)->path();
+        $parts = Reference::split($url);
+        $path = $parts->path();
 
         return self::originOf($url) === $this->origin()
+            && !str_contains($parts->authority() ?? '', '@')
             && self::sentAsWritten($path)
             && str_starts_with($path, $root)
             && substr($path, \strlen($root), 1) === '/';

@@ -115,7 +115,8 @@ final class BaseTest extends TestCase
         foreach ([
             ['https://git.example/api/v4/projects', true],
             ['https://GIT.example:443/api/v4/projects?page=2', true],
-            ['https://user@git.example/api/v4/x', true],
+            ['https://user@git.example/api/v4/x', false],
+            ['https://user:pass@git.example/api/v4/x', false],
             ['https://git.example/api/v4/', true],
             ['https://git.example/api/v4', false],
             ['https://git.example/api/v40/x', false],
@@ -292,14 +293,15 @@ final class BaseTest extends TestCase
             "https://hub.docker.com/v2/.\t./admin",
             "https://hub.docker.com/v2/\n",
             'https://hub.docker.com/v2/répo',
+            // A login, which a client sends on as a credential of its own; an encoded `\` is a
+            // login's to both readers.
+            'https://user@hub.docker.com/v2/x',
+            'https://evil.example%5C@hub.docker.com/v2/x',
         ] as $url) {
             self::assertFalse($base->holds($url), json_encode($url, JSON_THROW_ON_ERROR));
         }
         foreach ([
             'https://hub.docker.com/v2/x?page=2',
-            'https://user@hub.docker.com/v2/x',
-            // An encoded `\` is a login's to both readers.
-            'https://evil.example%5C@hub.docker.com/v2/x',
             'https://hub.docker.com/v2/x?next=..\..\@evil.example',
             'https://hub.docker.com/v2/x#..',
             'https://hub.docker.com/v2/...',

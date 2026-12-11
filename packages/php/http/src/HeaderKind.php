@@ -12,7 +12,10 @@ enum HeaderKind: string
      * of ``!#$%&'*+-.^_`|~``.
      */
     case Name = 'name';
-    /** Its value holds a carriage return, a line feed or a NUL. */
+    /**
+     * Its value is no field-value of RFC 9110: it holds a control byte other than a tab, or a space
+     * or a tab at either end.
+     */
     case Value = 'value';
 
     /** What is wrong, as a sentence without its full stop. */
@@ -20,7 +23,7 @@ enum HeaderKind: string
     {
         return match ($this) {
             self::Name => "a header's name is a token of RFC 9110",
-            self::Value => "a header's value holds no carriage return, line feed or NUL",
+            self::Value => "a header's value holds no control byte but a tab, and no white space at either end",
         };
     }
 }

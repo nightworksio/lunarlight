@@ -7,6 +7,7 @@ namespace Lunarlight\Http\Tests;
 use Lunarlight\Http\CallError;
 use Lunarlight\Http\CallKind;
 use Lunarlight\Http\HeaderError;
+use Lunarlight\Http\Headers;
 use Lunarlight\Http\IdempotencyKey;
 use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\Request;
@@ -38,6 +39,13 @@ final class CallTest extends TestCase
             [static fn() => $given('X-s3cr3t:', 'a'), 'name', 8],
             [static fn() => $given('', 's3cr3t'), 'name', 0],
             [static fn() => (new Request('GET', $url))->replacing('X-Token', SecretText::of("\rs3cr3t")), 'value', 0],
+            [static fn() => $given('X-Token', ' s3cr3t'), 'value', 0],
+            [static fn() => $given('X-Token', "s3cr3t\t"), 'value', 6],
+            [static fn() => $given('X-Token', 's3cr3t '), 'value', 6],
+            [static fn() => $given('X-Token', "s3\x7Fcr3t"), 'value', 2],
+            [static fn() => $given('X-Token', "s3\x01cr3t"), 'value', 2],
+            // A line feed at the end is a fault of its own, not the end of the text.
+            [static fn() => $given('X-Token', "s3 \n"), 'value', 3],
         ];
         foreach ($made as [$make, $kind, $at]) {
             try {
@@ -48,8 +56,9 @@ final class CallTest extends TestCase
                 self::assertStringNotContainsString('s3cr3t', $refused->getMessage());
             }
         }
-        $kept = $given("!#$%&'*+-.^_`|~0aZ", " s3cr3t \t\x7F\x01");
-        self::assertSame(" s3cr3t \t\x7F\x01", $kept->header('!#$%&\'*+-.^_`|~0az')?->expose());
+        $kept = $given("!#$%&'*+-.^_`|~0aZ", "s3 cr3t \téé~");
+        self::assertSame("s3 cr3t \téé~", $kept->header('!#$%&\'*+-.^_`|~0az')?->expose());
+        self::assertNull(Headers::unwritable('X-Empty', ''));
     }
 
     public function testARefusalQuotesItsBodyWithheldAndWithWhatIsNotUtf8Replaced(): void
