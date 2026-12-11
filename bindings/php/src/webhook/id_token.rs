@@ -31,15 +31,19 @@ impl IdTokenRules {
     /// The rules, as the package's `IdTokenRules` holds them: a token of one
     /// of `issuers`, for `audiences`, signed with one of `algorithms`, and
     /// each of `claims` a pattern by the name of the claim it holds. `within`
-    /// holds the durations, in seconds: `leeway`, and `maxAge` and `lifetime`
-    /// where there is one.
+    /// holds what else it is held within, each where there is one: the
+    /// durations, in seconds, `leeway`, `maxAge` and `lifetime`;
+    /// `fewestRsaBits`, which raises the fewest bits an RSA key is taken
+    /// with; and `profile`, `id_token` where it is left out, or `jwt`, a
+    /// bearer token that need name no `sub` or `iat`.
     ///
     /// # Errors
     ///
     /// A `ValueError` where no issuer or no audience is given, where an
-    /// algorithm is not one a token is signed with, and where a duration is
-    /// below zero; a `TypeError` where a duration is no whole number, or a
-    /// pattern no text.
+    /// algorithm is not one a token is signed with, where a duration or the
+    /// bits are below zero, and where the profile is neither; a `TypeError`
+    /// where a duration or the bits are no whole number, or a pattern or
+    /// the profile no text.
     #[php(sensitive(nonce, claims))]
     pub fn __construct(
         issuers: Vec<String>,
@@ -70,14 +74,26 @@ impl IdTokenRules {
             rules.insert("party".to_owned(), json!(party));
         }
         rules.insert("algorithms".to_owned(), Value::from(algorithms));
-        for (given, name) in [
-            ("leeway", "leeway"),
-            ("maxAge", "max_age"),
-            ("lifetime", "lifetime"),
+        for (given, name, said) in [
+            ("leeway", "leeway", DURATION),
+            ("maxAge", "max_age", DURATION),
+            ("lifetime", "lifetime", DURATION),
+            ("fewestRsaBits", "fewest_rsa_bits", BITS),
         ] {
-            if let Some(seconds) = seconds(within, given)? {
-                rules.insert(name.to_owned(), json!(seconds));
+            if let Some(count) = whole(within, given, said)? {
+                rules.insert(name.to_owned(), json!(count));
             }
+        }
+        if let Some(profile) = within.get("profile").filter(|profile| !profile.is_null()) {
+            let profile = profile
+                .str()
+                .ok_or_else(|| failure::type_error("a profile is a text"))?;
+            if !PROFILES.contains(&profile) {
+                return Err(failure::value_error(
+                    "a token is held to the profile id_token or jwt",
+                ));
+            }
+            rules.insert("profile".to_owned(), json!(profile));
         }
         let mut held = Map::new();
         for (name, pattern) in claims {
@@ -110,32 +126,128 @@ impl IdTokenRules {
         // A token is base64url and two dots, so one that is not UTF-8 is not
         // a token, and is refused as the engine refuses any other that is
         // not.
-        let token = std::str::from_utf8(token.into())
-            .map_err(|_| refusal(&Failure::new("malformed", WHAT).with("what", WHAT)))?;
-        let mut request = self.rules.clone();
-        request.insert("token".to_owned(), json!(token));
+        let mut request = self.request(token, now)?;
         request.insert("jwks".to_owned(), keys.0.clone());
-        if let Some(nonce) = &self.nonce {
-            request.insert("nonce".to_owned(), json!(nonce.expose()));
-        }
-        request.insert("now".to_owned(), json!(now.to_string()));
         bridge::check_id_token(&Value::Object(request).to_string())
             .map(IdToken)
             .map_err(|failure| refusal(&failure))
     }
+
+    /// `token` held to the rules with no key at `now`, this moment where
+    /// that is left out: its form, a critical member of its header, its
+    /// algorithm, its issuer, its audience and authorized party, and its
+    /// times. It answers which keys check it, and `check` then checks the
+    /// whole token, its signature first.
+    ///
+    /// Nothing is proven by it. It refuses a token that cannot pass before
+    /// keys are fetched for it, and so tells whoever presents a token which
+    /// of these rules it passes, forged or not. It never asks the nonce,
+    /// how long ago the user signed in, or the claims' patterns.
+    ///
+    /// # Errors
+    ///
+    /// The package's `Refused`, of why the token is refused, in the order
+    /// `check` asks the same.
+    #[php(sensitive(token))]
+    pub fn screen(&self, token: BinarySlice<u8>, now: Option<&Zval>) -> PhpResult<Screened> {
+        let now = time::instant(now)?;
+        let request = self.request(token, now)?;
+        let screened = bridge::screen_id_token(&Value::Object(request).to_string())
+            .map_err(|failure| refusal(&failure))?;
+        let screened = json::read(&screened)?;
+        let said = |name: &str| {
+            screened
+                .get(name)
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
+        Ok(Screened {
+            issuer: said("issuer").unwrap_or_default(),
+            key_id: said("key_id"),
+        })
+    }
 }
 
-/// The duration `name` of `within`, in seconds, where it holds one.
-fn seconds(within: &ZendHashTable, name: &str) -> PhpResult<Option<u64>> {
-    let Some(seconds) = within.get(name).filter(|seconds| !seconds.is_null()) else {
+/// The profiles a token is held to, as the bridge names them.
+const PROFILES: [&str; 2] = ["id_token", "jwt"];
+
+impl IdTokenRules {
+    /// What the bridge is handed of `token` at `now`, with every rule but
+    /// the keys.
+    ///
+    /// # Errors
+    ///
+    /// The package's `Refused` where `token` is not UTF-8, as no token is.
+    fn request(
+        &self,
+        token: BinarySlice<u8>,
+        now: jiff::Timestamp,
+    ) -> PhpResult<Map<String, Value>> {
+        // A token is base64url and two dots, so one that is not UTF-8 is not
+        // a token, and is refused as the engine refuses any other that is
+        // not.
+        let token = std::str::from_utf8(token.into())
+            .map_err(|_| refusal(&Failure::new("malformed", WHAT).with("what", WHAT)))?;
+        let mut request = self.rules.clone();
+        request.insert("token".to_owned(), json!(token));
+        if let Some(nonce) = &self.nonce {
+            request.insert("nonce".to_owned(), json!(nonce.expose()));
+        }
+        request.insert("now".to_owned(), json!(now.to_string()));
+        Ok(request)
+    }
+}
+
+/// A token that passed the screen: which keys check it. Nothing is proven
+/// by it.
+#[php_class]
+#[php(name = "Lunarlight\\Native\\Webhook\\Screened")]
+#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
+pub struct Screened {
+    issuer: String,
+    key_id: Option<String>,
+}
+
+#[php_impl]
+impl Screened {
+    /// Who issued it, as the rules name it: whose keys check it.
+    #[php(getter)]
+    pub fn get_issuer(&self) -> String {
+        self.issuer.clone()
+    }
+
+    /// The key its header names, its `kid`, or nothing: the only key of the
+    /// issuer's set.
+    #[php(getter)]
+    pub fn get_key_id(&self) -> Option<String> {
+        self.key_id.clone()
+    }
+}
+
+/// What a duration is refused with: where it is no whole number, and where
+/// it is below zero.
+const DURATION: [&str; 2] = [
+    "a duration is a whole number of seconds",
+    "a duration is a number of seconds, from zero",
+];
+
+/// What a number of bits is refused with, as a duration is.
+const BITS: [&str; 2] = [
+    "a number of bits is a whole number",
+    "a number of bits is a whole number, from zero",
+];
+
+/// The whole number `name` of `within`, from zero, where it holds one,
+/// refused with what `said` says.
+fn whole(within: &ZendHashTable, name: &str, said: [&str; 2]) -> PhpResult<Option<u64>> {
+    let [no_whole, below_zero] = said;
+    let Some(count) = within.get(name).filter(|count| !count.is_null()) else {
         return Ok(None);
     };
-    let seconds = seconds
-        .long()
-        .ok_or_else(|| failure::type_error("a duration is a whole number of seconds"))?;
-    u64::try_from(seconds)
+    let count = count.long().ok_or_else(|| failure::type_error(no_whole))?;
+    u64::try_from(count)
         .map(Some)
-        .map_err(|_| failure::value_error("a duration is a number of seconds, from zero"))
+        .map_err(|_| failure::value_error(below_zero))
 }
 
 /// What a checked ID token says. Nothing shows who it is about.

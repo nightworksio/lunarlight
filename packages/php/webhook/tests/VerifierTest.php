@@ -481,7 +481,8 @@ final class VerifierTest extends TestCase
         } catch (Refused $refused) {
             self::assertSame($reason, $refused->reason);
             self::assertSame($what, $refused->what);
-            self::assertSame($reason->message($what ?? ''), $refused->getMessage());
+            // Which time is not accepted is said where the extension refused it.
+            self::assertSame($reason->message($what ?? '', $refused->timing), $refused->getMessage());
 
             return $refused;
         }

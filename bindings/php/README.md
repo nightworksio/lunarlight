@@ -27,7 +27,7 @@ packages.
 | Component | Native classes | Composer package |
 |-----------|----------------|------------------|
 | `redact` | `Keys`, `Shape`, `Redactor`, `Stream`, `Report`, `Gate`, `Alike`, `Spelling` | `nightworksio/lunarlight-redact` |
-| `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`, `IdTokenRules`, `IdToken` | `nightworksio/lunarlight-webhook` |
+| `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`, `IdTokenRules`, `Screened`, `IdToken` | `nightworksio/lunarlight-webhook` |
 | `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
 | `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | `nightworksio/lunarlight-statement` |
 | `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable`, `Unevaluable` | `nightworksio/lunarlight-messageformat` |
@@ -107,9 +107,12 @@ licences and sources, and `vectors.sh`; its advisories are
 checks that PHP loads it and that every component it carries registers the
 main workspace's version, which each component's manifest takes. It then
 runs the tests under `tests/` with the extension loaded, on the tools the PHP
-packages share in `packages/php/tools`: the vectors of `statement` and
-`messageformat`, answered by their native classes as the crates' own runners
-answer them, and the tests above.
+packages share in `packages/php/tools`: the vectors of `statement`,
+`messageformat` and `webhook`, answered by their native classes as the crates'
+own runners answer them, and the tests above. Webhook's package passes over
+the ID tokens and the cases that name which time is not accepted, a critical
+header or an unfit key, which its own code does not tell apart; the
+extension answers every one.
 
 `library.sh` builds the library every test loads, and prints where it is.
 Where `LUNARLIGHT_PHP_EXTENSION` names one already built, it builds nothing.

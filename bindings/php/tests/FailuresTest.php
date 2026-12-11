@@ -147,6 +147,8 @@ final class FailuresTest extends TestCase
             ...$with,
         ]);
         $rules();
+        $rules(['within' => ['fewestRsaBits' => PHP_INT_MAX, 'profile' => 'jwt']]);
+        $rules(['within' => ['fewestRsaBits' => null, 'profile' => null]]);
         $refused = [
             [['issuers' => []], ValueError::class, 'an ID token is held to one issuer and one audience at least'],
             [['audiences' => []], ValueError::class, 'an ID token is held to one issuer and one audience at least'],
@@ -159,6 +161,14 @@ final class FailuresTest extends TestCase
                 'a duration is a number of seconds, from zero',
             ],
             [['within' => ['leeway' => 'soon']], TypeError::class, 'a duration is a whole number of seconds'],
+            [
+                ['within' => ['fewestRsaBits' => -1]],
+                ValueError::class,
+                'a number of bits is a whole number, from zero',
+            ],
+            [['within' => ['fewestRsaBits' => 2.5]], TypeError::class, 'a number of bits is a whole number'],
+            [['within' => ['profile' => 'saml']], ValueError::class, 'a token is held to the profile id_token or jwt'],
+            [['within' => ['profile' => 1]], TypeError::class, 'a profile is a text'],
             [['claims' => ['repository' => 1]], TypeError::class, 'a claim is held to a pattern that is a text'],
         ];
         foreach ($refused as [$with, $class, $message]) {

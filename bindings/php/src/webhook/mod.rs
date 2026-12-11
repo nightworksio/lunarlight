@@ -4,11 +4,13 @@
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
 //! `IdTokenRules`, `IdToken`, and in a build with `webhook-sign`
 //! `PrivateKey` and `Signer`, take and give what the package's classes of
-//! the same names do. Where the
-//! package takes one of its enums, `Vendor`, `Hash` or `Encoding`, the native
-//! class takes the case or its value; `Verified::$proof` is the package's
-//! `Proof`. A refusal is the package's `Refused`, of the same reason, and a
-//! refusal to sign its `Unsigned`.
+//! the same names do. `IdTokenRules` takes a token's profile and its floor
+//! of RSA bits beside, and screens a token with no key into a `Screened`.
+//! Where the package takes one of its enums, `Vendor`, `Hash` or
+//! `Encoding`, the native class takes the case or its value;
+//! `Verified::$proof` is the package's `Proof`. A refusal is the package's
+//! `Refused`, of the same reason, with its `Timing` where a time is not
+//! accepted, and a refusal to sign its `Unsigned`.
 //!
 //! The bridge hands the engine the pure implementation of the ports of
 //! `crypto`, and the package's store answers the bridge's questions when a
@@ -33,7 +35,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{failure, json, php};
 
-pub(crate) use id_token::{IdToken, IdTokenRules};
+pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use verified::Verified;
 
 /// The classes of the component, and of signing where the build carries it.
@@ -47,31 +49,35 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<OpenId>()
         .class::<Jwks>()
         .class::<IdTokenRules>()
+        .class::<Screened>()
         .class::<IdToken>();
     #[cfg(feature = "webhook-sign")]
     let module = module.class::<sign::PrivateKey>().class::<sign::Signer>();
     module
 }
 
-/// The package's `Refused` for what the bridge refused, of its kind and
-/// with what it is about. A failure of the bridge's own, which no caller
-/// can have caused, is an `Error`.
-///
-/// The package's `Reason` names a critical header and an unfit key as it
-/// names an algorithm that is not accepted, `algorithm`, and has no place
-/// for which time is not accepted: the extension answers as the package
-/// does.
+/// The package's `Refused` for what the bridge refused, of its kind, with
+/// what it is about, and with which time is not accepted, as the package's
+/// `Timing`. A failure of the bridge's own, which no caller can have
+/// caused, is an `Error`.
 fn refusal(failure: &Failure) -> PhpException {
     if [Failure::REQUEST, Failure::UNANSWERED].contains(&failure.kind) {
         return failure::failed("the engine did not answer", &failure.message);
     }
-    let what = failure.detail.get("what").and_then(Value::as_str);
-    let kind = match failure.kind {
-        "critical" | "unfit_key" => "algorithm",
-        kind => kind,
-    };
-    let made = failure::case("Lunarlight\\Webhook\\Reason", kind)
-        .and_then(|reason| failure::new("Lunarlight\\Webhook\\Refused", vec![&reason, &what]));
+    let said = |name: &str| failure.detail.get(name).and_then(Value::as_str);
+    let what = said("what");
+    let made = said("timing")
+        .map(|timing| failure::case("Lunarlight\\Webhook\\Timing", timing))
+        .transpose()
+        .and_then(|timing| {
+            // A refusal of no time names none, which PHP is handed as null.
+            let timing = timing.unwrap_or_else(Zval::new);
+            let reason = failure::case("Lunarlight\\Webhook\\Reason", failure.kind)?;
+            failure::new(
+                "Lunarlight\\Webhook\\Refused",
+                vec![&reason, &what, &timing],
+            )
+        });
     failure::thrown_or(made)
 }
 

@@ -533,7 +533,7 @@ namespace Lunarlight\Native\Webhook {
          * @param list<string> $issuers
          * @param list<string> $audiences
          * @param list<string> $algorithms
-         * @param array{leeway: int, maxAge: ?int, lifetime: ?int} $within
+         * @param array{leeway?: ?int, maxAge?: ?int, lifetime?: ?int, fewestRsaBits?: ?int, profile?: ?string} $within
          * @param array<string> $claims
          */
         public function __construct(
@@ -555,6 +555,20 @@ namespace Lunarlight\Native\Webhook {
             Jwks $keys,
             ?\DateTimeInterface $now = null,
         ): IdToken {}
+
+        /** @throws \Lunarlight\Webhook\Refused */
+        public function screen(
+            #[\SensitiveParameter]
+            string $token,
+            ?\DateTimeInterface $now = null,
+        ): Screened {}
+    }
+
+    final class Screened
+    {
+        public readonly string $issuer;
+
+        public readonly ?string $keyId;
     }
 
     final class IdToken

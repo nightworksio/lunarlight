@@ -4,8 +4,8 @@
 # component it carries, and each part of one such as webhook-sign, has its
 # version, the main workspace's, which every component's manifest takes.
 # Then it runs the tests under `tests/` with the extension loaded: the
-# vectors of the components without a Composer package, answered by their
-# native classes, and that nothing the extension holds can be printed.
+# vectors of statement, messageformat and webhook, answered by their native
+# classes, and that nothing the extension holds can be printed.
 #
 # It needs what library.sh needs: PHP 8.4 or later with php-config, and
 # libclang.

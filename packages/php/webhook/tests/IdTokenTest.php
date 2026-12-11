@@ -210,10 +210,12 @@ final class IdTokenTest extends TestCase
             ['alg' => 'HS256', 'kid' => 'ed'],
             ['alg' => 'eddsa', 'kid' => 'ed'],
             ['kid' => 'ed'],
-            ['alg' => 'EdDSA', 'kid' => 'ed', 'crit' => ['exp']],
-            ['alg' => 'EdDSA', 'kid' => 'ed', 'crit' => null],
         ] as $head) {
             self::assertRefusedAs(Reason::Algorithm, self::signed(head: $head));
+        }
+        foreach ([['exp'], null] as $critical) {
+            $head = ['alg' => 'EdDSA', 'kid' => 'ed', 'crit' => $critical];
+            self::assertRefusedAs(self::told(Reason::Critical), self::signed(head: $head));
         }
         self::assertRefusedAs(Reason::Algorithm, self::signed(), ['algorithms' => [Algorithm::RsaPkcs1Sha256]]);
         self::assertSame(self::ISSUER, self::check(self::signed(), ['algorithms' => [Algorithm::Ed25519]])->issuer);
@@ -229,7 +231,7 @@ final class IdTokenTest extends TestCase
         self::assertRefusedAs(Reason::UnknownKey, $unnamed);
         self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], []);
         self::assertRefusedAs(Reason::UnknownKey, self::signed(head: ['alg' => 'EdDSA', 'kid' => 'other']));
-        self::assertRefusedAs(Reason::Algorithm, $unnamed, [], [self::$rsaKey]);
+        self::assertRefusedAs(self::told(Reason::UnfitKey), $unnamed, [], [self::$rsaKey]);
         // A member that is no key is passed over, and leaves no key to take.
         self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], [null]);
         self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], ['key']);
@@ -247,8 +249,8 @@ final class IdTokenTest extends TestCase
         yield 'of an elliptic curve' => [['kty' => 'EC'], Reason::UnusableKey];
         yield 'on another curve' => [['crv' => 'X25519'], Reason::UnusableKey];
         yield 'on no curve' => [['crv' => null], Reason::UnusableKey];
-        yield 'for another algorithm' => [['alg' => 'RS256'], Reason::Algorithm];
-        yield 'for encryption' => [['use' => 'enc'], Reason::Algorithm];
+        yield 'for another algorithm' => [['alg' => 'RS256'], self::told(Reason::UnfitKey)];
+        yield 'for encryption' => [['use' => 'enc'], self::told(Reason::UnfitKey)];
         yield 'too short' => [['x' => 'AAAA'], Reason::UnusableKey];
         yield 'not base64' => [['x' => '!!'], Reason::UnusableKey];
         yield 'a number' => [['x' => 1], Reason::UnusableKey];
@@ -270,7 +272,10 @@ final class IdTokenTest extends TestCase
         self::assertSame(self::ISSUER, self::check(self::signed(), [], [$key])->issuer);
         $rsa = self::signed(head: ['alg' => 'RS256', 'kid' => 'rsa'], by: 'rsa');
         self::assertRefusedAs(Reason::UnusableKey, $rsa, [], [[...self::$rsaKey, 'n' => 'AQAB']]);
-        self::assertRefusedAs(Reason::Algorithm, self::signed(head: ['alg' => 'RS256', 'kid' => 'ed'], by: 'rsa'));
+        self::assertRefusedAs(
+            self::told(Reason::UnfitKey),
+            self::signed(head: ['alg' => 'RS256', 'kid' => 'ed'], by: 'rsa'),
+        );
     }
 
     public function testASignatureThatDoesNotHoldIsWrong(): void
@@ -628,6 +633,15 @@ final class IdTokenTest extends TestCase
             return $refused;
         }
         throw new LogicException('it was accepted');
+    }
+
+    /**
+     * `reason`, where the extension checks the token: the package's own code names a critical
+     * header and an unfit key as an algorithm that is not accepted.
+     */
+    private static function told(Reason $reason): Reason
+    {
+        return Extension::answers('webhook') ? $reason : Reason::Algorithm;
     }
 
     /**
