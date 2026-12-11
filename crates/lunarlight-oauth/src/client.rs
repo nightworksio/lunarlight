@@ -4,7 +4,7 @@ use lunarlight_http::Authorization;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::error::{Error, Reason};
-use crate::form::{Form, encoded};
+use crate::form::{Encoding, Form};
 
 /// What a client assertion is, to the token endpoint (RFC 7523, section
 /// 2.2).
@@ -114,14 +114,15 @@ impl Client {
         Ok(form)
     }
 
-    /// The `Authorization` header it sends, where it sends one.
+    /// The `Authorization` header it sends, where it sends one, its id and
+    /// its secret each written in `encoding`, as the body is.
     ///
     /// # Errors
     ///
     /// [`Reason::Setting`] where its id or its secret is empty, or where
     /// HTTP Basic cannot carry them: a client that proves itself so never
     /// asks without its proof.
-    pub(crate) fn authorization(&self) -> Result<Option<SecretText>, Error> {
+    pub(crate) fn authorization(&self, encoding: Encoding) -> Result<Option<SecretText>, Error> {
         let (Some(id), Proof::Basic(secret)) = (&self.id, &self.proof) else {
             return Ok(None);
         };
@@ -133,8 +134,8 @@ impl Client {
         // by the time HTTP Basic carries them, and the writer writes them.
         // Were the writer to refuse them all the same, the request is
         // refused here rather than sent without the client's proof.
-        let password = Secret::new(encoded(secret.expose()));
-        Authorization::basic_header(&encoded(id), &password)
+        let password = Secret::new(encoding.encoded(secret.expose()));
+        Authorization::basic_header(&encoding.encoded(id), &password)
             .map(Some)
             .ok_or(Error::new(Reason::Setting))
     }
@@ -156,20 +157,40 @@ mod tests {
         // RFC 6749, section 4.4.2: the client s6BhdRkqt3 and its secret.
         let client = Client::basic("s6BhdRkqt3", secret("gX1fBat3bV"));
         assert_eq!(
-            client.authorization().unwrap().unwrap().expose().as_str(),
+            client
+                .authorization(Encoding::Form)
+                .unwrap()
+                .unwrap()
+                .expose()
+                .as_str(),
             "Basic czZCaGRSa3F0MzpnWDFmQmF0M2JW"
         );
-        assert_eq!(client.form().unwrap().written(), "");
+        assert_eq!(client.form().unwrap().written(Encoding::Form), "");
         let encoded = Client::basic("a:b", secret("c d"));
         assert_eq!(
-            encoded.authorization().unwrap().unwrap().expose().as_str(),
+            encoded
+                .authorization(Encoding::Form)
+                .unwrap()
+                .unwrap()
+                .expose()
+                .as_str(),
             format!("Basic {}", STANDARD.encode("a%3Ab:c+d"))
+        );
+        // Written with RFC 3986's unreserved characters where the body is.
+        assert_eq!(
+            encoded
+                .authorization(Encoding::Unreserved)
+                .unwrap()
+                .unwrap()
+                .expose()
+                .as_str(),
+            format!("Basic {}", STANDARD.encode("a%3Ab:c%20d"))
         );
         // A control character is carried too, encoded: none is dropped.
         let controlled = Client::basic("a\tb", secret("c\r\nd\u{7f}"));
         assert_eq!(
             controlled
-                .authorization()
+                .authorization(Encoding::Form)
                 .unwrap()
                 .unwrap()
                 .expose()
@@ -181,26 +202,35 @@ mod tests {
     #[test]
     fn every_other_proof_is_in_the_body() {
         assert_eq!(
-            Client::public("app").form().unwrap().written(),
+            Client::public("app")
+                .form()
+                .unwrap()
+                .written(Encoding::Form),
             "client_id=app"
         );
-        assert_eq!(Client::unnamed().form().unwrap().written(), "");
         assert_eq!(
-            Client::post("app", secret("s")).form().unwrap().written(),
+            Client::unnamed().form().unwrap().written(Encoding::Form),
+            ""
+        );
+        assert_eq!(
+            Client::post("app", secret("s"))
+                .form()
+                .unwrap()
+                .written(Encoding::Form),
             "client_id=app&client_secret=s"
         );
         assert_eq!(
             Client::assertion(Some("app"), secret("eyJ.e.s"))
                 .form()
                 .unwrap()
-                .written(),
+                .written(Encoding::Form),
             "client_id=app&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=eyJ.e.s"
         );
         assert_eq!(
             Client::assertion(None, secret("eyJ.e.s"))
                 .form()
                 .unwrap()
-                .written(),
+                .written(Encoding::Form),
             "client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion=eyJ.e.s"
         );
         for client in [
@@ -208,7 +238,7 @@ mod tests {
             Client::unnamed(),
             Client::post("app", secret("s")),
         ] {
-            assert_eq!(client.authorization(), Ok(None));
+            assert_eq!(client.authorization(Encoding::Form), Ok(None));
         }
     }
 
@@ -229,7 +259,10 @@ mod tests {
             Client::basic("", secret("s")),
             Client::basic("app", secret("")),
         ] {
-            assert_eq!(client.authorization(), Err(Error::new(Reason::Setting)));
+            assert_eq!(
+                client.authorization(Encoding::Form),
+                Err(Error::new(Reason::Setting))
+            );
         }
     }
 }

@@ -18,16 +18,21 @@
 //!   [`Exchange`] (RFC 8693), the authorization code with its PKCE
 //!   verifier, or a grant of another type. [`Grant::request`] writes it as
 //!   a [`Request`](lunarlight_http::Request) for the endpoint the caller
-//!   names.
+//!   names: its body in the order RFC 6749 lists the parameters in and the
+//!   URL Standard's [`Encoding`], or in an order and an encoding the caller
+//!   names, read within a bound the caller may narrow, and with the
+//!   `User-Agent` it names.
 //! - [`Client`], the client it is asked for by, and how it proves it: its
 //!   secret in Basic or in the body, or a JWT, such as one a CI job is
 //!   given, that a federated credential trusts in place of a secret.
 //! - [`Assertion`], a JWT a client or a service account signs through the
-//!   [`Signer`](lunarlight_crypto::Signer) port.
+//!   [`Signer`](lunarlight_crypto::Signer) port, its claims in the order
+//!   RFC 7523 lists them or in one the caller names.
 //! - [`Token`], an answer read: the access token and what came with it,
 //!   each token a [`Secret`](lunarlight_secret::Secret), the body wiped once
 //!   read. [`Held`] holds the access token until a margin before its end,
-//!   by the [`Clock`](lunarlight_clock::Clock) it is handed.
+//!   by the [`Clock`](lunarlight_clock::Clock) it is handed, or a token the
+//!   caller read until the instant it names.
 //! - [`Authorization`], the URL a browser is sent to for a code, with its
 //!   [`State`] and the challenge of its PKCE [`Verifier`] (RFC 7636), and
 //!   [`callback`], the code it comes back with.
@@ -80,6 +85,7 @@ pub use authorization::{Authorization, callback};
 pub use client::{CLIENT_ASSERTION_TYPE, Client};
 pub use discovery::{Metadata, WellKnown};
 pub use error::{Error, Reason};
+pub use form::Encoding;
 pub use grant::{Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, token_type};
 pub use held::Held;
 pub use pkce::{DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier};

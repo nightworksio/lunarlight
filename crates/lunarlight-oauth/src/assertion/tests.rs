@@ -189,3 +189,40 @@ fn an_assertion_counts_its_seconds_down_before_1970_too() {
         assert_eq!(claims["exp"], json!(issued + 300), "{at}");
     }
 }
+
+#[test]
+fn the_claims_are_written_in_the_order_a_caller_names() {
+    let assertion = Assertion::new(
+        "robot@project.iam.example.com",
+        "releases@example.org",
+        "https://oauth2.example.com/token",
+        at(1_000),
+        Duration::from_secs(3600),
+    )
+    .claim("scope", "mail.send");
+    let written = |assertion: &Assertion| {
+        let input = assertion.signing_input(Algorithm::RsaPkcs1Sha256).unwrap();
+        let (_, claims) = input.split_once('.').unwrap();
+        String::from_utf8(URL_SAFE_NO_PAD.decode(claims).unwrap()).unwrap()
+    };
+    assert_eq!(
+        written(
+            &assertion
+                .clone()
+                .order(&["iss", "scope", "aud", "exp", "iat", "sub"])
+        ),
+        r#"{"iss":"robot@project.iam.example.com","scope":"mail.send","aud":"https://oauth2.example.com/token","exp":4600,"iat":1000,"sub":"releases@example.org"}"#
+    );
+    // What the order does not name follows it as it was, and a name it
+    // does not write is passed over.
+    assert_eq!(
+        written(&assertion.clone().order(&["scope", "jti", "exp"])),
+        r#"{"scope":"mail.send","exp":4600,"iss":"robot@project.iam.example.com","sub":"releases@example.org","aud":"https://oauth2.example.com/token","iat":1000}"#
+    );
+    assert_eq!(
+        assertion
+            .order(&["iss", "sub", "iss"])
+            .signing_input(Algorithm::RsaPkcs1Sha256),
+        Err(Error::new(Reason::Setting))
+    );
+}

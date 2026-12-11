@@ -7,7 +7,7 @@ use lunarlight_secret::Secret;
 use crate::address::{Tail, secure, with_query};
 use crate::answer::is_code;
 use crate::error::{Error, Reason};
-use crate::form::{Form, Value};
+use crate::form::{Encoding, Form, Value};
 use crate::pkce::{State, Verifier};
 
 /// What a browser is sent to the authorization endpoint with.
@@ -119,7 +119,10 @@ impl Authorization {
         self.result.clone()?;
         let mut form = self.form.clone();
         form.then(&self.added)?;
-        Ok(Secret::new(with_query(endpoint, &form.written())))
+        Ok(Secret::new(with_query(
+            endpoint,
+            &form.written(Encoding::Form),
+        )))
     }
 }
 

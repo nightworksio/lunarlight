@@ -1,3 +1,5 @@
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use lunarlight_testkit::exchange::header;
 
 use super::*;
@@ -312,4 +314,134 @@ fn plain_http_elsewhere_is_written_for_only_where_it_is_allowed() {
         .unwrap();
     assert_eq!(request.url.expose().as_str(), endpoint);
     assert_eq!(body(&request), "grant_type=client_credentials&scope=read");
+}
+
+#[test]
+fn a_refresh_is_written_in_the_order_its_caller_names() {
+    let order = ["grant_type", "client_id", "refresh_token", "client_secret"];
+    let request = Grant::refresh(secret("refresh"))
+        .order(&order)
+        .request(
+            "https://oauth2.example.com/token",
+            &Client::post("client.apps", secret("secret")),
+        )
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=refresh_token&client_id=client.apps&refresh_token=refresh&client_secret=secret"
+    );
+    // A name the body does not send is passed over: one order serves a
+    // public client too.
+    let public = Grant::refresh(secret("refresh"))
+        .order(&order)
+        .request(
+            "https://oauth2.example.com/token",
+            &Client::public("client.apps"),
+        )
+        .unwrap();
+    assert_eq!(
+        body(&public),
+        "grant_type=refresh_token&client_id=client.apps&refresh_token=refresh"
+    );
+}
+
+#[test]
+fn what_an_order_does_not_name_follows_it_as_it_was_and_a_name_given_again_stays_together() {
+    let request = Grant::token_exchange(Exchange::new(secret("jwt"), token_type::JWT))
+        .audience("a")
+        .scope("s")
+        .audience("b")
+        .order(&["subject_token", "audience"])
+        .request("https://sts.example.com/token", &Client::unnamed())
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "subject_token=jwt&audience=a&audience=b&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&scope=s&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt"
+    );
+}
+
+#[test]
+fn an_order_that_names_a_parameter_twice_is_refused() {
+    let refused = Grant::client_credentials()
+        .order(&["scope", "grant_type", "scope"])
+        .request("https://server.example.com/token", &rfc_client());
+    assert_eq!(refused.unwrap_err().reason(), Reason::Setting);
+    // The first failure is the one answered.
+    let first = Grant::client_credentials()
+        .scope("")
+        .order(&["a", "a"])
+        .identified("");
+    assert_eq!(
+        first
+            .request("https://server.example.com/token", &rfc_client())
+            .unwrap_err()
+            .reason(),
+        Reason::Setting
+    );
+}
+
+#[test]
+fn a_body_is_written_with_rfc_3986_s_unreserved_characters_where_asked() {
+    let grant = Grant::client_credentials()
+        .scope("https://graph.example.com/.default a*b~c")
+        .encoding(Encoding::Unreserved);
+    let request = grant
+        .request(
+            "https://login.example.com/tenant/oauth2/v2.0/token",
+            &Client::post("app id", secret("s~cr*t+")),
+        )
+        .unwrap();
+    assert_eq!(
+        body(&request),
+        "grant_type=client_credentials&scope=https%3A%2F%2Fgraph.example.com%2F.default%20a%2Ab~c&client_id=app%20id&client_secret=s~cr%2At%2B"
+    );
+    let basic = grant
+        .request(
+            "https://login.example.com/token",
+            &Client::basic("a b", secret("c~d")),
+        )
+        .unwrap();
+    assert_eq!(
+        header(&basic, "Authorization"),
+        Some(format!("Basic {}", STANDARD.encode("a%20b:c~d")))
+    );
+}
+
+#[test]
+fn a_caller_narrows_the_answer_s_bound_and_names_its_agent() {
+    let request = Grant::client_credentials()
+        .within(16_384)
+        .within(70_000)
+        .identified("app/1.0 (+https://app.example.com)")
+        .request("https://server.example.com/token", &rfc_client())
+        .unwrap();
+    assert_eq!(request.most, 16_384);
+    let names: Vec<&str> = request
+        .headers
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        ["User-Agent", "Content-Type", "Accept", "Authorization"]
+    );
+    assert_eq!(
+        header(&request, "User-Agent").as_deref(),
+        Some("app/1.0 (+https://app.example.com)")
+    );
+    let wider = Grant::client_credentials()
+        .within(usize::MAX)
+        .request("https://server.example.com/token", &rfc_client())
+        .unwrap();
+    assert_eq!(wider.most, MOST_ANSWER_BYTES);
+}
+
+#[test]
+fn an_agent_that_cannot_be_sent_is_refused() {
+    for agent in ["", "app\r\nX-Other: 1", "app\0", "app\u{7f}"] {
+        let refused = Grant::client_credentials()
+            .identified(agent)
+            .request("https://server.example.com/token", &rfc_client());
+        assert_eq!(refused.unwrap_err().reason(), Reason::Setting, "{agent:?}");
+    }
 }

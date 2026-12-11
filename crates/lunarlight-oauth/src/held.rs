@@ -91,6 +91,15 @@ impl Held {
         slot.is_some()
     }
 
+    /// It, holding `token` until `until`, the instant it is let go at: for
+    /// a token the caller read itself, whose margin and longest time it
+    /// worked out. Neither this one's margin nor its longest time is taken
+    /// off, so a token is held exactly as long as the caller says, and one
+    /// whose instant has passed is held for no instant at all.
+    pub fn keep_until(&self, token: Secret<String>, until: Timestamp) {
+        *self.slot.write().unwrap_or_else(PoisonError::into_inner) = Some((token, until));
+    }
+
     /// It, holding nothing: for a token the service refused before its
     /// end, which is asked for again.
     pub fn forget(&self) {

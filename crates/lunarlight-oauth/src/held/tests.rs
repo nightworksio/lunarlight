@@ -85,3 +85,28 @@ fn a_held_token_is_shown_as_its_redaction() {
     let shown = format!("{held:?}");
     assert!(!shown.contains("minted"), "{shown}");
 }
+
+#[test]
+fn a_token_the_caller_read_is_held_until_the_instant_it_names() {
+    let held = Held::new().margin(Duration::from_secs(600));
+    held.keep_until(
+        Secret::new("read".to_owned()),
+        Timestamp::from_second(100).unwrap(),
+    );
+    assert_eq!(
+        held.current(&at(99)).map(|token| token.expose().clone()),
+        Some("read".to_owned())
+    );
+    assert_eq!(held.current(&at(100)), None);
+    held.keep_until(
+        Secret::new("ended".to_owned()),
+        Timestamp::from_second(0).unwrap(),
+    );
+    assert_eq!(held.current(&at(0)), None);
+    assert_eq!(
+        held.current(&at(-1)).map(|token| token.expose().clone()),
+        Some("ended".to_owned())
+    );
+    held.forget();
+    assert_eq!(held.current(&at(-1)), None);
+}

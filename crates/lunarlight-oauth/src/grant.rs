@@ -6,8 +6,8 @@ use lunarlight_secret::{Secret, SecretText};
 
 use crate::address::{Tail, secure};
 use crate::client::Client;
-use crate::error::Error;
-use crate::form::{Form, Value};
+use crate::error::{Error, Reason};
+use crate::form::{Encoding, Form, Value, order};
 use crate::pkce::Verifier;
 use crate::token::MOST_ANSWER_BYTES;
 
@@ -87,12 +87,22 @@ impl Exchange {
 /// they do not is [`extension`](Self::extension) with its own parameters.
 /// What is wrong with a value is answered by
 /// [`request`](Self::request), which writes it.
+///
+/// Its body is written in the order RFC 6749 and its extensions list the
+/// parameters in, the grant's first and the client's last, in the
+/// [`Encoding`] of the URL Standard. A caller that holds the bytes it
+/// sends to a record, or a service that reads them in one order, names
+/// another with [`order`](Self::order) and [`encoding`](Self::encoding).
 #[derive(Debug, Clone)]
 pub struct Grant {
     form: Form,
     exchange: Option<Exchange>,
     added: Form,
     http: Plain,
+    order: Vec<String>,
+    encoding: Encoding,
+    most: usize,
+    agent: Option<String>,
     result: Result<(), Error>,
 }
 
@@ -110,6 +120,10 @@ impl Grant {
             exchange: None,
             added: Form::default(),
             http: Plain::Loopback,
+            order: Vec::new(),
+            encoding: Encoding::Form,
+            most: MOST_ANSWER_BYTES,
+            agent: None,
             result,
         }
     }
@@ -226,6 +240,63 @@ impl Grant {
         }
     }
 
+    /// It, writing its body's parameters in `names`' order: those it names
+    /// first, each where it is named, and the rest after them in the order
+    /// they are written without it. A parameter given several times, as a
+    /// token exchange gives each resource, is written at its place in the
+    /// order it was given, and a name the body does not send is passed
+    /// over, so one order serves a client with a secret and one without.
+    ///
+    /// The order names the client's parameters too, such as `client_id`,
+    /// and answers a service that reads a body in an order of its own, or
+    /// a caller that holds the bytes it sends to a record. A service that
+    /// follows RFC 6749 reads the parameters in any order.
+    ///
+    /// [`request`](Self::request) refuses an order that names a parameter
+    /// twice.
+    #[must_use]
+    pub fn order(mut self, names: &[&str]) -> Self {
+        match order(names) {
+            Ok(order) => self.order = order,
+            Err(error) => self.result = self.result.and(Err(error)),
+        }
+        self
+    }
+
+    /// It, writing its body, and the client's id and secret where it sends
+    /// them in HTTP Basic, in `encoding`.
+    #[must_use]
+    pub const fn encoding(mut self, encoding: Encoding) -> Self {
+        self.encoding = encoding;
+        self
+    }
+
+    /// It, reading no more than `bytes` of the answer, nor more than
+    /// [`MOST_ANSWER_BYTES`], which [`Token::read`](crate::Token::read)
+    /// reads at most: for a caller that knows how long an answer its
+    /// service gives, and bounds what a hostile one makes it hold.
+    #[must_use]
+    pub fn within(mut self, bytes: usize) -> Self {
+        self.most = self.most.min(bytes);
+        self
+    }
+
+    /// It, saying who sends it by its `User-Agent`, `agent`: many services
+    /// refuse a request that does not say, and the rest can only complain
+    /// to a sender they can name.
+    ///
+    /// [`request`](Self::request) refuses an agent that is empty or holds a
+    /// control character, which would end the header or start another.
+    #[must_use]
+    pub fn identified(mut self, agent: &str) -> Self {
+        let control = agent.bytes().any(|byte| byte.is_ascii_control());
+        if agent.is_empty() || control {
+            self.result = self.result.and(Err(Error::new(Reason::Setting)));
+        }
+        self.agent = Some(agent.to_owned());
+        self
+    }
+
     /// It, with `name` set to `value` once.
     fn added(mut self, name: &str, value: Value) -> Self {
         self.result = self.result.and_then(|()| self.added.add(name, value));
@@ -243,10 +314,12 @@ impl Grant {
     ///
     /// It is a `POST` of a form, which carries credentials and so is
     /// sealed: shown by its length alone. It asks for JSON and reads at
-    /// most [`MOST_ANSWER_BYTES`] of the answer, which
-    /// [`Token::read`](crate::Token::read) reads. It says nothing of who
-    /// sends it: a service that asks for a `User-Agent` is given the
-    /// caller's, with [`Request::identified`].
+    /// most [`MOST_ANSWER_BYTES`] of the answer, or less where
+    /// [`within`](Self::within) says, which
+    /// [`Token::read`](crate::Token::read) reads. Its headers are the
+    /// `User-Agent` where [`identified`](Self::identified) names one, the
+    /// `Content-Type`, the `Accept` and the client's `Authorization` where
+    /// it sends one, in that order.
     ///
     /// # Errors
     ///
@@ -254,8 +327,9 @@ impl Grant {
     /// credential may be sent to, plain `http` elsewhere than this machine
     /// among them unless [`allowing_http`](Self::allowing_http) allows it,
     /// and
-    /// [`Reason::Setting`](crate::Reason::Setting) where a value is empty
-    /// or a parameter is named twice, its own and the client's together.
+    /// [`Reason::Setting`](crate::Reason::Setting) where a value is empty,
+    /// a parameter is named twice, its own and the client's together, the
+    /// order names one twice, or the agent cannot be sent.
     pub fn request(&self, endpoint: &str, client: &Client) -> Result<Request, Error> {
         let endpoint = secure(endpoint, Tail::Query, self.http)?;
         self.result.clone()?;
@@ -265,15 +339,20 @@ impl Grant {
             form.then(&exchange.form()?)?;
         }
         form.then(&client.form()?)?;
-        let mut request = Request::new(Method::Post, SecretText::plain(endpoint))
+        let body = form.ordered(&self.order).written(self.encoding);
+        let mut request = Request::new(Method::Post, SecretText::plain(endpoint));
+        if let Some(agent) = &self.agent {
+            request = request.identified(agent);
+        }
+        request = request
             .header(
                 "Content-Type",
                 SecretText::plain("application/x-www-form-urlencoded"),
             )
             .accepting(media::JSON)
-            .at_most(MOST_ANSWER_BYTES)
-            .sealed_body(form.written());
-        if let Some(authorization) = client.authorization()? {
+            .at_most(self.most)
+            .sealed_body(body);
+        if let Some(authorization) = client.authorization(self.encoding)? {
             request = request.header("Authorization", authorization);
         }
         Ok(request)

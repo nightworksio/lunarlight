@@ -6,10 +6,10 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
 use lunarlight_crypto::{Algorithm, Signer, SigningKey, jws};
-use lunarlight_json::New;
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Reason};
+use crate::form::{order, ordered};
 
 /// The claims this writes itself, which [`Assertion::claim`] may not name.
 const REGISTERED: [&str; 6] = ["iss", "sub", "aud", "iat", "exp", "jti"];
@@ -21,7 +21,8 @@ const REGISTERED: [&str; 6] = ["iss", "sub", "aud", "iat", "exp", "jti"];
 /// by a service account that acts for a user of its domain; or as the
 /// client's proof, [`Client::assertion`](crate::Client::assertion), in
 /// place of a secret. Its claims are written in one order, with no space,
-/// so the bytes signed are the same in every language.
+/// so the bytes signed are the same in every language: the order RFC 7523
+/// lists them in, or the one [`order`](Self::order) names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Assertion {
     issuer: String,
@@ -32,6 +33,7 @@ pub struct Assertion {
     id: Option<String>,
     key_id: Option<String>,
     claims: Vec<(String, String)>,
+    order: Result<Vec<String>, Error>,
 }
 
 impl Assertion {
@@ -60,6 +62,7 @@ impl Assertion {
             id: None,
             key_id: None,
             claims: Vec::new(),
+            order: Ok(Vec::new()),
         }
     }
 
@@ -87,20 +90,39 @@ impl Assertion {
         self
     }
 
+    /// It, writing its claims in `names`' order: those it names first, each
+    /// where it is named, and the rest after them in the order they are
+    /// written without it. The names are those it writes itself and those
+    /// added with [`claim`](Self::claim) alike, and a name it does not
+    /// write is passed over.
+    ///
+    /// A signature is made over the claims as they are written, so an
+    /// order is for a caller that holds the bytes it signs to a record: a
+    /// service reads the claims in any order.
+    /// [`signing_input`](Self::signing_input) refuses an order that names
+    /// a claim twice.
+    #[must_use]
+    pub fn order(mut self, names: &[&str]) -> Self {
+        self.order = order(names);
+        self
+    }
+
     /// What is signed: its header and its claims, each JSON in base64url,
     /// joined by a dot.
     ///
     /// The header is `alg`, `typ` as `JWT`, and `kid` where it has one. The
     /// claims are `iss`, `sub`, `aud`, `iat`, `exp` and `jti` where it has
-    /// one, then its own in the order they were added; the times in whole
-    /// seconds since 1970.
+    /// one, then its own in the order they were added, unless
+    /// [`order`](Self::order) names another; the times in whole seconds
+    /// since 1970.
     ///
     /// # Errors
     ///
     /// [`Reason::Setting`] where the issuer, the subject or the audience is
     /// empty, a claim it adds is named as one it writes itself or as
     /// another it adds, its end is past the last second a timestamp
-    /// holds, or JWS gives the algorithm no name.
+    /// holds, its order names a claim twice, or JWS gives the algorithm no
+    /// name.
     pub fn signing_input(&self, algorithm: Algorithm) -> Result<String, Error> {
         let (header, claims) = self.parts(algorithm)?;
         Ok(jws::signing_input(header.as_bytes(), claims.as_bytes()))
@@ -114,11 +136,15 @@ impl Assertion {
         if named.iter().any(|value| value.is_empty()) {
             return Err(setting());
         }
-        for (at, (name, _)) in self.claims.iter().enumerate() {
-            let mut earlier = self.claims.iter().take(at);
-            if REGISTERED.contains(&name.as_str()) || earlier.any(|(seen, _)| seen == name) {
-                return Err(setting());
-            }
+        // A claim added twice, or named as one written here, is refused
+        // as the claims are written; `jti` is refused too where no id
+        // writes it, as a claim this writes itself.
+        if self
+            .claims
+            .iter()
+            .any(|(name, _)| REGISTERED.contains(&name.as_str()))
+        {
+            return Err(setting());
         }
         let issued = whole_second(self.issued);
         let ends = i64::try_from(self.lasts.as_secs())
@@ -126,28 +152,30 @@ impl Assertion {
             .and_then(|lasts| issued.checked_add(lasts))
             .filter(|ends| Timestamp::from_second(*ends).is_ok())
             .ok_or_else(setting)?;
-        let named = algorithm.jws().ok_or_else(setting)?;
-        let mut header = vec![("alg", New::String(named)), ("typ", New::String("JWT"))];
-        header.extend(
-            self.key_id
-                .as_deref()
-                .map(|key_id| ("kid", New::String(key_id))),
-        );
-        let (issued, ends) = (issued.to_string(), ends.to_string());
+        let header = jws::jwt_header(algorithm, self.key_id.as_deref()).ok_or_else(setting)?;
+        let order = self.order.clone()?;
         let mut claims = vec![
-            ("iss", New::String(&self.issuer)),
-            ("sub", New::String(&self.subject)),
-            ("aud", New::String(&self.audience)),
-            ("iat", New::Number(&issued)),
-            ("exp", New::Number(&ends)),
+            ("iss", Claim::Text(&self.issuer)),
+            ("sub", Claim::Text(&self.subject)),
+            ("aud", Claim::Text(&self.audience)),
+            ("iat", Claim::Number(issued)),
+            ("exp", Claim::Number(ends)),
         ];
-        claims.extend(self.id.as_deref().map(|id| ("jti", New::String(id))));
+        claims.extend(self.id.as_deref().map(|id| ("jti", Claim::Text(id))));
         claims.extend(
             self.claims
                 .iter()
-                .map(|(name, value)| (name.as_str(), New::String(value))),
+                .map(|(name, value)| (name.as_str(), Claim::Text(value))),
         );
-        Ok((New::Object(header).compact(), New::Object(claims).compact()))
+        let written = ordered(claims, &order, |(name, _)| *name)
+            .into_iter()
+            .fold(jws::Claims::new(), |claims, (name, claim)| match claim {
+                Claim::Text(text) => claims.text(name, text),
+                Claim::Number(number) => claims.number(name, number),
+            })
+            .written()
+            .ok_or_else(setting)?;
+        Ok((header, written))
     }
 
     /// The assertion, signed by `signer` with `key` under `algorithm`: its
@@ -169,6 +197,14 @@ impl Assertion {
             .await
             .map_err(Error::unsigned)
     }
+}
+
+/// One claim an assertion writes, before it is put in its place.
+enum Claim<'a> {
+    /// A text.
+    Text(&'a str),
+    /// A time, in whole seconds since 1970.
+    Number(i64),
 }
 
 #[cfg(test)]

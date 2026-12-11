@@ -20,16 +20,21 @@ What is here:
   `Exchange` (RFC 8693), the authorization code with its PKCE
   verifier, or a grant of another type. `Grant::request` writes it as
   a `Request` for the endpoint the caller
-  names.
+  names: its body in the order RFC 6749 lists the parameters in and the
+  URL Standard's `Encoding`, or in an order and an encoding the caller
+  names, read within a bound the caller may narrow, and with the
+  `User-Agent` it names.
 - `Client`, the client it is asked for by, and how it proves it: its
   secret in Basic or in the body, or a JWT, such as one a CI job is
   given, that a federated credential trusts in place of a secret.
 - `Assertion`, a JWT a client or a service account signs through the
-  `Signer` port.
+  `Signer` port, its claims in the order
+  RFC 7523 lists them or in one the caller names.
 - `Token`, an answer read: the access token and what came with it,
   each token a `Secret`, the body wiped once
   read. `Held` holds the access token until a margin before its end,
-  by the `Clock` it is handed.
+  by the `Clock` it is handed, or a token the
+  caller read until the instant it names.
 - `Authorization`, the URL a browser is sent to for a code, with its
   `State` and the challenge of its PKCE `Verifier` (RFC 7636), and
   `callback`, the code it comes back with.

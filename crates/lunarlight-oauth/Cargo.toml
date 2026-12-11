@@ -27,12 +27,12 @@ form_urlencoded.workspace = true
 jiff.workspace = true
 # The time a held token is measured against.
 lunarlight-clock.workspace = true
-# The port an assertion is signed through, and the keys handed to it.
+# The port an assertion is signed through, the keys handed to it, and the
+# writer of its header and its claims, in the order they are given.
 lunarlight-crypto.workspace = true
 # The requests this crate writes and the responses it reads.
 lunarlight-http.workspace = true
-# Every answer is read as JSON that refuses a member given twice, and an
-# assertion's header and claims are written compact, in one order.
+# Every answer is read as JSON that refuses a member given twice.
 lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Where a PKCE verifier and a state are drawn from.

@@ -60,11 +60,19 @@ whose work is another service's requests and answers; the others are in
   secret in Basic or in the body, or by a JWT a federated credential
   trusts in place of a secret; a secret Basic cannot carry is refused as
   a setting, never sent without. An `Assertion` is written and signed
-  through `crypto::jws`, by `crypto`'s `Signer`.
+  through `crypto::jws`, by `crypto`'s `Signer`, its claims in the order
+  RFC 7523 lists them or in one the caller names (`Assertion::order`).
+- A request's body is written in the order RFC 6749 lists its parameters
+  in and as the URL Standard writes a form, unless the caller names an
+  order (`Grant::order`) or RFC 3986's unreserved characters
+  (`Encoding::Unreserved`). The caller may narrow the bound its answer is
+  read within (`Grant::within`) and name its `User-Agent`
+  (`Grant::identified`).
 - A `Token` is read with each token a `Secret` and the body wiped once
   read; a refusal is named by its code alone, and nothing else the
   service said is repeated. `Held` holds an access token until a margin
-  before its end, by the `Clock` it is handed.
+  before its end, by the `Clock` it is handed, or a token the caller read
+  until the instant it names (`Held::keep_until`).
 - `Metadata` is a server's discovery document (OpenID Connect Discovery
   1.0, RFC 8414), read only for exactly the issuer asked.
 - Every URL a credential is sent to is held to `http`'s `Base`: `https`,

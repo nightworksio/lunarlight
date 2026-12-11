@@ -2,19 +2,50 @@
 //! `application/x-www-form-urlencoded`.
 //!
 //! OAuth writes a token request's body and an authorization request's query
-//! in this form (RFC 6749, appendix B). It is written here as the URL
+//! in this form (RFC 6749, appendix B). By default it is written as the URL
 //! Standard serialises it, which `URLSearchParams` and every browser
 //! follow: ASCII letters, digits and `*-._` as they are, a space as `+`, and
-//! every other byte of the UTF-8 as `%XX` in capitals. A server decodes all
-//! of these alike, and one spelling for every language lets a vector hold
-//! the body itself.
+//! every other byte of the UTF-8 as `%XX` in capitals. A token request may
+//! be written with RFC 3986's unreserved characters instead, as
+//! [`Encoding::Unreserved`] says. A server decodes all of these alike, and
+//! one spelling for every language lets a vector hold the body itself.
 
 use std::fmt;
 
-use lunarlight_http::percent;
+use lunarlight_http::{Kept, percent};
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Reason};
+
+/// How a form's names and values are written: which bytes are kept as
+/// they are, and how a space is written.
+///
+/// A server decodes either alike. Which one a request is written in
+/// matters to a caller that holds the bytes it sends to a record, or signs
+/// them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum Encoding {
+    /// As the URL Standard writes a form, and `URLSearchParams` with it:
+    /// ASCII letters, digits and `*-._` kept, a space as `+`, and every
+    /// other byte as `%XX`, `~` among them.
+    #[default]
+    Form,
+    /// As RFC 3986 writes a part of a URL (section 2.3): its unreserved
+    /// characters, ASCII letters, digits and `-._~`, kept, and every other
+    /// byte as `%XX`, a space as `%20` and `*` among them.
+    Unreserved,
+}
+
+impl Encoding {
+    /// `text` written as one name or value of a form.
+    pub(crate) fn encoded(self, text: &str) -> String {
+        match self {
+            Self::Form => percent::form(text.as_bytes()),
+            Self::Unreserved => percent::encode(text.as_bytes(), Kept::UNRESERVED),
+        }
+    }
+}
 
 /// A parameter's value: plain, or a credential that is shown nowhere.
 #[derive(Clone)]
@@ -102,19 +133,54 @@ impl Form {
         Ok(())
     }
 
-    /// The parameters, written.
-    pub(crate) fn written(&self) -> String {
+    /// The form with the parameters `order` names first, in its order, and
+    /// the rest after them, as [`ordered`] puts them.
+    pub(crate) fn ordered(&self, order: &[String]) -> Self {
+        Self(ordered(self.0.clone(), order, |(name, _)| name))
+    }
+
+    /// The parameters, written in `encoding`.
+    pub(crate) fn written(&self, encoding: Encoding) -> String {
         self.0
             .iter()
-            .map(|(name, value)| format!("{}={}", encoded(name), encoded(value.sent())))
+            .map(|(name, value)| {
+                let value = encoding.encoded(value.sent());
+                format!("{}={value}", encoding.encoded(name))
+            })
             .collect::<Vec<_>>()
             .join("&")
     }
 }
 
-/// `text` written as one value of the form, by the encoder of `http`.
-pub(crate) fn encoded(text: &str) -> String {
-    percent::form(text.as_bytes())
+/// `items` with those whose name `order` gives first, in the order it gives
+/// them, and every other after them in the order it had. Each name's items
+/// stay in the order they had among themselves, so a parameter given
+/// several times is written at its place as it was given; a name `order`
+/// gives that no item has is passed over.
+pub(crate) fn ordered<T>(mut items: Vec<T>, order: &[String], name: impl Fn(&T) -> &str) -> Vec<T> {
+    // The sort is stable: what `order` does not place keeps its order.
+    items.sort_by_key(|item| {
+        order
+            .iter()
+            .position(|named| named == name(item))
+            .unwrap_or(order.len())
+    });
+    items
+}
+
+/// `order` as an order to write in, where it gives each name once: a name
+/// given twice has two places, and is refused.
+///
+/// # Errors
+///
+/// [`Reason::Setting`] where it gives a name twice.
+pub(crate) fn order(names: &[&str]) -> Result<Vec<String>, Error> {
+    for (at, name) in names.iter().enumerate() {
+        if names.iter().take(at).any(|seen| seen == name) {
+            return Err(Error::new(Reason::Setting));
+        }
+    }
+    Ok(names.iter().map(|name| (*name).to_owned()).collect())
 }
 
 #[cfg(test)]
@@ -127,8 +193,43 @@ mod tests {
         form.plain("a", "b c").unwrap();
         form.plain("d", "e&f=*-._~/é").unwrap();
         form.secret("s", &Secret::new("x+y".to_owned())).unwrap();
-        assert_eq!(form.written(), "a=b+c&d=e%26f%3D*-._%7E%2F%C3%A9&s=x%2By");
-        assert_eq!(encoded("s6Bh:dR k"), "s6Bh%3AdR+k");
+        assert_eq!(
+            form.written(Encoding::Form),
+            "a=b+c&d=e%26f%3D*-._%7E%2F%C3%A9&s=x%2By"
+        );
+        assert_eq!(Encoding::Form.encoded("s6Bh:dR k"), "s6Bh%3AdR+k");
+        assert_eq!(Encoding::default(), Encoding::Form);
+    }
+
+    #[test]
+    fn a_form_is_written_with_rfc_3986_s_unreserved_characters_where_asked() {
+        let mut form = Form::default();
+        form.plain("a b", "b c").unwrap();
+        form.plain("d", "e&f=*-._~/é+").unwrap();
+        assert_eq!(
+            form.written(Encoding::Unreserved),
+            "a%20b=b%20c&d=e%26f%3D%2A-._~%2F%C3%A9%2B"
+        );
+    }
+
+    #[test]
+    fn a_form_is_written_in_the_order_given_and_the_rest_after() {
+        let mut form = Form::default();
+        form.plain("a", "1").unwrap();
+        form.again("b", "2").unwrap();
+        form.plain("c", "3").unwrap();
+        form.again("b", "4").unwrap();
+        form.plain("d", "5").unwrap();
+        let given = order(&["c", "b", "z"]).unwrap();
+        assert_eq!(
+            form.ordered(&given).written(Encoding::Form),
+            "c=3&b=2&b=4&a=1&d=5"
+        );
+        assert_eq!(
+            form.ordered(&[]).written(Encoding::Form),
+            form.written(Encoding::Form)
+        );
+        assert_eq!(order(&["a", "b", "a"]), Err(Error::new(Reason::Setting)));
     }
 
     #[test]
@@ -144,7 +245,7 @@ mod tests {
         }
         form.again("a", "c").unwrap();
         assert_eq!(form.again("a", ""), Err(Error::new(Reason::Setting)));
-        assert_eq!(form.written(), "a=b&a=c");
+        assert_eq!(form.written(Encoding::Form), "a=b&a=c");
         let mut other = Form::default();
         other.plain("a", "d").unwrap();
         assert_eq!(form.clone().then(&other), Err(Error::new(Reason::Setting)));
@@ -152,7 +253,7 @@ mod tests {
         more.plain("f", "g").unwrap();
         more.again("f", "h").unwrap();
         form.then(&more).unwrap();
-        assert_eq!(form.written(), "a=b&a=c&f=g&f=h");
+        assert_eq!(form.written(Encoding::Form), "a=b&a=c&f=g&f=h");
     }
 
     #[test]
