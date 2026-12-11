@@ -11,15 +11,18 @@
 //! halves it is made of are here as well, for an application that looks names
 //! up its own way: [`ReqwestHttp`], which sends, and [`SystemResolver`].
 //!
-//! Which certificates it accepts and shows, and how it looks names up, are
-//! `lunarlight-native`'s, which every native adapter shares.
+//! Which certificates it accepts and shows, which proxy it reaches a host
+//! through, why it cannot be built, and how it looks names up, are
+//! `lunarlight-native`'s, which every native adapter shares. reqwest
+//! reaches a proxy over TLS with the TLS it speaks to the host, so a policy
+//! that pins certificates or shows an identity takes no proxy reached over
+//! `https`, rather than hold it to the host's pins or show it the host's
+//! identity.
 
 #![forbid(unsafe_code)]
 
 mod error;
 mod http;
-#[cfg(feature = "problem")]
-mod problem;
 mod tls;
 
 #[cfg(test)]
@@ -27,9 +30,8 @@ mod testing;
 
 use lunarlight_egress::{Egress, Policy};
 
-pub use error::BuildError;
 pub use http::ReqwestHttp;
-pub use lunarlight_native::SystemResolver;
+pub use lunarlight_native::{BuildError, SystemResolver};
 pub use tls::pin;
 
 /// A client that sends what `policy` allows and nothing else, looking names

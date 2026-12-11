@@ -343,7 +343,7 @@ fn a_proxy_that_is_no_url_is_refused_without_being_shown() {
         .then_secret(token(["hunter", "2"]))
         .then("@exa mple:3128");
     let error = ReqwestHttp::new(through(Proxy::At(url))).unwrap_err();
-    assert!(matches!(error, BuildError::Client { .. }), "{error}");
+    assert!(matches!(error, BuildError::Proxy { .. }), "{error}");
     assert!(!error.to_string().contains("hunter"), "{error}");
 }
 
@@ -363,12 +363,105 @@ fn a_user_is_told_to_a_proxy_over_https_alone() {
     assert!(ReqwestHttp::new(through(Proxy::At(anonymous))).is_ok());
 }
 
+/// What a client of `policy` is built as, `pairs` its environment.
+fn made(policy: Policy, pairs: &[(&str, &str)]) -> Result<ReqwestHttp, BuildError> {
+    let pairs: Vec<(String, String)> = pairs
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect();
+    ReqwestHttp::made(policy, move |name| {
+        let found = pairs.iter().find(|(named, _)| named == name);
+        found.map(|(_, value)| value.clone())
+    })
+}
+
 #[test]
 fn the_environment_s_users_are_judged_as_a_policy_s_are() {
-    assert!(refuse_a_user_in_the_clear(["http://ana@proxy.example"]).is_err());
-    assert!(refuse_a_user_in_the_clear(["https://ana@proxy.example"]).is_ok());
-    assert!(refuse_a_user_in_the_clear(["proxy.example:3128", ""]).is_ok());
-    assert!(refuse_a_user_in_the_clear(Vec::<String>::new()).is_ok());
+    let environment = through(Proxy::Environment);
+    let clear = made(
+        environment.clone(),
+        &[("http_proxy", "http://ana@proxy.example")],
+    );
+    assert_eq!(clear.err().map(|error| error.kind()), Some("proxy"));
+    let secured = made(
+        environment.clone(),
+        &[("ALL_PROXY", "https://ana@proxy.example")],
+    );
+    assert!(secured.is_ok());
+    assert!(made(environment, &[("HTTPS_PROXY", "")]).is_ok());
+}
+
+/// reqwest reaches a proxy over TLS with the host's own TLS, so a policy
+/// that pins or shows an identity takes no proxy over `https`; one over
+/// `http` tunnels in the clear, and the host's TLS runs inside.
+#[test]
+fn a_proxy_over_https_is_refused_where_it_would_be_held_to_the_host_s_tls() {
+    let secured = Proxy::At(SecretText::plain("https://proxy.example:3128"));
+    let pinned = Policy {
+        pins: Some(vec![crate::pin(b"service")]),
+        ..through(secured.clone())
+    };
+    // Refused before the identity is read, so none that could be is made.
+    let shown = Policy {
+        identity: Some(lunarlight_egress::Identity::new(
+            "-----BEGIN CERTIFICATE-----\n",
+            Secret::new(String::new()),
+        )),
+        ..through(secured.clone())
+    };
+    for policy in [pinned.clone(), shown] {
+        let error = made(policy, &[]).unwrap_err();
+        assert_eq!(error.kind(), "proxy", "{error}");
+        assert!(error.to_string().contains("the host's pins"), "{error}");
+    }
+    let clear = Policy {
+        proxy: Proxy::At(SecretText::plain("http://proxy.example:3128")),
+        ..pinned
+    };
+    assert!(made(clear, &[]).is_ok());
+    assert!(made(through(secured), &[]).is_ok());
+}
+
+/// `NO_PROXY` is read as every native adapter reads it, a port included.
+#[tokio::test]
+async fn a_host_no_proxy_names_is_reached_directly() {
+    let (proxy, server) = serve(vec![answer("200 OK", "", "proxied")]).await;
+    let (port, direct) = serve(vec![answer("200 OK", "", "direct"); 2]).await;
+    let http = made(
+        through(Proxy::Environment),
+        &[
+            ("HTTP_PROXY", &format!("http://127.0.0.1:{proxy}")),
+            ("NO_PROXY", &format!("localhost:{port}, 192.0.2.0/24")),
+        ],
+    )
+    .unwrap();
+    let url = format!("http://localhost:{port}/");
+    assert_eq!(body_of(&http, get(&url)).await, "direct");
+    let held = held(&format!("http://localhost:{port}/"), &[HERE]);
+    assert_eq!(body_of(&http, held).await, "direct");
+    let elsewhere = "http://service.invalid/x";
+    assert_eq!(body_of(&http, get(elsewhere)).await, "proxied");
+    assert_eq!(
+        unsent(&http, held_to(elsewhere)).await,
+        "it is held to addresses, and a proxy looks names up itself"
+    );
+    assert_eq!(server.await.unwrap().len(), 1);
+    assert_eq!(direct.await.unwrap().len(), 2);
+}
+
+fn held_to(url: &str) -> Request {
+    held(url, &[HERE])
+}
+
+/// A policy that takes the environment's proxy where the environment names
+/// none sends a request held to addresses as it is held.
+#[tokio::test]
+async fn a_request_is_held_to_its_addresses_where_no_proxy_is_named() {
+    let (port, server) = serve(vec![answer("200 OK", "", "direct")]).await;
+    let http = made(through(Proxy::Environment), &[]).unwrap();
+    let held = held(&format!("http://service.invalid:{port}/"), &[HERE]);
+    assert_eq!(body_of(&http, held).await, "direct");
+    assert_eq!(server.await.unwrap().len(), 1);
 }
 
 /// The environment is a process's own, so this test runs itself again in one

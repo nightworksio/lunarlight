@@ -1,10 +1,8 @@
 //! Which certificates a client accepts, as `lunarlight-native` makes them.
 
 use lunarlight_egress::{Pin, Policy};
-use lunarlight_native::Accepting;
+use lunarlight_native::{Accepting, BuildError};
 use rustls::ClientConfig;
-
-use crate::error::BuildError;
 
 /// The pin of the certificate whose DER encoding is `der`.
 #[must_use]

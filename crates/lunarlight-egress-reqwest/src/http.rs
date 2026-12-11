@@ -8,11 +8,12 @@ use std::sync::Arc;
 use lunarlight_egress::outward::literal;
 use lunarlight_egress::{Outward, Policy, Proxy};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_native::{BuildError, Carrying, Proxied, Proxies};
 use reqwest::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use rustls::ClientConfig;
 
-use crate::error::{BuildError, reason};
+use crate::error::{reason, unmade};
 use crate::tls;
 
 /// [`Http`] over reqwest, with rustls.
@@ -29,42 +30,66 @@ use crate::tls;
 pub struct ReqwestHttp {
     policy: Policy,
     tls: ClientConfig,
+    proxies: Proxies,
     unheld: reqwest::Client,
 }
 
 impl ReqwestHttp {
-    /// A client that connects as `policy` says.
+    /// A client that connects as `policy` says, its proxy taken from the
+    /// environment where it says so.
+    ///
+    /// Which proxy, and which hosts are reached directly, are
+    /// `lunarlight_native`'s `Proxies`, as every native adapter reads them.
+    /// reqwest reaches a proxy over TLS with the TLS it speaks to the host,
+    /// so a policy that pins certificates or shows an identity takes no
+    /// proxy reached over `https`: its certificate would be held to the
+    /// host's pins, and it would be shown who connects to the host.
     ///
     /// # Errors
     ///
-    /// When the policy leaves names unchecked, when it names a proxy and keeps
-    /// requests out of internal addresses, when a proxy reached over `http`
-    /// is given a user, or when its roots or its proxy cannot be read.
+    /// When the policy leaves names unchecked, when it names a proxy and
+    /// keeps requests out of internal addresses, when its roots or its
+    /// identity cannot be read, or when a proxy cannot be read, would be
+    /// told a user in the clear, or is reached over `https` by a policy
+    /// that pins certificates or shows an identity.
     pub fn new(policy: Policy) -> Result<Self, BuildError> {
+        Self::made(policy, |name| std::env::var(name).ok())
+    }
+
+    /// [`new`](Self::new), with the environment read through `environment`.
+    pub(crate) fn made(
+        policy: Policy,
+        environment: impl Fn(&str) -> Option<String>,
+    ) -> Result<Self, BuildError> {
         if policy.outward == Outward::NamesUnchecked {
             return Err(BuildError::Unchecked);
         }
+        if *policy.through() != Proxy::Direct && policy.outward == Outward::Only {
+            return Err(BuildError::Proxied);
+        }
+        let proxies = Proxies::of(&policy, environment)?;
+        let hosts_tls = policy.pins.is_some() || policy.identity.is_some();
+        if hosts_tls && proxies.each().any(Proxied::secured) {
+            return Err(BuildError::Proxy {
+                reason: "it is reached over https with the host's own TLS here, which would hold it to the host's pins and show it the host's identity".to_owned(),
+            });
+        }
+        // What the policy asks for is judged before its roots and its
+        // identity are read: one it cannot be kept as is refused whatever
+        // they hold.
         let tls = tls::accepting(&policy)?;
         let builder = builder(&policy, &tls);
-        let builder = match policy.through() {
-            Proxy::Direct => builder.no_proxy(),
-            _ if policy.outward == Outward::Only => return Err(BuildError::Proxied),
-            Proxy::Environment => {
-                let named = ENVIRONMENT
-                    .iter()
-                    .filter_map(|name| std::env::var(name).ok());
-                refuse_a_user_in_the_clear(named)?;
-                builder
-            }
-            Proxy::At(url) => {
-                refuse_a_user_in_the_clear([url.expose().as_str()])?;
-                builder.proxy(reqwest::Proxy::all(url.expose().as_str())?)
-            }
+        let builder = if proxies.is_empty() {
+            builder.no_proxy()
+        } else {
+            let read = proxies.clone();
+            builder.proxy(reqwest::Proxy::custom(move |url| through(&read, url)))
         };
         Ok(Self {
-            unheld: builder.build()?,
+            unheld: builder.build().map_err(unmade)?,
             policy,
             tls,
+            proxies,
         })
     }
 
@@ -78,13 +103,12 @@ impl ReqwestHttp {
         };
         // A host written as an address is connected to as written, and no
         // resolver is asked.
-        let written = Url::parse(&request.url.expose())
-            .ok()
-            .and_then(|url| literal(url.host_str()?));
+        let url = Url::parse(&request.url.expose()).ok();
+        let written = url.as_ref().and_then(|url| literal(url.host_str()?));
         if addresses.is_empty() || written.is_some_and(|written| !addresses.contains(&written)) {
             return Err("its host stands for no address it may connect to");
         }
-        if *self.policy.through() != Proxy::Direct {
+        if url.is_some_and(|url| through(&self.proxies, &url).is_some()) {
             return Err("it is held to addresses, and a proxy looks names up itself");
         }
         Ok(builder(&self.policy, &self.tls)
@@ -94,34 +118,16 @@ impl ReqwestHttp {
     }
 }
 
-/// The variables a client takes a proxy from, in either case.
-const ENVIRONMENT: [&str; 6] = [
-    "HTTPS_PROXY",
-    "https_proxy",
-    "HTTP_PROXY",
-    "http_proxy",
-    "ALL_PROXY",
-    "all_proxy",
-];
-
-/// Refuses a proxy reached over `http` whose URL carries a user: no policy
-/// allows a secret in the clear (see [`Proxy`]). A URL that cannot be read
-/// is left to the client, which refuses it without showing it.
-fn refuse_a_user_in_the_clear<S: AsRef<str>>(
-    proxies: impl IntoIterator<Item = S>,
-) -> Result<(), BuildError> {
-    let told_in_the_clear = proxies.into_iter().any(|proxy| {
-        Url::parse(proxy.as_ref())
-            .is_ok_and(|url| url.scheme() == "http" && !url.username().is_empty())
-    });
-    if told_in_the_clear {
-        return Err(BuildError::Proxy {
-            reason:
-                "its user would be sent in the clear, so it is reached over https or told no user"
-                    .to_owned(),
-        });
-    }
-    Ok(())
+/// The proxy a request to `url` goes through, as its URL, or none where it
+/// reaches its host directly.
+fn through(proxies: &Proxies, url: &Url) -> Option<Url> {
+    let carrying = match url.scheme() {
+        "http" => Carrying::Http,
+        "https" => Carrying::Https,
+        _ => return None,
+    };
+    let via = proxies.through(carrying, url.host_str()?, url.port_or_known_default()?)?;
+    Url::parse(&via.url().expose()).ok()
 }
 
 /// What every client of `policy` is built from. A redirect is the answer:
