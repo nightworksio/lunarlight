@@ -130,13 +130,18 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::Unsupported`] on npm, crates.io and Packagist, which take no
-    /// username, and [`Kind::BadName`] where `username` is empty or holds a
-    /// `:` or a control character, which HTTP Basic cannot carry.
+    /// username, and [`Kind::BadName`] where `username` is empty or is one
+    /// HTTP Basic cannot carry: one that holds a `:` or an ASCII control
+    /// character (RFC 7617 §2).
     pub fn account(self, username: &str, token: Secret<String>) -> Result<Self, Error> {
         if !matches!(self.registry, Registry::PyPi | Registry::DockerHub) {
             return Err(Error::new(Kind::Unsupported));
         }
-        let carried = !username.is_empty() && !username.chars().any(|c| c == ':' || c.is_control());
+        // `basic_header` is what carries it, so it is the one to ask: a
+        // rule of this crate's own would refuse a name it carries, or take
+        // one it drops, and the request would go without its credential.
+        let carried = !username.is_empty()
+            && Authorization::basic_header(username, &Secret::new(String::new())).is_some();
         if !carried {
             return Err(Error::new(Kind::BadName));
         }

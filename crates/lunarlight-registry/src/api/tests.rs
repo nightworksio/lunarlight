@@ -82,10 +82,17 @@ fn each_registry_takes_a_credential_its_own_way_or_none() {
             reason(Api::public(registry).token(token())),
             Some(Kind::Unsupported)
         );
-        for username in ["", "a:b", "a\nb"] {
+        for username in ["", "a:b", "a\nb", "a\u{7f}b"] {
             assert_eq!(
                 reason(Api::public(registry).account(username, token())),
                 Some(Kind::BadName),
+                "{username:?}"
+            );
+        }
+        // HTTP Basic takes what is no ASCII control, C1 controls among it.
+        for username in ["c\u{85}i", "ç i"] {
+            assert!(
+                Api::public(registry).account(username, token()).is_ok(),
                 "{username:?}"
             );
         }
