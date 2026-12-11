@@ -407,11 +407,12 @@ pub(crate) fn agreed(url: &str) -> Option<(&'static str, &str, Option<u16>)> {
         .rsplit_once('@')
         .map_or(authority, |(_, after)| after);
     let (host, port) = host_and_port(after).ok()?;
-    let found = match host.strip_prefix('[') {
-        // The host ends at the first `]`, so one is at its end alone.
+    // A host that begins with `[` ends at the first `]`, so it is one in
+    // brackets with no `]` inside them.
+    let found = match bracketed(host) {
         Some(address) => address
             .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() || matches!(byte, b':' | b'.' | b']')),
+            .all(|byte| byte.is_ascii_hexdigit() || matches!(byte, b':' | b'.')),
         None => !host.bytes().any(|byte| READ_OTHERWISE.contains(&byte)),
     };
     found.then_some((scheme, host, port))
@@ -506,6 +507,41 @@ pub fn host_and_port(authority: &str) -> Result<(&str, Option<u16>), AuthorityEr
             .map(|port| (host, Some(port)))
             .map_err(|_| AuthorityError::Port),
     }
+}
+
+/// The address `host` holds in brackets, as a URL writes an IPv6 address
+/// (RFC 3986, section 3.2.2), or nothing where it is not written in them:
+/// one reading of the brackets, for every component that takes a host
+/// [`host_and_port`] read, or one written apart, and reads the address in
+/// it. What is in the brackets is not read: whether it is an address is
+/// the caller's to say.
+///
+/// ```
+/// use lunarlight_http::base::bracketed;
+///
+/// assert_eq!(bracketed("[::1]"), Some("::1"));
+/// assert_eq!(bracketed("::1"), None);
+/// assert_eq!(bracketed("[::1"), None);
+/// assert_eq!(bracketed("api.example"), None);
+/// ```
+#[must_use]
+pub fn bracketed(host: &str) -> Option<&str> {
+    host.strip_prefix('[')?.strip_suffix(']')
+}
+
+/// `host` without the brackets an IPv6 address is written in, as
+/// [`bracketed`] reads them, and as it is where it has none: what a dial or
+/// an address's reader is handed.
+///
+/// ```
+/// use lunarlight_http::base::unbracketed;
+///
+/// assert_eq!(unbracketed("[::1]"), "::1");
+/// assert_eq!(unbracketed("api.example"), "api.example");
+/// ```
+#[must_use]
+pub fn unbracketed(host: &str) -> &str {
+    bracketed(host).unwrap_or(host)
 }
 
 /// Why an authority's host and port cannot be read, as [`host_and_port`]
