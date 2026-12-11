@@ -1,0 +1,28 @@
+{
+  "component": "ical",
+  "case": "expand/bounds/a-window-of-part-seconds-holds-the-whole-second-within",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20260101T000000Z\r\nRRULE:FREQ=SECONDLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-06-01T00:00:00.5Z",
+    "until": "2026-06-01T00:00:01.5Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "utc": "2026-06-01T00:00:01Z"
+          },
+          "end": {
+            "utc": "2026-06-01T00:00:01Z"
+          },
+          "recurrence_id": {
+            "utc": "2026-06-01T00:00:01Z"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}
