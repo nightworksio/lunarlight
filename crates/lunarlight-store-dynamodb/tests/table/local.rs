@@ -44,16 +44,17 @@ impl Http for Plain {
     }
 }
 
-/// Makes the table, as the documentation of `DynamoDb` says to.
-async fn made(host: &str) {
+/// Makes the table `name`, as the documentation of `DynamoDb` says to, with its
+/// partition key and its sort key named `keys`.
+async fn made(host: &str, name: &str, (partition, sort): (&str, &str)) {
     let attribute = |name: &str| serde_json::json!({"AttributeName": name, "AttributeType": "S"});
     let keyed =
         |name: &str, kind: &str| serde_json::json!({"AttributeName": name, "KeyType": kind});
     let table = serde_json::json!({
-        "TableName": "notes",
+        "TableName": name,
         "BillingMode": "PAY_PER_REQUEST",
-        "AttributeDefinitions": [attribute("pk"), attribute("sk")],
-        "KeySchema": [keyed("pk", "HASH"), keyed("sk", "RANGE")],
+        "AttributeDefinitions": [attribute(partition), attribute(sort)],
+        "KeySchema": [keyed(partition, "HASH"), keyed(sort, "RANGE")],
     });
     let url = SecretText::plain(format!("http://{host}/"));
     let signature = "AWS4-HMAC-SHA256 Credential=lunarlight/20260101/eu-west-1/dynamodb/aws4_request, SignedHeaders=host, Signature=0";
@@ -76,23 +77,26 @@ async fn made(host: &str) {
     );
 }
 
+fn credentials() -> Credentials {
+    Credentials {
+        access_key_id: Secret::new("lunarlight"),
+        secret_access_key: Secret::new("lunarlight"),
+        session_token: None,
+    }
+}
+
 #[tokio::test]
 #[ignore = "it needs DynamoDB Local, which LUNARLIGHT_TEST_DYNAMODB is the host and port of"]
 async fn a_table_passes_the_suite() {
     let host = std::env::var("LUNARLIGHT_TEST_DYNAMODB").unwrap();
-    made(&host).await;
+    made(&host, "notes", ("pk", "sk")).await;
     let table = Table {
         name: "notes".to_owned(),
         region: "eu-west-1".to_owned(),
         endpoint: Some(format!("http://{host}")),
     };
-    let credentials = Credentials {
-        access_key_id: Secret::new("lunarlight"),
-        secret_access_key: Secret::new("lunarlight"),
-        session_token: None,
-    };
     let http = Plain(host.as_str().into());
-    let kv = DynamoDb::new(table, credentials, http, SystemClock, SystemRandom).unwrap();
+    let kv = DynamoDb::new(table, credentials(), http, SystemClock, SystemRandom).unwrap();
     kv_conformance().run(&kv).await.unwrap();
     lease_conformance().run(&kv).await.unwrap();
 
@@ -105,4 +109,21 @@ async fn a_table_passes_the_suite() {
     }
     let listed = kv.list(&["large".to_owned()]).await.unwrap();
     assert_eq!(listed.len(), 5);
+}
+
+#[tokio::test]
+#[ignore = "it needs DynamoDB Local, which LUNARLIGHT_TEST_DYNAMODB is the host and port of"]
+async fn a_table_in_another_layout_passes_the_suite() {
+    let host = std::env::var("LUNARLIGHT_TEST_DYNAMODB").unwrap();
+    made(&host, "counted", ("part", "name")).await;
+    let table = Table {
+        name: "counted".to_owned(),
+        region: "eu-west-1".to_owned(),
+        endpoint: Some(format!("http://{host}")),
+    };
+    let http = Plain(host.as_str().into());
+    let kv = DynamoDb::new(table, credentials(), http, SystemClock, SystemRandom).unwrap();
+    let kv = kv.laid_out(crate::modelled::counted()).unwrap();
+    kv_conformance().run(&kv).await.unwrap();
+    lease_conformance().run(&kv).await.unwrap();
 }
