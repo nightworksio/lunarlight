@@ -192,9 +192,14 @@
 //!   refused: `status` where the status is no success, `too_long` or
 //!   `not_json`, and what a refusal's body said, withheld and at most 300
 //!   characters, or `null`.
-//! - `call/request/…`: `input` has `headers`, those the request carried,
-//!   and `body`, the JSON it sends. `expect` is `{ "ok": { "headers",
-//!   "body" } }`, the headers it carries once it sends JSON, in order.
+//! - `call/request/…`: `input` has `headers`, those the request is given
+//!   in order, and `body`, the JSON it sends. `expect` is `{ "ok": {
+//!   "headers", "body" } }`, the headers it carries once it sends JSON, in
+//!   order. Where a header given cannot be written as one header, `expect`
+//!   is `{ "error", "at" }` for the first: `name`, a name that is no token,
+//!   at the byte of its name, or `value`, a value with a carriage return, a
+//!   line feed or a NUL, at the byte of its value; the request is not
+//!   sent, whatever replaces the header after.
 //!
 //! A case of `authorization/read/` has `headers` in its `input`, and
 //! `expect` is `{ "ok": null }` where a service reads no credentials from
@@ -660,6 +665,9 @@ mod runner {
                 request = request.header(name, SecretText::plain(value));
             }
             let request = request.json(body.expect("a request's body"));
+            if let Some(refused) = request.headers.unsendable() {
+                return json!({ "error": refused.kind(), "at": refused.at() });
+            }
             let headers = request
                 .headers
                 .iter()

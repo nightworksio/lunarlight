@@ -172,8 +172,14 @@ fn an_ecdsa_signature_travels_as_der() {
     );
     // Before it is called no signature, the request is held to its
     // signing string and the name to the algorithm.
-    let mut incomplete = unconverted.clone();
-    incomplete.set("Digest", "a\nb".into());
+    // Only one received is held so, as a header given is not.
+    let incomplete = Headers::received(
+        unconverted
+            .iter()
+            .filter(|(name, _)| !name.eq_ignore_ascii_case("digest"))
+            .map(|(name, value)| (name.clone(), value.expose().to_string()))
+            .chain([("Digest".to_owned(), "a\nb".to_owned())]),
+    );
     assert_eq!(
         verified(&incomplete, Algorithm::EcdsaP256Sha256, key.verifying()),
         Err(SignatureError::Refused(Refused::Broken {

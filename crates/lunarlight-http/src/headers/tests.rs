@@ -80,3 +80,99 @@ fn a_received_value_is_shown_only_where_its_header_carries_no_credential() {
     );
     assert_eq!(read(&headers, "set-cookie"), Some(credential));
 }
+
+#[test]
+fn a_header_that_cannot_be_written_as_one_is_not_held_and_says_why_without_itself() {
+    let credential = a_credential();
+    let refused = |name: &str, value: &str| {
+        let mut headers = Headers::new();
+        headers.add(name, SecretText::secret(Secret::new(value.to_owned())));
+        assert_eq!(headers.iter().count(), 0, "{name:?}: {value:?}");
+        let why = headers.unsendable().unwrap();
+        assert!(!why.to_string().contains(&credential), "{why}");
+        (why.kind(), why.at())
+    };
+    let line = format!("{credential}\r\nX-Admin: 1");
+    assert_eq!(refused("X-Token", &line), ("value", credential.len()));
+    assert_eq!(refused("X-Token", "a\nb"), ("value", 1));
+    assert_eq!(refused("X-Token", "\rb"), ("value", 0));
+    assert_eq!(refused("X-Token", "\u{e9}\0"), ("value", 2));
+    assert_eq!(refused("", "a"), ("name", 0));
+    assert_eq!(refused("X Token", "a"), ("name", 1));
+    assert_eq!(refused("X-Token:", "a"), ("name", 7));
+    assert_eq!(refused("X-T\u{f6}ken", "a"), ("name", 3));
+    assert_eq!(
+        refused(&format!("X-{credential}\n"), "a\n"),
+        ("name", credential.len() + 2)
+    );
+}
+
+#[test]
+fn a_header_value_may_hold_any_other_byte_and_a_name_any_sign_a_token_may() {
+    let mut headers = Headers::new();
+    let kept = [
+        ("!#$%&'*+-.^_`|~0aZ", " tab\tdel\u{7f}\u{1}\u{e9} "),
+        ("X-Empty", ""),
+    ];
+    for (name, value) in kept {
+        headers.add(name, SecretText::plain(value));
+    }
+    assert_eq!(headers.unsendable(), None);
+    let held: Vec<(String, String)> = headers
+        .iter()
+        .map(|(name, value)| (name.clone(), value.expose().to_string()))
+        .collect();
+    assert_eq!(
+        held,
+        kept.map(|(name, value)| (name.to_owned(), value.to_owned()))
+    );
+}
+
+#[test]
+fn the_first_header_refused_is_the_reason_whatever_follows() {
+    let mut headers = Headers::new();
+    headers.add("X-A", SecretText::plain("a\n"));
+    headers.add("X B", SecretText::plain("b"));
+    headers.add("X-C", SecretText::plain("c"));
+    assert_eq!(headers.to_string(), "X-C: c");
+    let why = headers.unsendable().unwrap();
+    assert_eq!((why.reason(), why.at()), (HeaderKind::Value, 1));
+    // Set in place of a header held, the refused one leaves nothing of it.
+    headers.set("x-c", SecretText::plain("\0"));
+    assert_eq!(headers.iter().count(), 0);
+    assert_eq!(headers.unsendable().map(|why| why.kind()), Some("value"));
+    assert_ne!(headers, Headers::new());
+}
+
+#[test]
+fn headers_received_are_held_as_they_arrived_and_cannot_be_sent_as_they_are() {
+    let folded = Headers::received([("X-Folded", "a\r\n b"), ("X Spaced", "c"), ("Accept", "d")]);
+    assert_eq!(read(&folded, "x-folded").as_deref(), Some("a\r\n b"));
+    assert_eq!(read(&folded, "x spaced").as_deref(), Some("c"));
+    let why = folded.unsendable().unwrap();
+    assert_eq!((why.kind(), why.at()), ("value", 1));
+    let spaced = Headers::received([("Accept", "d"), ("X Spaced", "c")]);
+    assert_eq!(
+        spaced.unsendable().map(|why| (why.kind(), why.at())),
+        Some(("name", 1))
+    );
+    assert_eq!(Headers::received([("Accept", "d")]).unsendable(), None);
+}
+
+#[test]
+fn a_header_s_fault_is_worded_by_its_rule_and_its_byte() {
+    let mut headers = Headers::new();
+    headers.add("X:", SecretText::plain("a"));
+    assert_eq!(
+        headers.unsendable().unwrap().to_string(),
+        "a header's name is a token of RFC 9110, at byte 1"
+    );
+    let mut headers = Headers::new();
+    headers.add("X", SecretText::plain("a\r"));
+    assert_eq!(
+        headers.unsendable().unwrap().to_string(),
+        "a header's value holds no carriage return, line feed or NUL, at byte 1"
+    );
+    assert_eq!(HeaderKind::Name.name(), "name");
+    assert_eq!(HeaderKind::Value.name(), "value");
+}

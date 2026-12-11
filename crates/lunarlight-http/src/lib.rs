@@ -21,7 +21,11 @@
 //!   registry and `internal` ([`host::special_use`]), or a customary name
 //!   of a local network, `lan` or `localdomain` ([`host::customary`]).
 //! - [`Headers`], which a request and a response both carry, and which a
-//!   webhook verifier takes on its own.
+//!   webhook verifier takes on its own. A header given to them is held
+//!   only where it can be written as one header, a name that is a token
+//!   and a value with no carriage return, line feed or NUL, and a client
+//!   sends no headers that [`Headers::unsendable`] names a
+//!   [`HeaderError`] for.
 //! - An [`IdempotencyKey`], the name of one attempt at a change, which
 //!   [`Request::idempotent`] carries so that a service carries out a
 //!   request it receives twice once, and which a service reads.
@@ -147,7 +151,7 @@ pub use date::http_date;
 pub use error::{HttpError, UnansweredKind};
 pub use field::is_token;
 pub use flow::{Flow, Step, run};
-pub use headers::Headers;
+pub use headers::{HeaderError, HeaderKind, Headers};
 pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use jar::{Jar, JarError, JarKind, Scope};

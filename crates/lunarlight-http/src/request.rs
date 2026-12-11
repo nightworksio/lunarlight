@@ -77,7 +77,10 @@ impl Request {
         }
     }
 
-    /// The request with the header `name` added.
+    /// The request with the header `name` added, where it can be written
+    /// as one header: a name that is a token, and a value with no carriage
+    /// return, line feed or NUL. One that cannot is not held, and the
+    /// request is not sent: [`Headers::unsendable`] says why.
     #[must_use]
     pub fn header(mut self, name: impl Into<String>, value: SecretText) -> Self {
         self.headers.add(name, value);
@@ -85,7 +88,8 @@ impl Request {
     }
 
     /// The request with the header `name` set to `value` alone, in place of
-    /// any value it held.
+    /// any value it held, and held only as [`header`](Self::header) holds
+    /// one.
     #[must_use]
     pub fn replacing(mut self, name: &str, value: SecretText) -> Self {
         self.headers.set(name, value);

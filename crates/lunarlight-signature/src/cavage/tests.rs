@@ -124,7 +124,7 @@ fn the_target_is_the_method_in_lower_case_and_the_path_and_query_as_sent() {
 
 #[test]
 fn a_header_is_covered_by_its_name_in_lower_case_with_every_line_of_it() {
-    let mut headers = Headers::received([
+    let headers = Headers::received([
         ("X-List", " a "),
         ("Accept", "text/html"),
         ("x-list", "b\t"),
@@ -143,9 +143,10 @@ fn a_header_is_covered_by_its_name_in_lower_case_with_every_line_of_it() {
             name: "x-gone".to_owned()
         })
     );
-    headers.add("X-Broken", "a\r\nb: c".into());
+    // Only one received is held so, as a header given is not.
+    let broken = Headers::received([("X-Broken", "a\r\nb: c")]);
     assert_eq!(
-        Input::new("k", ["x-broken"]).signing_string(&self::request(&headers)),
+        Input::new("k", ["x-broken"]).signing_string(&self::request(&broken)),
         Err(Refused::Broken {
             name: "x-broken".to_owned()
         })
@@ -246,9 +247,18 @@ fn a_name_that_names_nothing_is_refused() {
 
 #[test]
 fn a_name_in_parentheses_the_sender_sends_as_a_header_is_never_read() {
-    let mut headers = sent(SIGNED);
-    headers.add("(request-target)", "get /elsewhere".into());
-    headers.add("(created)", "1".into());
+    // Received as they were sent: no name in parentheses is a header given
+    // to a request.
+    let headers = Headers::received(
+        sent(SIGNED)
+            .iter()
+            .map(|(name, value)| (name.clone(), value.expose().to_string()))
+            .chain([
+                ("(request-target)".to_owned(), "get /elsewhere".to_owned()),
+                ("(created)".to_owned(), "1".to_owned()),
+            ]),
+    );
+    assert_eq!(headers.iter().count(), 6);
     let presented = Presented::find(&headers, Bounds::new()).unwrap();
     assert!(
         text(&presented.signing_string(&request(&headers)).unwrap())

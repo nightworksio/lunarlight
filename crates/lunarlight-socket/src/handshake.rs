@@ -172,24 +172,25 @@ impl Handshake {
     ///
     /// Every adapter asks this before it opens anything, so a handshake is
     /// refused alike wherever it is sent, whatever stands in front of the
-    /// adapter. A sub-protocol and a header's name are each a token (RFC
-    /// 9110 §5.6.2, which RFC 6455 §4.1 names for a sub-protocol): a host
-    /// that writes the request itself, as a Worker's does, refuses anything
-    /// else, so one written by hand takes no more. A header's value has no
-    /// line end in it, nor any other control byte but a tab, so the request
-    /// stays one request; no header of the caller's is one the protocol
-    /// writes itself; and no secret is sent over a socket that is not
-    /// secured, unless the handshake [allows
+    /// adapter. A sub-protocol is a token (RFC 9110 §5.6.2, which RFC 6455
+    /// §4.1 names for it), and its headers are held to what
+    /// [`Headers::unsendable`] holds every request's to, a name that is a
+    /// token and a value with no line end or NUL in it: a host that writes
+    /// the request itself, as a Worker's does, refuses anything else, so one
+    /// written by hand takes no more. A header's value has no other control
+    /// byte but a tab either, so the request stays one request; no header of
+    /// the caller's is one the protocol writes itself; and no secret is sent
+    /// over a socket that is not secured, unless the handshake [allows
     /// cleartext](Self::cleartext_allowed).
     #[must_use]
     pub fn unsendable(&self) -> Option<String> {
         if !self.protocols.iter().all(|name| is_token(name)) {
             return Some("its sub-protocols cannot be sent".to_owned());
         }
+        if let Some(fault) = self.headers.unsendable() {
+            return Some(format!("a header cannot be sent: {fault}"));
+        }
         for (name, value) in &self.headers {
-            if !is_token(name) {
-                return Some("a header's name cannot be sent".to_owned());
-            }
             if OWN.iter().any(|own| own.eq_ignore_ascii_case(name)) {
                 return Some(format!("the header {name} is the handshake's own"));
             }

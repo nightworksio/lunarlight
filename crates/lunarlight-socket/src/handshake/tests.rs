@@ -65,48 +65,31 @@ fn gateway() -> Handshake {
 }
 
 #[test]
+fn a_header_that_cannot_be_written_as_one_is_refused_by_the_reason_its_headers_give() {
+    let value = "a header cannot be sent: a header's value holds no carriage return, line feed \
+                 or NUL, at byte 1";
+    for refused in [
+        gateway().header("x-a", "1\r\nhost: elsewhere"),
+        gateway().header("x-a", "1\0"),
+    ] {
+        assert_eq!(refused.unsendable().as_deref(), Some(value));
+    }
+    let name = |at| {
+        format!("a header cannot be sent: a header's name is a token of RFC 9110, at byte {at}")
+    };
+    for named in ["x a", "x:a", "x,a", "x\u{e9}", "x/a", "x(a)", "x@a", "x\"a"] {
+        let refused = gateway().header(named, "1");
+        assert_eq!(refused.unsendable(), Some(name(1)), "{named}");
+    }
+    assert_eq!(gateway().header("", "1").unsendable(), Some(name(0)));
+}
+
+#[test]
 fn a_header_that_cannot_be_sent_or_stands_in_for_the_protocol_s_is_refused() {
     for (refused, why) in [
         (
-            gateway().header("x-a", "1\r\nhost: elsewhere"),
+            gateway().header("x-a", "1\u{1}"),
             "the header x-a cannot be sent",
-        ),
-        (
-            gateway().header("x-a", "1\0"),
-            "the header x-a cannot be sent",
-        ),
-        (
-            gateway().header("x a", "1"),
-            "a header's name cannot be sent",
-        ),
-        (
-            gateway().header("x:a", "1"),
-            "a header's name cannot be sent",
-        ),
-        (
-            gateway().header("x,a", "1"),
-            "a header's name cannot be sent",
-        ),
-        (
-            gateway().header("x\u{e9}", "1"),
-            "a header's name cannot be sent",
-        ),
-        (gateway().header("", "1"), "a header's name cannot be sent"),
-        (
-            gateway().header("x/a", "1"),
-            "a header's name cannot be sent",
-        ),
-        (
-            gateway().header("x(a)", "1"),
-            "a header's name cannot be sent",
-        ),
-        (
-            gateway().header("x@a", "1"),
-            "a header's name cannot be sent",
-        ),
-        (
-            gateway().header("x\"a", "1"),
-            "a header's name cannot be sent",
         ),
         (
             gateway().protocol("v1/chat"),
@@ -139,7 +122,7 @@ fn a_header_that_cannot_be_sent_or_stands_in_for_the_protocol_s_is_refused() {
         (gateway().protocol(""), "its sub-protocols cannot be sent"),
         (
             gateway().protocol("v1").header("x a", "1"),
-            "a header's name cannot be sent",
+            "a header cannot be sent: a header's name is a token of RFC 9110, at byte 1",
         ),
         (
             gateway().protocol("v 1").header("x a", "1"),
@@ -216,7 +199,7 @@ fn a_secret_is_unsendable_over_a_socket_that_is_not_secured_unless_allowed() {
         .header("authorization", token());
     assert_eq!(
         both.unsendable().as_deref(),
-        Some("a header's name cannot be sent"),
+        Some("a header cannot be sent: a header's name is a token of RFC 9110, at byte 1"),
         "what cannot be written at all is said first"
     );
 }

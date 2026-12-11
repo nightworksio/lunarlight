@@ -159,3 +159,23 @@ fn a_body_that_replaces_a_sealed_one_is_judged_for_itself() {
     assert_eq!(request.body, b"plain");
     assert!(!request.sealed);
 }
+
+#[test]
+fn a_header_given_that_cannot_be_written_is_not_held_and_the_request_is_not_sent() {
+    let agent = "app/1\r\nX-Admin: 1";
+    for request in [
+        get().identified(agent),
+        get().accepting("text/html\n"),
+        get().header("X Token", SecretText::plain("a")),
+        get()
+            .header("Accept", SecretText::plain("a"))
+            .replacing("accept", SecretText::plain("\0")),
+        get().conditional(Some("\"a\"\r"), None),
+    ] {
+        assert_eq!(request.headers.iter().count(), 0, "{request}");
+        assert!(request.headers.unsendable().is_some(), "{request}");
+        // Sent as JSON, it is still not sent.
+        assert!(request.json("{}").headers.unsendable().is_some());
+    }
+    assert_eq!(get().identified("app/1").headers.unsendable(), None);
+}

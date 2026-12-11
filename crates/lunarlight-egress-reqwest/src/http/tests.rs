@@ -162,10 +162,16 @@ async fn a_request_that_was_not_checked_or_is_held_elsewhere_is_not_sent() {
 
 #[tokio::test]
 async fn what_is_no_request_is_not_sent() {
-    let broken = get("http://127.0.0.1:9/").header("X-Test", SecretText::plain("a\nb"));
-    for request in [get("not a url"), get("ftp://127.0.0.1/"), broken] {
+    for request in [get("not a url"), get("ftp://127.0.0.1/")] {
         unsent(&internal(), request).await;
     }
+    // A header that cannot be written as one is refused before anything is
+    // asked, by the reason its headers give.
+    let broken = get("http://127.0.0.1:9/").header("X-Test", SecretText::plain("a\nb"));
+    assert_eq!(
+        unsent(&internal(), broken).await,
+        "a header's value holds no carriage return, line feed or NUL, at byte 1"
+    );
 }
 
 #[tokio::test]

@@ -159,6 +159,9 @@ impl Resolve for Held {
 impl Http for ReqwestHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let url = request.url.clone();
+        if let Some(refused) = request.headers.unsendable() {
+            return Err(HttpError::new(UnansweredKind::Refused, &url, refused));
+        }
         let client = self
             .client(&request)
             .map_err(|why| HttpError::new(UnansweredKind::Refused, &url, why))?;

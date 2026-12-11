@@ -193,12 +193,13 @@ mod runner {
         Ok(Signer::new(credentials, region, service)?.with_rules(rules.rules()))
     }
 
+    /// The request the suite names. Its headers are held as a message
+    /// received holds them, so a value folded over lines, which no header
+    /// given to a request is, is signed as the suite signs it.
     fn request(method_name: &str, url: &str, headers: &[(String, String)], body: &str) -> Request {
         let url = SecretText::plain(url);
         let mut request = Request::new(method(method_name), url).body(body);
-        for (name, value) in headers {
-            request = request.header(name, SecretText::plain(value.as_str()));
-        }
+        request.headers = Headers::received(headers.iter().cloned());
         request
     }
 
