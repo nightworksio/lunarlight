@@ -1,8 +1,15 @@
 //! Why a store did not do what it was asked.
 
+use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
 
 use lunarlight_secret::withheld::Quoted;
+
+use crate::said::Said;
+
+/// What a store's error came from, shared by its clones.
+type Source = Arc<dyn Error + Send + Sync + 'static>;
 
 /// Which side a store failed on.
 ///
@@ -40,10 +47,19 @@ impl FailedKind {
 /// credential is taken out of it. That is a net and not a licence: a value that
 /// is nobody's password reads like any other word, so an adapter hands over no
 /// text that a database may have put a value into.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// What the driver said is kept as well, for a caller that words the error
+/// itself: whole and structured in [`said`](Self::said), where what may quote
+/// a value is a [`Secret`](lunarlight_secret::Secret), and as the driver's
+/// error in [`source`](Error::source), where the chain is what an error
+/// reporter prints. So an adapter puts in the chain only an error whose words
+/// quote no value, and keeps what the database wrote in the account.
+#[derive(Clone)]
 pub struct StoreError {
     failed: FailedKind,
     reason: Quoted,
+    said: Option<Box<Said>>,
+    source: Option<Source>,
 }
 
 impl StoreError {
@@ -66,6 +82,41 @@ impl StoreError {
         Self {
             failed,
             reason: Quoted::new(reason),
+            said: None,
+            source: None,
+        }
+    }
+
+    /// The same error, with what the driver said of it.
+    #[must_use]
+    pub fn with_said(self, said: Said) -> Self {
+        Self {
+            said: Some(Box::new(said)),
+            ..self
+        }
+    }
+
+    /// The same error, come from `source`: the driver's error, or what it came
+    /// from in turn.
+    ///
+    /// The chain is printed by whatever reports an error, so `source` and
+    /// every error under it quote no value: what may is kept in the
+    /// [`Said`] instead.
+    #[must_use]
+    pub fn with_source(self, source: impl Into<Box<dyn Error + Send + Sync + 'static>>) -> Self {
+        Self {
+            source: Some(Arc::from(source.into())),
+            ..self
+        }
+    }
+
+    /// The same error for `reason`, with what the driver said and what it
+    /// came from kept: for what says more of where it failed.
+    #[must_use]
+    pub fn with_reason(self, reason: impl fmt::Display) -> Self {
+        Self {
+            reason: Quoted::new(reason),
+            ..self
         }
     }
 
@@ -87,6 +138,37 @@ impl StoreError {
     pub fn reason(&self) -> &str {
         self.reason.as_str()
     }
+
+    /// What the driver said of it, where an adapter kept that.
+    #[must_use]
+    pub fn said(&self) -> Option<&Said> {
+        self.said.as_deref()
+    }
+}
+
+/// Two errors are one where they failed on one side, for one reason, with one
+/// account of the driver's. What they came from is the driver's own value,
+/// which has no equality, and is not compared.
+impl PartialEq for StoreError {
+    fn eq(&self, other: &Self) -> bool {
+        (self.failed, &self.reason, &self.said) == (other.failed, &other.reason, &other.said)
+    }
+}
+
+impl Eq for StoreError {}
+
+/// What it came from is told by its words, which quote no value; the account
+/// prints what may quote one as a marker.
+impl fmt::Debug for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let source = self.source.as_ref().map(ToString::to_string);
+        f.debug_struct("StoreError")
+            .field("failed", &self.failed)
+            .field("reason", &self.reason)
+            .field("said", &self.said)
+            .field("source", &source)
+            .finish()
+    }
 }
 
 impl fmt::Display for StoreError {
@@ -99,11 +181,19 @@ impl fmt::Display for StoreError {
     }
 }
 
-impl std::error::Error for StoreError {}
+impl Error for StoreError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.source
+            .as_deref()
+            .map(|source| source as &(dyn Error + 'static))
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lunarlight_secret::Secret;
+
     use crate::testing::a_credential;
 
     #[test]
@@ -137,6 +227,49 @@ mod tests {
             StoreError::new(FailedKind::Refused, "no"),
             StoreError::refused("no")
         );
+    }
+
+    #[test]
+    fn what_the_driver_said_and_what_it_came_from_are_kept() {
+        let io = std::io::Error::other("connection reset by peer");
+        let said = Said::new("error communicating with the server").with_sqlstate("08006");
+        let error = StoreError::unavailable("statement 1: error 08006")
+            .with_said(said.clone())
+            .with_source(io);
+        assert_eq!(error.said(), Some(&said));
+        let source = error.source().map(ToString::to_string);
+        assert_eq!(source.as_deref(), Some("connection reset by peer"));
+        let reworded = error.clone().with_reason("the connection ended");
+        assert_eq!(reworded.reason(), "the connection ended");
+        assert_eq!(reworded.said(), Some(&said));
+        assert!(reworded.source().is_some());
+        assert_eq!(reworded.failed(), FailedKind::Unavailable);
+        let printed = format!("{error:?}");
+        assert!(printed.contains("connection reset by peer"), "{printed}");
+        assert!(printed.contains("08006"), "{printed}");
+    }
+
+    #[test]
+    fn errors_are_alike_whatever_they_came_from() {
+        let bare = StoreError::refused("no");
+        assert_eq!(bare.said(), None);
+        assert!(bare.source().is_none());
+        assert_eq!(bare.clone().with_source("the driver's"), bare);
+        assert_ne!(bare.clone().with_said(Said::new("no")), bare);
+        assert_ne!(StoreError::unavailable("no"), bare);
+        assert_ne!(StoreError::refused("yes"), bare);
+    }
+
+    #[test]
+    fn what_the_server_echoed_is_neither_displayed_nor_debugged() {
+        let login = a_credential();
+        let said = Said::new(format!("invalid input: \"{login}\""))
+            .with_detail(format!("Key (token)=({login}) already exists."));
+        let error = StoreError::refused("statement 1: error 23505").with_said(said);
+        let printed = format!("{error} {error:?}");
+        assert!(!printed.contains(&login), "{printed}");
+        let detail = error.said().and_then(Said::detail).map(Secret::expose);
+        assert!(detail.is_some_and(|detail| detail.contains(&login)));
     }
 
     #[test]
