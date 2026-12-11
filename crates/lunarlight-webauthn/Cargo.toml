@@ -23,7 +23,9 @@ jiff.workspace = true
 # The attestation object, the authenticator data's key and its extensions.
 lunarlight-cbor.workspace = true
 # The passkey's key in its COSE form, the port its signatures are checked
-# through, and the SHA-256 of the client data and of the relying party's id.
+# through, the SHA-256 of the client data and of the relying party's id, and
+# the hashes a TPM names its key and the ceremony with: SHA-1 for a TPM made
+# to sign with it, and SHA-256 to SHA-512.
 lunarlight-crypto.workspace = true
 # An AAGUID written as the text of a UUID, and read back.
 lunarlight-http.workspace = true
@@ -36,10 +38,6 @@ lunarlight-rand.workspace = true
 # records are JSON. Each text is bounded before it is read, and the parser
 # bounds how deep it goes.
 serde_json.workspace = true
-# The hashes a TPM names its key and the ceremony with: SHA-1 for a TPM
-# made to sign with it, and SHA-256 to SHA-512.
-sha1.workspace = true
-sha2.workspace = true
 
 [dev-dependencies]
 # The bytes of the examples and of the extensions answered, written in hex.

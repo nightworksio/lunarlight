@@ -158,29 +158,17 @@ fn each_hash_is_the_one_its_algorithm_or_number_names() {
         (Algorithm::EcdsaP256Sha384, None),
         (Algorithm::MlDsa44, None),
     ] {
-        assert_eq!(Hash::of(algorithm), hash, "{algorithm}");
+        assert_eq!(signed_over(algorithm), hash, "{algorithm}");
     }
-    for (number, hash, length) in [
-        (SHA1, Hash::Sha1, 20),
-        (SHA256, Hash::Sha256, 32),
-        (SHA384, Hash::Sha384, 48),
-        (SHA512, Hash::Sha512, 64),
+    for (number, hash) in [
+        (SHA1, Hash::Sha1),
+        (SHA256, Hash::Sha256),
+        (SHA384, Hash::Sha384),
+        (SHA512, Hash::Sha512),
     ] {
-        assert_eq!(Hash::numbered(number), Some(hash));
-        assert_eq!(hash.digest(b"abc").len(), length);
+        assert_eq!(numbered(number), Some(hash));
     }
-    assert_eq!(Hash::numbered(0x0012), None);
-    // The hashes of "abc" FIPS 180 gives.
-    assert_eq!(
-        Hash::Sha1.digest(b"abc"),
-        hex("a9993e364706816aba3e25717850c26c9cd0d89d")
-    );
-    assert_eq!(
-        Hash::Sha256.digest(b"abc"),
-        hex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-    );
-    assert_eq!(Hash::Sha384.digest(b"abc")[..8], hex("cb00753f45a35e8b"));
-    assert_eq!(Hash::Sha512.digest(b"abc")[..8], hex("ddaf35a193617aba"));
+    assert_eq!(numbered(0x0012), None);
 }
 
 /// A `TPMS_ATTEST` with this magic, type, extra data and name.

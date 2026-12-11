@@ -10,9 +10,7 @@
 
 use lunarlight_crypto::der::{self, Tag};
 use lunarlight_crypto::x509::Certificate;
-use lunarlight_crypto::{Algorithm, Curve, PublicKey, Verifier};
-use sha1::Sha1;
-use sha2::{Digest as _, Sha256, Sha384, Sha512};
+use lunarlight_crypto::{Algorithm, Curve, Hash, PublicKey, Verifier};
 
 use super::{
     Signed, Statement, Trust, aaguid_not_critical, certificates, rooted, same_model, signed_by,
@@ -100,7 +98,7 @@ pub(super) async fn checked<V: Verifier + ?Sized>(
     // signs is a structure it writes itself, which nobody chooses the
     // start of.
     let algorithm = signing_algorithm(alg, own.key(), true)?;
-    let hash = Hash::of(algorithm).ok_or(Kind::AttestationAlgorithm)?;
+    let hash = signed_over(algorithm).ok_or(Kind::AttestationAlgorithm)?;
     let public = Public::read(area).ok_or(Kind::PubArea)?;
     if public.key != *signed.key.key() {
         return Err(Kind::AttestedKey.into());
@@ -178,51 +176,30 @@ fn attributes(der: &[u8]) -> Option<Vec<&[u8]>> {
     Some(oids)
 }
 
-/// A hash TPM 2.0 names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Hash {
-    Sha1,
-    Sha256,
-    Sha384,
-    Sha512,
+/// The hash TPM 2.0 numbers `number`.
+const fn numbered(number: u16) -> Option<Hash> {
+    match number {
+        SHA1 => Some(Hash::Sha1),
+        SHA256 => Some(Hash::Sha256),
+        SHA384 => Some(Hash::Sha384),
+        SHA512 => Some(Hash::Sha512),
+        _ => None,
+    }
 }
 
-impl Hash {
-    /// The hash TPM 2.0 numbers `number`.
-    const fn numbered(number: u16) -> Option<Self> {
-        match number {
-            SHA1 => Some(Self::Sha1),
-            SHA256 => Some(Self::Sha256),
-            SHA384 => Some(Self::Sha384),
-            SHA512 => Some(Self::Sha512),
-            _ => None,
+/// The hash `algorithm` signs over, which `extraData` is made with: none
+/// for a signature a TPM does not make.
+const fn signed_over(algorithm: Algorithm) -> Option<Hash> {
+    match algorithm {
+        Algorithm::RsaPkcs1Sha1 => Some(Hash::Sha1),
+        Algorithm::RsaPkcs1Sha256 | Algorithm::RsaPssSha256 | Algorithm::EcdsaP256Sha256 => {
+            Some(Hash::Sha256)
         }
-    }
-
-    /// The hash `algorithm` signs over, which `extraData` is made with:
-    /// none for a signature a TPM does not make.
-    const fn of(algorithm: Algorithm) -> Option<Self> {
-        match algorithm {
-            Algorithm::RsaPkcs1Sha1 => Some(Self::Sha1),
-            Algorithm::RsaPkcs1Sha256 | Algorithm::RsaPssSha256 | Algorithm::EcdsaP256Sha256 => {
-                Some(Self::Sha256)
-            }
-            Algorithm::RsaPkcs1Sha384 | Algorithm::RsaPssSha384 | Algorithm::EcdsaP384Sha384 => {
-                Some(Self::Sha384)
-            }
-            Algorithm::RsaPkcs1Sha512 | Algorithm::RsaPssSha512 => Some(Self::Sha512),
-            _ => None,
+        Algorithm::RsaPkcs1Sha384 | Algorithm::RsaPssSha384 | Algorithm::EcdsaP384Sha384 => {
+            Some(Hash::Sha384)
         }
-    }
-
-    /// The hash of `bytes`.
-    fn digest(self, bytes: &[u8]) -> Vec<u8> {
-        match self {
-            Self::Sha1 => Sha1::digest(bytes).to_vec(),
-            Self::Sha256 => Sha256::digest(bytes).to_vec(),
-            Self::Sha384 => Sha384::digest(bytes).to_vec(),
-            Self::Sha512 => Sha512::digest(bytes).to_vec(),
-        }
+        Algorithm::RsaPkcs1Sha512 | Algorithm::RsaPssSha512 => Some(Hash::Sha512),
+        _ => None,
     }
 }
 
@@ -263,7 +240,7 @@ impl<'a> Reader<'a> {
         match self.u16()? {
             NULL => Some(()),
             scheme if scheme == signing || (signing == RSASSA && scheme == RSAPSS) => {
-                Hash::numbered(self.u16()?).map(|_| ())
+                numbered(self.u16()?).map(|_| ())
             }
             _ => None,
         }
@@ -291,7 +268,7 @@ impl Public {
         let mut reader = Reader { rest: area };
         let kind = reader.u16()?;
         let name_alg = reader.u16()?;
-        let name = Hash::numbered(name_alg)?;
+        let name = numbered(name_alg)?;
         // Its attributes and the policy it is used under are the TPM's.
         reader.u32()?;
         reader.sized()?;
