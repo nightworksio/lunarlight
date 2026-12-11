@@ -184,6 +184,7 @@ test('a certificate holds from the first second of its dates through the last', 
     expect(own.holdsAt(new Date(first - 1))).toBe(false);
     expect(own.holdsAt(new Date(last + 999))).toBe(true);
     expect(own.holdsAt(new Date(last + 1000))).toBe(false);
+    expect(own.holdsAt(new Date(Number.NaN))).toBe(false);
 });
 
 test('a name gives the text of an attribute by its type, and every attribute as it is written', () => {

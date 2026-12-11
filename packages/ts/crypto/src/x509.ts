@@ -43,7 +43,7 @@
 //
 // Nothing here asks anybody anything: no revocation list is fetched, and the roots are the caller's.
 
-import { type Bytes, same, textOf } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same, secondsOf, textOf } from '@nightworksio/lunarlight-bytes';
 
 import { type Algorithm, type KeyKind, curveOf } from './algorithm.ts';
 import {
@@ -621,9 +621,13 @@ export class Certificate {
         return this.#parts.notAfter;
     }
 
-    /** Whether it holds within the second `now` is in, both of its dates included. */
+    /**
+     * Whether it holds within the second `now` is in, both of its dates included: at no moment a
+     * timestamp does not hold, such as an Invalid Date's.
+     */
     holdsAt(now: Date): boolean {
-        const second = Math.trunc(now.getTime() / 1000);
+        // No second at all is within no dates.
+        const second = secondsOf(now) ?? Number.NaN;
         return this.#parts.notBefore <= second && second <= this.#parts.notAfter;
     }
 
