@@ -73,18 +73,21 @@ import {
 } from '../src/index.ts';
 
 /**
- * What this package answers for `input`: a host's `name`, a base's, a rate limit's or a link's case
- * with the `case` it is of, a `reference` and its `base`, a date's `text`, a response's `headers`, or a
- * `field`.
+ * The places a refusal names beside its kind: the byte of a credential's or a header's fault, or
+ * the origin a next page is at where it is at one.
  */
-/** The places a refusal names beside its kind: the byte of a credential's or a header's fault. */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
     if (error instanceof NextPageError) {
-        return { origin: error.origin ?? null };
+        return error.origin === undefined ? {} : { origin: error.origin };
     }
     return error instanceof CredentialError || error instanceof HeaderError ? { at: error.at } : {};
 }
 
+/**
+ * What this package answers for `input`: a host's `name`, a base's, a rate limit's or a link's case
+ * with the `case` it is of, a `reference` and its `base`, a date's `text`, a response's `headers`, or a
+ * `field`.
+ */
 export function answer(input: Fields): unknown {
     if (typeof input['case'] === 'string' && input['case'].startsWith('cookie/')) {
         return cookie(input, input['case']);

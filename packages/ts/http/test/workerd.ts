@@ -1,6 +1,7 @@
 // The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/http/date/`,
 // `retry-after/`, `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`,
-// `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/` and `target/`. The rest of the crate is Rust's
+// `next/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`,
+// `target/` and `token/`. The rest of the crate is Rust's
 // alone. A case of any of them but `date/`, `retry-after/`, `structured/dictionary/` and `resolve/`
 // carries its path in its input, which says what it asks.
 import { vectorsOf } from '../../tools/files.ts';
@@ -16,6 +17,7 @@ const OURS = [
     'rate-limit/',
     'announced/',
     'link/',
+    'next/',
     'percent/',
     'media/',
     'cookie/',
@@ -25,6 +27,7 @@ const OURS = [
     'authorization/',
     'credential/',
     'target/',
+    'token/',
 ];
 
 /** The cases whose input alone does not say what they ask. */
@@ -34,6 +37,7 @@ const NAMED = [
     'rate-limit/',
     'announced/',
     'link/',
+    'next/',
     'percent/',
     'media/',
     'cookie/',
@@ -43,6 +47,7 @@ const NAMED = [
     'authorization/',
     'credential/',
     'target/',
+    'token/',
 ];
 
 /** Each vector this package answers. */
