@@ -1,4 +1,4 @@
-# Lunarlight — TODO, Q15 and Q16: the reviews of 2026-12-11 (agent: per item)
+# Lunarlight — TODO, Q15 to Q17: the reviews of 2026-12-11 and 12 (agent: per item)
 
 Part of [TODO.md](../../TODO.md), where the open phases are. Q0 to Q14
 are in [quality.md](quality.md), Q11 in [follow-ups.md](follow-ups.md).
@@ -405,3 +405,77 @@ Each item was run or read back against its code.
       reads a blob's `Content-Length` with digits of its own, beside
       http's reader that `Response::announced_length` uses. Change: oci
       reads it through http's digits.
+
+## Q17 The review of 2026-12-12, of `66d36e10..2ce4436a`
+
+Notes with the inputs are in the reviewers' write-ups; each item below
+holds what a fixer needs.
+
+- [ ] **Q17.1 TS writes a caller's agent into a header unchecked.**
+      (agent: `lunarlight-bindings`, S; first, it is a hole) activitypub's
+      `fetch`, `outbox`, `webfinger` and `nodeinfo` and mail's
+      `identified` put the agent into a `User-Agent` literal, past
+      `withHeader` and `run`. `"app/1.0\r\nX-Admin: 1"` is a second
+      header in TS; Rust holds the request unsendable and PHP throws
+      `HeaderError(value, 7)`. Change: every TS header goes through
+      `withHeader`; vectors for it in activitypub and mail.
+- [ ] **Q17.2 A next page with a login in it is followed.** (S)
+      `Response::next_page` and `Base::holds` compare origins with the
+      login dropped, so `<https://x:y@api.github.com/…?page=2>` is
+      followed, and reqwest adds `Authorization: Basic` beside the
+      bearer, which fetch refuses. Change: a resolved URL with `@` in its
+      authority is refused; `next/` vector.
+- [ ] **Q17.3 A header's value is held to RFC 9110.** (S) The rule
+      refuses only CR, LF and NUL; hyper refuses other control bytes and
+      fetch trims spaces at the ends, so the clients send different
+      bytes. Change: a value is a field-value (no control byte but a tab
+      inside, no white space at either end) in every language; the
+      `call/request/` vectors follow.
+- [ ] **Q17.4 One refusal of an unsendable request.** (S, with Q16.31)
+      Each adapter refuses one its own way, cassette copies the header
+      rule in three languages, and the doubles answer it. Change:
+      `Request::unsendable() -> Option<HttpError>` in http, which every
+      adapter, testkit and cassette's replay ask; http's rule public.
+- [ ] **Q17.5 A header replaced keeps the refusal of the one before.**
+      (S) `.identified("bot\n").replacing("User-Agent", "bot")` is still
+      refused, naming a header that is gone. Change: replacing the
+      refused name clears the refusal.
+- [ ] **Q17.6 Lambda's cookies vanish on a NUL.** (S) `aws/src/lambda.rs`
+      builds the Cookie with `Headers::add`, so `session=a\u0000b` is
+      dropped and the request marked unsendable. Change: received
+      headers are built with `Headers::received`.
+- [ ] **Q17.7 forge holds a next page and an issued token as given.** (S)
+      `list.rs` exposes the next URL and sends it as plain text, so a
+      signed query shows in `Debug`; `app.rs` takes an installation
+      token GitHub answers without `Credential`, blamed later on the
+      caller as `BadToken`. Change: the URL stays a `SecretText`; an
+      answered token that fails is `no_token`.
+- [ ] **Q17.8 TS waits come out a millisecond short.** (S; Q16.26 done
+      now) `secondsOf` goes through a double: `Retry-After: 8389202.894`,
+      `RateLimit-Reset: 999999999.005` and gateway's `1.005` each answer
+      one millisecond less than Rust. Change: Q16.26, with these three as
+      vectors.
+- [ ] **Q17.9 ical TS reads a zone at three instants.** (S) `zone.ts`
+      `Database.offsets` samples three, where Rust reads every change in
+      the six days; two changes in the span make TS drop or cut an
+      occurrence. Also `text.ts:34`: `"a\r\u0000\nb"` escapes to
+      `a\n\nb` in Rust and `a\nb` in TS. Change: every offset in the
+      span; line breaks joined before control characters are taken out;
+      vectors for both.
+- [ ] **Q17.10 Small twin gaps.** (S) ical TS bounds its window to the
+      millisecond; TS `digestBy` takes any case where `Hash::named` takes
+      the exact name; `readDecimalDuration` builds the whole number
+      before it bounds it (a 4 MB number takes 5 s). Change: as Rust
+      does in each; the digit bound first.
+- [ ] **Q17.11 One reading of a host's brackets and port.** (S) Brackets
+      are stripped seven times, and oci reads a registry's port with its
+      own parser: `registry.example:000443` is refused by oci and read as
+      443 by http. Change: every one through `http::base::host_and_port`.
+- [ ] **Q17.12 One rule for a user agent.** (S) oauth refuses a tab in
+      a `User-Agent`, the other crates send one, and oauth checks a
+      token with a stricter rule of its own than `Credential`. Change:
+      both through http's rules (Q17.3, `Credential`).
+- [ ] **Q17.13 The PHP http runner says what it passes over.** (S) It
+      answers neither `credential/` nor `next/` and its doc comment does
+      not say so. Change: name them in `PASSED_OVER` with why.
+

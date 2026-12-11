@@ -300,7 +300,7 @@ so `grep -rn 'Q4.6' TODO.md .docs/todo` finds any box:
   tests, performance and safety, dependencies, docs and style, and build
   and CI.
 - [Q11, the decided follow-ups](.docs/todo/follow-ups.md).
-- [Q15 and Q16, the reviews of 2026-12-11](.docs/todo/review.md): what a
+- [Q15 to Q17, the reviews of 2026-12-11 and 12](.docs/todo/review.md): what a
   hostile input reaches, answers that differ between languages, copies,
   and docs.
 
