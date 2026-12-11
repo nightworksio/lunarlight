@@ -19,14 +19,17 @@ export const LINK_DISABLED = 'link_disabled';
  * again with the same token is refused again.
  */
 export const REFUSED: ReadonlySet<string> = new Set([
-    'invalid_auth',
-    'not_authed',
+    'access_denied',
     'account_inactive',
-    'token_revoked',
-    'token_expired',
-    'not_allowed_token_type',
+    'ekm_access_denied',
+    'invalid_auth',
+    'invalid_token',
     'missing_scope',
     'no_permission',
+    'not_allowed_token_type',
+    'not_authed',
+    'token_expired',
+    'token_revoked',
 ]);
 
 /** The most letters of a refusal named the way Slack names one. */
