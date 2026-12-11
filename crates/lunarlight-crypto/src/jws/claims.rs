@@ -41,7 +41,8 @@ impl Claims {
     /// has.
     #[must_use]
     pub fn text(mut self, name: &str, value: &str) -> Self {
-        self.0.push((name.to_owned(), Claim::Text(value.to_owned())));
+        self.0
+            .push((name.to_owned(), Claim::Text(value.to_owned())));
         self
     }
 

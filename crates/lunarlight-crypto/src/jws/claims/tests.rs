@@ -36,9 +36,7 @@ fn a_text_is_escaped_as_json_stringify_escapes_it() {
     );
     assert_eq!(
         claims.written().as_deref(),
-        Some(
-            "{\"s\\\"\\u0001\":\"a\\\"b\\\\c/d\\b\\t\\n\\f\\r\\u0001\\u001f é😀\u{7f}\u{2028}\"}"
-        )
+        Some("{\"s\\\"\\u0001\":\"a\\\"b\\\\c/d\\b\\t\\n\\f\\r\\u0001\\u001f é😀\u{7f}\u{2028}\"}")
     );
 }
 
