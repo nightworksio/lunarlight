@@ -6,11 +6,10 @@
 //! reads at least one byte or moves to a state that does, so the time is
 //! linear in the text.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use crate::document::{Document, KeySlot, Slot, What};
-use crate::scan::{self, Wrong};
+use crate::scan::{self, Said, Wrong};
 use crate::style::{Marks, Style};
 use crate::{Error, Kind, Options};
 
@@ -112,7 +111,7 @@ struct Reader<'t> {
     depth: usize,
     nodes: Vec<Slot>,
     children: Vec<usize>,
-    strings: Vec<Cow<'t, str>>,
+    strings: Vec<Said<'t>>,
     duplicates: Vec<(usize, usize)>,
     marks: Marks,
 }

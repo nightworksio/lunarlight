@@ -24,6 +24,8 @@ lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+# What a string's escapes are read into is wiped when it is let go of.
+zeroize.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.

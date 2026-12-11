@@ -962,6 +962,7 @@ dependencies = [
  "lunarlight-lines",
  "serde",
  "serde_json",
+ "zeroize",
 ]
 
 [[package]]

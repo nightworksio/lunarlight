@@ -6,11 +6,11 @@
 //! is let go of as a list is, without a call for each level, and walking it
 //! in the order it is written is walking the list.
 
-use std::borrow::Cow;
 use std::fmt;
 use std::ops::Range;
 
 use crate::Limits;
+use crate::scan::Said;
 use crate::style::Style;
 
 /// One value as it is held: where it is, what holds it, and what it is.
@@ -89,7 +89,9 @@ pub struct Document<'t> {
     pub(crate) text: &'t str,
     pub(crate) nodes: Vec<Slot>,
     pub(crate) children: Vec<usize>,
-    pub(crate) strings: Vec<Cow<'t, str>>,
+    /// What each string and key says, built where it has an escape, and
+    /// then wiped when the document is let go of.
+    pub(crate) strings: Vec<Said<'t>>,
     /// Each member whose key an earlier member of its object has, with the
     /// nearest such earlier member.
     pub(crate) duplicates: Vec<(usize, usize)>,
@@ -159,7 +161,7 @@ impl<'t> Document<'t> {
 
     /// What the string at `index` of the list of strings says.
     pub(crate) fn string(&self, index: usize) -> &str {
-        self.strings.get(index).map_or("", AsRef::as_ref)
+        self.strings.get(index).map_or("", |said| said)
     }
 
     /// The bytes of `range`.

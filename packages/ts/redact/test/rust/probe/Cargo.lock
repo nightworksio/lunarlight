@@ -89,6 +89,7 @@ name = "lunarlight-json"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+ "zeroize",
 ]
 
 [[package]]

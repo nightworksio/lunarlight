@@ -2189,6 +2189,7 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+ "zeroize",
 ]
 
 [[package]]

@@ -43,6 +43,11 @@
 //! with a list of what is open, walked and let go of without a call for
 //! each level, so no text overflows the stack.
 //!
+//! What a string with an escape says is built apart from the text, and is
+//! wiped when its document is let go of, or when the string is refused
+//! partway: a caller that wipes a credential's text once it is read finds
+//! no copy of it left behind here.
+//!
 //! - With the `serde` feature, which is off by default, [`strict`] reads
 //!   JSON through serde into a caller's types as `serde_json` does, but a
 //!   struct, at any depth, from an object alone: serde would read one from

@@ -2,7 +2,7 @@ use super::*;
 
 /// The string at the start of `text`: where it ends and what it says, and
 /// what it shows of the document's style.
-fn read(text: &str) -> (Result<(usize, Cow<'_, str>), Wrong>, Marks) {
+fn read(text: &str) -> (Result<(usize, Said<'_>), Wrong>, Marks) {
     let mut marks = Marks::default();
     let read = string(text, 0, &mut marks);
     (read, marks)
@@ -11,7 +11,7 @@ fn read(text: &str) -> (Result<(usize, Cow<'_, str>), Wrong>, Marks) {
 fn said(text: &str) -> (usize, String) {
     let (read, _) = read(text);
     let (end, said) = read.expect("it is a string");
-    (end, said.into_owned())
+    (end, (*said).to_owned())
 }
 
 #[test]
@@ -19,10 +19,10 @@ fn a_string_without_an_escape_is_borrowed_from_the_text() {
     let (read, marks) = read("\"a b\" ,");
     let (end, said) = read.expect("it is a string");
     assert_eq!(end, 5);
-    assert!(matches!(said, Cow::Borrowed("a b")));
+    assert!(matches!(said, Said::Written("a b")));
     assert_eq!(marks, Marks::default());
     let (end, said) = string("[\"\"]", 1, &mut Marks::default()).expect("it is a string");
-    assert_eq!((end, said), (3, Cow::Borrowed("")));
+    assert!(end == 3 && matches!(said, Said::Written("")));
 }
 
 #[test]
@@ -35,7 +35,30 @@ fn each_escape_reads_as_the_character_it_stands_for() {
     assert_eq!(said(r#""x\ud83d\ude00y""#), (16, "x😀y".to_owned()));
     assert_eq!(said(r#""\u0000""#), (8, "\0".to_owned()));
     let (read, _) = read(r#""a\nb""#);
-    assert!(matches!(read, Ok((_, Cow::Owned(_)))));
+    assert!(matches!(read, Ok((_, Said::Built(_)))));
+}
+
+#[test]
+fn a_string_with_an_escape_is_built_in_room_for_all_it_is_written_in() {
+    // What is built is wiped when it is let go of; room it outgrew would
+    // be let go of unwiped, so it is never outgrown.
+    for (text, written) in [
+        (r#""a\nb""#, 4),
+        (r#""\"\"\"""#, 6),
+        (r#""x\\\"y\u00e9\ud83d\ude00z" , "#, 25),
+        ("\"\\u20ac\"", 6),
+    ] {
+        let (read, _) = read(text);
+        let Ok((_, Said::Built(built))) = read else {
+            panic!("{text:?} is built");
+        };
+        assert!(built.len() <= written, "{text:?}");
+        assert_eq!(built.capacity(), written, "{text:?}");
+    }
+    // A string that does not close is given the rest of the text.
+    assert_eq!(closing(br#"ab\"c"#, 0), 5);
+    assert_eq!(closing(br"ab\", 0), 3);
+    assert_eq!(closing(br#"ab"c"#, 1), 2);
 }
 
 #[test]

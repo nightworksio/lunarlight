@@ -4,13 +4,42 @@
 //! What a string says is borrowed from the text where it has no escape,
 //! which is most strings, and built only where it has one.
 
-use std::borrow::Cow;
+use std::ops::Deref;
+
+use zeroize::Zeroizing;
 
 use crate::Kind;
 use crate::style::Marks;
 
 /// Why a token is not JSON, and the byte it is wrong at.
 pub(crate) type Wrong = (Kind, usize);
+
+/// What a string says.
+///
+/// A string with an escape is built, and what is built is a copy of the
+/// text that whoever wipes the text does not reach: a credential read from
+/// an answer that is wiped once it is read would stay behind in it. So it
+/// is wiped when it is let go of, whether the string was read whole or
+/// refused partway, and it is built in room for all of it from the start,
+/// so that no smaller buffer it outgrew is let go of unwiped.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum Said<'t> {
+    /// The text itself, where the string has no escape.
+    Written(&'t str),
+    /// The characters its escapes stand for, among the rest of it.
+    Built(Zeroizing<String>),
+}
+
+impl Deref for Said<'_> {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        match self {
+            Self::Written(text) => text,
+            Self::Built(built) => built,
+        }
+    }
+}
 
 /// Reads the string whose opening quote is at `start` of `text`: where it
 /// ends, just after its closing quote, and what it says. What it shows of
@@ -19,12 +48,12 @@ pub(crate) fn string<'t>(
     text: &'t str,
     start: usize,
     marks: &mut Marks,
-) -> Result<(usize, Cow<'t, str>), Wrong> {
+) -> Result<(usize, Said<'t>), Wrong> {
     let bytes = text.as_bytes();
     let mut at = start.saturating_add(1);
     // The bytes from `run` to `at` are copied as they are.
     let mut run = at;
-    let mut built: Option<String> = None;
+    let mut built: Option<Zeroizing<String>> = None;
     loop {
         let Some(&byte) = bytes.get(at) else {
             return Err((Kind::End, bytes.len()));
@@ -35,14 +64,20 @@ pub(crate) fn string<'t>(
                 let said = match built {
                     Some(mut built) => {
                         built.push_str(rest);
-                        Cow::Owned(built)
+                        Said::Built(built)
                     }
-                    None => Cow::Borrowed(rest),
+                    None => Said::Written(rest),
                 };
                 return Ok((at.saturating_add(1), said));
             }
             b'\\' => {
-                let built = built.get_or_insert_with(String::new);
+                // Every escape is at least as long as the character it
+                // stands for, so what the string says takes no more bytes
+                // than it is written in, and is never moved to more room.
+                let built = built.get_or_insert_with(|| {
+                    let room = closing(bytes, run).saturating_sub(run);
+                    Zeroizing::new(String::with_capacity(room))
+                });
                 built.push_str(text.get(run..at).unwrap_or_default());
                 let (character, end) = escape(bytes, at, marks)?;
                 built.push(character);
@@ -56,6 +91,21 @@ pub(crate) fn string<'t>(
             }
         }
     }
+}
+
+/// Where the string whose text goes on from `from` closes: at its closing
+/// quote, or at the end of `bytes` where it has none. An escape is passed
+/// over by its backslash and the byte after it, so `\"` does not close it.
+fn closing(bytes: &[u8], from: usize) -> usize {
+    let mut at = from;
+    while let Some(&byte) = bytes.get(at) {
+        match byte {
+            b'"' => return at,
+            b'\\' => at = at.saturating_add(2),
+            _ => at = at.saturating_add(1),
+        }
+    }
+    bytes.len()
 }
 
 /// Reads the escape whose backslash is at `at`: the character it stands
