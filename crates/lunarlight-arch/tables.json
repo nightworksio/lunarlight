@@ -64,6 +64,7 @@
     "secret": "Base",
     "shown": "Base",
     "signature": "Engines",
+    "slack": "Base",
     "socket": "Values",
     "sse": "Values",
     "statement": "Engines",
