@@ -395,4 +395,3 @@ Each item was run or read back against its code.
       at the connect; the workers example excuses the testkit case.
       Change: the testkit suite takes a late failure as what an adapter
       may answer, and the example excuses nothing.
-
