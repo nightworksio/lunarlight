@@ -142,3 +142,34 @@ fn a_uuid_is_five_hyphenated_groups_of_hexadecimal_digits() {
         assert!(!is_uuid(text), "{text}");
     }
 }
+
+#[test]
+fn a_uuid_is_written_in_lower_case_and_read_in_either() {
+    let bytes = [
+        0x8e, 0x03, 0x97, 0x8e, 0x40, 0xd5, 0x43, 0xe8, 0xbc, 0x93, 0x68, 0x94, 0xa5, 0x7f, 0x93,
+        0x24,
+    ];
+    assert_eq!(uuid_text(&bytes), "8e03978e-40d5-43e8-bc93-6894a57f9324");
+    assert_eq!(uuid_text(&[0; 16]), "00000000-0000-0000-0000-000000000000");
+    assert_eq!(
+        uuid_text(&[0xff; 16]),
+        "ffffffff-ffff-ffff-ffff-ffffffffffff"
+    );
+    assert_eq!(
+        uuid_bytes("8e03978e-40d5-43e8-bc93-6894a57f9324"),
+        Some(bytes)
+    );
+    assert_eq!(
+        uuid_bytes("8E03978E-40D5-43E8-BC93-6894A57F9324"),
+        Some(bytes)
+    );
+    assert_eq!(uuid_bytes(&uuid_text(&[0xff; 16])), Some([0xff; 16]));
+    for text in [
+        "",
+        "8e03978e40d543e8bc936894a57f9324",
+        "8e03978e-40d5-43e8-bc93-6894a57f932g",
+        "8e03978-e40d5-43e8-bc93-6894a57f9324",
+    ] {
+        assert_eq!(uuid_bytes(text), None, "{text}");
+    }
+}

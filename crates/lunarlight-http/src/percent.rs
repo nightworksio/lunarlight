@@ -180,7 +180,7 @@ fn escaped(byte: u8, after: &[u8]) -> Option<(u8, &[u8])> {
 }
 
 /// The value of the hexadecimal digit `digit`, in either case.
-const fn hex(digit: u8) -> Option<u8> {
+pub(crate) const fn hex(digit: u8) -> Option<u8> {
     match digit {
         b'0'..=b'9' => digit.checked_sub(b'0'),
         b'a'..=b'f' => digit.checked_sub(b'a' - 10),

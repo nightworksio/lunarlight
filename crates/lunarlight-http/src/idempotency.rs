@@ -11,6 +11,7 @@
 use std::fmt;
 
 use crate::headers::Headers;
+use crate::percent::hex;
 
 /// The header a key travels in.
 pub const HEADER: &str = "Idempotency-Key";
@@ -68,7 +69,6 @@ impl IdempotencyKey {
     /// its variant are set, so 122 of the 128 are the draw's.
     #[must_use]
     pub fn from_random(bytes: [u8; 16]) -> Self {
-        const DIGITS: &[u8; 16] = b"0123456789abcdef";
         let mut bytes = bytes;
         if let Some(version) = bytes.get_mut(6) {
             *version = (*version & 0x0F) | 0x40;
@@ -76,18 +76,7 @@ impl IdempotencyKey {
         if let Some(variant) = bytes.get_mut(8) {
             *variant = (*variant & 0x3F) | 0x80;
         }
-        let mut key = String::with_capacity(36);
-        for (at, byte) in bytes.iter().enumerate() {
-            if matches!(at, 4 | 6 | 8 | 10) {
-                key.push('-');
-            }
-            for nibble in [byte >> 4, byte & 0x0F] {
-                key.push(char::from(
-                    DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0'),
-                ));
-            }
-        }
-        Self(key)
+        Self(uuid_text(&bytes))
     }
 
     /// The key `headers` carry, as a service reads it: the one
@@ -135,6 +124,49 @@ pub fn is_uuid(text: &str) -> bool {
             group.len() == length && group.bytes().all(|byte| byte.is_ascii_hexdigit())
         })
     }) && groups.next().is_none()
+}
+
+/// Where the text of a UUID has its hyphens: before the bytes at 4, 6, 8
+/// and 10.
+const HYPHENS: [usize; 4] = [4, 6, 8, 10];
+
+/// `bytes` as the text of a UUID: five groups of 8, 4, 4, 4 and 12
+/// hexadecimal digits, in lower case, as RFC 9562 has a UUID written. It
+/// is the one text [`uuid_bytes`] reads back to `bytes` and that is
+/// written by no one in another case.
+#[must_use]
+pub fn uuid_text(bytes: &[u8; 16]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut text = String::with_capacity(36);
+    for (at, byte) in bytes.iter().enumerate() {
+        if HYPHENS.contains(&at) {
+            text.push('-');
+        }
+        for nibble in [byte >> 4, byte & 0x0F] {
+            text.push(char::from(
+                DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0'),
+            ));
+        }
+    }
+    text
+}
+
+/// The 16 bytes the text of a UUID writes, where it is one as
+/// [`is_uuid`] reads it, in either case. A caller that keeps one spelling
+/// of each value compares the text with [`uuid_text`] of what this reads.
+#[must_use]
+pub fn uuid_bytes(text: &str) -> Option<[u8; 16]> {
+    if !is_uuid(text) {
+        return None;
+    }
+    let mut digits = text.bytes().filter(|byte| *byte != b'-');
+    let mut bytes = [0; 16];
+    for byte in &mut bytes {
+        let high = hex(digits.next()?)?;
+        let low = hex(digits.next()?)?;
+        *byte = high.checked_mul(16)?.checked_add(low)?;
+    }
+    Some(bytes)
 }
 
 /// The rest of a structured-field string after its opening quote, its
