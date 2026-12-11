@@ -1762,6 +1762,7 @@ dependencies = [
  "lunarlight-markdown",
  "lunarlight-problem",
  "lunarlight-secret",
+ "lunarlight-slack",
  "lunarlight-testkit",
  "serde",
  "serde_json",

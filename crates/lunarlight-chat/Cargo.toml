@@ -31,6 +31,9 @@ lunarlight-json.workspace = true
 lunarlight-markdown.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
+# What each of Slack's error codes means, from the one list the gateway
+# reads too.
+lunarlight-slack.workspace = true
 # Where a grapheme ends, so a title is never shortened inside one.
 unicode-segmentation.workspace = true
 

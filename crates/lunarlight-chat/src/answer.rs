@@ -14,6 +14,7 @@ use lunarlight_http::MediaReading;
 use lunarlight_http::Response;
 use lunarlight_http::percent::{Kept, encode};
 use lunarlight_json::{Document, Limits, Node, Options, Step, Value, parse};
+use lunarlight_slack::Refusal;
 
 use crate::error::{Error, Kind};
 use crate::post::web;
@@ -35,44 +36,6 @@ pub const MOST_CODE: usize = 64;
 /// below the top.
 const MOST_DEPTH: usize = 16;
 
-/// Slack's Web API errors that refuse the token, or what it may do
-/// (<https://docs.slack.dev/reference/methods/chat.postMessage/#errors>).
-const SLACK_AUTH: [&str; 11] = [
-    "access_denied",
-    "account_inactive",
-    "ekm_access_denied",
-    "invalid_auth",
-    "invalid_token",
-    "missing_scope",
-    "no_permission",
-    "not_allowed_token_type",
-    "not_authed",
-    "token_expired",
-    "token_revoked",
-];
-/// Slack's errors that say the webhook, or the channel, is gone: removed,
-/// turned off or archived (same page, and
-/// <https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/#handling-errors>).
-const SLACK_GONE: [&str; 9] = [
-    "channel_is_archived",
-    "channel_not_found",
-    "is_archived",
-    "no_active_hooks",
-    "no_service",
-    "no_service_id",
-    "no_team",
-    "team_disabled",
-    "user_not_found",
-];
-/// Slack's errors that say the message is too long.
-const SLACK_LARGE: [&str; 2] = ["msg_blocks_too_long", "msg_too_long"];
-/// Slack's errors that say it failed on its side.
-const SLACK_DOWN: [&str; 4] = [
-    "fatal_error",
-    "internal_error",
-    "request_timeout",
-    "service_unavailable",
-];
 /// Discord's codes of a channel or a webhook that is not there: `10003`,
 /// `Unknown Channel`, and `10015`, `Unknown Webhook`
 /// (<https://discord.com/developers/docs/topics/opcodes-and-status-codes#json-json-error-codes>).
@@ -333,11 +296,7 @@ fn coded(target: &Target, read: Option<&Document<'_>>, response: &Response) -> O
 fn classified(target: &Target, status: u16, code: Option<&str>) -> Kind {
     let vendor = target.vendor;
     let named = code.and_then(|code| match vendor {
-        Vendor::Slack if code == "ratelimited" => Some(Kind::RateLimited),
-        Vendor::Slack if SLACK_AUTH.contains(&code) => Some(Kind::AuthFailed),
-        Vendor::Slack if SLACK_GONE.contains(&code) => Some(Kind::Gone),
-        Vendor::Slack if SLACK_LARGE.contains(&code) => Some(Kind::TooLarge),
-        Vendor::Slack if SLACK_DOWN.contains(&code) => Some(Kind::Down),
+        Vendor::Slack => Refusal::of(code).map(slack_kind),
         Vendor::Discord if DISCORD_GONE.contains(&code) => Some(Kind::Gone),
         Vendor::Discord if DISCORD_AUTH.contains(&code) => Some(Kind::AuthFailed),
         Vendor::Discord if code == DISCORD_LARGE => Some(Kind::TooLarge),
@@ -354,6 +313,17 @@ fn classified(target: &Target, status: u16, code: Option<&str>) -> Kind {
         500.. => Kind::Down,
         _ => Kind::Refused,
     })
+}
+
+/// The kind of refusal Slack's `refusal` is.
+const fn slack_kind(refusal: Refusal) -> Kind {
+    match refusal {
+        Refusal::Token => Kind::AuthFailed,
+        Refusal::RateLimited => Kind::RateLimited,
+        Refusal::Gone => Kind::Gone,
+        Refusal::TooLarge => Kind::TooLarge,
+        Refusal::Down => Kind::Down,
+    }
 }
 
 /// The wait an answer asks for: Discord's `retry_after`, in seconds, and
