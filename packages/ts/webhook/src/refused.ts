@@ -81,18 +81,17 @@ export class Refused extends Error {
     readonly timing: Timing | undefined;
 
     constructor(kind: Kind, what = '', timing?: Timing) {
-        const at = kind === 'outside_tolerance' ? (timing ?? 'expired') : undefined;
+        // Only the refusal of a time says `{timing}`, and one that does not say which has expired.
+        const said = timing ?? 'expired';
         super(
-            MESSAGES[kind]
-                .replace('{what}', () => what)
-                .replace('{timing}', () => (at === undefined ? '' : TIMINGS[at])),
+            MESSAGES[kind].replace('{what}', () => what).replace('{timing}', () => TIMINGS[said]),
         );
         this.kind = kind;
-        this.timing = at;
+        this.timing = kind === 'outside_tolerance' ? said : undefined;
     }
 }
 
 /** The refusal of a time that is not accepted, for the reason `timing` names. */
 export function outside(timing: Timing): Refused {
-    return new Refused('outside_tolerance', '', timing);
+    return new Refused('outside_tolerance', undefined, timing);
 }

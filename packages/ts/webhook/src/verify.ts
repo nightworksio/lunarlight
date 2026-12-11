@@ -134,8 +134,11 @@ function accepted({ time }: Row, { at }: Claim, now: Date): Date | null {
     // A `now` that is no time is the earliest there is, and so outside of every tolerance, with
     // every signed time ahead of it.
     const since = instant(now) - at;
-    if (Math.abs(since) <= time.tolerance) {
-        return new Date(at + time.tolerance);
+    if (since > time.tolerance) {
+        throw outside('expired');
     }
-    throw outside(since < 0 ? 'issued_ahead' : 'expired');
+    if (since < -time.tolerance) {
+        throw outside('issued_ahead');
+    }
+    return new Date(at + time.tolerance);
 }
