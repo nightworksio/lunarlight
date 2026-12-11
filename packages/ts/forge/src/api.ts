@@ -1,6 +1,6 @@
 // A forge's API, the repositories below it, and what is asked of them.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { longerThan, trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { Base, type HttpRequest, type Plain, percentForm } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -45,7 +45,6 @@ import { Comment, Commit, Issue, Release } from './items.ts';
 import { PullRequest } from './pull.ts';
 import { Keeping, type On } from './keep.ts';
 import { Listing } from './listing.ts';
-import { trimmedEnd } from './moment.ts';
 import {
     MOST_NAME,
     MOST_NUMBER,

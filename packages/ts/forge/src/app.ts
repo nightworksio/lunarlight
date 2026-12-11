@@ -1,7 +1,7 @@
 // A GitHub App's installation tokens, as the Rust crate's `app` module holds them: the JWT the app
 // asserts itself with, its installation looked up, and a token asked for it and read.
 
-import { bytewise, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type PrivateKey,
     type SharedKey,
@@ -19,12 +19,13 @@ import {
     type Step,
     run,
 } from '@nightworksio/lunarlight-http';
-import type { Node } from '@nightworksio/lunarlight-json';
+import { quoted } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
 import { Account } from './account.ts';
 import { checked } from './answer.ts';
 import type { Api } from './api.ts';
+import { byBytes } from './compact.ts';
 import { ForgeError } from './error.ts';
 import { Create } from './flow.ts';
 import type { Moment } from './moment.ts';
@@ -156,7 +157,9 @@ export class App {
         }
         const issued = moment.seconds - APP_JWT_BACKDATED;
         const ends = moment.seconds + this.#lasts;
-        if (issued < EARLIEST_TIMESTAMP || ends > LATEST_TIMESTAMP) {
+        // Asked the other way round, a moment of an Invalid Date, whose seconds are no number, is
+        // past what a timestamp holds too, as the crate holds no time that is none.
+        if (!(issued >= EARLIEST_TIMESTAMP && ends <= LATEST_TIMESTAMP)) {
             throw new ForgeError('unsigned');
         }
         return `{"iat":${String(issued)},"exp":${String(ends)},"iss":${JSON.stringify(this.#issuer)}}`;
@@ -193,7 +196,7 @@ export class Installation {
         this.#account = Account.maybe('github', maybe(found, 'account'));
         this.#target = maybeText(found, 'target_type');
         this.#selection = maybeText(found, 'repository_selection');
-        this.#permissions = permissions(maybe(found, 'permissions'));
+        this.#permissions = permissions(found);
         this.#suspended = atAny(maybeText(found, 'suspended_at'));
     }
 
@@ -233,8 +236,12 @@ export class Installation {
     }
 }
 
-/** Each permission `node` names, by name, each level a text; none where it is not written. */
-function permissions(node: Node | undefined): (readonly [string, string])[] {
+/**
+ * Each permission the member `permissions` of `found` names, by name, each level a text; none where
+ * it is not written. Written as `null`, it is no object, as the crate reads it.
+ */
+function permissions(found: Members): (readonly [string, string])[] {
+    const node = found.get('permissions');
     if (node === undefined) {
         return [];
     }
@@ -247,7 +254,7 @@ function permissions(node: Node | undefined): (readonly [string, string])[] {
         read.set(member.name(), textIn(member));
     }
     // By their UTF-8, as a Rust map orders its keys.
-    return [...read].sort(([one], [other]) => bytewise(utf8(one), utf8(other)));
+    return [...read].sort(([one], [other]) => byBytes(one, other));
 }
 
 /** The installation `body` holds. */
@@ -366,7 +373,8 @@ export class Narrowing {
      * @throws {ForgeError} `bad_name` where a repository's name is empty, `.` or `..`, holds a
      *   `/`, or is longer than is read, an id is no whole number of none or more up to
      *   {@link MOST_NUMBER}, or a permission or a level is empty; and `too_many` where more than
-     *   {@link MOST_TOKEN_REPOSITORIES} are named, or a repository or a permission is named twice
+     *   {@link MOST_TOKEN_REPOSITORIES} are named, or a repository or a permission is named twice: a
+     *   repository's name in either case, as GitHub reads one
      *
      * @internal
      */
@@ -386,23 +394,26 @@ export class Narrowing {
             throw new ForgeError('bad_name');
         }
         const names = permissions.map(([name]) => name);
-        if ([repositories, repositoryIds, names].some((listed) => twice(listed))) {
+        if ([repositories.map(lower), repositoryIds, names].some((listed) => twice(listed))) {
             throw new ForgeError('too_many');
         }
         if (this.whole()) {
             return undefined;
         }
-        const body: Record<string, unknown> = {};
+        // Written in the order the crate writes them, each permission where it was named: an object
+        // of JavaScript's would put a name that reads as a number first.
+        const body: string[] = [];
         if (repositories.length > 0) {
-            body['repositories'] = repositories;
+            body.push(`"repositories":[${repositories.map((name) => quoted(name)).join(',')}]`);
         }
         if (repositoryIds.length > 0) {
-            body['repository_ids'] = repositoryIds;
+            body.push(`"repository_ids":[${repositoryIds.map(String).join(',')}]`);
         }
         if (permissions.length > 0) {
-            body['permissions'] = Object.fromEntries(permissions);
+            const levels = permissions.map(([name, level]) => `${quoted(name)}:${quoted(level)}`);
+            body.push(`"permissions":{${levels.join(',')}}`);
         }
-        return JSON.stringify(body);
+        return `{${body.join(',')}}`;
     }
 }
 
@@ -460,7 +471,7 @@ export class InstallationToken {
         }
         this.#token = Secret.of(token);
         this.#expires = at(text(found, 'expires_at'));
-        this.#permissions = permissions(maybe(found, 'permissions'));
+        this.#permissions = permissions(found);
         this.#selection = maybeText(found, 'repository_selection');
         const reached = maybe(found, 'repositories');
         this.#repositories =
@@ -500,8 +511,9 @@ export class InstallationToken {
      * Whether it reaches no more than `narrowing` asked for, as GitHub's answer says: where
      * permissions were asked for, it holds each at the level asked and no other but `metadata` at
      * `read`, which GitHub gives every token; and where repositories were asked for, its answer
-     * names those and no other, each by its name or its id as it was asked for. A token that holds
-     * more is one to revoke, not to use.
+     * names those and no other, each by its name or its id as it was asked for. A name is GitHub's,
+     * which takes `Hello-World` for `hello-world`, so names are compared with ASCII's case set aside,
+     * as a repository's name is ASCII. A token that holds more is one to revoke, not to use.
      */
     within(narrowing: Narrowing): boolean {
         const { repositories, repositoryIds, permissions: asked } = narrowing.asked;
@@ -516,13 +528,14 @@ export class InstallationToken {
                 asked.every((wanted) => held.some((pair) => same(pair, wanted))));
         const reached = this.#repositories;
         const narrowed = repositories.length + repositoryIds.length > 0;
+        const named = repositories.map(lower);
         const reaching =
             !narrowed ||
             (reached !== undefined &&
                 reached.every(
-                    (one) => repositories.includes(one.name()) || repositoryIds.includes(one.id()),
+                    (one) => named.includes(lower(one.name())) || repositoryIds.includes(one.id()),
                 ) &&
-                repositories.every((name) => reached.some((one) => one.name() === name)) &&
+                named.every((name) => reached.some((one) => lower(one.name()) === name)) &&
                 repositoryIds.every((id) => reached.some((one) => one.id() === id)));
         return permitted && reaching;
     }

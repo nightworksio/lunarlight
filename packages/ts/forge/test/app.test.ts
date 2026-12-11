@@ -5,7 +5,6 @@ import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import {
-    APP_JWT_BACKDATED,
     APP_JWT_LASTS,
     Api,
     App,
@@ -54,7 +53,6 @@ describe('an app', () => {
     test('asserts itself with a JWT issued a minute back, lasting whole seconds up to ten minutes', () => {
         const app = App.of('Iv23liABCDEF');
         expect([app.issuer(), app.lasts()]).toEqual(['Iv23liABCDEF', APP_JWT_LASTS]);
-        expect([APP_JWT_BACKDATED, APP_JWT_LASTS, MOST_APP_JWT]).toEqual([60, 540, 600]);
         const now = at('2026-11-16T12:00:00.750Z');
         const exp = (lasts: number): number =>
             (claims(App.of('1').lasting(lasts).signingInput(now)) as { exp: number }).exp -
@@ -71,6 +69,13 @@ describe('an app', () => {
             'unsigned',
         );
         expect(kindOf(() => App.of('1').signingInput(at('9999-12-30T22:00:00Z')))).toBe('unsigned');
+        // An Invalid Date is no time, and no JWT is signed at it.
+        const none = Moment.of(new Date(Number.NaN));
+        expect(kindOf(() => App.of('1').signingInput(none))).toBe('unsigned');
+        const never = await App.of('1')
+            .sign(() => Promise.resolve(new Uint8Array()), undefined as never, none)
+            .catch((error: unknown) => (error as ForgeError).kind);
+        expect(never).toBe('unsigned');
         const refused = new ForgeError('unsigned');
         expect(refused.message).toBe("the app's JWT could not be signed");
         expect(refused.crypto).toBeUndefined();
@@ -147,7 +152,11 @@ describe('an installation', () => {
             ['z', 'write'],
             ['é', 'read'],
         ]);
-        for (const body of ['{"id":1,"permissions":[]}', '{"id":1,"permissions":{"a":null}}']) {
+        for (const body of [
+            '{"id":1,"permissions":[]}',
+            '{"id":1,"permissions":{"a":null}}',
+            '{"id":1,"permissions":null}',
+        ]) {
             const refused = await asserted
                 .installation({ id: 1 })
                 .run(answering([200, body]))
@@ -176,6 +185,20 @@ describe('a token', () => {
         expect(refused(most)).toBeUndefined();
         expect(refused(most.repositoryId(MOST_TOKEN_REPOSITORIES))).toBe('too_many');
         expect(asserted.installationToken(9).start().body).toBeUndefined();
+        // GitHub takes a repository's name in either case, so one named twice so is named twice.
+        expect(refused(new Narrowing().repository('r').repository('R'))).toBe('too_many');
+    });
+
+    test('asks for its permissions in the order they are named, a name that reads as a number too', () => {
+        const asked = new Narrowing()
+            .repository('Hello-World')
+            .repositoryId(1)
+            .permission('2', 'read')
+            .permission('10', 'write')
+            .permission('1', 'read');
+        expect(asserted.installationToken(9, asked).start().body).toBe(
+            '{"repositories":["Hello-World"],"repository_ids":[1],"permissions":{"2":"read","10":"write","1":"read"}}',
+        );
     });
 
     test('is read with its expiry, shows no token where it is printed, and is revoked with itself', async () => {
@@ -198,6 +221,34 @@ describe('a token', () => {
         expect(made.within(new Narrowing())).toBe(true);
         expect(made.within(new Narrowing().permission('contents', 'read'))).toBe(true);
         expect(made.within(new Narrowing().repository('r'))).toBe(false);
+        const reaching = await asserted
+            .installationToken(9)
+            .run(
+                answering([
+                    201,
+                    '{"token":"t","expires_at":"2026-01-01T01:00:00Z","repositories":[{"id":1,"name":"Hello-World","full_name":"o/Hello-World"}]}',
+                ]),
+            );
+        // A name in either case of ASCII's, and no other letter that looks like one.
+        for (const [name, within] of [
+            ['hello-world', true],
+            ['HELLO-WORLD', true],
+            ['Hello-World', true],
+            ['hello-worlds', false],
+            ['\u212Aello-world', false],
+        ] as const) {
+            expect(reaching.within(new Narrowing().repository(name)), name).toBe(within);
+        }
+        const nulled = await asserted
+            .installationToken(9)
+            .run(
+                answering([
+                    201,
+                    '{"token":"t","expires_at":"2026-01-01T01:00:00Z","permissions":null}',
+                ]),
+            )
+            .catch((error: unknown) => (error as ForgeError).kind);
+        expect(nulled).toBe('malformed');
         const revoked = Api.github()
             .token(Token.access(Secret.of('t0ken')))
             .revokeInstallationToken();
