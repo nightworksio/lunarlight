@@ -7,8 +7,12 @@ import { CsvError, Limits, Reading } from '@nightworksio/lunarlight-csv';
 
 import { notText } from './refused.ts';
 
-/** The runs of Unicode's white space, which part words. */
-const RUNS = /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/u;
+/**
+ * The runs of Unicode's white space, which part words. The vertical tab is written by its code
+ * point: Stryker's regex mutator reads `\v` as a class and negates it to `\V`, which a `u` pattern
+ * refuses, and the module would not load.
+ */
+const RUNS = /[\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/u;
 
 /** The byte order mark some exports open with. It is not part of the first field. */
 const BOM = '\ufeff';
