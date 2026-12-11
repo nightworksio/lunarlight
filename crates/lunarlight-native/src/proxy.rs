@@ -29,6 +29,7 @@
 use std::fmt;
 
 use lunarlight_egress::{Policy, Proxy};
+use lunarlight_http::base::host_and_port;
 use lunarlight_http::{Authorization, percent};
 use lunarlight_ip::Range;
 use lunarlight_secret::{Secret, SecretText};
@@ -331,30 +332,22 @@ fn entry(text: &str) -> Option<Entry> {
 }
 
 /// `text` as a host and the port it is written with, an IPv6 address in
-/// brackets where there is one; nothing where the port cannot be read.
+/// brackets taken out of them; nothing where neither can be read.
+///
+/// The host and the port are read as [`host_and_port`] reads a URL's for
+/// every component, with one rule of this list's own: two colons or more
+/// outside brackets are an IPv6 address, written without brackets and so
+/// without a port, as the clients that read the list read one.
 fn ported(text: &str) -> Option<(&str, Option<u16>)> {
-    if let Some((inner, after)) = text
+    if !text.starts_with('[') && text.matches(':').nth(1).is_some() {
+        return Some((text, None));
+    }
+    let (host, port) = host_and_port(text).ok()?;
+    let host = host
         .strip_prefix('[')
-        .and_then(|bracketed| bracketed.split_once(']'))
-    {
-        return match after.strip_prefix(':') {
-            None if after.is_empty() => Some((inner, None)),
-            None => None,
-            Some(digits) => Some((inner, Some(port(digits)?))),
-        };
-    }
-    match text.rsplit_once(':') {
-        // Two colons or more are an IPv6 address, written without
-        // brackets and so without a port.
-        Some((host, digits)) if !host.contains(':') => Some((host, Some(port(digits)?))),
-        _ => Some((text, None)),
-    }
-}
-
-/// `digits` as a port: decimal digits, no more than 65535.
-fn port(digits: &str) -> Option<u16> {
-    let decimal = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
-    decimal.then(|| digits.parse().ok()).flatten()
+        .and_then(|address| address.strip_suffix(']'))
+        .unwrap_or(host);
+    Some((host, port))
 }
 
 /// `host` without the one trailing dot that makes a name fully qualified.

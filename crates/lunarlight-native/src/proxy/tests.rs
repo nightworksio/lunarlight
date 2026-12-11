@@ -198,8 +198,12 @@ fn an_entry_that_can_be_read_as_none_matches_nothing() {
         "10.0.0.0/x",
         "mail.example:70000",
         "mail.example:",
+        "mail.example:+25",
         "[::1]x",
         "[::1]:x",
+        "[::1]:",
+        "[]:80",
+        ":80",
         ".",
         "*.",
     ] {
@@ -212,6 +216,28 @@ fn an_entry_that_can_be_read_as_none_matches_nothing() {
             at: None
         }],
         "an address written otherwise than as one is is a name, which no address is"
+    );
+    assert_eq!(
+        entries("mail.example:0587, [::1]:25"),
+        [
+            Entry::Name {
+                listed: "mail.example".to_owned(),
+                at: Some(587)
+            },
+            Entry::Address {
+                range: Range::read("::1").unwrap(),
+                at: Some(25)
+            }
+        ],
+        "a host and its port are read as a URL's are"
+    );
+    assert_eq!(
+        entries("a:b:80"),
+        [Entry::Name {
+            listed: "a:b:80".to_owned(),
+            at: None
+        }],
+        "two colons outside brackets are an address without a port, which this one is not"
     );
 }
 
