@@ -60,11 +60,14 @@ impl Glob {
                 for below in self.empty(at) {
                     ahead_of(&mut rows, at, below, on);
                 }
-                let (Some(token), Some(their_token)) = (self.tokens.get(at), other.tokens.get(on))
-                else {
-                    continue;
-                };
-                let (Some(set), Some(their_set)) = (ours.get(at), theirs.get(on)) else {
+                // Past the last token of either glob, nothing more is taken;
+                // each token has its set.
+                let (Some(token), Some(their_token), Some(set), Some(their_set)) = (
+                    self.tokens.get(at),
+                    other.tokens.get(on),
+                    ours.get(at),
+                    theirs.get(on),
+                ) else {
                     continue;
                 };
                 if meet(set, their_set) {
