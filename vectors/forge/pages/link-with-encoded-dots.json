@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "pages/link-with-encoded-dots",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "</api/v3/repos/acme/app/%2e%2e/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      }
+    ],
+    "api": "https://ghe.example/api/v3"
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}
