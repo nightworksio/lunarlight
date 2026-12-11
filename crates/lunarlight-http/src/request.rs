@@ -6,6 +6,7 @@ use std::net::IpAddr;
 use lunarlight_secret::SecretText;
 
 use crate::credential::Credential;
+use crate::error::{HttpError, UnansweredKind};
 use crate::headers::Headers;
 use crate::idempotency::{HEADER, IdempotencyKey};
 use crate::method::Method;
@@ -80,7 +81,8 @@ impl Request {
     /// The request with the header `name` added, where it can be written
     /// as one header, as [`Headers::unwritable`] says: a name that is a
     /// token, and a value that is a field-value. One that cannot is not
-    /// held, and the request is not sent: [`Headers::unsendable`] says why.
+    /// held, and the request is not sent: [`unsendable`](Self::unsendable)
+    /// says why.
     #[must_use]
     pub fn header(mut self, name: impl Into<String>, value: SecretText) -> Self {
         self.headers.add(name, value);
@@ -191,6 +193,30 @@ impl Request {
     pub fn idempotent(self, key: &IdempotencyKey) -> Self {
         self.replacing(HEADER, SecretText::plain(key.as_str()))
             .repeatable()
+    }
+
+    /// Why no client sends the request, or nothing where one may: a header
+    /// given that cannot be written as one header, as
+    /// [`Headers::unsendable`] names it, or else addresses it is held to
+    /// that are none.
+    ///
+    /// Every client asks this before it sends anything, and answers with
+    /// the error it gives, so a request is refused alike by every adapter,
+    /// and by every double that stands in for one in a test: a test that
+    /// passes where production fails tells its writer nothing. The reason
+    /// names neither a header nor its value, which may be a credential.
+    #[must_use]
+    pub fn unsendable(&self) -> Option<HttpError> {
+        let refused = |why: &dyn fmt::Display| {
+            Some(HttpError::new(UnansweredKind::Refused, &self.url, why))
+        };
+        if let Some(fault) = self.headers.unsendable() {
+            return refused(&fault);
+        }
+        match self.addresses.as_deref() {
+            Some([]) => refused(&"there is no address it may connect to"),
+            _ => None,
+        }
     }
 
     /// Whether the request may be sent again where it failed in a way that

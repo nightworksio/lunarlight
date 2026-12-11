@@ -174,13 +174,36 @@ fn a_header_given_that_cannot_be_written_is_not_held_and_the_request_is_not_sent
     ] {
         assert_eq!(request.headers.iter().count(), 0, "{request}");
         assert!(request.headers.unsendable().is_some(), "{request}");
+        let refused = request.unsendable().unwrap();
+        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+        assert!(!refused.to_string().contains("X-Admin"), "{refused}");
     }
     assert_eq!(get().identified("app/1").headers.unsendable(), None);
     // Sent as JSON, it is still not sent, but where JSON's own `Accept`
     // is set in place of the one refused.
-    let json = |request: Request| request.json("{}").headers.unsendable().is_some();
+    let json = |request: Request| request.json("{}").unsendable().is_some();
     assert!(json(get().identified(agent)));
     assert!(json(get().header("X Token", SecretText::plain("a"))));
     assert!(!json(get().accepting("text/html\n")));
     assert!(!json(get().identified("bot\n").replacing("User-Agent", SecretText::plain("bot"))));
+}
+
+#[test]
+fn a_request_held_to_no_address_is_not_sent_and_one_held_to_some_is() {
+    let held = |addresses: Vec<IpAddr>| Request {
+        addresses: Some(addresses),
+        ..get()
+    };
+    let refused = held(Vec::new()).unsendable().unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert!(refused.to_string().contains("no address"), "{refused}");
+    let loopback = IpAddr::from([127, 0, 0, 1]);
+    assert_eq!(held(vec![loopback]).unsendable(), None);
+    assert_eq!(get().unsendable(), None);
+    // A header that cannot be written is the reason before the addresses.
+    let both = Request {
+        addresses: Some(Vec::new()),
+        ..get().identified("\0")
+    };
+    assert!(both.unsendable().unwrap().to_string().contains("header"));
 }
