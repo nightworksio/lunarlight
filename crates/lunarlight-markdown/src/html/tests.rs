@@ -1,6 +1,7 @@
 use lunarlight_testkit::Seeded;
 use markdown::mdast::Node;
 
+use super::escape::LONGEST;
 use super::*;
 use crate::{Options, parse, tree};
 
@@ -921,6 +922,20 @@ fn an_ampersand_is_escaped_only_where_commonmark_reads_a_reference() {
         ("<p>a &amp;<span></span>copy; b</p>", "a \\&copy; b"),
         ("<p>&amp;co<span>p</span>y;</p>", "\\&copy;"),
         ("<p>&amp;co<span>p</span>y</p>", "&copy"),
+        // The longest name, ended across an element one letter or its `;`
+        // before its end.
+        (
+            "<p>&amp;CounterClockwiseContourIntegra<span></span>l;</p>",
+            "\\&CounterClockwiseContourIntegral;",
+        ),
+        (
+            "<p>&amp;CounterClockwiseContourIntegral<span></span>;</p>",
+            "\\&CounterClockwiseContourIntegral;",
+        ),
+        (
+            "<p>&amp;CounterClockwiseContourIntegral<span></span>s;</p>",
+            "&CounterClockwiseContourIntegrals;",
+        ),
         ("<p>a &amp;<span></span> copy;</p>", "a & copy;"),
         ("<p>&amp;<b>copy;</b></p>", "&**copy;**"),
         ("<ul><li>&amp;<span></span>lt;</li></ul>", "- \\&lt;"),
@@ -946,6 +961,72 @@ fn an_ampersand_is_escaped_only_where_commonmark_reads_a_reference() {
         md("<blockquote>&amp;<span></span>lt;</blockquote>"),
         "> \\&lt;"
     );
+    // An `&` is held only while a reference could still end, so letters
+    // written after it in many pieces are each looked at a bounded number
+    // of times.
+    let pieces = "a<a></a>".repeat(30_000);
+    assert_eq!(
+        md(&format!("<p>&amp;{pieces};</p>")),
+        format!("&{};", "a".repeat(30_000))
+    );
+    let longest = "a".repeat(LONGEST);
+    assert!(unfinished(&longest[1..]));
+    assert!(!unfinished(&longest));
+}
+
+#[test]
+fn a_reference_is_one_the_parser_decodes_and_no_other() {
+    for after in [
+        "amp;",
+        "AMP;",
+        "Amp;",
+        "mystery;",
+        "amp",
+        "amp ;",
+        "copy;rest",
+        ";",
+        "é;",
+        // The longest name, and one letter more, which names nothing.
+        "CounterClockwiseContourIntegral;",
+        "CounterClockwiseContourIntegrals;",
+        "#;",
+        "#x;",
+        "#X;",
+        "#0;",
+        "#1234567;",
+        "#0000065;",
+        "#12345678;",
+        "#12a;",
+        "#x10FFFF;",
+        "#X10ffff;",
+        "#x123456;",
+        "#x1234567;",
+        "#x0010FFF;",
+        "#xG;",
+        "a#b;",
+    ] {
+        // The parser decodes a reference where the `&` reads otherwise than
+        // one behind a backslash, which is the `&` alone.
+        let read = markdown::to_html(&format!("&{after}"));
+        let decoded = read != markdown::to_html(&format!("\\&{after}"));
+        assert_eq!(reference(after), decoded, "{after} reads as {read}");
+    }
+}
+
+#[test]
+fn a_reference_is_looked_for_in_the_bytes_the_longest_takes() {
+    // The `;` of the longest name is its last byte, and is found.
+    assert_eq!(
+        "CounterClockwiseContourIntegral;".find(';'),
+        Some(LONGEST - 1)
+    );
+    assert!(reference("CounterClockwiseContourIntegral;"));
+    // A `;` past them ends no reference, whatever comes before it.
+    assert!(!reference(&format!("{};", "a".repeat(LONGEST))));
+    // Each `&` is looked past no further, so a long text of them costs
+    // what its length does: a million bytes before their one `;`.
+    let many = format!("{};", "&a".repeat(500_000));
+    assert_eq!(unreferenced(&many), many);
 }
 
 #[test]

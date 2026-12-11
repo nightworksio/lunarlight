@@ -2,7 +2,7 @@
 //! would read it as markup, and an `&` only where `CommonMark` would decode
 //! a character reference that starts at it.
 
-use crate::chat::escape::escaped_before;
+use crate::chat::escape::{escaped_before, reference_body};
 
 use super::DIGITS;
 
@@ -10,6 +10,12 @@ use super::DIGITS;
 /// `&` is markup only where it starts a character reference, and is
 /// escaped there alone ([`reference`]).
 const MARKUP: [char; 11] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '~', '|'];
+/// The most bytes a character reference `CommonMark` decodes holds after
+/// its `&`, its `;` among them: the longest name HTML gives a character,
+/// `CounterClockwiseContourIntegral`, is 31 bytes, and a number is at most
+/// `#` and seven decimal digits or `#x` and six hexadecimal ones, 8 bytes.
+/// No `;` further on ends one, so no `&` is looked past further.
+pub(super) const LONGEST: usize = 32;
 /// The most digits of a decimal reference `CommonMark` reads, `&#1234567;`.
 const DECIMAL: usize = 7;
 /// The most digits of a hexadecimal reference `CommonMark` reads, `&#x10FFFF;`.
@@ -45,9 +51,11 @@ pub(super) fn escaped(text: &str, fresh: bool) -> String {
 /// that `CommonMark` decodes (section 6.2): a name HTML gives a character,
 /// one to seven decimal digits after `#`, or one to six hexadecimal digits
 /// after `#x` or `#X`, then a `;`. `CommonMark` decodes no other `&...;`, so
-/// `&mystery;` is text as it is written.
+/// `&mystery;` is text as it is written. The `;` is looked for in the
+/// [`LONGEST`] bytes a reference takes, so each `&` costs the same however
+/// long the text after it.
 pub(super) fn reference(after: &str) -> bool {
-    let Some((body, _)) = after.split_once(';') else {
+    let Some(body) = reference_body(after, LONGEST) else {
         return false;
     };
     let within = |digits: &str, most: usize, of: fn(&u8) -> bool| {
@@ -64,11 +72,13 @@ pub(super) fn reference(after: &str) -> bool {
 
 /// Whether `after`, what follows an `&` to the end of what is written, is
 /// what a reference starts with and no more, so that text written after it
-/// could make it one.
+/// could make it one: letters, digits and `#`, short enough for a `;` to
+/// come within the [`LONGEST`] bytes a reference takes.
 pub(super) fn unfinished(after: &str) -> bool {
-    after
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'#')
+    (..LONGEST).contains(&after.len())
+        && after
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'#')
 }
 
 /// `url` with a backslash before each `&` that starts a character

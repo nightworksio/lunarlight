@@ -44,11 +44,10 @@ pub(crate) fn safe_url(url: &str) -> String {
 }
 
 /// `url` with a backslash before each `&` that could start a character
-/// reference: one followed by letters, digits or a `#` up to a `;`. A
-/// Markdown reader decodes a reference in a link's target and in its text
-/// alike, so `?a=1&lt;b` would lead to `?a=1<b`, a place its author did not
-/// name. Any other `&` is left as it is, so that a query reads as it was
-/// written.
+/// reference ([`starts_a_reference`]). A Markdown reader decodes a
+/// reference in a link's target and in its text alike, so `?a=1&lt;b`
+/// would lead to `?a=1<b`, a place its author did not name. Any other `&`
+/// is left as it is, so that a query reads as it was written.
 pub(crate) fn unreferenced(url: &str) -> String {
     escaped_before(url, starts_a_reference)
 }
@@ -67,17 +66,32 @@ pub(crate) fn escaped_before(text: &str, starts: fn(&str) -> bool) -> String {
     escaped
 }
 
+/// The letters, digits and `#` that follow an `&`, among the first `most`
+/// bytes of `after`, where a `;` ends them: what a character reference is
+/// written with before its `;`, or nothing where no `;` ends them. A run
+/// ends at the next `&`, so the runs of a text's `&`s never overlap, and
+/// looking for each of them reads the text once.
+pub(crate) fn reference_body(after: &str, most: usize) -> Option<&str> {
+    let end = after
+        .bytes()
+        .take(most)
+        .position(|byte| !(byte.is_ascii_alphanumeric() || byte == b'#'))?;
+    after
+        .as_bytes()
+        .get(end)
+        .filter(|byte| **byte == b';')
+        .and_then(|_| after.get(..end))
+}
+
 /// Whether `after`, what follows an `&`, would make it a character
-/// reference: a name, a decimal or a hexadecimal number, then a `;`. Every
-/// reference Markdown reads is one of these; that some of them name none
-/// does no harm, as a backslash before an `&` reads as the `&` alone.
-fn starts_a_reference(after: &str) -> bool {
-    after.split_once(';').is_some_and(|(name, _)| {
-        !name.is_empty()
-            && name
-                .chars()
-                .all(|character| character.is_ascii_alphanumeric() || character == '#')
-    })
+/// reference: a name, a decimal or a hexadecimal number, then a `;`, of
+/// any length. Every reference a Markdown dialect reads is one of these,
+/// and so is every one a dialect that hands its `&...;` on to HTML leaves
+/// to a browser, which reads a number with as many leading zeros as it is
+/// written with. That some of them name none does no harm, as a backslash
+/// before an `&` reads as the `&` alone.
+pub(crate) fn starts_a_reference(after: &str) -> bool {
+    reference_body(after, usize::MAX).is_some_and(|body| !body.is_empty())
 }
 
 /// The language a code block's info string names: its first word, where
@@ -185,6 +199,36 @@ mod tests {
         );
         assert_eq!(unreferenced("https://x/&amp;"), "https://x/\\&amp;");
         assert_eq!(unreferenced(""), "");
+    }
+
+    #[test]
+    fn a_reference_of_any_length_could_start_at_an_ampersand() {
+        // A browser reads a number with every leading zero it is written
+        // with, and a name of any length is looked for, so no length ends
+        // what could be one.
+        let zeros = format!("#{}60;", "0".repeat(100));
+        for (after, could) in [
+            ("a;", true),
+            ("#;", true),
+            ("CounterClockwiseContourIntegrals;", true),
+            (zeros.as_str(), true),
+            (";", false),
+            ("a", false),
+            ("a ;", false),
+            ("a&b;", false),
+            ("é;", false),
+        ] {
+            assert_eq!(starts_a_reference(after), could, "{after}");
+        }
+        assert_eq!(reference_body("ab;", 2), None);
+        assert_eq!(reference_body("ab;", 3), Some("ab"));
+        assert_eq!(reference_body("ab;c;", usize::MAX), Some("ab"));
+        // The runs after two `&`s never overlap, so a text of many costs
+        // what its length does: a million bytes before their one `;`.
+        let many = format!("{}a;", "&a".repeat(500_000));
+        let escaped = unreferenced(&many);
+        assert_eq!(escaped.len(), many.len().saturating_add(1));
+        assert!(escaped.ends_with("\\&aa;"));
     }
 
     #[test]

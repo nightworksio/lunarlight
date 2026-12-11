@@ -2,8 +2,10 @@
 //! written for a profile, could mention anyone or lead anywhere it does not
 //! show. It reads the message as a target of the profile's kind would, and
 //! shares no code with the writers, so a mistake in one is not made again
-//! in the other.
+//! in the other, but for which `&` could start a character reference:
+//! that is the one cautious rule, [`starts_a_reference`], of every dialect.
 
+use super::escape::starts_a_reference;
 use super::{Escape, Links, Message, Profile};
 
 const BREAK: char = '\u{200B}';
@@ -195,14 +197,7 @@ fn references(url: &str) -> bool {
     url.match_indices('&').any(|(at, _)| {
         let escaped = url.get(..at).is_some_and(|before| before.ends_with('\\'));
         let after = url.get(at.saturating_add(1)..).unwrap_or_default();
-        let name = after.find(';').and_then(|end| after.get(..end));
-        !escaped
-            && name.is_some_and(|name| {
-                !name.is_empty()
-                    && name
-                        .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'#')
-            })
+        !escaped && starts_a_reference(after)
     })
 }
 
