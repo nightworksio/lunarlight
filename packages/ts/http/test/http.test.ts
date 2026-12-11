@@ -42,7 +42,14 @@ describe('a wait', () => {
         expect(retryAfter([['Retry-After', '18446744073709550000']])).toBe(
             18_446_744_073_709_550_000,
         );
+        expect(retryAfter([['Retry-After', '18446744073709551615.999999999']])).toBe(2 ** 64);
         expect(retryAfter([['Retry-After', '18446744073709551616']])).toBeUndefined();
+    });
+
+    test('is read exactly as it is written, a part of a nanosecond a whole one', () => {
+        expect(retryAfter([['Retry-After', '0.0000000001']])).toBe(1e-9);
+        expect(retryAfter([['Retry-After', '1.0000000015']])).toBe(1.000000002);
+        expect(retryAfter([['Retry-After', '0.1']])).toBe(0.1);
     });
 
     test('is measured from the response date to the one it names', () => {

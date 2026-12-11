@@ -4,12 +4,15 @@
 // No standard holds these yet, so each service writes them its own way. The reset is the field
 // that differs most: one writes how long until it comes, another the moment it comes as seconds
 // since 1970, a third that moment as an RFC 3339 timestamp, all under the one name. A count of
-// seconds tells its two meanings apart by its size, as `MOMENT_FROM` says.
+// seconds tells its two meanings apart by its size, as `MOMENT_FROM` says. A number of seconds is
+// read exactly as it is written, as `units` reads a number of a unit in decimal, and not through a
+// double, so every language reads the same wait.
 
 import { LATEST_TIMESTAMP, longerThan } from '@nightworksio/lunarlight-bytes';
+import { readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 import { httpDate } from './date.ts';
-import { type Headers, header } from './retry.ts';
+import { type Headers, NANOS, header, secondsOf } from './retry.ts';
 import { type Timestamp, timestamp } from './timestamp.ts';
 import { trimmed } from './trim.ts';
 
@@ -21,13 +24,14 @@ const MOST = 64;
 
 /**
  * The fewest seconds that are read as a moment, the seconds since 1970, rather than as a wait:
- * 10⁹, in September 2001. A wait this long, 31 years, is no wait a service asks for, and a moment
- * before it is one a reset has long passed, so no value is read wrongly either way.
+ * 10⁹, in September 2001, in nanoseconds. A wait this long, 31 years, is no wait a service asks
+ * for, and a moment before it is one a reset has long passed, so no value is read wrongly either
+ * way.
  */
-const MOMENT_FROM = 1e9;
+const MOMENT_FROM = 1_000_000_000n * NANOS;
 
-/** The most a wait can be in Rust, 2^64 seconds and less, which the crate refuses past. */
-const LONGEST = 18_446_744_073_709_551_616;
+/** The first moment past the latest timestamp the Rust crate holds, in nanoseconds. */
+const PAST_LATEST = BigInt(LATEST_TIMESTAMP + 1) * NANOS;
 
 /** The largest count, as the Rust crate holds one in 64 bits. */
 const MOST_COUNT = 18_446_744_073_709_551_615n;
@@ -83,18 +87,14 @@ function resetOf(headers: Headers, name: string): number | undefined {
         const moment = timestamp(text) ?? (date === undefined ? undefined : [date, 0]);
         return moment === undefined ? undefined : until(headers, moment);
     }
-    if (number < MOMENT_FROM) {
-        return number;
+    const length = readDecimalDuration(number, 's');
+    if (length === undefined || length < MOMENT_FROM) {
+        return secondsOf(length);
     }
-    if (number >= LATEST_TIMESTAMP + 1) {
+    if (length >= PAST_LATEST) {
         return undefined;
     }
-    // The fraction is the number's own, rounded to nanoseconds once it is multiplied out, as the
-    // Rust crate's duration rounds it: the digits as written are not what is read, so `.001` after
-    // a billion is the nearest number a 64-bit float holds, a little less. From a billion on, the
-    // fraction is at most 1 - 2^-23 and rounds to fewer than a billion nanoseconds.
-    const whole = Math.floor(number);
-    return until(headers, [whole, Math.round((number - whole) * 1e9)]);
+    return until(headers, [Number(length / NANOS), Number(length % NANOS)]);
 }
 
 /**
@@ -108,19 +108,20 @@ function until(headers: Headers, [at, nanos]: Timestamp): number | undefined {
 
 /** The wait `text` names in seconds, whole or with a fraction: `30`, `1.5`. */
 function seconds(text: string | undefined): number | undefined {
-    const wait = text === undefined ? undefined : decimal(text);
-    return wait !== undefined && wait < LONGEST ? wait : undefined;
+    const number = text === undefined ? undefined : decimal(text);
+    return secondsOf(number === undefined ? undefined : readDecimalDuration(number, 's'));
 }
 
 /**
  * The number `text` writes in decimal digits, with a fraction where it has one, and nothing else:
- * no sign, no exponent, and none of the words a float may be spelled with, such as `inf`.
+ * no sign, no exponent, and none of the words a float may be spelled with, such as `inf`. It is
+ * the text of the number, without the spaces and tabs around it.
  */
-function decimal(text: string): number | undefined {
+function decimal(text: string): string | undefined {
     const digits = trimmed(text, SPACE);
     // A text of more than `MOST` code units is of more than `MOST` bytes, and one of fewer units
     // but more bytes holds a character that is no digit.
-    return digits.length <= MOST && /^\d+(?:\.\d+)?$/.test(digits) ? Number(digits) : undefined;
+    return digits.length <= MOST && /^\d+(?:\.\d+)?$/.test(digits) ? digits : undefined;
 }
 
 /** The count `text` names, `0` or `4999`: digits alone, of at most what 64 bits hold. */
