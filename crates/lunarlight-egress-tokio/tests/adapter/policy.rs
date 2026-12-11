@@ -221,6 +221,20 @@ async fn a_policy_s_proxy_tunnels_to_the_checked_address() {
     );
 }
 
+/// An IPv6 address is written in brackets where a port follows it, or the
+/// proxy reads its last group as the port.
+#[tokio::test]
+async fn an_ipv6_address_is_asked_of_a_proxy_in_brackets() {
+    let (port, asked) = proxy("200 Connection established").await;
+    let native = Native::new(&through(port)).unwrap();
+    let stream = native.dial(Dial::plain("::1", 587).unwrap()).await.unwrap();
+    drop(stream);
+    assert_eq!(
+        asked.await.unwrap(),
+        "CONNECT [::1]:587 HTTP/1.1\r\nHost: [::1]:587\r\n\r\n"
+    );
+}
+
 #[tokio::test]
 async fn a_tunnel_the_proxy_refuses_is_unconnected_with_its_status() {
     let (port, _asked) = proxy("403 Forbidden").await;

@@ -9,7 +9,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 use lunarlight_egress::{Outward, Policy};
 use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_native::Accepting;
+use lunarlight_native::{Accepting, BuildError, Carrying, Proxies};
 use lunarlight_rand::{Random, SystemRandom};
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Dial, Dialer, DynStream, DynWebSocket, Guarded, Handshake, WebSockets};
@@ -17,9 +17,9 @@ use rustls::pki_types::ServerName;
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
-use crate::error::BuildError;
 use crate::link::Link;
-use crate::proxy::{Via, via};
+use crate::proxy::tunnel;
+use crate::race::{Attempt, HEAD_START, interleaved, raced};
 use crate::socket::{self, Draws};
 use crate::stream::NativeStream;
 use crate::wire::Wire;
@@ -40,7 +40,10 @@ pub struct Native {
     connect: Duration,
     checks: bool,
     tls: TlsConnector,
-    via: Option<Via>,
+    proxies: Proxies,
+    /// The TLS a proxy is reached over: the policy's roots, and neither the
+    /// host's pins nor the identity shown to the host.
+    proxy_tls: TlsConnector,
     draws: Draws,
 }
 
@@ -54,7 +57,9 @@ impl Native {
     /// never a name: the proxy looks nothing up, so it reaches what the
     /// policy checked and nothing else, as a connection made without it
     /// does. A dial held to no address is refused there before the proxy
-    /// is asked anything.
+    /// is asked anything. Which proxy, and which hosts are reached
+    /// directly, are `lunarlight_native`'s `Proxies`, as every native
+    /// adapter reads them.
     ///
     /// # Errors
     ///
@@ -74,13 +79,15 @@ impl Native {
         if policy.outward == Outward::NamesUnchecked {
             return Err(BuildError::Unchecked);
         }
-        let via = via(policy.through(), environment)?;
+        let proxies = Proxies::of(policy, environment)?;
         let tls = lunarlight_native::client(&Accepting::of(policy))?;
+        let proxy_tls = lunarlight_native::client(&Accepting::proxy_of(policy))?;
         Ok(Self {
             connect: policy.connect,
             checks: policy.outward != Outward::InternalAllowed,
             tls: TlsConnector::from(Arc::new(tls)),
-            via,
+            proxies,
+            proxy_tls: TlsConnector::from(Arc::new(proxy_tls)),
             draws: Arc::new(SystemRandom),
         })
     }
@@ -105,10 +112,11 @@ impl Native {
     }
 
     /// The bytes of a connection to where `dial` is held, secured as it
-    /// says, within the time a connection may take to open.
-    pub(crate) async fn wire(&self, dial: &Dial) -> Result<Wire, HttpError> {
+    /// says, within the time a connection may take to open. What it
+    /// carries says which proxy it goes through, where there is one.
+    pub(crate) async fn wire(&self, dial: &Dial, carrying: Carrying) -> Result<Wire, HttpError> {
         let place = dial.place();
-        let opened = tokio::time::timeout(self.connect, self.opened(dial, &place)).await;
+        let opened = tokio::time::timeout(self.connect, self.opened(dial, &place, carrying)).await;
         opened.unwrap_or_else(|_| {
             Err(HttpError::new(
                 UnansweredKind::TimedOut,
@@ -118,8 +126,13 @@ impl Native {
         })
     }
 
-    async fn opened(&self, dial: &Dial, place: &SecretText) -> Result<Wire, HttpError> {
-        let link = self.link(dial, place).await?;
+    async fn opened(
+        &self,
+        dial: &Dial,
+        place: &SecretText,
+        carrying: Carrying,
+    ) -> Result<Wire, HttpError> {
+        let link = self.link(dial, place, carrying).await?;
         if !dial.opens_secured() {
             return Ok(Wire::Plain(link));
         }
@@ -129,63 +142,89 @@ impl Native {
             .map_err(|why| HttpError::new(UnansweredKind::Unconnected, place, why))
     }
 
-    /// A link to where `dial` is held: to each address it is held to in
-    /// turn, or to its host where it is held to none and that is allowed;
-    /// through the proxy where there is one and the host is not one it is
-    /// bypassed for.
-    async fn link(&self, dial: &Dial, place: &SecretText) -> Result<Link, HttpError> {
-        let refused = |why: &str| HttpError::new(UnansweredKind::Refused, place, why);
-        let unconnected = |why: String| HttpError::new(UnansweredKind::Unconnected, place, why);
-        let targets: Vec<Target> = match &dial.addresses {
-            None if self.checks => {
-                return Err(refused(
-                    "the addresses its host stands for were not checked",
-                ));
+    /// A link to where `dial` is held: to the addresses it is held to,
+    /// raced as RFC 8305 races them, or to its host where it is held to
+    /// none and that is allowed; through the proxy where there is one for
+    /// what it carries and the host is not one it is bypassed for.
+    async fn link(
+        &self,
+        dial: &Dial,
+        place: &SecretText,
+        carrying: Carrying,
+    ) -> Result<Link, HttpError> {
+        let targets = self
+            .targets(dial)
+            .map_err(|why| HttpError::new(UnansweredKind::Refused, place, why))?;
+        let via = self.proxies.through(carrying, dial.host(), dial.port());
+        let attempts: Vec<Attempt<'_, Link>> = match (via, targets) {
+            (Some(via), Target::At(addresses)) => interleaved(addresses)
+                .into_iter()
+                .map(|address| {
+                    let tunnelled = tunnel(via, &self.proxy_tls, address.to_string());
+                    Box::pin(tunnelled) as Attempt<'_, Link>
+                })
+                .collect(),
+            (Some(via), Target::Named(host, port)) => {
+                let tunnelled = tunnel(via, &self.proxy_tls, format!("{host}:{port}"));
+                vec![Box::pin(tunnelled)]
             }
-            None => vec![Target::Named(dial.host().to_owned(), dial.port())],
-            Some(addresses) => {
-                // A host written as an address is connected to as written.
-                let written = dial.address();
-                if addresses.is_empty() || written.is_some_and(|at| !addresses.contains(&at)) {
-                    return Err(refused("its host stands for no address it may connect to"));
-                }
-                let at = |address: &IpAddr| Target::At(SocketAddr::new(*address, dial.port()));
-                addresses.iter().map(at).collect()
+            (None, Target::At(addresses)) => connections(addresses),
+            (None, Target::Named(host, port)) => {
+                let found = tokio::net::lookup_host((host.as_str(), port)).await;
+                let found = found.map_err(|error| {
+                    HttpError::new(UnansweredKind::Unconnected, place, error.to_string())
+                })?;
+                connections(found.collect())
             }
         };
-        let via = self.via.as_ref().filter(|via| !via.bypasses(dial.host()));
-        let mut last = String::from("there is nowhere to connect to");
-        for target in targets {
-            let connected = match (via, &target) {
-                (Some(via), _) => via.tunnel(&self.tls, &target.to_string()).await,
-                (None, Target::At(address)) => TcpStream::connect(address).await.map(Link::Socket),
-                (None, Target::Named(host, port)) => TcpStream::connect((host.as_str(), *port))
-                    .await
-                    .map(Link::Socket),
-            };
-            match connected {
-                Ok(link) => return Ok(link),
-                Err(error) => last = error.to_string(),
+        raced(attempts, HEAD_START)
+            .await
+            .map_err(|why| HttpError::new(UnansweredKind::Unconnected, place, why))
+    }
+
+    /// Where `dial` connects to: the addresses it is held to, its host
+    /// written as an address, or its name where it is held to none and
+    /// that is allowed; or why it connects nowhere.
+    fn targets(&self, dial: &Dial) -> Result<Target, &'static str> {
+        let port = dial.port();
+        // A host written as an address is connected to as written.
+        let written = dial.address();
+        match &dial.addresses {
+            None if self.checks => Err("the addresses its host stands for were not checked"),
+            None => Ok(match written {
+                Some(address) => Target::At(vec![SocketAddr::new(address, port)]),
+                None => Target::Named(dial.host().to_owned(), port),
+            }),
+            Some(addresses) => {
+                if addresses.is_empty() || written.is_some_and(|at| !addresses.contains(&at)) {
+                    return Err("its host stands for no address it may connect to");
+                }
+                let at = |address: &IpAddr| SocketAddr::new(*address, port);
+                Ok(Target::At(addresses.iter().map(at).collect()))
             }
         }
-        Err(unconnected(last))
     }
 }
 
-/// Where a socket is connected to.
+/// A connection to each of `addresses`, in the order they are raced.
+fn connections(addresses: Vec<SocketAddr>) -> Vec<Attempt<'static, Link>> {
+    interleaved(addresses)
+        .into_iter()
+        .map(|address| {
+            let connected = async move { TcpStream::connect(address).await.map(Link::Socket) };
+            Box::pin(connected) as Attempt<'static, Link>
+        })
+        .collect()
+}
+
+/// Where a connection is made to: addresses, each with the port, as a
+/// `CONNECT` names one (an IPv6 address in brackets); or a name and a
+/// port, which only a policy that allows internal addresses leaves
+/// unchecked.
+#[derive(Debug, PartialEq, Eq)]
 enum Target {
-    At(SocketAddr),
+    At(Vec<SocketAddr>),
     Named(String, u16),
-}
-
-/// As a `CONNECT` names it: a host or an address, and the port.
-impl fmt::Display for Target {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::At(address) => write!(f, "{address}"),
-            Self::Named(host, port) => write!(f, "{host}:{port}"),
-        }
-    }
 }
 
 /// `socket` secured with TLS for `host`, its certificate checked for that
@@ -204,7 +243,7 @@ pub(crate) async fn secure<S: AsyncRead + AsyncWrite + Unpin>(
 
 impl Dialer for Native {
     async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
-        let wire = self.wire(&dial).await?;
+        let wire = self.wire(&dial, Carrying::Https).await?;
         let stream = NativeStream::new(wire, &dial, self.tls.clone(), self.connect);
         // The rule `Egress` holds every stream to, held here as well, so a
         // stream made without it keeps it too.
@@ -232,7 +271,7 @@ impl fmt::Debug for Native {
         f.debug_struct("Native")
             .field("connect", &self.connect)
             .field("checks", &self.checks)
-            .field("via", &self.via)
+            .field("proxies", &self.proxies)
             .finish_non_exhaustive()
     }
 }

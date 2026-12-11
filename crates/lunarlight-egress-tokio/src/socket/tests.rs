@@ -1,75 +1,5 @@
 use super::*;
 
-fn at(url: &str) -> Result<Place<'_>, &'static str> {
-    place(url)
-}
-
-fn target(text: &str) -> Zeroizing<String> {
-    Zeroizing::new(text.to_owned())
-}
-
-#[test]
-fn a_websocket_url_is_read_into_its_place() {
-    assert_eq!(
-        at("wss://gateway.example/?v=10&encoding=json#here"),
-        Ok(Place {
-            secured: true,
-            host: "gateway.example",
-            port: 443,
-            authority: "gateway.example",
-            target: target("/?v=10&encoding=json"),
-        })
-    );
-    assert_eq!(
-        at("WS://[::1]:8080?t=1"),
-        Ok(Place {
-            secured: false,
-            host: "::1",
-            port: 8080,
-            authority: "[::1]:8080",
-            target: target("/?t=1"),
-        })
-    );
-    assert_eq!(
-        at("ws://192.0.2.7"),
-        Ok(Place {
-            secured: false,
-            host: "192.0.2.7",
-            port: 80,
-            authority: "192.0.2.7",
-            target: target("/"),
-        })
-    );
-    assert_eq!(at("wss://[::1]/a").map(|place| place.port), Ok(443));
-}
-
-#[test]
-fn a_url_that_is_no_websocket_s_is_refused_with_why() {
-    for (url, why) in [
-        ("https://gateway.example/", "it is no ws: or wss: URL"),
-        ("wss:/gateway.example", "it is no ws: or wss: URL"),
-        (
-            "wss://bot:t-1@gateway.example/",
-            "it names a user, and a credential goes in a header",
-        ),
-        ("wss://[::1/", "its host cannot be read"),
-        ("wss://[::1]x/", "its port cannot be read"),
-        ("wss://gateway.example:/", "its port cannot be read"),
-        ("wss://gateway.example:44a/", "its port cannot be read"),
-        ("wss://gateway.example:70000/", "its port cannot be read"),
-        (
-            "wss://gateway.example/a b",
-            "its path or query cannot be sent as it is written",
-        ),
-        (
-            "wss://gateway.example/ü",
-            "its path or query cannot be sent as it is written",
-        ),
-    ] {
-        assert_eq!(at(url).err(), Some(why), "{url}");
-    }
-}
-
 #[test]
 fn the_key_is_answered_as_the_rfc_s_example_answers_it() {
     // RFC 6455 §1.3.
@@ -84,8 +14,7 @@ fn handshake() -> Handshake {
 }
 
 fn asked(handshake: &Handshake) -> Result<String, String> {
-    let url = handshake.url.expose();
-    let at = place(&url).unwrap();
+    let at = handshake.place().unwrap();
     request(handshake, &at, "a2V5").map(|asked| asked.as_str().to_owned())
 }
 
@@ -108,13 +37,25 @@ fn the_request_carries_the_protocol_s_headers_then_the_caller_s() {
 
 #[test]
 fn a_request_is_refused_where_the_handshake_says_it_cannot_be_sent() {
+    let token = || SecretText::plain("Bot ").then_secret(lunarlight_secret::Secret::new("t-1"));
     for refused in [
         handshake().header("x-a", "1\r\nhost: elsewhere"),
         handshake().header("HOST", "elsewhere"),
         handshake().protocol("v1, v2"),
+        handshake().header("x/a", "1"),
+        Handshake::new("ws://gateway.example/").header("authorization", token()),
     ] {
         assert_eq!(asked(&refused).err(), refused.unsendable());
         assert!(refused.unsendable().is_some());
     }
     assert!(asked(&handshake().header("x-a", "tab\tseparated")).is_ok());
+    let allowed = Handshake::new("ws://localhost:8080/live")
+        .header("authorization", token())
+        .cleartext_allowed();
+    assert_eq!(
+        asked(&allowed).unwrap(),
+        "GET /live HTTP/1.1\r\nHost: localhost:8080\r\nUpgrade: websocket\r\n\
+         Connection: Upgrade\r\nSec-WebSocket-Key: a2V5\r\nSec-WebSocket-Version: 13\r\n\
+         authorization: Bot t-1\r\n\r\n"
+    );
 }

@@ -1,19 +1,26 @@
-//! A proxy reached over TLS: its certificate checked as any host's is, who
+//! A proxy reached over TLS: its certificate checked against the policy's
+//! roots and never the host's pins, shown none of the host's identity, who
 //! asks told it only once it is secured, and the tunnel's own TLS inside.
 
 use std::net::{IpAddr, Ipv4Addr};
+use std::sync::Arc;
 
-use lunarlight_egress::{Policy, Proxy};
+use lunarlight_egress::{Identity, Policy, Proxy, Roots};
 use lunarlight_egress_tokio::Native;
 use lunarlight_http::UnansweredKind;
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{Dial, Dialer as _, Stream as _};
+use rustls::RootCertStore;
+use rustls::ServerConfig;
+use rustls::pki_types::pem::PemObject as _;
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use rustls::server::WebPkiClientVerifier;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
 
-use crate::peer::{HOST, served};
+use crate::peer::{HOST, pem, served};
 
 /// What the host behind the proxy does once the tunnel is open.
 #[derive(Clone, Copy)]
@@ -27,17 +34,32 @@ enum Host {
     Ahead,
 }
 
-/// A proxy on loopback reached over TLS with `acceptor`'s certificate,
-/// which answers one `CONNECT` and is then the host it tunnels to, as
-/// `host` says. What it was asked, read over its TLS, is answered.
-async fn secured_proxy(acceptor: TlsAcceptor, host: Host) -> (u16, JoinHandle<String>) {
+/// What a proxy was told: what it was asked, read over its TLS, and
+/// whether a certificate was shown to it.
+struct Told {
+    asked: String,
+    shown: bool,
+}
+
+/// A proxy on loopback reached over TLS with `proxy`'s certificate, which
+/// answers one `CONNECT` and is then the host it tunnels to, over TLS with
+/// `acceptor`'s certificate, as `host` says. What it was told is answered.
+async fn secured_proxy(
+    proxy: TlsAcceptor,
+    acceptor: TlsAcceptor,
+    host: Host,
+) -> (u16, JoinHandle<Told>) {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let task = tokio::spawn(async move {
         let (socket, _) = listener.accept().await.unwrap();
-        let Ok(mut outer) = acceptor.accept(socket).await else {
-            return String::new();
+        let Ok(mut outer) = proxy.accept(socket).await else {
+            return Told {
+                asked: String::new(),
+                shown: false,
+            };
         };
+        let shown = outer.get_ref().1.peer_certificates().is_some();
         let mut asked = Vec::new();
         while !asked.ends_with(b"\r\n\r\n") {
             asked.push(outer.read_u8().await.unwrap());
@@ -69,16 +91,24 @@ async fn secured_proxy(acceptor: TlsAcceptor, host: Host) -> (u16, JoinHandle<St
                 let _ = outer.read_to_end(&mut rest).await;
             }
         }
-        String::from_utf8(asked).unwrap()
+        Told {
+            asked: String::from_utf8(asked).unwrap(),
+            shown,
+        }
     });
     (port, task)
 }
 
-/// The served policy, its proxy the one on `port`, which is told who asks.
-fn through(policy: Policy, port: u16) -> Policy {
+/// The served policy, its proxy the one on `port`, which is told who asks
+/// and whose certificate is the root in `pem`.
+fn through(policy: Policy, port: u16, pem: &str) -> Policy {
     let url = format!("https://mail%2Bbox:s%40cret@127.0.0.1:{port}");
     Policy {
         proxy: Proxy::At(SecretText::plain(url)),
+        roots: Some(Roots {
+            origin: "proxy.pem".to_owned(),
+            pem: pem.to_owned(),
+        }),
         ..policy
     }
 }
@@ -110,8 +140,13 @@ async fn read_exactly(
 #[tokio::test]
 async fn a_proxy_over_tls_is_told_who_asks_and_tunnels_tls_of_its_own() {
     let served = served();
-    let (port, asked) = secured_proxy(served.acceptor.clone(), Host::Secured).await;
-    let native = Native::new(&through(served.policy.clone(), port)).unwrap();
+    let (port, told) = secured_proxy(
+        served.acceptor.clone(),
+        served.acceptor.clone(),
+        Host::Secured,
+    )
+    .await;
+    let native = Native::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
     let mut stream = native
         .dial(held(Dial::tls(HOST, 465).unwrap()))
         .await
@@ -120,7 +155,7 @@ async fn a_proxy_over_tls_is_told_who_asks_and_tunnels_tls_of_its_own() {
     assert_eq!(read_exactly(&mut *stream, 13).await, b"220 secured\r\n");
     stream.close().await;
     assert_eq!(
-        asked.await.unwrap(),
+        told.await.unwrap().asked,
         "CONNECT 192.0.2.7:465 HTTP/1.1\r\nHost: 192.0.2.7:465\r\n\
          Proxy-Authorization: Basic bWFpbCtib3g6c0BjcmV0\r\n\r\n",
         "who asks is read over the proxy's TLS"
@@ -130,8 +165,13 @@ async fn a_proxy_over_tls_is_told_who_asks_and_tunnels_tls_of_its_own() {
 #[tokio::test]
 async fn a_stream_through_a_proxy_over_tls_turns_to_tls_in_place() {
     let served = served();
-    let (port, _asked) = secured_proxy(served.acceptor.clone(), Host::Upgraded).await;
-    let native = Native::new(&through(served.policy.clone(), port)).unwrap();
+    let (port, _told) = secured_proxy(
+        served.acceptor.clone(),
+        served.acceptor.clone(),
+        Host::Upgraded,
+    )
+    .await;
+    let native = Native::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
     let mut stream = native
         .dial(held(Dial::plain(HOST, 587).unwrap()))
         .await
@@ -147,8 +187,13 @@ async fn a_stream_through_a_proxy_over_tls_turns_to_tls_in_place() {
 #[tokio::test]
 async fn bytes_sent_ahead_through_a_proxy_over_tls_stop_tls_from_beginning() {
     let served = served();
-    let (port, _asked) = secured_proxy(served.acceptor.clone(), Host::Ahead).await;
-    let native = Native::new(&through(served.policy.clone(), port)).unwrap();
+    let (port, _told) = secured_proxy(
+        served.acceptor.clone(),
+        served.acceptor.clone(),
+        Host::Ahead,
+    )
+    .await;
+    let native = Native::new(&through(served.policy.clone(), port, &served.pem)).unwrap();
     let mut stream = native
         .dial(held(Dial::plain(HOST, 587).unwrap()))
         .await
@@ -168,8 +213,14 @@ async fn bytes_sent_ahead_through_a_proxy_over_tls_stop_tls_from_beginning() {
 #[tokio::test]
 async fn a_proxy_whose_certificate_is_not_trusted_is_told_nothing() {
     let elsewhere = served();
-    let (port, asked) = secured_proxy(elsewhere.acceptor.clone(), Host::Secured).await;
-    let native = Native::new(&through(served().policy, port)).unwrap();
+    let (port, told) = secured_proxy(
+        elsewhere.acceptor.clone(),
+        elsewhere.acceptor.clone(),
+        Host::Secured,
+    )
+    .await;
+    let host = served();
+    let native = Native::new(&through(host.policy, port, &host.pem)).unwrap();
     let refused = native
         .dial(held(Dial::tls(HOST, 465).unwrap()))
         .await
@@ -181,5 +232,113 @@ async fn a_proxy_whose_certificate_is_not_trusted_is_told_nothing() {
         "{refused}"
     );
     assert!(!refused.to_string().contains("cret"), "{refused}");
-    assert_eq!(asked.await.unwrap(), "", "nothing was asked of it");
+    assert_eq!(told.await.unwrap().asked, "", "nothing was asked of it");
+}
+
+/// A pin is the host's certificate, which no proxy shows: a proxy whose
+/// certificate the roots trust is reached, and the host behind it is
+/// still held to its pin.
+#[tokio::test]
+async fn a_proxy_is_checked_against_the_policy_s_roots_and_never_the_host_s_pins() {
+    let host = served();
+    let proxy = served();
+    let (port, told) =
+        secured_proxy(proxy.acceptor.clone(), host.acceptor.clone(), Host::Secured).await;
+    let native = Native::new(&through(host.policy.clone(), port, &proxy.pem)).unwrap();
+    let mut stream = native
+        .dial(held(Dial::tls(HOST, 465).unwrap()))
+        .await
+        .unwrap();
+    assert_eq!(read_exactly(&mut *stream, 13).await, b"220 secured\r\n");
+    stream.close().await;
+    assert!(
+        told.await
+            .unwrap()
+            .asked
+            .starts_with("CONNECT 192.0.2.7:465")
+    );
+
+    let elsewhere = served();
+    let (port, _told) = secured_proxy(
+        proxy.acceptor.clone(),
+        elsewhere.acceptor.clone(),
+        Host::Secured,
+    )
+    .await;
+    let native = Native::new(&through(host.policy, port, &proxy.pem)).unwrap();
+    let refused = native
+        .dial(held(Dial::tls(HOST, 465).unwrap()))
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(
+        refused.unanswered(),
+        UnansweredKind::Unconnected,
+        "a host behind the proxy that is not pinned is refused"
+    );
+}
+
+/// The identity says who connects to the host: a proxy that asks who
+/// connects is shown none.
+#[tokio::test]
+async fn a_proxy_is_shown_none_of_the_host_s_identity() {
+    let served = served();
+    let client = rcgen::generate_simple_self_signed(["client.example".to_owned()]).unwrap();
+    let chain = pem("CERTIFICATE", client.cert.der());
+    let key = pem("PRIVATE KEY", &client.signing_key.serialize_der());
+    let identity = Identity::new(chain.clone(), Secret::new(key));
+    let (asks, root) = asking(&chain);
+    let (port, told) = secured_proxy(asks, served.acceptor.clone(), Host::Secured).await;
+    // Trusted by its roots and pinning nothing, so the host's TLS and
+    // the proxy's would be the same but for the identity.
+    let policy = Policy {
+        identity: Some(identity),
+        pins: None,
+        ..through(
+            served.policy.clone(),
+            port,
+            &format!("{root}{}", served.pem),
+        )
+    };
+    let native = Native::new(&policy).unwrap();
+    let mut stream = native
+        .dial(held(Dial::tls(HOST, 465).unwrap()))
+        .await
+        .unwrap();
+    assert_eq!(read_exactly(&mut *stream, 13).await, b"220 secured\r\n");
+    stream.close().await;
+    let told = told.await.unwrap();
+    assert!(
+        told.asked.starts_with("CONNECT 192.0.2.7:465"),
+        "{}",
+        told.asked
+    );
+    assert!(!told.shown, "the proxy was shown the host's identity");
+}
+
+/// A proxy's TLS, which asks who connects and takes the certificate in
+/// `client` where it is shown, and no certificate where none is; and its
+/// own certificate, in PEM, for a policy that trusts it as a root.
+fn asking(client: &str) -> (TlsAcceptor, String) {
+    let made = rcgen::generate_simple_self_signed(["127.0.0.1".to_owned()]).unwrap();
+    let root = pem("CERTIFICATE", made.cert.der());
+    let der: CertificateDer<'static> = made.cert.der().clone();
+    let key: PrivateKeyDer<'static> =
+        PrivatePkcs8KeyDer::from(made.signing_key.serialize_der()).into();
+    let mut trusted = RootCertStore::empty();
+    trusted
+        .add(CertificateDer::from_pem_slice(client.as_bytes()).unwrap())
+        .unwrap();
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let verifier = WebPkiClientVerifier::builder_with_provider(Arc::new(trusted), provider.clone())
+        .allow_unauthenticated()
+        .build()
+        .unwrap();
+    let config = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_client_cert_verifier(verifier)
+        .with_single_cert(vec![der], key)
+        .unwrap();
+    (TlsAcceptor::from(Arc::new(config)), root)
 }

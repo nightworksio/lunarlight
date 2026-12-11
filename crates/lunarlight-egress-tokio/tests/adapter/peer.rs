@@ -5,6 +5,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::time::Duration;
 
+use base64::Engine as _;
 use futures_util::{SinkExt as _, StreamExt as _};
 use lunarlight_egress::{Pin, Policy};
 use lunarlight_egress_tokio::Native;
@@ -33,6 +34,8 @@ const PAUSE: Duration = Duration::from_millis(100);
 pub(crate) struct Served {
     pub(crate) acceptor: TlsAcceptor,
     pub(crate) policy: Policy,
+    /// The certificate, in PEM, for a policy that trusts it as a root.
+    pub(crate) pem: String,
 }
 
 pub(crate) fn served() -> Served {
@@ -40,6 +43,7 @@ pub(crate) fn served() -> Served {
     // certificate.
     let made =
         rcgen::generate_simple_self_signed([HOST.to_owned(), "127.0.0.1".to_owned()]).unwrap();
+    let pem = pem("CERTIFICATE", made.cert.der());
     let der: CertificateDer<'static> = made.cert.der().clone();
     let key: PrivateKeyDer<'static> =
         PrivatePkcs8KeyDer::from(made.signing_key.serialize_der()).into();
@@ -52,6 +56,7 @@ pub(crate) fn served() -> Served {
         .with_single_cert(vec![der], key)
         .unwrap();
     Served {
+        pem,
         acceptor: TlsAcceptor::from(Arc::new(config)),
         policy: Policy {
             pins: Some(vec![pin]),
@@ -59,6 +64,13 @@ pub(crate) fn served() -> Served {
             ..Policy::STANDARD
         },
     }
+}
+
+/// `der` in PEM, under `label`, in one line of base64, which every reader
+/// of PEM takes.
+pub(crate) fn pem(label: &str, der: &[u8]) -> String {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(der);
+    format!("-----BEGIN {label}-----\n{encoded}\n-----END {label}-----\n")
 }
 
 /// A listener on loopback, and a dial to it held there.

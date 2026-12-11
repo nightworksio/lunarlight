@@ -14,10 +14,11 @@ use std::sync::Arc;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_native::Carrying;
 use lunarlight_rand::Random;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::frame::{Arrived, Fault, Frames, Opcode, closing, frame};
-use lunarlight_socket::{Dial, Handshake, Received, WebSocket};
+use lunarlight_socket::{Dial, Handshake, Place, Received, WebSocket};
 use sha1::{Digest as _, Sha1};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use zeroize::Zeroizing;
@@ -56,84 +57,6 @@ pub(crate) struct NativeSocket {
     over: bool,
 }
 
-/// Where a WebSocket's URL leads: whether it is secured, its host and port
-/// as a dial takes them, the authority as the `Host` header writes it, and
-/// the path and query asked for.
-#[derive(Debug, PartialEq, Eq)]
-struct Place<'u> {
-    secured: bool,
-    host: &'u str,
-    port: u16,
-    authority: &'u str,
-    target: Zeroizing<String>,
-}
-
-/// `url` read as a WebSocket's, as RFC 6455 §3 writes one, without a copy
-/// that is not wiped: its query may hold a ticket to connect with.
-fn place(url: &str) -> Result<Place<'_>, &'static str> {
-    let scheme = |name: &str| {
-        url.get(..name.len())
-            .is_some_and(|start| start.eq_ignore_ascii_case(name))
-    };
-    let (secured, rest) = if scheme("wss://") {
-        (true, url.get(6..).unwrap_or_default())
-    } else if scheme("ws://") {
-        (false, url.get(5..).unwrap_or_default())
-    } else {
-        return Err("it is no ws: or wss: URL");
-    };
-    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let (authority, after) = rest.split_at(end);
-    if authority.contains('@') {
-        return Err("it names a user, and a credential goes in a header");
-    }
-    let (host, port) = match authority.strip_prefix('[') {
-        Some(bracketed) => {
-            let (host, after) = bracketed.split_once(']').ok_or("its host cannot be read")?;
-            match after {
-                "" => (host, None),
-                _ => (
-                    host,
-                    Some(after.strip_prefix(':').ok_or("its port cannot be read")?),
-                ),
-            }
-        }
-        None => match authority.rsplit_once(':') {
-            Some((host, port)) => (host, Some(port)),
-            None => (authority, None),
-        },
-    };
-    let port = match port {
-        None => {
-            if secured {
-                443
-            } else {
-                80
-            }
-        }
-        Some(digits) if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) => {
-            digits.parse().map_err(|_| "its port cannot be read")?
-        }
-        Some(_) => return Err("its port cannot be read"),
-    };
-    let asked = after.split('#').next().unwrap_or_default();
-    let mut target = Zeroizing::new(String::with_capacity(asked.len().saturating_add(1)));
-    if !asked.starts_with('/') {
-        target.push('/');
-    }
-    target.push_str(asked);
-    if !target.bytes().all(|byte| byte.is_ascii_graphic()) {
-        return Err("its path or query cannot be sent as it is written");
-    }
-    Ok(Place {
-        secured,
-        host,
-        port,
-        authority,
-        target,
-    })
-}
-
 /// The answer a server that read `key` as a WebSocket's gives in
 /// `Sec-WebSocket-Accept` (RFC 6455 §4.2.2).
 fn accepted(key: &str) -> String {
@@ -146,16 +69,16 @@ fn accepted(key: &str) -> String {
 /// The handshake's request: the protocol's own headers, the sub-protocols
 /// offered and the caller's headers, in a buffer that is wiped, or why it
 /// cannot be sent, as the handshake says.
-fn request(handshake: &Handshake, at: &Place<'_>, key: &str) -> Result<Zeroizing<String>, String> {
+fn request(handshake: &Handshake, at: &Place, key: &str) -> Result<Zeroizing<String>, String> {
     if let Some(why) = handshake.unsendable() {
         return Err(why);
     }
     let mut asked = Zeroizing::new(String::with_capacity(512));
     for piece in [
         "GET ",
-        at.target.as_str(),
+        at.target(),
         " HTTP/1.1\r\nHost: ",
-        at.authority,
+        at.authority(),
         "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ",
         key,
         "\r\nSec-WebSocket-Version: 13\r\n",
@@ -216,12 +139,11 @@ pub(crate) async fn open(
     let place_of = &handshake.url;
     let refused = |why: String| HttpError::new(UnansweredKind::Refused, place_of, why);
     let broken = |why: String| HttpError::new(UnansweredKind::Broken, place_of, why);
-    let url = handshake.url.expose();
-    let at = place(&url).map_err(|why| refused(why.to_owned()))?;
-    let dial = if at.secured {
-        Dial::tls(at.host, at.port)
+    let at = handshake.place().map_err(|why| refused(why.to_string()))?;
+    let (dial, carrying) = if at.secured() {
+        (Dial::tls(at.host(), at.port()), Carrying::Https)
     } else {
-        Dial::plain(at.host, at.port)
+        (Dial::plain(at.host(), at.port()), Carrying::Http)
     };
     let mut dial = dial.map_err(|why| refused(why.to_string()))?;
     dial.addresses.clone_from(&handshake.addresses);
@@ -232,7 +154,7 @@ pub(crate) async fn open(
         .map_err(|why| broken(why.to_string()))?;
     let key = STANDARD.encode(nonce.as_slice());
     let asked = request(handshake, &at, &key).map_err(refused)?;
-    let mut wire = native.wire(&dial).await?;
+    let mut wire = native.wire(&dial, carrying).await?;
     let written = match wire.write_all(asked.as_bytes()).await {
         Ok(()) => wire.flush().await,
         Err(error) => Err(error),

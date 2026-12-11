@@ -1983,7 +1983,6 @@ dependencies = [
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-native",
- "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
  "lunarlight-socket",
@@ -1994,7 +1993,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
- "url",
  "zeroize",
 ]
 
