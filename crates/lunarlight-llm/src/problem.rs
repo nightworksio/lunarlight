@@ -29,6 +29,11 @@ impl Explain for Error {
                 UNASKED,
                 "Name the API by its HTTPS URL and the model by its id, start and end the messages with the user's, taking turns, and keep the most tokens above none and the temperature from 0 to 2.",
             ),
+            Kind::BadKey => (
+                "The key is not written as a header carries it.",
+                UNASKED,
+                "Give the key as the provider issued it, with no line end, no space at either end and nothing beyond ASCII.",
+            ),
             Kind::BadSchema => (
                 "The schema is outside the subset every provider holds an answer to.",
                 UNASKED,

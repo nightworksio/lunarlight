@@ -8,6 +8,7 @@ use super::*;
 fn every_kind_has_its_name_and_a_sentence_of_its_own() {
     let kinds = [
         (Kind::BadUrl, "bad_url", true),
+        (Kind::BadKey, "bad_key", true),
         (Kind::BadModel, "bad_model", true),
         (Kind::BadName, "bad_name", true),
         (Kind::BadSchema, "bad_schema", true),

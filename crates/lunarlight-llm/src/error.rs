@@ -21,6 +21,10 @@ pub enum Kind {
     /// The API's base is not the URL of a host over HTTPS, or over HTTP to
     /// a host the caller allowed, with no login, query or fragment.
     BadUrl,
+    /// The key is empty, or holds a byte that is not printable ASCII or a
+    /// space, or a space at an end, so its header cannot carry it as it is
+    /// written.
+    BadKey,
     /// The model's id is empty, `.` or `..`, longer than
     /// [`MOST_MODEL`](crate::MOST_MODEL) bytes, or holds a control
     /// character; or, asked of Gemini, is empty, `.` or `..` once the
@@ -91,6 +95,7 @@ impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::BadUrl => "bad_url",
+            Self::BadKey => "bad_key",
             Self::BadModel => "bad_model",
             Self::BadName => "bad_name",
             Self::BadSchema => "bad_schema",
@@ -123,6 +128,7 @@ impl Kind {
         matches!(
             self,
             Self::BadUrl
+                | Self::BadKey
                 | Self::BadModel
                 | Self::BadName
                 | Self::BadSchema
@@ -139,6 +145,7 @@ impl fmt::Display for Kind {
             Self::BadUrl => {
                 "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own"
             }
+            Self::BadKey => "the key holds a character its header cannot carry as it is written",
             Self::BadModel => "the model's id is not one a provider names a model by",
             Self::BadName => "the schema's name is not 1 to 64 letters, digits, `_` and `-`",
             Self::BadSchema => "the schema is outside the subset every provider holds an answer to",

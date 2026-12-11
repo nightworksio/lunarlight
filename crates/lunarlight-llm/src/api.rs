@@ -1,7 +1,7 @@
 //! A provider's API, as its client reaches it: which API it is, where it
 //! answers, with what key, and how much of each answer is read.
 
-use lunarlight_http::{Base, Plain};
+use lunarlight_http::{Base, Credential, Plain};
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Kind};
@@ -252,13 +252,14 @@ impl Limits {
 /// A provider's API at its base, with the key its requests carry and the
 /// limits its answers are read within.
 ///
-/// Its `Debug` shows no key: the key is a [`Secret`].
+/// Its `Debug` shows no key: the key is a [`Secret`], checked as `http`'s
+/// [`Credential`] checks one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Api {
     provider: Provider,
     base: String,
     plain: Plain,
-    key: Option<Secret<String>>,
+    key: Option<Credential>,
     key_header: Option<String>,
     limits: Limits,
     chat: ChatFormat,
@@ -377,12 +378,19 @@ impl Api {
     /// The same API, its requests carrying `key` each provider's own way:
     /// Anthropic's in `x-api-key`, Gemini's in `x-goog-api-key`, and the
     /// others' as a bearer token.
-    #[must_use]
-    pub fn key(self, key: Secret<String>) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadKey`] where `key` is empty, or holds a byte that is not
+    /// printable ASCII or a space, or a space at an end: its header would
+    /// not carry it as it is, and a line end in it would end the header and
+    /// write another.
+    pub fn key(self, key: Secret<String>) -> Result<Self, Error> {
+        let key = Credential::new(key).map_err(|_| Error::new(Kind::BadKey))?;
+        Ok(Self {
             key: Some(key),
             ..self
-        }
+        })
     }
 
     /// The same API, its key sent alone in the header `name` in place of
@@ -447,7 +455,7 @@ impl Api {
         matches!(self.provider, Provider::Bedrock) && self.key.is_none()
     }
 
-    pub(crate) const fn secret(&self) -> Option<&Secret<String>> {
+    pub(crate) const fn secret(&self) -> Option<&Credential> {
         self.key.as_ref()
     }
 

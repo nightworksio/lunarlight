@@ -25,7 +25,7 @@ impl Api {
     ///     "additionalProperties": false
     /// }))?;
     /// let ask = Ask::new("gemini-3-flash", schema, 256).message(Message::user("A long text."));
-    /// let call = Api::gemini().key(Secret::new("test-key".to_owned())).call(&ask)?;
+    /// let call = Api::gemini().key(Secret::new("test-key".to_owned()))?.call(&ask)?;
     /// assert_eq!(
     ///     call.request().url.expose().as_str(),
     ///     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent"

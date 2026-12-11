@@ -172,7 +172,7 @@ mod runner {
             _ => api,
         };
         if let Some(key) = &input.key {
-            api = api.key(Secret::new(key.clone()));
+            api = api.key(Secret::new(key.clone()))?;
         }
         if let Some(header) = &input.key_header {
             api = api.key_header(header);

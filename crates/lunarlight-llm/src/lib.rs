@@ -25,7 +25,7 @@
 //!     .system("Say how urgent the issue the user sends is.")
 //!     .message(Message::user("The site is down."));
 //! let call = Api::anthropic()
-//!     .key(Secret::new("test-key".to_owned()))
+//!     .key(Secret::new("test-key".to_owned()))?
 //!     .call(&ask)?;
 //! assert_eq!(
 //!     call.request().url.expose().as_str(),

@@ -42,7 +42,7 @@ fn body(request: &Request) -> Value {
 
 #[test]
 fn a_call_is_run_through_any_client_and_read_as_one_answer() {
-    let call = Api::anthropic().key(key()).call(&ask()).unwrap();
+    let call = Api::anthropic().key(key()).unwrap().call(&ask()).unwrap();
     let reply = json!({
         "id": "msg_1", "type": "message", "role": "assistant", "model": "model-1-20261101",
         "content": [
@@ -83,7 +83,7 @@ const MOST_ANSWER_FOR_TEST: usize = crate::MOST_ANSWER_BYTES;
 
 #[test]
 fn nothing_answering_is_the_call_s_own_error() {
-    let call = Api::openai().key(key()).call(&ask()).unwrap();
+    let call = Api::openai().key(key()).unwrap().call(&ask()).unwrap();
     let http = ScriptedHttp::default().failing(
         Method::Post,
         "https://api.openai.com/v1/responses",
@@ -111,7 +111,7 @@ fn a_bedrock_request_without_a_key_carries_no_credential_for_its_caller_to_sign(
         headers(call.request()),
         ["Content-Type: application/json", "Accept: application/json"]
     );
-    let keyed = api.key(key()).call(&model).unwrap();
+    let keyed = api.key(key()).unwrap().call(&model).unwrap();
     assert_eq!(
         headers(keyed.request()).last().map(String::as_str),
         Some("Authorization: Bearer [REDACTED]")
@@ -124,6 +124,7 @@ fn a_key_goes_in_the_header_the_caller_names() {
     let api = Api::chat("https://models.example/openai/v1")
         .unwrap()
         .key(key())
+        .unwrap()
         .key_header("api-key");
     let call = api.call(&ask()).unwrap();
     assert_eq!(

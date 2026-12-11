@@ -49,7 +49,12 @@ fn a_chat_server_may_be_plain_http_on_this_machine_alone() {
 fn bedrock_is_signed_by_its_caller_unless_it_has_a_key() {
     let bedrock = Api::bedrock("https://bedrock-runtime.eu-west-1.amazonaws.com").unwrap();
     assert!(bedrock.signed_by_caller());
-    assert!(!bedrock.key(Secret::new("k".to_owned())).signed_by_caller());
+    assert!(
+        !bedrock
+            .key(Secret::new("k".to_owned()))
+            .unwrap()
+            .signed_by_caller()
+    );
     assert!(Api::bedrock("http://localhost:4566").is_err());
 }
 
@@ -57,6 +62,7 @@ fn bedrock_is_signed_by_its_caller_unless_it_has_a_key() {
 fn another_base_keeps_what_else_was_set() {
     let api = Api::anthropic()
         .key(Secret::new("k".to_owned()))
+        .unwrap()
         .limits(Limits::default().excerpt(7))
         .at("https://foundry.example/anthropic/v1")
         .unwrap();
@@ -67,8 +73,19 @@ fn another_base_keeps_what_else_was_set() {
 }
 
 #[test]
+fn a_key_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
+    for given in ["", "sk\n", "sk\r\nX-Other: 1", " sk", "sk ", "s\u{f6}k"] {
+        let refused = Api::anthropic().key(Secret::new(given.to_owned()));
+        assert_eq!(refused.unwrap_err().reason(), Kind::BadKey, "{given:?}");
+    }
+    assert!(Api::openai().key(Secret::new("a key".to_owned())).is_ok());
+}
+
+#[test]
 fn a_key_is_never_shown() {
-    let api = Api::openai().key(Secret::new("sk-test-very-secret".to_owned()));
+    let api = Api::openai()
+        .key(Secret::new("sk-test-very-secret".to_owned()))
+        .unwrap();
     let shown = format!("{api:?}");
     assert!(!shown.contains("very-secret"), "{shown}");
 }

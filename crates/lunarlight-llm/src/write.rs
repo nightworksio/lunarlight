@@ -41,10 +41,8 @@ pub(crate) fn post(
         return request;
     };
     match (api.header(), key_in) {
-        (None, KeyIn::Bearer) => request.bearer(key.clone()),
-        (Some(name), _) | (None, KeyIn::Header(name)) => {
-            request.header(name, SecretText::secret(key.clone()))
-        }
+        (None, KeyIn::Bearer) => request.bearer(key.secret().clone()),
+        (Some(name), _) | (None, KeyIn::Header(name)) => request.header(name, key.value()),
     }
 }
 
