@@ -1,0 +1,19 @@
+{
+  "component": "gateway",
+  "case": "slack/token-unwritable-with-a-line-end",
+  "input": {
+    "settings": {
+      "token": "xapp-1-A1-invented\n"
+    },
+    "draws": [],
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}
