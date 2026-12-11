@@ -188,3 +188,49 @@ async fn an_error_says_which_statement_and_what_is_wrong_with_it() {
         assert_eq!(error.reason(), reason);
     }
 }
+
+/// Each error of `error`'s chain, in order, as a reporter prints them.
+fn chain(error: &dyn std::error::Error) -> Vec<String> {
+    let mut chain = vec![error.to_string()];
+    let mut next = error.source();
+    while let Some(source) = next {
+        chain.push(source.to_string());
+        next = source.source();
+    }
+    chain
+}
+
+#[tokio::test]
+async fn what_sqlite_said_is_kept_whole_beside_the_reason() {
+    let sql = Sqlite::in_memory().unwrap();
+    let unread = "SELECT 1 FROM notes WHER 1";
+    let error = sql.transaction(vec![query(unread)]).await.unwrap_err();
+    let said = error.said().unwrap();
+    assert_eq!(said.statement(), Some(unread));
+    assert_eq!(said.offset(), Some(25));
+    assert_eq!(said.sqlite_code(), Some(1));
+    assert_eq!(said.message().expose(), "near \"1\": syntax error");
+    assert_eq!(
+        chain(&error),
+        [
+            "the store refused: statement 1: near \"1\": syntax error",
+            "near \"1\": syntax error in SELECT 1 FROM notes WHER 1 at offset 25",
+            "Error code 1: SQL logic error",
+        ]
+    );
+
+    // Once a value is bound, SQLite quotes it, and only the account has it.
+    let path = "ada@example.com is no path";
+    let quoting = Statement::query("SELECT json_extract('{}', ?1) AS v", vec![path.into()]);
+    let error = sql.transaction(vec![quoting]).await.unwrap_err();
+    let said = error.said().unwrap();
+    assert!(said.message().expose().contains(path), "{said:?}");
+    assert_eq!(said.sqlite_code(), Some(1));
+    assert_eq!(said.statement(), None);
+    let printed = format!("{error:?} {}", chain(&error).join(": "));
+    assert!(!printed.contains("ada@example.com"), "{printed}");
+    assert_eq!(
+        chain(&error).last().unwrap(),
+        "Error code 1: SQL logic error"
+    );
+}

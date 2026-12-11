@@ -72,7 +72,7 @@ impl Sqlite {
         };
         let connection = opened.and_then(|connection| set_up(&connection).map(|()| connection));
         Ok(Self {
-            connection: Arc::new(Mutex::new(connection.map_err(|error| unopened(&error))?)),
+            connection: Arc::new(Mutex::new(connection.map_err(unopened)?)),
         })
     }
 }
@@ -126,12 +126,12 @@ fn transacted(
 ) -> Result<Vec<Answer>, StoreError> {
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(|error| unopened(&error))?;
+        .map_err(unopened)?;
     let answers = (1..)
         .zip(statements)
         .map(|(place, statement)| answered(&transaction, statement, place))
         .collect::<Result<_, _>>()?;
-    transaction.commit().map_err(|error| unopened(&error))?;
+    transaction.commit().map_err(unopened)?;
     Ok(answers)
 }
 
@@ -141,11 +141,11 @@ fn answered(
     statement: &Statement,
     place: usize,
 ) -> Result<Answer, StoreError> {
-    let failed = |error: rusqlite::Error| unrun(place, &error);
+    let failed = |error: rusqlite::Error| unrun(place, error);
     let before = transaction.total_changes();
     let mut prepared = transaction
         .prepare(&statement.sql)
-        .map_err(|error| unread(place, &error))?;
+        .map_err(|error| unread(place, error))?;
     let columns = prepared.column_count();
     let mut found = prepared
         .query(params_from_iter(statement.params.iter().map(bound)))
