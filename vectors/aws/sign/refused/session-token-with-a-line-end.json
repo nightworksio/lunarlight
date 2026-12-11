@@ -1,0 +1,29 @@
+{
+  "component": "aws",
+  "case": "sign/refused/session-token-with-a-line-end",
+  "input": {
+    "sign": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/",
+      "headers": [],
+      "body": "",
+      "credentials": {
+        "access_key_id": "AKIDEXAMPLE",
+        "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+        "session_token": "IQoJb3JpZ2luX2VjEXAMPLE\r\nX-Other: 1"
+      },
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_credentials"
+  }
+}
