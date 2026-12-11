@@ -104,7 +104,7 @@ impl fmt::Display for Kind {
             }
             Self::BadUser => "the sending user is empty, . or ..",
             Self::BadCredentials => {
-                "the credential holds a control character, which HTTP Basic cannot carry"
+                "the credential holds a character its header cannot carry as it is written"
             }
             Self::AsciiOnly => "the provider takes addresses of ASCII alone",
             Self::BlindUnwritten => {
