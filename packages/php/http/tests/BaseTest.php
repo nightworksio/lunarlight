@@ -205,6 +205,128 @@ final class BaseTest extends TestCase
         unserialize(\sprintf('O:%d:"%s":0:{}', \strlen(Base::class), Base::class));
     }
 
+    public function testAUrlTwoReadersSplitApartHasNoOrigin(): void
+    {
+        foreach ([
+            // A WHATWG reader ends the authority at the `\`, and sends this to `evil.example`.
+            'https://evil.example\@hub.docker.com/v2/x?page=2',
+            'https://evil.example\@hub.docker.com',
+            'HTTP://evil.example\@hub.docker.com/',
+            'https://hub.docker.com\@evil.example/',
+            'https://hub.docker.com\evil/',
+            'https://\evil.example/',
+            'https://user:pa\ss@hub.docker.com/',
+            // A tab or a newline is dropped by one reader and kept by the other.
+            "https://evil.example\t@hub.docker.com/",
+            "https://evil.example\n@hub.docker.com/",
+            "https://evil.example\r@hub.docker.com/",
+            "https://hub.docker.com\t/v2/",
+            "https://hub.docker\n.com/v2/",
+            "https://hub.docker.com:44\t3/",
+            'https://hub.docker.com /v2/',
+            'https://hüb.docker.com/v2/',
+            "https://hub.docker.com\x00/v2/",
+            // A host written as a name with a `%` is decoded by one reader.
+            'https://evil.example%5C@hub.docker.com%2F/',
+            'https://hub%2edocker.com/v2/',
+            'https://evil.example%2F@/',
+            'https://evil.example%40hub.docker.com/',
+            // A byte no domain holds, which one reader refuses.
+            'https://hub<docker.com/',
+            'https://hub>docker.com/',
+            'https://hub^docker.com/',
+            'https://hub|docker.com/',
+            'https://hub[docker.com/',
+            'https://hub]docker.com/',
+            'https://a[b:80]/',
+            // An address in brackets with more than an address's characters.
+            'https://[::1%25eth0]/',
+            'https://[v1.x]/',
+            'https://[::1\]/',
+        ] as $url) {
+            self::assertNull(Base::originOf($url), json_encode($url, JSON_THROW_ON_ERROR));
+            self::assertSame('[REDACTED]', Base::led($url)->redacted(), json_encode($url, JSON_THROW_ON_ERROR));
+        }
+    }
+
+    public function testAUrlTwoReadersSplitAlikeKeepsItsOrigin(): void
+    {
+        foreach ([
+            // An `@` in the path, the query or the fragment is no login.
+            ['https://hub.docker.com/@evil.example', 'https://hub.docker.com'],
+            ['https://hub.docker.com/x\@evil.example', 'https://hub.docker.com'],
+            ['https://hub.docker.com?@evil.example', 'https://hub.docker.com'],
+            ['https://hub.docker.com#@evil.example', 'https://hub.docker.com'],
+            ['https://evil.example/\@hub.docker.com', 'https://evil.example'],
+            ['https://evil.example?\@hub.docker.com', 'https://evil.example'],
+            // A login, ended by its last `@` in both readings.
+            ['https://evil.example@hub.docker.com/', 'https://hub.docker.com'],
+            ['https://a@b@hub.docker.com/', 'https://hub.docker.com'],
+            ['https://user%5C:p%40ss@hub.docker.com/', 'https://hub.docker.com'],
+            ['https://u[s]e^r@hub.docker.com/', 'https://hub.docker.com'],
+            // What follows the path is no host, whatever it holds.
+            ["https://hub.docker.com/v2/\tx y", 'https://hub.docker.com'],
+            ['https://[2001:DB8::1]:8443/', 'https://[2001:db8::1]:8443'],
+            ['https://[::ffff:127.0.0.1]/', 'https://[::ffff:127.0.0.1]'],
+        ] as [$url, $origin]) {
+            self::assertSame($origin, Base::originOf($url), json_encode($url, JSON_THROW_ON_ERROR));
+        }
+    }
+
+    public function testAUrlAClientSendsElsewhereIsBelowNoBase(): void
+    {
+        $base = Base::new('https://hub.docker.com/v2');
+        foreach ([
+            'https://evil.example\@hub.docker.com/v2/x?page=2',
+            "https://evil.example\t@hub.docker.com/v2/x",
+            'https://hub.docker.com\@evil.example/v2/x',
+            // The same origin, and a path a client sends as another.
+            'https://hub.docker.com/v2/../admin',
+            'https://hub.docker.com/v2/./x',
+            'https://hub.docker.com/v2/..',
+            'https://hub.docker.com/v2/%2e%2E/admin',
+            'https://hub.docker.com/v2/.%2e/admin',
+            'https://hub.docker.com/v2/%2E./admin',
+            'https://hub.docker.com/v2/%2e',
+            'https://hub.docker.com/v2/x/..\..\..\admin',
+            "https://hub.docker.com/v2/.\t./admin",
+            "https://hub.docker.com/v2/\n",
+            'https://hub.docker.com/v2/répo',
+        ] as $url) {
+            self::assertFalse($base->holds($url), json_encode($url, JSON_THROW_ON_ERROR));
+        }
+        foreach ([
+            'https://hub.docker.com/v2/x?page=2',
+            'https://user@hub.docker.com/v2/x',
+            // An encoded `\` is a login's to both readers.
+            'https://evil.example%5C@hub.docker.com/v2/x',
+            'https://hub.docker.com/v2/x?next=..\..\@evil.example',
+            'https://hub.docker.com/v2/x#..',
+            'https://hub.docker.com/v2/...',
+            'https://hub.docker.com/v2/.x/..y',
+            'https://hub.docker.com/v2/%2e%2e%2e',
+            'https://hub.docker.com/v2/a%2Fb',
+        ] as $url) {
+            self::assertTrue($base->holds($url), $url);
+        }
+    }
+
+    public function testABaseWhoseHostAClientReadsOtherwiseIsRefused(): void
+    {
+        foreach ([
+            'https://hub.docker.com\evil',
+            'https://\hub.docker.com',
+            'https://hub%2edocker.com',
+            'https://hub|docker.com/v2',
+            'https://[::1%25lo]:5000',
+            'https://[fe80::1]x',
+        ] as $text) {
+            self::assertSame(BaseFault::Host, self::fault($text, Plain::Allowed), $text);
+        }
+        self::assertSame(BaseFault::Login, self::fault('https://evil.example\@hub.docker.com', Plain::Allowed));
+        self::assertNull(self::fault('https://[2001:db8::1]:5000/v2'));
+    }
+
     private static function fault(string $text, Plain $plain = Plain::Refused): ?BaseFault
     {
         try {

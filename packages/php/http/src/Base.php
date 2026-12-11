@@ -24,6 +24,13 @@ use Stringable;
  * every language refuses the same URLs and sends to the same ones. The scheme is written in lower
  * case, as a URL parser writes it back; the host is compared without regard to case.
  *
+ * The text is split as RFC 3986 splits a URI, and sent by a client that reads it as the WHATWG URL
+ * standard does, as a browser and {@see Url} do. The two agree on most URLs and not on all: to
+ * WHATWG a `\` in an `http` or `https` URL is a `/`, so it ends the authority, and a tab or a
+ * newline anywhere is dropped. So `https://evil.example\@api.example/` has the host `api.example`
+ * to RFC 3986 and is sent to `evil.example`. A URL the two read differently where it matters is
+ * given no origin and is below no base: what is judged here is where the request goes.
+ *
  * A URL a credential is sent below may itself be one, as a push endpoint is, so a dump shows
  * whether it is plain and its origin alone: the text is kept in a `SensitiveParameterValue`, which
  * neither `var_export`, a cast to an array nor `json_encode` reads into, and a base is not
@@ -33,6 +40,18 @@ final readonly class Base implements Stringable
 {
     /** The hosts that are this machine's own, as a URL writes them. */
     private const array LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
+
+    /**
+     * The bytes of a host written as a name that RFC 3986 leaves in the host and WHATWG's URL
+     * standard reads otherwise: `%`, which it decodes, and `<`, `>`, `[`, `]`, `^` and `|`, for which
+     * it refuses the URL. They are the code points it forbids in a domain, less those that end a host
+     * here before they can be in one (`#`, `/`, `:`, `?`, `@`), the `\` that ends the authority to
+     * WHATWG alone, and those that are not printable.
+     */
+    private const string READ_OTHERWISE = '%<>[]^|';
+
+    /** A byte that is not printable ASCII, or a `\`, which a WHATWG reader reads as `/`. */
+    private const string NOT_AS_WRITTEN = '/[^\x21-\x5B\x5D-\x7E]/';
 
     /** The URL, as it was written, out of every dump's reach. */
     private SensitiveParameterValue $text;
@@ -65,11 +84,19 @@ final readonly class Base implements Stringable
 
     /**
      * The origin of `url`, its scheme, host and port as a browser compares them, where it is an
-     * `http` or `https` URL with a host: the scheme and the host in lower case, any login left out,
-     * and the port only where it is not the scheme's own, without the zeros it began with.
+     * `http` or `https` URL with a host that every reader of it finds: the scheme and the host in
+     * lower case, any login left out, and the port only where it is not the scheme's own, without
+     * the zeros it began with.
      *
      * Nothing else is changed: a host is not decoded, mapped to its ASCII form or read as an
      * address, so two spellings of one address are two origins.
+     *
+     * A URL whose host a client could read as another has none: one with a `\`, a byte that is not
+     * printable ASCII before its path, a host written as a name with a `%`, `<`, `>`, `[`, `]`, `^`
+     * or `|` in it, or an address in brackets with more than hexadecimal digits, `:` and `.`. So
+     * `https://evil.example\@blobs.example/`, which a client sends to `evil.example`, is given no
+     * origin rather than that of `blobs.example`. A login, kept apart from the host by its last `@`
+     * in both readings, is left out.
      */
     public static function originOf(#[SensitiveParameter] string $url): ?string
     {
@@ -98,7 +125,16 @@ final readonly class Base implements Stringable
 
     /**
      * The origin of `url`, as {@see Base::originOf} writes it, and its host in lower case, where it
-     * is an `http` or `https` URL with a host: what a cookie jar keeps a cookie by.
+     * is an `http` or `https` URL whose host every reader finds: what a cookie jar keeps a cookie by.
+     *
+     * It is split as RFC 3986 splits it, and the host is the one a WHATWG reader finds only where
+     * nothing before the path is read differently by it. To WHATWG a `\` ends the authority as a
+     * `/` does, so a login before it is a host; a tab or a newline is dropped, and a byte that is
+     * not printable ASCII is mapped or encoded; and a host written as a name is decoded, or refused
+     * for a byte no domain holds. So the authority is printable ASCII with no `\`, the host after
+     * its last `@`, where both readers find it, holds none of {@see Base::READ_OTHERWISE}, and an
+     * address in brackets holds hexadecimal digits, `:` and `.` alone. A login is kept apart from
+     * the host by its last `@` in both readings, so it is allowed here; a base refuses it on its own.
      *
      * @return ?array{origin: string, host: string}
      *
@@ -113,15 +149,22 @@ final readonly class Base implements Stringable
             'http' => '80',
             default => null,
         };
-        if ($own === null || $parts->authority() === null) {
+        $authority = $parts->authority();
+        if ($own === null || $authority === null || preg_match(self::NOT_AS_WRITTEN, $authority) === 1) {
             return null;
         }
-        $at = strrpos($parts->authority(), '@');
-        $found = self::hostAndPort($at === false ? $parts->authority() : substr($parts->authority(), $at + 1));
+        $at = strrpos($authority, '@');
+        $found = self::hostAndPort($at === false ? $authority : substr($authority, $at + 1));
         if ($found === null) {
             return null;
         }
         [$host, $port] = $found;
+        $alike = str_starts_with($host, '[')
+            ? preg_match('/\A\[[0-9A-Fa-f:.]+\]\z/', $host) === 1
+            : strpbrk($host, self::READ_OTHERWISE) === false;
+        if (!$alike) {
+            return null;
+        }
         $host = strtolower($host);
         $origin = $scheme . '://' . $host;
         if ($port !== null) {
@@ -181,6 +224,11 @@ final readonly class Base implements Stringable
     /**
      * Whether `url` is below it, where its credential may go: of the same origin, with a path that
      * is its path, its `/` at the end left out, and then a `/` and more.
+     *
+     * The path is compared as it is written, so it is below only where a client sends that path:
+     * one with a `\`, which a client reads as a `/`, a byte that is not printable ASCII, among them
+     * the tab and the newline a client drops, or a dot segment, which a client resolves, is below no
+     * base. `/api/v4/../../admin` begins with `/api/v4/` and is sent as `/admin`.
      */
     public function holds(#[SensitiveParameter] string $url): bool
     {
@@ -188,6 +236,7 @@ final readonly class Base implements Stringable
         $path = Reference::split($url)->path();
 
         return self::originOf($url) === $this->origin()
+            && self::sentAsWritten($path)
             && str_starts_with($path, $root)
             && substr($path, \strlen($root), 1) === '/';
     }
@@ -222,7 +271,7 @@ final readonly class Base implements Stringable
         if (str_contains($parts->authority(), '@')) {
             throw new BaseError(BaseFault::Login);
         }
-        $found = self::hostAndPort($parts->authority());
+        $found = self::site($text);
         if ($found === null) {
             throw new BaseError(BaseFault::Host);
         }
@@ -234,7 +283,7 @@ final readonly class Base implements Stringable
         }
         $reached = $parts->scheme() === 'https' || match ($plain) {
             Plain::Refused => false,
-            Plain::Loopback => \in_array(strtolower($found[0]), self::LOOPBACK, true),
+            Plain::Loopback => \in_array($found['host'], self::LOOPBACK, true),
             Plain::Allowed => true,
         };
         if (!$reached) {
@@ -242,6 +291,29 @@ final readonly class Base implements Stringable
         }
 
         return new self($text);
+    }
+
+    /**
+     * Whether a client sends `path` as it is written: it holds only printable ASCII, no `\` and no
+     * dot segment.
+     *
+     * A WHATWG reader of an `http` or `https` URL reads a `\` as a `/`, drops a tab or a newline,
+     * and resolves a segment of `.` or `..`, each dot written as itself or as `%2e`; it encodes what
+     * else is not printable ASCII, which changes no segment, and this rule refuses it all the same,
+     * as a base refuses it.
+     */
+    private static function sentAsWritten(#[SensitiveParameter] string $path): bool
+    {
+        if (preg_match(self::NOT_AS_WRITTEN, $path) === 1) {
+            return false;
+        }
+        foreach (explode('/', $path) as $segment) {
+            if (\in_array(str_replace('%2e', '.', strtolower($segment)), ['.', '..'], true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

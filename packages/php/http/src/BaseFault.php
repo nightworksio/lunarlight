@@ -15,7 +15,7 @@ enum BaseFault: string
     case Plain = 'plain';
     /** Its authority has a login: a user, and perhaps a password. */
     case Login = 'login';
-    /** It has no host, or a port that is not digits. */
+    /** It has no host, a host that the readers of a URL read differently, or a port that is not digits. */
     case Host = 'host';
     /** It has a query, where it is a base. */
     case Query = 'query';
@@ -30,7 +30,7 @@ enum BaseFault: string
             self::Scheme => 'the URL is neither https nor http',
             self::Plain => 'the URL is plain http to a host it may not be sent to',
             self::Login => 'the URL has a login in it',
-            self::Host => 'the URL has no host, or a port that is not a number up to 65535',
+            self::Host => 'the URL has no host that every reader finds, or a port that is not a number up to 65535',
             self::Query => 'the URL has a query',
             self::Fragment => 'the URL has a fragment',
         };
