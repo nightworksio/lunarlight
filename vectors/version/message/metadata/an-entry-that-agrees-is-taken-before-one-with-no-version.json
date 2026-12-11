@@ -1,0 +1,33 @@
+{
+  "component": "version",
+  "case": "message/metadata/an-entry-that-agrees-is-taken-before-one-with-no-version",
+  "input": {
+    "message": "Bump serde from 1.0.1 to 1.0.2\n\nBumps [serde](https://github.com/serde-rs/serde) from 1.0.1 to 1.0.2.\n\n---\nupdated-dependencies:\n- dependency-name: serde\n  dependency-version: 9\n  dependency-type: other\n- dependency-name: serde\n  dependency-type: none\n- dependency-name: serde\n  dependency-version: 1.0.2\n  dependency-type: agrees\n...\n"
+  },
+  "expect": {
+    "ok": {
+      "group": null,
+      "declared": null,
+      "updates": [
+        {
+          "package": "serde",
+          "from": "1.0.1",
+          "to": "1.0.2",
+          "dependency_type": "agrees",
+          "update_type": null,
+          "group": null,
+          "evidence": "both"
+        },
+        {
+          "package": "serde",
+          "from": null,
+          "to": "9",
+          "dependency_type": "other",
+          "update_type": null,
+          "group": null,
+          "evidence": "metadata"
+        }
+      ]
+    }
+  }
+}
