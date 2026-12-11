@@ -70,6 +70,74 @@ describe('a relying party', () => {
         );
     });
 
+    test('takes each setting only as what it is, and keeps a frozen copy of each list', () => {
+        const refused = (more: Record<string, unknown>) =>
+            thrown(() => RelyingParty.of({ ...PARTY, ...more }));
+        for (const more of [
+            { id: 7 },
+            { name: ['Example'] },
+            { origins: 'https://example.org' },
+            { origins: [7] },
+            { topOrigins: {} },
+            { userVerification: 'Required' },
+            { discoverable: 'yes' },
+            { algorithms: [-7, '-8'] },
+            { algorithms: [-7.5] },
+            { algorithms: -7 },
+            { formats: [7] },
+            { roots: [] },
+            { roots: 7 },
+            { roots: { packed: 'root' } },
+            { roots: { packed: ['root'] } },
+            { unrooted: 'Allowed' },
+            { keystore: 'cloud' },
+            { counter: 'decreasing' },
+            { backup: true },
+            { lifetime: Number.NaN },
+            { lifetime: '300' },
+            { lifetime: 300.5 },
+            { lifetime: -1 },
+        ]) {
+            expect(refused(more), JSON.stringify(more)).toBe('configuration');
+        }
+        expect(refused({ formats: ['none', 'android-safetynet'] })).toBe('formats');
+        expect(refused({ roots: { 'android-safetynet': [] } })).toBe('roots');
+        expect(refused({ lifetime: 2 ** 40 })).toBe('lifetime');
+        expect(refused({ roots: { packed: [] }, lifetime: 0 })).toBe('lifetime');
+        // The words are read before anything is checked, as the crate reads every member first.
+        expect(refused({ id: 'Example.org', backup: 'never' })).toBe('configuration');
+        const origins = ['https://example.org'];
+        const algorithms = [-7];
+        const party = RelyingParty.of({ ...PARTY, origins, algorithms });
+        origins.push('https://evil.example');
+        algorithms.push(-8);
+        expect([party.origins(), party.algorithms()]).toEqual([['https://example.org'], [-7]]);
+        expect([Object.isFrozen(party.origins()), Object.isFrozen(party.algorithms())]).toEqual([
+            true,
+            true,
+        ]);
+    });
+
+    test('begins and checks a ceremony at a moment a timestamp holds alone', async () => {
+        const party = RelyingParty.of(PARTY);
+        const invalid = new Date(Number.NaN);
+        expect(thrown(() => party.beginAuthentication(invalid))).toBe(
+            'RangeError: Invalid Date is no moment a timestamp holds',
+        );
+        const user = { id: new Uint8Array([1]), name: 'a', displayName: '' };
+        expect(thrown(() => party.beginRegistration(new Date(8.64e15), user))).toMatch(
+            /^RangeError: .* is no moment a timestamp holds$/u,
+        );
+        const authentication = input('authentication/spec/none-es256');
+        const signing = RelyingParty.fromJson(text(authentication['configuration']));
+        const record = CredentialRecord.fromJson(text(authentication['record']));
+        const asked = AuthenticationResponse.fromJson(text(authentication['response']));
+        const answered = Ceremony.fromJson(text(authentication['ceremony']));
+        expect(await refusal(signing.authenticate(answered, asked, record, invalid))).toBe(
+            'RangeError: Invalid Date is no moment a timestamp holds',
+        );
+    });
+
     test('draws its challenge from the host where it is handed no random bytes', () => {
         const party = RelyingParty.of(PARTY);
         const one = party.beginAuthentication(NOW);

@@ -36,7 +36,8 @@ export class RelyingParty {
      * out: the user verified, a passkey kept where it can be found, the `ALGORITHMS`, `none` and
      * `packed` self-attestation, no frame of another origin, a counter that must go up where one
      * counts, synced passkeys taken, and a challenge that stands for `LIFETIME` seconds. It throws
-     * a `WebAuthnError` of the first setting that could not hold.
+     * a `WebAuthnError` of the first setting that could not hold, or that is not of its type, and
+     * keeps a frozen copy of each list it is given.
      */
     static of(configuration: Configuration): RelyingParty {
         return new RelyingParty(built(configuration));
@@ -65,7 +66,8 @@ export class RelyingParty {
     /**
      * Begins registering a passkey for `user` at `now`: a challenge drawn from `random`, the host's
      * own by default, and the options that ask the browser for a passkey, one none of `excluded` is
-     * on the same authenticator as. It throws a `WebAuthnError` of `user`, `listed` or `random`.
+     * on the same authenticator as. It throws a `WebAuthnError` of `user`, `listed` or `random`,
+     * and a `RangeError` where `now` is no moment a timestamp holds, such as an Invalid Date.
      */
     beginRegistration(
         now: Date,
@@ -80,7 +82,7 @@ export class RelyingParty {
      * Begins asking for a passkey at `now`: a challenge drawn from `random`, and the options that
      * ask the browser for one of `allowed`, or, where none is named, for any passkey of this
      * relying party the person chooses, which names its user. It throws a `WebAuthnError` of
-     * `listed` or `random`.
+     * `listed` or `random`, and a `RangeError` where `now` is no moment a timestamp holds.
      */
     beginAuthentication(
         now: Date,
@@ -93,7 +95,8 @@ export class RelyingParty {
     /**
      * Checks a browser's answer to the registration `ceremony` began, at `now`, and answers the
      * passkey's record. It rejects with a `WebAuthnError` of the first check that fails, in the
-     * order the Rust crate's `RelyingParty::register` gives.
+     * order the Rust crate's `RelyingParty::register` gives, and with a `RangeError` where `now`
+     * is no moment a timestamp holds.
      */
     register(
         ceremony: Ceremony,
@@ -108,7 +111,8 @@ export class RelyingParty {
      * Checks a browser's answer to the authentication `ceremony` began, at `now`, with the passkey
      * of `record`, and answers the record brought up to date, for the caller to keep in its place.
      * It rejects with a `WebAuthnError` of the first check that fails, in the order the Rust
-     * crate's `RelyingParty::authenticate` gives.
+     * crate's `RelyingParty::authenticate` gives, and with a `RangeError` where `now` is no moment
+     * a timestamp holds.
      */
     authenticate(
         ceremony: Ceremony,

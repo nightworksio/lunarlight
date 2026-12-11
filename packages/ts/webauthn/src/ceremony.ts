@@ -12,6 +12,7 @@ import {
     LATEST_TIMESTAMP,
     jsonObject,
     type Random,
+    secondsOf,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
@@ -148,9 +149,18 @@ const TIMESTAMPS: readonly [bigint, bigint] = [
     BigInt(LATEST_TIMESTAMP),
 ];
 
-/** `now` in whole seconds since 1970. */
-export function seconds(now: Date): number {
-    return Math.trunc(now.getTime() / 1000);
+/**
+ * `now` in whole seconds since 1970.
+ *
+ * @throws {RangeError} where it is no moment a timestamp holds, an Invalid Date among them, at
+ * which no challenge is issued or stands
+ */
+function seconds(now: Date): number {
+    const second = secondsOf(now);
+    if (second === undefined) {
+        throw new RangeError(`${String(now)} is no moment a timestamp holds`);
+    }
+    return second;
 }
 
 /** The ceremony `json` writes, where it is one. */
@@ -213,6 +223,7 @@ export function beginRegistration(
     excluded: readonly CredentialRecord[],
     random: Random = HOST_RANDOM,
 ): Begun {
+    const issued = seconds(now);
     if (
         user.id.length === 0 ||
         user.id.length > MOST_USER_BYTES ||
@@ -243,7 +254,7 @@ export function beginRegistration(
     };
     return {
         options: JSON.stringify(options),
-        ceremony: new Ceremony(challenge, seconds(now), { user: Uint8Array.from(user.id) }),
+        ceremony: new Ceremony(challenge, issued, { user: Uint8Array.from(user.id) }),
     };
 }
 
@@ -254,6 +265,7 @@ export function beginAuthentication(
     allowed: readonly CredentialRecord[],
     random: Random = HOST_RANDOM,
 ): Begun {
+    const issued = seconds(now);
     const challenge = drawn(random, allowed.length);
     const options = {
         allowCredentials: allowed.map(descriptor),
@@ -264,7 +276,7 @@ export function beginAuthentication(
     };
     return {
         options: JSON.stringify(options),
-        ceremony: new Ceremony(challenge, seconds(now), {
+        ceremony: new Ceremony(challenge, issued, {
             allowed: allowed.map((record) => record.id),
         }),
     };

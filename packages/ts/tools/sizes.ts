@@ -141,13 +141,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With what it hands the wasm module, the check of an ID token, and the signer; a token and
     // its keys are read by `crypto`, and signatures made and checked by `crypto-rustcrypto`.
     webhook: 9_100,
-    // A relying party's configuration, its options and ceremonies, the client data, the
-    // authenticator data and the attestation object checked in the crate's order, each
-    // attestation format with a TPM's structures and an Android key's description read, a compound
-    // one's statements each checked, and each refusal's words and explanation; CBOR, keys,
-    // certificates, chains and signatures are `cbor`'s, `crypto`'s and `crypto-rustcrypto`'s, and
-    // the JSON is read by `bytes`.
-    webauthn: 12_600,
+    // A relying party's configuration, each setting read as what it is, its options and
+    // ceremonies, the client data, the authenticator data and the attestation object checked in
+    // the crate's order, each attestation format with a TPM's structures and an Android key's
+    // description read, a compound one's statements each checked, and each refusal's words and
+    // explanation; CBOR, keys, certificates, chains and signatures are `cbor`'s, `crypto`'s and
+    // `crypto-rustcrypto`'s, and the JSON is read by `bytes`.
+    webauthn: 12_900,
     // The request of a push, its endpoint and the JSON of a subscription read as the Rust crate
     // reads them, and the answer; the token and the seal are `crypto`'s and `crypto-rustcrypto`'s,
     // and the JSON is read by `bytes`.

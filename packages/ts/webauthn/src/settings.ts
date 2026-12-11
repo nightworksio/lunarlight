@@ -1,7 +1,7 @@
 // What a relying party is configured with, read and checked when it is built, as the Rust crate's
 // `RelyingParty` is.
 
-import { fromBase64, jsonObject, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromBase64, jsonMembers, jsonObject, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Algorithm, fromCose, keyOf, x509 } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -57,7 +57,7 @@ export type Keystore = 'hardware' | 'software';
 export type Roots = Readonly<Partial<Record<Format, readonly x509.Certificate[]>>>;
 
 /** The three words of a requirement, in the order the options write them. */
-const LEVELS: readonly string[] = ['required', 'preferred', 'discouraged'];
+const LEVELS: readonly UserVerification[] = ['required', 'preferred', 'discouraged'];
 
 /** Every format read here, in the order the Rust crate names them. */
 export const FORMATS: readonly Format[] = [
@@ -131,26 +131,31 @@ const MEMBERS = [
 
 /**
  * The settings `configuration` gives, with the defaults for each it leaves out, where they hold.
- * It throws a `WebAuthnError` of the first that does not: `rp_id`, `user` (the name),
- * `origins`, `top_origins`, `algorithms`, `formats`, `roots`, `lifetime`.
+ * Each is read as what it is, since a caller in JavaScript may hand over any value: a setting not
+ * of its type, a word not one of its setting's, a lifetime that is not a whole number of seconds
+ * or a root that is no certificate, is refused as `configuration`, a format not read here as
+ * `formats`, and roots of what is no format as `roots`, before any setting is checked. It then
+ * throws a `WebAuthnError` of the first that does not hold: `rp_id`, `user` (the name), `origins`,
+ * `top_origins`, `algorithms`, `formats`, `roots`, `lifetime`. Every list is copied and frozen, so
+ * that the caller's lists are left to the caller and the settings never change.
  */
 export function built(configuration: Configuration): Settings {
-    const settings: Settings = {
-        id: configuration.id,
-        name: configuration.name,
-        origins: configuration.origins,
-        topOrigins: configuration.topOrigins ?? [],
-        userVerification: configuration.userVerification ?? 'required',
-        discoverable: configuration.discoverable ?? 'preferred',
-        algorithms: configuration.algorithms ?? ALGORITHMS,
-        formats: configuration.formats ?? DEFAULT_FORMATS,
-        roots: configuration.roots ?? {},
-        unrooted: configuration.unrooted ?? 'refused',
-        keystore: configuration.keystore ?? 'hardware',
-        counter: configuration.counter ?? 'increasing',
-        backup: configuration.backup ?? 'allowed',
-        lifetime: configuration.lifetime ?? LIFETIME,
-    };
+    const settings: Settings = Object.freeze({
+        id: text(configuration.id),
+        name: text(configuration.name),
+        origins: frozen(texts(configuration.origins)),
+        topOrigins: frozen(texts(configuration.topOrigins ?? [])),
+        userVerification: word(configuration.userVerification ?? 'required', LEVELS),
+        discoverable: word(configuration.discoverable ?? 'preferred', LEVELS),
+        algorithms: frozen(list(configuration.algorithms ?? ALGORITHMS).map(number)),
+        formats: frozen(texts(configuration.formats ?? DEFAULT_FORMATS).map(format)),
+        roots: given(configuration.roots ?? {}),
+        unrooted: word(configuration.unrooted ?? 'refused', UNROOTED),
+        keystore: word(configuration.keystore ?? 'hardware', KEYSTORES),
+        counter: word(configuration.counter ?? 'increasing', COUNTERS),
+        backup: word(configuration.backup ?? 'allowed', BACKUPS),
+        lifetime: lifetimeOf(configuration.lifetime ?? LIFETIME),
+    });
     if (!isDomain(settings.id)) {
         refuse('rp_id');
     }
@@ -208,6 +213,57 @@ export function built(configuration: Configuration): Settings {
 
 /** The formats a relying party takes unless it says otherwise. */
 const DEFAULT_FORMATS: readonly Format[] = ['none', 'packed'];
+
+/** The words of each setting that is one of a few, in the order the Rust crate names them. */
+const UNROOTED: readonly Unrooted[] = ['refused', 'allowed'];
+const KEYSTORES: readonly Keystore[] = ['hardware', 'software'];
+const COUNTERS: readonly Counter[] = ['increasing', 'unchecked'];
+const BACKUPS: readonly Backup[] = ['allowed', 'refused'];
+
+/** `items`, copied and frozen. */
+function frozen<T>(items: readonly T[]): readonly T[] {
+    return Object.freeze([...items]);
+}
+
+/** `value` as the COSE number of an algorithm: a whole number, as the crate's `i64` is. */
+function number(value: unknown): number {
+    return typeof value === 'number' && Number.isInteger(value) ? value : refuse('configuration');
+}
+
+/** `value` as a format read here. */
+function format(value: string): Format {
+    return FORMATS.find((one) => one === value) ?? refuse('formats');
+}
+
+/** `value` as a lifetime: a whole number of seconds, from 0, as the crate's `u32` is. */
+function lifetimeOf(value: unknown): number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0
+        ? value
+        : refuse('configuration');
+}
+
+/**
+ * The roots `value` gives, copied and frozen: an object of lists of certificates, each named by a
+ * format, read in the order {@link FORMATS} names them.
+ */
+function given(value: unknown): Roots {
+    const members = jsonMembers(value) ?? refuse('configuration');
+    if (Object.keys(members).some((name) => !(FORMATS as readonly string[]).includes(name))) {
+        return refuse('roots');
+    }
+    const read: Partial<Record<Format, readonly x509.Certificate[]>> = {};
+    for (const format of FORMATS) {
+        const listed = members[format];
+        if (listed !== undefined) {
+            read[format] = frozen(
+                list(listed).map((root) =>
+                    root instanceof x509.Certificate ? root : refuse('configuration'),
+                ),
+            );
+        }
+    }
+    return Object.freeze(read);
+}
 
 /** The roots a chain of `format` is checked to. */
 export function rootsOf(settings: Settings, format: Format): readonly x509.Certificate[] {
@@ -270,29 +326,25 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
         case 'top_origins':
             return { topOrigins: texts(value) };
         case 'user_verification':
-            return { userVerification: level(value) };
+            return { userVerification: word(value, LEVELS) };
         case 'discoverable':
-            return { discoverable: level(value) };
+            return { discoverable: word(value, LEVELS) };
         case 'algorithms':
             // An `i64` past what a number holds exactly names no algorithm there is, and stays
             // one when it is rounded, to be refused as that once every member is read.
             return { algorithms: list(value).map((number) => Number(whole(number, I64))) };
         case 'formats':
-            return {
-                formats: texts(value).map((format) =>
-                    (FORMATS as readonly string[]).includes(format) ? format : refuse('formats'),
-                ),
-            };
+            return { formats: texts(value).map(format) };
         case 'roots':
             return { roots: roots(value) };
         case 'unrooted':
-            return { unrooted: word(value, ['refused', 'allowed']) };
+            return { unrooted: word(value, UNROOTED) };
         case 'keystore':
-            return { keystore: word(value, ['hardware', 'software']) };
+            return { keystore: word(value, KEYSTORES) };
         case 'counter':
-            return { counter: word(value, ['increasing', 'unchecked']) };
+            return { counter: word(value, COUNTERS) };
         case 'backup':
-            return { backup: word(value, ['allowed', 'refused']) };
+            return { backup: word(value, BACKUPS) };
         default:
             // A lifetime past what 32 bits hold is past the most there is, and refused as that.
             return { lifetime: Math.min(Number(whole(value, U64)), 2 ** 32 - 1) };
@@ -305,10 +357,7 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
  * the Rust crate reads them.
  */
 function roots(value: unknown): Roots {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-        return refuse('configuration');
-    }
-    const members = value as Readonly<Record<string, unknown>>;
+    const members = jsonMembers(value) ?? refuse('configuration');
     if (Object.keys(members).some((name) => !(FORMATS as readonly string[]).includes(name))) {
         return refuse('roots');
     }
@@ -349,14 +398,8 @@ function whole(value: unknown, range: readonly [bigint, bigint]): bigint {
 }
 
 /** `value` as one of `words`. */
-function word(value: unknown, words: readonly string[]): string {
-    const read = text(value);
-    return words.includes(read) ? read : refuse('configuration');
-}
-
-/** `value` as a requirement. */
-function level(value: unknown): string {
-    return word(value, LEVELS);
+function word<T extends string>(value: unknown, words: readonly T[]): T {
+    return words.find((one) => one === value) ?? refuse('configuration');
 }
 
 /** Whether every item of `items` is `fit` and none is given twice. */
