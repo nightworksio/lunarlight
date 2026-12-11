@@ -33,7 +33,7 @@ use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::base::{host_and_port, origin_of};
+use crate::base::{agreed, origin_of};
 use crate::cookie::{MOST_BYTES, MOST_MAX_AGE, SameSite, SetCookie};
 use crate::host::numeric;
 use crate::reference::split;
@@ -151,23 +151,15 @@ struct Place {
 
 impl Place {
     /// The place of `url`, where it is an `http` or `https` URL with a
-    /// host: its origin, its host in lower case, its path (`/` where it has
-    /// none), and whether it is `https`.
+    /// host that every reader of it finds: its origin, its host in lower
+    /// case, its path (`/` where it has none), and whether it is `https`.
     fn of(url: &str) -> Option<Self> {
         let origin = origin_of(url)?;
-        let parts = split(url);
-        let authority = parts.authority?;
-        let authority = authority
-            .rsplit_once('@')
-            .map_or(authority, |(_, after)| after);
-        let (host, _) = host_and_port(authority)?;
-        let path = if parts.path.is_empty() {
-            "/"
-        } else {
-            parts.path
-        };
+        let (scheme, host, _) = agreed(url)?;
+        let path = split(url).path;
+        let path = if path.is_empty() { "/" } else { path };
         Some(Self {
-            secure: origin.starts_with("https:"),
+            secure: scheme == "https",
             origin,
             host: host.to_ascii_lowercase(),
             path: path.to_owned(),

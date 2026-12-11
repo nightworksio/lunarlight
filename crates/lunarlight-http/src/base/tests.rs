@@ -225,3 +225,153 @@ fn a_port_is_16_bits_with_any_zeros_before_it() {
         Some(Fault::Host)
     );
 }
+
+#[test]
+fn a_url_two_readers_split_apart_has_no_origin() {
+    for url in [
+        // A WHATWG reader ends the authority at the `\`, and sends this to
+        // `evil.example`.
+        "https://evil.example\\@hub.docker.com/v2/x?page=2",
+        "https://evil.example\\@hub.docker.com",
+        "HTTP://evil.example\\@hub.docker.com/",
+        "https://hub.docker.com\\@evil.example/",
+        "https://hub.docker.com\\evil/",
+        "https://\\evil.example/",
+        "https://user:pa\\ss@hub.docker.com/",
+        // A tab or a newline is dropped by one reader and kept by the other.
+        "https://evil.example\t@hub.docker.com/",
+        "https://evil.example\n@hub.docker.com/",
+        "https://evil.example\r@hub.docker.com/",
+        "https://hub.docker.com\t/v2/",
+        "https://hub.docker\n.com/v2/",
+        "https://hub.docker.com:44\t3/",
+        "https://hub.docker.com /v2/",
+        "https://hüb.docker.com/v2/",
+        "https://hub.docker.com\u{0}/v2/",
+        // A host written as a name with a `%` is decoded by one reader.
+        "https://evil.example%5C@hub.docker.com%2F/",
+        "https://hub%2edocker.com/v2/",
+        "https://evil.example%2F@/",
+        "https://evil.example%40hub.docker.com/",
+        // A byte no domain holds, which one reader refuses.
+        "https://hub<docker.com/",
+        "https://hub>docker.com/",
+        "https://hub^docker.com/",
+        "https://hub|docker.com/",
+        "https://hub[docker.com/",
+        "https://hub]docker.com/",
+        "https://a[b:80]/",
+        // An address in brackets with more than an address's characters.
+        "https://[::1%25eth0]/",
+        "https://[v1.x]/",
+        "https://[::1\\]/",
+    ] {
+        assert_eq!(origin_of(url), None, "{url:?}");
+        assert_eq!(led(url).redacted(), "[REDACTED]", "{url:?}");
+    }
+}
+
+#[test]
+fn a_url_two_readers_split_alike_keeps_its_origin() {
+    for (url, origin) in [
+        // An `@` in the path, the query or the fragment is no login.
+        (
+            "https://hub.docker.com/@evil.example",
+            "https://hub.docker.com",
+        ),
+        (
+            "https://hub.docker.com/x\\@evil.example",
+            "https://hub.docker.com",
+        ),
+        (
+            "https://hub.docker.com?@evil.example",
+            "https://hub.docker.com",
+        ),
+        (
+            "https://hub.docker.com#@evil.example",
+            "https://hub.docker.com",
+        ),
+        (
+            "https://evil.example/\\@hub.docker.com",
+            "https://evil.example",
+        ),
+        (
+            "https://evil.example?\\@hub.docker.com",
+            "https://evil.example",
+        ),
+        // A login, ended by its last `@` in both readings.
+        (
+            "https://evil.example@hub.docker.com/",
+            "https://hub.docker.com",
+        ),
+        ("https://a@b@hub.docker.com/", "https://hub.docker.com"),
+        (
+            "https://user%5C:p%40ss@hub.docker.com/",
+            "https://hub.docker.com",
+        ),
+        ("https://u[s]e^r@hub.docker.com/", "https://hub.docker.com"),
+        // What follows the path is no host, whatever it holds.
+        ("https://hub.docker.com/v2/\tx y", "https://hub.docker.com"),
+        ("https://[2001:DB8::1]:8443/", "https://[2001:db8::1]:8443"),
+        ("https://[::ffff:127.0.0.1]/", "https://[::ffff:127.0.0.1]"),
+    ] {
+        assert_eq!(origin_of(url).as_deref(), Some(origin), "{url:?}");
+    }
+}
+
+#[test]
+fn a_url_a_client_sends_elsewhere_is_below_no_base() {
+    let base = Base::new("https://hub.docker.com/v2", Plain::Refused).unwrap();
+    for url in [
+        "https://evil.example\\@hub.docker.com/v2/x?page=2",
+        "https://evil.example\t@hub.docker.com/v2/x",
+        "https://hub.docker.com\\@evil.example/v2/x",
+        // The same origin, and a path a client sends as another.
+        "https://hub.docker.com/v2/../admin",
+        "https://hub.docker.com/v2/./x",
+        "https://hub.docker.com/v2/..",
+        "https://hub.docker.com/v2/%2e%2E/admin",
+        "https://hub.docker.com/v2/.%2e/admin",
+        "https://hub.docker.com/v2/%2E./admin",
+        "https://hub.docker.com/v2/%2e",
+        "https://hub.docker.com/v2/x/..\\..\\..\\admin",
+        "https://hub.docker.com/v2/.\t./admin",
+        "https://hub.docker.com/v2/\n",
+        "https://hub.docker.com/v2/r\u{e9}po",
+    ] {
+        assert!(!base.holds(url), "{url:?}");
+    }
+    for url in [
+        "https://hub.docker.com/v2/x?page=2",
+        "https://user@hub.docker.com/v2/x",
+        // An encoded `\` is a login's to both readers.
+        "https://evil.example%5C@hub.docker.com/v2/x",
+        "https://hub.docker.com/v2/x?next=..\\..\\@evil.example",
+        "https://hub.docker.com/v2/x#..",
+        "https://hub.docker.com/v2/...",
+        "https://hub.docker.com/v2/.x/..y",
+        "https://hub.docker.com/v2/%2e%2e%2e",
+        "https://hub.docker.com/v2/a%2Fb",
+    ] {
+        assert!(base.holds(url), "{url:?}");
+    }
+}
+
+#[test]
+fn a_base_whose_host_a_client_reads_otherwise_is_refused() {
+    for text in [
+        "https://hub.docker.com\\evil",
+        "https://\\hub.docker.com",
+        "https://hub%2edocker.com",
+        "https://hub|docker.com/v2",
+        "https://[::1%25lo]:5000",
+        "https://[fe80::1]x",
+    ] {
+        assert_eq!(fault(text, Plain::Allowed), Some(Fault::Host), "{text:?}");
+    }
+    assert_eq!(
+        fault("https://evil.example\\@hub.docker.com", Plain::Allowed),
+        Some(Fault::Login)
+    );
+    assert_eq!(fault("https://[2001:db8::1]:5000/v2", Plain::Refused), None);
+}

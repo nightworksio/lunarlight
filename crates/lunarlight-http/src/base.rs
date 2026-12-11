@@ -19,6 +19,16 @@
 //! text is kept as written, so every language refuses the same URLs and
 //! sends to the same ones. The scheme is written in lower case, as a URL
 //! parser writes it back; the host is compared without regard to case.
+//!
+//! The text is split as RFC 3986 splits a URI, and sent by a client that
+//! reads it as the WHATWG URL standard does, as the `url` crate, a browser
+//! and a Worker's `fetch` do. The two agree on most URLs and not on all: to
+//! WHATWG a `\` in an `http` or `https` URL is a `/`, so it ends the
+//! authority, and a tab or a newline anywhere is dropped. So
+//! `https://evil.example\@api.example/` has the host `api.example` to RFC
+//! 3986 and is sent to `evil.example`. A URL the two read differently
+//! where it matters is given no origin and is below no base: what is
+//! judged here is where the request goes.
 
 use std::fmt;
 
@@ -55,7 +65,8 @@ pub enum Fault {
     Plain,
     /// Its authority has a login: a user, and perhaps a password.
     Login,
-    /// It has no host, or a port that is not digits or is past 65535.
+    /// It has no host, a host that the readers of a URL read differently,
+    /// or a port that is not digits or is past 65535.
     Host,
     /// It has a query, where it is a base.
     Query,
@@ -88,7 +99,9 @@ impl fmt::Display for Fault {
             Self::Scheme => "the URL is neither https nor http",
             Self::Plain => "the URL is plain http to a host it may not be sent to",
             Self::Login => "the URL has a login in it",
-            Self::Host => "the URL has no host, or a port that is not a number up to 65535",
+            Self::Host => {
+                "the URL has no host that every reader finds, or a port that is not a number up to 65535"
+            }
             Self::Query => "the URL has a query",
             Self::Fragment => "the URL has a fragment",
         })
@@ -181,11 +194,10 @@ impl Base {
             (Some("http"), Some(_)) => false,
             _ => return refused(Fault::Scheme),
         };
-        let authority = parts.authority.unwrap_or_default();
-        if authority.contains('@') {
+        if parts.authority.unwrap_or_default().contains('@') {
             return refused(Fault::Login);
         }
-        let Some((host, _)) = host_and_port(authority) else {
+        let Some((_, host, _)) = agreed(text) else {
             return refused(Fault::Host);
         };
         if parts.fragment.is_some() {
@@ -250,12 +262,20 @@ impl Base {
     /// Whether `url` is below it, where its credential may go: of the same
     /// origin, with a path that is its path, its `/` at the end left out,
     /// and then a `/` and more.
+    ///
+    /// The path is compared as it is written, so it is below only where a
+    /// client sends that path: one with a `\`, which a client reads as a
+    /// `/`, a byte that is not printable ASCII, among them the tab and the
+    /// newline a client drops, or a dot segment, which a client resolves,
+    /// is below no base. `/api/v4/../../admin` begins with `/api/v4/` and
+    /// is sent as `/admin`.
     #[must_use]
     pub fn holds(&self, url: &str) -> bool {
         let root = self.path().trim_end_matches('/');
+        let path = split(url).path;
         origin_of(url).is_some_and(|origin| origin == self.origin())
-            && split(url)
-                .path
+            && sent_as_written(path)
+            && path
                 .strip_prefix(root)
                 .is_some_and(|rest| rest.starts_with('/'))
     }
@@ -268,13 +288,24 @@ impl fmt::Display for Base {
 }
 
 /// The origin of `url`, its scheme, host and port as a browser compares
-/// them, where it is an `http` or `https` URL with a host: the scheme and
-/// the host in lower case, any login left out, and the port only where it
-/// is not the scheme's own, without the zeros it began with.
+/// them, where it is an `http` or `https` URL with a host that every reader
+/// of it finds: the scheme and the host in lower case, any login left out,
+/// and the port only where it is not the scheme's own, without the zeros
+/// it began with.
 ///
 /// Nothing else is changed: a host is not decoded, mapped to its ASCII form
 /// or read as an address, so two spellings of one address are two origins,
 /// and a caller compares origins that one writer wrote.
+///
+/// A URL whose host a client could read as another has none: one with a
+/// `\`, a byte that is not printable ASCII before its path, a host written
+/// as a name with a `%`, `<`, `>`, `[`, `]`, `^` or `|` in it, or an
+/// address in brackets with more than hexadecimal digits, `:` and `.`. It
+/// is split as RFC 3986 splits a URI, and a client reads it as the WHATWG
+/// URL standard does, where a `\` ends the authority as a `/` does: so
+/// `https://evil.example\@blobs.example/` is sent to `evil.example`, and
+/// is given no origin rather than that of `blobs.example`. A login, kept
+/// apart from the host by its last `@` in both readings, is left out.
 ///
 /// ```
 /// use lunarlight_http::base::origin_of;
@@ -282,23 +313,14 @@ impl fmt::Display for Base {
 /// let origin = origin_of("HTTPS://user@Blobs.Example:443/x?y");
 /// assert_eq!(origin.as_deref(), Some("https://blobs.example"));
 /// assert_eq!(origin_of("http://h.example:8080/").as_deref(), Some("http://h.example:8080"));
+/// assert_eq!(origin_of("https://evil.example\\@blobs.example/"), None);
 /// assert_eq!(origin_of("ftp://h.example/"), None);
 /// assert_eq!(origin_of("/relative"), None);
 /// ```
 #[must_use]
 pub fn origin_of(url: &str) -> Option<String> {
-    let parts = split(url);
-    let scheme = parts.scheme?.to_ascii_lowercase();
-    let own = match scheme.as_str() {
-        "https" => "443",
-        "http" => "80",
-        _ => return None,
-    };
-    let authority = parts.authority?;
-    let authority = authority
-        .rsplit_once('@')
-        .map_or(authority, |(_, after)| after);
-    let (host, port) = host_and_port(authority)?;
+    let (scheme, host, port) = agreed(url)?;
+    let own = if scheme == "https" { "443" } else { "80" };
     let host = host.to_ascii_lowercase();
     let port = port.map(|port| match port.trim_start_matches('0') {
         "" => "0",
@@ -335,6 +357,74 @@ pub fn led(url: &str) -> SecretText {
         Some(SecretText::plain(origin).then_secret(Secret::new(rest.to_owned())))
     });
     shown.unwrap_or_else(|| SecretText::secret(Secret::new(url.to_owned())))
+}
+
+/// The bytes of a host written as a name that RFC 3986 leaves in the host
+/// and WHATWG's URL standard reads otherwise: `%`, which it decodes, and
+/// `<`, `>`, `[`, `]`, `^` and `|`, for which it refuses the URL. They are
+/// the code points it forbids in a domain, less those that end a host
+/// here before they can be in one (`#`, `/`, `:`, `?`, `@`), the `\` that
+/// ends the authority to WHATWG alone, and those that are not printable.
+const READ_OTHERWISE: &[u8] = b"%<>[]^|";
+
+/// The scheme in lower case, the host as written and the port of `url`,
+/// where it is an `http` or `https` URL whose host every reader finds.
+///
+/// It is split as RFC 3986 splits it, and the host is the one a WHATWG
+/// reader finds only where nothing before the path is read differently by
+/// it. To WHATWG a `\` ends the authority as a `/` does, so a login
+/// before it is a host; a tab or a newline is dropped, and a byte that is
+/// not printable ASCII is mapped or encoded; and a host written as a name
+/// is decoded, or refused for a byte no domain holds. So the authority is
+/// printable ASCII with no `\`, the host after its last `@`, where both
+/// readers find it, holds none of [`READ_OTHERWISE`], and an address in
+/// brackets holds hexadecimal digits, `:` and `.` alone.
+///
+/// A login is kept apart from the host by its last `@` in both readings,
+/// so it is allowed here; a caller that must not send one, as a [`Base`]
+/// must not, refuses it on its own.
+pub(crate) fn agreed(url: &str) -> Option<(&'static str, &str, Option<&str>)> {
+    let parts = split(url);
+    let written = parts.scheme?;
+    let scheme = ["https", "http"]
+        .into_iter()
+        .find(|scheme| written.eq_ignore_ascii_case(scheme))?;
+    let authority = parts.authority?;
+    if !authority
+        .bytes()
+        .all(|byte| byte.is_ascii_graphic() && byte != b'\\')
+    {
+        return None;
+    }
+    let after = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, after)| after);
+    let (host, port) = host_and_port(after)?;
+    let found = match host.strip_prefix('[') {
+        // The host ends at the first `]`, so one is at its end alone.
+        Some(address) => address
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || matches!(byte, b':' | b'.' | b']')),
+        None => !host.bytes().any(|byte| READ_OTHERWISE.contains(&byte)),
+    };
+    found.then_some((scheme, host, port))
+}
+
+/// Whether a client sends `path` as it is written: it holds only printable
+/// ASCII, no `\` and no dot segment.
+///
+/// A WHATWG reader of an `http` or `https` URL reads a `\` as a `/`, drops
+/// a tab or a newline, and resolves a segment of `.` or `..`, each dot
+/// written as itself or as `%2e`; it encodes what else is not printable
+/// ASCII, which changes no segment, and this rule refuses it all the same,
+/// as a base refuses it.
+fn sent_as_written(path: &str) -> bool {
+    path.bytes()
+        .all(|byte| byte.is_ascii_graphic() && byte != b'\\')
+        && !path.split('/').any(|segment| {
+            let dots = segment.to_ascii_lowercase().replace("%2e", ".");
+            matches!(dots.as_str(), "." | "..")
+        })
 }
 
 /// The largest port, 2^16 − 1.
