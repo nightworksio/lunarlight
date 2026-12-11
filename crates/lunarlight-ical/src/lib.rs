@@ -78,9 +78,11 @@
 //! own. An occurrence is in a window where it starts before the window
 //! ends and ends after it starts, or takes no time at its start or after.
 //!
-//! The work is bounded whatever a file says. A rule is walked from the
-//! period of its start where it has a `COUNT`, and else from just before
-//! the window; it names at most 10,000 times, and examines at most a
+//! The work is bounded whatever a file says. A rule names no time before
+//! the earliest that can reach the window, and none after the window: one
+//! with a `COUNT` is walked from the period of its start, the times before
+//! the window counted by their number, and one without from the period the
+//! window needs first. It names at most 10,000 times, and examines at most a
 //! 400-year cycle of the calendar's days, so a rule of the 30th of
 //! February ends rather than spins. An expansion answers at most
 //! [`MOST_OCCURRENCES`]. A bound met cuts the answer short rather than

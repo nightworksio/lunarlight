@@ -19,6 +19,16 @@
 //! of day by arithmetic, so a period of every second of a year costs no more
 //! than the times it picks, and is never listed.
 //!
+//! A walk is asked for the times from a wall clock on, the earliest that
+//! can matter to its caller, and names none before it. A rule with no
+//! `COUNT` is walked from the period that holds that clock, found by
+//! arithmetic. One with a `COUNT` numbers its times from its start, so its
+//! periods are each taken from the start's, but the times before that clock
+//! are counted by how many there are, not one at a time. Within a period,
+//! the place of its first time at or after that clock, or after the start,
+//! is found by a search over its days and then over its times of day, so no
+//! time before it is reached.
+//!
 //! The work is bounded whatever the rule: a walk ends once it has named
 //! [`MOST_TIMES`] times, or once the days of the periods it has examined
 //! would pass a 400-year cycle of the calendar, [`CYCLE`] days, and then
@@ -43,16 +53,23 @@ pub(crate) const MOST_TIMES: usize = 10_000;
 pub(crate) struct Walked {
     pub(crate) times: Vec<DateTime>,
     pub(crate) cut_short: bool,
+    /// How many times were offered, the start among them: the work of the
+    /// walk, which the tests bound.
+    #[cfg(test)]
+    pub(crate) offered: usize,
 }
 
-/// Where a walk ends: the times it may not pass.
+/// Where a walk starts and ends: the times it names are between the two.
 pub(crate) struct Ends<'a> {
-    /// The last day a time may be on, from 1970: a walk passes no period
-    /// that starts after it.
-    pub(crate) last_day: i64,
-    /// The day to start from where the rule has no `COUNT`: the walk takes
-    /// the period that holds it first, rather than the start's.
-    pub(crate) skip_to: Option<i64>,
+    /// The earliest time that matters, as seconds from 1970 on the wall
+    /// clock: no time before it is named. Nothing names every time from
+    /// the start, for a caller to whom an early time matters however long
+    /// ago it was.
+    pub(crate) from: Option<i64>,
+    /// The last time that matters, as seconds from 1970 on the wall clock:
+    /// a walk ends at the first time after it, and passes no period that
+    /// starts after it.
+    pub(crate) last: i64,
     /// Whether a time is past the rule's `UNTIL`.
     pub(crate) past_until: &'a dyn Fn(DateTime) -> bool,
 }
@@ -251,17 +268,6 @@ fn or_else(named: &[u8], fallback: impl IntoIterator<Item = i64>) -> Vec<i64> {
     }
 }
 
-/// The places a rule takes of `count` things it holds in order: every one
-/// where it names no `BYSETPOS`, else those its positions name. They are
-/// given one at a time, so a period of many times is never listed.
-fn places(positions: &[i16], count: usize) -> Box<dyn Iterator<Item = usize>> {
-    if positions.is_empty() {
-        Box::new(0..count)
-    } else {
-        Box::new(positioned(positions, count).into_iter())
-    }
-}
-
 /// The ones of `values` `positions` name, counted from one and from the
 /// end where negative, in order and each once: `BYSETPOS` over a list of
 /// `count` things the caller holds by place.
@@ -287,26 +293,104 @@ fn positioned(positions: &[i16], count: usize) -> Vec<usize> {
     places
 }
 
-/// The times of a period: each of its days at each time of day, in order,
-/// held as the two lists, so that the time at a place is found without
-/// those before it.
+/// The times of a period: each of its days at each time of day, or each of
+/// a day's hours, minutes or seconds at each time within one, in order. It
+/// is held as the two lists, so that the time at a place, and the place of
+/// the first time from a given one, are found without those before it.
 struct Grid<'g> {
-    days: &'g [i64],
-    times: &'g [i64],
+    /// The days, or the places of the hours, minutes or seconds in their
+    /// day, each sorted and once.
+    units: &'g [i64],
+    /// What a unit's place is counted from: 0 for a day, else the place of
+    /// its day's first unit, from 1970.
+    base: i64,
+    /// The seconds of a unit.
+    seconds: i64,
+    /// The times within a unit, as seconds from its start, each less than
+    /// a unit, sorted and once.
+    within: &'g [i64],
 }
 
 impl Grid<'_> {
     /// How many times the period holds.
     fn len(&self) -> usize {
-        self.days.len().saturating_mul(self.times.len())
+        self.units.len().saturating_mul(self.within.len())
+    }
+
+    /// The start of the unit `unit`, as seconds from 1970 on the wall clock.
+    fn start_of(&self, unit: i64) -> i64 {
+        self.base.saturating_add(unit).saturating_mul(self.seconds)
     }
 
     /// The time at `place`, as seconds from 1970 on the wall clock: the
-    /// day `place / times`, at the time of day `place % times`.
+    /// unit `place / within`, at the time within it `place % within`.
     fn at(&self, place: usize) -> Option<i64> {
-        let day = self.days.get(place.checked_div(self.times.len())?)?;
-        let time = self.times.get(place.checked_rem(self.times.len())?)?;
-        Some(day.saturating_mul(DAY).saturating_add(*time))
+        let unit = self.units.get(place.checked_div(self.within.len())?)?;
+        let within = self.within.get(place.checked_rem(self.within.len())?)?;
+        Some(self.start_of(*unit).saturating_add(*within))
+    }
+
+    /// How many of its times are before `seconds`: those of each unit whose
+    /// last time is, and those of the next unit that are. The times rise
+    /// with their place, so each is a search.
+    fn before(&self, seconds: i64) -> usize {
+        let Some(last) = self.within.last() else {
+            return 0;
+        };
+        let whole = self
+            .units
+            .partition_point(|unit| self.start_of(*unit).saturating_add(*last) < seconds);
+        let part = self.units.get(whole).map_or(0, |unit| {
+            let start = self.start_of(*unit);
+            self.within
+                .partition_point(|within| start.saturating_add(*within) < seconds)
+        });
+        whole.saturating_mul(self.within.len()).saturating_add(part)
+    }
+}
+
+/// The places of a period a rule takes, in order: every one where it names
+/// no `BYSETPOS`, else those its positions name. The `n`-th of every one is
+/// the place `n`, so it holds only how many there are.
+enum Places {
+    Every(usize),
+    Named(Vec<usize>),
+}
+
+impl Places {
+    /// Those a rule of `positions` takes of `count` places.
+    fn new(positions: &[i16], count: usize) -> Self {
+        if positions.is_empty() {
+            Self::Every(count)
+        } else {
+            Self::Named(positioned(positions, count))
+        }
+    }
+
+    /// How many there are.
+    fn len(&self) -> usize {
+        match self {
+            Self::Every(count) => *count,
+            Self::Named(places) => places.len(),
+        }
+    }
+
+    /// The time in `grid` of the place taken `rank`-th.
+    fn at(&self, grid: &Grid<'_>, rank: usize) -> Option<i64> {
+        match self {
+            Self::Every(_) => grid.at(rank),
+            Self::Named(places) => grid.at(*places.get(rank)?),
+        }
+    }
+
+    /// How many of them are of a time in `grid` before `seconds`.
+    fn before(&self, grid: &Grid<'_>, seconds: i64) -> usize {
+        match self {
+            Self::Every(_) => grid.before(seconds),
+            Self::Named(places) => {
+                places.partition_point(|place| grid.at(*place).is_some_and(|at| at < seconds))
+            }
+        }
     }
 }
 
@@ -326,21 +410,26 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// Offers the time `seconds` from 1970 on the wall clock, and says
-    /// whether to go on.
+    /// The wall clock of the time `seconds` from 1970 on it, where the time
+    /// is within the walk's ends: no later than the last, of the years
+    /// `jiff` holds, and not past the rule's `UNTIL`.
+    fn within(&self, seconds: i64) -> Option<DateTime> {
+        if seconds > self.ends.last {
+            return None;
+        }
+        to_wall(seconds).filter(|wall| !(self.ends.past_until)(*wall))
+    }
+
+    /// Offers the time `seconds` from 1970 on the wall clock, the start or
+    /// a later one, and says whether to go on.
     fn offer(&mut self, seconds: i64) -> Step {
-        if seconds < self.start {
-            return Step::Go;
+        #[cfg(test)]
+        {
+            self.walked.offered = self.walked.offered.saturating_add(1);
         }
-        if seconds.div_euclid(DAY) > self.ends.last_day {
-            return Step::Done;
-        }
-        let Some(wall) = to_wall(seconds) else {
+        let Some(wall) = self.within(seconds) else {
             return Step::Done;
         };
-        if (self.ends.past_until)(wall) {
-            return Step::Done;
-        }
         if seconds == self.start {
             return Step::Go;
         }
@@ -373,11 +462,43 @@ impl<'a> Walk<'a> {
         false
     }
 
+    /// Offers the times of `grid` at `places`, and says whether the walk is
+    /// over. A time before the start or the earliest that matters is not
+    /// offered: the place of the first that is is found by search. Those
+    /// after the start are counted toward the `COUNT` by their number, and
+    /// the last of them ends the walk where it is past its ends, as the
+    /// first such would, the times rising with their place.
+    fn offer_places(&mut self, grid: &Grid<'_>, places: &Places) -> bool {
+        let from = self
+            .ends
+            .from
+            .map_or(self.start, |from| from.max(self.start));
+        let first = places.before(grid, from);
+        let passed = first.saturating_sub(places.before(grid, self.start.saturating_add(1)));
+        if passed > 0 {
+            let last = first.checked_sub(1).and_then(|rank| places.at(grid, rank));
+            if last.is_none_or(|seconds| self.within(seconds).is_none()) {
+                return true;
+            }
+            self.counted = self
+                .counted
+                .saturating_add(u64::try_from(passed).unwrap_or(u64::MAX));
+            if self
+                .rule
+                .count()
+                .is_some_and(|count| self.counted > u64::from(count))
+            {
+                return true;
+            }
+        }
+        self.offer_all((first..places.len()).filter_map(|rank| places.at(grid, rank)))
+    }
+
     /// Whether to stop before a period that starts on `first_day` and is
     /// `length` days long, which are counted as examined where it is not;
     /// a stop for the bound of work is written down.
     fn stops_before(&mut self, first_day: i64, length: i64) -> bool {
-        if first_day > self.ends.last_day {
+        if first_day.saturating_mul(DAY) > self.ends.last {
             return true;
         }
         let examined = self.examined.saturating_add(length);
@@ -461,9 +582,9 @@ impl<'a> Walk<'a> {
         let interval = i64::from(self.rule.interval());
         let first = self.index_of(self.start_day);
         let mut index = first;
-        if let (None, Some(skip)) = (self.rule.count(), self.ends.skip_to) {
+        if let (None, Some(from)) = (self.rule.count(), self.ends.from) {
             let ahead = self
-                .index_of(skip)
+                .index_of(from.div_euclid(DAY))
                 .saturating_sub(first)
                 .div_euclid(interval);
             index = first.saturating_add(ahead.max(0).saturating_mul(interval));
@@ -474,11 +595,13 @@ impl<'a> Walk<'a> {
                 return;
             }
             let grid = Grid {
-                days: &days,
-                times: &times,
+                units: &days,
+                base: 0,
+                seconds: DAY,
+                within: &times,
             };
-            let found = places(rule.positions(), grid.len()).filter_map(|place| grid.at(place));
-            if self.offer_all(found) {
+            let places = Places::new(rule.positions(), grid.len());
+            if self.offer_places(&grid, &places) {
                 return;
             }
             index = index.saturating_add(interval);
@@ -523,7 +646,12 @@ impl<'a> Walk<'a> {
         periods.dedup();
         within.sort_unstable();
         within.dedup();
-        let picked: Vec<i64> = places(self.rule.positions(), within.len())
+        let positions = self.rule.positions();
+        if positions.is_empty() {
+            return (periods, within);
+        }
+        let picked = positioned(positions, within.len())
+            .into_iter()
             .filter_map(|place| within.get(place).copied())
             .collect();
         (periods, picked)
@@ -559,8 +687,8 @@ impl<'a> Walk<'a> {
             buckets
         });
         let mut day = self.start_day;
-        if let (None, Some(skip)) = (self.rule.count(), self.ends.skip_to) {
-            day = day.max(skip);
+        if let (None, Some(from)) = (self.rule.count(), self.ends.from) {
+            day = day.max(from.div_euclid(DAY));
         }
         loop {
             let day_place = day.saturating_mul(per_day);
@@ -583,15 +711,13 @@ impl<'a> Walk<'a> {
                     None if periods.binary_search(&wanted).is_ok() => std::slice::from_ref(&wanted),
                     None => &[],
                 };
-                let found = aligned.iter().flat_map(|place| {
-                    picked.iter().map(move |offset| {
-                        day_place
-                            .saturating_add(*place)
-                            .saturating_mul(unit)
-                            .saturating_add(*offset)
-                    })
-                });
-                if self.offer_all(found) {
+                let grid = Grid {
+                    units: aligned,
+                    base: day_place,
+                    seconds: unit,
+                    within: &picked,
+                };
+                if self.offer_places(&grid, &Places::Every(grid.len())) {
                     return;
                 }
             }

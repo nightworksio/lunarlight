@@ -19,6 +19,10 @@ use crate::zone::{Zone, Zones};
 /// The most occurrences one expansion answers; past them it is cut short.
 pub const MOST_OCCURRENCES: usize = 10_000;
 
+/// The most two offsets from UTC differ by, in seconds: each is within 26
+/// hours of it, as `jiff` holds them.
+const OFFSETS_APART: i64 = 187_198;
+
 /// The stretch of time occurrences are asked for, from `from` up to but not
 /// including `until`, and the zone a time with none is read in.
 #[derive(Debug, Clone, PartialEq)]
@@ -197,18 +201,17 @@ enum Length {
 }
 
 impl Length {
-    /// How many whole days it may take, at the most.
-    fn days(self) -> i64 {
-        let (days, seconds) = match self {
-            Self::Nominal { days, seconds } => (days, seconds),
-            Self::Exact(seconds) => (0, seconds),
-        };
-        days.saturating_add(
-            seconds
-                .saturating_add(DAY.saturating_sub(1))
-                .div_euclid(DAY),
-        )
-        .saturating_add(1)
+    /// How many seconds it may take, at the most. A length of days ends on
+    /// the wall clock that many days on, which the clocks may have moved
+    /// by as much as two offsets differ.
+    fn longest(self) -> i64 {
+        match self {
+            Self::Nominal { days: 0, seconds } | Self::Exact(seconds) => seconds,
+            Self::Nominal { days, seconds } => days
+                .saturating_mul(DAY)
+                .saturating_add(seconds)
+                .saturating_add(OFFSETS_APART),
+        }
     }
 }
 
@@ -514,11 +517,10 @@ impl Expanding<'_> {
         let length = self.length(component, event, &frame)?;
         let (replaced, mut futures) = self.overrides(overrides, &frame)?;
         futures.sort_by_key(|(at, ..)| *at);
-        let utc_day = |at: Timestamp| at.as_second().div_euclid(DAY);
         let longest = futures
             .iter()
-            .map(|(_, _, length, ..)| length.days())
-            .fold(length.days(), i64::max);
+            .map(|(_, _, length, ..)| length.longest())
+            .fold(length.longest(), i64::max);
         let later = futures
             .iter()
             .map(|(_, by, ..)| *by)
@@ -531,13 +533,22 @@ impl Expanding<'_> {
             .min()
             .unwrap_or(0)
             .min(0);
-        let last_day = utc_day(self.window.until)
-            .saturating_add(3)
-            .saturating_sub(earlier.div_euclid(DAY));
-        let skip_to = utc_day(self.window.from)
-            .saturating_sub(3)
+        // A time matters where it starts before the window ends and ends
+        // after it starts: it starts at an instant from the window's start
+        // less the longest a time lasts and the furthest an override moves
+        // one later, to the last whole second before the window's end less
+        // the furthest one moves one earlier. On the wall clock it is walked
+        // on, that is from the earliest with the least offset near it to the
+        // latest with the greatest.
+        let earliest = self
+            .window
+            .from
+            .as_second()
             .saturating_sub(longest)
-            .saturating_sub(later.saturating_add(DAY.saturating_sub(1)).div_euclid(DAY));
+            .saturating_sub(later);
+        let latest = second_before(self.window.until).saturating_sub(earlier);
+        let from = earliest.saturating_add(frame.zone.offsets(earliest).0);
+        let last = latest.saturating_add(frame.zone.offsets(latest).1);
         // The times, as the instants they start at, with their walls.
         let mut times: Vec<(Timestamp, Option<Length>)> = Vec::new();
         if let Some(at) = self.place(component, start, &frame)? {
@@ -545,7 +556,7 @@ impl Expanding<'_> {
         }
         let start_wall = start.wall();
         for rule in event.rules() {
-            let walked = self.walk(component, rule, start_wall, &frame, skip_to, last_day)?;
+            let walked = self.walk(component, rule, start_wall, &frame, from, last)?;
             self.cut_short |= walked.1;
             for wall in walked.0 {
                 if let Some(at) = frame.zone.instant(wall) {
@@ -628,16 +639,17 @@ impl Expanding<'_> {
         Ok((replaced, futures))
     }
 
-    /// The wall clocks `rule` names from `start`, and whether its walk was
-    /// cut short.
+    /// The wall clocks `rule` names from `start`, those from `from` to
+    /// `last` as seconds from 1970 on the wall clock, and whether its walk
+    /// was cut short.
     fn walk(
         &mut self,
         component: &Component,
         rule: &Rule,
         start: DateTime,
         frame: &Frame,
-        skip_to: i64,
-        last_day: i64,
+        from: i64,
+        last: i64,
     ) -> Result<(Vec<DateTime>, bool), Error> {
         let until = match rule.until() {
             Some(until @ When::Utc(_)) => self.place(component, until, frame)?,
@@ -652,12 +664,22 @@ impl Expanding<'_> {
             (None, None) => false,
         };
         let ends = Ends {
-            last_day,
-            skip_to: Some(skip_to),
+            from: Some(from),
+            last,
             past_until: &past_until,
         };
         let walked = walk(rule, start, &ends);
         Ok((walked.times, walked.cut_short))
+    }
+}
+
+/// The last whole second before `at`, as seconds from 1970.
+fn second_before(at: Timestamp) -> i64 {
+    let whole = at.as_second();
+    if Timestamp::from_second(whole).is_ok_and(|second| second < at) {
+        whole
+    } else {
+        whole.saturating_sub(1)
     }
 }
 

@@ -80,6 +80,57 @@ fn a_defined_zone_reads_a_gap_shifted_and_a_fold_the_first_time() {
 }
 
 #[test]
+fn the_offsets_near_an_instant_are_those_in_force_three_days_either_side() {
+    const THREE_DAYS: i64 = 259_200;
+    let spring = at("2026-03-29T01:00:00Z").as_second();
+    let defined = summer();
+    let database = Zone::Database(TimeZone::get("Europe/Amsterdam").unwrap());
+    for zone in [&defined, &database] {
+        assert_eq!(zone.offsets(spring), (3600, 7200));
+        // A change three days on is near, and one a second further is not;
+        // one three days back is in force from then on, and the offset
+        // before it is not.
+        assert_eq!(
+            zone.offsets(spring.saturating_sub(THREE_DAYS)),
+            (3600, 7200)
+        );
+        assert_eq!(
+            zone.offsets(spring.saturating_sub(THREE_DAYS).saturating_sub(1)),
+            (3600, 3600)
+        );
+        assert_eq!(
+            zone.offsets(spring.saturating_add(THREE_DAYS).saturating_sub(1)),
+            (3600, 7200)
+        );
+        assert_eq!(
+            zone.offsets(spring.saturating_add(THREE_DAYS)),
+            (7200, 7200)
+        );
+    }
+    // Two changes within the days either side are both near: an hour on
+    // and back a day later.
+    let change = |text: &str, from, to| Transition {
+        at: at(text).as_second(),
+        from,
+        to,
+    };
+    let twice = Zone::Defined(Arc::from(vec![
+        change("2025-01-01T00:00:00Z", 3600, 3600),
+        change("2026-03-01T00:00:00Z", 3600, 7200),
+        change("2026-03-02T00:00:00Z", 7200, 3600),
+    ]));
+    assert_eq!(
+        twice.offsets(at("2026-03-03T00:00:00Z").as_second()),
+        (3600, 7200)
+    );
+    assert_eq!(Zone::Database(TimeZone::UTC).offsets(spring), (0, 0));
+    // Past the instants there are, the offset is that at the last.
+    let far = Zone::Database(TimeZone::get("America/New_York").unwrap());
+    assert_eq!(far.offsets(i64::MAX), (-18_000, -18_000));
+    assert_eq!(far.offsets(i64::MIN).0, far.offsets(i64::MIN).1);
+}
+
+#[test]
 fn a_zone_is_the_file_s_then_the_caller_s_then_none() {
     let text = "BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Here\r\nBEGIN:STANDARD\r\n\
                 DTSTART:19700101T000000\r\nTZOFFSETFROM:+0300\r\nTZOFFSETTO:+0300\r\n\

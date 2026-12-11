@@ -17,7 +17,7 @@ use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use lunarlight_schedule::{Gap, instant};
 
-use crate::days::{of_wall, to_wall};
+use crate::days::{DAY, of_wall, to_wall};
 use crate::error::{Error, Kind};
 use crate::rule::Rule;
 use crate::tree::{Component, Param, Property};
@@ -27,6 +27,10 @@ use crate::walk::{Ends, walk};
 /// Two days, in seconds: past any zone's offset, and how far either side
 /// of a wall clock the changes that may bear on it are looked for.
 const TWO_DAYS: u64 = 172_800;
+
+/// Three days, in seconds: past any offset, and past the most two offsets
+/// differ by, which is the longest the clocks skip.
+const THREE_DAYS: i64 = 259_200;
 
 /// The name of a zone's component.
 pub(crate) const TIME_ZONE: &str = "VTIMEZONE";
@@ -95,6 +99,53 @@ impl Zone {
                     .map(|gap| local.saturating_sub(gap.from))
             })?;
         Timestamp::from_second(found).ok()
+    }
+
+    /// The least and the greatest offset in force at an instant from three
+    /// days before `at`, in seconds from 1970, to three days after it.
+    ///
+    /// A wall clock is read with the offset in force at its instant, or,
+    /// where the clocks skip it, with the one in force just before they do,
+    /// which is at most a skip earlier. So a wall clock whose instant is `at`
+    /// or later is no earlier than `at` with the least of these, and one
+    /// whose instant is `at` or earlier no later than `at` with the
+    /// greatest. No offset or skip is as long as three days, so an instant
+    /// further away than that is on a wall clock past either bound.
+    pub(crate) fn offsets(&self, at: i64) -> (i64, i64) {
+        let (early, late) = (at.saturating_sub(THREE_DAYS), at.saturating_add(THREE_DAYS));
+        let offsets: Vec<i64> = match self {
+            Self::Database(zone) => {
+                let instant = |seconds: i64| {
+                    Timestamp::from_second(
+                        seconds.clamp(Timestamp::MIN.as_second(), Timestamp::MAX.as_second()),
+                    )
+                    .unwrap_or(Timestamp::UNIX_EPOCH)
+                };
+                let from = instant(early);
+                let changes = zone
+                    .following(from)
+                    .take_while(|change| change.timestamp() <= instant(late))
+                    .map(|change| change.offset());
+                std::iter::once(zone.to_offset(from))
+                    .chain(changes)
+                    .map(|offset| i64::from(offset.seconds()))
+                    .collect()
+            }
+            Self::Defined(transitions) => {
+                let first = transitions.partition_point(|transition| transition.at <= early);
+                let last = transitions.partition_point(|transition| transition.at <= late);
+                let near = transitions.get(first..last).unwrap_or_default();
+                std::iter::once(Self::offset(transitions, early))
+                    .chain(
+                        near.iter()
+                            .flat_map(|transition| [transition.from, transition.to]),
+                    )
+                    .collect()
+            }
+        };
+        let least = offsets.iter().copied().min().unwrap_or(0);
+        let greatest = offsets.iter().copied().max().unwrap_or(0);
+        (least, greatest)
     }
 
     /// The wall clock the instant `at` is on.
@@ -264,10 +315,19 @@ fn defined(component: &Component, days: (i64, i64)) -> Result<(Vec<Transition>, 
                 None => false,
             };
             let ends = Ends {
-                last_day: days.1,
-                // A year before the first day, so that the offset in force
-                // on it is among them.
-                skip_to: Some(days.0.saturating_sub(366)),
+                // From a year before the first day, so that the offset in
+                // force on it is among them. A rule of a count may have
+                // ended long before, and its last change is the one in
+                // force, so each of its changes is named.
+                from: rule
+                    .count()
+                    .is_none()
+                    .then(|| days.0.saturating_sub(366).saturating_mul(DAY)),
+                last: days
+                    .1
+                    .saturating_add(1)
+                    .saturating_mul(DAY)
+                    .saturating_sub(1),
                 past_until: &past_until,
             };
             let walked = walk(&rule, begins, &ends);

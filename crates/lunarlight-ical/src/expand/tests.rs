@@ -228,3 +228,12 @@ fn a_time_that_ends_before_it_starts_lasts_nothing() {
         assert_eq!(occurrence.ends(), occurrence.starts(), "{lines:?}");
     }
 }
+
+#[test]
+fn the_second_before_an_instant_is_the_last_whole_one_short_of_it() {
+    let second_before = |text: &str| super::second_before(at(text));
+    assert_eq!(second_before("1970-01-01T00:00:10Z"), 9);
+    assert_eq!(second_before("1970-01-01T00:00:10.5Z"), 10);
+    assert_eq!(second_before("1969-12-31T23:59:50Z"), -11);
+    assert_eq!(second_before("1969-12-31T23:59:49.5Z"), -11);
+}

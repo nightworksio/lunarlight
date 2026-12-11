@@ -1,17 +1,22 @@
 use jiff::civil::{DateTime, date};
 
 use super::{Ends, MOST_TIMES, walk};
-use crate::days::{CYCLE, from_civil};
+use crate::days::{CYCLE, DAY, from_civil, of_wall};
 use crate::rule::Rule;
 
 fn never(_: DateTime) -> bool {
     false
 }
 
-fn ends(last: (i64, i64, i64), skip_to: Option<i64>) -> Ends<'static> {
+/// The ends of a walk to the end of the day `last`, from the wall clock
+/// `from`.
+fn ends(last: (i64, i64, i64), from: Option<DateTime>) -> Ends<'static> {
     Ends {
-        last_day: from_civil(last.0, last.1, last.2),
-        skip_to,
+        from: from.map(of_wall),
+        last: from_civil(last.0, last.1, last.2)
+            .saturating_add(1)
+            .saturating_mul(DAY)
+            .saturating_sub(1),
         past_until: &never,
     }
 }
@@ -39,33 +44,261 @@ fn the_start_is_not_among_the_times_but_counts() {
 }
 
 #[test]
-fn a_walk_without_a_count_starts_at_the_period_of_the_day_it_skips_to() {
+fn a_walk_without_a_count_starts_at_the_period_of_the_time_it_starts_from() {
     let start = date(2000, 1, 1).at(0, 0, 0, 0);
-    let skip = Some(from_civil(2026, 6, 15));
+    let skip = Some(date(2026, 6, 15).at(0, 0, 0, 0));
     let walked = walk(&rule("FREQ=MONTHLY"), start, &ends((2026, 9, 1), skip));
-    assert_eq!(walked.times.first(), Some(&date(2026, 6, 1).at(0, 0, 0, 0)));
-    // June, July, August, and the 1st of September, the last day.
-    assert_eq!(walked.times.len(), 4);
-    let counted = walk(
-        &rule("FREQ=MONTHLY;COUNT=400"),
-        start,
-        &ends((2026, 9, 1), skip),
-    );
-    assert_eq!(
-        counted.times.first(),
-        Some(&date(2000, 2, 1).at(0, 0, 0, 0))
-    );
+    // July, August, and the 1st of September, the last day: the 1st of
+    // June is before the time the walk starts from, and is not named. The
+    // walk ends before October's period, which starts past its last day.
+    assert_eq!(walked.times.first(), Some(&date(2026, 7, 1).at(0, 0, 0, 0)));
+    assert_eq!(walked.times.len(), 3);
+    assert_eq!(walked.offered, 3);
     let weekly = walk(
         &rule("FREQ=WEEKLY;INTERVAL=3"),
         start,
         &ends((2026, 9, 1), skip),
     );
-    assert!(
-        weekly
-            .times
-            .iter()
-            .all(|time| *time > date(2026, 5, 1).at(0, 0, 0, 0))
+    // Every third Saturday from the 1st of January 2000: the 13th of June
+    // is one, before the 15th, and the 4th of July the next.
+    assert_eq!(weekly.times.first(), Some(&date(2026, 7, 4).at(0, 0, 0, 0)));
+    // A time to start from before the start starts at the start.
+    let early = walk(
+        &rule("FREQ=DAILY;INTERVAL=2"),
+        date(2026, 6, 15).at(0, 0, 0, 0),
+        &ends((2026, 6, 19), Some(date(2026, 1, 1).at(0, 0, 0, 0))),
     );
+    assert_eq!(
+        early.times,
+        [
+            date(2026, 6, 17).at(0, 0, 0, 0),
+            date(2026, 6, 19).at(0, 0, 0, 0)
+        ]
+    );
+}
+
+#[test]
+fn a_walk_names_a_time_at_either_of_its_ends_and_none_past_them() {
+    let start = date(2026, 1, 1).at(0, 0, 0, 0);
+    let second = |at: u8| date(2026, 6, 1).at(0, 0, at.try_into().unwrap(), 0);
+    let within = |from: DateTime, last: DateTime| Ends {
+        from: Some(of_wall(from)),
+        last: of_wall(last),
+        past_until: &never,
+    };
+    let walked = walk(&rule("FREQ=SECONDLY"), start, &within(second(3), second(5)));
+    assert_eq!(walked.times, [second(3), second(4), second(5)]);
+    assert!(!walked.cut_short);
+    // The time after the last is offered, and ends the walk.
+    assert_eq!(walked.offered, 4);
+    let counted = walk(
+        &rule("FREQ=SECONDLY;COUNT=100000000"),
+        start,
+        &within(second(3), second(5)),
+    );
+    assert_eq!(counted.times, [second(3), second(4), second(5)]);
+    // Ends at one time name it alone.
+    let alone = walk(
+        &rule("FREQ=SECONDLY;COUNT=100000000"),
+        start,
+        &within(second(3), second(3)),
+    );
+    assert_eq!(alone.times, [second(3)]);
+    // A period that starts at the last time is walked, and its time named.
+    let daily = walk(
+        &rule("FREQ=DAILY"),
+        start,
+        &within(start, date(2026, 1, 3).at(0, 0, 0, 0)),
+    );
+    assert_eq!(
+        daily.times,
+        [
+            date(2026, 1, 2).at(0, 0, 0, 0),
+            date(2026, 1, 3).at(0, 0, 0, 0)
+        ]
+    );
+}
+
+#[test]
+fn a_dense_rule_names_a_late_window_without_the_times_before_it() {
+    // Five months of seconds, of quarter minutes, or of half hours of every
+    // day of a year are each more than a walk names: the times from the
+    // window on are found all the same, and nothing before them is kept.
+    let start = date(2026, 1, 1).at(0, 0, 0, 0);
+    let from = date(2026, 6, 1).at(0, 0, 0, 0);
+    let ends = Ends {
+        from: Some(of_wall(from)),
+        last: of_wall(from).saturating_add(9),
+        past_until: &never,
+    };
+    for text in ["FREQ=SECONDLY", "FREQ=SECONDLY;COUNT=4294967295"] {
+        let walked = walk(&rule(text), start, &ends);
+        assert_eq!(walked.times.len(), 10, "{text}");
+        assert_eq!(walked.times.first(), Some(&from), "{text}");
+        assert!(!walked.cut_short, "{text}");
+        assert_eq!(walked.offered, 11, "{text}");
+    }
+    let quarters = walk(
+        &rule("FREQ=MINUTELY;BYSECOND=0,15,30,45"),
+        start,
+        &Ends {
+            from: Some(of_wall(from)),
+            last: of_wall(from).saturating_add(59),
+            past_until: &never,
+        },
+    );
+    assert_eq!(
+        quarters.times,
+        [
+            from,
+            date(2026, 6, 1).at(0, 0, 15, 0),
+            date(2026, 6, 1).at(0, 0, 30, 0),
+            date(2026, 6, 1).at(0, 0, 45, 0)
+        ]
+    );
+    let days = (1..=31).map(|day: i32| day.to_string()).collect::<Vec<_>>();
+    let hours = (0..24)
+        .map(|hour: i32| hour.to_string())
+        .collect::<Vec<_>>();
+    let halves = walk(
+        &rule(&format!(
+            "FREQ=YEARLY;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12;BYMONTHDAY={};BYHOUR={};BYMINUTE=0,30",
+            days.join(","),
+            hours.join(",")
+        )),
+        start,
+        &Ends {
+            from: Some(of_wall(date(2026, 12, 31).at(0, 0, 0, 0))),
+            last: of_wall(date(2026, 12, 31).at(0, 59, 59, 0)),
+            past_until: &never,
+        },
+    );
+    assert_eq!(
+        halves.times,
+        [
+            date(2026, 12, 31).at(0, 0, 0, 0),
+            date(2026, 12, 31).at(0, 30, 0, 0)
+        ]
+    );
+    assert!(!halves.cut_short);
+}
+
+#[test]
+fn a_count_numbers_the_times_before_the_time_a_walk_starts_from() {
+    let start = date(2000, 1, 1).at(0, 0, 0, 0);
+    let skip = Some(date(2026, 6, 1).at(0, 0, 0, 0));
+    let named = |count: u32| {
+        walk(
+            &rule(&format!("FREQ=MONTHLY;COUNT={count}")),
+            start,
+            &ends((2026, 9, 1), skip),
+        )
+    };
+    // The start and the 316 months to May 2026 are 317 times: a count of
+    // them names none from June, one more names June, and three more the
+    // summer, each offered and no time before it.
+    assert_eq!(named(317).times, []);
+    assert_eq!(named(317).offered, 1);
+    assert_eq!(named(316).offered, 0);
+    assert_eq!(named(318).times, [date(2026, 6, 1).at(0, 0, 0, 0)]);
+    let summer = named(320);
+    assert_eq!(
+        summer.times,
+        [
+            date(2026, 6, 1).at(0, 0, 0, 0),
+            date(2026, 7, 1).at(0, 0, 0, 0),
+            date(2026, 8, 1).at(0, 0, 0, 0)
+        ]
+    );
+    assert_eq!(summer.offered, 4);
+    assert!(!summer.cut_short);
+    // A time before the start is not among those counted.
+    let late = walk(
+        &rule("FREQ=DAILY;COUNT=3"),
+        date(2026, 5, 30).at(12, 0, 0, 0),
+        &ends((2026, 6, 30), skip),
+    );
+    assert_eq!(late.times, [date(2026, 6, 1).at(12, 0, 0, 0)]);
+}
+
+#[test]
+fn a_count_past_its_until_before_the_time_a_walk_starts_from_ends_there() {
+    // The times to 2001 are numbered, and the first past it ends the walk,
+    // rather than four hundred years of days walked to a window after it.
+    let start = date(2000, 1, 1).at(0, 0, 0, 0);
+    let until = |wall: DateTime| wall > date(2001, 1, 1).at(0, 0, 0, 0);
+    let ends = Ends {
+        from: Some(of_wall(date(2400, 1, 1).at(0, 0, 0, 0))),
+        last: of_wall(date(2400, 2, 1).at(0, 0, 0, 0)),
+        past_until: &until,
+    };
+    let walked = walk(&rule("FREQ=DAILY;COUNT=1000000"), start, &ends);
+    assert_eq!(walked.times, []);
+    assert!(!walked.cut_short);
+    assert_eq!(walked.offered, 0);
+    // So does one past the last.
+    let ends = Ends {
+        from: Some(of_wall(date(2400, 1, 1).at(0, 0, 0, 0))),
+        last: of_wall(date(2001, 1, 1).at(0, 0, 0, 0)),
+        past_until: &never,
+    };
+    let walked = walk(&rule("FREQ=DAILY;COUNT=1000000"), start, &ends);
+    assert_eq!(walked.times, []);
+    assert!(!walked.cut_short);
+}
+
+#[test]
+fn a_set_position_is_taken_from_the_time_a_walk_starts_from() {
+    // The first and last Mondays of each month from 2000, from the 10th of
+    // June 2026: the 1st of June is passed over, and the 29th is named.
+    // Counted, the start and the two of each month to May are 634 times,
+    // the 1st of June the 635th.
+    let walked = walk(
+        &rule("FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1,-1"),
+        date(2000, 1, 3).at(9, 0, 0, 0),
+        &ends((2026, 7, 6), Some(date(2026, 6, 10).at(0, 0, 0, 0))),
+    );
+    assert_eq!(
+        walked.times,
+        [
+            date(2026, 6, 29).at(9, 0, 0, 0),
+            date(2026, 7, 6).at(9, 0, 0, 0)
+        ]
+    );
+    let counted = walk(
+        &rule("FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1,-1;COUNT=637"),
+        date(2000, 1, 3).at(9, 0, 0, 0),
+        &ends((2026, 7, 6), Some(date(2026, 6, 10).at(0, 0, 0, 0))),
+    );
+    assert_eq!(counted.times, walked.times);
+    let fewer = walk(
+        &rule("FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1,-1;COUNT=636"),
+        date(2000, 1, 3).at(9, 0, 0, 0),
+        &ends((2026, 7, 6), Some(date(2026, 6, 10).at(0, 0, 0, 0))),
+    );
+    assert_eq!(fewer.times, [date(2026, 6, 29).at(9, 0, 0, 0)]);
+}
+
+#[test]
+fn a_period_s_times_before_the_start_are_not_offered() {
+    // Every second of 2026 is a place of its period, and the start is its
+    // last: the walk offers it and the next year's first, and no other.
+    let every = "BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23;\
+        BYMINUTE=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,\
+        28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,\
+        56,57,58,59;BYSECOND=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,\
+        24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,\
+        52,53,54,55,56,57,58,59";
+    let start = date(2026, 12, 31).at(23, 59, 59, 0);
+    for from in [None, Some(date(2026, 1, 1).at(0, 0, 0, 0))] {
+        let walked = walk(
+            &rule(&format!("FREQ=YEARLY;COUNT=2;{every}")),
+            start,
+            &ends((2027, 12, 31), from),
+        );
+        assert_eq!(walked.times, [date(2027, 1, 1).at(0, 0, 0, 0)]);
+        assert_eq!(walked.offered, 3);
+    }
 }
 
 #[test]
@@ -105,8 +338,8 @@ fn a_walk_stops_at_its_until_and_at_the_end_of_the_years() {
     let start = date(2026, 1, 1).at(0, 0, 0, 0);
     let until = |wall: DateTime| wall > date(2026, 1, 3).at(0, 0, 0, 0);
     let bounded = Ends {
-        last_day: from_civil(2027, 1, 1),
-        skip_to: None,
+        from: None,
+        last: from_civil(2027, 1, 1).saturating_mul(DAY),
         past_until: &until,
     };
     assert_eq!(walk(&rule("FREQ=DAILY"), start, &bounded).times.len(), 2);
