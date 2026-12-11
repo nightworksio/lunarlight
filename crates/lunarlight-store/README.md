@@ -27,6 +27,9 @@ What is here:
 - `sqlite`, which of SQLite's failures may work the next time, and
   which say what they say about the table alone, by a code's number and
   by its name, for every backend over SQLite to read alike.
+- `names`, the name of the item at a key, for every backend whose
+  store names an item by one text, so that each reads and writes its
+  names alike, and a name another program wrote otherwise is no key.
 
 What a store holds is its application's, and may be a credential or a
 person's address. So no value prints itself: the `Debug` of everything that
