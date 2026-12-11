@@ -1,6 +1,6 @@
 // What the attestation vectors do not reach: the readers of each format's structures, byte by
 // byte, the roots a relying party is given, and the refusals a certificate or a chain passes on.
-import { base64, hex, sha256 } from '@nightworksio/lunarlight-bytes';
+import { base64, hex } from '@nightworksio/lunarlight-bytes';
 import { Document } from '@nightworksio/lunarlight-cbor';
 import { PublicKey, der, x509 } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
@@ -31,7 +31,6 @@ import {
     TPM_ATTRIBUTES,
     attributes,
     coordinate,
-    digest,
     namesTheTpm,
     numbered,
     readAttest,
@@ -367,7 +366,7 @@ describe('a TPM', () => {
         expect(coordinate(new Uint8Array(33), 'P-256')).toBeUndefined();
     });
 
-    test('names each hash by its algorithm or its number', async () => {
+    test('names each hash by its algorithm or its number', () => {
         expect(signedOver('RsaPkcs1Sha1')).toBe('SHA-1');
         expect(signedOver('EcdsaP256Sha256')).toBe('SHA-256');
         expect(signedOver('RsaPssSha384')).toBe('SHA-384');
@@ -380,11 +379,6 @@ describe('a TPM', () => {
             'SHA-512',
             undefined,
         ]);
-        const abc = Uint8Array.of(0x61, 0x62, 0x63);
-        expect(hex(await digest('SHA-1', abc))).toBe('a9993e364706816aba3e25717850c26c9cd0d89d');
-        expect(await digest('SHA-256', abc)).toEqual(sha256(abc));
-        expect(hex(await digest('SHA-384', abc)).slice(0, 16)).toBe('cb00753f45a35e8b');
-        expect(hex(await digest('SHA-512', abc)).slice(0, 16)).toBe('ddaf35a193617aba');
     });
 
     test('signs what it attests, named and of this ceremony', () => {

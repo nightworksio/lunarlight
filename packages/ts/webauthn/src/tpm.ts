@@ -10,9 +10,11 @@ import { joined, same } from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     type Curve,
+    type DigestHash,
     PublicKey,
     type Verify,
     der,
+    digestBy,
     x509,
 } from '@nightworksio/lunarlight-crypto';
 
@@ -82,11 +84,8 @@ export const TPM_ATTRIBUTES: readonly Uint8Array<ArrayBuffer>[] = [1, 2, 3].map(
     Uint8Array.of(0x67, 0x81, 0x05, 0x02, last),
 );
 
-/** A hash TPM 2.0 names, as WebCrypto names it. @internal */
-export type Hash = 'SHA-1' | 'SHA-256' | 'SHA-384' | 'SHA-512';
-
 /** The hashes TPM 2.0 numbers. */
-const NUMBERED: Readonly<Record<number, Hash>> = {
+const NUMBERED: Readonly<Record<number, DigestHash>> = {
     0x0004: 'SHA-1',
     0x000b: 'SHA-256',
     0x000c: 'SHA-384',
@@ -94,7 +93,7 @@ const NUMBERED: Readonly<Record<number, Hash>> = {
 };
 
 /** The hash each algorithm a TPM signs with signs over, which `extraData` is made with. */
-const SIGNED_OVER: Readonly<Partial<Record<Algorithm, Hash>>> = {
+const SIGNED_OVER: Readonly<Partial<Record<Algorithm, DigestHash>>> = {
     RsaPkcs1Sha1: 'SHA-1',
     RsaPkcs1Sha256: 'SHA-256',
     RsaPssSha256: 'SHA-256',
@@ -107,21 +106,13 @@ const SIGNED_OVER: Readonly<Partial<Record<Algorithm, Hash>>> = {
 };
 
 /** The hash TPM 2.0 numbers `number`. @internal */
-export function numbered(number: number): Hash | undefined {
+export function numbered(number: number): DigestHash | undefined {
     return NUMBERED[number];
 }
 
 /** The hash `algorithm` signs over: none for a signature a TPM does not make. @internal */
-export function signedOver(algorithm: Algorithm): Hash | undefined {
+export function signedOver(algorithm: Algorithm): DigestHash | undefined {
     return SIGNED_OVER[algorithm];
-}
-
-/** The hash of `bytes`. @internal */
-export async function digest(
-    hash: Hash,
-    bytes: Uint8Array<ArrayBuffer>,
-): Promise<Uint8Array<ArrayBuffer>> {
-    return new Uint8Array(await crypto.subtle.digest(hash, bytes));
 }
 
 /** Checks a `tpm` statement over `signed`, and its chain to `trust`. */
@@ -158,10 +149,10 @@ export async function checkedTpm(
     const attested = readAttest(certInfo);
     const name = joined([
         Uint8Array.of(area.nameAlg >> 8, area.nameAlg & 0xff),
-        await digest(area.name, pubArea),
+        await digestBy(area.name, pubArea),
     ]);
     if (
-        !same(attested.extraData, await digest(hash, message(signed))) ||
+        !same(attested.extraData, await digestBy(hash, message(signed))) ||
         !same(attested.name, name)
     ) {
         return refuse('cert_info');
@@ -255,7 +246,7 @@ function scheme(reader: Reader, signing: number): void {
 export interface Public {
     readonly key: PublicKey;
     readonly nameAlg: number;
-    readonly name: Hash;
+    readonly name: DigestHash;
 }
 
 /**
