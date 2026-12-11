@@ -1,6 +1,7 @@
 //! Whether one path matches two globs: the two walked side by side, a
 //! row of pairs of places at a time.
 
+use std::cmp::Ordering;
 use std::collections::VecDeque;
 
 use super::{ANY, Glob, SLASH_RANGE, Token, without};
@@ -17,7 +18,8 @@ impl Glob {
     /// glob, and each row from its first place to its last; every pair
     /// that leads to one is swept before it. A row is a bitset, and only
     /// the rows a step can still reach are held: the one swept, and those
-    /// as far ahead as a deep segment leaps.
+    /// as far ahead as a deep segment leaps. A row that holds no pair is
+    /// swept at once, so the sweep goes on to the end of this glob.
     pub(super) fn meets(&self, other: &Self) -> bool {
         let (ours, theirs) = (self.sets(), other.sets());
         let width = other.tokens.len().saturating_add(1);
@@ -38,14 +40,9 @@ impl Glob {
         }
         let last = (self.tokens.len(), other.tokens.len());
         for at in 0..=self.tokens.len() {
-            // Where no row a step can still reach holds a pair, no path
-            // goes further in both globs.
-            if rows.iter().all(Row::is_empty) {
-                return false;
-            }
-            let Some(mut row) = rows.pop_front() else {
-                break;
-            };
+            // There are `reach + 1` rows, one of them at least, and each is
+            // put back once it is swept.
+            let mut row = rows.pop_front().unwrap_or_default();
             let mut from = 0;
             while let Some(on) = row.next(from) {
                 from = on.saturating_add(1);
@@ -134,10 +131,11 @@ fn meet(one: &[(u32, u32)], other: &[(u32, u32)]) -> bool {
         if low <= other_high && other_low <= high {
             return true;
         }
-        if high < other_high {
-            at = at.saturating_add(1);
-        } else {
-            on = on.saturating_add(1);
+        // The range that ends first meets no later range of the other. Two
+        // that end alike met above.
+        match high.cmp(&other_high) {
+            Ordering::Less => at = at.saturating_add(1),
+            Ordering::Equal | Ordering::Greater => on = on.saturating_add(1),
         }
     }
     false
@@ -151,6 +149,7 @@ const WORD: usize = 64;
 /// place set, so that a sweep and a clearing read no more of the row than
 /// holds a pair. Two globs that walk side by side reach a few places of
 /// each row, and a row is as long as a glob.
+#[derive(Default)]
 struct Row {
     bits: Vec<u64>,
     marked: Option<(usize, usize)>,
@@ -163,11 +162,6 @@ impl Row {
             bits: vec![0; width.div_ceil(WORD)],
             marked: None,
         }
-    }
-
-    /// Whether no place of it is reached.
-    const fn is_empty(&self) -> bool {
-        self.marked.is_none()
     }
 
     /// Marks the place `on` as reached.
@@ -185,18 +179,21 @@ impl Row {
     fn next(&self, from: usize) -> Option<usize> {
         let (low, high) = self.marked?;
         let from = from.max(low);
-        let mut at = from / WORD;
-        // The bits of the first word below `from` are left out.
-        let mut word = self.bits.get(at)? & u64::MAX.checked_shl(bit(from)).unwrap_or_default();
-        while word == 0 {
-            at = at.saturating_add(1);
-            if at > high / WORD {
-                return None;
-            }
-            word = *self.bits.get(at)?;
-        }
-        let found = usize::try_from(word.trailing_zeros()).unwrap_or_default();
-        Some(at.saturating_mul(WORD).saturating_add(found))
+        let first = from / WORD;
+        // The words from the one `from` is in to the last that holds a
+        // place, the bits of the first below `from` left out.
+        let words = self.bits.get(first..=high / WORD)?;
+        let below = u64::MAX.checked_shl(bit(from)).unwrap_or_default();
+        words.iter().enumerate().find_map(|(at, word)| {
+            let word = if at == 0 { word & below } else { *word };
+            let found = usize::try_from(word.trailing_zeros()).unwrap_or_default();
+            (word != 0).then(|| {
+                first
+                    .saturating_add(at)
+                    .saturating_mul(WORD)
+                    .saturating_add(found)
+            })
+        })
     }
 
     /// Unmarks every place, reading only the words that hold one.
@@ -230,3 +227,6 @@ const fn after(token: Token, at: usize) -> usize {
         Token::Char(_) | Token::One | Token::Class(_) | Token::Skip(_) => at.saturating_add(1),
     }
 }
+
+#[cfg(test)]
+mod tests;
