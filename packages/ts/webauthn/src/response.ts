@@ -54,7 +54,7 @@ function bytes(members: Members, name: string): Uint8Array<ArrayBuffer> | undefi
 
 /**
  * A browser's answer to a registration: the passkey's id, the client data, the attestation object,
- * and what the browser said of the passkey beside them.
+ * and what the browser said of the passkey beside them, which only its JSON says.
  */
 export class RegistrationResponse {
     /** The passkey's id. */
@@ -63,24 +63,27 @@ export class RegistrationResponse {
     readonly clientData: Uint8Array<ArrayBuffer>;
     /** @internal */
     readonly attestationObject: Uint8Array<ArrayBuffer>;
-    /** @internal */
-    readonly transports: readonly string[];
-    /** @internal */
-    readonly discoverable: boolean | undefined;
+    #transports: readonly string[] = [];
+    #discoverable: boolean | undefined;
 
-    /** The response of a passkey whose id is `id`, with this client data and attestation object. */
-    constructor(
-        id: Uint8Array,
-        clientData: Uint8Array,
-        attestationObject: Uint8Array,
-        transports: readonly string[] = [],
-        discoverable?: boolean,
-    ) {
+    /**
+     * The response of a passkey whose id is `id`, with this client data and attestation object, and
+     * nothing said beside them.
+     */
+    constructor(id: Uint8Array, clientData: Uint8Array, attestationObject: Uint8Array) {
         this.id = Uint8Array.from(id);
         this.clientData = Uint8Array.from(clientData);
         this.attestationObject = Uint8Array.from(attestationObject);
-        this.transports = transports;
-        this.discoverable = discoverable;
+    }
+
+    /** The transports the browser said the passkey can be reached over, each read as one. @internal */
+    transports(): readonly string[] {
+        return this.#transports;
+    }
+
+    /** Whether the browser said the passkey can be found with no id named, where it said. @internal */
+    discoverable(): boolean | undefined {
+        return this.#discoverable;
     }
 
     /**
@@ -111,7 +114,10 @@ export class RegistrationResponse {
         ) {
             throw new WebAuthnError('response');
         }
-        return new RegistrationResponse(read.id, clientData, attestationObject, transports, rk);
+        const registration = new RegistrationResponse(read.id, clientData, attestationObject);
+        registration.#transports = Object.freeze(transports);
+        registration.#discoverable = rk;
+        return registration;
     }
 }
 

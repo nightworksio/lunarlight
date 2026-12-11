@@ -198,11 +198,15 @@ describe('a ceremony checked', () => {
             new Uint8Array(),
             new Uint8Array(),
         );
-        expect([registration.id, registration.transports, registration.discoverable]).toEqual([
+        expect([registration.id, registration.transports(), registration.discoverable()]).toEqual([
             new Uint8Array([1]),
             [],
             undefined,
         ]);
+        const said = RegistrationResponse.fromJson(
+            text(input('registration/spec/packed-self-es256')['response']),
+        );
+        expect(Object.isFrozen(said.transports())).toBe(true);
         const empty = new AuthenticationResponse(
             new Uint8Array([1]),
             new Uint8Array(),
