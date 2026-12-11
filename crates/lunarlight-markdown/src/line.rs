@@ -51,14 +51,16 @@ pub(crate) fn opener(rest: &[u8], notes: bool) -> Option<(usize, Mark)> {
         {
             (digits.saturating_add(1), Mark::Item)
         }
-        b'[' if notes && rest.get(1) == Some(&b'^') => (note(rest)?, Mark::Note),
+        b'[' if notes && rest.get(1) == Some(&b'^') => (note(rest)?.saturating_add(2), Mark::Note),
         _ => return None,
     };
     Some((length, mark))
 }
 
-/// How long `[^label]:` at the start of `rest` is: up to the first `]`
-/// that no backslash escapes, where a `:` follows it.
+/// Where the label of `[^label]:` at the start of `rest` ends: at the
+/// first `]` that no backslash escapes, where a `:` follows it. The mark
+/// runs on past the `]:`, so it is never empty and a reader that steps
+/// over it always moves.
 ///
 /// The parser asks more of a label, that it holds no space for one. What
 /// it takes as one is taken as one here, which is what the guards need: a
@@ -69,10 +71,7 @@ fn note(rest: &[u8]) -> Option<usize> {
         match byte {
             _ if escaped => escaped = false,
             b'\\' => escaped = true,
-            b']' => {
-                return (rest.get(at.saturating_add(1)) == Some(&b':'))
-                    .then_some(at.saturating_add(2));
-            }
+            b']' => return (rest.get(at.saturating_add(1)) == Some(&b':')).then_some(at),
             _ => {}
         }
     }
