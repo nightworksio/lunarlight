@@ -8,9 +8,9 @@ use crate::error::{Error, Kind};
 use crate::limits::Limits;
 use crate::vendor::Vendor;
 
-/// Slack's Web API (<https://docs.slack.dev/apis/web-api/>), where
-/// `chat.postMessage` is.
-pub const SLACK_API: &str = "https://slack.com/api";
+/// Slack's Web API, where `chat.postMessage` is: `slack`'s one spelling
+/// of it, with no `/` at its end, as every base here is written.
+pub use lunarlight_slack::API as SLACK_API;
 /// Discord's API at the version this crate writes for
 /// (<https://discord.com/developers/docs/reference#api-versioning>).
 pub const DISCORD_API: &str = "https://discord.com/api/v10";
