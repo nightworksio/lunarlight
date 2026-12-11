@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "pem/private/an-x25519-key-nothing-else-reads",
+  "input": {
+    "der": "MC4CAQAwBQYDK2VuBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC"
+  },
+  "expect": {
+    "ok": {
+      "label": "PRIVATE KEY",
+      "lines": [
+        "MC4CAQAwBQYDK2VuBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC"
+      ],
+      "shown": "[REDACTED]"
+    }
+  }
+}

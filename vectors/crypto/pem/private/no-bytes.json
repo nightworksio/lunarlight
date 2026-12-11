@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "pem/private/no-bytes",
+  "input": {
+    "der": ""
+  },
+  "expect": {
+    "ok": {
+      "label": "PRIVATE KEY",
+      "lines": [],
+      "shown": "[REDACTED]"
+    }
+  }
+}

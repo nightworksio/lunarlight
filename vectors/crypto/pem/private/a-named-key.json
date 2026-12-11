@@ -1,0 +1,17 @@
+{
+  "component": "crypto",
+  "case": "pem/private/a-named-key",
+  "input": {
+    "der": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g",
+    "name": "SIGNING_KEY"
+  },
+  "expect": {
+    "ok": {
+      "label": "PRIVATE KEY",
+      "lines": [
+        "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g"
+      ],
+      "shown": "[REDACTED:SIGNING_KEY]"
+    }
+  }
+}

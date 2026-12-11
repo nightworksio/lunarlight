@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "pem/private/an-ed25519-key",
+  "input": {
+    "der": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g"
+  },
+  "expect": {
+    "ok": {
+      "label": "PRIVATE KEY",
+      "lines": [
+        "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g"
+      ],
+      "shown": "[REDACTED]"
+    }
+  }
+}
