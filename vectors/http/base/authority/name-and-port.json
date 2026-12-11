@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/authority/name-and-port",
+  "input": {
+    "authority": "api.example:8443"
+  },
+  "expect": {
+    "ok": {
+      "host": "api.example",
+      "port": 8443
+    }
+  }
+}

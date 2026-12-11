@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/signed-port",
+  "input": {
+    "authority": "api.example:+80"
+  },
+  "expect": {
+    "error": "port"
+  }
+}

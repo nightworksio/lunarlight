@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/empty-brackets",
+  "input": {
+    "authority": "[]:80"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

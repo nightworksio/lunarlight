@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/authority/address-in-brackets-and-port",
+  "input": {
+    "authority": "[2001:db8::7]:8443"
+  },
+  "expect": {
+    "ok": {
+      "host": "[2001:db8::7]",
+      "port": 8443
+    }
+  }
+}

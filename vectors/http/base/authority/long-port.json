@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/long-port",
+  "input": {
+    "authority": "api.example:9999999999999999999999999999999999999999"
+  },
+  "expect": {
+    "error": "port"
+  }
+}

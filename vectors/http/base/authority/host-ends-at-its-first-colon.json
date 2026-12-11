@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/host-ends-at-its-first-colon",
+  "input": {
+    "authority": "a:b:80"
+  },
+  "expect": {
+    "error": "port"
+  }
+}

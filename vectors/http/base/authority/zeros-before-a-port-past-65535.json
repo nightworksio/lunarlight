@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/zeros-before-a-port-past-65535",
+  "input": {
+    "authority": "api.example:0000065536"
+  },
+  "expect": {
+    "error": "port"
+  }
+}

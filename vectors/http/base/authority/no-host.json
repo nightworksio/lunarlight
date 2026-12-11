@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/no-host",
+  "input": {
+    "authority": ":443"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

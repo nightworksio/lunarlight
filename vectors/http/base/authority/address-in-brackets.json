@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "base/authority/address-in-brackets",
+  "input": {
+    "authority": "[::1]"
+  },
+  "expect": {
+    "ok": {
+      "host": "[::1]",
+      "port": null
+    }
+  }
+}

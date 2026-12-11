@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/empty-port-after-brackets",
+  "input": {
+    "authority": "[::1]:"
+  },
+  "expect": {
+    "error": "port"
+  }
+}

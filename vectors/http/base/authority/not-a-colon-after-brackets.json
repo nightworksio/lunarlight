@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/not-a-colon-after-brackets",
+  "input": {
+    "authority": "[::1]x"
+  },
+  "expect": {
+    "error": "port"
+  }
+}

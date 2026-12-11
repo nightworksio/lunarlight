@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/authority/letter-in-port",
+  "input": {
+    "authority": "api.example:8a"
+  },
+  "expect": {
+    "error": "port"
+  }
+}
