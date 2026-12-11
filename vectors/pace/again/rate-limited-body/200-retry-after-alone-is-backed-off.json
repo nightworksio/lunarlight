@@ -1,0 +1,37 @@
+{
+  "component": "pace",
+  "case": "again/rate-limited-body/200-retry-after-alone-is-backed-off",
+  "input": {
+    "retry": {
+      "attempts": 3,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "reset": false
+    },
+    "hints": [
+      {
+        "path": [
+          "errors",
+          "type"
+        ],
+        "rate_limited": "RATE_LIMITED"
+      }
+    ],
+    "sent": 1,
+    "answer": {
+      "status": 200,
+      "headers": [
+        [
+          "X-RateLimit-Reset-After",
+          "12"
+        ]
+      ],
+      "body": "{\"errors\": [{\"type\": \"RATE_LIMITED\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 2000
+    }
+  }
+}

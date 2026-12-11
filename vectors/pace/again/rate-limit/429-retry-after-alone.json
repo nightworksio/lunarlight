@@ -1,0 +1,31 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-retry-after-alone",
+  "input": {
+    "retry": {
+      "attempts": 3,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "reset": false
+    },
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "X-RateLimit-Reset-After",
+          "12"
+        ],
+        [
+          "Retry-After",
+          "5"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 5000
+    }
+  }
+}

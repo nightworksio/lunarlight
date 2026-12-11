@@ -1,0 +1,36 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-a-hint-s-wait-with-retry-after-alone",
+  "input": {
+    "retry": {
+      "attempts": 3,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "reset": false
+    },
+    "hints": [
+      {
+        "path": [
+          "retry_after"
+        ],
+        "unit": "seconds"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "X-RateLimit-Reset-After",
+          "12"
+        ]
+      ],
+      "body": "{\"retry_after\": 2}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 2000
+    }
+  }
+}

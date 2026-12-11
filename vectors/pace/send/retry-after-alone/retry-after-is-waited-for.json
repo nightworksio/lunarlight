@@ -1,0 +1,41 @@
+{
+  "component": "pace",
+  "case": "send/retry-after-alone/retry-after-is-waited-for",
+  "input": {
+    "retry": {
+      "attempts": 3,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "reset": false
+    },
+    "answers": [
+      {
+        "status": 429,
+        "headers": [
+          [
+            "X-RateLimit-Reset-After",
+            "12"
+          ],
+          [
+            "Retry-After",
+            "3"
+          ]
+        ]
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        3000
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}

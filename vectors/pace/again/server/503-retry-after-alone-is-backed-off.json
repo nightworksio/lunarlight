@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "again/server/503-retry-after-alone-is-backed-off",
+  "input": {
+    "retry": {
+      "attempts": 3,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "reset": false
+    },
+    "sent": 0,
+    "answer": {
+      "status": 503,
+      "headers": [
+        [
+          "X-RateLimit-Reset-After",
+          "12"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1000
+    }
+  }
+}

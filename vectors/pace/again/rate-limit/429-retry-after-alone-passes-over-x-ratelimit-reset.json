@@ -1,0 +1,27 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/429-retry-after-alone-passes-over-x-ratelimit-reset",
+  "input": {
+    "retry": {
+      "attempts": 3,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "reset": false
+    },
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "X-RateLimit-Reset",
+          "12"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "pace",
+  "case": "again/rate-limit/403-none-left-retry-after-alone-names-no-wait",
+  "input": {
+    "retry": {
+      "attempts": 3,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "reset": false
+    },
+    "sent": 0,
+    "answer": {
+      "status": 403,
+      "headers": [
+        [
+          "X-RateLimit-Remaining",
+          "0"
+        ],
+        [
+          "X-RateLimit-Reset-After",
+          "12"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

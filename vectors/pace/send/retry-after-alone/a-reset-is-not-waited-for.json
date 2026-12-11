@@ -1,0 +1,32 @@
+{
+  "component": "pace",
+  "case": "send/retry-after-alone/a-reset-is-not-waited-for",
+  "input": {
+    "retry": {
+      "attempts": 3,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "reset": false
+    },
+    "answers": [
+      {
+        "status": 429,
+        "headers": [
+          [
+            "X-RateLimit-Reset-After",
+            "12"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "status": 429
+      }
+    }
+  }
+}
