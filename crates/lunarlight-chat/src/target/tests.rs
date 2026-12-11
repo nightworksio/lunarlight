@@ -84,13 +84,51 @@ fn a_channel_and_a_room_are_written_as_their_vendor_writes_them() {
 }
 
 #[test]
+fn a_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
+    for token in ["t\n", "t\r\nX-Other: 1", " t", "t ", "", "t\u{f6}"] {
+        let made = [
+            (Target::slack(secret(token), "C0123ABC"), Vendor::Slack),
+            (Target::discord(secret(token), "1"), Vendor::Discord),
+            (
+                Target::matrix("https://m.example", secret(token), "!a:m.example"),
+                Vendor::Matrix,
+            ),
+            (
+                Target::mastodon("https://m.example", secret(token), Statuses::new()),
+                Vendor::Mastodon,
+            ),
+        ];
+        for (made, vendor) in made {
+            let refused = made.unwrap_err();
+            assert_eq!(
+                (refused.reason(), refused.vendor()),
+                (Kind::BadToken, Some(vendor)),
+                "{token:?}"
+            );
+        }
+    }
+    // A place or a base that is wrong is the caller's own text and no
+    // secret, so it is refused first.
+    assert_eq!(
+        Target::slack(secret("t\n"), "").unwrap_err().reason(),
+        Kind::BadPlace
+    );
+    assert_eq!(
+        Target::mastodon("m.example", secret("t\n"), Statuses::new())
+            .unwrap_err()
+            .reason(),
+        Kind::BadUrl
+    );
+}
+
+#[test]
 fn a_base_is_a_url_others_are_below_with_no_slash_at_its_end() {
     let matrix = Target::matrix("https://matrix.example/", secret("t"), "!a:b").unwrap();
     assert_eq!(
         matrix.way,
         Way::Api {
             base: "https://matrix.example".to_owned(),
-            token: secret("t"),
+            token: Credential::new(secret("t")).unwrap(),
             place: "!a:b".to_owned(),
         }
     );

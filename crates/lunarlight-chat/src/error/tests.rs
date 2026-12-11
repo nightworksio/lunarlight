@@ -2,11 +2,12 @@ use std::time::Duration;
 
 use super::*;
 
-const KINDS: [Kind; 19] = [
+const KINDS: [Kind; 20] = [
     Kind::NoTitle,
     Kind::BadLink,
     Kind::BadUrl,
     Kind::BadPlace,
+    Kind::BadToken,
     Kind::BadLanguage,
     Kind::BadId,
     Kind::Unsupported,
@@ -34,6 +35,7 @@ fn each_kind_has_a_name_of_its_own_and_says_what_it_is() {
             "bad_link",
             "bad_url",
             "bad_place",
+            "bad_token",
             "bad_language",
             "bad_id",
             "unsupported",

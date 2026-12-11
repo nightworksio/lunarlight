@@ -75,10 +75,7 @@ impl Target {
                 Vendor::Discord => {
                     let url = format!("{base}/channels/{place}/messages");
                     let request = Request::new(Method::Post, SecretText::plain(url))
-                        .header(
-                            "Authorization",
-                            SecretText::plain("Bot ").then_secret(token.clone()),
-                        )
+                        .header("Authorization", token.under("Bot"))
                         .header("Content-Type", SecretText::plain(JSON));
                     if key.is_some() {
                         request.repeatable()
@@ -94,7 +91,7 @@ impl Target {
                         encode(txn.as_bytes(), Kept::UNRESERVED),
                     );
                     Request::new(Method::Put, SecretText::plain(url))
-                        .bearer(token.clone())
+                        .bearer(token.secret().clone())
                         .header("Content-Type", SecretText::plain(JSON))
                         .repeatable()
                 }
@@ -102,7 +99,7 @@ impl Target {
                     Method::Post,
                     SecretText::plain(format!("{base}/chat.postMessage")),
                 )
-                .bearer(token.clone())
+                .bearer(token.secret().clone())
                 .header("Content-Type", SecretText::plain(JSON)),
             },
             Way::Server { base, token } => {
@@ -110,7 +107,7 @@ impl Target {
                     Method::Post,
                     SecretText::plain(format!("{base}/api/v1/statuses")),
                 )
-                .bearer(token.clone())
+                .bearer(token.secret().clone())
                 .header("Content-Type", SecretText::plain(JSON));
                 match key.as_deref().map(IdempotencyKey::new) {
                     Some(Ok(key)) => request.idempotent(&key),

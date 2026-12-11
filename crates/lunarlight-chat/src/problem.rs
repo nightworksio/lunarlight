@@ -26,10 +26,10 @@ impl Explain for Error {
                 UNASKED,
                 "Name each person or group by the chat's own id for them, a group only on Slack and Discord, no one on Mastodon, and at most 100 of them.",
             ),
-            Kind::BadUrl | Kind::BadPlace | Kind::BadLanguage => (
-                "The webhook, the API, the channel, the room or the language is not one a request is written for.",
+            Kind::BadUrl | Kind::BadPlace | Kind::BadToken | Kind::BadLanguage => (
+                "The webhook, the API, the token, the channel, the room or the language is not one a request is written for.",
                 UNASKED,
-                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a channel or a room by its id, and a language as two or three lower-case letters.",
+                "Give the webhook's URL as the chat shows it, an API by its HTTPS URL, a token as the chat gives it without the line end it was read with, a channel or a room by its id, and a language as two or three lower-case letters.",
             ),
             Kind::BadId | Kind::Unthreaded | Kind::NoPart | Kind::NoKey | Kind::Unsupported => (
                 "The message is asked for out of its thread.",
@@ -120,6 +120,11 @@ mod tests {
             ),
             (
                 Error::of(Kind::BadLanguage, Vendor::Mastodon),
+                "The webhook, the API",
+                UNASKED,
+            ),
+            (
+                Error::of(Kind::BadToken, Vendor::Slack),
                 "The webhook, the API",
                 UNASKED,
             ),

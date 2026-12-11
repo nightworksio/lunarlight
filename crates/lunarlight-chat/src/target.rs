@@ -1,7 +1,7 @@
 //! Where a post is said, and how: a vendor, the way it is reached, and the
 //! credential that reaches it.
 
-use lunarlight_http::{Base, Plain};
+use lunarlight_http::{Base, Credential, Plain};
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Kind};
@@ -43,8 +43,8 @@ pub(crate) enum Way {
     Api {
         /// The API's base, with no `/` at its end.
         base: String,
-        /// The token every request carries.
-        token: Secret<String>,
+        /// The token every request carries, checked when it was given.
+        token: Credential,
         /// The channel or the room.
         place: String,
     },
@@ -52,8 +52,8 @@ pub(crate) enum Way {
     Server {
         /// The server's base, with no `/` at its end.
         base: String,
-        /// The account's token.
-        token: Secret<String>,
+        /// The account's token, checked when it was given.
+        token: Credential,
     },
 }
 
@@ -242,6 +242,7 @@ impl Target {
         if place.is_empty() || place.len() > MOST_PLACE_BYTES || !named(place) {
             return Err(Error::of(Kind::BadPlace, vendor));
         }
+        let token = carried(token, vendor)?;
         Ok(Self::reached(
             vendor,
             Way::Api {
@@ -274,7 +275,9 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::BadPlace`] where `channel` is empty, longer than
-    /// [`MOST_PLACE_BYTES`], or holds a byte that is not printable ASCII.
+    /// [`MOST_PLACE_BYTES`], or holds a byte that is not printable ASCII;
+    /// [`Kind::BadToken`] where `token` is no [`Credential`] a header
+    /// carries as it is written.
     pub fn slack(token: Secret<String>, channel: &str) -> Result<Self, Error> {
         Self::api(Vendor::Slack, SLACK_API, token, channel, printable)
     }
@@ -299,7 +302,7 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::BadPlace`] where `channel` is not a Discord id: 1 to 20
-    /// digits.
+    /// digits; [`Kind::BadToken`] as [`slack`](Self::slack).
     pub fn discord(token: Secret<String>, channel: &str) -> Result<Self, Error> {
         Self::api(Vendor::Discord, DISCORD_API, token, channel, snowflake)
     }
@@ -326,7 +329,8 @@ impl Target {
     /// [`Kind::BadUrl`] where `homeserver` is no base, as
     /// [`slack_webhook`](Self::slack_webhook) refuses a URL, or has a
     /// query; [`Kind::BadPlace`] where `room` is not a room's id, `!` and
-    /// printable ASCII, at most [`MOST_PLACE_BYTES`].
+    /// printable ASCII, at most [`MOST_PLACE_BYTES`]; [`Kind::BadToken`] as
+    /// [`slack`](Self::slack).
     pub fn matrix(homeserver: &str, token: Secret<String>, room: &str) -> Result<Self, Error> {
         let base = base(homeserver, Vendor::Matrix)?;
         Self::api(Vendor::Matrix, &base, token, room, room_id)
@@ -340,13 +344,15 @@ impl Target {
     /// # Errors
     ///
     /// [`Kind::BadUrl`] where `server` is no base, as
-    /// [`matrix`](Self::matrix) refuses one.
+    /// [`matrix`](Self::matrix) refuses one; [`Kind::BadToken`] as
+    /// [`slack`](Self::slack).
     pub fn mastodon(
         server: &str,
         token: Secret<String>,
         statuses: Statuses,
     ) -> Result<Self, Error> {
         let base = base(server, Vendor::Mastodon)?;
+        let token = carried(token, Vendor::Mastodon)?;
         Ok(Self {
             statuses,
             ..Self::reached(Vendor::Mastodon, Way::Server { base, token })
@@ -440,6 +446,16 @@ impl Target {
             _ => None,
         }
     }
+}
+
+/// `token` checked as one a header carries as it is written, which
+/// `vendor` takes it in.
+///
+/// # Errors
+///
+/// [`Kind::BadToken`] where it is not.
+fn carried(token: Secret<String>, vendor: Vendor) -> Result<Credential, Error> {
+    Credential::new(token).map_err(|_| Error::of(Kind::BadToken, vendor))
 }
 
 /// `text` as the base of an API of `vendor`, with no `/` at its end.

@@ -30,6 +30,10 @@ pub enum Kind {
     /// [`MOST_PLACE_BYTES`](crate::MOST_PLACE_BYTES), or not written as the
     /// vendor writes its ids.
     BadPlace,
+    /// A token holds a byte that is not printable ASCII or a space, or a
+    /// space at an end, or is empty: its header cannot carry it as it is
+    /// written, so it is refused when it is given.
+    BadToken,
     /// A language is not two or three lower-case letters, as ISO 639
     /// writes it.
     BadLanguage,
@@ -87,6 +91,7 @@ impl Kind {
             Self::BadLink => "bad_link",
             Self::BadUrl => "bad_url",
             Self::BadPlace => "bad_place",
+            Self::BadToken => "bad_token",
             Self::BadLanguage => "bad_language",
             Self::BadId => "bad_id",
             Self::Unsupported => "unsupported",
@@ -120,6 +125,9 @@ impl fmt::Display for Kind {
                 "the URL is not https, or plain http to this machine, or has a login or a fragment"
             }
             Self::BadPlace => "the channel or the room is not one the vendor names",
+            Self::BadToken => {
+                "the token holds a character its header cannot carry as it is written"
+            }
             Self::BadLanguage => "the language is not two or three lower-case letters",
             Self::BadId => "the id of an earlier message is not one the vendor gives",
             Self::Unsupported => "the target cannot do what is asked of it",
