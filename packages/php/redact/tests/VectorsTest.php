@@ -24,6 +24,7 @@ use Lunarlight\Secret\SecretText;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use stdClass;
@@ -50,6 +51,13 @@ final class VectorsTest extends VectorsTestCase
     public static function slow(): array
     {
         return array_diff_key(parent::vectors(), self::vectors());
+    }
+
+    /** @return list<string> every vector, the slow ones among them */
+    #[Override]
+    public static function answered(): array
+    {
+        return array_map(strval(...), array_keys(parent::vectors()));
     }
 
     /**
