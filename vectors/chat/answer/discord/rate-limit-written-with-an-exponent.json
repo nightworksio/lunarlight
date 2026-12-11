@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "answer/discord/rate-limit-written-with-an-exponent",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531",
+      "agent": "DiscordBot (https://example.org/bot, 1.0)"
+    },
+    "status": 429,
+    "headers": [
+      [
+        "Retry-After",
+        "65"
+      ]
+    ],
+    "body": "{\"message\": \"You are being rate limited.\", \"retry_after\": 6.457e1, \"global\": false}"
+  },
+  "expect": {
+    "error": "rate_limited",
+    "status": 429,
+    "wait_ms": 64570
+  }
+}
