@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/seconds/past-the-longest-by-a-part-of-a-nanosecond",
+  "input": {
+    "text": "18446744073709551615.9999999991",
+    "unit": "seconds"
+  },
+  "expect": {
+    "ok": null
+  }
+}

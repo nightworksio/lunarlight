@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/seconds/a-first-digit-and-as-many-places-as-the-longest",
+  "input": {
+    "text": "1e19",
+    "unit": "seconds"
+  },
+  "expect": {
+    "ok": "10000000000000000000000000000"
+  }
+}

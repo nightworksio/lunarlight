@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/seconds/one-nanosecond",
+  "input": {
+    "text": "0.000000001",
+    "unit": "seconds"
+  },
+  "expect": {
+    "ok": "1"
+  }
+}

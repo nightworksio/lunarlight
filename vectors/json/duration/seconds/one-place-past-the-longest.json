@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/seconds/one-place-past-the-longest",
+  "input": {
+    "text": "1e20",
+    "unit": "seconds"
+  },
+  "expect": {
+    "ok": null
+  }
+}

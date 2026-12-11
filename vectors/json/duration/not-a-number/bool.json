@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/not-a-number/bool",
+  "input": {
+    "text": "true",
+    "unit": "seconds"
+  },
+  "expect": {
+    "ok": null
+  }
+}

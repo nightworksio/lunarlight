@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/seconds/the-longest",
+  "input": {
+    "text": "18446744073709551615.999999999",
+    "unit": "seconds"
+  },
+  "expect": {
+    "ok": "18446744073709551615999999999"
+  }
+}

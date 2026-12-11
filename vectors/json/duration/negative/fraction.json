@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/negative/fraction",
+  "input": {
+    "text": "-0.5",
+    "unit": "millis"
+  },
+  "expect": {
+    "ok": null
+  }
+}

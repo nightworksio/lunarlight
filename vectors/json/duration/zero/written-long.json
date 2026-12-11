@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/zero/written-long",
+  "input": {
+    "text": "-0.0e5",
+    "unit": "seconds"
+  },
+  "expect": {
+    "ok": "0"
+  }
+}

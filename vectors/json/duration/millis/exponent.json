@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/millis/exponent",
+  "input": {
+    "text": "1e3",
+    "unit": "millis"
+  },
+  "expect": {
+    "ok": "1000000000"
+  }
+}

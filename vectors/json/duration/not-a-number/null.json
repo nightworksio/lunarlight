@@ -1,0 +1,11 @@
+{
+  "component": "json",
+  "case": "duration/not-a-number/null",
+  "input": {
+    "text": "null",
+    "unit": "millis"
+  },
+  "expect": {
+    "ok": null
+  }
+}
