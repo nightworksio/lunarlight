@@ -194,7 +194,7 @@ impl Base {
             (Some("http"), Some(_)) => false,
             _ => return refused(Fault::Scheme),
         };
-        if parts.authority.unwrap_or_default().contains('@') {
+        if has_login(text) {
             return refused(Fault::Login);
         }
         let Some((_, host, _)) = agreed(text) else {
@@ -260,8 +260,12 @@ impl Base {
     }
 
     /// Whether `url` is below it, where its credential may go: of the same
-    /// origin, with a path that is its path, its `/` at the end left out,
-    /// and then a `/` and more.
+    /// origin, with no login, with a path that is its path, its `/` at the
+    /// end left out, and then a `/` and more.
+    ///
+    /// A URL with a login in it is below no base, as no base has one: a
+    /// client sends the login on as a credential of its own, beside the
+    /// base's.
     ///
     /// The path is compared as it is written, so it is below only where a
     /// client sends that path: one with a `\`, which a client reads as a
@@ -274,6 +278,7 @@ impl Base {
         let root = self.path().trim_end_matches('/');
         let path = split(url).path;
         origin_of(url).is_some_and(|origin| origin == self.origin())
+            && !has_login(url)
             && sent_as_written(path)
             && path
                 .strip_prefix(root)
@@ -353,6 +358,12 @@ pub fn led(url: &str) -> SecretText {
         Some(SecretText::plain(origin).then_secret(Secret::new(rest.to_owned())))
     });
     shown.unwrap_or_else(|| SecretText::secret(Secret::new(url.to_owned())))
+}
+
+/// Whether the authority of `url`, as RFC 3986 splits it, holds a login:
+/// a user, and perhaps a password, before an `@`.
+pub(crate) fn has_login(url: &str) -> bool {
+    split(url).authority.is_some_and(|authority| authority.contains('@'))
 }
 
 /// The bytes of a host written as a name that RFC 3986 leaves in the host

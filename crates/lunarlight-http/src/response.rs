@@ -6,7 +6,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_secret::SecretText;
 
-use crate::base::{led, origin_of};
+use crate::base::{has_login, led, origin_of};
 use crate::challenge::{self, Challenge, ChallengeError};
 use crate::cookie::SetCookie;
 use crate::date::{http_date, structured_date};
@@ -325,7 +325,10 @@ impl Response {
     /// so every language follows the same URL; a client that sends it reads
     /// a `%2e%2e` in its path as `..`, so a caller that holds its pages
     /// below a path holds the path it sends, as [`Base::holds`](crate::Base::holds)
-    /// does. The origin is the page's whatever the path. The URL is given
+    /// does. The origin is the page's whatever the path. A next page with
+    /// a login in its authority is at no origin: a client sends the login
+    /// on as a credential of its own, beside the one the listing carries,
+    /// and one client refuses such a URL where another sends it. The URL is given
     /// as [`led`](crate::base::led) gives one, its origin shown and the
     /// rest held as a secret, since a service signs the links it pages
     /// with.
@@ -335,15 +338,18 @@ impl Response {
     /// [`NextPageError::Links`] where the `Link` fields cannot be read, as
     /// [`links`](Self::links) refuses them, and
     /// [`NextPageError::Elsewhere`] where the next page is at another
-    /// origin than `page`, or `page` is no URL that a reference is resolved
-    /// against.
+    /// origin than `page`, or at none, or `page` is no URL that a reference
+    /// is resolved against.
     pub fn next_page(&self, page: &str) -> Result<Option<SecretText>, NextPageError> {
         let links = self.links().map_err(NextPageError::Links)?;
         let Some(next) = links.iter().find(|link| link.is("next")) else {
             return Ok(None);
         };
         let next = resolve(page, &next.target().expose());
-        let origin = next.as_deref().and_then(origin_of);
+        let origin = next
+            .as_deref()
+            .filter(|next| !has_login(next))
+            .and_then(origin_of);
         match next {
             Some(url) if origin.is_some() && origin == origin_of(page) => Ok(Some(led(&url))),
             _ => Err(NextPageError::Elsewhere(origin)),

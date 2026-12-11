@@ -556,6 +556,9 @@ fn a_next_page_elsewhere_or_unread_is_refused_with_why() {
         ),
         ("<ftp://r.example/x>; rel=next", None),
         ("<https://evil.example\\@r.example/>; rel=next", None),
+        // A login is sent on as a credential of its own.
+        ("<https://x:y@r.example/v2/a/tags/list?n=2>; rel=next", None),
+        ("<//x@r.example/x>; rel=next", None),
     ] {
         assert_eq!(
             next(link),

@@ -375,7 +375,8 @@ pub enum NextPageError {
     /// The next page is at another origin than the page that names it,
     /// the one it is at where it has one: an origin holds no credential,
     /// so it is shown. A page that is no URL a reference is resolved
-    /// against leads to none.
+    /// against leads to none, and a next page with a login in it is at
+    /// none.
     Elsewhere(Option<String>),
 }
 
