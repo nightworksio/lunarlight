@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/past-the-bound-the-answer-is-cautious",
+  "input": {
+    "globs": [
+      "a",
+      "b"
+    ],
+    "most_product": 3
+  },
+  "expect": {
+    "ok": true
+  }
+}

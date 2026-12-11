@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/at-the-bound-the-globs-are-compared",
+  "input": {
+    "globs": [
+      "a",
+      "b"
+    ],
+    "most_product": 4
+  },
+  "expect": {
+    "ok": false
+  }
+}

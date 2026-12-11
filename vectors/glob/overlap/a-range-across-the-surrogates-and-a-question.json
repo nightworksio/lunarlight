@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/a-range-across-the-surrogates-and-a-question",
+  "input": {
+    "globs": [
+      "[\ud7ff-\ue000]",
+      "?"
+    ],
+    "classes": true
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "glob",
+  "case": "overlap/classes-that-share-only-surrogates",
+  "input": {
+    "globs": [
+      "[\ud7ff-\ue000]",
+      "[!\ud7ff\ue000]"
+    ],
+    "classes": true
+  },
+  "expect": {
+    "ok": false
+  }
+}
