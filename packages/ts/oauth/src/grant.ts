@@ -99,7 +99,7 @@ interface Parts {
     readonly most: number;
     readonly agent: string | undefined;
     /**
-     * The first order or agent it was given that cannot be sent. It is kept whatever is
+     * The first order, bound or agent it was given that cannot be sent. It is kept whatever is
      * given after it, as the crate keeps it: a later call that replaces the value does not take
      * back that it was refused.
      */
@@ -268,10 +268,15 @@ export class Grant {
     /**
      * It, reading no more than `bytes` of the answer, nor more than {@link MOST_ANSWER_BYTES}, which
      * {@link Token.read} reads at most: for a caller that knows how long an answer its service
-     * gives, and bounds what a hostile one makes it hold.
+     * gives, and bounds what a hostile one makes it hold. {@link Grant.request} throws
+     * `bad_setting` for a bound that is no safe integer of 0 or more, which the crate's `usize`
+     * cannot hold, though another is given after it: `NaN` or one below 0 is no bound a reader can
+     * hold an answer to.
      */
     within(bytes: number): Grant {
-        return new Grant({ ...this.#parts, most: Math.min(this.#parts.most, bytes) });
+        return Number.isSafeInteger(bytes) && bytes >= 0
+            ? new Grant({ ...this.#parts, most: Math.min(this.#parts.most, bytes) })
+            : this.#refused(new Failure('bad_setting'));
     }
 
     /**

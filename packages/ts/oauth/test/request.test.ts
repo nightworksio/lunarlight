@@ -316,12 +316,27 @@ describe('a grant', () => {
         }
     });
 
+    test('takes a bound of a safe integer of 0 or more alone, and keeps a refusal a later bound replaces', () => {
+        expect(
+            Grant.clientCredentials().within(0).request(endpoint, Client.public('a')).mostBytes,
+        ).toBe(0);
+        for (const bytes of [Number.NaN, -1, 1.5, Infinity, 2 ** 53]) {
+            const refused = Grant.clientCredentials().within(bytes);
+            expect(kind(() => refused.request(endpoint, Client.public('a')))).toBe('bad_setting');
+            expect(kind(() => refused.within(16_384).request(endpoint, Client.public('a')))).toBe(
+                'bad_setting',
+            );
+        }
+    });
+
     test('keeps the first refusal whatever is given after it', () => {
         const kept = Grant.clientCredentials()
             .identified('')
             .order(['a', 'a'])
+            .within(-1)
             .identified('app')
-            .order(['client_id']);
+            .order(['client_id'])
+            .within(1);
         expect(kind(() => kept.request(endpoint, Client.public('a')))).toBe('bad_setting');
         const anything = Grant.prototype as unknown as { identified(agent: unknown): Grant };
         const named = anything.identified.call(Grant.clientCredentials(), 1);
