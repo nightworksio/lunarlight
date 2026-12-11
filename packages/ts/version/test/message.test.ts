@@ -69,6 +69,13 @@ test('white space is the characters Rust calls so', () => {
     expect(readBumps(`${GROUP.trimEnd()}\uFEFF\n`)?.updates[0]?.bump.to).toBe('2\uFEFF');
 });
 
+test('a long run of white space inside a line is read once', () => {
+    const run = ' '.repeat(MOST_MESSAGE_BYTES - GROUP.length - 64);
+    const started = performance.now();
+    expect(readBumps(`${GROUP}${run}x\n---\n${run.slice(0, 8)}x\n`)?.updates).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(1_000);
+});
+
 test('a declared count is what a u32 holds', () => {
     const declared = (count: string): number | undefined =>
         readBumps(`Bump the x group with ${count} updates\n\nUpdates \`a\` from 1 to 2\n`)

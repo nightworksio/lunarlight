@@ -1,8 +1,9 @@
 /**
- * What a dependency bot's pull request proposes, read from its title as the Rust crate
- * `lunarlight-version` reads it: the package, the version it goes from where the title says, and
- * the version it goes to. The shared vectors of `vectors/version/bump/` hold this package and the
- * crate to one answer; the crate's readers and order of versions are Rust's alone.
+ * What a dependency bot's pull request proposes, read from its title and its commit message as the
+ * Rust crate `lunarlight-version` reads them: the package, the version it goes from where the
+ * title says, and the version it goes to, and every package a message bumps. The shared vectors
+ * of `vectors/version/bump/` and `vectors/version/message/` hold this package and the crate to one
+ * answer; the crate's readers and order of versions are Rust's alone.
  *
  * - {@link readBumps}: every package a bot's commit message bumps, from its text and from the
  *   metadata block Dependabot appends, each update saying which of the two says it.

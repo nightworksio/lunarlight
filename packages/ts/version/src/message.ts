@@ -2,7 +2,12 @@
 // reads it, whose `message` module says why each rule is as it is: the packages in the text of the
 // body and in the `updated-dependencies:` block Dependabot appends, and which of the two says it.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import {
+    longerThan,
+    trimmedWhite,
+    trimmedWhiteEnd,
+    trimmedWhiteStart,
+} from '@nightworksio/lunarlight-bytes';
 
 import { type Bump, find, opened, readBump, starts, version } from './bump.ts';
 
@@ -78,11 +83,6 @@ function linesOf(message: string): string[] {
     );
 }
 
-/** What Rust calls white space: the characters of the Unicode property, not JavaScript's. */
-const SPACE = '[\\t-\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]';
-const TRIM_END = new RegExp(`${SPACE}+$`, 'u');
-const TRIM_START = new RegExp(`^${SPACE}+`, 'u');
-
 /**
  * The packages `message` bumps, where it is a dependency bot's: Dependabot's text and metadata
  * block, each update saying which of the two says it, the text's versions standing where they
@@ -103,7 +103,7 @@ export function readBumps(message: string): Bumps | undefined {
     let at = 1;
     const next = (): string | undefined => lines[at++];
     for (let line = next(); line !== undefined; line = next()) {
-        if (line === '---' && lines[at]?.replace(TRIM_END, '') === 'updated-dependencies:') {
+        if (line === '---' && trimmedWhiteEnd(lines[at] ?? '') === 'updated-dependencies:') {
             at += 1;
             entries = block(next);
             continue;
@@ -152,16 +152,24 @@ function sameBump(one: Bump, two: Bump): boolean {
     return one.package === two.package && one.from === two.from && one.to === two.to;
 }
 
-/** `bump` with what the block says of it, the block's entry that agrees on the version first. */
+/**
+ * `bump` with what the block says of it, taking the block's entry for the package: the first that
+ * agrees on the version, else the first with no version that reads, else the first.
+ */
 function merged(bump: Bump, entries: Entry[]): Update {
     const named = (entry: Entry): boolean => !entry.used && entry.name === bump.package;
-    const agrees = (entry: Entry): boolean => {
+    const said = (entry: Entry): Evidence => {
         const written = entry.version === undefined ? undefined : version(entry.version, false);
-        return written === undefined || written === bump.to;
+        if (written === undefined) {
+            return 'text';
+        }
+        return written === bump.to ? 'both' : 'text_over_metadata';
     };
-    const both = entries.find((entry) => named(entry) && agrees(entry));
-    const entry = both ?? entries.find(named);
-    if (entry === undefined) {
+    const [found] = (['both', 'text', 'text_over_metadata'] as const).flatMap((evidence) => {
+        const entry = entries.find((one) => named(one) && said(one) === evidence);
+        return entry === undefined ? [] : [{ entry, evidence }];
+    });
+    if (found === undefined) {
         return {
             bump,
             dependencyType: undefined,
@@ -170,13 +178,14 @@ function merged(bump: Bump, entries: Entry[]): Update {
             evidence: 'text',
         };
     }
+    const { entry, evidence } = found;
     entry.used = true;
     return {
         bump,
         dependencyType: entry.dependencyType,
         updateType: entry.updateType,
         group: entry.group,
-        evidence: both === undefined ? 'text_over_metadata' : 'both',
+        evidence,
     };
 }
 
@@ -233,7 +242,7 @@ function subjectOf(
 
 /** The update a line of the body says, in a single update's sentence or a group's line. */
 function sentence(line: string): Bump | undefined {
-    const trimmed = line.replace(TRIM_END, '');
+    const trimmed = trimmedWhiteEnd(line);
     let named: string;
     let rest: string;
     let stop: boolean;
@@ -323,7 +332,7 @@ function block(next: () => string | undefined): Entry[] {
         if (opens) {
             field = line.slice(2);
         } else if (line.startsWith(' ')) {
-            field = line.replace(TRIM_START, '');
+            field = trimmedWhiteStart(line);
         } else {
             break;
         }
@@ -348,12 +357,7 @@ function block(next: () => string | undefined): Entry[] {
         if (colon < 0) {
             continue;
         }
-        const written = unquoted(
-            field
-                .slice(colon + 1)
-                .replace(TRIM_START, '')
-                .replace(TRIM_END, ''),
-        );
+        const written = unquoted(trimmedWhite(field.slice(colon + 1)));
         if (longerThan(written, MOST_FIELD_BYTES)) {
             continue;
         }
