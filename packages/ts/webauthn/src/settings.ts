@@ -37,7 +37,7 @@ export type Backup = 'allowed' | 'refused';
  * certificates to a root the relying party gives for that format, and `packed` may also be signed
  * by the passkey itself. `compound` carries two or more statements of the other formats, each of
  * which must hold, and each of a format the relying party allows. `android-safetynet` is not read:
- * it is no longer issued.
+ * Google does not issue it, and it is refused as a format not read here.
  */
 export type Format = 'none' | 'packed' | 'tpm' | 'android-key' | 'fido-u2f' | 'apple' | 'compound';
 
