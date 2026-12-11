@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "link/lenient/unclosed-quote",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; title=\"x, <b>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": []
+  }
+}

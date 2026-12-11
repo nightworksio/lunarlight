@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/stray-close",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>>, <c>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "c",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

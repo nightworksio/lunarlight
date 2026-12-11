@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/control-in-quote",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; title=\"\u0001, y\", <d>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "d",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "link/lenient/escape-at-the-end",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; title=\"x\\"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": []
+  }
+}

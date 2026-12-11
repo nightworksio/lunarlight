@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "link/lenient/too-many-links-across-fields",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>"
+      ],
+      [
+        "Link",
+        "<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

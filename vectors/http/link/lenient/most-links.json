@@ -1,0 +1,337 @@
+{
+  "component": "http",
+  "case": "link/lenient/most-links",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,<a>,x"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      },
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

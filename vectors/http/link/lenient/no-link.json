@@ -1,0 +1,41 @@
+{
+  "component": "http",
+  "case": "link/lenient/no-link",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; rel=prev, nowhere, <c>; rel=next"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [
+          "prev"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "prev"
+          ]
+        ]
+      },
+      {
+        "target": "c",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}

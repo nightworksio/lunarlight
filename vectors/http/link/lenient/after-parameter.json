@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/after-parameter",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; rel=next x, <c>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "c",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

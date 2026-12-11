@@ -1,0 +1,29 @@
+{
+  "component": "http",
+  "case": "link/lenient/space-in-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a b>; rel=prev, <c>; rel=next"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "c",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/angle-in-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a<b>; rel=next, <c>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "c",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

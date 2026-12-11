@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/comma-in-quote",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>; title=\"x, y\" z, <d>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "d",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

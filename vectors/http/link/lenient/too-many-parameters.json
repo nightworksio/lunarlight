@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/too-many-parameters",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>;x;x;x;x;x;x;x;x;x;x;x;x;x;x;x;x;x, <b>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "b",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

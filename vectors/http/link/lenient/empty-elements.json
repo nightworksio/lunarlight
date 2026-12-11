@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/empty-elements",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        " , ,<a>,"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

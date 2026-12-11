@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/comma-in-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a b,c>; rel=x, <d>"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "d",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

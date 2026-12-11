@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "link/lenient/unclosed-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<a>, <b, <c"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "a",
+        "relations": [],
+        "parameters": []
+      }
+    ]
+  }
+}

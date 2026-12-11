@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "link/lenient/no-link-read",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "nowhere"
+      ]
+    ],
+    "reading": "lenient"
+  },
+  "expect": {
+    "ok": []
+  }
+}
