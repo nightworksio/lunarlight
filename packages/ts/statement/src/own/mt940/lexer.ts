@@ -3,9 +3,11 @@
 // message. Some exporters wrap each message in the SWIFT envelope, `{1:…}{2:…}{4:` before it and
 // `-}` after, and some do not.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+
 import { type Held, admitLine } from '../limit.ts';
 import { fieldTooLong } from '../refused.ts';
-import { bytesOf, lines, trimmedEnd } from '../text.ts';
+import { bytesOf, lines } from '../text.ts';
 
 /** A field: its tag, what follows the tag over its lines, and the line it opens on. */
 export interface Field {
@@ -60,7 +62,7 @@ export function fields(text: string, limits: Held): Field[] {
         found.push(open);
     }
     for (const field of found) {
-        field.content = trimmedEnd(field.content, /[\r\n]/);
+        field.content = trimmedEnd(field.content, '\r\n');
     }
     return found;
 }

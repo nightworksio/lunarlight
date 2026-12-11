@@ -2,35 +2,19 @@
 // is what the Rust crate counts: Unicode's, which has U+0085 and not the byte order mark that
 // JavaScript's `trim` takes off as well.
 
+import { trimmedWhite, trimmedWhiteEnd, trimmedWhiteStart } from '@nightworksio/lunarlight-bytes';
 import { CsvError, Limits, Reading } from '@nightworksio/lunarlight-csv';
 
 import { notText } from './refused.ts';
 
-/** The white space of Unicode, as a class of a regular expression. */
-const SPACE = String.raw`\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000`;
-const ONE_SPACE = new RegExp(`[${SPACE}]`);
-const LEADING = new RegExp(`^[${SPACE}]+`);
-const RUNS = new RegExp(`[${SPACE}]+`);
+/** The runs of Unicode's white space, which part words. */
+const RUNS = /[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/u;
 
 /** The byte order mark some exports open with. It is not part of the first field. */
 const BOM = '\ufeff';
 
-export const trimStart = (text: string): string => text.replace(LEADING, '');
-export const trimEnd = (text: string): string => trimmedEnd(text, ONE_SPACE);
-export const trim = (text: string): string => trimEnd(trimStart(text));
-
-/**
- * `text` without the characters `one` matches at its end. `one` matches a single character, and is
- * neither global nor sticky. The end is read a character at a time, where a pattern anchored at
- * the end would be tried again from every character of a long run.
- */
-export function trimmedEnd(text: string, one: RegExp): string {
-    let end = text.length;
-    while (one.test(text.charAt(end - 1))) {
-        end -= 1;
-    }
-    return text.slice(0, end);
-}
+// The white space at a text's edges is taken off by `bytes`, a character at a time.
+export { trimmedWhite as trim, trimmedWhiteEnd as trimEnd, trimmedWhiteStart as trimStart };
 
 /** The words of `text`, between its runs of white space. */
 export function words(text: string): string[] {
@@ -119,7 +103,7 @@ export function collapse(text: string): string {
  * blank states nothing, which is not the empty string.
  */
 export function stated(text: string): string | undefined {
-    const trimmed = trim(text);
+    const trimmed = trimmedWhite(text);
     return trimmed === '' ? undefined : trimmed;
 }
 

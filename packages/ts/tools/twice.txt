@@ -13,7 +13,6 @@ packages/ts/http/src/trim.ts:trimmed
 packages/ts/activitypub/src/request.ts:trimmedEnd
 packages/ts/config/src/ini.ts:trimmedEnd
 packages/ts/http/src/trim.ts:trimmedEnd
-packages/ts/statement/src/own/text.ts:trimmedEnd
 
 # Not in Q13: activitypub's tests catch a refusal's kind the same way.
 packages/ts/activitypub/test/delivery.test.ts:why
