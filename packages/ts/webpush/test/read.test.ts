@@ -1,10 +1,11 @@
 // What the vectors cannot hold of what is read: how an endpoint, a subscription, a message and an
 // answer are shown, and the bounds at their edges.
 import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { KeyError } from '@nightworksio/lunarlight-crypto';
+import { AgreementPublicKey, KeyError } from '@nightworksio/lunarlight-crypto';
+import { Base } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { inspect } from 'node:util';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import {
     ANSWER_KINDS,
@@ -60,6 +61,8 @@ test('its origin and host are written one way', () => {
         '[2001:db8::1]',
     ]);
     expect(Endpoint.of('https://[2001:db8::1]/push').host()).toBe('[2001:db8::1]');
+    // The colons that end a literal are its own as well.
+    expect(Endpoint.of('https://[2001:db8::]:8443/push').host()).toBe('[2001:db8::]');
 });
 
 test('an endpoint is an https URL with a host and no login or fragment, its bytes counted in UTF-8', () => {
@@ -190,6 +193,19 @@ test('the endpoint is read before the keys, and a key’s refusal is kept', () =
             expect(refused.cause).toBe(refused.key);
         }
     }
+});
+
+test('what is neither the URL’s refusal nor a key’s is not taken for one', () => {
+    const failure = new TypeError('no');
+    const fail = (): never => {
+        throw failure;
+    };
+    const url = vi.spyOn(Base, 'endpoint').mockImplementationOnce(fail);
+    expect(() => Endpoint.of(ENDPOINT)).toThrow(failure);
+    url.mockRestore();
+    const key = vi.spyOn(AgreementPublicKey, 'fromBase64url').mockImplementationOnce(fail);
+    expect(() => Subscription.fromBase64url(ENDPOINT, P256DH, Secret.of(AUTH))).toThrow(failure);
+    key.mockRestore();
 });
 
 test('the JSON a browser writes is read, within its bytes and its depth', () => {

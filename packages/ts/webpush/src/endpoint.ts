@@ -55,9 +55,10 @@ export class Endpoint {
      */
     host(): string {
         const authority = this.origin().slice(HTTPS.length);
-        // An IPv6 literal is in brackets, and its colons are no port's.
-        const bracket = authority.indexOf(']');
-        return bracket === -1 ? (authority.split(':')[0] ?? '') : authority.slice(0, bracket + 1);
+        // An IPv6 literal is in brackets, and its colons are no port's: the port's is the first
+        // after them.
+        const colon = authority.indexOf(':', authority.indexOf(']') + 1);
+        return colon === -1 ? authority : authority.slice(0, colon);
     }
 
     /** The endpoint as it was given, for the client that posts to it. */
