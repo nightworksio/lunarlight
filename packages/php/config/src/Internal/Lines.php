@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Config\Internal;
 
+use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Config\ConfigError;
 use Lunarlight\Config\Limits;
@@ -58,33 +59,13 @@ final class Lines
         return $break !== false && $break > 0 && $text[$break - 1] === "\r" ? "\r\n" : "\n";
     }
 
-    /** Rust's white space, Unicode's, which `QChar::isSpace` takes too, as a class of a pattern. */
-    public const string WHITE = '\x{9}-\x{D}\x{20}\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}'
-        . '\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}';
-
     /**
-     * `text` with Unicode's white space at its edges taken off, as Rust's `trim` takes it, a
-     * character at a time from each end; a text that is not UTF-8 as it is.
+     * `text` with Unicode's white space at its edges taken off, as Rust's `trim` takes it, which
+     * `QChar::isSpace` takes too; a text that is not UTF-8 as it is.
      */
     public static function trimmed(#[SensitiveParameter] string $text): string
     {
-        if (!mb_check_encoding($text, 'UTF-8')) {
-            return $text;
-        }
-        $characters = mb_str_split($text, 1, 'UTF-8');
-        [$start, $end] = [0, \count($characters)];
-        $white = static fn(
-            #[SensitiveParameter]
-            string $character,
-        ): bool => preg_match('/^[' . self::WHITE . ']$/u', $character) === 1;
-        while ($start < $end && $white($characters[$start])) {
-            ++$start;
-        }
-        while ($end > $start && $white($characters[$end - 1])) {
-            --$end;
-        }
-
-        return implode('', \array_slice($characters, $start, $end - $start));
+        return Utf8::is($text) ? Text::trimmed($text) : $text;
     }
 
     /** Where the line that byte `at` is on starts: past the last `\n` or `\r` before it. */
