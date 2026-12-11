@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/agent-holding-a-line-break",
+  "input": {
+    "forge": "github",
+    "agent": "app/1.0\r\nX-Admin: 1",
+    "call": {
+      "pulls": {
+        "which": "open"
+      }
+    }
+  },
+  "expect": {
+    "error": "value",
+    "at": 7
+  }
+}
