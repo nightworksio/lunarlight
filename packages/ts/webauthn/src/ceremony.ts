@@ -44,6 +44,11 @@ export interface User {
     readonly displayName: string;
 }
 
+/** What a ceremony is for: the user it registers a passkey for, or the passkeys it allows. */
+type Stage =
+    | { readonly user: Uint8Array<ArrayBuffer> }
+    | { readonly allowed: readonly Uint8Array<ArrayBuffer>[] };
+
 /**
  * A ceremony that is waiting for the browser's answer: its challenge, when it was issued, and the
  * user it registers for or the passkeys it allows. It is written as JSON, the same in every
@@ -52,26 +57,18 @@ export interface User {
 export class Ceremony {
     readonly #challenge: Uint8Array<ArrayBuffer>;
     readonly #issued: number;
-    readonly #user: Uint8Array<ArrayBuffer> | undefined;
-    readonly #allowed: readonly Uint8Array<ArrayBuffer>[] | undefined;
+    readonly #stage: Stage;
 
     /** @internal */
-    constructor(
-        challenge: Uint8Array<ArrayBuffer>,
-        issued: number,
-        stage:
-            | { readonly user: Uint8Array<ArrayBuffer> }
-            | { readonly allowed: readonly Uint8Array<ArrayBuffer>[] },
-    ) {
+    constructor(challenge: Uint8Array<ArrayBuffer>, issued: number, stage: Stage) {
         this.#challenge = challenge;
         this.#issued = issued;
-        this.#user = 'user' in stage ? stage.user : undefined;
-        this.#allowed = 'allowed' in stage ? stage.allowed : undefined;
+        this.#stage = stage;
     }
 
     /** Whether it registers a passkey, and not asks for one. */
     isRegistration(): boolean {
-        return this.#user !== undefined;
+        return 'user' in this.#stage;
     }
 
     /** When its challenge was issued, in seconds since 1970. */
@@ -86,12 +83,12 @@ export class Ceremony {
 
     /** The handle of the user it registers a passkey for, where it does. @internal */
     user(): Uint8Array<ArrayBuffer> | undefined {
-        return this.#user;
+        return 'user' in this.#stage ? this.#stage.user : undefined;
     }
 
     /** The passkeys it allows, where it asks for one; none where any is taken. @internal */
     allowed(): readonly Uint8Array<ArrayBuffer>[] | undefined {
-        return this.#allowed;
+        return 'allowed' in this.#stage ? this.#stage.allowed : undefined;
     }
 
     /**
@@ -108,18 +105,19 @@ export class Ceremony {
     /** The ceremony as JSON: an object of its members by name, in the order of their names. */
     toJson(): string {
         const challenge = base64url(this.#challenge);
-        return this.#user === undefined
+        const stage = this.#stage;
+        return 'user' in stage
             ? JSON.stringify({
-                  allowed: (this.#allowed ?? []).map((id) => base64url(id)),
-                  challenge,
-                  issued: this.#issued,
-                  type: 'authentication',
-              })
-            : JSON.stringify({
                   challenge,
                   issued: this.#issued,
                   type: 'registration',
-                  user: base64url(this.#user),
+                  user: base64url(stage.user),
+              })
+            : JSON.stringify({
+                  allowed: stage.allowed.map((id) => base64url(id)),
+                  challenge,
+                  issued: this.#issued,
+                  type: 'authentication',
               });
     }
 

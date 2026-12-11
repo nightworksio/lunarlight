@@ -76,9 +76,8 @@ export async function register(
         id: attested.id,
         aaguid: attested.aaguid,
         key,
-        // A key read names its algorithm, one there is, so this is never the 0 that stands in
-        // for none.
-        algorithm: Number(algorithm ?? 0n),
+        // A key read names its algorithm, one there is.
+        algorithm: Number(algorithm),
     };
     const attestation = await checked(verify, format, object.statement, signed, settings, now);
     return {
