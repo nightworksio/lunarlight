@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "again/hint/millis-with-an-exponent",
+  "input": {
+    "hints": [
+      {
+        "path": [
+          "retry_after_ms"
+        ],
+        "unit": "millis"
+      }
+    ],
+    "sent": 0,
+    "answer": {
+      "status": 429,
+      "headers": [
+        [
+          "Retry-After",
+          "9"
+        ]
+      ],
+      "body": "{\"retry_after_ms\": 1e3}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 1000
+    }
+  }
+}
