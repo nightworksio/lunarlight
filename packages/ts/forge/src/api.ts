@@ -7,7 +7,7 @@ import {
     type HttpRequest,
     type Plain,
     percentForm,
-    withHeader,
+    withHeaders,
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -307,7 +307,7 @@ export class Api {
     /**
      * A request with `method` to `url`, with the headers the forge reads and the token, and `body`
      * where it has one: a `Secret` where it holds what a file holds, so that it is not shown. Each
-     * header is given through http's `withHeader`, so an agent that cannot be written as one header,
+     * header is given through http's `withHeaders`, so an agent that cannot be written as one header,
      * which would end the header and add another, is a `HeaderError`.
      *
      * @internal
@@ -344,7 +344,7 @@ export class Api {
             body,
             mostBytes: this.#limits.mostAnswer(),
         };
-        return headers.reduce((request, [name, value]) => withHeader(request, name, value), bare);
+        return withHeaders(bare, headers);
     }
 }
 
