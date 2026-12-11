@@ -65,9 +65,7 @@ final class VectorsTest extends VectorsTestCase
             [$name, $value] = $header;
             self::assertIsString($name);
             self::assertIsString($value);
-            // A list is handed over as it was read, so a U+0000 in a header is still what
-            // stands for it.
-            $headers[$name][] = str_replace(Vector::NUL, "\0", $value);
+            $headers[$name][] = $value;
         }
         $now = new DateTimeImmutable($input->text('now'));
         $body = $input->maybe('body') ?? base64_decode($input->maybe('body_base64') ?? '', true);
