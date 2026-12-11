@@ -155,6 +155,7 @@ function orElse(named: readonly number[], fallback: readonly number[]): number[]
 function positioned(positions: readonly number[], count: number): number[] {
     const places = new Set<number>();
     for (const position of positions) {
+        // Stryker disable next-line EqualityOperator: no position is 0, the one place `>` and `>=` part.
         const place = position > 0 ? position - 1 : count + position;
         if (place >= 0 && place < count) {
             places.add(place);
@@ -180,6 +181,9 @@ export function walk(rule: Rule, start: number, ends: Ends): Walked {
     let examined = 0;
     /** 'go', 'done' or 'cut' for the time `seconds`. */
     const offer = (seconds: number): 'go' | 'done' | 'cut' => {
+        // A start past the last day or the `UNTIL` ends the walk here, and so does the time offered
+        // after it, as it is later still, where `<=` would read the start as one before it.
+        // Stryker disable next-line EqualityOperator: as said above, the walk ends with the same times either way.
         if (seconds < start) {
             return 'go';
         }
@@ -249,8 +253,10 @@ function periods(
     const times = hours.flatMap((hour) =>
         minutes.flatMap((minute) => seconds.map((second) => hour * 3600 + minute * 60 + second)),
     );
-    // The `index`-th week starts on `7 * index` plus this, from 1970.
-    const weekOffset = (((filter.weekStart - 3) % 7) + 7) % 7;
+    // The `index`-th week starts on `7 * index` plus this, from 1970. The 1st of January 1970 was a
+    // Thursday, so the first Monday was four days on, and a week from another day starts as many
+    // days later again; a whole week more starts the same weeks.
+    const weekOffset = filter.weekStart + 4;
     const indexOf = (day: number): number => {
         const [year, month] = civil(day);
         switch (rule.frequency) {
@@ -298,8 +304,8 @@ function periods(
             rule.positions.length === 0 ? upTo(count) : positioned(rule.positions, count);
         const found = places.map(
             (place) =>
-                (days[Math.floor(place / times.length)] ?? 0) * DAY +
-                (times[place % times.length] ?? 0),
+                Number(days[Math.floor(place / times.length)]) * DAY +
+                Number(times[place % times.length]),
         );
         if (offerAll(found)) {
             return;
@@ -324,7 +330,8 @@ function withinDays(
     const hours = orElse(rule.hours, upTo(24));
     const minutes = orElse(rule.minutes, unit <= 60 ? upTo(60) : [Math.floor((of % 3600) / 60)]);
     const seconds = orElse(rule.seconds, unit === 1 ? upTo(60) : [of % 60]);
-    // The periods of a day the rule names, by their place in the day, and the times within one.
+    // The periods of a day the rule names, by their place in the day, and the times within one:
+    // each in order, as the lists are sorted and each part rises within the one before it.
     const periods = new Set<number>();
     const within = new Set<number>();
     for (const hour of hours) {
@@ -336,16 +343,17 @@ function withinDays(
             }
         }
     }
-    const inner = [...within].sort((a, b) => a - b);
+    const inner = [...within];
     const picked =
         rule.positions.length === 0
             ? inner
-            : positioned(rule.positions, inner.length).map((place) => inner[place] ?? 0);
+            : positioned(rule.positions, inner.length).map((place) => Number(inner[place]));
     const interval = rule.interval;
     const firstPlace = Math.floor(start / unit);
-    // The periods by their remainder over the interval, so that a day's are found at once.
+    // The periods by their remainder over the interval, so that a day's are found at once. Where the
+    // interval is longer than a day, each period is a remainder of its own.
     const buckets = new Map<number, number[]>();
-    for (const place of [...periods].sort((a, b) => a - b)) {
+    for (const place of periods) {
         const remainder = place % interval;
         const bucket = buckets.get(remainder);
         if (bucket === undefined) {
@@ -369,12 +377,7 @@ function withinDays(
             return;
         }
         if (filter.passes(day)) {
-            const aligned =
-                interval <= perDay
-                    ? (buckets.get(place - dayPlace) ?? [])
-                    : periods.has(place - dayPlace)
-                      ? [place - dayPlace]
-                      : [];
+            const aligned = buckets.get(place - dayPlace) ?? [];
             const found = aligned.flatMap((each) =>
                 picked.map((offset) => (dayPlace + each) * unit + offset),
             );
