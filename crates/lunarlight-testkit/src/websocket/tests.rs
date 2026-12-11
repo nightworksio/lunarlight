@@ -84,6 +84,44 @@ fn what_strays_from_the_script_fails_and_is_named() {
 }
 
 #[test]
+fn each_step_strayed_from_is_named_with_the_place_opened() {
+    let sockets = ScriptedWebSockets::default()
+        .opening(
+            GATEWAY,
+            ScriptedWebSocket::default()
+                .receives(Received::Heard)
+                .expects_binary([1, 2])
+                .silent()
+                .breaks(UnansweredKind::Broken),
+        )
+        .opening("wss://other.example/", ScriptedWebSocket::default());
+    let mut socket = finished(sockets.open(Handshake::new(GATEWAY))).unwrap();
+    let early = finished(socket.send("hello".into())).unwrap_err();
+    assert_eq!(early.reason(), "the test scripted something else");
+    assert_eq!(finished(socket.receive()), Ok(Received::Heard));
+    assert!(finished(socket.ping()).is_err());
+    finished(socket.send_binary(vec![1, 2])).unwrap();
+    assert!(finished(socket.send("hello".into())).is_err());
+    let mut other = finished(sockets.open(Handshake::new("wss://other.example/"))).unwrap();
+    // A failure names the place opened, as the script for it does not.
+    let nothing = finished(other.receive()).unwrap_err();
+    assert_eq!(
+        nothing.to_string(),
+        "wss://other.example/ broke off before it answered: the test scripted something else"
+    );
+    assert_eq!(
+        sockets.finish().unwrap_err().to_string(),
+        "what was asked is not what was scripted\n\
+         - asked, and not scripted: T: hello, where the script has S: Heard\n\
+         - asked, and not scripted: PING, where the script has a binary message of 2 bytes\n\
+         - asked, and not scripted: T: hello, where the script has silence\n\
+         - asked, and not scripted: a receive, where the script has nothing more\n\
+         - scripted, and not asked: silence\n\
+         - scripted, and not asked: a socket that is broken"
+    );
+}
+
+#[test]
 fn a_late_message_lost_to_a_deadline_is_received_next() {
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);

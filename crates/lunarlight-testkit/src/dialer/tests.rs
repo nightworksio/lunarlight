@@ -107,6 +107,37 @@ fn what_strays_from_the_script_fails_and_is_named() {
 }
 
 #[test]
+fn tls_where_the_script_has_silence_or_a_break_strays_and_names_the_place_dialed() {
+    let other = Dial::plain("mail.example", 25).unwrap();
+    let dialer = ScriptedDialer::default()
+        .opening(&submission(), ScriptedStream::default().silent())
+        .opening(
+            &other,
+            ScriptedStream::default().breaks(UnansweredKind::Broken),
+        );
+    let mut silent = finished(dialer.dial(submission())).unwrap();
+    let strayed = finished(silent.start_tls()).unwrap_err();
+    assert_eq!(
+        strayed.to_string(),
+        "mail.example:587 broke off before it answered: the test scripted something else"
+    );
+    let mut broken = finished(dialer.dial(other)).unwrap();
+    let strayed = finished(broken.start_tls()).unwrap_err();
+    assert!(
+        strayed.to_string().starts_with("mail.example:25 "),
+        "{strayed}"
+    );
+    assert_eq!(
+        dialer.finish().unwrap_err().to_string(),
+        "what was asked is not what was scripted\n\
+         - asked, and not scripted: TLS, where the script has silence\n\
+         - asked, and not scripted: TLS, where the script has a connection that is broken\n\
+         - scripted, and not asked: silence\n\
+         - scripted, and not asked: a connection that is broken"
+    );
+}
+
+#[test]
 fn tls_is_refused_while_bytes_wait_unread_and_once_it_is_on() {
     let dialer = ScriptedDialer::default().opening(
         &submission(),
