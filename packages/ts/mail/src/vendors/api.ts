@@ -5,6 +5,7 @@ import { base64, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Authorization,
     Base,
+    Credential,
     type HttpRequest,
     type HttpResponse,
     type IdempotencyKey,
@@ -160,12 +161,16 @@ export class Api {
         });
     }
 
-    /** Postmark's Email API at {@link POSTMARK_API}, sending through the server whose token is `token`. */
+    /**
+     * Postmark's Email API at {@link POSTMARK_API}, sending through the server whose token is
+     * `token`. It throws a `bad_credentials` {@link VendorError} where `token` is no `Credential` a
+     * header carries as it is written.
+     */
     static postmark(token: Secret): Api {
         return Api.#named(
             'postmark',
             POSTMARK_API,
-            ['X-Postmark-Server-Token', SecretText.of(token)],
+            ['X-Postmark-Server-Token', carried(token, 'postmark').value()],
             MOST_POSTMARK_BYTES,
         );
     }
@@ -173,10 +178,11 @@ export class Api {
     /**
      * Resend's API at {@link RESEND_API}, sending with the API key `key`. Resend refuses a request
      * that names no `User-Agent`, so a caller whose client sends none says who it is with
-     * {@link Api.identified}.
+     * {@link Api.identified}. It throws a `bad_credentials` {@link VendorError} where `key` is no
+     * `Credential` a header carries as it is written.
      */
     static resend(key: Secret): Api {
-        return Api.#named('resend', RESEND_API, bearer(key), MOST_RESEND_BYTES);
+        return Api.#named('resend', RESEND_API, bearer(carried(key, 'resend')), MOST_RESEND_BYTES);
     }
 
     /**
@@ -206,7 +212,8 @@ export class Api {
     /**
      * Microsoft Graph at {@link GRAPH_API}, sending from the mailbox of `user`, its id or its user
      * principal name, with an app's access token `token` granted `Mail.Send`. It throws a
-     * `bad_user` {@link VendorError} where `user` is empty, `.` or `..`, which no path segment names.
+     * `bad_user` {@link VendorError} where `user` is empty, `.` or `..`, which no path segment
+     * names, and a `bad_credentials` one as {@link Api.graphMe} does.
      */
     static graph(user: string, token: Secret): Api {
         if (user === '' || user === '.' || user === '..') {
@@ -215,9 +222,13 @@ export class Api {
         return new Api({ ...Api.graphMe(token).#settings, user });
     }
 
-    /** Microsoft Graph at {@link GRAPH_API}, sending from the mailbox of the user who signed in, `/me`. */
+    /**
+     * Microsoft Graph at {@link GRAPH_API}, sending from the mailbox of the user who signed in,
+     * `/me`. It throws a `bad_credentials` {@link VendorError} where `token` is no `Credential` a
+     * header carries as it is written.
+     */
     static graphMe(token: Secret): Api {
-        return Api.#named('graph', GRAPH_API, bearer(token), MOST_GRAPH_BYTES);
+        return Api.#named('graph', GRAPH_API, bearer(carried(token, 'graph')), MOST_GRAPH_BYTES);
     }
 
     /**
@@ -357,9 +368,22 @@ function unsupported(settings: Settings, extras: Extras): void {
     }
 }
 
+/**
+ * `credential` checked as one a header carries as it is written, which `provider` takes it in: a
+ * `bad_credentials` {@link VendorError} where it is not.
+ */
+function carried(credential: Secret, provider: Provider): Credential {
+    try {
+        return Credential.of(credential);
+    } catch {
+        // A credential is taken whole or refused with a `CredentialError`, and nothing else.
+        throw new VendorError('bad_credentials', provider);
+    }
+}
+
 /** `token` as the `Authorization` of a bearer token. */
-function bearer(token: Secret): readonly [string, SecretText] {
-    return ['Authorization', SecretText.of('Bearer ').thenSecret(token)];
+function bearer(token: Credential): readonly [string, SecretText] {
+    return ['Authorization', token.under('Bearer')];
 }
 
 /**

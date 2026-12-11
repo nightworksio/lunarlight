@@ -150,6 +150,33 @@ test('a Mailgun key HTTP Basic cannot carry is refused when it is given', () => 
     expect(refused(() => Api.mailgun('mg/example.org', Secret.of('k\n'))).kind).toBe('bad_domain');
 });
 
+test('a token a header cannot carry as it is is refused when it is given', () => {
+    for (const uncarried of [
+        't0ken\n',
+        't0ken\r\nX-Other: 1',
+        ' t0ken',
+        't0ken ',
+        '',
+        't\u00f6ken',
+    ]) {
+        const token = Secret.of(uncarried);
+        for (const [made, provider] of [
+            [() => Api.postmark(token), 'postmark'],
+            [() => Api.resend(token), 'resend'],
+            [() => Api.graphMe(token), 'graph'],
+            [() => Api.graph('u@example.org', token), 'graph'],
+        ] as const) {
+            const error = refused(made);
+            expect([error.kind, error.provider], JSON.stringify(uncarried)).toEqual([
+                'bad_credentials',
+                provider,
+            ]);
+        }
+    }
+    // A user that names no mailbox is refused first, as it is the caller's own text and no secret.
+    expect(refused(() => Api.graph('..', Secret.of('t\n'))).kind).toBe('bad_user');
+});
+
 test('an inline part needs html through every provider', () => {
     const logo = Attachment.of('logo.png', 'image/png', new Uint8Array([1])).inline(
         'logo@example.org',
