@@ -61,6 +61,15 @@ test('a time past the last there is holds a value for as long as the process run
     expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] [REDACTED]');
 });
 
+test('a time before the first there is holds a value for as long as the process runs', () => {
+    const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
+    const learned = new Learned(8).timed(clock).margin(1);
+    // A second before the first time there is, and a second's margin, end at that very time.
+    learned.keepUntil(new Secret('another value'), new Date(-377_705_023_202_000));
+    learned.keepUntil(new Secret(SECRET), new Date(-377_705_023_202_001));
+    expect(learned.redactor().text(`${SECRET} another value`)).toBe('[REDACTED] another value');
+});
+
 test('a value is let go after its time, and then no longer crowds', () => {
     const clock = new StoppedClock(new Date('1970-01-01T00:00:00Z'));
     const learned = new Learned(8).timed(clock).retained(1).crowdedPast(1);
