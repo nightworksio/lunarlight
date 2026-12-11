@@ -105,14 +105,17 @@ final class Session
      * asking again with the same token is refused again.
      */
     private const array REFUSED = [
-        'invalid_auth',
-        'not_authed',
+        'access_denied',
         'account_inactive',
-        'token_revoked',
-        'token_expired',
-        'not_allowed_token_type',
+        'ekm_access_denied',
+        'invalid_auth',
+        'invalid_token',
         'missing_scope',
         'no_permission',
+        'not_allowed_token_type',
+        'not_authed',
+        'token_expired',
+        'token_revoked',
     ];
 
     /** A refusal named the way Slack names one: a short word of lower-case letters and `_`. */
