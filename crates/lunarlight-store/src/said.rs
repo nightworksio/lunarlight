@@ -181,11 +181,11 @@ mod tests {
         assert_eq!(said.statement(), None);
         assert_eq!(said.offset(), None);
 
-        let unread = Said::new("near \"SELEC\": syntax error")
+        let unread = Said::new("near \"PICK\": syntax error")
             .with_sqlite_code(1)
-            .with_statement("SELEC 1", Some(0));
+            .with_statement("PICK 1", Some(0));
         assert_eq!(unread.sqlite_code(), Some(1));
-        assert_eq!(unread.statement(), Some("SELEC 1"));
+        assert_eq!(unread.statement(), Some("PICK 1"));
         assert_eq!(unread.offset(), Some(0));
         assert_eq!(unread.severity(), None);
         assert_eq!(unread.sqlstate(), None);
