@@ -2348,7 +2348,6 @@ dependencies = [
  "lunarlight-version",
  "serde",
  "serde_json",
- "sha2",
  "url",
 ]
 

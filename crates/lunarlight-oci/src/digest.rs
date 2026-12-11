@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use sha2::{Digest as _, Sha512};
+use lunarlight_crypto::Hash;
 
 use crate::error::{Error, Kind};
 
@@ -35,20 +35,22 @@ impl Algorithm {
         }
     }
 
-    /// How many hexadecimal digits its value is written in.
-    const fn digits(self) -> usize {
+    /// The hash it is.
+    const fn hash(self) -> Hash {
         match self {
-            Self::Sha256 => 64,
-            Self::Sha512 => 128,
+            Self::Sha256 => Hash::Sha256,
+            Self::Sha512 => Hash::Sha512,
         }
+    }
+
+    /// How many hexadecimal digits its value is written in: two to a byte.
+    const fn digits(self) -> usize {
+        self.hash().length().saturating_mul(2)
     }
 
     /// The value of `bytes`, in lower-case hexadecimal.
     fn hex(self, bytes: &[u8]) -> String {
-        match self {
-            Self::Sha256 => lunarlight_crypto::Digest::of(bytes).hex(),
-            Self::Sha512 => base16ct::lower::encode_string(&Sha512::digest(bytes)),
-        }
+        base16ct::lower::encode_string(&self.hash().digest(bytes))
     }
 }
 
