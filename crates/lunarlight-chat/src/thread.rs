@@ -130,8 +130,8 @@ impl Thread {
     /// Whether it has no message, which a thread never is: a post of no
     /// text is one message, its title.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.parts.is_empty()
+    pub const fn is_empty(&self) -> bool {
+        false
     }
 
     /// The text of message `index` in the vendor's markup, the title and
