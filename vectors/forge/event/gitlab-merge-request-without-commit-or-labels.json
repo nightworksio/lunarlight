@@ -1,0 +1,64 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-merge-request-without-commit-or-labels",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ],
+      [
+        "User-Agent",
+        "GitLab/17.6.0"
+      ],
+      [
+        "X-Gitlab-Event",
+        "Merge Request Hook"
+      ],
+      [
+        "X-Gitlab-Event-UUID",
+        "13792a34-cac6-4fda-95a8-c58e00a3954e"
+      ],
+      [
+        "X-Gitlab-Instance",
+        "https://gitlab.example.com"
+      ],
+      [
+        "X-Gitlab-Token",
+        "secret-token"
+      ]
+    ],
+    "body": "{\"object_kind\": \"merge_request\", \"event_type\": \"merge_request\", \"user\": {\"id\": 1, \"name\": \"Administrator\", \"username\": \"root\", \"avatar_url\": \"http://www.gravatar.com/avatar/e64c7d89f26bd1972efa854d13d7dd61?s=40&d=identicon\", \"email\": \"admin@example.com\"}, \"project\": {\"id\": 1, \"name\": \"Gitlab Test\", \"web_url\": \"http://example.com/gitlabhq/gitlab-test\", \"namespace\": \"GitlabHQ\", \"path_with_namespace\": \"gitlabhq/gitlab-test\", \"default_branch\": \"master\"}, \"object_attributes\": {\"id\": 99, \"iid\": 1, \"target_branch\": \"master\", \"source_branch\": \"ms-viewport\", \"source_project_id\": 14, \"author_id\": 51, \"assignee_ids\": [6], \"title\": \"MS-Viewport\", \"created_at\": \"2013-12-03T17:23:34Z\", \"updated_at\": \"2013-12-03T17:23:34Z\", \"milestone_id\": null, \"state\": \"closed\", \"blocking_discussions_resolved\": true, \"work_in_progress\": false, \"draft\": false, \"first_contribution\": true, \"merge_status\": \"unchecked\", \"target_project_id\": 14, \"description\": \"\", \"url\": \"http://example.com/diaspora/merge_requests/1\", \"action\": \"close\"}, \"changes\": {\"updated_at\": {\"previous\": \"2017-09-15 16:50:55 UTC\", \"current\": \"2017-09-15 16:52:00 UTC\"}}, \"repository\": {\"name\": \"Gitlab Test\", \"url\": \"http://example.com/gitlabhq/gitlab-test.git\", \"description\": \"Aut reprehenderit ut est.\", \"homepage\": \"http://example.com/gitlabhq/gitlab-test\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Merge Request Hook",
+      "kind": "pull_request",
+      "event": {
+        "repository": "gitlabhq/gitlab-test",
+        "action": "closed",
+        "said": "close",
+        "before": null,
+        "pull": {
+          "number": 1,
+          "title": "MS-Viewport",
+          "body": "",
+          "state": "closed",
+          "draft": false,
+          "author": null,
+          "base": "master",
+          "head": "ms-viewport",
+          "head_sha": null,
+          "merged_by": null,
+          "labels": [],
+          "url": "http://example.com/diaspora/merge_requests/1",
+          "created": "2013-12-03T17:23:34Z",
+          "updated": "2013-12-03T17:23:34Z",
+          "merged": null,
+          "closed": null
+        }
+      }
+    }
+  }
+}
