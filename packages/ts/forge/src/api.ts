@@ -7,6 +7,7 @@ import {
     type HttpRequest,
     type Plain,
     percentForm,
+    withHeader,
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -183,7 +184,11 @@ export class Api {
         return new Api(this.#forge, this.#base, access, this.#agent, this.#limits);
     }
 
-    /** The same API, each request saying it is sent by `agent`, in place of {@link AGENT}. */
+    /**
+     * The same API, each request saying it is sent by `agent`, in place of {@link AGENT}. An agent
+     * that cannot be written as one header makes each request http's `HeaderError` where it is
+     * made.
+     */
     identified(agent: string): Api {
         return new Api(this.#forge, this.#base, this.#token, agent, this.#limits);
     }
@@ -301,7 +306,9 @@ export class Api {
 
     /**
      * A request with `method` to `url`, with the headers the forge reads and the token, and `body`
-     * where it has one: a `Secret` where it holds what a file holds, so that it is not shown.
+     * where it has one: a `Secret` where it holds what a file holds, so that it is not shown. Each
+     * header is given through http's `withHeader`, so an agent that cannot be written as one header,
+     * which would end the header and add another, is a `HeaderError`.
      *
      * @internal
      */
@@ -330,13 +337,14 @@ export class Api {
         if (body !== undefined) {
             headers.push(['Content-Type', SecretText.of(JSON_MEDIA)]);
         }
-        return {
+        const bare: HttpRequest = {
             method,
             url: SecretText.of(url),
-            headers,
+            headers: [],
             body,
             mostBytes: this.#limits.mostAnswer(),
         };
+        return headers.reduce((request, [name, value]) => withHeader(request, name, value), bare);
     }
 }
 
