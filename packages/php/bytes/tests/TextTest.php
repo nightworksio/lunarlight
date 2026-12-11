@@ -24,11 +24,17 @@ final class TextTest extends TestCase
             self::assertSame('a b', Text::trimmed("{$space}a b{$space}{$space}"), dechex($point));
             self::assertSame('', Text::trimmed($space), dechex($point));
             self::assertSame(['a', 'b'], Text::words("{$space}a{$space}{$space}b"), dechex($point));
+            self::assertTrue(Text::white($space), dechex($point));
+            self::assertFalse(Text::white("{$space}{$space}"), dechex($point));
         }
         foreach ([0x1C, 0x1F, 0x200B, 0x2060, 0xFEFF, 0x180E] as $point) {
             $other = mb_chr($point, 'UTF-8');
             self::assertSame($other, Text::trimmed($other), dechex($point));
             self::assertSame(["a{$other}b"], Text::words("a{$other}b"), dechex($point));
+            self::assertFalse(Text::white($other), dechex($point));
+        }
+        foreach (['', "\xC2", "\xE3\x80", "\x85", "\xE2\x80\xA8\x0A"] as $none) {
+            self::assertFalse(Text::white($none), bin2hex($none));
         }
     }
 

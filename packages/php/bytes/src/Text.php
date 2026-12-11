@@ -33,6 +33,16 @@ final class Text
     }
 
     /**
+     * Whether `character` is one character of Unicode's white space, as Rust's
+     * `char::is_whitespace` says. Bytes that are no UTF-8, or more than one character, are none,
+     * so a reader of bytes that may not be UTF-8 asks it of each width a character can have.
+     */
+    public static function white(#[SensitiveParameter] string $character): bool
+    {
+        return preg_match('/\A\p{White_Space}\z/u', $character) === 1;
+    }
+
+    /**
      * The words of `text`, which is UTF-8, between runs of the white space of Unicode.
      *
      * @return list<string>
