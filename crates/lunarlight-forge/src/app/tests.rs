@@ -37,9 +37,11 @@ fn claims_of(input: &str) -> Value {
 
 /// GitHub's API, carrying the app's JWT.
 fn asserted() -> Api {
-    Api::github().token(Token::Access(Secret::new(
-        "header.claims.signature".to_owned(),
-    )))
+    Api::github()
+        .token(Token::Access(Secret::new(
+            "header.claims.signature".to_owned(),
+        )))
+        .unwrap()
 }
 
 #[test]
@@ -617,7 +619,9 @@ fn permissions_written_as_null_are_no_permissions() {
 
 #[test]
 fn a_token_is_revoked_with_itself() {
-    let api = Api::github().token(Token::Access(Secret::new("ghs_minted".to_owned())));
+    let api = Api::github()
+        .token(Token::Access(Secret::new("ghs_minted".to_owned())))
+        .unwrap();
     let request = first(api.revoke_installation_token().unwrap());
     assert_eq!(request.method, Method::Delete);
     assert_eq!(

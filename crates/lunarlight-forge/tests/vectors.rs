@@ -246,8 +246,8 @@ mod runner {
             api = api.identified(agent);
         }
         Ok(match &input.token {
-            Some(Given::Access(token)) => api.token(Token::Access(Secret::new(token.clone()))),
-            Some(Given::Job(token)) => api.token(Token::Job(Secret::new(token.clone()))),
+            Some(Given::Access(token)) => api.token(Token::Access(Secret::new(token.clone())))?,
+            Some(Given::Job(token)) => api.token(Token::Job(Secret::new(token.clone())))?,
             None => api,
         })
     }

@@ -19,6 +19,10 @@ pub enum Kind {
     /// An API's base is not the URL of a host over HTTPS, or over HTTP to
     /// this machine, with no login, query or fragment.
     BadUrl,
+    /// A token is empty, or holds a byte that is not printable ASCII or a
+    /// space, or a space at an end, so its header cannot carry it as it is
+    /// written.
+    BadToken,
     /// A repository's path is not names joined by `/`, as many as its forge
     /// takes, none of them empty, `.` or `..`, or it is longer than is read.
     BadRepository,
@@ -89,6 +93,7 @@ impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::BadUrl => "bad_url",
+            Self::BadToken => "bad_token",
             Self::BadRepository => "bad_repository",
             Self::BadName => "bad_name",
             Self::BadPath => "bad_path",
@@ -119,6 +124,7 @@ impl fmt::Display for Kind {
             Self::BadUrl => {
                 "the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own"
             }
+            Self::BadToken => "the token holds a character its header cannot carry as it is written",
             Self::BadRepository => {
                 "the repository's path is not the names its forge takes, joined by `/`"
             }
@@ -319,6 +325,7 @@ mod tests {
     fn every_kind_has_its_name() {
         let kinds = [
             (Kind::BadUrl, "bad_url"),
+            (Kind::BadToken, "bad_token"),
             (Kind::BadRepository, "bad_repository"),
             (Kind::BadName, "bad_name"),
             (Kind::BadPath, "bad_path"),

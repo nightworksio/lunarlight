@@ -1,7 +1,7 @@
 //! A forge's API, as its client reaches it: which forge it is, where it
 //! answers, with what token, and how much of each answer is read.
 
-use lunarlight_http::{Base, Method, Plain, Request, media};
+use lunarlight_http::{Base, Credential, Method, Plain, Request, media};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::error::{Error, Kind};
@@ -111,7 +111,9 @@ impl Forge {
 
 /// The token a request carries.
 ///
-/// Each holds a [`Secret`], so its `Debug` shows none.
+/// Each holds a [`Secret`], so its `Debug` shows none. [`Api::token`]
+/// checks it as `http`'s [`Credential`] checks one, so that the header it
+/// is written into carries it as it is.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum Token {
@@ -237,7 +239,7 @@ impl Limits {
 pub struct Api {
     forge: Forge,
     base: String,
-    access: Option<Token>,
+    access: Option<Access>,
     agent: String,
     limits: Limits,
 }
@@ -311,10 +313,21 @@ impl Api {
     }
 
     /// The same API, each request carrying `token`.
-    #[must_use]
-    pub fn token(mut self, token: Token) -> Self {
-        self.access = Some(token);
-        self
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadToken`] where `token` is empty, or holds a byte that is
+    /// not printable ASCII or a space, or a space at an end: its header
+    /// would not carry it as it is, and a line end in it would end the
+    /// header and write another.
+    pub fn token(mut self, token: Token) -> Result<Self, Error> {
+        let (job, secret) = match token {
+            Token::Access(secret) => (false, secret),
+            Token::Job(secret) => (true, secret),
+        };
+        let credential = Credential::new(secret).map_err(|_| Error::new(Kind::BadToken))?;
+        self.access = Some(Access { job, credential });
+        Ok(self)
     }
 
     /// The same API, each request saying it is sent by `agent`, in place of
@@ -363,16 +376,27 @@ impl Api {
         let request = request.identified(&self.agent);
         match (&self.access, self.forge) {
             (None, _) => request,
-            (Some(Token::Job(token)), Forge::GitLab) => {
-                request.header("JOB-TOKEN", SecretText::secret(token.clone()))
+            (
+                Some(Access {
+                    job: true,
+                    credential,
+                }),
+                Forge::GitLab,
+            ) => request.header("JOB-TOKEN", credential.value()),
+            (Some(Access { credential, .. }), Forge::Forgejo) => {
+                request.header("Authorization", credential.under("token"))
             }
-            (Some(Token::Access(token) | Token::Job(token)), Forge::Forgejo) => request.header(
-                "Authorization",
-                SecretText::plain("token ").then_secret(token.clone()),
-            ),
-            (Some(Token::Access(token) | Token::Job(token)), _) => request.bearer(token.clone()),
+            (Some(Access { credential, .. }), _) => request.bearer(credential.secret().clone()),
         }
     }
+}
+
+/// The token an API's requests carry, checked when it was given: whether
+/// it is a job's, which GitLab takes in a header of its own, and the token.
+#[derive(Debug, Clone)]
+struct Access {
+    job: bool,
+    credential: Credential,
 }
 
 #[cfg(test)]
@@ -478,9 +502,38 @@ mod tests {
     }
 
     #[test]
+    fn a_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
+        for given in [
+            "",
+            "t0ken\n",
+            "t0ken\r\nX-Other: 1",
+            " t0ken",
+            "t0ken ",
+            "t\u{f6}ken",
+        ] {
+            for token in [
+                Token::Access(Secret::new(given.to_owned())),
+                Token::Job(Secret::new(given.to_owned())),
+            ] {
+                let refused = Api::gitlab().token(token).map(|_| ());
+                assert_eq!(
+                    refused.map_err(|e| e.reason()),
+                    Err(Kind::BadToken),
+                    "{given:?}"
+                );
+            }
+        }
+        assert!(
+            Api::github()
+                .token(Token::Access(Secret::new("a t0ken".to_owned())))
+                .is_ok()
+        );
+    }
+
+    #[test]
     fn each_forge_is_sent_its_headers_and_the_token_as_it_takes_one() {
         let token = || Secret::new("t0ken".to_owned());
-        let github = Api::github().token(Token::Access(token()));
+        let github = Api::github().token(Token::Access(token())).unwrap();
         let request = github.request(Method::Get, format!("{GITHUB_API}/x"));
         assert_eq!(
             shown(&request),
@@ -492,7 +545,7 @@ mod tests {
             ]
         );
         assert_eq!(request.most, MOST_ANSWER_BYTES);
-        let job = Api::github().token(Token::Job(token()));
+        let job = Api::github().token(Token::Job(token())).unwrap();
         assert!(
             shown(&job.request(Method::Get, "u".into()))
                 .contains(&"Authorization: Bearer t0ken".to_owned())
@@ -500,7 +553,8 @@ mod tests {
 
         let gitlab = Api::gitlab()
             .identified("bot/1")
-            .token(Token::Access(token()));
+            .token(Token::Access(token()))
+            .unwrap();
         assert_eq!(
             shown(&gitlab.request(Method::Get, "u".into())),
             [
@@ -509,7 +563,7 @@ mod tests {
                 "Authorization: Bearer t0ken"
             ]
         );
-        let job = Api::gitlab().token(Token::Job(token()));
+        let job = Api::gitlab().token(Token::Job(token())).unwrap();
         assert_eq!(
             shown(&job.request(Method::Get, "u".into()))
                 .last()
@@ -517,7 +571,7 @@ mod tests {
             Some("JOB-TOKEN: t0ken")
         );
         for token in [Token::Access(token()), Token::Job(token())] {
-            let forgejo = Api::codeberg().token(token);
+            let forgejo = Api::codeberg().token(token).unwrap();
             assert_eq!(
                 shown(&forgejo.request(Method::Get, "u".into()))
                     .last()

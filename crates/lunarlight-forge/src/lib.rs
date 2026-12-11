@@ -14,7 +14,7 @@
 //! use lunarlight_secret::Secret;
 //!
 //! let api = Api::at(Forge::GitLab, "https://git.example/api/v4")?
-//!     .token(Token::Access(Secret::new("glpat-example".to_owned())));
+//!     .token(Token::Access(Secret::new("glpat-example".to_owned())))?;
 //! let repository = api.repository("group/subgroup/app")?;
 //! let mut issues = repository.issues(Which::Open);
 //! let first = issues.start();

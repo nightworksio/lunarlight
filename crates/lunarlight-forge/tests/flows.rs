@@ -74,6 +74,7 @@ mod replay {
         let replay = Conversation::of("github-issues-paged.cassette");
         let repository = Api::github()
             .token(Token::Access(token("GITHUB_TOKEN", "ghp_example")))
+            .unwrap()
             .limits(Limits::default().page(2))
             .repository("acme/app")
             .unwrap();
@@ -89,6 +90,7 @@ mod replay {
         let replay = Conversation::of("github-rate-limited.cassette");
         let repository = Api::github()
             .token(Token::Access(token("GITHUB_TOKEN", "ghp_example")))
+            .unwrap()
             .repository("acme/app")
             .unwrap();
         let error = replay
@@ -106,6 +108,7 @@ mod replay {
         let repository = Api::at(Forge::GitLab, "https://git.example/gitlab/api/v4/")
             .unwrap()
             .token(Token::Job(token("CI_JOB_TOKEN", "job-example")))
+            .unwrap()
             .repository("group/app")
             .unwrap();
         let pull = NewPull::new("Translations", "translations", "main")
@@ -129,6 +132,7 @@ mod replay {
         let replay = Conversation::of("gitlab-commits-paged.cassette");
         let repository = Api::gitlab()
             .token(Token::Access(token("GITLAB_TOKEN", "glpat-example")))
+            .unwrap()
             .limits(Limits::default().page(2))
             .repository("group/sub/app")
             .unwrap();
@@ -148,6 +152,7 @@ mod replay {
         let repository = Api::at(Forge::Forgejo, "https://git.example/api/v1")
             .unwrap()
             .token(Token::Access(token("FORGEJO_TOKEN", "forgejo-example")))
+            .unwrap()
             .repository("acme/app")
             .unwrap();
         let release = NewRelease::new("v1.0.0")

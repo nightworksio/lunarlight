@@ -25,6 +25,11 @@ impl Explain for Error {
                 UNASKED,
                 "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once.",
             ),
+            Kind::BadToken => (
+                "The token is not written as a header carries it.",
+                UNASKED,
+                "Give the token as the forge issued it, with no line end, no space at either end and nothing beyond ASCII.",
+            ),
             Kind::Conflict => (
                 "The branch holds other than the write expected.",
                 "Nothing was written.",
@@ -104,6 +109,7 @@ mod tests {
             (Kind::RateLimited, "The forge's rate limit"),
             (Kind::Elsewhere, "The forge led to a page"),
             (Kind::BadPath, "The forge, the repository"),
+            (Kind::BadToken, "The token is not written"),
             (Kind::Conflict, "The branch holds other"),
             (Kind::NotAFile, "What is at the path"),
             (Kind::Missing, "The repository, the branch or the commit"),

@@ -15,6 +15,7 @@ fn repository(forge: Forge, page: usize) -> Repository {
     let api = Api::at(forge, forge.public_api()).unwrap();
     let token = Token::Access(Secret::new("the token".to_owned()));
     api.token(token)
+        .unwrap()
         .limits(Limits::default().page(page))
         .repository("acme/app")
         .unwrap()
