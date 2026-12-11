@@ -13,9 +13,9 @@ use PHPUnit\Framework\TestCase;
 /**
  * What is written in two languages is the same in both: the Rust crate's tables say what it is.
  *
- * The bounds and the kinds of recurrence, alarms and zones are passed over: PHP reaches them
- * through the extension alone, and this package, which the extension replaces, has none of them.
- * Each is named, so the lists empty as the package goes.
+ * The bounds and the kinds of recurrence, alarms and zones are passed over: this package has none
+ * of them, and the extension carries no `ical`, so no PHP engine does. Each is named, so the lists
+ * empty as the package goes.
  */
 final class TablesTest extends TestCase
 {

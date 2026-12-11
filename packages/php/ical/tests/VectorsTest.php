@@ -27,9 +27,9 @@ use RuntimeException;
  * `crates/lunarlight-ical/tests/vectors.rs`. A case's kind is told by its directory, and a case of
  * any other is refused rather than answered as one it resembles.
  *
- * The cases of recurrence and zones are passed over: PHP reaches them through the extension
- * alone, and this package, which the extension replaces, does not answer them. Each is named, so
- * the list empties as the package goes.
+ * The cases of recurrence and zones are passed over: this package does not answer them, and the
+ * extension carries no `ical`, so no PHP engine does. Each is named, so the list empties as the
+ * package goes.
  */
 final class VectorsTest extends VectorsTestCase
 {
