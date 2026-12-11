@@ -23,7 +23,7 @@ impl Explain for Error {
             Kind::BadToken => (
                 "The token cannot be sent as the registry takes it.",
                 UNASKED,
-                "Give the token as the registry issued it, without a control character such as a line break.",
+                "Give the token as the registry issued it, with no control character such as a line break, and for a bearer token no space at either end and nothing beyond ASCII.",
             ),
             Kind::Unsupported => (
                 "The registry cannot do what was asked of it.",

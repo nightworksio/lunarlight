@@ -1,3 +1,4 @@
+use lunarlight_secret::Secret;
 use lunarlight_testkit::exchange::{done, header, response, sent};
 use serde_json::json;
 

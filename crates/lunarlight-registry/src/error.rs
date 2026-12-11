@@ -24,8 +24,10 @@ pub enum Kind {
     /// A namespace is not written as its registry names one: an npm scope,
     /// a Packagist vendor, a crates.io owner or a Docker Hub namespace.
     BadNamespace,
-    /// A token holds an ASCII control character, which HTTP Basic, which
-    /// the registry is sent it in, cannot carry.
+    /// A token is one the header the registry is sent it in cannot carry:
+    /// HTTP Basic's holds an ASCII control character, and a bearer token's
+    /// is empty, or holds a byte that is not printable ASCII or a space, or
+    /// a space at an end.
     BadToken,
     /// The registry cannot do what was asked of it: list a namespace it has
     /// no listing of, read development versions anywhere but on Packagist,
@@ -52,7 +54,7 @@ pub enum Kind {
     /// name that is no package's.
     Outside,
     /// Docker Hub took the account's token and answered no token of its
-    /// own to send in its place.
+    /// own to send in its place, or one a header cannot carry as it is.
     NoToken,
     /// The registry asks for a credential: none was given, or the one given
     /// was refused.
@@ -101,7 +103,9 @@ impl fmt::Display for Kind {
             Self::BadUrl => "the API is not the URL of a host over HTTPS, on its own",
             Self::BadName => "the package's name is not written as its registry names one",
             Self::BadNamespace => "the namespace is not written as its registry names one",
-            Self::BadToken => "the token holds a control character, which HTTP Basic cannot carry",
+            Self::BadToken => {
+                "the token holds a character its header cannot carry as it is written"
+            }
             Self::Unsupported => "the registry cannot do what was asked of it",
             Self::NoAgent => "crates.io refuses a request that does not say who sends it",
             Self::Malformed => "the registry's answer is not what it should be",

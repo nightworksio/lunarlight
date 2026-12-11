@@ -121,11 +121,28 @@ fn each_registry_takes_a_credential_its_own_way_or_none() {
             Some(Kind::BadToken),
             "{uncarried:?}"
         );
+        assert_eq!(
+            reason(Api::public(Registry::Npm).token(given())),
+            Some(Kind::BadToken),
+            "{uncarried:?}"
+        );
         assert!(
             Api::public(Registry::DockerHub)
                 .account("ci", given())
                 .is_ok()
         );
+    }
+    // A bearer token is sent as it is written, so one with a space at an
+    // end, beyond ASCII or empty is refused too, where HTTP Basic, which
+    // sends it in base64, carries it.
+    for unwritten in [" hunter2", "hunter2 ", "h\u{fc}nter2", ""] {
+        let given = || Secret::new(unwritten.to_owned());
+        assert_eq!(
+            reason(Api::public(Registry::Npm).token(given())),
+            Some(Kind::BadToken),
+            "{unwritten:?}"
+        );
+        assert!(Api::public(Registry::Packagist).token(given()).is_ok());
     }
     // A username that cannot be carried is named before the token.
     assert_eq!(
@@ -206,7 +223,7 @@ fn each_request_carries_the_agent_and_the_credential_below_the_base_alone() {
         header(&hub.get(&url, media::JSON, None), "Authorization"),
         None
     );
-    let exchanged = Secret::new("jwt-1".to_owned());
+    let exchanged = Credential::new(Secret::new("jwt-1".to_owned())).unwrap();
     assert_eq!(
         header(
             &hub.get(&url, media::JSON, Some(&exchanged)),
@@ -255,13 +272,13 @@ fn a_docker_hub_account_is_exchanged_in_a_sealed_body() {
     let answer = lunarlight_testkit::exchange::response(200, &[], r#"{"access_token":"jwt-1"}"#);
     let held = hub.exchanged(&answer).unwrap();
     assert_eq!(
-        (held.name(), held.expose().as_str()),
+        (held.secret().name(), held.secret().expose().as_str()),
         (Some("HUB_TOKEN"), "jwt-1")
     );
     let unnamed = Api::public(Registry::DockerHub)
         .account("ci", Secret::new("dckr_pat_1"))
         .unwrap();
-    assert_eq!(unnamed.exchanged(&answer).unwrap().name(), None);
+    assert_eq!(unnamed.exchanged(&answer).unwrap().secret().name(), None);
     let refused = lunarlight_testkit::exchange::response(401, &[], r#"{"message":"unauthorized"}"#);
     assert_eq!(
         hub.exchanged(&refused).unwrap_err().reason(),
@@ -274,6 +291,7 @@ fn a_docker_hub_account_is_exchanged_in_a_sealed_body() {
         Api::public(Registry::Npm)
             .exchanged(&answer)
             .unwrap()
+            .secret()
             .name(),
         None
     );

@@ -4,8 +4,7 @@ use std::mem;
 
 use jiff::Timestamp;
 use lunarlight_http::base::origin_of;
-use lunarlight_http::{Flow, Request, Response, Step, media, status};
-use lunarlight_secret::Secret;
+use lunarlight_http::{Credential, Flow, Request, Response, Step, media, status};
 
 use crate::answer::{Validators, checked};
 use crate::api::Api;
@@ -113,7 +112,7 @@ pub struct Versions {
     since: Option<Timestamp>,
     asked_with: Validators,
     stage: Stage,
-    exchanged: Option<Secret<String>>,
+    exchanged: Option<Credential>,
     found: Vec<Release>,
     pages: usize,
     read: Read,

@@ -2,7 +2,7 @@
 //! it answers, with what credential, who asks, and how much of each answer
 //! is read.
 
-use lunarlight_http::{Authorization, Base, Method, Plain, Request, Response, media};
+use lunarlight_http::{Authorization, Base, Credential, Method, Plain, Request, Response, media};
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::answer::checked;
@@ -20,8 +20,9 @@ pub const AGENT: &str = "lunarlight-registry";
 /// The credential a request carries to the registry.
 ///
 /// Each holds a [`Secret`], so its `Debug` shows none. One sent as HTTP
-/// Basic is written as `http` writes it when it is given, so that one HTTP
-/// Basic cannot carry is refused there and never sent without.
+/// Basic is written as `http` writes it when it is given, and one sent as a
+/// bearer token is checked as `http`'s [`Credential`] checks one, so that
+/// one its header cannot carry is refused there and never sent without.
 #[derive(Debug, Clone)]
 enum Access {
     /// The `Authorization` every request carries: npm's token as a bearer
@@ -109,10 +110,12 @@ impl Api {
     /// `PyPI` and Docker Hub, which take a token with its account's username,
     /// through [`account`](Self::account); and [`Kind::BadToken`] on
     /// Packagist where `token` holds an ASCII control character, which HTTP
-    /// Basic cannot carry.
+    /// Basic cannot carry, and on npm where it is empty, or holds a byte
+    /// that is not printable ASCII or a space, or a space at an end, which
+    /// a bearer token's header cannot carry as it is.
     pub fn token(self, token: Secret<String>) -> Result<Self, Error> {
         let sent = match self.registry {
-            Registry::Npm => bearer(token),
+            Registry::Npm => bearer(token)?,
             Registry::Packagist => basic("token", &token)?,
             Registry::CratesIo | Registry::PyPi | Registry::DockerHub => {
                 return Err(Error::new(Kind::Unsupported));
@@ -258,12 +261,7 @@ impl Api {
     /// A `GET` of `url`, accepting `accepted`, with the agent and the
     /// credential where `url` is below the base, as the registry takes it:
     /// `exchanged`, Docker Hub's own token, in place of the account's.
-    pub(crate) fn get(
-        &self,
-        url: &str,
-        accepted: &str,
-        exchanged: Option<&Secret<String>>,
-    ) -> Request {
+    pub(crate) fn get(&self, url: &str, accepted: &str, exchanged: Option<&Credential>) -> Request {
         let request = Request::new(Method::Get, SecretText::plain(url))
             .at_most(self.most_answer())
             .accepting(accepted)
@@ -272,7 +270,7 @@ impl Api {
             return request;
         }
         let authorization = match (&self.access, self.registry) {
-            (_, Registry::DockerHub) => exchanged.map(|token| bearer(token.clone())),
+            (_, Registry::DockerHub) => exchanged.map(|token| token.under("Bearer")),
             (Some(Access::Sent(sent)), _) => Some(sent.clone()),
             (Some(Access::Exchanged { .. }) | None, _) => None,
         };
@@ -314,23 +312,30 @@ impl Api {
     /// # Errors
     ///
     /// As the registry refuses the exchange, and [`Kind::NoToken`] where it
-    /// answered no token.
-    pub(crate) fn exchanged(&self, response: &Response) -> Result<Secret<String>, Error> {
+    /// answered no token, or one a bearer token's header cannot carry as it
+    /// is, which no request is then sent with.
+    pub(crate) fn exchanged(&self, response: &Response) -> Result<Credential, Error> {
         let token = hub::exchanged(checked(response)?)?;
         let named = match &self.access {
             Some(Access::Exchanged { token, .. }) => token.name(),
             Some(Access::Sent(_)) | None => None,
         };
-        Ok(match named {
+        let token = match named {
             Some(name) => Secret::named(name, token),
             None => Secret::new(token),
-        })
+        };
+        Credential::new(token).map_err(|_| Error::new(Kind::NoToken))
     }
 }
 
 /// `token` as a bearer token's `Authorization`.
-fn bearer(token: Secret<String>) -> SecretText {
-    SecretText::plain("Bearer ").then_secret(token)
+///
+/// # Errors
+///
+/// [`Kind::BadToken`] where its header cannot carry it as it is.
+fn bearer(token: Secret<String>) -> Result<SecretText, Error> {
+    let token = Credential::new(token).map_err(|_| Error::new(Kind::BadToken))?;
+    Ok(token.under("Bearer"))
 }
 
 /// `user` and `token` as an `Authorization` of HTTP Basic, as `http`

@@ -5,8 +5,7 @@ use std::collections::BTreeSet;
 use std::mem;
 
 use lunarlight_http::base::origin_of;
-use lunarlight_http::{Flow, Request, Response, Step, encode_segment, media, status};
-use lunarlight_secret::Secret;
+use lunarlight_http::{Credential, Flow, Request, Response, Step, encode_segment, media, status};
 
 use crate::answer::{Validators, checked};
 use crate::api::Api;
@@ -106,7 +105,7 @@ pub struct Namespace {
     unscoped: bool,
     asked_with: Validators,
     stage: Stage,
-    exchanged: Option<Secret<String>>,
+    exchanged: Option<Credential>,
     found: Vec<Listed>,
     answered_with: Validators,
 }

@@ -1,3 +1,4 @@
+use lunarlight_secret::Secret;
 use lunarlight_testkit::exchange::{done, header, response, sent};
 use serde_json::json;
 
@@ -257,6 +258,11 @@ fn a_docker_hub_account_is_exchanged_before_the_first_request() {
     flow.start();
     let none = flow.answer(response(200, &[], "{}")).unwrap_err();
     assert_eq!(none.reason(), Kind::NoToken);
+    // A token no header carries as it is is none to send.
+    flow.start();
+    let unwritten = r#"{"access_token":"jwt-1\r\nX-Other: 1"}"#;
+    let refused = flow.answer(response(200, &[], unwritten)).unwrap_err();
+    assert_eq!(refused.reason(), Kind::NoToken);
 }
 
 #[test]
