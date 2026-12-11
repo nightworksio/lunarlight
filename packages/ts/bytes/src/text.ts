@@ -56,15 +56,62 @@ export function wellFormed(text: string): string {
 }
 
 /**
- * `text` without the `character`s at its end, read one at a time from the end: a pattern anchored
- * at the end would read a long run of them again from each of its characters.
+ * Where the run at the end of `text` of the code units `taken` takes starts, read one at a time
+ * from the end: a pattern anchored at the end would read a long run again from each of its
+ * characters, in time that grows with the square of the run.
  */
-export function trimmedEnd(text: string, character: string): string {
+function endOf(text: string, taken: (unit: string) => boolean): number {
     let end = text.length;
-    while (end > 0 && text.charAt(end - 1) === character) {
+    while (end > 0 && taken(text.charAt(end - 1))) {
         end -= 1;
     }
-    return text.slice(0, end);
+    return end;
+}
+
+/** Where the run at the start of `text` of the code units `taken` takes ends. */
+function startOf(text: string, taken: (unit: string) => boolean): number {
+    let start = 0;
+    while (start < text.length && taken(text.charAt(start))) {
+        start += 1;
+    }
+    return start;
+}
+
+/** `text` without the `character`s at its end, read one at a time from the end. */
+export function trimmedEnd(text: string, character: string): string {
+    return text.slice(
+        0,
+        endOf(text, (unit) => unit === character),
+    );
+}
+
+/**
+ * Unicode's white space, as Rust's `char::is_whitespace` takes it and its `trim` takes it off:
+ * JavaScript's `trim` and `\s` take the byte order mark too, and leave U+0085. Each is one code
+ * unit.
+ */
+const WHITE: ReadonlySet<string> = new Set(
+    '\t\n\v\f\r \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000',
+);
+
+/** Whether `character` is Unicode's white space, as Rust's `char::is_whitespace` says. */
+export function isWhite(character: string): boolean {
+    return WHITE.has(character);
+}
+
+/** `text` without Unicode's white space at its end, as Rust's `trim_end`. */
+export function trimmedWhiteEnd(text: string): string {
+    return text.slice(0, endOf(text, isWhite));
+}
+
+/** `text` without Unicode's white space at its start, as Rust's `trim_start`. */
+export function trimmedWhiteStart(text: string): string {
+    return text.slice(startOf(text, isWhite));
+}
+
+/** `text` without Unicode's white space at either end, as Rust's `trim`. */
+export function trimmedWhite(text: string): string {
+    return trimmedWhiteStart(trimmedWhiteEnd(text));
 }
 
 /**
@@ -87,22 +134,12 @@ const ASCII_SPACE: ReadonlySet<string> = new Set(' \t\n\f\r');
 
 /**
  * `text` without ASCII white space at either end, as Rust's `trim_ascii`, which keeps a vertical
- * tab and every space past ASCII that `String.prototype.trim` would take off. It walks in from
- * each end once, where a pattern anchored at the end would read a long run again from each of its
- * characters.
+ * tab and every space past ASCII that `String.prototype.trim` would take off.
  */
 export function trimmedAscii(text: string): string {
-    // Past either end is no character, `''`, which is no space, so each walk stops at the end.
-    let start = 0;
-    while (ASCII_SPACE.has(text.charAt(start))) {
-        start += 1;
-    }
-    let end = text.length;
-    while (ASCII_SPACE.has(text.charAt(end - 1))) {
-        end -= 1;
-    }
-    // Where the text is all space, the walks pass each other, and nothing is left between them.
-    return text.slice(start, end);
+    const space = (unit: string): boolean => ASCII_SPACE.has(unit);
+    const end = endOf(text, space);
+    return text.slice(startOf(text.slice(0, end), space), end);
 }
 
 /**

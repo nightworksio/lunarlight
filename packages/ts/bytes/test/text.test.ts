@@ -1,7 +1,15 @@
-// `trimmedEnd`, which every package takes a run of one character off the end of a text with.
+// `trimmedEnd`, which every package takes a run of one character off the end of a text with, and
+// the trims of white space as Rust's `str` has them.
 import { expect, test } from 'vitest';
 
-import { trimmedAscii, trimmedEnd } from '../src/index.ts';
+import {
+    isWhite,
+    trimmedAscii,
+    trimmedEnd,
+    trimmedWhite,
+    trimmedWhiteEnd,
+    trimmedWhiteStart,
+} from '../src/index.ts';
 
 test('trimmedEnd takes off a character from the end alone, in time that grows with the text', () => {
     expect(trimmedEnd('a..', '.')).toBe('a');
@@ -20,4 +28,42 @@ test('trimmedAscii takes off ASCII white space at both ends and keeps a vertical
     expect(trimmedAscii('\u00a0a\u3000')).toBe('\u00a0a\u3000');
     expect(trimmedAscii('   ')).toBe('');
     expect(trimmedAscii('')).toBe('');
+});
+
+test("white space is Unicode's, as Rust's `char::is_whitespace` says", () => {
+    const white = Array.from('\t\n\v\f\r \u0085\u00a0\u1680\u2028\u2029\u202f\u205f\u3000');
+    for (let point = 0x2000; point <= 0x200a; point += 1) {
+        white.push(String.fromCodePoint(point));
+    }
+    for (let point = 0; point < 0x10000; point += 1) {
+        const character = String.fromCharCode(point);
+        expect(isWhite(character), point.toString(16)).toBe(white.includes(character));
+    }
+    expect(isWhite('\ufeff')).toBe(false);
+    expect(isWhite('')).toBe(false);
+});
+
+test('the white space at either end is taken off a character at a time', () => {
+    const around = '\u0085\t a \u3000b\v\u2028';
+    expect(trimmedWhite(around)).toBe('a \u3000b');
+    expect(trimmedWhiteEnd(around)).toBe('\u0085\t a \u3000b');
+    expect(trimmedWhiteStart(around)).toBe('a \u3000b\v\u2028');
+    expect(trimmedWhite('\ufeffa\ufeff')).toBe('\ufeffa\ufeff');
+    for (const empty of ['', ' \u3000\n']) {
+        expect([trimmedWhite(empty), trimmedWhiteEnd(empty), trimmedWhiteStart(empty)]).toEqual([
+            '',
+            '',
+            '',
+        ]);
+    }
+    // A run that does not end the text, which a pattern anchored at the end reads again from each
+    // of its characters.
+    const long = `${' '.repeat(200_000)}x`;
+    const started = performance.now();
+    expect([trimmedWhite(long), trimmedWhiteEnd(long), trimmedWhiteStart(long)]).toEqual([
+        'x',
+        long,
+        'x',
+    ]);
+    expect(performance.now() - started).toBeLessThan(1_000);
 });
