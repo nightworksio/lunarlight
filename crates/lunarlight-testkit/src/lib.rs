@@ -20,7 +20,8 @@
 //!   will be asked and what to answer, and its `finish` says where the two
 //!   differed. [`ScriptedHttp`] and [`FakeResolver`] can also answer late, on a
 //!   [`FakeTimer`], or never, and [`ScriptedHttp`] can be a host that is never
-//!   reached: what a caller's deadline is tested against.
+//!   reached: what a caller's deadline is tested against. [`ScriptedHttp`]
+//!   refuses a request that no client sends, as every adapter refuses it.
 //!   [`ScriptedDialer`] and [`ScriptedWebSockets`] make connections that
 //!   speak as a test scripted, in order, [`ScriptedStream`] and
 //!   [`ScriptedWebSocket`]: each answers late, never, or breaks off where

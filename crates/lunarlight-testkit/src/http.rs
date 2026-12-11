@@ -16,6 +16,11 @@ use crate::when::When;
 /// A request that was not scripted is refused, and the code under test may well
 /// carry on after that. So a test ends with [`finish`](Self::finish).
 ///
+/// A request no client sends, as [`Request::unsendable`] says, is refused as
+/// every client refuses it, before anything is asked of the script, and is not
+/// kept: a header that cannot be written fails in a test where it would fail in
+/// production.
+///
 /// A service that is slow, says nothing or cannot be reached is scripted too,
 /// for the code that has to give up on one: an answer can come
 /// [late](Self::late) or [not at all](Self::silent), and a host can be
@@ -161,6 +166,9 @@ impl ScriptedHttp {
 
     /// The answer to `request`, and when it comes.
     fn answer(&self, request: Request) -> (Result<Response, HttpError>, When) {
+        if let Some(refused) = request.unsendable() {
+            return (Err(refused), When::Now);
+        }
         let (method, url, most) = (request.method, request.url.clone(), request.most);
         let refused = |why| {
             (
@@ -168,9 +176,6 @@ impl ScriptedHttp {
                 When::Now,
             )
         };
-        if request.addresses.as_ref().is_some_and(Vec::is_empty) {
-            return refused("there is no address it may connect to");
-        }
         let is = |one: &Exchange| one.method == method && one.url.expose() == url.expose();
         match self.0.take(shown(method, &url), request, is) {
             Some(Exchange { answer, when, .. }) => (
@@ -278,10 +283,31 @@ mod tests {
         let mut held = get(NOTES);
         held.addresses = Some(vec![]);
         let refused = finished(http.send(held.clone())).unwrap_err();
-        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+        assert_eq!(Some(refused), held.unsendable());
         assert_eq!(http.sent().len(), 1, "it was not sent");
         held.addresses = Some(vec![[192, 0, 2, 1].into()]);
         assert_eq!(finished(http.send(held)), Ok(answer("1234")));
+    }
+
+    #[test]
+    fn a_request_with_a_header_no_client_writes_is_refused_as_every_client_refuses_it() {
+        let http = ScriptedHttp::default().answering(Method::Get, NOTES, answer("[]"));
+        for unsent in [
+            get(NOTES).identified("bot\n1"),
+            get(NOTES).header("X-Id", SecretText::secret(Secret::new("a\r\nb".to_owned()))),
+            get(NOTES).header("X Id", SecretText::plain("1")),
+            get(NOTES).identified(" bot"),
+        ] {
+            let refused = finished(http.send(unsent.clone())).unwrap_err();
+            assert_eq!(Some(refused), unsent.unsendable(), "{unsent}");
+        }
+        assert_eq!(http.sent(), [], "none was sent");
+        // Set in place of the one refused, the header is sent.
+        let mended = get(NOTES)
+            .identified("bot\n1")
+            .replacing("User-Agent", SecretText::plain("bot"));
+        assert_eq!(finished(http.send(mended)), Ok(answer("[]")));
+        assert_eq!(http.finish(), Ok(()));
     }
 
     #[test]
