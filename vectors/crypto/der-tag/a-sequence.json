@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "der-tag/a-sequence",
+  "input": {
+    "byte": 48
+  },
+  "expect": {
+    "ok": {
+      "class": "universal",
+      "constructed": true,
+      "number": 16
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "der-tag/a-longer-private-tag",
+  "input": {
+    "byte": 255
+  },
+  "expect": {
+    "ok": null
+  }
+}

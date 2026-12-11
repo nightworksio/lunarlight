@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "der-tag/a-longer-universal-tag",
+  "input": {
+    "byte": 31
+  },
+  "expect": {
+    "ok": null
+  }
+}

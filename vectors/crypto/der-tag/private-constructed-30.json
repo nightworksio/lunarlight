@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "der-tag/private-constructed-30",
+  "input": {
+    "byte": 254
+  },
+  "expect": {
+    "ok": {
+      "class": "private",
+      "constructed": true,
+      "number": 30
+    }
+  }
+}

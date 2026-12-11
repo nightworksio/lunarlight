@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "der-tag/application-30",
+  "input": {
+    "byte": 94
+  },
+  "expect": {
+    "ok": {
+      "class": "application",
+      "constructed": false,
+      "number": 30
+    }
+  }
+}

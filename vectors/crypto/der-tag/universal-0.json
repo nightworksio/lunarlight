@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "der-tag/universal-0",
+  "input": {
+    "byte": 0
+  },
+  "expect": {
+    "ok": {
+      "class": "universal",
+      "constructed": false,
+      "number": 0
+    }
+  }
+}

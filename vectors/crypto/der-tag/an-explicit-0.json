@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "der-tag/an-explicit-0",
+  "input": {
+    "byte": 160
+  },
+  "expect": {
+    "ok": {
+      "class": "context",
+      "constructed": true,
+      "number": 0
+    }
+  }
+}
