@@ -68,10 +68,13 @@ function endOf(text: string, taken: (unit: string) => boolean): number {
     return end;
 }
 
-/** Where the run at the start of `text` of the code units `taken` takes ends. */
+/**
+ * Where the run at the start of `text` of the code units `taken` takes ends. Past the end is `''`,
+ * which `taken` does not take, as no white space is empty, so the walk stops there.
+ */
 function startOf(text: string, taken: (unit: string) => boolean): number {
     let start = 0;
-    while (start < text.length && taken(text.charAt(start))) {
+    while (taken(text.charAt(start))) {
         start += 1;
     }
     return start;
