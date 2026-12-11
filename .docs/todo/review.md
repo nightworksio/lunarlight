@@ -77,7 +77,13 @@ input is left out.
       `native.rs:160` → `proxy.rs:146` checks a proxy's certificate against
       the host's pins and shows the policy's client certificate to it.
       Change: a configuration of its own for the proxy (roots, no pins, no
-      identity); check `egress-reqwest` for the same.
+      identity); check `egress-reqwest` for the same. Built for
+      `egress-tokio` (0a822803). The owner's choices (2026-12-11): a
+      `NO_PROXY` entry `.example.com` covers `example.com` too, as curl
+      reads it; a dial that is not HTTP goes through `HTTPS_PROXY` or
+      `ALL_PROXY`; and `egress-reqwest`, whose proxy takes the host's TLS,
+      gets a connector of its own that gives the proxy TLS of its own, in
+      place of refusing an `https` proxy beside pins or an identity.
 - [ ] **Q15.10 A `ws:` handshake carries a secret where `Egress` is not
       used.** (agent: `lunarlight-extractor`, S) The rule is only in
       `egress/connect.rs:110`; `Native::open` sends `authorization` over
