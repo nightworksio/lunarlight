@@ -1,0 +1,21 @@
+{
+  "component": "activitypub",
+  "case": "outbox/deliver/refused/by-an-agent-that-would-add-a-header",
+  "input": {
+    "agent": "app/1.0\r\nX-Admin: 1",
+    "body": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":\"https://social.example/users/ana#follows/1\",\"type\":\"Follow\",\"actor\":\"https://social.example/users/ana\",\"object\":\"https://inbox.example/users/bo\"}",
+    "inbox": "https://inbox.example/inbox",
+    "key": {
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "kty": "OKP",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key_id": "https://social.example/users/ana#main-key",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "error": "value",
+    "at": 7
+  }
+}

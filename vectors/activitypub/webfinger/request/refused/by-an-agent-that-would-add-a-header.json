@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/refused/by-an-agent-that-would-add-a-header",
+  "input": {
+    "resource": "acct:bo@social.example",
+    "rels": [],
+    "agent": "app/1.0\r\nX-Admin: 1"
+  },
+  "expect": {
+    "error": "value",
+    "at": 7
+  }
+}

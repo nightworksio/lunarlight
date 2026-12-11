@@ -37,8 +37,9 @@
 //!   window either side of now in seconds, 300 where it is left out.
 //!   `expect` is `{ "ok": { "actor", "key_id", "type" } }`: the sender,
 //!   the key it signed with, and its activity's type.
-//! - `webfinger/request/…`: `input` is `{ "resource", "rels" }`. `expect`
-//!   is `{ "ok": { "url" } }`, the URL asked.
+//! - `webfinger/request/…`: `input` is `{ "resource", "rels" }`, and may
+//!   have `agent`, who the request says sends it, `vectors` where it is
+//!   left out. `expect` is `{ "ok": { "url" } }`, the URL asked.
 //! - `webfinger/asked/…`: `input` is `{ "query" }`, a request's query.
 //!   `expect` is `{ "ok": { "resource", "host", "rels" } }`.
 //! - `webfinger/read/…`: `input` is `{ "body" }` and may have `resource`.
@@ -77,7 +78,12 @@
 //!   later one names in seconds, and the status a refused one answered,
 //!   each `null` where it is not given.
 //!
-//! An error is its kind, as `Error::kind` writes it.
+//! An error is its kind, as `Error::kind` writes it. A request whose
+//! `agent` cannot be written as one header is refused by the kind of
+//! `lunarlight-http`'s `HeaderError` and the byte it is at, `at`, as
+//! `http`'s `call/request/` vectors write one: the crate holds the request
+//! as one no client sends, and every other language refuses it as it is
+//! made.
 
 #[cfg(test)]
 mod runner {
@@ -91,7 +97,7 @@ mod runner {
     };
     use lunarlight_crypto::Jwk;
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_http::{Headers, MediaReading, Method, Request, Response};
+    use lunarlight_http::{HeaderError, Headers, MediaReading, Method, Request, Response};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -198,6 +204,7 @@ mod runner {
         resource: String,
         #[serde(default)]
         rels: Vec<String>,
+        agent: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -237,7 +244,34 @@ mod runner {
         headers: Vec<(String, String)>,
     }
 
-    type Answer = Result<Json, lunarlight_activitypub::Error>;
+    /// Why a case is refused: by the crate, or for a header of a request it
+    /// made that no client sends.
+    enum Refused {
+        Crate(lunarlight_activitypub::Error),
+        Header(HeaderError),
+    }
+
+    impl From<lunarlight_activitypub::Error> for Refused {
+        fn from(error: lunarlight_activitypub::Error) -> Self {
+            Self::Crate(error)
+        }
+    }
+
+    impl From<lunarlight_activitypub::Kind> for Refused {
+        fn from(kind: lunarlight_activitypub::Kind) -> Self {
+            Self::Crate(kind.into())
+        }
+    }
+
+    type Answer = Result<Json, Refused>;
+
+    /// `request`, where every header it was given is one a client sends.
+    fn sendable(request: Request) -> Result<Request, Refused> {
+        match request.headers.unsendable() {
+            Some(fault) => Err(Refused::Header(fault)),
+            None => Ok(request),
+        }
+    }
 
     fn id(input: Json) -> Answer {
         let input: Identified = serde_json::from_value(input).unwrap();
@@ -370,7 +404,13 @@ mod runner {
                 let input: Asking = serde_json::from_value(input).unwrap();
                 let resource = Resource::parse(&input.resource)?;
                 let rels: Vec<&str> = input.rels.iter().map(String::as_str).collect();
-                let request = webfinger::request(&resource, &rels, "vectors", Limits::default());
+                let agent = input.agent.as_deref().unwrap_or("vectors");
+                let request = sendable(webfinger::request(
+                    &resource,
+                    &rels,
+                    agent,
+                    Limits::default(),
+                ))?;
                 Ok(json!({ "url": request.url.expose().as_str() }))
             }
             Some("asked") => {
@@ -507,7 +547,7 @@ mod runner {
             Some("fetch") => fetch(input.id.as_deref().unwrap(), &rules, &input.agent)?,
             _ => panic!("{case}: no such kind of case"),
         };
-        signed(request, &input.key_id, &input.key, &input.now)
+        signed(sendable(request)?, &input.key_id, &input.key, &input.now)
     }
 
     fn answer(case: &str, input: Json) -> Json {
@@ -525,7 +565,8 @@ mod runner {
         };
         match answer {
             Ok(answer) => json!({ "ok": answer }),
-            Err(error) => json!({ "error": error.kind() }),
+            Err(Refused::Crate(error)) => json!({ "error": error.kind() }),
+            Err(Refused::Header(fault)) => json!({ "error": fault.kind(), "at": fault.at() }),
         }
     }
 
