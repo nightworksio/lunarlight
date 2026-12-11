@@ -22,7 +22,9 @@ input is left out.
       and `evil.example`'s to reqwest, so registry's paging sends its
       bearer token there. Change: `origin_of` answers only where both
       readers agree, with vectors and the TS twin; every caller (oci,
-      activitypub, ci, jws, registry) gains it.
+      activitypub, ci, jws, registry) gains it. The owner's choice: the
+      pure-PHP `Base` is fixed to the same rule, as a security hole is
+      fixed in PHP until P4.0 removes the package.
 - [ ] **Q15.2 One `RRULE` costs seconds and hundreds of MB.** (agent:
       `lunarlight-extractor`, S) `lunarlight-ical/src/walk.rs:422-436`
       lists every day and time of a period before `BYSETPOS` picks from
