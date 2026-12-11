@@ -320,12 +320,8 @@ impl fmt::Display for Base {
 #[must_use]
 pub fn origin_of(url: &str) -> Option<String> {
     let (scheme, host, port) = agreed(url)?;
-    let own = if scheme == "https" { "443" } else { "80" };
+    let own = if scheme == "https" { 443 } else { 80 };
     let host = host.to_ascii_lowercase();
-    let port = port.map(|port| match port.trim_start_matches('0') {
-        "" => "0",
-        port => port,
-    });
     Some(match port {
         Some(port) if port != own => format!("{scheme}://{host}:{port}"),
         _ => format!("{scheme}://{host}"),
@@ -383,7 +379,7 @@ const READ_OTHERWISE: &[u8] = b"%<>[]^|";
 /// A login is kept apart from the host by its last `@` in both readings,
 /// so it is allowed here; a caller that must not send one, as a [`Base`]
 /// must not, refuses it on its own.
-pub(crate) fn agreed(url: &str) -> Option<(&'static str, &str, Option<&str>)> {
+pub(crate) fn agreed(url: &str) -> Option<(&'static str, &str, Option<u16>)> {
     let parts = split(url);
     let written = parts.scheme?;
     let scheme = ["https", "http"]
@@ -399,7 +395,7 @@ pub(crate) fn agreed(url: &str) -> Option<(&'static str, &str, Option<&str>)> {
     let after = authority
         .rsplit_once('@')
         .map_or(authority, |(_, after)| after);
-    let (host, port) = host_and_port(after)?;
+    let (host, port) = host_and_port(after).ok()?;
     let found = match host.strip_prefix('[') {
         // The host ends at the first `]`, so one is at its end alone.
         Some(address) => address
@@ -427,26 +423,50 @@ fn sent_as_written(path: &str) -> bool {
         })
 }
 
-/// The largest port, 2^16 − 1.
-const MOST_PORT: u32 = 65_535;
-
-/// The digits of the largest port, zeros before it left out.
+/// The digits of the largest port, 65535, zeros before it left out.
 const MOST_PORT_DIGITS: usize = 5;
 
-/// The host of `authority` and its port, where it has a host and any port
-/// is digits that name a port: 65535 at most, with any zeros before.
+/// The host of `authority`, a URL's host and port, and the port where it
+/// names one: one reading of an authority for every component that dials
+/// or matches a host, so that none of them reaches one place and judges
+/// another.
 ///
-/// A port is 16 bits on the wire, and a parser that reads a larger number
-/// as one wraps it or refuses it, each its own way; so a larger one is no
-/// port, and the digits are counted before any is read as a number, so a
-/// long run of them is refused without overflow.
-pub(crate) fn host_and_port(authority: &str) -> Option<(&str, Option<&str>)> {
+/// The host is all before the first `:`, or an address in brackets, kept
+/// with its brackets, to the first `]`, where a `:` or nothing follows. A
+/// port is decimal digits, any zeros before it among them, and no more
+/// than 65535: a port is 16 bits on the wire, and a parser that reads a
+/// larger number as one wraps it or refuses it, each its own way, so the
+/// digits are counted before any is read as a number and a long run of
+/// them is refused without overflow. An empty port, which the readers of
+/// a URL each read their own way, is none. A login, a path and anything
+/// else of a URL are the caller's to take off first, and whether the host
+/// is a name or an address is the caller's to read.
+///
+/// ```
+/// use lunarlight_http::base::{AuthorityError, host_and_port};
+///
+/// assert_eq!(host_and_port("api.example:8443"), Ok(("api.example", Some(8443))));
+/// assert_eq!(host_and_port("[::1]"), Ok(("[::1]", None)));
+/// assert_eq!(host_and_port("a:b:80"), Err(AuthorityError::Port));
+/// assert_eq!(host_and_port("api.example:"), Err(AuthorityError::Port));
+/// assert_eq!(host_and_port(":443"), Err(AuthorityError::Host));
+/// ```
+///
+/// # Errors
+///
+/// [`AuthorityError::Host`] where there is no host or the brackets of an
+/// address are not closed, and [`AuthorityError::Port`] where what follows
+/// the host is no `:` and a port.
+pub fn host_and_port(authority: &str) -> Result<(&str, Option<u16>), AuthorityError> {
     let (host, port) = if authority.starts_with('[') {
-        let end = authority.find(']')?.checked_add(1)?;
-        let (host, after) = authority.split_at_checked(end)?;
+        let end = authority
+            .find(']')
+            .and_then(|at| at.checked_add(1))
+            .ok_or(AuthorityError::Host)?;
+        let (host, after) = authority.split_at(end);
         let port = match after {
             "" => None,
-            after => Some(after.strip_prefix(':')?),
+            after => Some(after.strip_prefix(':').ok_or(AuthorityError::Port)?),
         };
         (host, port)
     } else {
@@ -455,18 +475,65 @@ pub(crate) fn host_and_port(authority: &str) -> Option<(&str, Option<&str>)> {
             None => (authority, None),
         }
     };
-    let digits = port.is_none_or(|port| {
-        let significant = port.trim_start_matches('0');
-        !port.is_empty()
-            && port.bytes().all(|byte| byte.is_ascii_digit())
-            && significant.len() <= MOST_PORT_DIGITS
-            && (significant.is_empty()
-                || significant
-                    .parse::<u32>()
-                    .is_ok_and(|port| port <= MOST_PORT))
-    });
-    (!host.is_empty() && host != "[]" && digits).then_some((host, port))
+    if host.is_empty() || host == "[]" {
+        return Err(AuthorityError::Host);
+    }
+    let Some(digits) = port else {
+        return Ok((host, None));
+    };
+    let significant = digits.trim_start_matches('0');
+    if digits.is_empty()
+        || !digits.bytes().all(|byte| byte.is_ascii_digit())
+        || significant.len() > MOST_PORT_DIGITS
+    {
+        return Err(AuthorityError::Port);
+    }
+    match significant {
+        "" => Ok((host, Some(0))),
+        significant => significant
+            .parse()
+            .map(|port| (host, Some(port)))
+            .map_err(|_| AuthorityError::Port),
+    }
 }
+
+/// Why an authority's host and port cannot be read, as [`host_and_port`]
+/// reads them.
+///
+/// It says which part is wrong and never what it holds: an authority may
+/// have been taken from a URL that carries a credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum AuthorityError {
+    /// There is no host, or the brackets of an address are not closed.
+    Host,
+    /// What follows the host is not a `:` and decimal digits that name a
+    /// port of at most 65535.
+    Port,
+}
+
+impl AuthorityError {
+    /// The kind of the error, in `snake_case`: what a caller matches on,
+    /// whatever the message is worded as, and what a vector expects.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::Port => "port",
+        }
+    }
+}
+
+impl fmt::Display for AuthorityError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Host => "the authority has no host that can be read",
+            Self::Port => "the authority has a port that is not a number up to 65535",
+        })
+    }
+}
+
+impl std::error::Error for AuthorityError {}
 
 #[cfg(test)]
 mod tests;

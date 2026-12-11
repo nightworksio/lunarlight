@@ -65,7 +65,11 @@
 //! as a base with plain `http` allowed, and `url`, and `expect` is
 //! `{ "ok": <bool> }`, whether the URL is below the base. A case of
 //! `base/origin/` has `url`, and `expect` is `{ "ok": <origin> }`, or
-//! `{ "ok": null }` where it has none.
+//! `{ "ok": null }` where it has none. A case of `base/authority/` has
+//! `authority`, a URL's host and port, and `expect` is
+//! `{ "ok": { "host", "port" } }`, the host as written and the port as a
+//! number or `null` where none is written, or its kind where it is
+//! refused: `host` or `port`.
 //!
 //! A case of `rate-limit/` has `status` and `headers` in its `input`, and
 //! `expect` is `{ "ok": { "limited", "wait" } }`: whether the response
@@ -222,7 +226,7 @@
 mod runner {
     use std::collections::BTreeMap;
 
-    use lunarlight_http::base::origin_of;
+    use lunarlight_http::base::{host_and_port, origin_of};
     use lunarlight_http::reference::resolve;
     use lunarlight_http::structured::{
         Bare, Item, Member, Parameters, StructuredError, parse_dictionary,
@@ -291,6 +295,7 @@ mod runner {
         named: Option<String>,
         credential: Option<String>,
         scheme: Option<String>,
+        authority: Option<String>,
     }
 
     /// What a jar is asked to do at one moment.
@@ -472,6 +477,16 @@ mod runner {
 
     /// The answer to a vector of `base/`.
     fn base(case: &str, input: &Input) -> Json {
+        if case.starts_with("base/authority/") {
+            let authority = input
+                .authority
+                .as_deref()
+                .expect("the vector names an authority");
+            return match host_and_port(authority) {
+                Ok((host, port)) => json!({ "ok": { "host": host, "port": port } }),
+                Err(refused) => json!({ "error": refused.kind() }),
+            };
+        }
         if case.starts_with("base/origin/") {
             let url = input.url.as_deref().expect("the vector names a URL");
             return json!({ "ok": origin_of(url) });

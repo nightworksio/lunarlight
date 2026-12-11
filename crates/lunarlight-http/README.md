@@ -76,7 +76,9 @@ What is here:
 - A `Base`, the URL a credential may be sent below: `https`, or
   plain `http` only where the caller allows it, with no login, and what
   is below it told by its origin, which `origin_of`
-  writes one way for every URL.
+  writes one way for every URL, and a URL's host and port, which
+  `host_and_port` reads one way for every
+  component that dials or matches a host.
 - A `Flow`, a conversation with a service of several requests held as
   values, which `run` sends through any client and a caller may
   drive by hand.

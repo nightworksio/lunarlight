@@ -375,3 +375,63 @@ fn a_base_whose_host_a_client_reads_otherwise_is_refused() {
     );
     assert_eq!(fault("https://[2001:db8::1]:5000/v2", Plain::Refused), None);
 }
+
+#[test]
+fn an_authority_is_split_into_its_host_and_port_one_way() {
+    for (authority, read) in [
+        ("api.example", ("api.example", None)),
+        ("api.example:8443", ("api.example", Some(8443))),
+        ("api.example:0", ("api.example", Some(0))),
+        ("api.example:000", ("api.example", Some(0))),
+        ("api.example:0000065535", ("api.example", Some(65_535))),
+        ("[::1]", ("[::1]", None)),
+        ("[::1]:8443", ("[::1]", Some(8443))),
+        ("[2001:db8::7]:80", ("[2001:db8::7]", Some(80))),
+        ("[v1.x]", ("[v1.x]", None)),
+        ("a", ("a", None)),
+    ] {
+        assert_eq!(host_and_port(authority), Ok(read), "{authority}");
+    }
+    for (authority, refused) in [
+        // The host ends at its first `:`, and what follows is no port.
+        ("a:b:80", AuthorityError::Port),
+        ("::1", AuthorityError::Host),
+        ("api.example:", AuthorityError::Port),
+        ("api.example:65536", AuthorityError::Port),
+        ("api.example:100000", AuthorityError::Port),
+        ("api.example:0000065536", AuthorityError::Port),
+        ("api.example:+80", AuthorityError::Port),
+        ("api.example:8a", AuthorityError::Port),
+        ("api.example: 80", AuthorityError::Port),
+        ("[::1]x", AuthorityError::Port),
+        ("[::1]:", AuthorityError::Port),
+        ("[::1]:x", AuthorityError::Port),
+        ("[::1]]:80", AuthorityError::Port),
+        ("", AuthorityError::Host),
+        (":443", AuthorityError::Host),
+        ("[::1", AuthorityError::Host),
+        ("[]", AuthorityError::Host),
+        ("[]:80", AuthorityError::Host),
+    ] {
+        assert_eq!(host_and_port(authority), Err(refused), "{authority}");
+    }
+}
+
+#[test]
+fn an_authority_s_error_names_its_part_alone() {
+    for (error, kind, said) in [
+        (
+            AuthorityError::Host,
+            "host",
+            "the authority has no host that can be read",
+        ),
+        (
+            AuthorityError::Port,
+            "port",
+            "the authority has a port that is not a number up to 65535",
+        ),
+    ] {
+        assert_eq!(error.kind(), kind);
+        assert_eq!(error.to_string(), said);
+    }
+}
