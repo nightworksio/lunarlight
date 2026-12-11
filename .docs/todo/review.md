@@ -227,3 +227,11 @@ input is left out.
       `socket/src/guard.rs:33,44` keeps a `secured` no stream reads;
       `crypto/src/x509.rs:118` `Reading` lacks `#[non_exhaustive]`, and
       `pem.rs:163` misses `PGP PRIVATE KEY BLOCK`.
+- [ ] **Q15.35 One rule for a header value a credential is written into.**
+      (agent: `lunarlight-extractor`, M) A Bearer or Postmark token with a
+      control character is put into its header as it is, in `mail` and
+      elsewhere, and whether it is refused or goes out broken is each
+      adapter's own header check. Change: `http` refuses such a header
+      value where a request is built, in one place every crate goes
+      through, with vectors; the crates that refuse a Basic credential
+      when it is given (oci, oauth, mail, registry) keep that.
