@@ -153,11 +153,16 @@ fn a_private_key_is_neither_written_nor_read_as_a_plain_block() {
         RSA_PRIVATE_KEY,
         EC_PRIVATE_KEY,
         "ENCRYPTED PRIVATE KEY",
+        "OPENSSH PRIVATE KEY",
+        "PGP PRIVATE KEY BLOCK",
     ] {
         assert_eq!(super::armour(label, b"\x01"), Err(PemError::Private));
         let block = armoured(label, "AQ==", label);
         assert_eq!(super::unarmour(&block), Err(PemError::Private), "{label}");
     }
+    // A public key's block of OpenPGP is public.
+    let public = super::armour("PGP PUBLIC KEY BLOCK", b"\x01").unwrap();
+    assert_eq!(super::unarmour(&public).unwrap().der(), b"\x01");
     // Refused before the body is read, whatever it holds.
     let broken = armoured(PRIVATE_KEY, "not base64!", PRIVATE_KEY);
     assert_eq!(super::unarmour(&broken), Err(PemError::Private));

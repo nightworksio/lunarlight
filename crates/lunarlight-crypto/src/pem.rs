@@ -46,8 +46,10 @@ const BEGIN: (&str, &str) = ("-----BEGIN ", "-----");
 const END: (&str, &str) = ("-----END ", "-----");
 
 /// What every label that names a private key ends with: PKCS#8's, PKCS#1's
-/// and SEC1's, and an encrypted PKCS#8 key's.
-const PRIVATE: &str = "PRIVATE KEY";
+/// and SEC1's and an encrypted PKCS#8 key's, and the
+/// `PGP PRIVATE KEY BLOCK` a secret key of PGP is armoured in (RFC 9580,
+/// section 6.2).
+const PRIVATE: [&str; 2] = ["PRIVATE KEY", "PRIVATE KEY BLOCK"];
 
 /// Why a block is not written or not read.
 ///
@@ -182,7 +184,7 @@ fn public(label: &str) -> Result<(), PemError> {
     if !allowed(label) {
         return Err(PemError::Label);
     }
-    if label.ends_with(PRIVATE) {
+    if PRIVATE.iter().any(|end| label.ends_with(end)) {
         return Err(PemError::Private);
     }
     Ok(())
