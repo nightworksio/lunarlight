@@ -8,7 +8,6 @@
 import { refused } from './error.ts';
 import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import { type Json } from '@nightworksio/lunarlight-json';
-import { SecretText } from '@nightworksio/lunarlight-secret';
 import {
     type Body,
     isObject,
@@ -20,6 +19,7 @@ import {
     strings,
     text,
 } from './read.ts';
+import { identified } from './request.ts';
 
 /** Where a server lists its NodeInfo documents. */
 export const WELL_KNOWN = '/.well-known/nodeinfo';
@@ -44,18 +44,12 @@ function version(rel: string): string | undefined {
     return VERSIONS.find((one) => one === rest);
 }
 
-/** A `GET` of `url`, asking for JSON, saying it is sent by `agent`, reading no more than `limits` read. */
+/**
+ * A `GET` of `url`, asking for JSON, saying it is sent by `agent`, reading no more than `limits`
+ * read: http's `HeaderError` where `agent` cannot be written as one header.
+ */
 function asking(url: string, agent: string, limits: Limits): HttpRequest {
-    return {
-        method: 'GET',
-        url: SecretText.of(url),
-        headers: [
-            ['Accept', SecretText.of(JSON_TYPE)],
-            ['User-Agent', SecretText.of(agent)],
-        ],
-        body: undefined,
-        mostBytes: limits.mostBytes(),
-    };
+    return identified('GET', url, ['Accept', JSON_TYPE], agent, limits.mostBytes());
 }
 
 /** The request for `host`'s discovery document, saying it is sent by `agent`, reading no more of the answer than `limits` read. */

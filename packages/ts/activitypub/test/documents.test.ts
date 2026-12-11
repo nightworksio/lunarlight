@@ -155,6 +155,19 @@ test('a JRD is read, asked for its actor and what it names, and written with its
     ]);
 });
 
+test('a NodeInfo request is not made for an agent that would add a header', () => {
+    const located = nodeinfo.Located.read(nodeinfo.links('https://social.example/nodeinfo/2.1'));
+    for (const agent of ['app/1.0\r\nX-Admin: 1', 'app/1.0\nX-Admin: 1', 'app/1.0\0']) {
+        for (const made of [
+            () => nodeinfo.discover('social.example', agent),
+            () => located.fetch(agent),
+        ]) {
+            expect(() => made()).toThrow(expect.objectContaining({ kind: 'value', at: 7 }));
+        }
+    }
+    expect(headerIn(located.fetch('tester/1.0'), 'user-agent')?.expose()).toBe('tester/1.0');
+});
+
 test('NodeInfo is discovered, read and written', () => {
     const discovered = nodeinfo.discover('social.example', 'tester/1.0');
     expect([discovered.url.expose(), headerIn(discovered, 'accept')?.expose()]).toEqual([

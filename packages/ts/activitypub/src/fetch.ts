@@ -9,32 +9,29 @@ import {
     headerOf,
     succeeded,
 } from '@nightworksio/lunarlight-http';
-import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { refused, ActivityPubError } from './error.ts';
 import { documentOf } from './id.ts';
 import { ACTIVITY_JSON, isActivityJson } from './media.ts';
 import { type Rules, bytesOf, rules } from './read.ts';
+import { identified } from './request.ts';
 
 /**
  * The request for the document `id` names: a `GET` of the id without its fragment, asking for
  * ActivityPub JSON, saying it is sent by `agent`, and reading no more of the answer than `rules`
- * read of a document.
+ * read of a document. An `agent` that cannot be written as one header is http's `HeaderError`.
  */
 export function fetch(id: string, rules: Rules, agent: string): HttpRequest {
     if (rules.ids.origin(id) === undefined) {
         throw refused('bad_id');
     }
-    return {
-        method: 'GET',
-        url: SecretText.of(documentOf(id)),
-        headers: [
-            ['Accept', SecretText.of(ACTIVITY_JSON)],
-            ['User-Agent', SecretText.of(agent)],
-        ],
-        body: undefined,
-        mostBytes: rules.limits.mostBytes(),
-    };
+    return identified(
+        'GET',
+        documentOf(id),
+        ['Accept', ACTIVITY_JSON],
+        agent,
+        rules.limits.mostBytes(),
+    );
 }
 
 /**

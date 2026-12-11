@@ -3,7 +3,7 @@
 // what is not given is `null`.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import type { HttpRequest } from '@nightworksio/lunarlight-http';
+import { HeaderError, type HttpRequest } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
@@ -25,6 +25,14 @@ import {
     webfinger,
     type PublicKey,
 } from '../src/index.ts';
+
+/**
+ * The places a refusal names beside its kind: the byte of a header that cannot be written as one,
+ * as `http`'s vectors write one.
+ */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    return error instanceof HeaderError ? { at: error.at } : {};
+}
 
 /** What this package answers for `input`, a case of the kind `kind`, and of `sort` within it. */
 export async function answer(input: Fields): Promise<unknown> {
@@ -181,11 +189,11 @@ async function inbox(input: Fields): Promise<unknown> {
 function finger(sort: string, input: Fields): unknown {
     switch (sort) {
         case 'request': {
-            const { resource, rels } = fields(input, ['resource', 'rels']);
+            const { resource, rels, agent } = fields(input, ['resource', 'rels', 'agent']);
             const asked = webfinger.request(
                 webfinger.Resource.parse(text(resource)),
                 list(rels).map(text),
-                'vectors',
+                optional(agent) ?? 'vectors',
             );
             return { url: asked.url.expose() };
         }

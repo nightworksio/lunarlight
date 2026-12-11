@@ -29,6 +29,7 @@ import { type Ids, parsed } from './id.ts';
 import { type Signing, algorithmOf, sign as signedBy } from './keys.ts';
 import { ACTIVITY_JSON } from './media.ts';
 import type { Body } from './read.ts';
+import { identified } from './request.ts';
 
 /** The most bytes of an inbox's answer read: only its status and its headers are used. */
 export const MOST_ANSWER_BYTES = 65_536;
@@ -38,21 +39,15 @@ export const MOST_ANSWER_BYTES = 65_536;
  * still to be {@link sign}ed. An `inbox` that is no id `ids` take is refused as `bad_id`, so that
  * nothing is delivered to an inbox a follower's document could not have named. The request holds
  * its body as text, so bytes of it that are not UTF-8 are sent as U+FFFD, which no server reads as
- * JSON either.
+ * JSON either. An `agent` that cannot be written as one header is http's `HeaderError`.
  */
 export function delivery(inbox: string, activity: Body, ids: Ids, agent: string): HttpRequest {
     if (ids.origin(inbox) === undefined) {
         throw refused('bad_id');
     }
     return {
-        method: 'POST',
-        url: SecretText.of(inbox),
-        headers: [
-            ['Content-Type', SecretText.of(ACTIVITY_JSON)],
-            ['User-Agent', SecretText.of(agent)],
-        ],
+        ...identified('POST', inbox, ['Content-Type', ACTIVITY_JSON], agent, MOST_ANSWER_BYTES),
         body: typeof activity === 'string' ? activity : lossy(activity),
-        mostBytes: MOST_ANSWER_BYTES,
     };
 }
 
