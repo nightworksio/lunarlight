@@ -23,7 +23,11 @@ What is here:
   is reached over, which trusts the policy's roots and neither checks
   the host's pins nor shows the host's identity; `Proxies`, the proxies
   the policy or the environment names and the hosts `NO_PROXY` reaches
-  directly, read one way for every adapter; `BuildError`, why an
+  directly, read one way for every adapter, and `Proxied::tunnel`, a
+  `Link` through one of them as `CONNECT` asks for it, over the
+  proxy's own TLS where it is reached over TLS; `secure`, TLS with a
+  host over a link; `Head`, the head of an HTTP/1.1 answer, read
+  without taking a byte past it; `BuildError`, why an
   adapter cannot be built for a policy, in the same words whichever it
   is; and `SystemResolver`, the resolver this machine is configured
   with, as the policy's `Resolver`. An adapter that connects where no
@@ -35,8 +39,9 @@ What is here:
 
 TLS is rustls over aws-lc, never OpenSSL, so a static musl build keeps
 working, and the Mozilla roots are built in, so no certificate of the
-machine's is read. This crate opens nothing: an adapter hands it what
-its own configuration says, and connects.
+machine's is read. Apart from a tunnel, which it opens where an adapter
+asks for one, this crate opens nothing: an adapter hands it what its
+own configuration says, and connects.
 
 ## Lunarlight
 
