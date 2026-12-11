@@ -1,0 +1,27 @@
+{
+  "component": "oauth",
+  "case": "held/until/held-until-the-instant-named",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "keep_until": "2026-01-01T00:10:00Z"
+      },
+      {
+        "at": "2026-01-01T00:09:59Z",
+        "current": true
+      },
+      {
+        "at": "2026-01-01T00:10:00Z",
+        "current": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      false
+    ]
+  }
+}

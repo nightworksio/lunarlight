@@ -15,9 +15,13 @@
 //!   `actor_token_type` where there is an actor) and `extension` (with
 //!   `grant_type`). `params` lists what is added, in order, each
 //!   `[what, value]` for `scope`, `resource`, `audience` and
-//!   `requested_token_type`, or `["with", name, value]`. `expect` is
-//!   `{ "ok": { "method", "url", "headers", "body" } }`, the headers as
-//!   `[name, value]` pairs in order.
+//!   `requested_token_type`, or `["with", name, value]`. Where they are
+//!   given, `order` lists the names of the parameters written first, in
+//!   its order; `encoding` is `form` or `unreserved`; `within` narrows the
+//!   bytes of the answer that are read; and `agent` is the `User-Agent`
+//!   sent. `expect` is `{ "ok": { "method", "url", "headers", "body" } }`,
+//!   the headers as `[name, value]` pairs in order, and `most`, the bytes
+//!   of the answer that are read, where `within` is given.
 //! - `token/…`: `input` is `{ "status", "headers", "body" }`, the body as
 //!   text or `null` where it was dropped for its length. `expect` is
 //!   `{ "ok": { "access_token", "token_type", "expires_in",
@@ -30,11 +34,14 @@
 //!   seconds where they are not the default, 300 and 3600. A step is
 //!   `{ "at", "keep" }`, a token lasting `keep` seconds, or `null` for one
 //!   that did not say, kept at `at`; or `{ "at", "current" }`, which asks
-//!   whether a token is held at `at`. `expect` is `{ "ok": [...] }`, for
-//!   each step whether a token is held.
+//!   whether a token is held at `at`; or `{ "at", "keep_until" }`, a token
+//!   held until the instant `keep_until`. `expect` is `{ "ok": [...] }`,
+//!   for each step whether a token is held, and for `keep_until` whether
+//!   it is held to be sent at `at`.
 //! - `assertion/…`: `input` is `{ "issuer", "subject", "audience",
 //!   "issued", "lasts", "algorithm" }`, and `id`, `key_id`, `claims`, a
-//!   list of `[name, value]`, and `key`, a JWK, where there are. `expect`
+//!   list of `[name, value]`, `order`, the names of the claims written
+//!   first, in its order, and `key`, a JWK, where there are. `expect`
 //!   is `{ "ok": { "signing_input", "assertion" } }`, the assertion only
 //!   where there is a key.
 //! - `pkce/…`: `input` is `{ "bytes" }`, 32 byte values, or
@@ -95,8 +102,8 @@ mod runner {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::{Headers, Response};
     use lunarlight_oauth::{
-        Assertion, Authorization, Client, Exchange, Grant, Held, Metadata, State, Token, Verifier,
-        WellKnown, callback,
+        Assertion, Authorization, Client, Encoding, Exchange, Grant, Held, Metadata, State, Token,
+        Verifier, WellKnown, callback,
     };
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, without_seams};
@@ -124,6 +131,10 @@ mod runner {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    fn names(value: &Value) -> Vec<&str> {
+        value.as_array().unwrap().iter().map(text).collect()
     }
 
     fn time(value: &Value) -> Timestamp {
@@ -198,6 +209,22 @@ mod runner {
                 other => panic!("no parameter {other}"),
             };
         }
+        if let Some(order) = input.get("order") {
+            grant = grant.order(&names(order));
+        }
+        if let Some(encoding) = input.get("encoding") {
+            grant = grant.encoding(match text(encoding) {
+                "form" => Encoding::Form,
+                "unreserved" => Encoding::Unreserved,
+                other => panic!("no encoding {other}"),
+            });
+        }
+        if let Some(within) = input.get("within") {
+            grant = grant.within(usize::try_from(within.as_u64().unwrap()).unwrap());
+        }
+        if let Some(agent) = input.get("agent") {
+            grant = grant.identified(text(agent));
+        }
         let request = grant
             .request(text(&input["endpoint"]), &client(&input["client"]))
             .map_err(|error| error.kind())?;
@@ -206,12 +233,16 @@ mod runner {
             .iter()
             .map(|(name, value)| json!([name, value.expose().as_str()]))
             .collect();
-        Ok(json!({
+        let mut answer = json!({
             "method": request.method.to_string(),
             "url": request.url.expose().as_str(),
             "headers": headers,
             "body": String::from_utf8(request.body).unwrap(),
-        }))
+        });
+        if input.get("within").is_some() {
+            answer["most"] = json!(request.most);
+        }
+        Ok(answer)
     }
 
     fn response(input: &Value) -> Response {
@@ -266,6 +297,10 @@ mod runner {
             .iter()
             .map(|step| {
                 let clock = FakeClock::at(time(&step["at"]));
+                if let Some(until) = step.get("keep_until") {
+                    held.keep_until(Secret::new("t".to_owned()), time(until));
+                    return held.current(&clock).is_some();
+                }
                 match step.get("keep") {
                     Some(lasts) => {
                         let expires = lasts
@@ -298,6 +333,9 @@ mod runner {
         }
         for (name, value) in pairs(&input["claims"]) {
             assertion = assertion.claim(&name, &value);
+        }
+        if let Some(order) = input.get("order") {
+            assertion = assertion.order(&names(order));
         }
         let algorithm = Algorithm::from_jws(text(&input["algorithm"])).unwrap();
         let signing_input = assertion

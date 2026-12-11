@@ -1,0 +1,39 @@
+{
+  "component": "oauth",
+  "case": "request/unreserved/a-space-a-tilde-and-a-star",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app id",
+      "secret": "s~cr*t+/=&é"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [
+      [
+        "scope",
+        "https://graph.example.com/.default offline_access a*b~c"
+      ]
+    ],
+    "encoding": "unreserved"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=client_credentials&scope=https%3A%2F%2Fgraph.example.com%2F.default%20offline_access%20a%2Ab~c&client_id=app%20id&client_secret=s~cr%2At%2B%2F%3D%26%C3%A9"
+    }
+  }
+}

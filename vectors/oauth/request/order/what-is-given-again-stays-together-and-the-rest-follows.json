@@ -1,0 +1,51 @@
+{
+  "component": "oauth",
+  "case": "request/order/what-is-given-again-stays-together-and-the-rest-follows",
+  "input": {
+    "endpoint": "https://sts.example.com/v1/token",
+    "client": {
+      "proof": "unnamed"
+    },
+    "grant": {
+      "type": "token_exchange",
+      "subject_token": "ci-job-token",
+      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt"
+    },
+    "params": [
+      [
+        "audience",
+        "one"
+      ],
+      [
+        "scope",
+        "read"
+      ],
+      [
+        "audience",
+        "two"
+      ]
+    ],
+    "order": [
+      "subject_token",
+      "audience",
+      "nothing_sent"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://sts.example.com/v1/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "subject_token=ci-job-token&audience=one&audience=two&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&scope=read&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt"
+    }
+  }
+}

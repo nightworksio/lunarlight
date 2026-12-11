@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "request/order/a-parameter-named-twice",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "password"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "order": [
+      "scope",
+      "grant_type",
+      "scope"
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

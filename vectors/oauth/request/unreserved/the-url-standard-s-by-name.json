@@ -1,0 +1,39 @@
+{
+  "component": "oauth",
+  "case": "request/unreserved/the-url-standard-s-by-name",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app id",
+      "secret": "s~cr*t"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [
+      [
+        "scope",
+        "https://graph.example.com/.default offline_access a*b~c"
+      ]
+    ],
+    "encoding": "form"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=client_credentials&scope=https%3A%2F%2Fgraph.example.com%2F.default+offline_access+a*b%7Ec&client_id=app+id&client_secret=s%7Ecr*t"
+    }
+  }
+}

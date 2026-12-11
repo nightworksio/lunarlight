@@ -1,0 +1,31 @@
+{
+  "component": "oauth",
+  "case": "assertion/order/by-name",
+  "input": {
+    "issuer": "robot@project.iam.example.com",
+    "subject": "releases@example.org",
+    "audience": "https://oauth2.example.com/token",
+    "issued": "2011-03-22T18:43:00Z",
+    "lasts": 3600,
+    "algorithm": "RS256",
+    "claims": [
+      [
+        "scope",
+        "https://www.example.com/auth/mail.send"
+      ]
+    ],
+    "order": [
+      "aud",
+      "exp",
+      "iat",
+      "iss",
+      "scope",
+      "sub"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signing_input": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>hdWQiOiJodHRwczovL29hdXRoMi5leGFtcGxlLmNvbS90b2tlbiIsImV4cCI6MTMwMDgyMjk4MCwiaWF0IjoxMzAwODE5MzgwLCJpc3MiOiJyb2JvdEBwcm9qZWN0LmlhbS5leGFtcGxlLmNvbSIsInNjb3BlIjoiaHR0cHM6Ly93d3cuZXhhbXBsZS5jb20vYXV0aC9tYWlsLnNlbmQiLCJzdWIiOiJyZWxlYXNlc0BleGFtcGxlLm9yZyJ9"
+    }
+  }
+}

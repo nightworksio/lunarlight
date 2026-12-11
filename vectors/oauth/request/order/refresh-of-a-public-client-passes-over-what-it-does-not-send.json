@@ -1,0 +1,39 @@
+{
+  "component": "oauth",
+  "case": "request/order/refresh-of-a-public-client-passes-over-what-it-does-not-send",
+  "input": {
+    "endpoint": "https://oauth2.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "client.apps.example.com"
+    },
+    "grant": {
+      "type": "refresh_token",
+      "refresh_token": "1//refresh"
+    },
+    "params": [],
+    "order": [
+      "grant_type",
+      "client_id",
+      "refresh_token",
+      "client_secret"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://oauth2.example.com/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=refresh_token&client_id=client.apps.example.com&refresh_token=1%2F%2Frefresh"
+    }
+  }
+}

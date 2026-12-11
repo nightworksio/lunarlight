@@ -1,0 +1,33 @@
+{
+  "component": "oauth",
+  "case": "assertion/order/the-rest-follows-and-what-is-not-written-is-passed-over",
+  "input": {
+    "issuer": "app",
+    "subject": "app",
+    "audience": "https://server.example.com/token",
+    "issued": "2011-03-22T18:43:00Z",
+    "lasts": 300,
+    "algorithm": "EdDSA",
+    "key_id": "k1",
+    "claims": [
+      [
+        "b",
+        "two"
+      ],
+      [
+        "a",
+        "one"
+      ]
+    ],
+    "order": [
+      "a",
+      "jti",
+      "exp"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signing_input": "eyJ<>hbGciOiJFZERTQSIsInR5cCI6IkpXVCIsImtpZCI6ImsxIn0.eyJ<>hIjoib25lIiwiZXhwIjoxMzAwODE5NjgwLCJpc3MiOiJhcHAiLCJzdWIiOiJhcHAiLCJhdWQiOiJodHRwczovL3NlcnZlci5leGFtcGxlLmNvbS90b2tlbiIsImlhdCI6MTMwMDgxOTM4MCwiYiI6InR3byJ9"
+    }
+  }
+}
