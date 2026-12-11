@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/misread-bracket-in-name",
+  "input": {
+    "url": "https://hub[docker.com/"
+  },
+  "expect": {
+    "ok": null
+  }
+}

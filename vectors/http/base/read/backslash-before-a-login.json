@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/backslash-before-a-login",
+  "input": {
+    "text": "https://evil.example\\@hub.docker.com",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "login"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/misread-other-script",
+  "input": {
+    "url": "https://hüb.docker.com/v2/"
+  },
+  "expect": {
+    "ok": null
+  }
+}

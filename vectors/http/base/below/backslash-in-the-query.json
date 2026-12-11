@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/below/backslash-in-the-query",
+  "input": {
+    "base": "https://hub.docker.com/v2",
+    "url": "https://hub.docker.com/v2/x?next=..\\..\\@evil.example"
+  },
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/below/misread-dot-segments",
+  "input": {
+    "base": "https://hub.docker.com/v2",
+    "url": "https://hub.docker.com/v2/../admin"
+  },
+  "expect": {
+    "ok": false
+  }
+}

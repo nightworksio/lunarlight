@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/misread-backslash-in-host",
+  "input": {
+    "url": "https://hub.docker.com\\evil/"
+  },
+  "expect": {
+    "ok": null
+  }
+}

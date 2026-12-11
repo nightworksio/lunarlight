@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/at-in-the-query",
+  "input": {
+    "url": "https://hub.docker.com?@evil.example"
+  },
+  "expect": {
+    "ok": "https://hub.docker.com"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/backslash-in-the-path",
+  "input": {
+    "url": "https://evil.example/\\@hub.docker.com"
+  },
+  "expect": {
+    "ok": "https://evil.example"
+  }
+}

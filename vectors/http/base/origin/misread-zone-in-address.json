@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/misread-zone-in-address",
+  "input": {
+    "url": "https://[::1%25eth0]/"
+  },
+  "expect": {
+    "ok": null
+  }
+}

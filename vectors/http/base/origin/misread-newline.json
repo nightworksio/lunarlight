@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/misread-newline",
+  "input": {
+    "url": "https://hub.docker\n.com/v2/"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "base/origin/encoded-backslash-in-a-login",
+  "input": {
+    "url": "https://evil.example%5C@hub.docker.com/v2/x"
+  },
+  "expect": {
+    "ok": "https://hub.docker.com"
+  }
+}

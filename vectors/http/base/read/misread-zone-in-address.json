@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/misread-zone-in-address",
+  "input": {
+    "text": "https://[::1%25lo]:5000",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "host"
+  }
+}

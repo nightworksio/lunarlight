@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/below/misread-tab",
+  "input": {
+    "base": "https://hub.docker.com/v2",
+    "url": "https://evil.example\t@hub.docker.com/v2/x"
+  },
+  "expect": {
+    "ok": false
+  }
+}

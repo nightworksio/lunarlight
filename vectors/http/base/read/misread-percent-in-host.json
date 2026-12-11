@@ -1,0 +1,11 @@
+{
+  "component": "http",
+  "case": "base/read/misread-percent-in-host",
+  "input": {
+    "text": "https://hub%2edocker.com",
+    "plain": "allowed"
+  },
+  "expect": {
+    "error": "host"
+  }
+}
