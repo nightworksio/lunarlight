@@ -38,8 +38,8 @@ use RuntimeException;
  * the first directory of a case says what it does.
  *
  * The options a caller names are passed over: a request's order, its encoding of RFC 3986's
- * unreserved characters, its bound and its agent, a token held until an instant, and an
- * assertion's claims in an order. This package's own code has none of them, and the extension
+ * unreserved characters, its bound and its agent, each given once or again, a token held until an
+ * instant, and an assertion's claims in an order. This package's own code has none of them, and the extension
  * carries no `oauth`, so no PHP engine answers them.
  */
 final class VectorsTest extends VectorsTestCase
@@ -48,8 +48,8 @@ final class VectorsTest extends VectorsTestCase
 
     /** The cases passed over, by the start of their paths. */
     protected const array PASSED_OVER = [
-        'assertion/order/', 'held/until/', 'request/agent/', 'request/bound/', 'request/order/',
-        'request/unreserved/',
+        'assertion/order/', 'held/until/', 'request/again/', 'request/agent/', 'request/bound/',
+        'request/order/', 'request/unreserved/',
     ];
 
     /** @var array<string, string> the directory each kind of case is in, and how it is answered */
