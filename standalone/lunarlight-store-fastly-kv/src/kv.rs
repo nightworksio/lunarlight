@@ -63,7 +63,8 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
     /// # Errors
     ///
     /// When the layout could not be read back: a tombstone that is no text, or
-    /// one a drawn versionstamp may be, or parts joined by `%`.
+    /// one a drawn versionstamp may be, or parts joined by `%` or a
+    /// hexadecimal digit.
     pub fn laid_out(self, layout: Layout) -> Result<Self, StoreError> {
         let layout = layout.checked().map_err(|error| self.named(error))?;
         Ok(Self { layout, ..self })

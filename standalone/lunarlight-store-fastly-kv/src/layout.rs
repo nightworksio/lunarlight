@@ -35,8 +35,9 @@ impl Layout {
     pub const TOMBSTONE: &str = "deleted";
 
     /// The layout, where it can be read back: a tombstone that is text, which
-    /// no drawn versionstamp is, and a separator that is not `%`, which
-    /// escapes it.
+    /// no drawn versionstamp is, and a separator that is neither `%`, which
+    /// escapes it, nor a hexadecimal digit, which an escape is written in and
+    /// would be split at.
     pub(crate) fn checked(self) -> Result<Self, StoreError> {
         let refused = |why: &str| Err(StoreError::refused(format_args!("the layout: {why}")));
         if self.tombstone.is_empty() {
@@ -45,8 +46,12 @@ impl Layout {
         if self.stamps == Stamps::Drawn && drawn(&self.tombstone) {
             return refused("a tombstone is no text a drawn versionstamp may be");
         }
-        if self.names == Names::Joined('%') {
-            return refused("parts are joined by another character than `%`, which escapes");
+        if let Names::Joined(separator) = self.names
+            && (separator == '%' || separator.is_ascii_hexdigit())
+        {
+            return refused(
+                "parts are joined by another character than `%` or a hexadecimal digit, which escapes are made of",
+            );
         }
         Ok(self)
     }
@@ -55,14 +60,19 @@ impl Layout {
 /// What the item at a key is named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Names {
-    /// Each part closed by a `~`, with letters, digits and `-` as they are and
-    /// any other byte as `_` and two digits: no character Fastly refuses in a
+    /// As every store with flat names writes one, by `lunarlight_store::names`:
+    /// each part closed by a `~`, with letters, digits and `-` as they are and
+    /// any other byte as `_` and two digits. No character Fastly refuses in a
     /// name or a prefix is written.
     Escaped,
-    /// The parts joined by the character, as `a/b/c`. Within a part the
-    /// character and `%` are written as `%` and the two digits of each of
-    /// their bytes, so no two keys have one name; a name with no `%` in it
-    /// reads as it was written.
+    /// The parts joined by the character, as `a/b/c`, which is neither `%` nor
+    /// a hexadecimal digit. Within a part the character and `%` are written as
+    /// `%` and the two upper-case digits of each of their bytes, so no two
+    /// keys have one name; a name with no `%` in it reads as it was written.
+    ///
+    /// A name is a key's only where writing that key gives the name back. An
+    /// item another program named with another escape, such as `a%20b` for
+    /// `a b`, is no key's: it is not listed, and `a b` is another item.
     Joined(char),
 }
 
@@ -111,8 +121,12 @@ mod tests {
             names: Names::Joined(separator),
             ..Layout::default()
         };
-        assert!(joined('/').checked().is_ok());
-        assert!(joined('%').checked().is_err());
+        for separator in ['/', ':', 'G', 'g', '\u{e9}'] {
+            assert!(joined(separator).checked().is_ok(), "{separator}");
+        }
+        for separator in ['%', '0', '2', '5', '9', 'A', 'F', 'a', 'f'] {
+            assert!(joined(separator).checked().is_err(), "{separator}");
+        }
         let marked = |tombstone: &str, stamps| Layout {
             tombstone: tombstone.to_owned(),
             stamps,
