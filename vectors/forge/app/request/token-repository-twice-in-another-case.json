@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "app/request/token-repository-twice-in-another-case",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42,
+        "repositories": [
+          "r",
+          "R"
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}
