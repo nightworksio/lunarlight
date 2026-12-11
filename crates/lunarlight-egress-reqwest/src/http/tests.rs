@@ -147,8 +147,10 @@ async fn a_request_that_was_not_checked_or_is_held_elsewhere_is_not_sent() {
         unsent(&http, get("http://127.0.0.1:9/")).await,
         "the addresses its host stands for were not checked"
     );
+    // Held to no address at all, it is refused as every client refuses it.
+    let nowhere = unsent(&http, held("http://service.invalid/", &[])).await;
+    assert_eq!(nowhere, "there is no address it may connect to");
     for request in [
-        held("http://service.invalid/", &[]),
         held("http://127.0.0.1:9/", &[elsewhere]),
         held("http://127.1:9/", &[elsewhere]),
         held("http://[::1]:9/", &[HERE]),
@@ -166,12 +168,10 @@ async fn what_is_no_request_is_not_sent() {
         unsent(&internal(), request).await;
     }
     // A header that cannot be written as one is refused before anything is
-    // asked, by the reason its headers give.
-    let broken = get("http://127.0.0.1:9/").header("X-Test", SecretText::plain("a\nb"));
-    assert_eq!(
-        unsent(&internal(), broken).await,
-        "a header's value holds no carriage return, line feed or NUL, at byte 1"
-    );
+    // asked, as every client refuses it.
+    let broken = get("http://127.0.0.1:9/").header("X-Test", SecretText::plain("a\u{1}b"));
+    let refused = broken.unsendable().unwrap();
+    assert_eq!(unsent(&internal(), broken).await, refused.reason());
 }
 
 #[tokio::test]

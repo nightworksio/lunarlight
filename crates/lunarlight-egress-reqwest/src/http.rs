@@ -106,7 +106,8 @@ impl ReqwestHttp {
         // resolver is asked.
         let url = Url::parse(&request.url.expose()).ok();
         let written = url.as_ref().and_then(|url| literal(url.host_str()?));
-        if addresses.is_empty() || written.is_some_and(|written| !addresses.contains(&written)) {
+        // A request held to no address was refused before it came here.
+        if written.is_some_and(|written| !addresses.contains(&written)) {
             return Err("its host stands for no address it may connect to");
         }
         if url.is_some_and(|url| proxied(&self.proxies, &url).is_some()) {
@@ -158,10 +159,10 @@ impl Resolve for Held {
 
 impl Http for ReqwestHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        let url = request.url.clone();
-        if let Some(refused) = request.headers.unsendable() {
-            return Err(HttpError::new(UnansweredKind::Refused, &url, refused));
+        if let Some(refused) = request.unsendable() {
+            return Err(refused);
         }
+        let url = request.url.clone();
         let client = self
             .client(&request)
             .map_err(|why| HttpError::new(UnansweredKind::Refused, &url, why))?;
