@@ -20,6 +20,7 @@
   "expect": {
     "error": "rate_limited",
     "status": 429,
-    "code": "M_LIMIT_EXCEEDED"
+    "code": "M_LIMIT_EXCEEDED",
+    "wait_ms": 7000
   }
 }
