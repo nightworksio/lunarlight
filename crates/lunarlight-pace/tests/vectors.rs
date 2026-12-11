@@ -34,9 +34,9 @@
 //!   is `{ "ok": { "wait_ms": <n> | null } }`, how long to wait before it
 //!   is sent again, or `null` where it is not.
 //! - `send/…`: `input` is `{ "retry", "hints", "method", "repeatable",
-//!   "deadline_ms", "deadline_read", "jitter", "answers" }`: a request,
-//!   `GET` and not said to be repeatable where absent, sent until it is not
-//!   sent again, its sendings answered with `answers` in turn.
+//!   "deadline_ms", "deadline_read", "jitter", "untimed", "answers" }`: a
+//!   request, `GET` and not said to be repeatable where absent, sent until
+//!   it is not sent again, its sendings answered with `answers` in turn.
 //!   `deadline_ms`, where there is one, is when the run must end, counted
 //!   from when the first sending starts, on a clock that only the waits
 //!   move. `deadline_read`, where there is one, is a deadline a source the
@@ -49,7 +49,9 @@
 //!   the sender chose, and none for a wait the answer named. A moved wait
 //!   is held to the longest. Once the draws run out, a draw cannot be
 //!   made, and the wait is not moved. A source of random bytes gives a draw
-//!   as two bytes read big-endian. `expect`
+//!   as two bytes read big-endian. `untimed`, `false` where absent, is a
+//!   sender given no timer, which sends every request once, and is given
+//!   no `retry`. `expect`
 //!   is `{ "ok": { "sent", "waits_ms", "answer" } }`: how many times it was
 //!   sent, which is every answer of the case, each wait taken in order, and
 //!   the answer it came to, `{ "status" }`, or `{ "unanswered", "attempts" }`
@@ -137,6 +139,8 @@ mod runner {
         deadline_ms: Option<i64>,
         deadline_read: Option<Vec<Read>>,
         jitter: Option<Draws>,
+        #[serde(default)]
+        untimed: bool,
         answers: Vec<Answer>,
     }
 
@@ -246,7 +250,11 @@ mod runner {
         let start = Timestamp::from_second(1_700_000_000).unwrap();
         let clock = FakeClock::at(start);
         let timer = FakeTimer::new(&clock);
-        let mut retrying = Retrying::new(&http, &clock, &timer, retry(input.retry));
+        let mut retrying = match (input.untimed, input.retry) {
+            (false, settings) => Retrying::new(&http, &clock, &timer, retry(settings)),
+            (true, None) => Retrying::once(&http),
+            (true, Some(_)) => panic!("a sender with no timer is given no retry"),
+        };
         for hint in hints(input.hints) {
             retrying = retrying.hinted(hint);
         }

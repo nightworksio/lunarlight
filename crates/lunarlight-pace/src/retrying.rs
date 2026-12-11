@@ -20,7 +20,8 @@ use crate::retry::{Retry, Wait};
 /// `GET` or a `HEAD`, or one the caller said is
 /// [`repeatable`](Request::repeatable).
 /// Any other is sent once, because sending it twice may do twice what it
-/// asks.
+/// asks. One built with [`once`](Self::once) sends every request once, and
+/// needs no timer to.
 ///
 /// A wait is waited through a [`Timer`], and a deadline, where one is set
 /// with [`until`](Self::until), or read again before each wait from a
@@ -86,12 +87,19 @@ use crate::retry::{Retry, Wait};
 #[derive(Debug)]
 pub struct Retrying<H, C, T> {
     client: H,
-    clock: C,
-    timer: T,
+    time: Option<Time<C, T>>,
     retry: Retry,
     hints: Vec<Hint>,
     deadline: Deadline,
     jitter: Option<Jittering>,
+}
+
+/// What a wait is read and waited on: the clock a deadline is read on and
+/// the timer that waits.
+#[derive(Debug)]
+struct Time<C, T> {
+    clock: C,
+    timer: T,
 }
 
 /// When the run must end, where it must.
@@ -148,9 +156,55 @@ impl<H, C, T> Retrying<H, C, T> {
     pub const fn new(client: H, clock: C, timer: T, retry: Retry) -> Self {
         Self {
             client,
-            clock,
-            timer,
+            time: Some(Time { clock, timer }),
             retry,
+            hints: Vec::new(),
+            deadline: Deadline::None,
+            jitter: None,
+        }
+    }
+
+    /// `client`, sending each request once, with nothing to wait with: it
+    /// needs neither a clock nor a timer, and [`Retry::NEVER`] is its
+    /// retry.
+    ///
+    /// It is what a caller builds where its host gives it no timer, of the
+    /// type it builds where the host gives one, so that the two are told
+    /// apart where the host is read and nowhere else. It takes no wait, so
+    /// it reads no hint, deadline or draw it is given. Where nothing else
+    /// names its clock and timer, a caller names them: any will do, as
+    /// neither is asked.
+    ///
+    /// ```
+    /// use lunarlight_clock::DynTimer;
+    /// use lunarlight_http::{Headers, Http, Method, Request, Response};
+    /// use lunarlight_pace::{Retry, Retrying};
+    /// use lunarlight_testkit::{FakeClock, ScriptedHttp};
+    ///
+    /// # let mut test = std::pin::pin!(async {
+    /// let notes = "https://api.example/notes";
+    /// let http = ScriptedHttp::default()
+    ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""));
+    /// let clock = FakeClock::default();
+    /// // The host gives no timer.
+    /// let timer: Option<&dyn DynTimer> = None;
+    /// let retrying = match timer {
+    ///     Some(timer) => Retrying::new(&http, &clock, timer, Retry::STANDARD),
+    ///     None => Retrying::once(&http),
+    /// };
+    /// let answer = retrying.send(Request::new(Method::Get, notes.into())).await;
+    /// assert_eq!(answer.map(|response| response.status), Ok(503));
+    /// assert!(http.finish().is_ok());
+    /// # });
+    /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    /// # while test.as_mut().poll(&mut context).is_pending() {}
+    /// ```
+    #[must_use]
+    pub const fn once(client: H) -> Self {
+        Self {
+            client,
+            time: None,
+            retry: Retry::NEVER,
             hints: Vec::new(),
             deadline: Deadline::None,
             jitter: None,
@@ -262,24 +316,25 @@ impl<H, C, T> Retrying<H, C, T> {
 }
 
 impl<H, C: Clock, T> Retrying<H, C, T> {
-    /// Whether a wait of `wait` from now ends before the deadline, where
-    /// there is one. A wait too long to be added to now does not.
-    fn in_time(&self, wait: Duration) -> bool {
+    /// Whether a wait of `wait` from now, as `clock` reads it, ends before
+    /// the deadline, where there is one. A wait too long to be added to now
+    /// does not.
+    fn in_time(&self, clock: &C, wait: Duration) -> bool {
         let Some(deadline) = self.deadline.now() else {
             return true;
         };
         SignedDuration::try_from(wait)
             .ok()
-            .and_then(|wait| self.clock.now().checked_add(wait).ok())
+            .and_then(|wait| clock.now().checked_add(wait).ok())
             .is_some_and(|end| end < deadline)
     }
 }
 
 impl<H: Http, C: Clock, T: Timer> Http for Retrying<H, C, T> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        if !request.repeats() {
+        let Some(time) = self.time.as_ref().filter(|_| request.repeats()) else {
             return self.client.send(request).await;
-        }
+        };
         let mut sent = 0_u32;
         loop {
             let answer = self.client.send(request.clone()).await;
@@ -287,14 +342,14 @@ impl<H: Http, C: Clock, T: Timer> Http for Retrying<H, C, T> {
                 .retry
                 .decide(sent, &answer, &self.hints)
                 .map(|wait| self.moved(wait))
-                .filter(|wait| self.in_time(*wait));
+                .filter(|wait| self.in_time(&time.clock, *wait));
             let Some(wait) = wait else {
                 return match sent {
                     0 => answer,
                     _ => answer.map_err(|error| error.after(sent.saturating_add(1))),
                 };
             };
-            self.timer.sleep(wait).await;
+            time.timer.sleep(wait).await;
             sent = sent.saturating_add(1);
         }
     }

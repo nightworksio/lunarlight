@@ -100,6 +100,44 @@ fn a_request_that_does_not_repeat_is_sent_once() {
 }
 
 #[test]
+fn a_retrying_client_with_no_timer_sends_each_request_once_and_reads_nothing_for_a_wait() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    let (_, timer) = time();
+    let reads = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&reads);
+    let once = |http| {
+        let counted = Arc::clone(&counted);
+        Retrying::once(http)
+            .hinted(Hint::seconds(["retry_after"]))
+            .until_read(move || {
+                counted.fetch_add(1, Ordering::SeqCst);
+                None
+            })
+            .jittered(Jitter::TENTH, FakeRandom::of([]))
+    };
+    let http = answering(&[503]);
+    assert_eq!(sent(&once(&http), &timer, get()), Ok(503));
+    assert_eq!(http.finish(), Ok(()));
+    let http = ScriptedHttp::default().failing(Method::Get, NOTES, UnansweredKind::Unconnected);
+    let error = sent(&once(&http), &timer, get()).unwrap_err();
+    assert_eq!(error.attempts(), 1);
+    assert_eq!(http.finish(), Ok(()));
+    let named = Response::new(429, Headers::received([("Retry-After", "1")]), "");
+    let http = ScriptedHttp::default().answering(Method::Get, NOTES, named);
+    assert_eq!(sent(&once(&http), &timer, get()), Ok(429));
+    assert_eq!(http.finish(), Ok(()));
+    assert_eq!(timer.waits(), []);
+    assert_eq!(reads.load(Ordering::SeqCst), 0);
+    let shown = format!("{:?}", Retrying::<_, &FakeClock, &FakeTimer>::once(()));
+    assert!(
+        shown.starts_with("Retrying { client: (), time: None, retry: Retry { attempts: 1,"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn a_request_said_to_be_repeatable_is_sent_again_whatever_its_method() {
     let http = ScriptedHttp::default()
         .answering(Method::Post, QUERY, status(503))
