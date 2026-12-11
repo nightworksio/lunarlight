@@ -104,6 +104,11 @@ impl Explain for crate::vendors::Error {
         // Whether the provider answered: a refusal it answered is told by
         // what it said, and one that was never sent by why.
         let (what, means, todo) = match (self.reason(), self.status().is_some()) {
+            (Vendor::BadCredentials, _) => (
+                "The provider's credential cannot be sent as its API takes it.",
+                UNASKED,
+                "Give the key as the provider issued it, without a control character such as a line break.",
+            ),
             (Vendor::BadUrl | Vendor::BadDomain | Vendor::BadUser, _) => (
                 "The provider's address, its sending domain or its sending user is not one a request is sent to.",
                 UNASKED,
@@ -221,6 +226,7 @@ mod tests {
         let answered = |kind| unsent(kind).answered(422, Some("300".to_owned()), None, None);
         for (error, what) in [
             (unsent(Vendor::BadUrl), "The provider's address"),
+            (unsent(Vendor::BadCredentials), "The provider's credential"),
             (unsent(Vendor::TooLarge), "The message, or what"),
             (unsent(Vendor::Unsupported), "The message, or what"),
             (answered(Vendor::TooLarge), "The provider answered that"),

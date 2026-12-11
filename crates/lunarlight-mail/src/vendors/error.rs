@@ -27,6 +27,9 @@ pub enum Kind {
     BadDomain,
     /// The user a Microsoft Graph request sends as is empty, `.` or `..`.
     BadUser,
+    /// A credential holds a character the header it is sent in cannot
+    /// carry: a Mailgun key a control character, which HTTP Basic cannot.
+    BadCredentials,
     /// An address is beyond ASCII, which the provider does not say it
     /// takes.
     AsciiOnly,
@@ -71,6 +74,7 @@ impl Kind {
             Self::BadUrl => "bad_url",
             Self::BadDomain => "bad_domain",
             Self::BadUser => "bad_user",
+            Self::BadCredentials => "bad_credentials",
             Self::AsciiOnly => "ascii_only",
             Self::BlindUnwritten => "blind_unwritten",
             Self::TooManyRecipients => "too_many_recipients",
@@ -97,6 +101,9 @@ impl fmt::Display for Kind {
                  single dots"
             }
             Self::BadUser => "the sending user is empty, . or ..",
+            Self::BadCredentials => {
+                "the credential holds a control character, which HTTP Basic cannot carry"
+            }
             Self::AsciiOnly => "the provider takes addresses of ASCII alone",
             Self::BlindUnwritten => {
                 "the provider reads the recipients from the message's fields alone, and the \

@@ -290,7 +290,10 @@ impl Sent {
 pub struct Api {
     provider: Provider,
     base: String,
-    credential: Option<Secret<String>>,
+    /// The header every request carries the credential in, and its value,
+    /// written when the credential is given, so that one it cannot carry is
+    /// refused there and never sent without.
+    credential: Option<(&'static str, SecretText)>,
     domain: String,
     user: Option<String>,
     agent: Option<String>,
@@ -303,11 +306,12 @@ pub struct Api {
 
 impl Api {
     /// The API of `provider` at `base`, a URL this crate names, with
-    /// `credential` and `most` the bound on a message.
+    /// `credential`, a header and its value, and `most` the bound on a
+    /// message.
     fn named(
         provider: Provider,
         base: &str,
-        credential: Option<Secret<String>>,
+        credential: Option<(&'static str, SecretText)>,
         most: usize,
     ) -> Self {
         Self {
@@ -333,7 +337,7 @@ impl Api {
         Self::named(
             Provider::Postmark,
             POSTMARK_API,
-            Some(token),
+            Some(("X-Postmark-Server-Token", SecretText::secret(token))),
             MOST_POSTMARK_BYTES,
         )
     }
@@ -344,7 +348,12 @@ impl Api {
     /// client sends none says who it is with [`identified`](Self::identified).
     #[must_use]
     pub fn resend(key: Secret<String>) -> Self {
-        Self::named(Provider::Resend, RESEND_API, Some(key), MOST_RESEND_BYTES)
+        Self::named(
+            Provider::Resend,
+            RESEND_API,
+            Some(bearer(key)),
+            MOST_RESEND_BYTES,
+        )
     }
 
     /// Mailgun's API at [`MAILGUN_API`], sending as `domain` with the API key
@@ -356,17 +365,22 @@ impl Api {
     /// # Errors
     ///
     /// [`Kind::BadDomain`] where `domain` is not a host name, which is
-    /// written into the request's path.
-    pub fn mailgun(domain: &str, key: Secret<String>) -> Result<Self, Error> {
+    /// written into the request's path, and [`Kind::BadCredentials`] where
+    /// `key` holds a control character, which HTTP Basic cannot carry.
+    pub fn mailgun(domain: &str, key: &Secret<String>) -> Result<Self, Error> {
         if !host_name(domain) {
             return Err(Error::new(Kind::BadDomain, Provider::Mailgun));
         }
+        // Mailgun's user is `api` and its password the key
+        // (<https://documentation.mailgun.com/docs/mailgun/api-reference/authentication>).
+        let basic = Authorization::basic_header("api", key)
+            .ok_or(Error::new(Kind::BadCredentials, Provider::Mailgun))?;
         Ok(Self {
             domain: domain.to_owned(),
             ..Self::named(
                 Provider::Mailgun,
                 MAILGUN_API,
-                Some(key),
+                Some(("Authorization", basic)),
                 MOST_MAILGUN_BYTES,
             )
         })
@@ -398,7 +412,12 @@ impl Api {
     /// user who signed in, `/me`, with that user's access token `token`.
     #[must_use]
     pub fn graph_me(token: Secret<String>) -> Self {
-        Self::named(Provider::Graph, GRAPH_API, Some(token), MOST_GRAPH_BYTES)
+        Self::named(
+            Provider::Graph,
+            GRAPH_API,
+            Some(bearer(token)),
+            MOST_GRAPH_BYTES,
+        )
     }
 
     /// Amazon SES's API version 2 at `base`, the endpoint of a region, such
@@ -581,26 +600,23 @@ impl Api {
         .header("Content-Type", SecretText::plain(kind))
         .accepting(lunarlight_http::media::JSON)
         .at_most(MOST_ANSWER_BYTES);
-        let request = match (&self.credential, self.provider) {
-            (Some(token), Provider::Postmark) => {
-                request.header("X-Postmark-Server-Token", SecretText::secret(token.clone()))
-            }
-            // Mailgun's user is `api` and its password the key
-            // (<https://documentation.mailgun.com/docs/mailgun/api-reference/authentication>).
-            // A key holding a control character, which HTTP Basic cannot
-            // carry, is not sent, and Mailgun refuses the request.
-            (Some(key), Provider::Mailgun) => match Authorization::basic_header("api", key) {
-                Some(value) => request.header("Authorization", value),
-                None => request,
-            },
-            (Some(token), _) => request.bearer(token.clone()),
-            (None, _) => request,
+        let request = match &self.credential {
+            Some((name, value)) => request.header(*name, value.clone()),
+            None => request,
         };
         match &self.agent {
             Some(agent) => request.identified(agent),
             None => request,
         }
     }
+}
+
+/// `token` as the `Authorization` of a bearer token.
+fn bearer(token: Secret<String>) -> (&'static str, SecretText) {
+    (
+        "Authorization",
+        SecretText::plain("Bearer ").then_secret(token),
+    )
 }
 
 #[cfg(test)]

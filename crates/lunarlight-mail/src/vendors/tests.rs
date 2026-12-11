@@ -70,7 +70,7 @@ fn each_provider_is_reached_at_its_own_base_and_another_only_where_it_is_https()
     assert_eq!(Api::postmark(key()).base(), POSTMARK_API);
     assert_eq!(Api::resend(key()).base(), RESEND_API);
     assert_eq!(
-        Api::mailgun("mg.example.org", key()).unwrap().base(),
+        Api::mailgun("mg.example.org", &key()).unwrap().base(),
         MAILGUN_API
     );
     assert_eq!(
@@ -81,7 +81,7 @@ fn each_provider_is_reached_at_its_own_base_and_another_only_where_it_is_https()
     let ses = Api::ses("https://email.eu-west-1.amazonaws.com/").unwrap();
     assert_eq!(ses.base(), "https://email.eu-west-1.amazonaws.com");
     assert_eq!(ses.provider(), Provider::Ses);
-    let eu = Api::mailgun("mg.example.org", key())
+    let eu = Api::mailgun("mg.example.org", &key())
         .unwrap()
         .at(MAILGUN_EU_API)
         .unwrap();
@@ -111,7 +111,7 @@ fn each_provider_is_reached_at_its_own_base_and_another_only_where_it_is_https()
 #[test]
 fn a_domain_or_a_user_that_no_path_holds_is_refused() {
     for domain in ["", "mg example.org", "mg/example.org", "-mg.example.org"] {
-        let error = Api::mailgun(domain, key()).unwrap_err();
+        let error = Api::mailgun(domain, &key()).unwrap_err();
         assert_eq!(
             (error.reason(), error.provider()),
             (Kind::BadDomain, Provider::Mailgun)
@@ -131,7 +131,7 @@ fn no_credential_is_shown_by_an_api_or_its_request() {
     let apis = [
         Api::postmark(key()),
         Api::resend(key()),
-        Api::mailgun("mg.example.org", key()).unwrap(),
+        Api::mailgun("mg.example.org", &key()).unwrap(),
         Api::graph_me(key()),
     ];
     for api in apis {
@@ -490,7 +490,7 @@ fn form(text: &str) -> (Vec<(String, String)>, String) {
 
 #[test]
 fn mailgun_is_sent_the_message_whole_with_every_recipient_beside_it() {
-    let api = Api::mailgun("mg.example.org", key())
+    let api = Api::mailgun("mg.example.org", &key())
         .unwrap()
         .tracking(false)
         .requiring_tls();
@@ -530,12 +530,12 @@ fn mailgun_is_sent_the_message_whole_with_every_recipient_beside_it() {
     );
     assert_eq!(mime, message().written(MOST_MAILGUN_BYTES).unwrap().text());
     assert!(!mime.contains("hidden@example.org"));
-    let tracked = Api::mailgun("mg.example.org", key())
+    let tracked = Api::mailgun("mg.example.org", &key())
         .unwrap()
         .tracking(true);
     let (fields, _) = form(&text(&sent(&tracked, &message())));
     assert!(fields.contains(&named("o:tracking-opens", "yes")));
-    let unnamed_key = Api::mailgun("mg.example.org", Secret::new("k".to_owned())).unwrap();
+    let unnamed_key = Api::mailgun("mg.example.org", &Secret::new("k".to_owned())).unwrap();
     let request = sent(&unnamed_key, &message());
     assert_eq!(
         request.headers.get("Authorization").unwrap().redacted(),
@@ -544,15 +544,24 @@ fn mailgun_is_sent_the_message_whole_with_every_recipient_beside_it() {
 }
 
 #[test]
-fn a_mailgun_key_http_basic_cannot_carry_is_not_sent() {
-    let api = Api::mailgun("mg.example.org", Secret::new("k3y\nvalue".to_owned())).unwrap();
-    let request = api.request(&message(), &Extras::new()).unwrap();
-    assert_eq!(header(&request, "Authorization"), None);
+fn a_mailgun_key_http_basic_cannot_carry_is_refused_when_it_is_given() {
+    for key in ["k3y\nvalue", "k3y\u{7f}", "\tk3y"] {
+        let refused = Api::mailgun("mg.example.org", &Secret::new(key.to_owned())).unwrap_err();
+        assert_eq!(
+            (refused.reason(), refused.provider()),
+            (Kind::BadCredentials, Provider::Mailgun),
+            "{key:?}"
+        );
+    }
+    // A domain that is no host is refused first, as it is the caller's
+    // own text and no secret.
+    let both = Api::mailgun("mg/example.org", &Secret::new("k\n".to_owned())).unwrap_err();
+    assert_eq!(both.reason(), Kind::BadDomain);
 }
 
 #[test]
 fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixteen_kib() {
-    let api = Api::mailgun("mg.example.org", key()).unwrap();
+    let api = Api::mailgun("mg.example.org", &key()).unwrap();
     assert!(
         api.request(&letter(&["jöran@example.org"], &[], &[]), &Extras::new())
             .is_ok()
@@ -609,7 +618,7 @@ fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixte
 /// `:` that no address holds, however much of it an address spells.
 #[test]
 fn no_recipient_s_line_is_read_as_the_form_s_delimiter() {
-    let api = Api::mailgun("mg.example.org", key()).unwrap();
+    let api = Api::mailgun("mg.example.org", &key()).unwrap();
     let to = ["--=_form--@example.org", "--=_form.x@example.org"];
     let request = api.request(&letter(&to, &[], &[]), &Extras::new()).unwrap();
     let text = text(&request);
@@ -771,7 +780,7 @@ fn an_address_beyond_ascii_goes_through_mailgun_alone() {
 #[test]
 fn what_a_provider_does_not_take_is_refused_rather_than_left_out() {
     let ses = || Api::ses("https://email.eu-west-1.amazonaws.com").unwrap();
-    let mailgun = || Api::mailgun("mg.example.org", key()).unwrap();
+    let mailgun = || Api::mailgun("mg.example.org", &key()).unwrap();
     let key = IdempotencyKey::new("k").unwrap();
     let cases: Vec<(Api, Extras)> = vec![
         (Api::resend(self::key()), Extras::new().tag("t")),
@@ -809,7 +818,7 @@ fn an_inline_part_needs_html_through_every_provider() {
     for api in [
         Api::postmark(key()),
         Api::resend(key()),
-        Api::mailgun("mg.example.org", key()).unwrap(),
+        Api::mailgun("mg.example.org", &key()).unwrap(),
         Api::graph_me(key()),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ] {
@@ -846,7 +855,7 @@ fn a_request_over_its_bound_is_refused_by_its_length_before_anything_is_encoded(
     assert!(length > 4000);
     let mime = written.written(usize::MAX).unwrap().text().len();
     for api in [
-        Api::mailgun("mg.example.org", key()).unwrap(),
+        Api::mailgun("mg.example.org", &key()).unwrap(),
         Api::graph_me(key()),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ] {

@@ -732,7 +732,7 @@ mod runner {
             match provider {
                 "postmark" => Ok(Api::postmark(key())),
                 "resend" => Ok(Api::resend(key())),
-                "mailgun" => Api::mailgun(domain.unwrap_or("mg.example.org"), key()),
+                "mailgun" => Api::mailgun(domain.unwrap_or("mg.example.org"), &key()),
                 "graph" => match user {
                     Some(user) => Api::graph(user, key()),
                     None => Ok(Api::graph_me(key())),

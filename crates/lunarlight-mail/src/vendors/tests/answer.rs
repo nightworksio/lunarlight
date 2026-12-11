@@ -8,7 +8,7 @@ fn api(provider: Provider) -> Api {
     match provider {
         Provider::Postmark => Api::postmark(key()),
         Provider::Resend => Api::resend(key()),
-        Provider::Mailgun => Api::mailgun("mg.example.org", key()).unwrap(),
+        Provider::Mailgun => Api::mailgun("mg.example.org", &key()).unwrap(),
         Provider::Graph => Api::graph_me(key()),
         Provider::Ses => Api::ses("https://email.us-east-1.amazonaws.com").unwrap(),
     }

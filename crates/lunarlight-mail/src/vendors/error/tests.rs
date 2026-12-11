@@ -8,6 +8,7 @@ pub(crate) const KINDS: &[(Kind, &str)] = &[
     (Kind::BadUrl, "bad_url"),
     (Kind::BadDomain, "bad_domain"),
     (Kind::BadUser, "bad_user"),
+    (Kind::BadCredentials, "bad_credentials"),
     (Kind::AsciiOnly, "ascii_only"),
     (Kind::BlindUnwritten, "blind_unwritten"),
     (Kind::TooManyRecipients, "too_many_recipients"),
