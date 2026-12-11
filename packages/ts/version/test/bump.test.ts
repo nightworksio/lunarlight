@@ -30,3 +30,8 @@ test('a keyword in another script is no keyword', () => {
     expect(readBump('BUMP x FROM 1 TO 2')?.package).toBe('x');
     expect(readBump('Bumр x from 1 to 2')).toBeUndefined();
 });
+
+test('an arrow opens a title with its presentation selector or without', () => {
+    expect(readBump('⬆️ Bump a from 1 to 2')?.package).toBe('a');
+    expect(readBump('⬆ Bump a from 1 to 2')?.package).toBe('a');
+});

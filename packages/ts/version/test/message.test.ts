@@ -85,3 +85,57 @@ test('a declared count is what a u32 holds', () => {
     expect(declared('+3')).toBe(3);
     expect(declared('-3')).toBeUndefined();
 });
+
+test("a body's sentence is read in each form a bot writes it, and refused where one falls short", () => {
+    const read = (line: string) =>
+        readBumps(`Bump the x group with 1 update\n\n${line}\n`)?.updates.map(({ bump }) => bump);
+    const a = [{ package: 'a', from: '1', to: '2' }];
+    expect(read('Bumps [a](https://a.example) from 1 to 2.')).toEqual(a);
+    expect(read('Bumps `a` from 1 to 2.')).toEqual(a);
+    expect(read('Bumps a from 1 to 2.')).toEqual(a);
+    for (const short of [
+        'Bumps [a from 1 to 2.',
+        'Bumps [a](https://a.example from 1 to 2.',
+        'Bumps `a from 1 to 2.',
+        'Bumps a',
+        'Bumps a from 1 to 2',
+        'Updates `a from 1 to 2',
+        'Updates `a` from 1',
+        'Updates `a` from one to 2',
+        'Updates `a` from 1 to two',
+    ]) {
+        expect(read(short), short).toBeUndefined();
+    }
+});
+
+test("a block's lines are read up to what is none of its, and a field it does not know is passed over", () => {
+    const block = (lines: string) =>
+        readBumps(`Bump the x group with 1 update\n\n---\nupdated-dependencies:\n${lines}`)
+            ?.updates;
+    const entry = '- dependency-name: a\n  dependency-version: 2\n';
+    expect(block(entry)?.map(({ bump }) => bump.package)).toEqual(['a']);
+    // A field with no colon, one of no value and one it does not know say nothing.
+    const said = block(`${entry}  no colon\n  dependency-type:\n  other: x\n`);
+    expect(said?.[0]?.dependencyType).toBeUndefined();
+    // A field before any entry ends the block, and so does an entry of no name.
+    expect(block(`  dependency-name: a\n${entry}`)).toBeUndefined();
+    expect(block(`- dependency-name:\n  dependency-version: 2\n`)).toBeUndefined();
+    // A `---` that ends the message opens no block.
+    expect(readBumps('Bump a from 1 to 2\n\n---')?.updates).toHaveLength(1);
+    // Past the most updates, the entries are left out.
+    const many = Array.from({ length: MOST_UPDATES + 1 }, (_, at) => {
+        return `- dependency-name: p${at}\n  dependency-version: 1\n`;
+    }).join('');
+    expect(block(many)).toHaveLength(MOST_UPDATES);
+});
+
+test('a subject that lists the packages is read with the ones the block names', () => {
+    const block =
+        '---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-name: b\n  dependency-version: 3\n';
+    expect(readBumps(`Bump a and b\n\n${block}`)?.updates.map(({ bump }) => bump.package)).toEqual([
+        'a',
+        'b',
+    ]);
+    // A subject whose opening bracket is never closed is no bot's.
+    expect(readBumps(`[deps Bump a and b\n\n${block}`)).toBeUndefined();
+});
