@@ -11,8 +11,6 @@ test('the claims are written in the order they are added', () => {
         .number('exp', -1)
         .text('aud', '');
     expect(claims.written()).toBe('{"iat":1300819380,"iss":"joe","exp":-1,"aud":""}');
-    expect(claims.has('iss')).toBe(true);
-    expect(claims.has('sub')).toBe(false);
     expect(new JwtClaims().written()).toBe('{}');
 });
 

@@ -45,11 +45,6 @@ export class JwtClaims {
         return this.#with(name, value);
     }
 
-    /** Whether it has a claim named `name`. */
-    has(name: string): boolean {
-        return this.#members.some(([named]) => named === name);
-    }
-
     /** The claims as a token's payload: a JSON object of each claim in the order it was added, with no space. */
     written(): string {
         return object(this.#members);
@@ -67,7 +62,7 @@ export class JwtClaims {
 
     /** It, with the claim `name` set to `value`, where it has none of that name. */
     #with(name: string, value: string | number): JwtClaims {
-        if (this.has(name)) {
+        if (this.#members.some(([named]) => named === name)) {
             throw new RangeError('a claim is named once');
         }
         return new JwtClaims([...this.#members, [name, value]]);
