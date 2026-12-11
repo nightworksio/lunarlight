@@ -33,6 +33,8 @@ use crate::gate::Gate;
 /// let two = NonZeroUsize::MIN.saturating_add(1);
 /// let capped = AtOnce::new(&http, two);
 /// assert!(capped.send(Request::new(Method::Get, notes.into())).await.is_ok());
+/// // What the client it holds sent is read through it.
+/// assert_eq!(capped.client().sent().len(), 1);
 /// assert!(http.finish().is_ok());
 /// # });
 /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
@@ -52,6 +54,16 @@ impl<H> AtOnce<H> {
             client,
             gate: Gate::new(most),
         }
+    }
+
+    /// The client it sends through, lent for what that client keeps of its
+    /// own, such as a count of what it sent.
+    ///
+    /// A request sent through it directly takes no place and waits for
+    /// none, so it is lent to be read, not to send around the cap.
+    #[must_use]
+    pub const fn client(&self) -> &H {
+        &self.client
     }
 }
 

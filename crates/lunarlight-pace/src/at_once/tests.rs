@@ -60,9 +60,9 @@ fn under_way(cap: usize, count: usize) -> usize {
             .iter()
             .all(|answer| answer.as_ref().is_ok_and(|response| response.status == 202))
     );
-    assert_eq!(capped.client.sent.load(Ordering::SeqCst), count);
+    assert_eq!(capped.client().sent.load(Ordering::SeqCst), count);
     assert_eq!(capped.gate.inside(), 0);
-    capped.client.most.load(Ordering::SeqCst)
+    capped.client().most.load(Ordering::SeqCst)
 }
 
 #[test]
