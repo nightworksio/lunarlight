@@ -7,6 +7,7 @@
 
 use std::fmt;
 
+use lunarlight_http::base::{AuthorityError, host_and_port};
 use lunarlight_secret::{Secret, SecretText, Segment};
 use zeroize::Zeroizing;
 
@@ -40,9 +41,10 @@ impl Place {
     /// The scheme is `ws` or `wss`, in any case, and `//` follows it. The
     /// authority ends at the first `/`, `?` or `#`, and holds no user: a
     /// credential goes in a header, and readers of a URL disagree about
-    /// where a user ends. It names a host, an IPv6 one in brackets; whether
-    /// that is a name or an address is the dial's to read. A port, where
-    /// there is one, is decimal digits and no more than 65535. The path and
+    /// where a user ends. Its host and port are read as [`host_and_port`]
+    /// reads them for every component: a host, an IPv6 one in brackets,
+    /// whether a name or an address the dial's to read, and a port, where
+    /// there is one, of decimal digits and no more than 65535. The path and
     /// query are sent as written, so they are visible ASCII alone; a
     /// fragment is never sent.
     pub(crate) fn read(url: &str) -> Result<Self, NotASocket> {
@@ -62,30 +64,16 @@ impl Place {
         if authority.contains('@') {
             return Err(NotASocket::User);
         }
-        let (host, port) = match authority.strip_prefix('[') {
-            Some(bracketed) => {
-                let (host, after) = bracketed.split_once(']').ok_or(NotASocket::Host)?;
-                match after {
-                    "" => (host, None),
-                    _ => (host, Some(after.strip_prefix(':').ok_or(NotASocket::Port)?)),
-                }
-            }
-            None => match authority.rsplit_once(':') {
-                Some((host, port)) => (host, Some(port)),
-                None => (authority, None),
-            },
-        };
-        if host.is_empty() {
-            return Err(NotASocket::Host);
-        }
-        let port = match port {
-            None if secured => 443,
-            None => 80,
-            Some(digits) if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) => {
-                digits.parse().map_err(|_| NotASocket::Port)?
-            }
-            Some(_) => return Err(NotASocket::Port),
-        };
+        let (host, port) = host_and_port(authority).map_err(|refused| match refused {
+            AuthorityError::Port => NotASocket::Port,
+            _ => NotASocket::Host,
+        })?;
+        // A dial takes an address without its brackets.
+        let host = host
+            .strip_prefix('[')
+            .and_then(|address| address.strip_suffix(']'))
+            .unwrap_or(host);
+        let port = port.unwrap_or(if secured { 443 } else { 80 });
         let asked = after.split('#').next().unwrap_or_default();
         let mut target = Zeroizing::new(String::with_capacity(asked.len().saturating_add(1)));
         if !asked.starts_with('/') {

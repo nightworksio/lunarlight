@@ -41,6 +41,10 @@ fn a_websocket_url_is_read_into_its_place() {
             "Wss://gateway.example:8443#only",
             (true, "gateway.example", 8443, "gateway.example:8443", "/"),
         ),
+        (
+            "ws://gateway.example:0080",
+            (false, "gateway.example", 80, "gateway.example:0080", "/"),
+        ),
     ] {
         let place = at(url).unwrap();
         assert_eq!(held(&place), expected, "{url}");
@@ -63,6 +67,10 @@ fn a_url_that_is_no_websocket_s_is_refused_with_why() {
         ("wss:///gateway.example", NotASocket::Host),
         ("wss://:443/", NotASocket::Host),
         ("wss://[::1]x/", NotASocket::Port),
+        ("ws://[]/", NotASocket::Host),
+        // The host ends at its first `:`, as every component reads it.
+        ("ws://a:b:80/", NotASocket::Port),
+        ("wss://[::1]:/", NotASocket::Port),
         ("wss://gateway.example:/", NotASocket::Port),
         ("wss://gateway.example:44a/", NotASocket::Port),
         ("wss://gateway.example:+443/", NotASocket::Port),
