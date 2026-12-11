@@ -192,3 +192,31 @@ fn a_server_chooses_one_sub_protocol_of_those_offered_or_none_where_none_was() {
         Some("it chose a sub-protocol that was not offered")
     );
 }
+
+#[test]
+fn a_secret_is_unsendable_over_a_socket_that_is_not_secured_unless_allowed() {
+    let why = "it is not secured, so no secret is sent in its handshake";
+    let token = || SecretText::plain("Bot ").then_secret(Secret::new("t-1"));
+    let signed = Handshake::new("ws://gateway.example/").header("authorization", token());
+    assert!(signed.exposes_secret());
+    assert_eq!(signed.unsendable().as_deref(), Some(why));
+    let ticket = SecretText::plain("ws://push.example/?ticket=").then_secret(Secret::new("t-1"));
+    assert_eq!(Handshake::new(ticket).unsendable().as_deref(), Some(why));
+    for sendable in [
+        signed.clone().cleartext_allowed(),
+        Handshake::new("wss://gateway.example/").header("authorization", token()),
+        Handshake::new("WSS://gateway.example/").header("authorization", token()),
+        Handshake::new("ws://gateway.example/").header("user-agent", "bot"),
+    ] {
+        assert!(!sendable.exposes_secret());
+        assert_eq!(sendable.unsendable(), None);
+    }
+    let both = Handshake::new("ws://gateway.example/")
+        .header("x a", "1")
+        .header("authorization", token());
+    assert_eq!(
+        both.unsendable().as_deref(),
+        Some("a header's name cannot be sent"),
+        "what cannot be written at all is said first"
+    );
+}

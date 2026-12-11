@@ -118,17 +118,28 @@ impl Handshake {
         holds_secret(&self.url) || self.headers.iter().any(|(_, value)| holds_secret(value))
     }
 
-    /// Why its sub-protocols or its headers cannot be sent as they are, or
-    /// nothing where they can.
+    /// Whether it would send a secret, in its URL or in a header's value,
+    /// over a socket that is not secured, which its handshake does not
+    /// allow: whoever is on the path of a `ws:` socket reads it.
+    #[must_use]
+    pub fn exposes_secret(&self) -> bool {
+        !self.secured() && !self.cleartext && self.holds_secret()
+    }
+
+    /// Why its sub-protocols, its headers or its secrets cannot be sent as
+    /// they are, or nothing where they can.
     ///
     /// Every adapter asks this before it opens anything, so a handshake is
-    /// refused alike wherever it is sent. A sub-protocol and a header's name
-    /// are each a token (RFC 9110 §5.6.2, which RFC 6455 §4.1 names for a
-    /// sub-protocol): a host that writes the request itself, as a Worker's
-    /// does, refuses anything else, so one written by hand takes no more. A
-    /// header's value has no line end in it, nor any other control byte but
-    /// a tab, so the request stays one request; and no header of the
-    /// caller's is one the protocol writes itself.
+    /// refused alike wherever it is sent, whatever stands in front of the
+    /// adapter. A sub-protocol and a header's name are each a token (RFC
+    /// 9110 §5.6.2, which RFC 6455 §4.1 names for a sub-protocol): a host
+    /// that writes the request itself, as a Worker's does, refuses anything
+    /// else, so one written by hand takes no more. A header's value has no
+    /// line end in it, nor any other control byte but a tab, so the request
+    /// stays one request; no header of the caller's is one the protocol
+    /// writes itself; and no secret is sent over a socket that is not
+    /// secured, unless the handshake [allows
+    /// cleartext](Self::cleartext_allowed).
     #[must_use]
     pub fn unsendable(&self) -> Option<String> {
         if !self.protocols.iter().all(|name| is_token(name)) {
@@ -145,7 +156,8 @@ impl Handshake {
                 return Some(format!("the header {name} cannot be sent"));
             }
         }
-        None
+        self.exposes_secret()
+            .then(|| "it is not secured, so no secret is sent in its handshake".to_owned())
     }
 
     /// Why the sub-protocols a server chose, as its answer's
