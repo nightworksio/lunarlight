@@ -139,8 +139,15 @@ test('no credential is shown by an API or its request', () => {
     expect(basic.headers.find(([name]) => name === 'Authorization')?.[1].redacted()).toBe(
         'Basic [REDACTED]',
     );
-    const uncarried = Api.mailgun('mg.example.org', Secret.of('k3y\nvalue')).request(message());
-    expect(uncarried.headers.find(([name]) => name === 'Authorization')).toBeUndefined();
+});
+
+test('a Mailgun key HTTP Basic cannot carry is refused when it is given', () => {
+    for (const uncarried of ['k3y\nvalue', 'k3y\u007f', '\tk3y']) {
+        const error = refused(() => Api.mailgun('mg.example.org', Secret.of(uncarried)));
+        expect([error.kind, error.provider]).toEqual(['bad_credentials', 'mailgun']);
+    }
+    // A domain that is no host is refused first, as it is the caller's own text and no secret.
+    expect(refused(() => Api.mailgun('mg/example.org', Secret.of('k\n'))).kind).toBe('bad_domain');
 });
 
 test('an inline part needs html through every provider', () => {

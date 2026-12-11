@@ -18,6 +18,7 @@ export type VendorKind =
     | 'bad_url'
     | 'bad_domain'
     | 'bad_user'
+    | 'bad_credentials'
     | 'ascii_only'
     | 'blind_unwritten'
     | 'too_many_recipients'
@@ -41,6 +42,7 @@ const SENTENCES: Readonly<Record<VendorKind, string>> = {
     bad_domain:
         'the sending domain is not labels of ASCII letters, digits and hyphens joined by single dots',
     bad_user: 'the sending user is empty, . or ..',
+    bad_credentials: 'the credential holds a control character, which HTTP Basic cannot carry',
     ascii_only: 'the provider takes addresses of ASCII alone',
     blind_unwritten:
         "the provider reads the recipients from the message's fields alone, and the message has blind copies and no Bcc field: write it with its Bcc field, or send each blind copy a message of its own",

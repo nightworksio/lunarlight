@@ -112,7 +112,11 @@ export interface Extras {
 interface Settings {
     readonly provider: Provider;
     readonly base: string;
-    readonly credential: Secret | undefined;
+    /**
+     * The header every request carries the credential in, and its value, written when the
+     * credential is given, so that one it cannot carry is refused there and never sent without.
+     */
+    readonly credential: readonly [string, SecretText] | undefined;
     readonly domain: string;
     readonly user: string | undefined;
     readonly agent: string | undefined;
@@ -138,7 +142,7 @@ export class Api {
     static #named(
         provider: Provider,
         base: string,
-        credential: Secret | undefined,
+        credential: readonly [string, SecretText] | undefined,
         most: number,
     ): Api {
         return new Api({
@@ -158,7 +162,12 @@ export class Api {
 
     /** Postmark's Email API at {@link POSTMARK_API}, sending through the server whose token is `token`. */
     static postmark(token: Secret): Api {
-        return Api.#named('postmark', POSTMARK_API, token, MOST_POSTMARK_BYTES);
+        return Api.#named(
+            'postmark',
+            POSTMARK_API,
+            ['X-Postmark-Server-Token', SecretText.of(token)],
+            MOST_POSTMARK_BYTES,
+        );
     }
 
     /**
@@ -167,19 +176,30 @@ export class Api {
      * {@link Api.identified}.
      */
     static resend(key: Secret): Api {
-        return Api.#named('resend', RESEND_API, key, MOST_RESEND_BYTES);
+        return Api.#named('resend', RESEND_API, bearer(key), MOST_RESEND_BYTES);
     }
 
     /**
      * Mailgun's API at {@link MAILGUN_API}, sending as `domain` with the API key `key`; a domain made
      * in another region is reached at its base with {@link Api.at}. It throws a `bad_domain`
-     * {@link VendorError} where `domain` is not a host name.
+     * {@link VendorError} where `domain` is not a host name, and a `bad_credentials` one where `key`
+     * holds a control character, which HTTP Basic cannot carry.
      */
     static mailgun(domain: string, key: Secret): Api {
         if (!hostName(domain)) {
             throw new VendorError('bad_domain', 'mailgun');
         }
-        const api = Api.#named('mailgun', MAILGUN_API, key, MOST_MAILGUN_BYTES);
+        // Mailgun's user is `api` and its password the key.
+        const basic = Authorization.basicHeader('api', key);
+        if (basic === undefined) {
+            throw new VendorError('bad_credentials', 'mailgun');
+        }
+        const api = Api.#named(
+            'mailgun',
+            MAILGUN_API,
+            ['Authorization', basic],
+            MOST_MAILGUN_BYTES,
+        );
         return new Api({ ...api.#settings, domain });
     }
 
@@ -197,7 +217,7 @@ export class Api {
 
     /** Microsoft Graph at {@link GRAPH_API}, sending from the mailbox of the user who signed in, `/me`. */
     static graphMe(token: Secret): Api {
-        return Api.#named('graph', GRAPH_API, token, MOST_GRAPH_BYTES);
+        return Api.#named('graph', GRAPH_API, bearer(token), MOST_GRAPH_BYTES);
     }
 
     /**
@@ -337,28 +357,23 @@ function unsupported(settings: Settings, extras: Extras): void {
     }
 }
 
+/** `token` as the `Authorization` of a bearer token. */
+function bearer(token: Secret): readonly [string, SecretText] {
+    return ['Authorization', SecretText.of('Bearer ').thenSecret(token)];
+}
+
 /**
  * The `POST` of a body of the media type `kind` to `path` below the base, with the credential and
  * the agent every request carries.
  */
 function post(settings: Settings, path: string, kind: string, body: string): HttpRequest {
-    const { credential, provider, agent } = settings;
+    const { credential, agent } = settings;
     const headers: [string, SecretText][] = [
         ['Content-Type', SecretText.of(kind)],
         ['Accept', SecretText.of(JSON_TYPE)],
     ];
-    if (credential !== undefined && provider === 'postmark') {
-        headers.push(['X-Postmark-Server-Token', SecretText.of(credential)]);
-    } else if (credential !== undefined) {
-        // Mailgun's user is `api` and its password the key; a key holding a control character,
-        // which HTTP Basic cannot carry, is not sent, and Mailgun refuses the request.
-        const authorization =
-            provider === 'mailgun'
-                ? Authorization.basicHeader('api', credential)
-                : SecretText.of('Bearer ').thenSecret(credential);
-        if (authorization !== undefined) {
-            headers.push(['Authorization', authorization]);
-        }
+    if (credential !== undefined) {
+        headers.push([credential[0], credential[1]]);
     }
     if (agent !== undefined) {
         headers.push(['User-Agent', SecretText.of(agent)]);
