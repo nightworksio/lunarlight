@@ -118,7 +118,9 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// [`Reason::Setting`] where its id or its secret is empty.
+    /// [`Reason::Setting`] where its id or its secret is empty, or where
+    /// HTTP Basic cannot carry them: a client that proves itself so never
+    /// asks without its proof.
     pub(crate) fn authorization(&self) -> Result<Option<SecretText>, Error> {
         let (Some(id), Proof::Basic(secret)) = (&self.id, &self.proof) else {
             return Ok(None);
@@ -129,8 +131,12 @@ impl Client {
         // RFC 6749, section 2.3.1: the id and the secret are each
         // form-encoded first, so neither holds a `:` or a control character
         // by the time HTTP Basic carries them, and the writer writes them.
+        // Were the writer to refuse them all the same, the request is
+        // refused here rather than sent without the client's proof.
         let password = Secret::new(encoded(secret.expose()));
-        Ok(Authorization::basic_header(&encoded(id), &password))
+        Authorization::basic_header(&encoded(id), &password)
+            .map(Some)
+            .ok_or(Error::new(Reason::Setting))
     }
 }
 
@@ -158,6 +164,12 @@ mod tests {
         assert_eq!(
             encoded.authorization().unwrap().unwrap().expose().as_str(),
             format!("Basic {}", STANDARD.encode("a%3Ab:c+d"))
+        );
+        // A control character is carried too, encoded: none is dropped.
+        let controlled = Client::basic("a\tb", secret("c\r\nd\u{7f}"));
+        assert_eq!(
+            controlled.authorization().unwrap().unwrap().expose().as_str(),
+            format!("Basic {}", STANDARD.encode("a%09b:c%0D%0Ad%7F"))
         );
     }
 
