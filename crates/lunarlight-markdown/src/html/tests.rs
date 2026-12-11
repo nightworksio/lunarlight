@@ -1,8 +1,6 @@
 use lunarlight_testkit::Seeded;
-use markdown::mdast::Node;
 
 use super::*;
-use crate::{Options, parse, tree};
 
 fn md(html: &str) -> String {
     markdown(html, Limits::default()).unwrap()
@@ -14,27 +12,6 @@ fn plain(html: &str) -> String {
 
 fn title(html: &str) -> String {
     line(html, Limits::default()).unwrap()
-}
-
-/// The raw HTML and the link targets a reader of `markdown` finds in it.
-/// GitHub's reader also makes a link of an address in text, which shows
-/// where it leads; every other link has to be one the HTML had.
-fn read_back(markdown: &str) -> (Vec<String>, Vec<String>) {
-    let document = parse(markdown, &Options::new()).unwrap();
-    let mut tags = Vec::new();
-    let mut links = Vec::new();
-    tree::walk(document.tree(), |node, _| match node {
-        Node::Html(html) => tags.push(html.value.clone()),
-        Node::Link(link) => links.push(link.url.clone()),
-        Node::Image(image) => links.push(image.url.clone()),
-        Node::Definition(definition) => links.push(definition.url.clone()),
-        _ => {}
-    });
-    (tags, links)
-}
-
-fn tags(markdown: &str) -> Vec<String> {
-    read_back(markdown).0
 }
 
 #[test]
@@ -71,12 +48,8 @@ fn code_and_preformatted_text_keep_what_they_hold() {
 
 #[test]
 fn backticks_in_code_never_end_it_early() {
-    let converted = md("<code>a`&lt;b&gt;`</code>");
-    assert_eq!(converted, "`a`\\``<b>`\\`");
-    assert_eq!(tags(&converted), Vec::<String>::new());
-    let fenced = md("<pre>````\n&lt;b&gt;</pre>");
-    assert_eq!(fenced, "`````\n````\n<b>\n`````");
-    assert_eq!(tags(&fenced), Vec::<String>::new());
+    assert_eq!(md("<code>a`&lt;b&gt;`</code>"), "`a`\\``<b>`\\`");
+    assert_eq!(md("<pre>````\n&lt;b&gt;</pre>"), "`````\n````\n<b>\n`````");
 }
 
 #[test]
@@ -84,9 +57,7 @@ fn preformatted_text_is_one_block_of_its_text_and_line_breaks() {
     assert_eq!(md("<pre>a<pre>b</pre>c</pre>d"), "```\nabc\n```\n\nd");
     assert_eq!(md("<pre><b>x</b><br>y<img alt=z></pre>"), "```\nx\ny\n```");
     assert_eq!(md("<pre>x"), "```\nx\n```");
-    let unended = md("<pre><pre>a<p");
-    assert_eq!(unended, "```\na\n```");
-    assert_eq!(tags(&unended), Vec::<String>::new());
+    assert_eq!(md("<pre><pre>a<p"), "```\na\n```");
 }
 
 #[test]
@@ -102,6 +73,9 @@ fn lists_number_and_nest() {
     assert_eq!(md("<ul><li>- not a list</li></ul>"), "- \\- not a list");
 }
 
+/// HTML a fuzzer found, of items that hold nothing but what reads as tags.
+const FUZZED: &str = "<l<li><li>i><<AA><X><li><li><lii><li>i><<AA><X><li><li><li><";
+
 /// An empty item's marker alone is a line of `-`, which Markdown reads as
 /// the underline of a heading, or a number and a dot, which it reads as
 /// text: the item is left out of the Markdown, and its number stays taken.
@@ -113,15 +87,7 @@ fn an_item_that_holds_nothing_is_left_out_of_markdown() {
     assert_eq!(md("<ul><li>a<li><ul><li></ul><li><li>b</ul>"), "- a\n- b");
     assert_eq!(md("<ul><li><ul><li>x</ul></ul>"), "- - x");
     assert_eq!(plain("a<ul><li></li><li>b</li></ul>"), "a\n-\n- b");
-    let fuzzed = "<l<li><li>i><<AA><X><li><li><lii><li>i><<AA><X><li><li><li><";
-    let written = md(fuzzed);
-    assert_eq!(written, "- i\\>\\<\n- i\\>\\<\n- \\<");
-    assert_eq!(read_back(&written), (vec![], vec![]));
-    let headed = parse(&md("a<ul><li></li></ul>"), &Options::new()).unwrap();
-    assert!(matches!(
-        headed.tree().children().and_then(|nodes| nodes.first()),
-        Some(Node::Paragraph(_))
-    ));
+    assert_eq!(md(FUZZED), "- i\\>\\<\n- i\\>\\<\n- \\<");
 }
 
 #[test]
@@ -137,22 +103,19 @@ fn a_quote_prefixes_each_of_its_lines() {
     );
 }
 
+/// Links to the web, to mail, to a script and to nothing.
+const LINKS: &str = "<a href=\"https://example.org/a b)\">site</a> <a href='mailto:x@example.org'>mail</a> <a href=javascript:alert(1)>bad</a> <a>none</a>";
+
 #[test]
 fn a_link_keeps_its_target_only_on_the_web_or_mail() {
-    let converted = md(
-        "<a href=\"https://example.org/a b)\">site</a> <a href='mailto:x@example.org'>mail</a> <a href=javascript:alert(1)>bad</a> <a>none</a>",
-    );
     assert_eq!(
-        converted,
+        md(LINKS),
         "[site](https://example.org/a%20b%29) [mail](mailto:x@example.org) bad none"
     );
     assert_eq!(
-        read_back(&converted).1,
-        ["https://example.org/a%20b%29", "mailto:x@example.org"]
+        md("<a href=\"https://example.org/a\nb<i>\">site</a>"),
+        "[site](https://example.org/a%0Ab%3Ci%3E)"
     );
-    let broken = md("<a href=\"https://example.org/a\nb<i>\">site</a>");
-    assert_eq!(broken, "[site](https://example.org/a%0Ab%3Ci%3E)");
-    assert_eq!(tags(&broken), Vec::<String>::new());
     assert_eq!(
         md("<a href=https://example.org>bare</a>"),
         "[bare](https://example.org)"
@@ -162,11 +125,9 @@ fn a_link_keeps_its_target_only_on_the_web_or_mail() {
         "[case](https://example.org)"
     );
     assert_eq!(md("x</a>"), "x");
-    let referenced = md("<a href=\"https://example.org/?q=1&amp;lt;b=2&amp;c=3\">x</a>");
-    assert_eq!(referenced, "[x](https://example.org/?q=1\\&lt;b=2&c=3)");
     assert_eq!(
-        read_back(&referenced).1,
-        ["https://example.org/?q=1&lt;b=2&c=3"]
+        md("<a href=\"https://example.org/?q=1&amp;lt;b=2&amp;c=3\">x</a>"),
+        "[x](https://example.org/?q=1\\&lt;b=2&c=3)"
     );
 }
 
@@ -251,9 +212,7 @@ fn a_tag_the_text_ends_in_is_dropped_as_a_browser_drops_it() {
     assert_eq!(md("<input disabled value=\"v\"/>z"), "z");
     assert_eq!(md("<img title=\"t\"alt=\"pic\">"), "pic");
     assert_eq!(md("<img alt=\"\" title>"), "");
-    let unended = md("\u{e}<script");
-    assert_eq!(unended, "\u{e}");
-    assert_eq!(tags(&unended), Vec::<String>::new());
+    assert_eq!(md("\u{e}<script"), "\u{e}");
 }
 
 #[test]
@@ -367,24 +326,22 @@ const PIECES: &[&str] = &[
     "<a href=\"https://e.org/\">",
 ];
 
-#[test]
-fn no_tag_and_no_link_but_the_html_s_own_survives() {
+/// HTML of up to fifteen of the [`PIECES`], three thousand of them, the
+/// same on every run.
+fn mixes() -> impl Iterator<Item = String> {
     let mut seed = Seeded::new(0x0005_EED0_FA11);
-    for _ in 0..3_000 {
-        let count = usize::try_from(seed.number() % 16).unwrap();
-        let html: String = (0..count)
-            .map(|_| PIECES[usize::try_from(seed.number()).unwrap() % PIECES.len()])
-            .collect();
-        let converted = md(&html);
-        let (tags, links) = read_back(&converted);
-        assert_eq!(tags, Vec::<String>::new(), "{html:?} {converted:?}");
-        for link in links {
-            let own = ["https://e.org/", "https://e.org/%0A%3Ci%3E"];
-            assert!(
-                own.contains(&link.as_str()),
-                "{link:?} in {converted:?} from {html:?}"
-            );
-        }
+    (0..3_000).map(move |_| {
+        let count = seed.below(16);
+        (0..count)
+            .map(|_| PIECES[seed.below(PIECES.len())])
+            .collect()
+    })
+}
+
+#[test]
+fn every_mix_of_the_pieces_is_read() {
+    for html in mixes() {
+        let _ = md(&html);
         let _ = plain(&html);
         let _ = title(&html);
     }
@@ -415,76 +372,74 @@ fn crafted_html_is_read_in_time_linear_in_its_length() {
 }
 
 /// Preformatted text whose lines, in a fenced block, would be an underline
+/// that underlines nothing, alone and in a quote and in an item: the
+/// Markdown it is written as reads back.
+const SPANNED: [&str; 3] = [
+    "<pre>-\n---\na\n--\n\n`%\n\n</pre>",
+    "<blockquote><pre>[a]: b</pre><hr><p>x</p><hr></blockquote>",
+    "<ul><li><pre>-\n---\na\n--\n\n`%</pre></ul>",
+];
+
+/// Preformatted text whose lines, in a fenced block, would be an underline
 /// that underlines nothing is written as code spans, a line apiece, and
 /// reads back. Its empty lines are breaks, and the ones it ends with are
 /// left out. Text whose lines would not be one stays a block.
 #[test]
 fn preformatted_text_a_block_would_keep_from_reading_back_is_code_spans() {
-    let spanned = md("<pre>-\n---\na\n--\n\n`%\n\n</pre>");
-    assert_eq!(spanned, "`-`\\\n`---`\\\n`a`\\\n`--`\\\n\\\n\\``%`");
-    let quoted = md("<blockquote><pre>[a]: b</pre><hr><p>x</p><hr></blockquote>");
-    assert_eq!(quoted, "> `[a]: b`\n>\n> ---\n>\n> x\n>\n> ---");
-    for written in [&spanned, &quoted] {
-        assert!(parse(written, &Options::new()).is_ok(), "{written}");
-    }
+    assert_eq!(
+        SPANNED.map(md),
+        [
+            "`-`\\\n`---`\\\n`a`\\\n`--`\\\n\\\n\\``%`",
+            "> `[a]: b`\n>\n> ---\n>\n> x\n>\n> ---",
+            "- `-`\\\n  `---`\\\n  `a`\\\n  `--`\\\n  \\\n  \\``%`",
+        ]
+    );
     assert_eq!(md("<pre>x\n---\na\n--</pre>"), "```\nx\n---\na\n--\n```");
 }
 
-/// Whether a reader of `markdown` finds a heading in it.
-fn headed(markdown: &str) -> bool {
-    let document = parse(markdown, &Options::new()).unwrap();
-    let mut found = false;
-    tree::walk(document.tree(), |node, _| {
-        found |= matches!(node, Node::Heading(_));
-    });
-    found
-}
+/// HTML whose items each start with a block, and the Markdown it is
+/// written as.
+const ITEM_STARTS: &[(&str, &str)] = &[
+    ("a<ul><li><ul><li>x</ul></ul>", "a\n- - x"),
+    ("a<ol><li><ol><li>x</ol></ol>", "a\n1. 1. x"),
+    (
+        "a<ul><li><ul><li>x<li>y</ul>z</ul>",
+        "a\n- - x\n  - y\n\n  z",
+    ),
+    ("<ol><li><ul><li>x<li>y</ul></ol>", "1. - x\n   - y"),
+    ("a<ul><li><hr></ul>", "a\n- ***"),
+    ("a<ul><li><ul><li><hr></ul></ul>", "a\n- - ***"),
+    ("<blockquote>a<li><ul><li><hr>", "> a\n> - - ***"),
+    (
+        "a<ul><li><blockquote><p>q</p><p>r</p></blockquote></ul>",
+        "a\n- > q\n  >\n  > r",
+    ),
+    (
+        "<ul><li><blockquote><ul><li>x<li>y</ul></blockquote></ul>",
+        "- > - x\n  > - y",
+    ),
+    (
+        "a<ul><li><pre>x\n\ny</pre>b</ul>",
+        "a\n- ```\n  x\n\n  y\n  ```\n\n  b",
+    ),
+    ("a<ul><li><p>x</p></ul>", "a\n- x"),
+    ("a<ul><li><br>x</ul>", "a\n- x"),
+    ("a<ul><li><h2>h</h2></ul>", "a\n- ## h"),
+];
+
+/// Preformatted text an item starts with whose lines, out of a fenced
+/// block, would underline the line above it.
+const FENCED_ITEM: &str = "a<ul><li><pre>-\n---</pre></ul>";
 
 /// A block an item starts with is written beside the item's marker, which
 /// alone on its line would underline the line above it, or carry on its
 /// paragraph. What the block spans of more lines is indented into the item.
 #[test]
 fn a_block_an_item_starts_with_is_written_beside_its_marker() {
-    for (html, written) in [
-        ("a<ul><li><ul><li>x</ul></ul>", "a\n- - x"),
-        ("a<ol><li><ol><li>x</ol></ol>", "a\n1. 1. x"),
-        (
-            "a<ul><li><ul><li>x<li>y</ul>z</ul>",
-            "a\n- - x\n  - y\n\n  z",
-        ),
-        ("<ol><li><ul><li>x<li>y</ul></ol>", "1. - x\n   - y"),
-        ("a<ul><li><hr></ul>", "a\n- ***"),
-        ("a<ul><li><ul><li><hr></ul></ul>", "a\n- - ***"),
-        ("<blockquote>a<li><ul><li><hr>", "> a\n> - - ***"),
-        (
-            "a<ul><li><blockquote><p>q</p><p>r</p></blockquote></ul>",
-            "a\n- > q\n  >\n  > r",
-        ),
-        (
-            "<ul><li><blockquote><ul><li>x<li>y</ul></blockquote></ul>",
-            "- > - x\n  > - y",
-        ),
-        (
-            "a<ul><li><pre>x\n\ny</pre>b</ul>",
-            "a\n- ```\n  x\n\n  y\n  ```\n\n  b",
-        ),
-        ("a<ul><li><p>x</p></ul>", "a\n- x"),
-        ("a<ul><li><br>x</ul>", "a\n- x"),
-        ("a<ul><li><h2>h</h2></ul>", "a\n- ## h"),
-    ] {
-        let markdown = md(html);
-        assert_eq!(markdown, written, "{html}");
-        assert!(parse(&markdown, &Options::new()).is_ok(), "{markdown}");
+    for &(html, written) in ITEM_STARTS {
+        assert_eq!(md(html), written, "{html}");
     }
-    let fenced = md("a<ul><li><pre>-\n---</pre></ul>");
-    assert_eq!(fenced, "a\n- ```\n  -\n  ---\n  ```");
-    assert!(!headed(&fenced));
-    let spanned = md("<ul><li><pre>-\n---\na\n--\n\n`%</pre></ul>");
-    assert_eq!(
-        spanned,
-        "- `-`\\\n  `---`\\\n  `a`\\\n  `--`\\\n  \\\n  \\``%`"
-    );
-    assert!(parse(&spanned, &Options::new()).is_ok(), "{spanned}");
+    assert_eq!(md(FENCED_ITEM), "a\n- ```\n  -\n  ---\n  ```");
     assert_eq!(plain("<ul><li><ul><li>x</ul></ul>"), "-\n  - x");
 }
 
@@ -540,57 +495,69 @@ fn text_that_looks_like_a_marker_is_no_marker() {
     }
 }
 
+/// HTML whose items hold more than one block, or whose lists hold more
+/// than their items, and the Markdown it is written as.
+const HELD: &[(&str, &str)] = &[
+    (
+        "<ul><li><p>a</p><p>b</p></li><li>c</ul>",
+        "- a\n\n  b\n\n- c",
+    ),
+    (
+        "<ol><li>a<h2>h</h2></li><li>c</ol>",
+        "1. a\n\n   ## h\n\n2. c",
+    ),
+    ("<ul><li><h1>t</h1>more</ul>", "- # t\n\n  more"),
+    ("<ul><li>a<hr>b</ul>", "- a\n\n  ---\n\n  b"),
+    (
+        "<ul><li>a<pre>x\ny</pre></ul>",
+        "- a\n\n  ```\n  x\n  y\n  ```",
+    ),
+    (
+        "<ul><li>a<blockquote>q<p>r</blockquote></ul>",
+        "- a\n\n  > q\n  >\n  > r",
+    ),
+    (
+        "<ul><li>a<b>b</b><p><i>c</i> <a href=\"https://e.org\">d</a>",
+        "- a**b**\n\n  *c* [d](https://e.org)",
+    ),
+    ("<ul><li>a</li>b<li>c</li>d</ul>", "- a\n\n  b\n- c\n\n  d"),
+    ("<ul><li>a<ul><li></ul>b</ul>", "- a\n\n  b"),
+    ("a<ul>b<li>c</ul>", "a\n\nb\n- c"),
+    (
+        "<ol><li>a<blockquote><li>b</blockquote></ol>",
+        "1. a\n\n   > - b",
+    ),
+    ("<ol><h2>t<li>a</h2><li>b</ol>", "## t\n1. a\n\n2. b"),
+    (
+        "<ul><li><blockquote><ul><li>x<pre>a\nb</pre></ul></blockquote></ul>",
+        "- > - x\n  >\n  >   ```\n  >   a\n  >   b\n  >   ```",
+    ),
+];
+
 /// Every block an item holds after its first is indented into the item,
 /// after a blank line. Text in a list outside its items is a block of its
 /// own, in the item before it, or before the list where no item is, and an
 /// item outside its list's items is a list of its own.
 #[test]
 fn every_block_an_item_holds_stays_in_it() {
-    for (html, written) in [
-        (
-            "<ul><li><p>a</p><p>b</p></li><li>c</ul>",
-            "- a\n\n  b\n\n- c",
-        ),
-        (
-            "<ol><li>a<h2>h</h2></li><li>c</ol>",
-            "1. a\n\n   ## h\n\n2. c",
-        ),
-        ("<ul><li><h1>t</h1>more</ul>", "- # t\n\n  more"),
-        ("<ul><li>a<hr>b</ul>", "- a\n\n  ---\n\n  b"),
-        (
-            "<ul><li>a<pre>x\ny</pre></ul>",
-            "- a\n\n  ```\n  x\n  y\n  ```",
-        ),
-        (
-            "<ul><li>a<blockquote>q<p>r</blockquote></ul>",
-            "- a\n\n  > q\n  >\n  > r",
-        ),
-        (
-            "<ul><li>a<b>b</b><p><i>c</i> <a href=\"https://e.org\">d</a>",
-            "- a**b**\n\n  *c* [d](https://e.org)",
-        ),
-        ("<ul><li>a</li>b<li>c</li>d</ul>", "- a\n\n  b\n- c\n\n  d"),
-        ("<ul><li>a<ul><li></ul>b</ul>", "- a\n\n  b"),
-        ("a<ul>b<li>c</ul>", "a\n\nb\n- c"),
-        (
-            "<ol><li>a<blockquote><li>b</blockquote></ol>",
-            "1. a\n\n   > - b",
-        ),
-        ("<ol><h2>t<li>a</h2><li>b</ol>", "## t\n1. a\n\n2. b"),
-        (
-            "<ul><li><blockquote><ul><li>x<pre>a\nb</pre></ul></blockquote></ul>",
-            "- > - x\n  >\n  >   ```\n  >   a\n  >   b\n  >   ```",
-        ),
-    ] {
-        let markdown = md(html);
-        assert_eq!(markdown, written, "{html}");
-        assert_eq!(
-            normal(found(&markdown)),
-            normal(shown(&dom(html))),
-            "{html}"
-        );
+    for &(html, written) in HELD {
+        assert_eq!(md(html), written, "{html}");
     }
 }
+
+/// HTML with breaks, and the Markdown it is written as.
+const BREAKS: &[(&str, &str)] = &[
+    ("a<br><br>b<br><br>", "a  \n\\\nb"),
+    ("a<br><br><br><b>b</b>", "a  \n\\\n\\\n**b**"),
+    ("<ul><li>a<br><br>b</ul>", "- a  \n  \\\n  b"),
+    ("<blockquote>a<br><br>b</blockquote>", "> a  \n> \\\n> b"),
+    ("a<br><br><p>b", "a  \n\nb"),
+    ("a<p><br>b", "a\n\nb"),
+    ("<ul><li>a</li><br>b</ul>", "- a\n\n  b"),
+    ("a<ul><br>b<li>c</ul>", "a\n\nb\n- c"),
+    ("<h2>a<br>b</h2>", "## a b"),
+    ("<h2>a<p>b<br>c", "## a\n\nb  \nc"),
+];
 
 /// A break ends a line of its paragraph, and a second one a line of a
 /// backslash alone, which keeps the paragraph going where a blank line
@@ -599,289 +566,12 @@ fn every_block_an_item_holds_stays_in_it() {
 /// nothing, and one in a heading is a space, as a heading is one line.
 #[test]
 fn a_break_keeps_its_paragraph_and_its_heading() {
-    for (html, written) in [
-        ("a<br><br>b<br><br>", "a  \n\\\nb"),
-        ("a<br><br><br><b>b</b>", "a  \n\\\n\\\n**b**"),
-        ("<ul><li>a<br><br>b</ul>", "- a  \n  \\\n  b"),
-        ("<blockquote>a<br><br>b</blockquote>", "> a  \n> \\\n> b"),
-        ("a<br><br><p>b", "a  \n\nb"),
-        ("a<p><br>b", "a\n\nb"),
-        ("<ul><li>a</li><br>b</ul>", "- a\n\n  b"),
-        ("a<ul><br>b<li>c</ul>", "a\n\nb\n- c"),
-        ("<h2>a<br>b</h2>", "## a b"),
-        ("<h2>a<p>b<br>c", "## a\n\nb  \nc"),
-    ] {
-        let markdown = md(html);
-        assert_eq!(markdown, written, "{html}");
-        assert_eq!(
-            normal(found(&markdown)),
-            normal(shown(&dom(html))),
-            "{html}"
-        );
+    for &(html, written) in BREAKS {
+        assert_eq!(md(html), written, "{html}");
     }
     assert_eq!(plain("a<br><br>b"), "a\n\nb");
 }
 
-/// A block as Markdown and HTML both have it: what the structural check
-/// compares, without the text.
-#[derive(Debug, Clone, PartialEq)]
-enum Block {
-    List {
-        ordered: bool,
-        items: Vec<Vec<Block>>,
-    },
-    Quote(Vec<Block>),
-    Rule,
-    Code,
-    Heading,
-    Paragraph,
-    Other(String),
-}
-
-/// An HTML element, as the reader closes it, or text, which shows
-/// something where it holds more than white space.
-enum Dom {
-    Element(String, Vec<Dom>),
-    Text(bool),
-}
-
-/// `html` as the reader reads it, with the ends it implies.
-fn dom(html: &str) -> Vec<Dom> {
-    let mut reader = Reader::new(html, lunarlight_xml::Options::new(128).html());
-    let mut stack = vec![(String::new(), Vec::new())];
-    let close = |stack: &mut Vec<(String, Vec<Dom>)>| {
-        let (name, children) = stack.pop().unwrap();
-        stack
-            .last_mut()
-            .unwrap()
-            .1
-            .push(Dom::Element(name, children));
-    };
-    loop {
-        match reader.read() {
-            Ok(Event::Start(element)) => {
-                stack.push((element.name().to_ascii_lowercase(), Vec::new()));
-            }
-            Ok(Event::End(_)) => close(&mut stack),
-            Ok(Event::Text(text)) => {
-                let shows = !text.as_str().trim_ascii().is_empty();
-                stack.last_mut().unwrap().1.push(Dom::Text(shows));
-            }
-            Ok(Event::Eof) | Err(_) => break,
-            Ok(_) => {}
-        }
-    }
-    while stack.len() > 1 {
-        close(&mut stack);
-    }
-    stack.pop().unwrap().1
-}
-
-/// The blocks the HTML `nodes` show, as Markdown can hold them. Text and
-/// what is inline with it is a paragraph; preformatted text is one block,
-/// whatever it holds. A heading's line is its text up to the first block
-/// in it, and what follows that block is blocks of its own, as Markdown's
-/// heading is one line. What a list holds outside its items is in the item
-/// before it that holds something, as an item that holds nothing is left
-/// out, or before the list where no such item is. A list item outside its
-/// list's items is in a list of its own, of the kind of the list around
-/// it, or of bullets where another item or a quote is between them.
-fn shown(nodes: &[Dom]) -> Vec<Block> {
-    let mut blocks = Vec::new();
-    shown_into(nodes, &mut blocks, &mut false, None);
-    blocks
-}
-
-fn shown_into(nodes: &[Dom], blocks: &mut Vec<Block>, paragraph: &mut bool, kind: Option<bool>) {
-    for node in nodes {
-        let Dom::Element(name, children) = node else {
-            if matches!(node, Dom::Text(true)) && !*paragraph {
-                blocks.push(Block::Paragraph);
-                *paragraph = true;
-            }
-            continue;
-        };
-        match name.as_str() {
-            "br" | "b" | "i" | "code" | "span" | "a" => {
-                shown_into(children, blocks, paragraph, kind);
-                continue;
-            }
-            "hr" => blocks.push(Block::Rule),
-            "pre" => blocks.push(Block::Code),
-            "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
-                blocks.push(Block::Heading);
-                shown_into(children, blocks, &mut true, kind);
-            }
-            "blockquote" => blocks.push(Block::Quote(shown(children))),
-            "li" => blocks.push(Block::List {
-                ordered: kind.unwrap_or(false),
-                items: vec![shown(children)],
-            }),
-            "ul" | "ol" => {
-                let ordered = name == "ol";
-                let mut items: Vec<Vec<Block>> = Vec::new();
-                let mut open = false;
-                for child in children {
-                    if let Dom::Element(name, inner) = child
-                        && name == "li"
-                    {
-                        items.push(shown(inner));
-                        open = false;
-                        continue;
-                    }
-                    let into = match items
-                        .iter_mut()
-                        .rfind(|item| !normal((*item).clone()).is_empty())
-                    {
-                        Some(item) => item,
-                        None => &mut *blocks,
-                    };
-                    shown_into(std::slice::from_ref(child), into, &mut open, Some(ordered));
-                }
-                blocks.push(Block::List { ordered, items });
-            }
-            _ => shown_into(children, blocks, &mut false, kind),
-        }
-        *paragraph = false;
-    }
-}
-
-/// The blocks a reader of `markdown` finds in it.
-fn found(markdown: &str) -> Vec<Block> {
-    fn blocks(nodes: &[Node]) -> Vec<Block> {
-        nodes
-            .iter()
-            .map(|node| match node {
-                Node::List(list) => Block::List {
-                    ordered: list.ordered,
-                    items: list
-                        .children
-                        .iter()
-                        .map(|item| blocks(item.children().map_or(&[][..], Vec::as_slice)))
-                        .collect(),
-                },
-                Node::Blockquote(quote) => Block::Quote(blocks(&quote.children)),
-                Node::ThematicBreak(_) => Block::Rule,
-                Node::Code(_) => Block::Code,
-                Node::Heading(_) => Block::Heading,
-                Node::Paragraph(_) => Block::Paragraph,
-                other => Block::Other(format!("{other:?}")),
-            })
-            .collect()
-    }
-    let document = parse(markdown, &Options::new()).unwrap();
-    blocks(document.tree().children().map_or(&[][..], Vec::as_slice))
-}
-
-/// `blocks` with what Markdown cannot hold apart taken as one: an item, a
-/// list or a quote that holds nothing is left out, as the Markdown leaves
-/// it out, and two lists of one kind side by side are one list, as
-/// Markdown reads them.
-fn normal(blocks: Vec<Block>) -> Vec<Block> {
-    let mut kept: Vec<Block> = Vec::new();
-    for block in blocks {
-        let block = match block {
-            Block::List { ordered, items } => {
-                let items: Vec<Vec<Block>> = items
-                    .into_iter()
-                    .map(normal)
-                    .filter(|item| !item.is_empty())
-                    .collect();
-                if items.is_empty() {
-                    continue;
-                }
-                Block::List { ordered, items }
-            }
-            Block::Quote(inner) => {
-                let inner = normal(inner);
-                if inner.is_empty() {
-                    continue;
-                }
-                Block::Quote(inner)
-            }
-            other => other,
-        };
-        match (kept.last_mut(), block) {
-            (
-                Some(Block::List { ordered, items }),
-                Block::List {
-                    ordered: next,
-                    items: more,
-                },
-            ) if *ordered == next => items.extend(more),
-            (_, block) => kept.push(block),
-        }
-    }
-    kept
-}
-
-/// Every HTML of up to five of these pieces is read into Markdown that
-/// reads back into the blocks the HTML shows: its lists, their items and
-/// how they nest, its quotes, rules, headings, preformatted text and
-/// paragraphs. An end tag with nothing of its name open before it is left
-/// out by the reader, so the HTML it is in is read as a shorter one
-/// already tried, and is skipped.
-#[test]
-fn markdown_reads_back_into_the_blocks_the_html_shows() {
-    const PIECES: [&str; 16] = [
-        "a",
-        "1234567890. ",
-        "<ul>",
-        "</ul>",
-        "<ol>",
-        "</ol>",
-        "<li>",
-        "</li>",
-        "<blockquote>",
-        "</blockquote>",
-        "<hr>",
-        "<pre>",
-        "<p>",
-        "<br>",
-        "<h2>",
-        "</h2>",
-    ];
-    let mut read = std::collections::HashMap::new();
-    let mut wrong = Vec::new();
-    let mut picks = vec![0_usize; 0];
-    loop {
-        let pieces: Vec<&str> = picks.iter().map(|&pick| PIECES[pick]).collect();
-        let stray = pieces.iter().enumerate().any(|(at, piece)| {
-            piece
-                .strip_prefix("</")
-                .is_some_and(|name| !pieces[..at].contains(&format!("<{name}").as_str()))
-        });
-        if !stray {
-            let html = pieces.concat();
-            let markdown = md(&html);
-            let back = read
-                .entry(markdown.clone())
-                .or_insert_with(|| normal(found(&markdown)));
-            let shows = normal(shown(&dom(&html)));
-            if *back != shows {
-                wrong.push(format!(
-                    "{html:?} -> {markdown:?}\n  shows {shows:?}\n  reads {back:?}"
-                ));
-            }
-        }
-        // The next pick of pieces, counting in base sixteen, one longer
-        // once every pick of this length is done.
-        match picks.iter().rposition(|&pick| pick + 1 < PIECES.len()) {
-            Some(at) => {
-                picks[at] += 1;
-                picks[at + 1..].fill(0);
-            }
-            None if picks.len() < 5 => picks = vec![0; picks.len() + 1],
-            None => break,
-        }
-    }
-    assert!(
-        wrong.is_empty(),
-        "{} wrong of {}:\n{}",
-        wrong.len(),
-        read.len(),
-        wrong.join("\n")
-    );
-}
-
+#[cfg(feature = "parse")]
+mod read;
 mod references;

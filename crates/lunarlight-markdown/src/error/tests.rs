@@ -29,6 +29,7 @@ fn each_kind_has_a_name_and_a_message() {
             "no_field",
             "the front matter has no field of that path",
         ),
+        #[cfg(feature = "parse")]
         (
             Kind::Yaml(lunarlight_yaml::Kind::DuplicateKey),
             "duplicate_key",
@@ -66,6 +67,7 @@ fn each_kind_has_a_name_and_a_message() {
     }
 }
 
+#[cfg(any(feature = "parse", feature = "html"))]
 #[test]
 fn an_error_says_its_line_and_where_it_is() {
     let text = "a\nb\r\nc\rd";
@@ -88,6 +90,7 @@ fn an_error_says_its_line_and_where_it_is() {
     assert_eq!(Error::new(Kind::Syntax, text, 99).line(), 4);
 }
 
+#[cfg(feature = "parse")]
 #[test]
 fn the_parser_s_error_keeps_its_rule_and_its_place_and_not_its_sentence() {
     let text = "a\n<Secret>\n";
@@ -136,6 +139,7 @@ fn the_parser_s_error_keeps_its_rule_and_its_place_and_not_its_sentence() {
     assert_eq!(Error::parser(text, &nowhere).at(), 0);
 }
 
+#[cfg(any(feature = "parse", feature = "html"))]
 #[test]
 fn an_error_is_debugged_as_its_kind_its_byte_its_line_and_its_rule() {
     let error = Error::new(Kind::Crossing, "a\nb", 2);
