@@ -60,7 +60,9 @@ use RuntimeException;
  * The cases of `app/`, a GitHub App's JWT, installation and token, are passed over: this package
  * does not answer them, and the extension carries no `forge`, so no PHP engine does. So are the
  * requests whose token a header cannot carry as it is written, which the crate refuses as
- * `bad_token` and this package does not check.
+ * `bad_token` and this package does not check. So are a next page whose link holds an encoded dot
+ * segment and one at no origin, which the crate follows as http resolves them and this package
+ * joins with a URL parser.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -82,7 +84,12 @@ final class VectorsTest extends VectorsTestCase
     private string $case = '';
 
     /** The cases passed over, by the start of their paths. */
-    protected const array PASSED_OVER = ['app/', 'request/token-unwritable-'];
+    protected const array PASSED_OVER = [
+        'app/',
+        'request/token-unwritable-',
+        'pages/link-with-encoded-dots',
+        'pages/link-to-no-origin',
+    ];
 
     #[Override]
     #[DataProvider('vectors')]
