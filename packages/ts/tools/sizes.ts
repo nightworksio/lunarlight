@@ -116,9 +116,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 are `bytes`'.
     schedule: 3_700,
-    // With the withholder, which takes credentials out of another service's words and cuts an
-    // excerpt of them once they are withheld; its count is held to be one by `bytes`.
-    secret: 2_700,
+    // With the withholder, which takes credentials and JWTs out of another service's words, the
+    // JWT by the one rule the crate writes, and cuts an excerpt of them once they are withheld; its
+    // count is held to be one by `bytes`.
+    secret: 2_800,
     shown: 700,
     // The parser fed in any chunks, the frame writer and the reconnect state.
     sse: 2_100,
