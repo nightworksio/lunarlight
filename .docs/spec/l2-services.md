@@ -167,7 +167,10 @@ whose work is another service's requests and answers; the others are in
   and reads each answer into the provider's id or a typed refusal (a
   refused recipient, a rate limit with its wait, a refused key, a
   provider down, a message too large). Amazon SES is signed by its caller
-  with `aws` (`SES_SERVICE`). Every bound is a public `MOST_*`. The
+  with `aws` (`SES_SERVICE`). A Mailgun key HTTP Basic cannot carry (a
+  control character in it) is refused when it is given
+  (`bad_credentials`), never sent without. Every bound is a public
+  `MOST_*`. The
   TypeScript package carries it as its `vendors` entry.
 - The PHP and TypeScript packages are pure, with no extension and no wasm:
   mail is string work and a session that waits on its network, which
@@ -370,7 +373,10 @@ whose work is another service's requests and answers; the others are in
   token, Private Packagist's as HTTP Basic with the user `token`, a
   private Python index's as HTTP Basic with its account, and a Docker Hub
   personal access token exchanged with its username, in a sealed body,
-  for Docker Hub's own token before the first request. crates.io takes
+  for Docker Hub's own token before the first request. A token sent as
+  HTTP Basic that holds a control character is refused when it is given
+  (`bad_token`); Docker Hub's, sent in JSON for the exchange, is taken.
+  crates.io takes
   none, and no request to it is written until the caller says who asks
   (`Api::identified`), as its crawler policy requires.
 - A version is read into a `Release` with when it was published, where
