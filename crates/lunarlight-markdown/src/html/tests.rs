@@ -924,6 +924,9 @@ fn an_ampersand_is_escaped_only_where_commonmark_reads_a_reference() {
         ("<p>a &amp;<span></span> copy;</p>", "a & copy;"),
         ("<p>&amp;<b>copy;</b></p>", "&**copy;**"),
         ("<ul><li>&amp;<span></span>lt;</li></ul>", "- \\&lt;"),
+        // A link with no target writes nothing where it starts, and the
+        // place it keeps moves on past the escape.
+        ("<p>&amp;<a>lt;</a> b</p>", "\\&lt; b"),
     ] {
         let markdown = md(html);
         assert_eq!(markdown, written, "{html}");
@@ -938,6 +941,11 @@ fn an_ampersand_is_escaped_only_where_commonmark_reads_a_reference() {
     }
     // Code reads no reference, and nothing in it is escaped.
     assert_eq!(md("<code>&amp;copy;</code>"), "`&copy;`");
+    // In a quote, the place it starts at stays where it is.
+    assert_eq!(
+        md("<blockquote>&amp;<span></span>lt;</blockquote>"),
+        "> \\&lt;"
+    );
 }
 
 #[test]
@@ -949,4 +957,9 @@ fn a_link_s_target_escapes_an_ampersand_only_before_a_reference() {
     );
     let (_, links) = read_back(&markdown);
     assert_eq!(links, ["https://e.example/?a=1&b=2&copy;=3&mystery;"]);
+    // A number is a reference in decimal or in hexadecimal digits.
+    let numbered = md(r#"<a href="https://e.example/?a=&amp;#38;&amp;#x26;&amp;#X2g;">x</a>"#);
+    assert_eq!(numbered, "[x](https://e.example/?a=\\&#38;\\&#x26;&#X2g;)");
+    let (_, links) = read_back(&numbered);
+    assert_eq!(links, ["https://e.example/?a=&#38;&#x26;&#X2g;"]);
 }
