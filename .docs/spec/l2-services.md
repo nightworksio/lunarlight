@@ -58,7 +58,8 @@ whose work is another service's requests and answers; the others are in
   (RFC 7523), a token `Exchange` (RFC 8693), and the authorization code
   with its PKCE verifier (RFC 7636). A `Client` proves itself by its
   secret in Basic or in the body, or by a JWT a federated credential
-  trusts in place of a secret. An `Assertion` is written and signed
+  trusts in place of a secret; a secret Basic cannot carry is refused as
+  a setting, never sent without. An `Assertion` is written and signed
   through `crypto::jws`, by `crypto`'s `Signer`.
 - A `Token` is read with each token a `Secret` and the body wiped once
   read; a refusal is named by its code alone, and nothing else the
@@ -113,6 +114,9 @@ whose work is another service's requests and answers; the others are in
   registry's word, and content asked for by its digest is refused where
   its bytes have another. A blob is followed only to the origins the
   registry was given, through `egress`'s `Egress::following`.
+- Credentials HTTP Basic cannot carry (a username with a `:`, a control
+  character in either) are refused when they are given, so no request of
+  a registry given credentials goes out without them.
 - A token, a password and a URL a registry signs are secrets. Reads are
   bounded by `Limits`. Vectors under `vectors/oci/`, and its flows are
   replayed from cassettes in the order they were recorded.
