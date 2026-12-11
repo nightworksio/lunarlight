@@ -2,7 +2,7 @@
 
 use std::net::IpAddr;
 
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, is_token};
 use lunarlight_secret::SecretText;
 
 use crate::guard::holds_secret;
@@ -123,17 +123,19 @@ impl Handshake {
     ///
     /// Every adapter asks this before it opens anything, so a handshake is
     /// refused alike wherever it is sent. A sub-protocol and a header's name
-    /// are visible ASCII, with no colon to end a name and no comma to split
-    /// a list; a header's value has no line end in it, nor any other control
-    /// byte but a tab, so the request stays one request; and no header of
-    /// the caller's is one the protocol writes itself.
+    /// are each a token (RFC 9110 §5.6.2, which RFC 6455 §4.1 names for a
+    /// sub-protocol): a host that writes the request itself, as a Worker's
+    /// does, refuses anything else, so one written by hand takes no more. A
+    /// header's value has no line end in it, nor any other control byte but
+    /// a tab, so the request stays one request; and no header of the
+    /// caller's is one the protocol writes itself.
     #[must_use]
     pub fn unsendable(&self) -> Option<String> {
-        if !self.protocols.iter().all(|name| whole(name)) {
+        if !self.protocols.iter().all(|name| is_token(name)) {
             return Some("its sub-protocols cannot be sent".to_owned());
         }
         for (name, value) in &self.headers {
-            if !whole(name) {
+            if !is_token(name) {
                 return Some("a header's name cannot be sent".to_owned());
             }
             if OWN.iter().any(|own| own.eq_ignore_ascii_case(name)) {
@@ -163,16 +165,6 @@ impl Handshake {
             _ => Some("it chose a sub-protocol that was not offered"),
         }
     }
-}
-
-/// Whether `name` may be written as a header's name or a sub-protocol and
-/// leave the request one request: visible ASCII, with no colon to end a
-/// name and no comma to split a list.
-fn whole(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_graphic() && byte != b':' && byte != b',')
 }
 
 /// Whether `value` may be sent as a header's value: no line ends in it, and

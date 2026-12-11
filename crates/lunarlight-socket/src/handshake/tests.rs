@@ -93,6 +93,30 @@ fn a_header_that_cannot_be_sent_or_stands_in_for_the_protocol_s_is_refused() {
         ),
         (gateway().header("", "1"), "a header's name cannot be sent"),
         (
+            gateway().header("x/a", "1"),
+            "a header's name cannot be sent",
+        ),
+        (
+            gateway().header("x(a)", "1"),
+            "a header's name cannot be sent",
+        ),
+        (
+            gateway().header("x@a", "1"),
+            "a header's name cannot be sent",
+        ),
+        (
+            gateway().header("x\"a", "1"),
+            "a header's name cannot be sent",
+        ),
+        (
+            gateway().protocol("v1/chat"),
+            "its sub-protocols cannot be sent",
+        ),
+        (
+            gateway().protocol("[v1]"),
+            "its sub-protocols cannot be sent",
+        ),
+        (
             gateway().header("Sec-WebSocket-Key", "a2V5"),
             "the header Sec-WebSocket-Key is the handshake's own",
         ),
@@ -132,6 +156,9 @@ fn a_header_that_cannot_be_sent_or_stands_in_for_the_protocol_s_is_refused() {
         gateway()
             .protocol("v1.chat")
             .header("origin", "https://app.example"),
+        gateway()
+            .protocol("graphql-transport-ws")
+            .header("x-a!#$%&'*+-.^_`|~1", "1"),
         gateway().header("x-a", SecretText::secret(Secret::new("tok"))),
     ] {
         assert_eq!(sendable.unsendable(), None);
