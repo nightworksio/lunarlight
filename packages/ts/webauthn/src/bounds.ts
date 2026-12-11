@@ -43,6 +43,13 @@ export const MOST_TRANSPORT_CHARS = 32;
 /** The most bytes a record's JSON is read from. */
 export const MOST_RECORD_BYTES: number = 16 * 1024;
 
+/**
+ * The most seconds a ceremony may have been issued ahead of the moment it is checked at: the clocks
+ * of a relying party's servers differ by a few, and one issued further ahead would stand for longer
+ * than its lifetime.
+ */
+export const MOST_SKEW = 60;
+
 /** The most passkeys a ceremony names. */
 export const MOST_LISTED = 64;
 

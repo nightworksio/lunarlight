@@ -24,6 +24,7 @@ import {
     MOST_ID_BYTES,
     MOST_LISTED,
     MOST_NAME_BYTES,
+    MOST_SKEW,
     MOST_USER_BYTES,
 } from './bounds.ts';
 import { integer } from './encoding.ts';
@@ -92,9 +93,13 @@ export class Ceremony {
         return this.#allowed;
     }
 
-    /** Throws `expired` where its challenge no longer stands at `now`, `lifetime` seconds after it was issued. @internal */
+    /**
+     * Throws `expired` where its challenge does not stand at `now`: up to `lifetime` seconds after
+     * it was issued, the last of them included, and from {@link MOST_SKEW} seconds before. @internal
+     */
     stands(lifetime: number, now: Date): void {
-        if (seconds(now) > this.#issued + lifetime) {
+        const second = seconds(now);
+        if (this.#issued > second + MOST_SKEW || second > this.#issued + lifetime) {
             refuse('expired');
         }
     }

@@ -24,7 +24,8 @@ const SAYS = {
     record: "the passkey's stored record cannot be read",
     response: "the response is not the JSON of a passkey's response to this ceremony",
     ceremony: 'the pending ceremony cannot be read, or is of the other ceremony',
-    expired: 'the challenge was issued longer ago than it stands for',
+    expired:
+        'the challenge was issued longer ago than it stands for, or ahead of the time it is checked at',
     not_allowed: 'the passkey is not one this ceremony allowed',
     user_handle: "the user handle is missing, or is not the passkey's user's",
     client_data: 'the client data is not a JSON object with each member of its type',
@@ -164,7 +165,7 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
         REFUSED,
         'Send what PublicKeyCredential.toJSON() wrote, whole.',
     ],
-    expired: ['The challenge is no longer good.', REFUSED, 'Begin the ceremony again.'],
+    expired: ['The challenge is not good at this time.', REFUSED, 'Begin the ceremony again.'],
     unverifiable: [
         'The signature could not be checked.',
         REFUSED,
