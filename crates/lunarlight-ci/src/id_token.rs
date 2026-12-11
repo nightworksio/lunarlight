@@ -641,7 +641,7 @@ impl fmt::Display for IdTokenError {
             ),
             IdTokenKind::BadToken => write!(
                 f,
-                "{ci}'s token for the request of an ID token holds a character its header cannot carry as it is written"
+                "the token the request to {ci} for an ID token is made with holds a character its header cannot carry as it is written"
             ),
             IdTokenKind::Address => write!(
                 f,
