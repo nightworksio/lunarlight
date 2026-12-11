@@ -12,7 +12,15 @@ import {
 import { type Scheme, type Vendor, row } from './catalogue.ts';
 import { instant, nearest } from './clock.ts';
 import { type Delivery, exposed } from './delivery.ts';
-import { IdToken, type IdTokenCheck, checkIdToken as ownCheck, rulesOf } from './id-token.ts';
+import {
+    IdToken,
+    type IdTokenCheck,
+    type IdTokenScreen,
+    type ScreenedIdToken,
+    checkIdToken as ownCheck,
+    rulesOf,
+    screenIdToken as ownScreen,
+} from './id-token.ts';
 import { type TokenDelivery, verifyToken as ownToken } from './openid.ts';
 import { KINDS, type Kind, Refused, TIMING_NAMES } from './refused.ts';
 import {
@@ -44,12 +52,13 @@ interface Module {
 }
 
 /**
- * What this package asks of a module that checks an ID token. The check is a part of the engine a
- * build may leave out, `webhook-id-token`, so that a Worker that verifies vendors' deliveries carries
- * no rules and no claim patterns.
+ * What this package asks of a module that checks an ID token, and screens one with no key. The
+ * check is a part of the engine a build may leave out, `webhook-id-token`, so that a Worker that
+ * verifies vendors' deliveries carries no rules and no claim patterns.
  */
 interface IdTokens {
     readonly checkIdToken: (request: string) => Checked;
+    readonly screenIdToken: (request: string) => string;
 }
 
 /**
@@ -75,7 +84,7 @@ interface Checked {
 const taken = handoff<Module>('webhook', VERSION, ['verify', 'verifyToken', 'once']);
 
 /** The module that checks an ID token, which a module that verifies may not be: see {@link IdTokens}. */
-const checking = handoff<IdTokens>('webhook-id-token', VERSION, ['checkIdToken']);
+const checking = handoff<IdTokens>('webhook-id-token', VERSION, ['checkIdToken', 'screenIdToken']);
 
 /** The module that signs, which a module that verifies may not be: see {@link Signing}. */
 const signing = handoff<Signing>('webhook-sign', VERSION, ['sign']);
@@ -86,9 +95,9 @@ const handles = new WeakMap<Verified, Handle>();
 /**
  * Makes {@link verify}, {@link verifyToken} and {@link once} use the wasm module from now on, where it
  * carries the verifier at this package's version, and answers whether they do. {@link checkIdToken}
- * uses it too where it carries the check of an ID token, and {@link sign} where it carries the
- * signer, each of which a build may leave out: {@link whyNotCheckingIdTokens} and
- * {@link whyNotSigning} say why they do not.
+ * and {@link screenIdToken} use it too where it carries the check of an ID token, and {@link sign}
+ * where it carries the signer, each of which a build may leave out: {@link whyNotCheckingIdTokens}
+ * and {@link whyNotSigning} say why they do not.
  *
  * Give it the module's exports once the module is started, or a promise of them, such as
  * `import('@nightworksio/lunarlight-wasm')`. A module that is missing, not started, built without the
@@ -243,24 +252,10 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     if (asked === undefined) {
         return ownCheck(check);
     }
-    // Rules that cannot be read are refused as the package's own code refuses them.
-    const rules = rulesOf(check);
     const request = {
-        token: check.token.expose(),
+        ...stated(check),
         // Keys that are not there are none, which is what JSON says with `null`.
         jwks: check.jwks ?? null,
-        issuers: rules.issuers,
-        audiences: rules.audiences,
-        profile: rules.profile,
-        party: rules.party,
-        nonce: rules.nonce,
-        algorithms: rules.algorithms.map(nameOf),
-        leeway: rules.leeway,
-        max_age: rules.maxAge,
-        lifetime: rules.lifetime,
-        fewest_rsa_bits: rules.fewestRsaBits,
-        claims: Object.fromEntries(rules.claims),
-        now: named(check.now),
     };
     const checked = through(() => asked.checkIdToken(JSON.stringify(request)));
     const said = JSON.parse(checked.said()) as {
@@ -272,6 +267,56 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     const subject = said.subject ?? undefined;
     const claim = (name: string) => checked.claim(name) ?? undefined;
     return new IdToken(issuer, subject, claim, kept(checked.verified()));
+}
+
+/**
+ * The token `screen` presents held to its rules with no key: its form, a critical member of its
+ * header, its algorithm, its issuer, its audience and authorized party, and its times. It answers
+ * which keys check it, and {@link checkIdToken} then checks the whole token, its signature first.
+ *
+ * Nothing here is proven. It refuses a token that cannot pass before keys are fetched or a store
+ * is read for it, and so it tells whoever presents a token which of these rules it passes, forged
+ * or not. It never asks the nonce, which it would tell, how long ago the user signed in, or the
+ * claims' patterns.
+ *
+ * @throws {@link Refused}, in the order `checkIdToken` asks the same, and `TypeError` where its
+ * rules cannot be read.
+ */
+export function screenIdToken(screen: IdTokenScreen): ScreenedIdToken {
+    const asked = checking.module();
+    if (asked === undefined) {
+        return ownScreen(screen);
+    }
+    const written = through(() => asked.screenIdToken(JSON.stringify(stated(screen))));
+    const screened = JSON.parse(written) as {
+        readonly issuer: string;
+        readonly key_id: string | null;
+    };
+    // A token that names no key is written with a key of null.
+    return { issuer: screened.issuer, keyId: screened.key_id ?? undefined };
+}
+
+/**
+ * What a check or a screen of `given` hands the module, but the keys. Rules that cannot be read are
+ * refused as the package's own code refuses them.
+ */
+function stated(given: IdTokenScreen): object {
+    const rules = rulesOf(given);
+    return {
+        token: given.token.expose(),
+        issuers: rules.issuers,
+        audiences: rules.audiences,
+        profile: rules.profile,
+        party: rules.party,
+        nonce: rules.nonce,
+        algorithms: rules.algorithms.map(nameOf),
+        leeway: rules.leeway,
+        max_age: rules.maxAge,
+        lifetime: rules.lifetime,
+        fewest_rsa_bits: rules.fewestRsaBits,
+        claims: Object.fromEntries(rules.claims),
+        now: named(given.now),
+    };
 }
 
 /**

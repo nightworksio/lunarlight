@@ -100,7 +100,7 @@ import { useWasm } from '@nightworksio/lunarlight-webhook';
 await useWasm(import('@nightworksio/lunarlight-wasm')); // true where it is used
 ```
 
-From then on `verify`, `verifyToken`, `checkIdToken`, `once` and `sign` hand their
+From then on `verify`, `verifyToken`, `checkIdToken`, `screenIdToken`, `once` and `sign` hand their
 work to the module, with the same arguments, answers and refusals, and they
 stay `async`: the module answers at once, and the package's own code waits on
 WebCrypto. A module that is missing, not started, built without the verifier,
@@ -113,10 +113,10 @@ Checking an ID token and signing are parts of the module a build may leave
 out: a Worker that verifies vendors' deliveries builds it with `webhook` and
 without `webhook-id-token` and `webhook-sign`, and carries no rules of an ID
 token and no signer. With such a module `verify` and the rest use it, and
-`checkIdToken` and `sign` answer with the package's own code, to the same
+`checkIdToken`, `screenIdToken` and `sign` answer with the package's own code, to the same
 tokens and headers; `whyNotCheckingIdTokens()` and `whyNotSigning()` say why.
-`screenIdToken` is the package's own code with or without a module: it reads
-no key, and is answered before one is fetched.
+`screenIdToken` stays synchronous either way: it reads no key, and is answered
+before one is fetched.
 
 `once` hands the module the delivery it verified. A `Verified` that the module
 did not make, such as one written out by hand or a token the package's own

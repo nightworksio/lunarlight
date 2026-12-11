@@ -15,6 +15,7 @@ import {
     Unsigned,
     checkIdToken,
     once,
+    screenIdToken,
     sign,
     useWasm,
     verify,
@@ -23,7 +24,7 @@ import {
     whyNotCheckingIdTokens,
     whyNotSigning,
 } from '../src/index.ts';
-import { checkIdToken as ownCheck } from '../src/id-token.ts';
+import { checkIdToken as ownCheck, screenIdToken as ownScreen } from '../src/id-token.ts';
 import { sign as ownSign } from '../src/sign.ts';
 import { VERSION } from '../src/wasm.ts';
 import { PRIVATE_PEM } from './signed.ts';
@@ -43,6 +44,7 @@ function fake(
     proven: object = { proof: 'signed', id: 'acme:1', until: null },
     failure?: unknown,
     subject: string | null = 's',
+    keyId: string | null = 'k',
 ) {
     const asked: Asked[] = [];
     const handle = { proven: () => JSON.stringify(proven) };
@@ -75,6 +77,11 @@ function fake(
                 claim: (name: string) => (name === 'repository' ? 'org/plugin' : undefined),
                 verified: () => verified,
             };
+        },
+        screenIdToken: (request: string) => {
+            asked.push({ request: JSON.parse(request) });
+            answer();
+            return JSON.stringify({ issuer: 'i', key_id: keyId });
         },
         once: (given: unknown, seen: Seen, until: string) => {
             asked.push({ until });
@@ -326,6 +333,43 @@ test('a refusal of a time by the module names which, as the package does', async
     }
 });
 
+test('an ID token is screened by the module with its rules and no keys', async () => {
+    const { module, asked } = fake();
+    await useWasm(module);
+    const screen = { token: Secret.of('t'), now: NOW, issuers: ['i'], audiences: ['a'] };
+    expect(screenIdToken({ ...screen, fewestRsaBits: 2 ** 32, claims: { r: 'o/*' } })).toEqual({
+        issuer: 'i',
+        keyId: 'k',
+    });
+    expect(asked.map(({ request }) => request)).toEqual([
+        {
+            token: 't',
+            issuers: ['i'],
+            audiences: ['a'],
+            profile: 'id_token',
+            algorithms: ['RS256', 'EdDSA'],
+            leeway: 60,
+            fewest_rsa_bits: 2 ** 32,
+            claims: { r: 'o/*' },
+            now: '2026-01-01T00:00:00.000Z',
+        },
+    ]);
+    // A token that names no key is read back with none.
+    await useWasm(fake(undefined, undefined, 's', null).module);
+    expect(screenIdToken(screen)).toEqual({ issuer: 'i', keyId: undefined });
+    // A refusal is the package's, and rules that cannot be read are refused before it is asked.
+    const thrown = failed('wrong_issuer', 'in other words');
+    const refusing = fake(undefined, thrown);
+    await useWasm(refusing.module);
+    expect(() => screenIdToken(screen)).toThrow(new Refused('wrong_issuer'));
+    expect(() => screenIdToken({ ...screen, issuers: [] })).toThrow(TypeError);
+    expect(refusing.asked).toHaveLength(1);
+    // Without a module, the package screens it with its own code.
+    await useWasm(undefined);
+    expect(() => screenIdToken(screen)).toThrow(Refused);
+    expect(() => ownScreen(screen)).toThrow(new Refused('malformed', 'id_token'));
+});
+
 test('a token that names no one is read back with no subject', async () => {
     const proven = { proof: 'presented', id: 'openid:ab', until: '2026-01-01T00:06:00Z' };
     const { module } = fake(proven, undefined, null);
@@ -495,6 +539,10 @@ test('a module that verifies and does not check ID tokens is used for the one, a
         [
             { ...module, checkIdToken: undefined },
             'the module exports no checkIdToken: it is not started, or was built without webhook-id-token',
+        ],
+        [
+            { ...module, screenIdToken: undefined },
+            'the module exports no screenIdToken: it is not started, or was built without webhook-id-token',
         ],
         [
             {

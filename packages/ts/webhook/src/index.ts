@@ -21,7 +21,6 @@ export {
     type IdTokenScreen,
     type ScreenedIdToken,
     TOKEN_ALGORITHMS,
-    screenIdToken,
 } from './id-token.ts';
 export type { TokenDelivery } from './openid.ts';
 export { type Kind, Refused, type Timing } from './refused.ts';
@@ -37,6 +36,7 @@ export type { Seen, Verified } from './verified.ts';
 export {
     checkIdToken,
     once,
+    screenIdToken,
     sign,
     useWasm,
     verify,

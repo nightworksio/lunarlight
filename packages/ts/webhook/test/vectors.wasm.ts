@@ -20,6 +20,9 @@ vi.mock('../src/openid.ts', async (original) => ({
 vi.mock('../src/id-token.ts', async (original) => ({
     ...(await original<typeof import('../src/id-token.ts')>()),
     checkIdToken: () => Promise.reject(new Error("the package's own ID token check answered")),
+    screenIdToken: () => {
+        throw new Error("the package's own ID token screen answered");
+    },
 }));
 vi.mock('../src/sign.ts', async (original) => ({
     ...(await original<typeof import('../src/sign.ts')>()),
