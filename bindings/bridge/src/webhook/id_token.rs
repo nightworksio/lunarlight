@@ -12,8 +12,9 @@
 //! `issuers` and `audiences` name one or more each, and everything after them
 //! may be left out. `profile` is `id_token`, or `jwt` for a bearer token that
 //! need not name `sub` or `iat`. The durations are whole seconds, and
-//! `fewest_rsa_bits` only raises the floor. The issuer's keys are as it
-//! publishes them. Where `screen` is true, the token is held to its rules
+//! `fewest_rsa_bits` only raises the floor: a number past what this machine
+//! counts in is past every key, and refuses every RSA key as one. The
+//! issuer's keys are as it publishes them. Where `screen` is true, the token is held to its rules
 //! with no key first, and refused there where it would be, so a host that
 //! fetches the issuer's keys for each token is told before it does.
 
@@ -47,7 +48,7 @@ struct Presented {
     leeway: Option<u64>,
     max_age: Option<u64>,
     lifetime: Option<u64>,
-    fewest_rsa_bits: Option<usize>,
+    fewest_rsa_bits: Option<u64>,
     #[serde(default)]
     claims: BTreeMap<String, String>,
     #[serde(default)]
@@ -137,7 +138,10 @@ pub fn check_id_token(request: &str) -> Result<IdToken, Failure> {
         rules = rules.lifetime(Duration::from_secs(lifetime));
     }
     if let Some(bits) = presented.fewest_rsa_bits {
-        rules = rules.fewest_rsa_bits(bits);
+        // Every language reads the floor as a whole number to 2^53 - 1, and
+        // a machine of 32 bits counts to 2^32 - 1: a floor past that is
+        // past every key there is, as the floor it is read as.
+        rules = rules.fewest_rsa_bits(usize::try_from(bits).unwrap_or(usize::MAX));
     }
     rules = presented
         .claims
@@ -295,11 +299,28 @@ mod tests {
             json!({ "more": 1 }),
             json!({ "profile": "saml" }),
             json!({ "screen": "yes" }),
+            json!({ "fewest_rsa_bits": -1 }),
         ] {
             assert_eq!(kind(&changes), "request", "{changes}");
         }
         let failure = check_id_token(&request(&json!({ "algorithms": ["HS256"] }))).unwrap_err();
         assert!(failure.message.contains("HS256"), "{failure}");
+    }
+
+    #[test]
+    fn a_floor_of_rsa_bits_past_what_a_machine_counts_in_refuses_every_rsa_key() {
+        let text = include_str!(
+            "../../../../vectors/webhook/id-token/rsa-of-the-size-the-rules-take.json"
+        );
+        let vector: Value = serde_json::from_str(&text.replace("<>", "")).unwrap();
+        let mut presented = vector["input"]["id_token"].clone();
+        presented["now"] = vector["input"]["now"].clone();
+        assert!(check_id_token(&presented.to_string()).is_ok());
+        for bits in [1_u64 << 32, (1 << 53) - 1, u64::MAX] {
+            presented["fewest_rsa_bits"] = json!(bits);
+            let refused = check_id_token(&presented.to_string()).unwrap_err();
+            assert_eq!(refused.kind, "unfit_key", "{bits}");
+        }
     }
 
     #[test]
