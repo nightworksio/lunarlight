@@ -16,19 +16,21 @@ test('the claims are written in the order they are added', () => {
     expect(new JwtClaims().written()).toBe('{}');
 });
 
-test('a claim named twice is not written', () => {
+test('a claim named twice is refused when it is added', () => {
     for (const twice of [
-        new JwtClaims().text('a', '1').text('a', '1'),
-        new JwtClaims().text('a', '1').number('b', 2).number('a', 3),
-        new JwtClaims().text('', '1').text('', '2'),
+        () => new JwtClaims().text('a', '1').text('a', '1'),
+        () => new JwtClaims().text('a', '1').number('b', 2).number('a', 3),
+        () => new JwtClaims().text('', '1').text('', '2'),
     ]) {
-        expect(twice.written()).toBeUndefined();
+        expect(twice).toThrow(new RangeError('a claim is named once'));
     }
 });
 
 test('a number is a whole one a JSON number holds as it is', () => {
     for (const number of [1.5, Number.NaN, Infinity, 2 ** 53]) {
-        expect(() => new JwtClaims().number('n', number)).toThrow(RangeError);
+        expect(() => new JwtClaims().number('n', number)).toThrow(
+            new RangeError('a claim of a number is a whole one, written as it is'),
+        );
     }
 });
 
@@ -42,7 +44,7 @@ test('a text is escaped as JSON.stringify escapes it', () => {
 test('the header names the algorithm, the type and the key', () => {
     expect(jwtHeader('RsaPkcs1Sha256')).toBe('{"alg":"RS256","typ":"JWT"}');
     expect(jwtHeader('Ed25519', '2026-01"')).toBe('{"alg":"EdDSA","typ":"JWT","kid":"2026-01\\""}');
-    expect(jwtHeader('MlDsa44')).toBeUndefined();
+    expect(() => jwtHeader('MlDsa44')).toThrow(new RangeError('JWS gives the algorithm no name'));
 });
 
 test('claims show their names and nothing they say', () => {

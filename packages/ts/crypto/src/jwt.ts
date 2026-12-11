@@ -15,7 +15,9 @@ import { type Algorithm, jwsNameOf } from './algorithm.ts';
  * claims.
  *
  * A claim named twice is read as the first by some readers and the last by others, so claims that
- * name one twice mean two things, and are not written. Its string, its JSON and what Node's
+ * name one twice mean two things: a claim named again is a `RangeError` when it is added, where
+ * the crate's `written` answers `None`, so that what is written is always written. Its string, its
+ * JSON and what Node's
  * inspector prints show the names of its claims and nothing they say: a subject is often a person,
  * and a claim may be a credential.
  */
@@ -28,7 +30,7 @@ export class JwtClaims {
 
     /** It, with the claim `name` set to the text `value`, after those it has. */
     text(name: string, value: string): JwtClaims {
-        return new JwtClaims([...this.#members, [name, value]]);
+        return this.#with(name, value);
     }
 
     /**
@@ -40,7 +42,7 @@ export class JwtClaims {
         if (!Number.isSafeInteger(value)) {
             throw new RangeError('a claim of a number is a whole one, written as it is');
         }
-        return new JwtClaims([...this.#members, [name, value]]);
+        return this.#with(name, value);
     }
 
     /** Whether it has a claim named `name`. */
@@ -48,15 +50,8 @@ export class JwtClaims {
         return this.#members.some(([named]) => named === name);
     }
 
-    /**
-     * The claims as a token's payload: a JSON object of each claim in the order it was added, with
-     * no space. `undefined` where a name is given twice.
-     */
-    written(): string | undefined {
-        const names = this.#members.map(([name]) => name);
-        if (names.some((name, at) => names.indexOf(name) !== at)) {
-            return undefined;
-        }
+    /** The claims as a token's payload: a JSON object of each claim in the order it was added, with no space. */
+    written(): string {
         return object(this.#members);
     }
 
@@ -69,6 +64,14 @@ export class JwtClaims {
     toJSON(): object {
         return { names: this.#members.map(([name]) => name) };
     }
+
+    /** It, with the claim `name` set to `value`, where it has none of that name. */
+    #with(name: string, value: string | number): JwtClaims {
+        if (this.has(name)) {
+            throw new RangeError('a claim is named once');
+        }
+        return new JwtClaims([...this.#members, [name, value]]);
+    }
 }
 
 inspectedAs(JwtClaims, 'JwtClaims', (one) => one.toJSON());
@@ -76,12 +79,12 @@ inspectedAs(JwtClaims, 'JwtClaims', (one) => one.toJSON());
 /**
  * The header of a JWT signed under `algorithm`: `alg`, the algorithm's JWS name, `typ` as `JWT`
  * (RFC 7519, section 5.1), and `kid` as `keyId` where one is given, in that order with no space.
- * `undefined` where JWS gives the algorithm no name.
+ * An algorithm JWS gives no name is a `RangeError`, where the crate answers `None`.
  */
-export function jwtHeader(algorithm: Algorithm, keyId?: string): string | undefined {
+export function jwtHeader(algorithm: Algorithm, keyId?: string): string {
     const alg = jwsNameOf(algorithm);
     if (alg === undefined) {
-        return undefined;
+        throw new RangeError('JWS gives the algorithm no name');
     }
     return object([
         ['alg', alg],

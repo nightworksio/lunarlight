@@ -89,16 +89,20 @@ export async function answer(input: Fields): Promise<unknown> {
     }
     if (path.startsWith('jwt/')) {
         fields(input, ['case', 'algorithm', 'key_id', 'claims']);
-        const claims = list(input['claims']).reduce((made: JwtClaims, claim) => {
-            const [name, value] = list(claim);
-            return typeof value === 'string'
-                ? made.text(text(name), value)
-                : made.number(text(name), Number(value));
-        }, new JwtClaims());
         const keyId = input['key_id'] === undefined ? undefined : text(input['key_id']);
+        // Where the crate answers `None`, this package throws a `RangeError`.
         return {
-            header: jwtHeader(algorithm(text(input['algorithm'])), keyId) ?? null,
-            claims: claims.written() ?? null,
+            header: orNull(() => jwtHeader(algorithm(text(input['algorithm'])), keyId)),
+            claims: orNull(() =>
+                list(input['claims'])
+                    .reduce((made: JwtClaims, claim) => {
+                        const [name, value] = list(claim);
+                        return typeof value === 'string'
+                            ? made.text(text(name), value)
+                            : made.number(text(name), Number(value));
+                    }, new JwtClaims())
+                    .written(),
+            ),
         };
     }
     if (path.startsWith('x509/read/')) {
@@ -515,4 +519,16 @@ function pemPrivate(input: Fields): unknown {
 /** The algorithm a vector names: by its JWS name, or by its name here where JWS gives it none. */
 function algorithm(name: string): Algorithm {
     return fromJws(name) ?? (name as Algorithm);
+}
+
+/** What `written` answers, or `null` where it throws a `RangeError`. */
+function orNull(written: () => string): string | null {
+    try {
+        return written();
+    } catch (error) {
+        if (error instanceof RangeError) {
+            return null;
+        }
+        throw error;
+    }
 }
