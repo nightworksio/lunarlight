@@ -54,11 +54,17 @@ impl FailedKind {
 /// error in [`source`](Error::source), where the chain is what an error
 /// reporter prints. So an adapter puts in the chain only an error whose words
 /// quote no value, and keeps what the database wrote in the account.
+///
+/// A store that holds a connection, and failed for want of one after its
+/// last closed, keeps why that one closed as well, in [`closed`](Self::closed):
+/// what failed is the new connection, and what an operator looks into is
+/// why the old one went.
 #[derive(Clone)]
 pub struct StoreError {
     failed: FailedKind,
     reason: Quoted,
     said: Option<Box<Said>>,
+    closed: Option<Box<Said>>,
     source: Option<Source>,
 }
 
@@ -83,6 +89,7 @@ impl StoreError {
             failed,
             reason: Quoted::new(reason),
             said: None,
+            closed: None,
             source: None,
         }
     }
@@ -92,6 +99,16 @@ impl StoreError {
     pub fn with_said(self, said: Said) -> Self {
         Self {
             said: Some(Box::new(said)),
+            ..self
+        }
+    }
+
+    /// The same error, with what the database or the driver said as the
+    /// connection closed that this error came after.
+    #[must_use]
+    pub fn with_closed(self, closed: Said) -> Self {
+        Self {
+            closed: Some(Box::new(closed)),
             ..self
         }
     }
@@ -144,14 +161,23 @@ impl StoreError {
     pub fn said(&self) -> Option<&Said> {
         self.said.as_deref()
     }
+
+    /// What was said as the connection closed that this error came after,
+    /// where an adapter kept that: the server's error that ended it, or the
+    /// driver's, whose message has its cause.
+    #[must_use]
+    pub fn closed(&self) -> Option<&Said> {
+        self.closed.as_deref()
+    }
 }
 
 /// Two errors are one where they failed on one side, for one reason, with one
-/// account of the driver's. What they came from is the driver's own value,
-/// which has no equality, and is not compared.
+/// account of the driver's, after one closing. What they came from is the
+/// driver's own value, which has no equality, and is not compared.
 impl PartialEq for StoreError {
     fn eq(&self, other: &Self) -> bool {
-        (self.failed, &self.reason, &self.said) == (other.failed, &other.reason, &other.said)
+        let one = (self.failed, &self.reason, &self.said, &self.closed);
+        one == (other.failed, &other.reason, &other.said, &other.closed)
     }
 }
 
@@ -166,6 +192,7 @@ impl fmt::Debug for StoreError {
             .field("failed", &self.failed)
             .field("reason", &self.reason)
             .field("said", &self.said)
+            .field("closed", &self.closed)
             .field("source", &source)
             .finish()
     }
@@ -256,8 +283,28 @@ mod tests {
         assert!(bare.source().is_none());
         assert_eq!(bare.clone().with_source("the driver's"), bare);
         assert_ne!(bare.clone().with_said(Said::new("no")), bare);
+        assert_ne!(bare.clone().with_closed(Said::new("no")), bare);
         assert_ne!(StoreError::unavailable("no"), bare);
         assert_ne!(StoreError::refused("yes"), bare);
+    }
+
+    #[test]
+    fn why_the_connection_closed_is_kept_beside_what_failed_after() {
+        let ended = Said::new("terminating connection due to administrator command")
+            .with_severity("FATAL")
+            .with_sqlstate("57P01");
+        let refused = Said::new("password authentication failed").with_sqlstate("28P01");
+        let error = StoreError::refused("the connection ended (error 57P01)")
+            .with_said(refused.clone())
+            .with_closed(ended.clone());
+        assert_eq!(error.closed(), Some(&ended));
+        assert_eq!(error.said(), Some(&refused));
+        assert_eq!(StoreError::refused("no").closed(), None);
+        let reworded = error.clone().with_reason("and again");
+        assert_eq!(reworded.closed(), Some(&ended));
+        let printed = format!("{error:?}");
+        assert!(printed.contains("57P01"), "{printed}");
+        assert!(printed.contains("FATAL"), "{printed}");
     }
 
     #[test]
@@ -265,7 +312,10 @@ mod tests {
         let login = a_credential();
         let said = Said::new(format!("invalid input: \"{login}\""))
             .with_detail(format!("Key (token)=({login}) already exists."));
-        let error = StoreError::refused("statement 1: error 23505").with_said(said);
+        let ended = Said::new(format!("role \"{login}\" is gone")).with_severity("FATAL");
+        let error = StoreError::refused("statement 1: error 23505")
+            .with_said(said)
+            .with_closed(ended);
         let printed = format!("{error} {error:?}");
         assert!(!printed.contains(&login), "{printed}");
         let detail = error.said().and_then(Said::detail).map(Secret::expose);
