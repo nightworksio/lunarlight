@@ -7,9 +7,11 @@ import {
     Link,
     LinkError,
     type LinkFault,
+    NextPageError,
     linksAsWrittenOf,
     linksLenientOf,
     linksOf,
+    nextPageOf,
 } from '../src/index.ts';
 
 function fault(text: string): LinkFault | undefined {
@@ -231,4 +233,36 @@ test("as written a response's Link fields are one list, each target unchecked", 
         }).length;
     expect(counted(',x')).toBe(Link.MOST_LINKS);
     expect(() => counted(',< >')).toThrow(LinkError);
+});
+
+test('the next page is resolved against the page and held to its origin', () => {
+    const page = 'https://r.example/v2/a/tags/list?n=2';
+    const next = (link: string): string | undefined =>
+        nextPageOf({ status: 200, headers: [['Link', link]], body: '' }, page)?.expose();
+    expect(next('<?n=2&last=b>; rel=next')).toBe('https://r.example/v2/a/tags/list?n=2&last=b');
+    expect(next('</v2/a/%2e%2e/b>; rel=NEXT')).toBe('https://r.example/v2/a/%2e%2e/b');
+    expect(next('</a>; rel=prev')).toBeUndefined();
+    const signed = nextPageOf(
+        { status: 200, headers: [['Link', '</x?sig=abc>; rel=next']], body: '' },
+        page,
+    );
+    expect(signed?.redacted()).toBe('https://r.example[REDACTED]');
+    expect(() => next('<https://elsewhere.example/x>; rel=next')).toThrow(
+        expect.objectContaining({
+            name: 'NextPageError',
+            kind: 'elsewhere',
+            origin: 'https://elsewhere.example',
+            message: "the next page is at https://elsewhere.example, not at the page's origin",
+        }),
+    );
+    expect(() => next('<ftp://r.example/x>; rel=next')).toThrow(
+        expect.objectContaining({
+            origin: undefined,
+            message: "the next page is at no origin that is the page's",
+        }),
+    );
+    expect(() =>
+        nextPageOf({ status: 200, headers: [['Link', '</x>; rel=next']], body: '' }, '/relative'),
+    ).toThrow(NextPageError);
+    expect(() => next('</a b>; rel=next')).toThrow(LinkError);
 });

@@ -1,11 +1,14 @@
 // What a request came to, as the caller's client received it, and what its headers say.
 
 import { lower } from '@nightworksio/lunarlight-bytes';
+import type { SecretText } from '@nightworksio/lunarlight-secret';
 
+import { led, originOf } from './base.ts';
 import { SetCookie } from './cookie.ts';
 import { type Link, type WrittenLink, linksAsWrittenIn, linksIn, linksLenientIn } from './link.ts';
 import { type MediaReading, MediaType } from './media.ts';
 import { noneLeft, rateLimitReset } from './ratelimit.ts';
+import { resolve } from './reference.ts';
 import { type Headers, header, retryAfter } from './retry.ts';
 
 /**
@@ -121,6 +124,59 @@ export function linksOf(response: HttpResponse): Link[] {
  */
 export function linksLenientOf(response: HttpResponse): Link[] {
     return linksLenientIn(response.headers);
+}
+
+/**
+ * Why the next page a response names is not followed: it is at another origin than the page that
+ * names it, the one it is at where it has one. An origin holds no credential, so it is shown; a page
+ * that is no URL a reference is resolved against leads to none.
+ */
+export class NextPageError extends Error {
+    override readonly name = 'NextPageError';
+    /** The fault's name, the same in every language. */
+    readonly kind = 'elsewhere';
+    /** The origin the next page is at, where it has one. */
+    readonly origin: string | undefined;
+
+    /** @internal */
+    constructor(origin: string | undefined) {
+        super(
+            origin === undefined
+                ? "the next page is at no origin that is the page's"
+                : `the next page is at ${origin}, not at the page's origin`,
+        );
+        this.origin = origin;
+    }
+}
+
+/**
+ * The next page of the listing `response` is a page of, as the Rust crate reads it: the target of
+ * the link its `Link` fields name `next`, resolved against `page`, the URL that was asked for, and
+ * held to `page`'s origin. Nothing where no link is `next`, which ends the listing.
+ *
+ * The links are read strictly, as {@link linksOf} reads them: a field that cannot be read is
+ * refused, where passing a link over could pass over the `next` one and end a listing early,
+ * unsaid. The target is resolved as RFC 3986 §5.2 resolves a reference, with nothing normalised,
+ * as {@link resolve} does, so every language follows the same URL; a client that sends it reads a
+ * `%2e%2e` in its path as `..`, so a caller that holds its pages below a path holds the path it
+ * sends, as a base's `holds` does. The URL is given as {@link led} gives one, its origin shown and
+ * the rest held as a secret, since a service signs the links it pages with.
+ *
+ * @throws {LinkError} where the `Link` fields cannot be read, as {@link linksOf} refuses them
+ * @throws {NextPageError} where the next page is at another origin than `page`, or `page` is no URL
+ *   that a reference is resolved against
+ */
+export function nextPageOf(response: HttpResponse, page: string): SecretText | undefined {
+    const next = linksOf(response).find((link) => link.is('next'));
+    if (next === undefined) {
+        return undefined;
+    }
+    const url = resolve(page, next.target().expose());
+    const origin = url === undefined ? undefined : originOf(url);
+    if (url === undefined || origin === undefined || origin !== originOf(page)) {
+        throw new NextPageError(origin);
+    }
+    return led(url);
 }
 
 /**

@@ -39,7 +39,9 @@ import {
     httpDate,
     hostAndPort,
     isToken,
+    NextPageError,
     linksAsWrittenOf,
+    nextPageOf,
     linksLenientOf,
     linksOf,
     originOf,
@@ -73,6 +75,9 @@ import {
  */
 /** The places a refusal names beside its kind: the byte of a credential's fault. */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
+    if (error instanceof NextPageError) {
+        return { origin: error.origin ?? null };
+    }
     return error instanceof CredentialError ? { at: error.at } : {};
 }
 
@@ -182,6 +187,11 @@ export function answer(input: Fields): unknown {
     if (path.startsWith('token/check/')) {
         fields(input, ['case', 'text']);
         return isToken(text(input['text']));
+    }
+    if (path.startsWith('next/')) {
+        fields(input, ['case', 'headers', 'page']);
+        const response = { status: 200, headers: headersOf(input), body: '' };
+        return nextPageOf(response, text(input['page']))?.expose() ?? null;
     }
     if (path.startsWith('link/')) {
         fields(input, ['case', 'headers', 'reading']);
