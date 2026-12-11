@@ -497,7 +497,6 @@ export class Committing implements Flow<Committed> {
     /** The request the stage the flow stands at sends. */
     #request(): HttpRequest {
         const files = this.#change.files();
-        const file = files[this.#at];
         switch (this.#stage) {
             case 'whole':
                 return this.#first;
@@ -505,11 +504,17 @@ export class Committing implements Flow<Committed> {
                 return this.#get(`/branches/${percentEncode(this.#branch)}`);
             case 'compared':
                 return this.#get(
-                    `/contents/${pathSegments(file?.path ?? '')}?ref=${percentEncode(this.#head)}`,
+                    `/contents/${pathSegments(this.#file().path)}?ref=${percentEncode(this.#head)}`,
                 );
             case 'blob': {
-                const content = base64(file?.content ?? new Uint8Array());
-                return this.#post('POST', '/git/blobs', { content, encoding: 'base64' }, true);
+                // A blob is written of a file with content alone.
+                const { content } = this.#file() as { readonly content: Uint8Array };
+                return this.#post(
+                    'POST',
+                    '/git/blobs',
+                    { content: base64(content), encoding: 'base64' },
+                    true,
+                );
             }
             case 'tree':
                 return this.#post('POST', '/git/trees', {
@@ -533,6 +538,15 @@ export class Committing implements Flow<Committed> {
                     force: false,
                 });
         }
+    }
+
+    /**
+     * The file the flow stands at, in a stage about one file: each is gone to with the index of a
+     * file of the change.
+     */
+    #file(): Changed {
+        const [file] = this.#change.files().slice(this.#at) as [Changed];
+        return file;
     }
 
     /** A request reading `tail` below the repository. */

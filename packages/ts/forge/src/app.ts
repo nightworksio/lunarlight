@@ -1,7 +1,7 @@
 // A GitHub App's installation tokens, as the Rust crate's `app` module holds them: the JWT the app
 // asserts itself with, its installation looked up, and a token asked for it and read.
 
-import { longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { bytewise, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type PrivateKey,
     type SharedKey,
@@ -246,20 +246,8 @@ function permissions(node: Node | undefined): (readonly [string, string])[] {
     for (const member of node.children) {
         read.set(member.name(), textIn(member));
     }
-    return [...read].sort(([one], [other]) => byBytes(one, other));
-}
-
-/** The order of `one` and `other` by their UTF-8 bytes, as a Rust map orders its keys. */
-function byBytes(one: string, other: string): number {
-    const [left, right] = [utf8(one), utf8(other)];
-    const length = Math.min(left.length, right.length);
-    for (let at = 0; at < length; at += 1) {
-        const difference = (left[at] ?? 0) - (right[at] ?? 0);
-        if (difference !== 0) {
-            return difference;
-        }
-    }
-    return left.length - right.length;
+    // By their UTF-8, as a Rust map orders its keys.
+    return [...read].sort(([one], [other]) => bytewise(utf8(one), utf8(other)));
 }
 
 /** The installation `body` holds. */

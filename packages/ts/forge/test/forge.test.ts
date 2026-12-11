@@ -35,7 +35,7 @@ import {
     unsent,
 } from '../src/index.ts';
 import { compact } from '../src/compact.ts';
-import { root } from '../src/read.ts';
+import { hookAt, hookAtAny, root } from '../src/read.ts';
 import { kindOf } from './thrown.ts';
 
 /** The headers of `request`, each as `name: value`, its token shown. */
@@ -593,6 +593,20 @@ describe('a moment', () => {
         ]) {
             expect(Moment.parse(refused), refused).toBeUndefined();
         }
+    });
+
+    test('is read from a webhook as RFC 3339 writes one, or as GitLab writes most', () => {
+        expect(hookAt('2026-10-28 21:42:40 UTC').toString()).toBe('2026-10-28T21:42:40Z');
+        expect(hookAt('2011-12-12T14:27:31+02:00').toString()).toBe('2011-12-12T12:27:31Z');
+        for (const written of [
+            '2026-10-28T21:42:40Z UTC',
+            '2026-10-28 21:42:40 +02:00 UTC',
+            ' UTC',
+        ]) {
+            expect(kindOf(() => hookAt(written)), written).toBe('malformed');
+        }
+        expect(hookAtAny(undefined)).toBeUndefined();
+        expect(hookAtAny('2026-01-01 00:00:00 UTC')?.toString()).toBe('2026-01-01T00:00:00Z');
     });
 
     test('is one with a date', () => {

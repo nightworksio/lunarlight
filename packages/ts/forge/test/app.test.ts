@@ -137,11 +137,13 @@ describe('an installation', () => {
             .run(
                 answering([
                     200,
-                    '{"id":1,"permissions":{"é":"read","z":"write","a":"read","a":"write"}}',
+                    '{"id":1,"permissions":{"é":"read","z":"write","ab":"read","a":"read","a":"write"}}',
                 ]),
             );
+        // A name before one it begins.
         expect(found?.permissions()).toEqual([
             ['a', 'write'],
+            ['ab', 'read'],
             ['z', 'write'],
             ['é', 'read'],
         ]);
