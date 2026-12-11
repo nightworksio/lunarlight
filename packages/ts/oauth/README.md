@@ -31,18 +31,23 @@ address: the caller hands over the endpoint, the clock and what sends.
 - `Grant` is the grant a token is asked for with, and `Exchange` a token
   exchange (RFC 8693). `request` writes it as an `HttpRequest` of
   `@nightworksio/lunarlight-http`, its headers a `SecretText` and its body a
-  `Secret`.
+  `Secret`. Its body is written in the order RFC 6749 lists the parameters
+  in and as the URL Standard writes a form, unless the caller names an
+  `order` or the `encoding` `unreserved`, RFC 3986's; `within` narrows the
+  bound its answer is read within, and `identified` names its `User-Agent`.
 - `Client` is the client it is asked for by, and how it proves it: its secret
   in Basic or in the body, or a JWT in its place.
 - `Assertion` is a JWT a client or a service account signs through a `Signer`,
   with an `Algorithm` of `@nightworksio/lunarlight-crypto`, which also writes
-  what is signed. `JwkSigner` signs with a JWK through
+  what is signed, its claims in the order RFC 7523 lists them or in the
+  `order` the caller names. `JwkSigner` signs with a JWK through
   `@nightworksio/lunarlight-crypto-rustcrypto`; the JWK is read by
   `lunarlight-crypto` when the signer is made, and one that cannot be read is
   refused there with a `KeyError`.
 - `Token.read` reads an `HttpResponse`: each token a `Secret`, a refusal a
   `Failure` that names the service's code and not its words. `Held` holds the
-  access token until a margin before its end.
+  access token until a margin before its end, or with `keepUntil` a token the
+  caller read until the instant it names.
 - `Authorization` is the URL a browser is sent to for a code, with its `State`
   and the challenge of its PKCE `Verifier`; `callback` reads the code it comes
   back with.

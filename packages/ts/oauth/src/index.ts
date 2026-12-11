@@ -13,12 +13,15 @@
  *
  * - {@link Grant}, the grant a token is asked for with, and {@link Exchange}, a token exchange
  *   (RFC 8693). {@link Grant.request} writes it as an {@link HttpRequest} for the endpoint the
- *   caller names.
+ *   caller names: its body in the order RFC 6749 lists the parameters in and the URL Standard's
+ *   {@link Encoding}, or in an order and an encoding the caller names, read within a bound the
+ *   caller may narrow, and with the `User-Agent` it names.
  * - {@link Client}, the client it is asked for by, and how it proves it.
  * - {@link Assertion}, a JWT a client or a service account signs through a {@link Signer}, such as
- *   a {@link JwkSigner}.
+ *   a {@link JwkSigner}, its claims in the order RFC 7523 lists them or in one the caller names.
  * - {@link Token}, an answer read, each token a `Secret`. {@link Held} holds the access token
- *   until a margin before its end, by the `Clock` it is handed.
+ *   until a margin before its end, by the `Clock` it is handed, or a token the caller read until the
+ *   instant it names.
  * - {@link Authorization}, the URL a browser is sent to for a code, with its {@link State} and the
  *   challenge of its PKCE {@link Verifier}, and {@link callback}, the code it comes back with.
  * - {@link WellKnown} and {@link Metadata}: where a service publishes what it is, and that read for
@@ -37,6 +40,7 @@ export { Authorization, callback } from './authorization.ts';
 export { CLIENT_ASSERTION_TYPE, Client } from './client.ts';
 export { ENDPOINTS, LISTS, Metadata, WellKnown } from './discovery.ts';
 export { type Details, Failure, type Reason } from './failure.ts';
+export type { Encoding } from './form.ts';
 export { Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, tokenType } from './grant.ts';
 export { Held, LONGEST, MARGIN } from './held.ts';
 export type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';

@@ -209,6 +209,30 @@ describe('an assertion', () => {
         );
     });
 
+    test('is written in the order its caller names', () => {
+        const ordered = Assertion.of(
+            'robot',
+            'user',
+            'https://oauth2.example/token',
+            at,
+            3600,
+        ).claim('scope', 'mail.send');
+        const claims = (assertion: Assertion) =>
+            decoded(assertion.signingInput('RsaPkcs1Sha256').split('.')[1]);
+        expect(claims(ordered.order(['iss', 'scope', 'aud', 'exp', 'iat', 'sub']))).toBe(
+            '{"iss":"robot","scope":"mail.send","aud":"https://oauth2.example/token",' +
+                '"exp":1800003600,"iat":1800000000,"sub":"user"}',
+        );
+        // What the order does not name follows it as it was, and a name it does not write is passed over.
+        expect(claims(ordered.order(['scope', 'jti', 'exp']))).toBe(
+            '{"scope":"mail.send","exp":1800003600,"iss":"robot","sub":"user",' +
+                '"aud":"https://oauth2.example/token","iat":1800000000}',
+        );
+        expect(() => ordered.order(['iss', 'sub', 'iss']).signingInput('RsaPkcs1Sha256')).toThrow(
+            expect.objectContaining({ kind: 'bad_setting' }),
+        );
+    });
+
     test('counts its seconds down before 1970 too', () => {
         const claims = (when: Date) =>
             decoded(Assertion.of('a', 'b', 'c', when, 0).signingInput('HmacSha256').split('.')[1]);
@@ -244,6 +268,9 @@ describe('an assertion', () => {
         ).toBe('bad_setting');
         expect(kind(() => of('a', -1).signingInput('HmacSha256'))).toBe('bad_setting');
         expect(kind(() => of('a', 1.5).signingInput('HmacSha256'))).toBe('bad_setting');
+        expect(kind(() => of('a', 1, new Date(Number.NaN)).signingInput('HmacSha256'))).toBe(
+            'bad_setting',
+        );
         expect(
             kind(() => of('a', 1, new Date(253_402_207_200_000)).signingInput('HmacSha256')),
         ).toBe('bad_setting');

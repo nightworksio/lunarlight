@@ -1,6 +1,7 @@
 import { inspect } from 'node:util';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
 import { Held, LONGEST, MARGIN, MOST_ANSWER_BYTES, Token } from '../src/index.ts';
@@ -210,6 +211,20 @@ describe('a held token', () => {
         // One that lasts to the last millisecond there is, and no further, is held.
         const last = new StoppedClock(new Date(253_402_207_190_999));
         expect(new Held({ margin: 0 }).keep(token(10), last)).toBe(true);
+    });
+
+    test('is held until the instant its caller names, with nothing taken off', () => {
+        const clock = new StoppedClock(new Date('2027-01-15T08:00:00Z'));
+        const held = new Held({ margin: 600 });
+        held.keepUntil(Secret.of('read'), new Date('2027-01-15T08:01:00Z'));
+        clock.advance(59_999);
+        expect(held.current(clock)?.expose()).toBe('read');
+        clock.advance(1);
+        expect(held.current(clock)).toBeUndefined();
+        held.keepUntil(Secret.of('ended'), new Date('2027-01-15T08:00:00Z'));
+        expect(held.current(clock)).toBeUndefined();
+        held.keepUntil(Secret.of('never'), new Date(Number.NaN));
+        expect(held.current(clock)).toBeUndefined();
     });
 
     test('takes no negative time', () => {

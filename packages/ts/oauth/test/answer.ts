@@ -14,6 +14,7 @@ import {
     Authorization,
     Client,
     ENDPOINTS,
+    type Encoding,
     Exchange,
     Failure,
     Grant,
@@ -133,7 +134,17 @@ function grant(value: unknown): Grant {
 }
 
 function request(input: Fields): unknown {
-    fields(input, ['endpoint', 'client', 'grant', 'params', 'allowing_http']);
+    fields(input, [
+        'endpoint',
+        'client',
+        'grant',
+        'params',
+        'allowing_http',
+        'order',
+        'encoding',
+        'within',
+        'agent',
+    ]);
     let made = grant(input['grant']);
     if (allowingHttp(input)) {
         made = made.allowingHttp();
@@ -150,12 +161,25 @@ function request(input: Fields): unknown {
         }[text(what) as 'scope'];
         made = with_();
     }
+    if (input['order'] !== undefined) {
+        made = made.order(list(input['order']).map(text));
+    }
+    if (input['encoding'] !== undefined) {
+        made = made.encoding(text(input['encoding']) as Encoding);
+    }
+    if (input['within'] !== undefined) {
+        made = made.within(Number(input['within']));
+    }
+    if (input['agent'] !== undefined) {
+        made = made.identified(text(input['agent']));
+    }
     const sent = made.request(text(input['endpoint']), client(input['client']));
     return {
         method: sent.method,
         url: sent.url.expose(),
         headers: sent.headers.map(([name, value]) => [name, value.expose()]),
         body: exposedBody(sent),
+        ...(input['within'] === undefined ? {} : { most: sent.mostBytes }),
     };
 }
 
@@ -209,8 +233,12 @@ function held(input: Fields): unknown {
         ...(input['longest'] === undefined ? {} : { longest: Number(input['longest']) }),
     });
     return list(input['steps']).map((value) => {
-        const step = fields(value, ['at', 'keep', 'current']);
+        const step = fields(value, ['at', 'keep', 'current', 'keep_until']);
         const clock = new StoppedClock(new Date(text(step['at'])));
+        if ('keep_until' in step) {
+            holding.keepUntil(Secret.of('t'), new Date(text(step['keep_until'])));
+            return holding.current(clock) !== undefined;
+        }
         if (!('keep' in step)) {
             return holding.current(clock) !== undefined;
         }
@@ -231,6 +259,7 @@ async function assertion(input: Fields): Promise<unknown> {
         'id',
         'key_id',
         'claims',
+        'order',
         'key',
     ]);
     let made = Assertion.of(
@@ -251,6 +280,9 @@ async function assertion(input: Fields): Promise<unknown> {
     for (const claim of list(input['claims'])) {
         const [name, value] = list(claim).map(text);
         made = made.claim(text(name), text(value));
+    }
+    if (input['order'] !== undefined) {
+        made = made.order(list(input['order']).map(text));
     }
     const algorithm = fromJws(text(input['algorithm']));
     if (algorithm === undefined) {

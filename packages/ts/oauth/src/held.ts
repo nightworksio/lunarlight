@@ -65,6 +65,17 @@ export class Held {
         return held;
     }
 
+    /**
+     * It, holding `token` until `until`, the instant it is let go at: for a token the caller read
+     * itself, whose margin and longest time it worked out. Neither this one's margin nor its longest
+     * time is taken off, so a token is held exactly as long as the caller says, and one whose
+     * instant has passed is held for no instant at all.
+     */
+    keepUntil(token: Secret, until: Date): void {
+        this.#token = token;
+        this.#until = until.getTime();
+    }
+
     /** It, holding nothing: for a token the service refused before its end, which is asked for again. */
     forget(): void {
         this.#token = undefined;

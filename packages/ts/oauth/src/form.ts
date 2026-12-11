@@ -1,12 +1,28 @@
 // The parameters of a request, in the order they are sent, written as
 // `application/x-www-form-urlencoded`. OAuth writes a token request's body and an authorization
-// request's query in this form (RFC 6749, appendix B), and one spelling for every language lets a
-// vector hold the body itself.
+// request's query in this form (RFC 6749, appendix B): by default as the URL Standard writes it,
+// and a token request's with RFC 3986's unreserved characters where its caller asks. A server
+// decodes either alike, and one spelling for every language lets a vector hold the body itself.
 
-import { percentForm } from '@nightworksio/lunarlight-http';
+import { percentEncode, percentForm } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
+
+/**
+ * How a form's names and values are written. `form` is as the URL Standard writes a form, and
+ * `URLSearchParams` with it: ASCII letters, digits and `*-._` kept, a space as `+`, and every other
+ * byte as `%XX`, `~` among them. `unreserved` is as RFC 3986 writes a part of a URL (section 2.3):
+ * its unreserved characters, ASCII letters, digits and `-._~`, kept, and every other byte as `%XX`,
+ * a space as `%20` and `*` among them. A server decodes either alike; which one a request is
+ * written in matters to a caller that holds the bytes it sends to a record, or signs them.
+ */
+export type Encoding = 'form' | 'unreserved';
+
+/** `text` written as one name or value of a form, in `encoding`. */
+export function encoded(text: string, encoding: Encoding): string {
+    return encoding === 'form' ? percentForm(text) : percentEncode(text);
+}
 
 /** A parameter's value: plain, or a credential, which is shown as its redaction. */
 export type Value = string | Secret;
@@ -64,10 +80,45 @@ export class Form {
         return new Form([...this.#pairs, ...other.#pairs]);
     }
 
-    /** The parameters, written. */
-    written(): string {
+    /** The form with the parameters `order` names first, in its order, and the rest after them, as {@link ordered} puts them. */
+    ordered(order: readonly string[]): Form {
+        return new Form(ordered(this.#pairs, order, ([name]) => name));
+    }
+
+    /** The parameters, written in `encoding`. */
+    written(encoding: Encoding): string {
         return this.#pairs
-            .map(([name, value]) => `${percentForm(name)}=${percentForm(sent(value))}`)
+            .map(([name, value]) => `${encoded(name, encoding)}=${encoded(sent(value), encoding)}`)
             .join('&');
     }
+}
+
+/**
+ * `items` with those whose name `order` gives first, in the order it gives them, and every other
+ * after them in the order it had. Each name's items stay in the order they had among themselves, so
+ * a parameter given several times is written at its place as it was given; a name `order` gives
+ * that no item has is passed over.
+ */
+export function ordered<T>(
+    items: readonly T[],
+    order: readonly string[],
+    name: (item: T) => string,
+): T[] {
+    const place = (item: T): number => {
+        const at = order.indexOf(name(item));
+        return at === -1 ? order.length : at;
+    };
+    // The sort is stable: what `order` does not place keeps its order.
+    return [...items].sort((one, other) => place(one) - place(other));
+}
+
+/**
+ * `names` as an order to write in, where it gives each name once: a name given twice has two
+ * places, and is a `bad_setting`.
+ */
+export function order(names: readonly string[]): readonly string[] {
+    if (names.some((name, at) => names.indexOf(name) !== at)) {
+        throw new Failure('bad_setting');
+    }
+    return [...names];
 }

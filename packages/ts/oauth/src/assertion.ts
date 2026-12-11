@@ -1,12 +1,19 @@
 // A JWT a client signs to assert who it is, or for whom it acts (RFC 7523).
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
-import { type Algorithm, compact, jwsNameOf, signingInput } from '@nightworksio/lunarlight-crypto';
+import {
+    type Algorithm,
+    JwtClaims,
+    compact,
+    jwsNameOf,
+    jwtHeader,
+    signingInput,
+} from '@nightworksio/lunarlight-crypto';
 import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-http';
-import { quoted } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
+import { ordered } from './form.ts';
 import { type Signer, Unsigned } from './signer.ts';
 
 /** The claims this writes itself, which {@link Assertion.claim} may not name. */
@@ -22,6 +29,7 @@ interface Parts {
     readonly id: string | undefined;
     readonly keyId: string | undefined;
     readonly claims: readonly (readonly [string, string])[];
+    readonly order: readonly string[];
 }
 
 /**
@@ -30,8 +38,9 @@ interface Parts {
  *
  * It is presented as a grant, {@link Grant.jwtBearer}, by a service account that acts for a user of
  * its domain; or as the client's proof, {@link Client.assertion}, in place of a secret. Its claims
- * are written in one order, with no space, so the bytes signed are the same in every language.
- * Each method answers a new assertion.
+ * are written in one order, with no space, so the bytes signed are the same in every language: the
+ * order RFC 7523 lists them in, or the one {@link Assertion.order} names. Each method answers a new
+ * assertion.
  */
 export class Assertion {
     readonly #parts: Parts;
@@ -66,6 +75,7 @@ export class Assertion {
             id: undefined,
             keyId: undefined,
             claims: [],
+            order: [],
         });
     }
 
@@ -88,26 +98,41 @@ export class Assertion {
     }
 
     /**
+     * It, writing its claims in `names`' order: those it names first, each where it is named, and
+     * the rest after them in the order they are written without it. The names are those it writes
+     * itself and those added with {@link Assertion.claim} alike, and a name it does not write is
+     * passed over.
+     *
+     * A signature is made over the claims as they are written, so an order is for a caller that
+     * holds the bytes it signs to a record: a service reads the claims in any order.
+     * {@link Assertion.signingInput} throws `bad_setting` for an order that names a claim twice.
+     */
+    order(names: readonly string[]): Assertion {
+        return new Assertion({ ...this.#parts, order: [...names] });
+    }
+
+    /**
      * What is signed: its header and its claims, each JSON in base64url, joined by a dot.
      *
      * The header is `alg`, `typ` as `JWT`, and `kid` where it has one. The claims are `iss`, `sub`,
-     * `aud`, `iat`, `exp` and `jti` where it has one, then its own in the order they were added; the
-     * times in whole seconds since 1970.
+     * `aud`, `iat`, `exp` and `jti` where it has one, then its own in the order they were added,
+     * unless {@link Assertion.order} names another; the times in whole seconds since 1970.
      *
      * It throws `bad_setting` where the issuer, the subject or the audience is empty, a claim it
      * adds is named as one it writes itself or as another it adds, or its lifetime is no whole
-     * number of seconds that is not negative, or ends past the last second a moment may be, or
-     * JWS gives the algorithm no name.
+     * number of seconds that is not negative, or ends past the last second a moment may be, its
+     * order names a claim twice, or JWS gives the algorithm no name.
      */
     signingInput(algorithm: Algorithm): string {
-        const { issuer, subject, audience, issued, lasts, id, keyId, claims } = this.#parts;
+        const { issuer, subject, audience, issued, lasts, id, keyId, claims, order } = this.#parts;
         const named = claims.map(([name]) => name);
         const ends = issued + lasts;
-        const alg = jwsNameOf(algorithm);
         if (
-            alg === undefined ||
+            jwsNameOf(algorithm) === undefined ||
             [issuer, subject, audience].includes('') ||
             named.some((name, at) => REGISTERED.has(name) || named.indexOf(name) !== at) ||
+            order.some((name, at) => order.indexOf(name) !== at) ||
+            !Number.isSafeInteger(issued) ||
             !Number.isSafeInteger(lasts) ||
             lasts < 0 ||
             ends < EARLIEST_TIMESTAMP ||
@@ -115,24 +140,21 @@ export class Assertion {
         ) {
             throw new Failure('bad_setting');
         }
-        const header: [string, string | number][] = [
-            ['alg', alg],
-            ['typ', 'JWT'],
-        ];
-        if (keyId !== undefined) {
-            header.push(['kid', keyId]);
-        }
-        const written: [string, string | number][] = [
+        const written: readonly (readonly [string, string | number])[] = [
             ['iss', issuer],
             ['sub', subject],
             ['aud', audience],
             ['iat', issued],
             ['exp', ends],
+            ...(id === undefined ? [] : [['jti', id] as const]),
+            ...claims,
         ];
-        if (id !== undefined) {
-            written.push(['jti', id]);
-        }
-        return signingInput(utf8(object(header)), utf8(object([...written, ...claims])));
+        const payload = ordered(written, order, ([name]) => name).reduce(
+            (made, [name, value]) =>
+                typeof value === 'number' ? made.number(name, value) : made.text(name, value),
+            new JwtClaims(),
+        );
+        return signingInput(utf8(jwtHeader(algorithm, keyId)), utf8(payload.written()));
     }
 
     /**
@@ -151,16 +173,4 @@ export class Assertion {
         }
         return Secret.of(compact(input, signature));
     }
-}
-
-/**
- * A JSON object of `members`, written member by member with no space, its strings written by
- * `quoted` as `JSON.stringify` writes them.
- */
-function object(members: readonly (readonly [string, string | number])[]): string {
-    const written = members.map(
-        ([name, value]) =>
-            `${quoted(name)}:${typeof value === 'number' ? String(value) : quoted(value)}`,
-    );
-    return `{${written.join(',')}}`;
 }

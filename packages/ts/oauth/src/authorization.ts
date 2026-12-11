@@ -114,7 +114,7 @@ export class Authorization {
         if (failed !== undefined) {
             throw failed;
         }
-        return Secret.of(withQuery(url, form.followedBy(added).written()));
+        return Secret.of(withQuery(url, form.followedBy(added).written('form')));
     }
 
     /** Its parts with `change` made, or with the failure it met: nothing is changed after the first. */

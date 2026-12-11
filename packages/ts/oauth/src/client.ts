@@ -1,10 +1,10 @@
 // The client a token is asked for by, and how it proves it is that client.
 
-import { Authorization, percentForm } from '@nightworksio/lunarlight-http';
+import { Authorization } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
-import { Form } from './form.ts';
+import { type Encoding, Form, encoded } from './form.ts';
 
 /** What a client assertion is, to the token endpoint (RFC 7523, section 2.2). */
 export const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
@@ -84,11 +84,12 @@ export class Client {
     }
 
     /**
-     * The `Authorization` header it sends, where it sends one: `bad_setting` where its id or its
+     * The `Authorization` header it sends, where it sends one, its id and its secret each written
+     * in `encoding`, as the body is: `bad_setting` where its id or its
      * secret is empty, or where HTTP Basic cannot carry them, so that a client that proves itself so
      * never asks without its proof.
      */
-    authorization(): SecretText | undefined {
+    authorization(encoding: Encoding): SecretText | undefined {
         const proof = this.#proof;
         if (this.id === undefined || proof.kind !== 'basic') {
             return undefined;
@@ -101,8 +102,8 @@ export class Client {
             this.id === '' || proof.secret.expose() === ''
                 ? undefined
                 : Authorization.basicHeader(
-                      percentForm(this.id),
-                      Secret.of(percentForm(proof.secret.expose())),
+                      encoded(this.id, encoding),
+                      Secret.of(encoded(proof.secret.expose(), encoding)),
                   );
         if (header === undefined) {
             throw new Failure('bad_setting');

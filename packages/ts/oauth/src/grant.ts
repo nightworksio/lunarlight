@@ -8,7 +8,7 @@ import { secure } from './address.ts';
 import { MOST_ANSWER_BYTES } from './answer.ts';
 import type { Client } from './client.ts';
 import { Failure } from './failure.ts';
-import { Form, type Value } from './form.ts';
+import { type Encoding, Form, type Value, order } from './form.ts';
 import type { Verifier } from './pkce.ts';
 
 /** The grant a JWT is presented as (RFC 7523, section 2.1). */
@@ -94,6 +94,10 @@ interface Parts {
     readonly added: Built;
     readonly exchange: Exchange | undefined;
     readonly anywhere: boolean;
+    readonly order: readonly string[] | Failure;
+    readonly encoding: Encoding;
+    readonly most: number;
+    readonly agent: string | undefined;
 }
 
 /**
@@ -102,6 +106,11 @@ interface Parts {
  * Each constructor names a grant RFC 6749 or its extensions define; one they do not is
  * {@link Grant.extension} with its own parameters. Each method answers a new grant, and what is
  * wrong with a value is answered by {@link Grant.request}, which writes it.
+ *
+ * Its body is written in the order RFC 6749 and its extensions list the parameters in, the grant's
+ * first and the client's last, as the URL Standard writes a form. A caller that holds the bytes it
+ * sends to a record, or a service that reads them in one order, names another with
+ * {@link Grant.order} and {@link Grant.encoding}.
  */
 export class Grant {
     readonly #parts: Parts;
@@ -122,7 +131,16 @@ export class Grant {
                 empty.add('grant_type', type),
             ),
         );
-        return new Grant({ form, added: new Form(), exchange, anywhere: false });
+        return new Grant({
+            form,
+            added: new Form(),
+            exchange,
+            anywhere: false,
+            order: [],
+            encoding: 'form',
+            most: MOST_ANSWER_BYTES,
+            agent: undefined,
+        });
     }
 
     /** The client credentials grant: a token for the client itself (RFC 6749, section 4.4). */
@@ -216,36 +234,92 @@ export class Grant {
     }
 
     /**
+     * It, writing its body's parameters in `names`' order: those it names first, each where it is
+     * named, and the rest after them in the order they are written without it. A parameter given
+     * several times, as a token exchange gives each resource, is written at its place in the order
+     * it was given, and a name the body does not send is passed over, so one order serves a client
+     * with a secret and one without.
+     *
+     * The order names the client's parameters too, such as `client_id`, and answers a service that
+     * reads a body in an order of its own, or a caller that holds the bytes it sends to a record. A
+     * service that follows RFC 6749 reads the parameters in any order. {@link Grant.request} throws
+     * `bad_setting` for an order that names a parameter twice.
+     */
+    order(names: readonly string[]): Grant {
+        let given: readonly string[] | Failure;
+        try {
+            given = order(names);
+        } catch (error) {
+            given = error as Failure;
+        }
+        return new Grant({ ...this.#parts, order: given });
+    }
+
+    /** It, writing its body, and the client's id and secret where it sends them in HTTP Basic, in `encoding`. */
+    encoding(encoding: Encoding): Grant {
+        return new Grant({ ...this.#parts, encoding });
+    }
+
+    /**
+     * It, reading no more than `bytes` of the answer, nor more than {@link MOST_ANSWER_BYTES}, which
+     * {@link Token.read} reads at most: for a caller that knows how long an answer its service
+     * gives, and bounds what a hostile one makes it hold.
+     */
+    within(bytes: number): Grant {
+        return new Grant({ ...this.#parts, most: Math.min(this.#parts.most, bytes) });
+    }
+
+    /**
+     * It, saying who sends it by its `User-Agent`, `agent`: many services refuse a request that does
+     * not say, and the rest can only complain to a sender they can name. {@link Grant.request}
+     * throws `bad_setting` for an agent that is empty or holds a control character, which would end
+     * the header or start another.
+     */
+    identified(agent: string): Grant {
+        return new Grant({ ...this.#parts, agent });
+    }
+
+    /**
      * The request that presents it at the token endpoint `endpoint` as `client`.
      *
      * It is a `POST` of a form, which carries credentials and so is a `Secret`. It asks for JSON and
-     * reads at most {@link MOST_ANSWER_BYTES} of the answer, which {@link Token.read} reads. It says
-     * nothing of who sends it: a service that asks for a `User-Agent` is given the caller's.
+     * reads at most {@link MOST_ANSWER_BYTES} of the answer, or less where {@link Grant.within}
+     * says, which {@link Token.read} reads. Its headers are the `User-Agent` where
+     * {@link Grant.identified} names one, the `Content-Type`, the `Accept` and the client's
+     * `Authorization` where it sends one, in that order.
      *
      * It throws `bad_url` where `endpoint` is not one a credential may be sent to, plain `http`
      * elsewhere than this machine among them unless {@link Grant.allowingHttp} allows it, and
-     * `bad_setting` where a value is empty or a parameter is named twice, its own and the client's
-     * together.
+     * `bad_setting` where a value is empty, a parameter is named twice, its own and the client's
+     * together, the order names one twice, or the agent cannot be sent.
      */
     request(endpoint: string, client: Client): HttpRequest {
-        const { form, added, exchange, anywhere } = this.#parts;
+        const { form, added, exchange, anywhere, order, encoding, most, agent } = this.#parts;
         const url = secure(endpoint, false, anywhere);
         let written = held(form).followedBy(held(added));
+        if (order instanceof Failure) {
+            throw order;
+        }
+        // An ASCII control character would end the header or start another.
+        if (agent !== undefined && (agent === '' || /[\x00-\x1F\x7F]/u.test(agent))) {
+            throw new Failure('bad_setting');
+        }
         if (exchange !== undefined) {
             written = written.followedBy(exchange.form());
         }
         written = written.followedBy(client.form());
-        const authorization = client.authorization();
+        const authorization = client.authorization(encoding);
         return {
             method: 'POST',
             url: SecretText.of(url),
             headers: [
+                ...(agent === undefined ? [] : [['User-Agent', SecretText.of(agent)] as const]),
                 ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
                 ['Accept', SecretText.of('application/json')],
                 ...(authorization === undefined ? [] : [['Authorization', authorization] as const]),
             ],
-            body: Secret.of(written.written()),
-            mostBytes: MOST_ANSWER_BYTES,
+            body: Secret.of(written.ordered(order).written(encoding)),
+            mostBytes: most,
         };
     }
 

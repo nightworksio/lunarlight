@@ -12,7 +12,7 @@ import {
     tokenType,
 } from '../src/index.ts';
 import { secure, withQuery } from '../src/address.ts';
-import { Form } from '../src/form.ts';
+import { Form, order } from '../src/form.ts';
 
 const kind = (made: () => unknown): unknown => {
     try {
@@ -74,18 +74,33 @@ describe('an address', () => {
 
 describe('a form', () => {
     test('is written as the URL Standard writes it', () => {
-        expect(new Form().add('a Z0*-._~+/é', '\n').written()).toBe('a+Z0*-._%7E%2B%2F%C3%A9=%0A');
+        expect(new Form().add('a Z0*-._~+/é', '\n').written('form')).toBe(
+            'a+Z0*-._%7E%2B%2F%C3%A9=%0A',
+        );
+    });
+
+    test("is written with RFC 3986's unreserved characters where asked", () => {
+        expect(new Form().add('a Z0*-._~+/é', '\n').written('unreserved')).toBe(
+            'a%20Z0%2A-._~%2B%2F%C3%A9=%0A',
+        );
+    });
+
+    test('is written in the order given, the rest after it', () => {
+        const form = new Form().add('a', '1').again('b', '2').add('c', '3').again('b', '4');
+        expect(form.ordered(order(['c', 'b', 'z'])).written('form')).toBe('c=3&b=2&b=4&a=1');
+        expect(form.ordered([]).written('form')).toBe(form.written('form'));
+        expect(kind(() => order(['a', 'b', 'a']))).toBe('bad_setting');
     });
 
     test('names each parameter once, and none empty', () => {
         const form = new Form().add('a', '1').add('b', Secret.of('2'));
-        expect(form.written()).toBe('a=1&b=2');
+        expect(form.written('form')).toBe('a=1&b=2');
         expect(kind(() => form.add('a', '3'))).toBe('bad_setting');
         expect(kind(() => form.add('', '3'))).toBe('bad_setting');
         expect(kind(() => form.add('c', Secret.of('')))).toBe('bad_setting');
-        expect(form.again('a', '3').written()).toBe('a=1&b=2&a=3');
+        expect(form.again('a', '3').written('form')).toBe('a=1&b=2&a=3');
         expect(kind(() => form.again('a', ''))).toBe('bad_setting');
-        expect(form.followedBy(new Form().add('c', '3')).written()).toBe('a=1&b=2&c=3');
+        expect(form.followedBy(new Form().add('c', '3')).written('form')).toBe('a=1&b=2&c=3');
         expect(kind(() => form.followedBy(new Form().add('b', '3')))).toBe('bad_setting');
     });
 });
@@ -94,33 +109,40 @@ describe('a client', () => {
     const secret = Secret.of('s');
 
     test('proves itself as it was made to', () => {
-        expect(Client.public('app').form().written()).toBe('client_id=app');
-        expect(Client.unnamed().form().written()).toBe('');
-        expect(Client.unnamed().authorization()).toBeUndefined();
-        expect(Client.post('app', secret).form().written()).toBe('client_id=app&client_secret=s');
-        expect(Client.basic('app', secret).form().written()).toBe('');
-        expect(Client.basic('a:p p', Secret.of('s é')).authorization()?.expose()).toBe(
+        expect(Client.public('app').form().written('form')).toBe('client_id=app');
+        expect(Client.unnamed().form().written('form')).toBe('');
+        expect(Client.unnamed().authorization('form')).toBeUndefined();
+        expect(Client.post('app', secret).form().written('form')).toBe(
+            'client_id=app&client_secret=s',
+        );
+        expect(Client.basic('app', secret).form().written('form')).toBe('');
+        expect(Client.basic('a:p p', Secret.of('s é')).authorization('form')?.expose()).toBe(
             `Basic ${btoa('a%3Ap+p:s+%C3%A9')}`,
         );
         // A control character is carried too, encoded: none is dropped.
-        expect(Client.basic('a\tb', Secret.of('c\r\nd\u007f')).authorization()?.expose()).toBe(
-            `Basic ${btoa('a%09b:c%0D%0Ad%7F')}`,
+        expect(
+            Client.basic('a\tb', Secret.of('c\r\nd\u007f')).authorization('form')?.expose(),
+        ).toBe(`Basic ${btoa('a%09b:c%0D%0Ad%7F')}`);
+        expect(Client.basic('a b', Secret.of('c~d*')).authorization('unreserved')?.expose()).toBe(
+            `Basic ${btoa('a%20b:c~d%2A')}`,
         );
-        expect(Client.basic('app', secret).authorization()?.toString()).not.toContain(
+        expect(Client.basic('app', secret).authorization('form')?.toString()).not.toContain(
             btoa('app:s'),
         );
-        expect(Client.assertion(undefined, Secret.of('jwt')).form().written()).toBe(
+        expect(Client.assertion(undefined, Secret.of('jwt')).form().written('form')).toBe(
             `client_assertion_type=${encodeURIComponent(CLIENT_ASSERTION_TYPE)}&client_assertion=jwt`,
         );
-        expect(Client.assertion('app', Secret.of('jwt')).form().written()).toContain(
+        expect(Client.assertion('app', Secret.of('jwt')).form().written('form')).toContain(
             'client_id=app&',
         );
         expect(Client.public('app').id).toBe('app');
     });
 
     test('is refused where Basic would carry nothing', () => {
-        expect(kind(() => Client.basic('', secret).authorization())).toBe('bad_setting');
-        expect(kind(() => Client.basic('app', Secret.of('')).authorization())).toBe('bad_setting');
+        expect(kind(() => Client.basic('', secret).authorization('form'))).toBe('bad_setting');
+        expect(kind(() => Client.basic('app', Secret.of('')).authorization('form'))).toBe(
+            'bad_setting',
+        );
     });
 });
 
@@ -236,5 +258,61 @@ describe('a grant', () => {
                 Grant.clientCredentials().request('http://localhost:1/token', Client.unnamed()),
             ),
         ).toBeUndefined();
+    });
+
+    test('is written in the order its caller names, the rest after it', () => {
+        const order = ['grant_type', 'client_id', 'refresh_token', 'client_secret'];
+        const body = (client: Client) =>
+            exposedBody(Grant.refresh(Secret.of('r')).order(order).request(endpoint, client));
+        expect(body(Client.post('app', Secret.of('s')))).toBe(
+            'grant_type=refresh_token&client_id=app&refresh_token=r&client_secret=s',
+        );
+        expect(body(Client.public('app'))).toBe(
+            'grant_type=refresh_token&client_id=app&refresh_token=r',
+        );
+        expect(
+            kind(() =>
+                Grant.clientCredentials()
+                    .order(['scope', 'grant_type', 'scope'])
+                    .request(endpoint, Client.public('app')),
+            ),
+        ).toBe('bad_setting');
+    });
+
+    test("is written with RFC 3986's unreserved characters where asked", () => {
+        const request = Grant.clientCredentials()
+            .scope('a b*c~')
+            .encoding('unreserved')
+            .request(endpoint, Client.post('app id', Secret.of('s')));
+        expect(exposedBody(request)).toBe(
+            'grant_type=client_credentials&scope=a%20b%2Ac~&client_id=app%20id&client_secret=s',
+        );
+    });
+
+    test('is read within the bound its caller narrows, and names the agent it is given', () => {
+        const request = Grant.clientCredentials()
+            .within(16_384)
+            .within(70_000)
+            .identified('app/1.0')
+            .request(endpoint, Client.basic('app', Secret.of('s')));
+        expect(request.mostBytes).toBe(16_384);
+        expect(request.headers.map(([name]) => name)).toEqual([
+            'User-Agent',
+            'Content-Type',
+            'Accept',
+            'Authorization',
+        ]);
+        expect(request.headers[0]?.[1].expose()).toBe('app/1.0');
+        const wider = Grant.clientCredentials().within(Number.MAX_SAFE_INTEGER);
+        expect(wider.request(endpoint, Client.public('app')).mostBytes).toBe(65_536);
+        for (const agent of ['', 'app\r\nX-Other: 1', 'app\u0000', 'app\u007f']) {
+            expect(
+                kind(() =>
+                    Grant.clientCredentials()
+                        .identified(agent)
+                        .request(endpoint, Client.public('a')),
+                ),
+            ).toBe('bad_setting');
+        }
     });
 });
