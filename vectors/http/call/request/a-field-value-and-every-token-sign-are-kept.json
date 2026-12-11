@@ -1,15 +1,19 @@
 {
   "component": "http",
-  "case": "call/request/every-other-byte-and-every-token-sign-is-kept",
+  "case": "call/request/a-field-value-and-every-token-sign-are-kept",
   "input": {
     "headers": [
       [
         "!#$%&'*+-.^_`|~0aZ",
-        " tab\tdel\u007f\u0001café "
+        "tab\tand space café~"
       ],
       [
         "X-Empty",
         ""
+      ],
+      [
+        "X-One",
+        "é"
       ]
     ],
     "body": "[]"
@@ -19,11 +23,15 @@
       "headers": [
         [
           "!#$%&'*+-.^_`|~0aZ",
-          " tab\tdel\u007f\u0001café "
+          "tab\tand space café~"
         ],
         [
           "X-Empty",
           ""
+        ],
+        [
+          "X-One",
+          "é"
         ],
         [
           "Content-Type",

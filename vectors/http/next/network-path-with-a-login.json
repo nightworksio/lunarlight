@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "next/network-path-with-a-login",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<//x@r.example/v2/a/tags/list?n=2&last=b>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2"
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}

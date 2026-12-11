@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-space-at-the-start",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        " hunter2"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 0
+  }
+}

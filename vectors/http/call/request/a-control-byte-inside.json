@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-control-byte-inside",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        "hun\u0001ter2"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 3
+  }
+}

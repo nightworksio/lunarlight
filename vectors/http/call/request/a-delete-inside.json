@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-delete-inside",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        "hunter\u007f2"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 6
+  }
+}

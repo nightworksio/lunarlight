@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-tab-at-the-end",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        "hunter2\t"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 7
+  }
+}

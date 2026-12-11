@@ -6,6 +6,6 @@
     "url": "https://evil.example%5C@hub.docker.com/v2/x"
   },
   "expect": {
-    "ok": true
+    "ok": false
   }
 }

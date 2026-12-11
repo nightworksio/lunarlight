@@ -6,6 +6,6 @@
     "url": "https://user@git.example/api/v4/x"
   },
   "expect": {
-    "ok": true
+    "ok": false
   }
 }

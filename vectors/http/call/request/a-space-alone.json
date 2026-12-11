@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-space-alone",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        " "
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 0
+  }
+}

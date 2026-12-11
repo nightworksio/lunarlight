@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "call/request/a-header-refused-stays-where-another-is-set-in-place",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        "a\r\nb"
+      ],
+      [
+        "Accept",
+        "text/html"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 1
+  }
+}

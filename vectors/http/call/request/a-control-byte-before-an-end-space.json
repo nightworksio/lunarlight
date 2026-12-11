@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-control-byte-before-an-end-space",
+  "input": {
+    "headers": [
+      [
+        "X-Note",
+        "café\u001f "
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 5
+  }
+}
