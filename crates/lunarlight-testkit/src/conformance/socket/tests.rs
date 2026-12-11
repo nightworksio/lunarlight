@@ -92,13 +92,29 @@ fn sockets_that_open_nothing_fail_every_case() {
     );
 }
 
+/// How a [`Lax`] stream answers TLS turned on in place.
+#[derive(Debug, Clone, Copy)]
+enum Turns {
+    /// It turns whenever it is asked.
+    Always,
+    /// It fails to, says it is secured all the same where `claims`, and
+    /// refuses every write where `refuses`.
+    Never { claims: bool, refuses: bool },
+}
+
 /// A stream that reads what its peer's script sends, a write at a time,
-/// takes every write, and turns to TLS whenever it is asked; it says it is
+/// takes every write, and turns to TLS as `turns` says; it says it is
 /// secured where `says`.
 struct Lax {
     left: VecDeque<Vec<u8>>,
     secured: bool,
     says: bool,
+    turns: Turns,
+}
+
+/// Why a [`Lax`] stream fails, of the place it names.
+fn lax_failure(unanswered: UnansweredKind, why: &str) -> HttpError {
+    HttpError::new(unanswered, &SecretText::plain("service.invalid:25"), why)
 }
 
 impl Stream for Lax {
@@ -117,12 +133,26 @@ impl Stream for Lax {
     }
 
     fn write(&mut self, _: SecretText) -> impl Future<Output = Result<(), HttpError>> {
-        ready(Ok(()))
+        ready(match self.turns {
+            Turns::Never { refuses: true, .. } => Err(lax_failure(
+                UnansweredKind::Refused,
+                "it refuses every write",
+            )),
+            _ => Ok(()),
+        })
     }
 
     fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> {
-        self.secured = true;
-        ready(Ok(()))
+        ready(match self.turns {
+            Turns::Always => {
+                self.secured = true;
+                Ok(())
+            }
+            Turns::Never { claims, .. } => {
+                self.secured = claims;
+                Err(lax_failure(UnansweredKind::Broken, "TLS did not begin"))
+            }
+        })
     }
 
     fn secured(&self) -> bool {
@@ -135,18 +165,25 @@ impl Stream for Lax {
 }
 
 /// An adapter whose streams are [`Lax`], each with what the script served
-/// last sends, or nothing at all where `mute`.
+/// last sends, or nothing at all where `mute`, and turning to TLS as
+/// `turns` says.
 struct Laxly {
     says: bool,
     mute: bool,
+    turns: Turns,
     served: Held<(Vec<Vec<u8>>, bool)>,
 }
 
 impl Laxly {
     fn new(says: bool, mute: bool) -> Self {
+        Self::turning(says, mute, Turns::Always)
+    }
+
+    fn turning(says: bool, mute: bool, turns: Turns) -> Self {
         Self {
             says,
             mute,
+            turns,
             served: Held::default(),
         }
     }
@@ -164,6 +201,7 @@ impl Dialer for Laxly {
             left,
             secured: tls,
             says: self.says,
+            turns: self.turns,
         });
         ready(Ok(stream))
     }
@@ -224,6 +262,36 @@ fn a_stream_that_turns_to_tls_whenever_asked_fails_each_case_of_tls_and_says_why
     );
 }
 
+#[test]
+fn a_stream_whose_tls_fails_and_goes_on_fails_the_case_and_says_why() {
+    for (turns, why) in [
+        (
+            Turns::Never {
+                claims: true,
+                refuses: true,
+            },
+            "a connection whose TLS failed says it is secured",
+        ),
+        (
+            Turns::Never {
+                claims: false,
+                refuses: false,
+            },
+            "a secret was written over a connection whose TLS failed",
+        ),
+        (
+            Turns::Never {
+                claims: false,
+                refuses: true,
+            },
+            "a connection whose TLS failed read on",
+        ),
+    ] {
+        let failures = stream_failures(&Laxly::turning(true, false, turns));
+        assert!(failures.contains(why), "{turns:?}: {failures}");
+    }
+}
+
 /// Sockets that open whatever answers, and a peer that hands them a
 /// handshake they open.
 struct Opens(ScriptedWebSockets);
@@ -255,6 +323,30 @@ fn sockets_that_open_where_a_redirect_answered_fail_and_say_so() {
         failures
             .to_string()
             .contains("a redirect answering a handshake was followed"),
+        "{failures}"
+    );
+}
+
+#[test]
+fn sockets_that_receive_what_was_not_sent_fail_each_case_that_reads_it() {
+    let heard = || ScriptedWebSocket::default().receives(Received::Heard);
+    let sockets = (0..7).fold(ScriptedWebSockets::default(), |sockets, _| {
+        sockets.opening("wss://service.invalid/", heard())
+    });
+    let failures = answered(websocket_conformance().run(&Opens(sockets)))
+        .unwrap()
+        .unwrap_err();
+    let failed: Vec<&str> = failures.cases().collect();
+    for case in [
+        "messages go both ways and a close carries its code",
+        "a close sent carries its code",
+    ] {
+        assert!(failed.contains(&case), "{failures}");
+    }
+    assert!(
+        failures
+            .to_string()
+            .contains("Text(5 bytes) was sent, and Heard received"),
         "{failures}"
     );
 }
