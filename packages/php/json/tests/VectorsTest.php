@@ -21,7 +21,8 @@ use stdClass;
  * Each vector of `vectors/json/parse/`, `quoted/`, `pointer/` and `compact/`, answered as the Rust
  * crate's `tests/vectors.rs` describes them. The package reads JSON and writes a string, and does not
  * edit a document or write it canonically, so the vectors of `edit/` and `canonical/` are the
- * Rust crate's alone.
+ * Rust crate's alone. It does not read a number as a span of time either, and passes over the
+ * vectors of `duration/`, as a pure-PHP package takes no new part.
  */
 final class VectorsTest extends VectorsTestCase
 {
