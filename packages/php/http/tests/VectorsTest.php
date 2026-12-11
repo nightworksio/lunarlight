@@ -62,7 +62,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * PHP engine does. So is a URL's host and port read alone, `base/authority/`, which this package
  * does not read apart from a base. So are the waits whose seconds only a reading exactly as they are
  * written answers, which this package reads through a float. So is the length a response announces
- * for its body, `announced/`, which this package does not read.
+ * for its body, `announced/`, which this package does not read. So are a token or a key written
+ * into a header, `credential/`, which this package writes as it is given, held only to the rule
+ * every header is, and the next page of a listing, `next/`, which this package does not read: the
+ * PHP forge resolves its own next page.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -76,6 +79,8 @@ final class VectorsTest extends VectorsTestCase
         'rate-limit/reset-fraction-as-written',
         'retry-after/a-part-of-a-nanosecond-is-a-whole-one',
         'announced/',
+        'credential/',
+        'next/',
     ];
 
     /** The vector that is answered, which says what kind of answer a host name's or a base's case wants. */
