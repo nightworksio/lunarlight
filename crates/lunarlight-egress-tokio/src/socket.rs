@@ -36,6 +36,7 @@ pub(crate) type Draws = Arc<dyn Random + Send>;
 
 /// What a receive came to that is answered once what it queued is written,
 /// so that a receive given up on while writing it loses nothing.
+#[derive(Clone)]
 enum Pending {
     Received(Received),
     Fault(Fault),
@@ -154,11 +155,11 @@ pub(crate) async fn open(
     let key = STANDARD.encode(nonce.as_slice());
     let asked = request(handshake, &at, &key).map_err(refused)?;
     let mut wire = native.wire(&dial, carrying).await?;
-    let written = match wire.write_all(asked.as_bytes()).await {
-        Ok(()) => wire.flush().await,
-        Err(error) => Err(error),
+    let written = async {
+        wire.write_all(asked.as_bytes()).await?;
+        wire.flush().await
     };
-    written.map_err(|error| broken(error.to_string()))?;
+    written.await.map_err(|error| broken(error.to_string()))?;
     drop(asked);
     // Read a byte at a time, so the first frame, which may follow at once,
     // is left for the frames to read.
@@ -227,28 +228,30 @@ impl NativeSocket {
                 self.sent = 0;
                 continue;
             }
+            // A wire that takes nothing of what is left takes nothing more.
             let written = self.wire.write(rest).await?;
-            if written == 0 {
-                return Err(io::ErrorKind::WriteZero.into());
-            }
+            let moved = Some(written).filter(|written| *written != 0);
+            let written = moved.ok_or(io::ErrorKind::WriteZero)?;
             self.sent = self.sent.saturating_add(written);
         }
         self.wire.flush().await
     }
 
-    /// Writes what the last receive queued, and answers what it came to.
-    async fn answered(&mut self) -> Result<Received, HttpError> {
+    /// Writes what the last receive queued, and answers `pending`, what it
+    /// came to, which is held until then.
+    async fn answered(&mut self, pending: Pending) -> Result<Received, HttpError> {
+        self.pending = Some(pending.clone());
         let drained = self.drain().await;
-        match self.pending.take() {
+        self.pending = None;
+        match pending {
             // A ping's answer that could not be written is a socket that
             // broke.
-            Some(Pending::Received(Received::Heard)) => drained
+            Pending::Received(Received::Heard) => drained
                 .map(|()| Received::Heard)
                 .map_err(|error| self.failed(error)),
             // How a close's echo went is nothing anyone can act on.
-            Some(Pending::Received(received)) => Ok(received),
-            Some(Pending::Fault(fault)) => Err(self.failed(fault)),
-            None => Ok(Received::Closed(None)),
+            Pending::Received(received) => Ok(received),
+            Pending::Fault(fault) => Err(self.failed(fault)),
         }
     }
 
@@ -285,8 +288,8 @@ impl WebSocket for NativeSocket {
     }
 
     async fn receive(&mut self) -> Result<Received, HttpError> {
-        if self.pending.is_some() {
-            return self.answered().await;
+        if let Some(pending) = self.pending.take() {
+            return self.answered(pending).await;
         }
         if self.over {
             return Ok(Received::Closed(None));
@@ -295,13 +298,11 @@ impl WebSocket for NativeSocket {
             let pending = match self.frames.arrived() {
                 Some(Ok(Arrived::Text(text))) => return Ok(Received::Text(text)),
                 Some(Ok(Arrived::Binary(bytes))) => return Ok(Received::Binary(bytes)),
-                Some(Ok(Arrived::Pong)) => return Ok(Received::Heard),
                 // The answer to a ping is written now, not at the next
-                // receive, which a protocol may never make.
+                // receive, which a protocol may never make; nothing is read
+                // after a close, so none was sent before it.
                 Some(Ok(Arrived::Ping(payload))) => {
-                    if !self.closed {
-                        self.queue(Opcode::Pong, &payload)?;
-                    }
+                    self.queue(Opcode::Pong, &payload)?;
                     Pending::Received(Received::Heard)
                 }
                 Some(Ok(Arrived::Close(code))) => {
@@ -309,7 +310,9 @@ impl WebSocket for NativeSocket {
                     self.closing(code)?;
                     Pending::Received(Received::Closed(code))
                 }
-                Some(Ok(_)) => continue,
+                // A pong, and what else a later reading of RFC 6455 hands
+                // over, is something heard.
+                Some(Ok(_)) => return Ok(Received::Heard),
                 Some(Err(fault)) => {
                     self.over = true;
                     self.closing(Some(fault.code()))?;
@@ -331,8 +334,7 @@ impl WebSocket for NativeSocket {
                     continue;
                 }
             };
-            self.pending = Some(pending);
-            return self.answered().await;
+            return self.answered(pending).await;
         }
     }
 

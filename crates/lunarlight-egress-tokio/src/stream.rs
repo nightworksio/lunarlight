@@ -55,10 +55,11 @@ impl Stream for NativeStream {
         // buffer that is wiped when it is dropped.
         let bytes = text.expose();
         let wire = self.wire()?;
-        let written = match wire.write_all(bytes.as_bytes()).await {
-            Ok(()) => wire.flush().await,
-            Err(error) => Err(error),
+        let written = async {
+            wire.write_all(bytes.as_bytes()).await?;
+            wire.flush().await
         };
+        let written = written.await;
         written.map_err(|error| self.failed(UnansweredKind::Broken, error))
     }
 
