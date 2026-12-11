@@ -13,7 +13,7 @@ import { seconds, wallOf } from '@nightworksio/lunarlight-schedule';
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import { Component, Property } from './tree.ts';
-import { readValue, wallSeconds, whenProperty, When, wallParts } from './value.ts';
+import { readValue, wallSeconds, writtenBare, When, wallParts } from './value.ts';
 import { DAY } from './walk.ts';
 import { TIME_ZONE } from './zone.ts';
 
@@ -41,10 +41,8 @@ export function offsetWritten(offset: number): string {
 /** The wall clock `wall` written as a `DTSTART` writes one. */
 function written(wall: number): string {
     const [year, month, day, hour, minute, second] = wallParts(wall);
-    return (
-        whenProperty(When.floating(year, month, day, hour, minute, second), 'DTSTART')?.value() ??
-        ''
-    );
+    // A zone is written for the years 0 to 9999 alone, each of which four digits write.
+    return String(writtenBare(When.floating(year, month, day, hour, minute, second)));
 }
 
 /** An observance from the offset `from` to `to`, first at `onset` and again at each of `again`. */

@@ -54,7 +54,8 @@ export function merged(periods: readonly BusyPeriod[]): BusyPeriod[] {
             out.push(period);
         }
     }
-    return out.sort((a, b) => a.from.getTime() - b.from.getTime() || rank(a) - rank(b));
+    // The sort is stable, so periods that start together keep the order of their kinds.
+    return out.sort((a, b) => a.from.getTime() - b.from.getTime());
 }
 
 /**

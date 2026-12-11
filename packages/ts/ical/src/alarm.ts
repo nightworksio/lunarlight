@@ -5,13 +5,10 @@ import { upper } from '@nightworksio/lunarlight-bytes';
 
 import { IcalError } from './error.ts';
 import { Component, Property } from './tree.ts';
-import { Duration, readValue, writtenUtc } from './value.ts';
+import { Duration, number, readValue, writtenUtc } from './value.ts';
 
 /** The name of an alarm's component. */
 export const ALARM = 'VALARM';
-
-/** The most a count holds: what a Rust `u32` holds. */
-const MOST_COUNT = 4_294_967_295;
 
 /**
  * Which end of its event's time an alarm is set from, as `RELATED` says: `START` unless it says
@@ -54,16 +51,10 @@ function triggerOf(property: Property): Trigger | undefined {
         const offset = Duration.parse(property.value());
         return offset === undefined ? undefined : { offset, related };
     }
-    if (upper(kind) !== 'DATE-TIME') {
-        return undefined;
-    }
+    // Every other kind but `DATE` the value's reader refuses, and a day is no moment in UTC, so
+    // `DATE-TIME` is the one read here.
     const at = readValue(property.value(), kind)?.moment();
     return at === undefined ? undefined : { at };
-}
-
-/** The count a `REPEAT` writes: digits, at most what a Rust `u32` holds. */
-function countOf(value: string): number | undefined {
-    return /^\d+$/u.test(value) && Number(value) <= MOST_COUNT ? Number(value) : undefined;
 }
 
 /**
@@ -160,7 +151,7 @@ export class Alarm {
                 trigger = triggerOf(property) ?? refused();
             } else if (name === 'REPEAT') {
                 once(repeat);
-                repeat = countOf(property.value()) ?? refused();
+                repeat = number(property.value()) ?? refused();
             } else if (name === 'DURATION') {
                 once(every);
                 const length = Duration.parse(property.value());

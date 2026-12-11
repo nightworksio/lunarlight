@@ -521,7 +521,7 @@ function recurrenceFits(
         date === false ||
         (date === true &&
             !rule.withinADay() &&
-            rule.hours.length + rule.minutes.length + rule.seconds.length === 0);
+            [...rule.hours, ...rule.minutes, ...rule.seconds].length === 0);
     const fits = (when: When): boolean => date === undefined || (when.form === 'date') === date;
     if (!rules.every(ruleFits)) {
         refuse('RRULE');

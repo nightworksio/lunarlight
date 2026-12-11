@@ -240,9 +240,20 @@ export function bareWhen(value: string): When | undefined {
     }
 }
 
-/** `when` written with no parameter, as an `UNTIL` is; nothing outside the years 0 to 9999. */
+/**
+ * `when` written with no parameter, as an `UNTIL` is; nothing outside the years 0 to 9999, which
+ * four digits write.
+ */
 export function writtenBare(when: When): string | undefined {
-    return whenProperty(when, 'X')?.value();
+    if (when.year < 0) {
+        return undefined;
+    }
+    const date = padded(when.year, 4) + padded(when.month, 2) + padded(when.day, 2);
+    if (when.form === 'date') {
+        return date;
+    }
+    const time = `${date}T${padded(when.hour, 2)}${padded(when.minute, 2)}${padded(when.second, 2)}`;
+    return when.form === 'utc' ? `${time}Z` : time;
 }
 
 /**
@@ -299,20 +310,16 @@ export class Period {
      * `zone` names where it has one; nothing where it is not one, or where its length is negative.
      */
     static read(value: string, zone?: string): Period | undefined {
-        const slash = value.indexOf('/');
-        if (slash < 0) {
+        // Neither a time nor a length holds a `/`, so a period is two parts, or none.
+        const parts = value.split('/');
+        const start = readValue(String(parts[0]), 'DATE-TIME', zone);
+        const rest = String(parts[1]);
+        if (parts.length !== 2 || start === undefined) {
             return undefined;
         }
-        const start = readValue(value.slice(0, slash), 'DATE-TIME', zone);
-        const rest = value.slice(slash + 1);
-        if (start === undefined) {
-            return undefined;
-        }
-        if (/^[Pp+]/u.test(rest)) {
-            const duration = Duration.parse(rest);
-            return duration === undefined || duration.negative
-                ? undefined
-                : Period.lasting(start, duration);
+        const duration = Duration.parse(rest);
+        if (duration !== undefined) {
+            return duration.negative ? undefined : Period.lasting(start, duration);
         }
         const end = readValue(rest, 'DATE-TIME', zone);
         return end === undefined ? undefined : Period.ending(start, end);
@@ -336,20 +343,18 @@ function padded(count: number, width: number): string {
  * four digits write.
  */
 export function whenProperty(when: When, name: string): Property | undefined {
-    if (when.year < 0) {
+    const value = writtenBare(when);
+    if (value === undefined) {
         return undefined;
     }
-    const date = padded(when.year, 4) + padded(when.month, 2) + padded(when.day, 2);
-    const time = `${date}T${padded(when.hour, 2)}${padded(when.minute, 2)}${padded(when.second, 2)}`;
+    const property = Property.raw(name, value);
     switch (when.form) {
         case 'date':
-            return Property.raw(name, date).withParam('VALUE', ['DATE']);
-        case 'floating':
-            return Property.raw(name, time);
-        case 'utc':
-            return Property.raw(name, `${time}Z`);
+            return property.withParam('VALUE', ['DATE']);
         case 'zoned':
-            return Property.raw(name, time).withParam('TZID', [when.zone() ?? '']);
+            return property.withParam('TZID', [when.zone() ?? '']);
+        default:
+            return property;
     }
 }
 
@@ -364,6 +369,12 @@ export function writtenUtc(moment: Date): string | undefined {
 
 /** The most days, and the most seconds, a length counts: what a Rust `u32` holds. */
 const MOST = 4_294_967_295;
+
+/** The number `digits` writes, ASCII digits alone, at least one; nothing past `most`. */
+export function number(digits: string, most: number = MOST): number | undefined {
+    const value = Number(digits);
+    return /^\d+$/u.test(digits) && value <= most ? value : undefined;
+}
 
 /** RFC 5545's `dur-value`, its letters in either case: the sign, the weeks, the days, and the part after `T`. */
 const FORM = /^([+-]?)P(?:(\d+)W|(?:(\d+)D)?(T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/iu;

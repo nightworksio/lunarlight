@@ -4,7 +4,7 @@
 import { upper } from '@nightworksio/lunarlight-bytes';
 
 import { IcalError } from './error.ts';
-import { type When, bareWhen, writtenBare } from './value.ts';
+import { type When, bareWhen, number, writtenBare } from './value.ts';
 
 /** How often a rule's periods come, as RFC 5545 writes it. */
 export type Frequency =
@@ -36,20 +36,10 @@ export interface ByDay {
 /** The most a count or an interval is: what a Rust `u32` holds. */
 const MOST = 4_294_967_295;
 
-/** The number ASCII digits write, at least one, or nothing past `most`. */
-function digits(text: string, most: number): number | undefined {
-    if (!/^\d+$/u.test(text)) {
-        return undefined;
-    }
-    const trimmed = text.replace(/^0+/u, '');
-    const value = trimmed.length > 10 ? Infinity : Number(trimmed);
-    return value > most ? undefined : value;
-}
-
 /** A number from `least` to `most`, digits alone. */
 function small(least: number, most: number): (text: string) => number | undefined {
     return (text) => {
-        const value = digits(text, most);
+        const value = number(text, most);
         return value === undefined || value < least ? undefined : value;
     };
 }
@@ -59,15 +49,16 @@ function signed(most: number): (text: string) => number | undefined {
     return (text) => {
         const sign = text.startsWith('-') ? -1 : 1;
         const rest = text.startsWith('-') || text.startsWith('+') ? text.slice(1) : text;
-        const value = digits(rest, most);
+        const value = number(rest, most);
         return value === undefined || value === 0 ? undefined : sign * value;
     };
 }
 
 /** A `BYDAY` value: two letters, after an ordinal or none. */
 function byDay(text: string): ByDay | undefined {
+    // A text shorter than a weekday is none, as two letters are the least one is.
     const weekday = WEEKDAYS.indexOf(upper(text.slice(-2)));
-    if (text.length < 2 || weekday < 0) {
+    if (weekday < 0) {
         return undefined;
     }
     const written = text.slice(0, -2);
@@ -85,7 +76,7 @@ function dayOrder(day: ByDay): number {
 
 /** `-1FR`, `MO`. */
 function dayWritten(day: ByDay): string {
-    return (day.ordinal === undefined ? '' : String(day.ordinal)) + (WEEKDAYS[day.weekday] ?? '');
+    return (day.ordinal === undefined ? '' : String(day.ordinal)) + String(WEEKDAYS[day.weekday]);
 }
 
 /** The values of a list, each read by `read`, sorted by `order` and each once; nothing where one is not. */
@@ -252,9 +243,10 @@ export class Rule {
         };
         const seen = new Set<string>();
         for (const each of text.split(';')) {
-            const equals = each.indexOf('=');
-            const name = upper(each.slice(0, equals));
-            if (equals < 0 || seen.has(name) || !part(parts, name, each.slice(equals + 1))) {
+            // No part's value holds an `=`, so a part is a name and a value, or none.
+            const pair = each.split('=');
+            const name = upper(String(pair[0]));
+            if (pair.length !== 2 || seen.has(name) || !part(parts, name, String(pair[1]))) {
                 throw new IcalError('value');
             }
             seen.add(name);
@@ -299,7 +291,7 @@ export class Rule {
             }
         }
         if (this.weekStart !== 0) {
-            parts.push(`WKST=${WEEKDAYS[this.weekStart] ?? ''}`);
+            parts.push(`WKST=${String(WEEKDAYS[this.weekStart])}`);
         }
         return parts.join(';');
     }

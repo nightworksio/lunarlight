@@ -134,6 +134,9 @@ test('the times an event recurs by are typed and written back', () => {
     expect(
         Period.ending(When.date(-1, 1, 1), at('2026-01-01T00:00:00Z')).written(),
     ).toBeUndefined();
+    expect(
+        Period.ending(at('2026-01-01T00:00:00Z'), When.date(-1, 1, 1)).written(),
+    ).toBeUndefined();
     expect(inspect(read)).not.toContain('2026');
 });
 
