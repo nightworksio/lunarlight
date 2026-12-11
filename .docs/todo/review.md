@@ -395,3 +395,13 @@ Each item was run or read back against its code.
       at the connect; the workers example excuses the testkit case.
       Change: the testkit suite takes a late failure as what an adapter
       may answer, and the example excuses nothing.
+- [ ] **Q16.31 The test doubles refuse what the adapters refuse.** (S)
+      `testkit::ScriptedHttp` and `cassette::Replay` answer a request
+      with a header that cannot be written (Q16.25), which every
+      adapter refuses, so a consumer's test passes where production
+      fails. Change: both ask `Headers::unsendable` first and refuse as
+      the adapters do.
+- [ ] **Q16.32 One reader of a `Content-Length`.** (S) oci's `read.rs`
+      reads a blob's `Content-Length` with digits of its own, beside
+      http's reader that `Response::announced_length` uses. Change: oci
+      reads it through http's digits.
