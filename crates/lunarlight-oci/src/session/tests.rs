@@ -255,6 +255,15 @@ fn a_token_service_that_issues_no_token_is_refused() {
             response(200, &[], r#"{"token":"","access_token":""}"#),
             (Kind::NoToken, None),
         ),
+        // A token no header carries as it is is none to send.
+        (
+            response(200, &[], r#"{"token":"t\r\nX-Other: 1"}"#),
+            (Kind::NoToken, None),
+        ),
+        (
+            response(200, &[], r#"{"access_token":" t"}"#),
+            (Kind::NoToken, None),
+        ),
     ] {
         let (kind, status, _) = failed(&mut session, vec![challenged(CHALLENGE), token]);
         assert_eq!((kind, status), expected);

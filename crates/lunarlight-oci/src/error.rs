@@ -83,7 +83,8 @@ pub enum Kind {
     UntrustedRealm,
     /// The registry's challenge cannot be read.
     BadChallenge,
-    /// The token service answered without a token.
+    /// The token service answered without a token, or with one a header
+    /// cannot carry as it is written.
     NoToken,
     /// The registry answered with a status this does not read as an
     /// answer.

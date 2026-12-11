@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_http::base::origin_of;
-use lunarlight_http::{Method, Request, Response, status};
+use lunarlight_http::{Credential, Method, Request, Response, status};
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use url::Url;
@@ -274,7 +274,9 @@ impl Session {
     }
 
     /// The token a token service's `response` issues, kept for every later
-    /// request.
+    /// request. One a header cannot carry as it is, as `http`'s
+    /// [`Credential`] checks one, is no token to send: a line end in it
+    /// would end the header and write another.
     fn issued(&mut self, response: &Response) -> Result<(), Error> {
         if status::refuses_credential(response.status) {
             return Err(Error::answered(Kind::Unauthorized, response.status));
@@ -292,8 +294,9 @@ impl Session {
             .into_iter()
             .flatten()
             .find(|token| !token.is_empty())
+            .and_then(|token| Credential::new(Secret::new(token)).ok())
             .ok_or_else(|| Error::new(Kind::NoToken))?;
-        self.authorization = Some(SecretText::plain("Bearer ").then_secret(Secret::new(token)));
+        self.authorization = Some(token.under("Bearer"));
         self.narrow = false;
         let lasts = issued
             .expires_in
