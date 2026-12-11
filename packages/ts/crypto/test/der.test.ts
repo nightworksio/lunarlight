@@ -116,6 +116,22 @@ describe('the writers', () => {
     });
 });
 
+describe('a tag made from its one byte', () => {
+    test('is the tag the reader reads from that byte, and none where a longer one opens', () => {
+        expect(der.tagFromByte(0x30)).toBe(der.SEQUENCE);
+        expect(der.tagFromByte(0xa0)).toBe(der.explicit(0));
+        expect(der.tagFromByte(0xfe)).toBe(der.tag('private', true, 30));
+        for (let byte = 0; byte <= 0xff; byte += 1) {
+            const made = der.tagFromByte(byte);
+            expect(made, String(byte)).toBe(new der.Reader(bytes(byte, 0)).peek());
+            expect(made === undefined, String(byte)).toBe((byte & 0x1f) === 0x1f);
+        }
+        for (const byte of [-1, 0x100, 1.5, Number.NaN]) {
+            expect(der.tagFromByte(byte), String(byte)).toBeUndefined();
+        }
+    });
+});
+
 describe('a PEM block', () => {
     test('is written and read back with its label', () => {
         const block = pem.armour('CERTIFICATE', bytes(1, 2, 3));

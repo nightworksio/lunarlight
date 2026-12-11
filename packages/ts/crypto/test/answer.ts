@@ -1,4 +1,4 @@
-// What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
+// What this package answers for a vector of `vectors/crypto/algorithm/`, `der/`, `der-tag/`, `der-write/`, `pem/`, `cose-key/`, `key/`,
 // `ecdsa/`, `jwk-set/`, `jws/`, `claims/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 // `digest/`, `bucket/` and `rollout/`, here
 // and inside workerd, as the Rust crate's `tests/vectors.rs` describes them. Where a private key is read, its public half is worked out by WebCrypto, as the
@@ -114,6 +114,10 @@ export async function answer(input: Fields): Promise<unknown> {
     if (path.startsWith('der/')) {
         fields(input, ['case', 'hex']);
         return derRead(unhex(text(input['hex'])));
+    }
+    if (path.startsWith('der-tag/')) {
+        fields(input, ['case', 'byte']);
+        return derTag(Number(input['byte']));
     }
     if (path.startsWith('der-write/')) {
         fields(input, ['case', 'tag', 'parts', 'integer']);
@@ -319,6 +323,24 @@ function derRead(bytes: Bytes): unknown {
         });
     }
     return { elements, rest: hex(reader.rest()) };
+}
+
+/**
+ * What `der-tag/` answers: the tag the byte is made into, which `der/` reads alike from the byte
+ * with an empty content after it, or nothing where it is no tag alone.
+ */
+function derTag(byte: number): unknown {
+    const made = der.tagFromByte(byte);
+    if (made !== new der.Reader(Uint8Array.of(byte, 0)).peek()) {
+        throw new TypeError('a tag made from its byte is another than the reader reads');
+    }
+    return made === undefined
+        ? null
+        : {
+              class: der.tagClass(made),
+              constructed: der.tagConstructed(made),
+              number: der.tagNumber(made),
+          };
 }
 
 /** What `der-write/` answers: the element written, which `der/` reads back as it was written. */

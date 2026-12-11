@@ -45,6 +45,20 @@ export function implicit(number: number): number {
     return tag('context', false, number);
 }
 
+/**
+ * The tag a one-byte identifier is, such as `0x30` for a `SEQUENCE` or `0xa0` for `[0]` around
+ * another element: its class in the two high bits, whether it is constructed in the next, and its
+ * number in the five low ones, as the reader reads it. Nothing where the five low bits are all set,
+ * as that byte opens a tag whose number, 31 or more, is written in the bytes after it, or where
+ * `byte` is no byte.
+ */
+export function tagFromByte(byte: number): number | undefined {
+    if (!Number.isInteger(byte) || byte < 0 || byte > 0xff) {
+        return undefined;
+    }
+    return tagAt(Uint8Array.of(byte))?.[0];
+}
+
 /** The class of the tag `of`. */
 export function tagClass(of: number): TagClass {
     return CLASSES[Math.floor(of / FORM / 2)] ?? 'private';

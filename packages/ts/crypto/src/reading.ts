@@ -30,6 +30,7 @@ export {
     tag,
     tagClass,
     tagConstructed,
+    tagFromByte,
     tagNumber,
     unsigned,
     whole,
