@@ -167,6 +167,7 @@ fn a_passkey_without_attestation_registers_and_signs_in() {
         &<[u8; 16]>::try_from(hex("8446ccb9ab1db374750b2367ff6f3a1f")).unwrap()
     );
     assert_eq!(record.format(), Format::None);
+    assert_eq!(record.attestation(), Attestation::None);
     assert!(!record.uv_initialized());
     assert!(record.backup_eligible() && record.backup_state());
     assert_eq!(record.transports(), [] as [String; 0]);
@@ -188,6 +189,7 @@ fn a_self_attested_passkey_registers_verified_and_signs_in_where_verifying_is_pr
     let record = registered.into_record();
     assert!(record.uv_initialized());
     assert_eq!(record.format(), Format::Packed);
+    assert_eq!(record.attestation(), Attestation::SelfSigned);
     let refused = signed_in(&party(""), &SELF, &SELF.authentication(), &record).unwrap_err();
     assert_eq!(refused.reason(), Kind::UserVerified);
     let preferred = party(r#""user_verification":"discouraged""#);

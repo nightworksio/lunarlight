@@ -20,6 +20,13 @@ fn an_attestation_object_is_its_format_statement_and_data() {
         AttestationObject::read(&[0x80]).unwrap_err().reason(),
         Kind::AttestationObject
     );
+    // {"x": 0}: a member it does not name.
+    assert_eq!(
+        AttestationObject::read(&hex("a1617800"))
+            .unwrap_err()
+            .reason(),
+        Kind::AttestationObject
+    );
 }
 
 /// The statement `cbor` holds, read with the names `names`, or the kind
@@ -144,6 +151,13 @@ fn attested(format: Format, cbor: &str, more: &str) -> Result<Attestation, &'sta
         crate::testing::now(),
     ))
     .map_err(|error| error.kind())
+}
+
+#[test]
+fn a_statement_without_the_chain_or_the_signature_its_format_needs_is_refused() {
+    for format in [Format::Apple, Format::FidoU2f] {
+        assert_eq!(attested(format, "a0", ""), Err("attestation_statement"));
+    }
 }
 
 #[test]
