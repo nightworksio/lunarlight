@@ -168,7 +168,12 @@ mod tests {
         // A control character is carried too, encoded: none is dropped.
         let controlled = Client::basic("a\tb", secret("c\r\nd\u{7f}"));
         assert_eq!(
-            controlled.authorization().unwrap().unwrap().expose().as_str(),
+            controlled
+                .authorization()
+                .unwrap()
+                .unwrap()
+                .expose()
+                .as_str(),
             format!("Basic {}", STANDARD.encode("a%09b:c%0D%0Ad%7F"))
         );
     }
