@@ -14,16 +14,19 @@
 //! Which certificates it accepts and shows, which proxy it reaches a host
 //! through, why it cannot be built, and how it looks names up, are
 //! `lunarlight-native`'s, which every native adapter shares. reqwest
-//! reaches a proxy over TLS with the TLS it speaks to the host, so a policy
-//! that pins certificates or shows an identity takes no proxy reached over
-//! `https`, rather than hold it to the host's pins or show it the host's
-//! identity.
+//! reaches a proxy over TLS with the TLS it speaks to the host, so a
+//! request a proxy over TLS carries goes through `native`'s tunnel
+//! instead, over the proxy's own TLS, which trusts the policy's roots and
+//! neither holds the proxy to the host's pins nor shows it the host's
+//! identity; the host's TLS runs inside, and hyper sends the request
+//! reqwest built.
 
 #![forbid(unsafe_code)]
 
 mod error;
 mod http;
 mod tls;
+mod tunnel;
 
 #[cfg(test)]
 mod testing;

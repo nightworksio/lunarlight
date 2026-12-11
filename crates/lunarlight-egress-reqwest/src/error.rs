@@ -1,7 +1,9 @@
-//! What reqwest says went wrong, said without a URL.
+//! What reqwest says went wrong, said without a URL, and how far a request
+//! it went wrong for got.
 
 use std::error::Error as _;
 
+use lunarlight_http::UnansweredKind;
 use lunarlight_native::BuildError;
 
 /// Why the client could not be built, as reqwest says it, without any URL.
@@ -23,4 +25,27 @@ pub(crate) fn reason(error: reqwest::Error) -> String {
         source = cause.source();
     }
     reason
+}
+
+/// How far a request got that was not answered, and why.
+pub(crate) type Failure = (UnansweredKind, String);
+
+/// The failure `error` is, from reqwest's account of it.
+pub(crate) fn failure(error: reqwest::Error) -> Failure {
+    (unanswered(&error), reason(error))
+}
+
+/// How far a request got that failed with `error`. Whether it connected is
+/// asked before whether it ran out of time, because a connection that took
+/// too long to open carried nothing.
+fn unanswered(error: &reqwest::Error) -> UnansweredKind {
+    if error.is_builder() {
+        UnansweredKind::Refused
+    } else if error.is_connect() {
+        UnansweredKind::Unconnected
+    } else if error.is_timeout() {
+        UnansweredKind::TimedOut
+    } else {
+        UnansweredKind::Broken
+    }
 }

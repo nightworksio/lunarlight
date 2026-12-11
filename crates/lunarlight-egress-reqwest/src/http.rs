@@ -13,8 +13,9 @@ use reqwest::Url;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use rustls::ClientConfig;
 
-use crate::error::{reason, unmade};
+use crate::error::{Failure, failure, unmade};
 use crate::tls;
+use crate::tunnel::Tunnels;
 
 /// [`Http`] over reqwest, with rustls.
 ///
@@ -26,11 +27,16 @@ use crate::tls;
 /// A request held to addresses gets a client of its own. What a name stands
 /// for is a setting of a client, and so is the pool of open connections, in
 /// which one to an address this request may not reach could be waiting.
+///
+/// A request a proxy reached over TLS carries goes through a tunnel of
+/// `lunarlight_native`'s, over the proxy's own TLS, and not through
+/// reqwest's connector, which would reach the proxy with the host's TLS.
 #[derive(Clone)]
 pub struct ReqwestHttp {
     policy: Policy,
     tls: ClientConfig,
     proxies: Proxies,
+    tunnels: Tunnels,
     unheld: reqwest::Client,
 }
 
@@ -40,18 +46,15 @@ impl ReqwestHttp {
     ///
     /// Which proxy, and which hosts are reached directly, are
     /// `lunarlight_native`'s `Proxies`, as every native adapter reads them.
-    /// reqwest reaches a proxy over TLS with the TLS it speaks to the host,
-    /// so a policy that pins certificates or shows an identity takes no
-    /// proxy reached over `https`: its certificate would be held to the
-    /// host's pins, and it would be shown who connects to the host.
+    /// A proxy reached over TLS is checked against the policy's roots and
+    /// never its pins, and is shown no identity: those are the host's.
     ///
     /// # Errors
     ///
     /// When the policy leaves names unchecked, when it names a proxy and
     /// keeps requests out of internal addresses, when its roots or its
-    /// identity cannot be read, or when a proxy cannot be read, would be
-    /// told a user in the clear, or is reached over `https` by a policy
-    /// that pins certificates or shows an identity.
+    /// identity cannot be read, or when a proxy cannot be read or would be
+    /// told a user in the clear.
     pub fn new(policy: Policy) -> Result<Self, BuildError> {
         Self::made(policy, |name| std::env::var(name).ok())
     }
@@ -68,28 +71,26 @@ impl ReqwestHttp {
             return Err(BuildError::Proxied);
         }
         let proxies = Proxies::of(&policy, environment)?;
-        let hosts_tls = policy.pins.is_some() || policy.identity.is_some();
-        if hosts_tls && proxies.each().any(Proxied::secured) {
-            return Err(BuildError::Proxy {
-                reason: "it is reached over https with the host's own TLS here, which would hold it to the host's pins and show it the host's identity".to_owned(),
-            });
-        }
-        // What the policy asks for is judged before its roots and its
-        // identity are read: one it cannot be kept as is refused whatever
-        // they hold.
         let tls = tls::accepting(&policy)?;
+        let tunnels = Tunnels::of(&policy, &tls)?;
         let builder = builder(&policy, &tls);
         let builder = if proxies.is_empty() {
             builder.no_proxy()
         } else {
+            // A proxy reached over TLS is never reqwest's to reach; a
+            // request it carries goes through a tunnel.
             let read = proxies.clone();
-            builder.proxy(reqwest::Proxy::custom(move |url| through(&read, url)))
+            builder.proxy(reqwest::Proxy::custom(move |url| {
+                let via = proxied(&read, url).filter(|via| !via.secured())?;
+                Url::parse(&via.url().expose()).ok()
+            }))
         };
         Ok(Self {
             unheld: builder.build().map_err(unmade)?,
             policy,
             tls,
             proxies,
+            tunnels,
         })
     }
 
@@ -108,7 +109,7 @@ impl ReqwestHttp {
         if addresses.is_empty() || written.is_some_and(|written| !addresses.contains(&written)) {
             return Err("its host stands for no address it may connect to");
         }
-        if url.is_some_and(|url| through(&self.proxies, &url).is_some()) {
+        if url.is_some_and(|url| proxied(&self.proxies, &url).is_some()) {
             return Err("it is held to addresses, and a proxy looks names up itself");
         }
         Ok(builder(&self.policy, &self.tls)
@@ -118,16 +119,15 @@ impl ReqwestHttp {
     }
 }
 
-/// The proxy a request to `url` goes through, as its URL, or none where it
-/// reaches its host directly.
-fn through(proxies: &Proxies, url: &Url) -> Option<Url> {
+/// The proxy a request to `url` goes through, or none where it reaches its
+/// host directly.
+fn proxied<'p>(proxies: &'p Proxies, url: &Url) -> Option<&'p Proxied> {
     let carrying = match url.scheme() {
         "http" => Carrying::Http,
         "https" => Carrying::Https,
         _ => return None,
     };
-    let via = proxies.through(carrying, url.host_str()?, url.port_or_known_default()?)?;
-    Url::parse(&via.url().expose()).ok()
+    proxies.through(carrying, url.host_str()?, url.port_or_known_default()?)
 }
 
 /// What every client of `policy` is built from. A redirect is the answer:
@@ -159,20 +159,38 @@ impl Resolve for Held {
 impl Http for ReqwestHttp {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
         let url = request.url.clone();
-        match self.client(&request) {
-            Ok(client) => exchange(client, request)
-                .await
-                .map_err(|error| HttpError::new(unanswered(&error), &url, reason(error))),
-            Err(why) => Err(HttpError::new(UnansweredKind::Refused, &url, why)),
-        }
+        let client = self
+            .client(&request)
+            .map_err(|why| HttpError::new(UnansweredKind::Refused, &url, why))?;
+        let at = Url::parse(&url.expose()).ok();
+        let tunnelled = at
+            .and_then(|at| proxied(&self.proxies, &at))
+            .filter(|via| via.secured());
+        let answered = match tunnelled {
+            None => exchange(client, request, None).await,
+            // reqwest's own clock is not on a tunnel's request, so this one
+            // is, over the whole of it, its body read included.
+            Some(via) => {
+                let sent = exchange(client, request, Some((&self.tunnels, via)));
+                let timed = tokio::time::timeout(self.policy.total, sent).await;
+                timed.unwrap_or_else(|_| {
+                    let why = "it was not answered in the time the policy gives";
+                    Err((UnansweredKind::TimedOut, why.to_owned()))
+                })
+            }
+        };
+        answered.map_err(|(unanswered, why)| HttpError::new(unanswered, &url, why))
     }
 }
 
-/// What the client answers `request` with.
+/// What `request` is answered with: by the client, or through a tunnel
+/// where `tunnelled` says so, the client building it alone.
 async fn exchange(
     client: reqwest::Result<reqwest::Client>,
     request: Request,
-) -> reqwest::Result<Response> {
+    tunnelled: Option<(&Tunnels, &Proxied)>,
+) -> Result<Response, Failure> {
+    let client = client.map_err(failure)?;
     let method = match request.method {
         lunarlight_http::Method::Get => reqwest::Method::GET,
         lunarlight_http::Method::Head => reqwest::Method::HEAD,
@@ -181,11 +199,15 @@ async fn exchange(
         lunarlight_http::Method::Patch => reqwest::Method::PATCH,
         lunarlight_http::Method::Delete => reqwest::Method::DELETE,
     };
-    let mut builder = client?.request(method, request.url.expose().as_str());
+    let mut builder = client.request(method, request.url.expose().as_str());
     for (name, value) in &request.headers {
         builder = builder.header(name, value.expose().as_str());
     }
-    let mut response = builder.body(request.body).send().await?;
+    let built = builder.body(request.body).build().map_err(failure)?;
+    let mut response = match tunnelled {
+        None => client.execute(built).await.map_err(failure)?,
+        Some((tunnels, via)) => tunnels.send(via, built).await?,
+    };
     Ok(Response {
         status: response.status().as_u16(),
         headers: Headers::received(response.headers().iter().map(|(name, value)| {
@@ -193,7 +215,7 @@ async fn exchange(
             (name.as_str(), value.into_owned())
         })),
         body: if request.method.answered_with_body() {
-            body(&mut response, request.most).await?
+            body(&mut response, request.most).await.map_err(failure)?
         } else {
             Some(Vec::new())
         },
@@ -213,21 +235,6 @@ async fn body(response: &mut reqwest::Response, most: usize) -> reqwest::Result<
         }
     }
     Ok(body.finish())
-}
-
-/// How far a request got that failed with `error`. Whether it connected is
-/// asked before whether it ran out of time, because a connection that took
-/// too long to open carried nothing.
-fn unanswered(error: &reqwest::Error) -> UnansweredKind {
-    if error.is_builder() {
-        UnansweredKind::Refused
-    } else if error.is_connect() {
-        UnansweredKind::Unconnected
-    } else if error.is_timeout() {
-        UnansweredKind::TimedOut
-    } else {
-        UnansweredKind::Broken
-    }
 }
 
 /// The policy alone: a client's own `Debug` shows the proxy it goes through.

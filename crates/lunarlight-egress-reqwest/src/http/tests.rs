@@ -391,37 +391,6 @@ fn the_environment_s_users_are_judged_as_a_policy_s_are() {
     assert!(made(environment, &[("HTTPS_PROXY", "")]).is_ok());
 }
 
-/// reqwest reaches a proxy over TLS with the host's own TLS, so a policy
-/// that pins or shows an identity takes no proxy over `https`; one over
-/// `http` tunnels in the clear, and the host's TLS runs inside.
-#[test]
-fn a_proxy_over_https_is_refused_where_it_would_be_held_to_the_host_s_tls() {
-    let secured = Proxy::At(SecretText::plain("https://proxy.example:3128"));
-    let pinned = Policy {
-        pins: Some(vec![crate::pin(b"service")]),
-        ..through(secured.clone())
-    };
-    // Refused before the identity is read, so none that could be is made.
-    let shown = Policy {
-        identity: Some(lunarlight_egress::Identity::new(
-            "-----BEGIN CERTIFICATE-----\n",
-            Secret::new(String::new()),
-        )),
-        ..through(secured.clone())
-    };
-    for policy in [pinned.clone(), shown] {
-        let error = made(policy, &[]).unwrap_err();
-        assert_eq!(error.kind(), "proxy", "{error}");
-        assert!(error.to_string().contains("the host's pins"), "{error}");
-    }
-    let clear = Policy {
-        proxy: Proxy::At(SecretText::plain("http://proxy.example:3128")),
-        ..pinned
-    };
-    assert!(made(clear, &[]).is_ok());
-    assert!(made(through(secured), &[]).is_ok());
-}
-
 /// `NO_PROXY` is read as every native adapter reads it, a port included.
 #[tokio::test]
 async fn a_host_no_proxy_names_is_reached_directly() {

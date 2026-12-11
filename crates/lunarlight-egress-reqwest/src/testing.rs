@@ -5,12 +5,12 @@
 use std::sync::Arc;
 
 use lunarlight_http::{Method, Request};
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Secret, SecretText};
 use rustls::crypto::aws_lc_rs;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
-use rustls::server::{ClientHello, ResolvesServerCert};
+use rustls::server::{ClientHello, ResolvesServerCert, WebPkiClientVerifier};
 use rustls::sign::CertifiedKey;
-use rustls::{ServerConfig, SupportedProtocolVersion};
+use rustls::{RootCertStore, ServerConfig, SupportedProtocolVersion};
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
@@ -30,7 +30,10 @@ pub(crate) fn answer(status: &str, headers: &str, body: &str) -> String {
 
 /// Reads one request from `stream` and gives `answer`. A client that hangs up
 /// first, as one refusing a long body does, ends this connection alone.
-async fn served(mut stream: impl AsyncRead + AsyncWrite + Unpin, answer: &str) -> String {
+pub(crate) async fn served(
+    mut stream: impl AsyncRead + AsyncWrite + Unpin,
+    answer: &str,
+) -> String {
     let mut seen = Vec::new();
     while !whole(&seen) {
         let read = stream.read_buf(&mut seen).await.unwrap();
@@ -75,10 +78,56 @@ pub(crate) struct Made {
 }
 
 pub(crate) fn certificate() -> Made {
-    let made = rcgen::generate_simple_self_signed(["service.example".to_owned()]).unwrap();
+    certificate_for("service.example")
+}
+
+/// A certificate for `name`, an address or a name, and its key.
+pub(crate) fn certificate_for(name: &str) -> Made {
+    let made = rcgen::generate_simple_self_signed([name.to_owned()]).unwrap();
     Made {
         der: made.cert.der().clone(),
         key: PrivatePkcs8KeyDer::from(made.signing_key.serialize_der()).into(),
+    }
+}
+
+impl Made {
+    /// The certificate in PEM, for a policy's roots or its identity.
+    pub(crate) fn pem(&self) -> String {
+        lunarlight_crypto::pem::armour("CERTIFICATE", &self.der).unwrap()
+    }
+
+    /// The key in PEM, for a policy's identity.
+    pub(crate) fn key_pem(&self) -> Secret<String> {
+        let der = Secret::new(self.key.secret_der().to_vec());
+        lunarlight_crypto::PrivateKey::from_pkcs8(der)
+            .unwrap()
+            .to_pem()
+    }
+
+    /// TLS that presents this certificate and, where `asking` says so,
+    /// asks who connects, taking `asking`'s certificate or none.
+    pub(crate) fn acceptor(&self, asking: Option<&Self>) -> TlsAcceptor {
+        let provider = Arc::new(aws_lc_rs::default_provider());
+        let builder = ServerConfig::builder_with_provider(Arc::clone(&provider))
+            .with_safe_default_protocol_versions()
+            .unwrap();
+        let builder = match asking {
+            Some(asking) => {
+                let mut trusted = RootCertStore::empty();
+                trusted.add(asking.der.clone()).unwrap();
+                let verifier =
+                    WebPkiClientVerifier::builder_with_provider(Arc::new(trusted), provider)
+                        .allow_unauthenticated()
+                        .build()
+                        .unwrap();
+                builder.with_client_cert_verifier(verifier)
+            }
+            None => builder.with_no_client_auth(),
+        };
+        let config = builder
+            .with_single_cert(vec![self.der.clone()], self.key.clone_key())
+            .unwrap();
+        TlsAcceptor::from(Arc::new(config))
     }
 }
 

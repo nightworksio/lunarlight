@@ -1951,6 +1951,9 @@ dependencies = [
 name = "lunarlight-egress-reqwest"
 version = "0.0.0"
 dependencies = [
+ "hyper",
+ "hyper-util",
+ "lunarlight-crypto",
  "lunarlight-egress",
  "lunarlight-http",
  "lunarlight-native",

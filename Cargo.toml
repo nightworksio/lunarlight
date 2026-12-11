@@ -173,6 +173,11 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 webpki-roots = "1"
 # The digest a certificate pin is. Already in the tree beneath rustls.
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+# HTTP/1.1 over a connection `lunarlight-egress-reqwest` opened itself,
+# through a proxy's tunnel, and the bridge from tokio's reads and writes to
+# hyper's. Both are already in the tree beneath reqwest.
+hyper = { version = "1", default-features = false }
+hyper-util = { version = "0.1", default-features = false }
 # The runtime reqwest is on, for its resolver and its timer, and the threads
 # SQLite may block.
 tokio = { version = "1", default-features = false }

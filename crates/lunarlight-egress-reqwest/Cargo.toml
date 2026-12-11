@@ -16,6 +16,9 @@ publish.workspace = true
 problem = ["lunarlight-native/problem", "lunarlight-egress/problem"]
 
 [dependencies]
+# A request a proxy over TLS carries, sent over `native`'s tunnel.
+hyper = { workspace = true, features = ["client", "http1"] }
+hyper-util = { workspace = true, features = ["tokio"] }
 lunarlight-egress.workspace = true
 lunarlight-http.workspace = true
 # The TLS a policy asks for, its proxies, why it cannot be kept, and the
@@ -24,11 +27,16 @@ lunarlight-native = { workspace = true, features = ["policy"] }
 lunarlight-secret.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
+# The tunnel's connection driven apart from its answer, the clock on its
+# request, and the host's TLS inside it.
+tokio = { workspace = true, features = ["rt", "time"] }
+tokio-rustls.workspace = true
 
 [dev-dependencies]
+# A client's certificate and key in PEM, for a policy's identity.
+lunarlight-crypto.workspace = true
 rcgen.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt"] }
-tokio-rustls.workspace = true
 
 [lints]
 workspace = true
