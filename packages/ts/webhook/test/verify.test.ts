@@ -188,6 +188,14 @@ test('the catalogue and the refusals are the Rust crate’s, and say what it say
             expect(refused.timing).toBe(kind === 'outside_tolerance' ? timing : undefined);
         }
     }
+    // One given nothing to name names nothing, and a time that is not accepted for no reason given
+    // has expired.
+    expect(new Refused('missing').message).toBe('the delivery carries no ');
+    const expired = new Refused('outside_tolerance');
+    expect([expired.message, expired.timing]).toEqual([
+        new Refused('outside_tolerance', '', 'expired').message,
+        'expired',
+    ]);
 });
 
 test('fields are sorted by their bytes and not by their units', async () => {

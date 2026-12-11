@@ -1,7 +1,8 @@
-import { PublicKey } from '@nightworksio/lunarlight-crypto';
+import { JwsError, PublicKey, x509 } from '@nightworksio/lunarlight-crypto';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { Refused, type TokenDelivery, verifyToken } from '../src/index.ts';
+import { asked } from '../src/openid.ts';
 
 const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const now = new Date('2027-01-15T08:00:00Z');
@@ -224,4 +225,17 @@ test('a key is one that cannot be forged and that any runtime takes', async () =
     );
     tried.mockRejectedValue(new Error('no key'));
     await expect(verifyToken(await delivery())).rejects.toMatchObject({ kind: 'unusable_key' });
+});
+
+test('a chain crypto finds vouches for no key is a key that cannot be used', () => {
+    const chained = new JwsError(new x509.ChainError('empty'));
+    let thrown: unknown;
+    try {
+        asked(() => {
+            throw chained;
+        }, 'authorization');
+    } catch (error) {
+        thrown = error;
+    }
+    expect(thrown).toMatchObject({ kind: 'unusable_key' });
 });

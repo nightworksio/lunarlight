@@ -599,6 +599,13 @@ test('rules that cannot be read are a TypeError', () => {
         claims: [],
     });
     expect(rulesOf({ ...rules, fewestRsaBits: 1024 }).fewestRsaBits).toBe(2041);
+    expect(rulesOf({ ...rules, fewestRsaBits: 0 }).fewestRsaBits).toBe(2041);
+    expect(() => rulesOf({ ...rules, fewestRsaBits: -1 })).toThrow(
+        'a number of bits is a whole number, from zero',
+    );
+    expect(() => rulesOf({ ...rules, profile: 'saml' } as unknown as IdTokenCheck)).toThrow(
+        'a token is held to the profile id_token or jwt',
+    );
     expect(rulesOf({ ...rules, fewestRsaBits: 3072 }).fewestRsaBits).toBe(3072);
     expect(rulesOf({ ...rules, leeway: 0, maxAge: 0, lifetime: 0 })).toMatchObject({
         leeway: 0,
