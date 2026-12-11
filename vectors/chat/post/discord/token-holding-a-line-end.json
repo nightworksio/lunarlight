@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/discord/token-holding-a-line-end",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token\n",
+      "place": "1"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

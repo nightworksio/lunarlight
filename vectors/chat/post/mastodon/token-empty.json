@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/mastodon/token-empty",
+  "input": {
+    "target": {
+      "vendor": "mastodon",
+      "token": "",
+      "base": "https://social.example"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

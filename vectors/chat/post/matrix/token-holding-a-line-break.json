@@ -1,0 +1,19 @@
+{
+  "component": "chat",
+  "case": "post/matrix/token-holding-a-line-break",
+  "input": {
+    "target": {
+      "vendor": "matrix",
+      "token": "syt_test\r\nX-Other: 1",
+      "place": "!a:m.example",
+      "base": "https://m.example"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

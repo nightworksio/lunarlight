@@ -1,0 +1,18 @@
+{
+  "component": "chat",
+  "case": "post/slack/token-with-a-space-last",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token ",
+      "place": "C0123ABC"
+    },
+    "post": {
+      "title": "t",
+      "markdown": ""
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}
