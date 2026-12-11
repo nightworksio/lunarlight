@@ -106,6 +106,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   any `http` or `https` URL's origin as a browser compares it: the scheme
   and host in lower case, no login, and the scheme's own port left out. A
   `BaseError` names the fault, its `kind`, and never the text.
+  `hostAndPort` splits a URL's authority one way for every component that
+  dials or matches a host: the host to its first `:`, or an address in
+  brackets, and a port of decimal digits up to 65535; an `AuthorityError`
+  names the part that cannot be read, `host` or `port`.
 - `linksOf` reads a response's `Link` fields as RFC 8288 writes them, all of
   them as one list, and `Link.parse` one field: each `Link` its target as
   written, unresolved, its `relations` from its first `rel`, and its

@@ -9,7 +9,17 @@
 // which sends nothing itself.
 
 export { Authorization } from './authorization.ts';
-export { Base, BaseError, type BaseFault, type Plain, led, originOf } from './base.ts';
+export {
+    AuthorityError,
+    type AuthorityFault,
+    Base,
+    BaseError,
+    type BaseFault,
+    type Plain,
+    hostAndPort,
+    led,
+    originOf,
+} from './base.ts';
 export { CallError, type CallKind, MOST_SAID, jsonBodyOf, withJson } from './call.ts';
 export {
     CookieError,

@@ -1,7 +1,17 @@
 // The cases of the Rust crate's own tests of a base, answered the same.
 import { expect, test } from 'vitest';
 
-import { Base, BaseError, type BaseFault, type Plain, led, originOf, split } from '../src/index.ts';
+import {
+    AuthorityError,
+    Base,
+    BaseError,
+    type BaseFault,
+    type Plain,
+    hostAndPort,
+    led,
+    originOf,
+    split,
+} from '../src/index.ts';
 
 function fault(text: string, plain: Plain = 'refused'): BaseFault | undefined {
     try {
@@ -345,4 +355,27 @@ test('a base whose host a client reads otherwise is refused', () => {
     }
     expect(fault('https://evil.example\\@hub.docker.com', 'allowed')).toBe('login');
     expect(fault('https://[2001:db8::1]:5000/v2')).toBeUndefined();
+});
+
+test('an authority is split into its host and port one way, and its error names the part', () => {
+    expect(hostAndPort('api.example:0000065535')).toEqual(['api.example', 65_535]);
+    expect(hostAndPort('[::1]')).toEqual(['[::1]', undefined]);
+    expect(hostAndPort('[::1]:0')).toEqual(['[::1]', 0]);
+    for (const [authority, kind] of [
+        ['a:b:80', 'port'],
+        ['api.example:', 'port'],
+        ['[::1]x', 'port'],
+        ['[]x', 'port'],
+        ['[::1', 'host'],
+        ['[]', 'host'],
+        [':80', 'host'],
+    ] as const) {
+        expect(() => hostAndPort(authority), authority).toThrow(
+            expect.objectContaining({ name: 'AuthorityError', kind }),
+        );
+    }
+    expect(new AuthorityError('host').message).toBe('the authority has no host that can be read');
+    expect(new AuthorityError('port').message).toBe(
+        'the authority has a port that is not a number up to 65535',
+    );
 });

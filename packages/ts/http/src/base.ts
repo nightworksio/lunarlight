@@ -228,10 +228,8 @@ export function originOf(url: string): string | undefined {
         return undefined;
     }
     const [scheme, host, port] = found;
-    const own = scheme === 'https' ? '443' : '80';
-    const trimmed = port?.replace(/^0+/, '') ?? own;
-    const shown = trimmed === '' ? '0' : trimmed;
-    const shownPort = shown === own ? '' : `:${shown}`;
+    const own = scheme === 'https' ? 443 : 80;
+    const shownPort = port === undefined || port === own ? '' : `:${port}`;
     return `${scheme}://${lowered(host)}${shownPort}`;
 }
 
@@ -268,14 +266,14 @@ export function led(url: string): SecretText {
  */
 export function agreed(
     url: string,
-): readonly [scheme: string, host: string, port: string | undefined] | undefined {
+): readonly [scheme: string, host: string, port: number | undefined] | undefined {
     const { scheme: written, authority } = split(url);
     const scheme = lowered(written ?? '');
     if (!OWN_PORTS.has(scheme) || authority === undefined || !READ_AS_WRITTEN.test(authority)) {
         return undefined;
     }
-    const found = hostAndPort(authority.slice(authority.lastIndexOf('@') + 1));
-    if (found === undefined) {
+    const found = authorityOf(authority.slice(authority.lastIndexOf('@') + 1));
+    if (typeof found === 'string') {
         return undefined;
     }
     const [host, port] = found;
@@ -307,22 +305,66 @@ function lowered(text: string): string {
     return text.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase());
 }
 
+/** Why an authority's host and port cannot be read, by its name in every language. */
+export type AuthorityFault = 'host' | 'port';
+
+const AUTHORITY_SAYS: Readonly<Record<AuthorityFault, string>> = {
+    host: 'has no host that can be read',
+    port: 'has a port that is not a number up to 65535',
+};
+
 /**
- * The host of `authority` and its port, where it has a host and any port is digits that name a
- * port: 65535 at most, with any zeros before.
+ * Why an authority's host and port cannot be read, as {@link hostAndPort} reads them. It says which
+ * part is wrong and never what it holds: an authority may have been taken from a URL that carries a
+ * credential.
  */
-function hostAndPort(authority: string): readonly [string, string | undefined] | undefined {
+export class AuthorityError extends Error {
+    override readonly name = 'AuthorityError';
+    /** The fault's name, the same in every language. */
+    readonly kind: AuthorityFault;
+
+    /** @internal */
+    constructor(kind: AuthorityFault) {
+        super(`the authority ${AUTHORITY_SAYS[kind]}`);
+        this.kind = kind;
+    }
+}
+
+/**
+ * The host of `authority`, a URL's host and port, and the port where it names one: one reading of
+ * an authority for every component that dials or matches a host, as the Rust crate reads it.
+ *
+ * The host is all before the first `:`, or an address in brackets, kept with its brackets, to the
+ * first `]`, where a `:` or nothing follows. A port is decimal digits, any zeros before it among
+ * them, and no more than 65535; an empty port, which the readers of a URL each read their own way,
+ * is none. A login, a path and anything else of a URL are the caller's to take off first.
+ *
+ * @throws {AuthorityError} `host` where there is no host or the brackets of an address are not
+ *   closed, and `port` where what follows the host is no `:` and a port
+ */
+export function hostAndPort(authority: string): readonly [host: string, port: number | undefined] {
+    const found = authorityOf(authority);
+    if (typeof found === 'string') {
+        throw new AuthorityError(found);
+    }
+    return found;
+}
+
+/** The host of `authority` and its port, as {@link hostAndPort} reads them, or why they cannot be. */
+function authorityOf(
+    authority: string,
+): readonly [host: string, port: number | undefined] | AuthorityFault {
     let host: string;
     let port: string | undefined;
     if (authority.startsWith('[')) {
         const end = authority.indexOf(']');
         if (end < 0) {
-            return undefined;
+            return 'host';
         }
         host = authority.slice(0, end + 1);
         const after = authority.slice(end + 1);
         if (after !== '' && !after.startsWith(':')) {
-            return undefined;
+            return 'port';
         }
         port = after === '' ? undefined : after.slice(1);
     } else {
@@ -330,11 +372,17 @@ function hostAndPort(authority: string): readonly [string, string | undefined] |
         host = at < 0 ? authority : authority.slice(0, at);
         port = at < 0 ? undefined : authority.slice(at + 1);
     }
+    if (host === '' || host === '[]') {
+        return 'host';
+    }
+    if (port === undefined) {
+        return [host, undefined];
+    }
     // A port is 16 bits; its digits are counted before any is read as a number, so a long run of
     // them is refused without overflow.
-    const significant = port?.replace(/^0+/, '') ?? '';
-    const digits =
-        port === undefined ||
-        (/^\d+$/.test(port) && significant.length <= 5 && Number(significant) <= 65_535);
-    return host !== '' && host !== '[]' && digits ? [host, port] : undefined;
+    const significant = port.replace(/^0+/, '');
+    const number = Number(significant);
+    return /^\d+$/.test(port) && significant.length <= 5 && number <= 65_535
+        ? [host, number]
+        : 'port';
 }

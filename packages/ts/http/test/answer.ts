@@ -37,6 +37,7 @@ import {
     TargetError,
     dictionary,
     httpDate,
+    hostAndPort,
     isToken,
     linksAsWrittenOf,
     linksLenientOf,
@@ -245,8 +246,17 @@ function host(input: Fields): unknown {
     }
 }
 
-/** What a case below `base/` asks: how a text reads, whether a URL is below a base, or an origin. */
+/**
+ * What a case below `base/` asks: how a text reads, whether a URL is below a base, an origin, or an
+ * authority's host and port.
+ */
 function base(input: Fields, path: string): unknown {
+    if (path.startsWith('base/authority/')) {
+        fields(input, ['case', 'authority']);
+        // A refusal is an `AuthorityError`, whose kind the runner answers with.
+        const [host, port] = hostAndPort(text(input['authority']));
+        return { host, port: port ?? null };
+    }
     if (path.startsWith('base/origin/')) {
         fields(input, ['case', 'url']);
         return originOf(text(input['url'])) ?? null;
