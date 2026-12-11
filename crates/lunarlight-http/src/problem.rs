@@ -1,6 +1,6 @@
 //! A request nothing answered, a response's field that could not be read,
-//! a host name that is not one and a URL no credential may be sent below,
-//! explained.
+//! a next page that is not followed, a host name that is not one and a URL
+//! no credential may be sent below, explained.
 
 use lunarlight_problem::{Code, Explain, Problem, still_failing};
 
@@ -8,7 +8,7 @@ use crate::base::BaseError;
 use crate::challenge::ChallengeError;
 use crate::error::{HttpError, UnansweredKind};
 use crate::host::HostNameError;
-use crate::link::LinkError;
+use crate::link::{LinkError, NextPageError};
 
 mod values;
 
@@ -98,6 +98,29 @@ impl Explain for LinkError {
             todo,
         )
         .with_detail(&self.to_string())
+    }
+}
+
+/// Links that cannot be read are explained as [`LinkError`] explains them.
+/// A next page at another origin is the service's to explain, or the
+/// caller's to follow where it trusts that origin: the request after it
+/// would carry the listing's credential there. The detail names the origin,
+/// which holds no credential, and nothing of the page's path or query,
+/// which a service may sign.
+impl Explain for NextPageError {
+    fn explain(&self, code: Code) -> Problem {
+        match self {
+            Self::Links(refused) => refused.explain(code),
+            Self::Elsewhere(_) => Problem::new(
+                code,
+                "The next page of a listing is at another origin than the page that names it.",
+                "The listing ends there: no request, and no credential it carries, goes to \
+                 that origin.",
+                "Report it to whoever runs the service; where the origin is one you trust, \
+                 ask it for the page with the credential that is meant for it.",
+            )
+            .with_detail(&self.to_string()),
+        }
     }
 }
 
@@ -282,6 +305,39 @@ mod tests {
             assert_eq!(problem.todo(), todo);
             assert_eq!(problem.detail(), Some(detail));
         }
+    }
+
+    #[test]
+    fn a_next_page_elsewhere_names_its_origin_and_links_unread_say_why() {
+        let elsewhere = NextPageError::Elsewhere(Some("https://other.example".to_owned()));
+        let problem = elsewhere.explain(NO_ANSWER);
+        assert_eq!(problem.code(), NO_ANSWER);
+        assert_eq!(
+            problem.what(),
+            "The next page of a listing is at another origin than the page that names it."
+        );
+        assert_eq!(
+            problem.means(),
+            "The listing ends there: no request, and no credential it carries, goes to \
+             that origin."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Report it to whoever runs the service; where the origin is one you trust, \
+             ask it for the page with the credential that is meant for it."
+        );
+        assert_eq!(
+            problem.detail(),
+            Some("the next page is at https://other.example, not at the page's origin")
+        );
+        let nowhere = NextPageError::Elsewhere(None).explain(NO_ANSWER);
+        assert_eq!(nowhere.what(), problem.what());
+        assert_eq!(
+            nowhere.detail(),
+            Some("the next page is at no origin that is the page's")
+        );
+        let unread = NextPageError::Links(LinkError::Malformed).explain(NO_ANSWER);
+        assert_eq!(unread, LinkError::Malformed.explain(NO_ANSWER));
     }
 
     #[test]

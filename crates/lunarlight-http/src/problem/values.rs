@@ -3,14 +3,17 @@
 //!
 //! Each detail is the error's own sentence, which says the rule and the
 //! byte where it was broken and never the text: a cookie is a session, a
-//! target or a percent-encoded value may carry a token, and a refusal's
-//! words are withheld as they are read.
+//! credential, a header, an authority, a target or a percent-encoded value
+//! may carry a token, and a refusal's words are withheld as they are read.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::base::AuthorityError;
 use crate::call::{CallError, CallKind};
 use crate::capped::TooLong;
 use crate::cookie::CookieError;
+use crate::credential::CredentialError;
+use crate::headers::HeaderError;
 use crate::idempotency::IdempotencyKeyError;
 use crate::jar::JarError;
 use crate::percent::PercentError;
@@ -91,6 +94,54 @@ impl Explain for JarError {
             "It is not sent with a later request, as a browser would not send it.",
             "Where the service that set it is yours, set it as the detail says; otherwise \
              nothing needs to be done.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A credential is given by whoever runs the application, most often from a
+/// file or a variable that kept the line end or the space it was written
+/// with, so the fault is one to take out where it is kept.
+impl Explain for CredentialError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A credential could not be carried in a header as it is.",
+            "No request carries it, so it is sent nowhere.",
+            "Give it as it was issued, of printable ASCII and spaces with no space or line \
+             end at either end, as the detail says.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// A header is given by the application, and one that cannot be written as
+/// one header could be read by a client as two, so the request is not
+/// sent at all.
+impl Explain for HeaderError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A request's header could not be written as one header.",
+            "The request is not sent, so nothing was changed there.",
+            "Name the header with a token of RFC 9110, of letters, digits and the marks it \
+             allows, and give it a value with no carriage return, line feed or NUL, as the \
+             detail says.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// An authority is most often a part of a URL the application was given,
+/// so the fault is in how that URL is written.
+impl Explain for AuthorityError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A URL's host and port could not be read.",
+            "Nothing is reached at it.",
+            "Write a host, an IPv6 address in brackets, and where a port is named a `:` and \
+             a number of at most 65535 after it.",
         )
         .with_detail(&self.to_string())
     }

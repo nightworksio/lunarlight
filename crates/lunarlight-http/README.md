@@ -94,10 +94,9 @@ What is here:
   caller that needs it as a trait object, and `HttpError` for why
   nothing answered.
 
-With the `problem` feature, which is off by default, an `HttpError`, a
-`ChallengeError`, a `LinkError`, a `HostNameError` and a
-`BaseError` each explain
-themselves as a `lunarlight_problem::Problem`.
+With the `problem` feature, which is off by default, every error of this
+crate, an `HttpError` among them, explains itself as a
+`lunarlight_problem::Problem`.
 
 Nothing here opens a connection or resolves a name, and only the jar
 reads a clock, the one it is handed. What a request may reach, and for

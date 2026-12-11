@@ -1,11 +1,12 @@
 use jiff::Timestamp;
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::FakeClock;
 
 use super::*;
 use crate::MediaReading;
+use crate::base::host_and_port;
 use crate::percent::decode_text;
-use crate::{Headers, IdempotencyKey, Jar, PathTemplate, Response, SetCookie, Target};
+use crate::{Credential, Headers, IdempotencyKey, Jar, PathTemplate, Response, SetCookie, Target};
 
 lunarlight_problem::codes! {
     index: "https://acme.example/errors",
@@ -102,6 +103,77 @@ fn a_cookie_a_jar_did_not_keep_is_the_setter_s_to_correct() {
              nothing needs to be done.",
         ]
     );
+}
+
+#[test]
+fn a_credential_that_cannot_be_carried_says_where_and_not_what() {
+    let refused = Credential::new(Secret::new("s3cr3t\n".to_owned())).unwrap_err();
+    let explained = refused.explain(REFUSED);
+    assert_eq!(
+        parts(&explained, &refused),
+        [
+            "A credential could not be carried in a header as it is.",
+            "No request carries it, so it is sent nowhere.",
+            "Give it as it was issued, of printable ASCII and spaces with no space or line \
+             end at either end, as the detail says.",
+        ]
+    );
+    assert_eq!(
+        explained.detail(),
+        Some("a credential is printable ASCII and spaces, with no space at an end, at byte 6")
+    );
+    assert!(!format!("{explained:?}").contains("s3cr3t"));
+}
+
+#[test]
+fn a_header_that_cannot_be_written_says_where_and_not_what() {
+    let mut headers = Headers::default();
+    headers.add(
+        "Authorization",
+        SecretText::secret(Secret::new("s3cr3t\r\nX: y".to_owned())),
+    );
+    let refused = headers.unsendable().unwrap();
+    let explained = refused.explain(REFUSED);
+    assert_eq!(
+        parts(&explained, &refused),
+        [
+            "A request's header could not be written as one header.",
+            "The request is not sent, so nothing was changed there.",
+            "Name the header with a token of RFC 9110, of letters, digits and the marks it \
+             allows, and give it a value with no carriage return, line feed or NUL, as the \
+             detail says.",
+        ]
+    );
+    assert_eq!(
+        explained.detail(),
+        Some("a header's value holds no carriage return, line feed or NUL, at byte 6")
+    );
+    assert!(!format!("{explained:?}").contains("s3cr3t"));
+}
+
+#[test]
+fn an_authority_that_cannot_be_read_says_which_part_and_not_what() {
+    for (authority, detail) in [
+        (":443", "the authority has no host that can be read"),
+        (
+            "s3cr3t@api.example:x",
+            "the authority has a port that is not a number up to 65535",
+        ),
+    ] {
+        let refused = host_and_port(authority).unwrap_err();
+        let explained = refused.explain(REFUSED);
+        assert_eq!(
+            parts(&explained, &refused),
+            [
+                "A URL's host and port could not be read.",
+                "Nothing is reached at it.",
+                "Write a host, an IPv6 address in brackets, and where a port is named a `:` and \
+                 a number of at most 65535 after it.",
+            ]
+        );
+        assert_eq!(explained.detail(), Some(detail));
+        assert!(!format!("{explained:?}").contains("s3cr3t"));
+    }
 }
 
 #[test]
