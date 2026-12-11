@@ -44,9 +44,10 @@ use stdClass;
  *
  * The cases of `x509/read/`, `x509/chain/` and `x5c/` are passed over: this package does not read
  * certificates, and the extension carries no `crypto`, so no PHP engine does.
- * So are `der-write/`, `der-tag/`, `jwt/` and `pem/`, the writers, the tag made from its byte, a
- * JWT's header and claims as they are written, and the armour the crate makes public, and the
- * tokens of `jws/` whose header marks a member as critical, which the crate refuses as `critical`.
+ * So are `der-write/`, `der-tag/`, `hash/`, `jwt/` and `pem/`, the writers, the tag made from its
+ * byte, the digest by a named hash, a JWT's header and claims as they are written, and the armour
+ * the crate makes public, and the tokens of `jws/` whose header marks a member as critical, which
+ * the crate refuses as `critical`.
  *
  * Where a private key is read, its public half is worked out by OpenSSL, as the Rust runner has
  * the implementation of the ports work it out, and is written as this package writes a public key.
@@ -61,8 +62,8 @@ final class VectorsTest extends VectorsTestCase
      */
     protected const array PASSED_OVER = [
         'agree/', 'agreement-public/', 'box-open/', 'box-public/', 'box-seal/', 'coded-open/', 'coded-seal/',
-        'der-tag/', 'der-write/', 'jws/critical-', 'jwt/', 'open/', 'pem/', 'push-open/', 'push-seal/', 'seal/',
-        'sign/', 'vapid/token/', 'verify/', 'x509/chain/', 'x509/read/', 'x5c/',
+        'der-tag/', 'der-write/', 'hash/', 'jws/critical-', 'jwt/', 'open/', 'pem/', 'push-open/', 'push-seal/',
+        'seal/', 'sign/', 'vapid/token/', 'verify/', 'x509/chain/', 'x509/read/', 'x5c/',
     ];
 
     /** The vector that is answered, whose place says what is asked of its input. */
