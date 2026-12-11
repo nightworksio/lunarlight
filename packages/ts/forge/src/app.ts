@@ -3,9 +3,11 @@
 
 import { longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
+    JwtClaims,
     type PrivateKey,
     type SharedKey,
     type Sign,
+    jwtHeader,
     sign as signed,
     signingInput,
 } from '@nightworksio/lunarlight-crypto';
@@ -69,7 +71,7 @@ export const MOST_APP_JWT: number = 10 * 60;
 export const MOST_TOKEN_REPOSITORIES = 500;
 
 /** The JOSE header of every app's JWT: RS256, the one algorithm GitHub takes. */
-const HEADER = '{"alg":"RS256","typ":"JWT"}';
+const HEADER: string = jwtHeader('RsaPkcs1Sha256');
 
 /**
  * The permission GitHub gives every installation token, whatever it was asked for, which a
@@ -162,7 +164,11 @@ export class App {
         if (!(issued >= EARLIEST_TIMESTAMP && ends <= LATEST_TIMESTAMP)) {
             throw new ForgeError('unsigned');
         }
-        return `{"iat":${String(issued)},"exp":${String(ends)},"iss":${JSON.stringify(this.#issuer)}}`;
+        return new JwtClaims()
+            .number('iat', issued)
+            .number('exp', ends)
+            .text('iss', this.#issuer)
+            .written();
     }
 }
 
