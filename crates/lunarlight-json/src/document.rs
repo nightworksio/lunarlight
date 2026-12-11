@@ -8,8 +8,10 @@
 
 use std::fmt;
 use std::ops::Range;
+use std::time::Duration;
 
 use crate::Limits;
+use crate::duration::{self, TimeUnit};
 use crate::scan::Said;
 use crate::style::Style;
 
@@ -334,6 +336,34 @@ impl<'a> Node<'a> {
             .collect();
         path.reverse();
         path
+    }
+
+    /// The span of time a number counts in `unit`, as a service names a
+    /// wait: `1.5` seconds, `2500.5` or `1e3` milliseconds. Nothing for any
+    /// other value, a number below nothing, or one longer than a
+    /// [`Duration`] holds.
+    ///
+    /// The number is read in decimal as it is written, a fraction and an
+    /// exponent included, and a part of a nanosecond is taken as a whole
+    /// one, so that a wait is never shorter than it asks.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use lunarlight_json::{Options, Step, TimeUnit, parse};
+    ///
+    /// let body = parse(r#"{"retry_after_ms": 2500.5}"#, &Options::new())?;
+    /// let wait = body.find(&[Step::Key("retry_after_ms")]).expect("it is there");
+    /// assert_eq!(wait.duration(TimeUnit::Millis), Some(Duration::from_micros(2_500_500)));
+    /// assert_eq!(wait.duration(TimeUnit::Seconds), Some(Duration::from_millis(2_500_500)));
+    /// # Ok::<(), lunarlight_json::Error>(())
+    /// ```
+    #[must_use]
+    pub fn duration(&self, unit: TimeUnit) -> Option<Duration> {
+        match self.value() {
+            Value::Number(number) => duration::duration(number, unit),
+            _ => None,
+        }
     }
 
     /// The value one `step` further: the last member of an object with

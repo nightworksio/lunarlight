@@ -39,6 +39,11 @@
 //!   is `{ "ok": <the span of the value the pointer names> }`, or
 //!   `{ "ok": null }` where it names none. The cases of
 //!   `pointer/resolve/rfc6901/` are the examples of RFC 6901, section 5.
+//! - `duration/…`: `input` is `{ "text", "unit" }`, `unit` being `seconds`
+//!   or `millis`. `expect` is `{ "ok": "<nanoseconds>" }`, the span of time
+//!   the document's own value counts in that unit as `Node::duration` reads
+//!   it, a whole number written as a string so that no double rounds it,
+//!   or `{ "ok": null }` where it reads none.
 //!
 //! A path is a list of keys, as strings, and indexes, as numbers. A new
 //! value is written as JSON, but for a number, which is `{ "number":
@@ -52,7 +57,7 @@
 mod runner {
     use lunarlight_json::{
         Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
-        Step, Value, parse,
+        Step, TimeUnit, Value, parse,
     };
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
@@ -74,6 +79,7 @@ mod runner {
         index: Option<usize>,
         integers: Option<String>,
         pointer: Option<String>,
+        unit: Option<String>,
         /// `null` is a value here, so a vector without one reads as `null`
         /// too.
         #[serde(default)]
@@ -175,6 +181,20 @@ mod runner {
             Ok(Json::String(input.value().compact()))
         } else if case.starts_with("pointer/") {
             Ok(pointer(case, input))
+        } else if case.starts_with("duration/") {
+            parse(&input.text, &input.options()).map(|document| {
+                let unit = match input.unit.as_deref() {
+                    Some("seconds") => TimeUnit::Seconds,
+                    Some("millis") => TimeUnit::Millis,
+                    other => panic!("{other:?} is no unit"),
+                };
+                json!(
+                    document
+                        .root()
+                        .duration(unit)
+                        .map(|span| span.as_nanos().to_string())
+                )
+            })
         } else if case.starts_with("canonical/") {
             parse(&input.text, &input.options())
                 .and_then(|document| document.canonical(input.integers()))
