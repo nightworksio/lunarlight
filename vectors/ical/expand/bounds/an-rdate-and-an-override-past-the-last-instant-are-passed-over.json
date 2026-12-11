@@ -1,0 +1,39 @@
+{
+  "component": "ical",
+  "case": "expand/bounds/an-rdate-and-an-override-past-the-last-instant-are-passed-over",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261224T090000\r\nRRULE:FREQ=DAILY;COUNT=2\r\nRDATE:99991231T000000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID:99991231T000000\r\nDTSTART:20261226T090000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-24T00:00:00Z",
+    "until": "2026-12-27T00:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "floating": "2026-12-24T09:00:00"
+          },
+          "end": {
+            "floating": "2026-12-24T09:00:00"
+          },
+          "recurrence_id": {
+            "floating": "2026-12-24T09:00:00"
+          }
+        },
+        {
+          "start": {
+            "floating": "2026-12-25T09:00:00"
+          },
+          "end": {
+            "floating": "2026-12-25T09:00:00"
+          },
+          "recurrence_id": {
+            "floating": "2026-12-25T09:00:00"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "ical",
+  "case": "expand/bounds/an-end-past-the-last-instant-ends-at-the-start",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:99991230T000000\r\nDTEND:99991231T120000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "9999-12-29T00:00:00Z",
+    "until": "9999-12-30T22:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "floating": "9999-12-30T00:00:00"
+          },
+          "end": {
+            "floating": "9999-12-30T00:00:00"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}
