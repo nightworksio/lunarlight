@@ -144,6 +144,7 @@ function request(input: Fields): unknown {
         'encoding',
         'within',
         'agent',
+        'again',
     ]);
     let made = grant(input['grant']);
     if (allowingHttp(input)) {
@@ -161,17 +162,9 @@ function request(input: Fields): unknown {
         }[text(what) as 'scope'];
         made = with_();
     }
-    if (input['order'] !== undefined) {
-        made = made.order(list(input['order']).map(text));
-    }
-    if (input['encoding'] !== undefined) {
-        made = made.encoding(text(input['encoding']) as Encoding);
-    }
-    if (input['within'] !== undefined) {
-        made = made.within(Number(input['within']));
-    }
-    if (input['agent'] !== undefined) {
-        made = made.identified(text(input['agent']));
+    made = settings(made, input);
+    if (input['again'] !== undefined) {
+        made = settings(made, fields(input['again'], ['order', 'encoding', 'within', 'agent']));
     }
     const sent = made.request(text(input['endpoint']), client(input['client']));
     return {
@@ -181,6 +174,24 @@ function request(input: Fields): unknown {
         body: exposedBody(sent),
         ...(input['within'] === undefined ? {} : { most: sent.mostBytes }),
     };
+}
+
+/** `made` with the order, the encoding, the bound and the agent `input` gives, each where it gives one. */
+function settings(made: Grant, input: Fields): Grant {
+    let set = made;
+    if (input['order'] !== undefined) {
+        set = set.order(list(input['order']).map(text));
+    }
+    if (input['encoding'] !== undefined) {
+        set = set.encoding(text(input['encoding']) as Encoding);
+    }
+    if (input['within'] !== undefined) {
+        set = set.within(Number(input['within']));
+    }
+    if (input['agent'] !== undefined) {
+        set = set.identified(text(input['agent']));
+    }
+    return set;
 }
 
 function response(input: Fields): {

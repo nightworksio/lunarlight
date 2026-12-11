@@ -315,4 +315,16 @@ describe('a grant', () => {
             ).toBe('bad_setting');
         }
     });
+
+    test('keeps the first refusal whatever is given after it', () => {
+        const kept = Grant.clientCredentials()
+            .identified('')
+            .order(['a', 'a'])
+            .identified('app')
+            .order(['client_id']);
+        expect(kind(() => kept.request(endpoint, Client.public('a')))).toBe('bad_setting');
+        const anything = Grant.prototype as unknown as { identified(agent: unknown): Grant };
+        const named = anything.identified.call(Grant.clientCredentials(), 1);
+        expect(kind(() => named.request(endpoint, Client.public('a')))).toBe('bad_setting');
+    });
 });

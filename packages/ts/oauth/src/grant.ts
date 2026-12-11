@@ -94,10 +94,16 @@ interface Parts {
     readonly added: Built;
     readonly exchange: Exchange | undefined;
     readonly anywhere: boolean;
-    readonly order: readonly string[] | Failure;
+    readonly order: readonly string[];
     readonly encoding: Encoding;
     readonly most: number;
     readonly agent: string | undefined;
+    /**
+     * The first order or agent it was given that cannot be sent. It is kept whatever is
+     * given after it, as the crate keeps it: a later call that replaces the value does not take
+     * back that it was refused.
+     */
+    readonly refused: Failure | undefined;
 }
 
 /**
@@ -140,6 +146,7 @@ export class Grant {
             encoding: 'form',
             most: MOST_ANSWER_BYTES,
             agent: undefined,
+            refused: undefined,
         });
     }
 
@@ -243,16 +250,14 @@ export class Grant {
      * The order names the client's parameters too, such as `client_id`, and answers a service that
      * reads a body in an order of its own, or a caller that holds the bytes it sends to a record. A
      * service that follows RFC 6749 reads the parameters in any order. {@link Grant.request} throws
-     * `bad_setting` for an order that names a parameter twice.
+     * `bad_setting` for an order that names a parameter twice, though another is given after it.
      */
     order(names: readonly string[]): Grant {
-        let given: readonly string[] | Failure;
         try {
-            given = order(names);
+            return new Grant({ ...this.#parts, order: order(names) });
         } catch (error) {
-            given = error as Failure;
+            return this.#refused(error as Failure);
         }
-        return new Grant({ ...this.#parts, order: given });
     }
 
     /** It, writing its body, and the client's id and secret where it sends them in HTTP Basic, in `encoding`. */
@@ -273,10 +278,13 @@ export class Grant {
      * It, saying who sends it by its `User-Agent`, `agent`: many services refuse a request that does
      * not say, and the rest can only complain to a sender they can name. {@link Grant.request}
      * throws `bad_setting` for an agent that is empty or holds a control character, which would end
-     * the header or start another.
+     * the header or start another, though another is given after it.
      */
     identified(agent: string): Grant {
-        return new Grant({ ...this.#parts, agent });
+        // An ASCII control character would end the header or start another.
+        const sent = typeof agent === 'string' && agent !== '' && !/[\x00-\x1F\x7F]/u.test(agent);
+        const identified = new Grant({ ...this.#parts, agent });
+        return sent ? identified : identified.#refused(new Failure('bad_setting'));
     }
 
     /**
@@ -294,15 +302,12 @@ export class Grant {
      * together, the order names one twice, or the agent cannot be sent.
      */
     request(endpoint: string, client: Client): HttpRequest {
-        const { form, added, exchange, anywhere, order, encoding, most, agent } = this.#parts;
+        const { form, added, exchange, anywhere, order, encoding, most, agent, refused } =
+            this.#parts;
         const url = secure(endpoint, false, anywhere);
         let written = held(form).followedBy(held(added));
-        if (order instanceof Failure) {
-            throw order;
-        }
-        // An ASCII control character would end the header or start another.
-        if (agent !== undefined && (agent === '' || /[\x00-\x1F\x7F]/u.test(agent))) {
-            throw new Failure('bad_setting');
+        if (refused !== undefined) {
+            throw refused;
         }
         if (exchange !== undefined) {
             written = written.followedBy(exchange.form());
@@ -321,6 +326,11 @@ export class Grant {
             body: Secret.of(written.ordered(order).written(encoding)),
             mostBytes: most,
         };
+    }
+
+    /** It, refused for `failure`, where it was not refused before. */
+    #refused(failure: Failure): Grant {
+        return new Grant({ ...this.#parts, refused: this.#parts.refused ?? failure });
     }
 
     /** It, with `change` made to the parameters it adds. */
