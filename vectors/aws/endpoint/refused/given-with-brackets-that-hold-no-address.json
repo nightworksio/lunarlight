@@ -1,14 +1,14 @@
 {
   "component": "aws",
-  "case": "endpoint/given/host-with-a-character-a-parser-refuses",
+  "case": "endpoint/refused/given-with-brackets-that-hold-no-address",
   "input": {
     "endpoint": {
       "prefix": "dynamodb",
       "region": "eu-west-1",
-      "given": "http://a<b.example"
+      "given": "http://[zz]:8000/"
     }
   },
   "expect": {
-    "ok": "http://a<b.example"
+    "error": "bad_url"
   }
 }

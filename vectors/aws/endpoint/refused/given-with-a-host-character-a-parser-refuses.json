@@ -1,14 +1,14 @@
 {
   "component": "aws",
-  "case": "endpoint/given/address-that-reads-as-none",
+  "case": "endpoint/refused/given-with-a-host-character-a-parser-refuses",
   "input": {
     "endpoint": {
       "prefix": "dynamodb",
       "region": "eu-west-1",
-      "given": "http://[zz]:8000/"
+      "given": "http://a<b.example"
     }
   },
   "expect": {
-    "ok": "http://[zz]:8000"
+    "error": "bad_url"
   }
 }
