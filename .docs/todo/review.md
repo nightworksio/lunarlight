@@ -478,4 +478,3 @@ holds what a fixer needs.
 - [ ] **Q17.13 The PHP http runner says what it passes over.** (S) It
       answers neither `credential/` nor `next/` and its doc comment does
       not say so. Change: name them in `PASSED_OVER` with why.
-
