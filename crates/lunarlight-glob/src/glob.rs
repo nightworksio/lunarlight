@@ -1,5 +1,6 @@
 //! A glob, read once and matched against paths.
 
+use std::collections::VecDeque;
 use std::fmt;
 use std::str::{Chars, FromStr};
 
@@ -10,6 +11,12 @@ use crate::Error;
 /// person, in a configuration, and one this long is not naming paths any
 /// more.
 pub const MOST_BYTES: usize = 4096;
+
+/// The largest product of two globs' lengths, each in bytes and one more,
+/// that [`Glob::overlaps`] works out, unless the caller's [`Limits`] say
+/// otherwise: that of two globs of [`MOST_BYTES`] each, so that any two
+/// globs the reader's own limits take are compared exactly.
+pub const MOST_PRODUCT: usize = 16_785_409;
 
 /// What stands for any run of characters within one segment.
 const STAR: char = '*';
@@ -26,23 +33,36 @@ const CLOSE: char = ']';
 /// What takes the next character as itself, with [`Options::escapes`].
 const ESCAPE: char = '\\';
 
-/// How long a glob may be.
+/// How long a glob may be, and how long two may be that are compared.
 ///
 /// Matching takes time in proportion to the glob's length times the
-/// path's, and comparing two globs ([`Glob::overlaps`]) to the product of
-/// their lengths, so the bound on a glob's length is what bounds both. A
-/// caller whose globs are written by its own users, and longer than a path
-/// can be, raises it; it is never lifted.
+/// path's, so the bound on a glob's length is what bounds it: a caller
+/// whose globs are written by its own users, and longer than a path can
+/// be, raises it, as far as `usize::MAX`, which takes any glob in memory.
+///
+/// Comparing two globs ([`Glob::overlaps`]) takes time in proportion to
+/// the product of their lengths, and memory in proportion to one of them,
+/// so it has a bound of its own, on that product: past it, the two are
+/// said to overlap without being compared. That is the cautious answer for
+/// a caller that keeps rules apart by it, which then refuses the two as it
+/// refuses two that do overlap. Two globs read with different limits are
+/// held to the lower bound of the two.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Limits {
     bytes: usize,
+    product: usize,
 }
 
 impl Limits {
-    /// The reader's own limits: a glob of at most [`MOST_BYTES`].
+    /// The reader's own limits: a glob of at most [`MOST_BYTES`], compared
+    /// with another where the product of their lengths, each one more, is
+    /// at most [`MOST_PRODUCT`].
     #[must_use]
     pub const fn new() -> Self {
-        Self { bytes: MOST_BYTES }
+        Self {
+            bytes: MOST_BYTES,
+            product: MOST_PRODUCT,
+        }
     }
 
     /// The same limits, reading a glob of at most `bytes` bytes.
@@ -52,10 +72,25 @@ impl Limits {
         self
     }
 
+    /// The same limits, comparing two globs where the product of their
+    /// lengths in bytes, each one more, is at most `product`.
+    #[must_use]
+    pub const fn product(mut self, product: usize) -> Self {
+        self.product = product;
+        self
+    }
+
     /// The most bytes of a glob.
     #[must_use]
     pub const fn most_bytes(self) -> usize {
         self.bytes
+    }
+
+    /// The largest product of two globs' lengths, each one more, that are
+    /// compared.
+    #[must_use]
+    pub const fn most_product(self) -> usize {
+        self.product
     }
 }
 
@@ -248,9 +283,12 @@ impl Class {
                 .map(|&(low, high)| (u32::from(low), u32::from(high))),
         );
         let taken = if self.negated {
-            without(&[(0, LAST)], &members)
+            without(&ANY, &members)
         } else {
-            members
+            // A range written across the surrogates, `[\u{D7FF}-\u{E000}]`,
+            // holds no more than the characters on either side of them: a
+            // path is text, and holds no surrogate.
+            without(&members, &[SURROGATES])
         };
         if segments {
             without(&taken, &[SLASH_RANGE])
@@ -302,6 +340,13 @@ fn escaped(written: char, characters: &mut Chars<'_>, escapes: bool) -> Option<c
 
 /// The largest Unicode scalar value.
 const LAST: u32 = 0x0010_FFFF;
+/// The code points that are no character, which no text holds: the halves
+/// of a pair in UTF-16.
+const SURROGATES: (u32, u32) = (0xD800, 0xDFFF);
+/// Every character, as ranges of scalar values: every code point but the
+/// surrogates, so that a wildcard and a negated class meet another only
+/// where a path can.
+const ANY: [(u32, u32); 2] = [(0, 0xD7FF), (0xE000, LAST)];
 /// A `/`, as a range of scalar values.
 const SLASH_RANGE: (u32, u32) = (SLASH as u32, SLASH as u32);
 
@@ -448,6 +493,9 @@ pub struct Glob {
     confined: bool,
     /// Whether it is read over segments, so that no wildcard takes a `/`.
     segments: bool,
+    /// The largest product of its length and another's, each one more,
+    /// that [`Glob::overlaps`] works out.
+    product: usize,
 }
 
 impl Glob {
@@ -530,6 +578,7 @@ impl Glob {
             depth: (!deep).then_some(segments.len()),
             confined: options.confined,
             segments: true,
+            product: options.limits.most_product(),
         })
     }
 
@@ -554,6 +603,7 @@ impl Glob {
             depth: None,
             confined: options.confined,
             segments: false,
+            product: options.limits.most_product(),
         })
     }
 
@@ -602,43 +652,102 @@ impl Glob {
     /// Whether a path matches both this glob and `other`: worked out exactly,
     /// by walking the two globs side by side over every character either
     /// could take, so it takes time in proportion to the product of their
-    /// lengths and never tries a path.
+    /// lengths, memory in proportion to the length of `other`, and never
+    /// tries a path.
     ///
     /// It judges by what each glob's wildcards and classes take: two
     /// [`confined`](Options::confined) globs that would share only a path
     /// that leaves their root are said to overlap, and a glob read over a
     /// name is compared with one read over segments as each reads a `/`.
+    ///
+    /// Where the product of their lengths in bytes, each one more, is past
+    /// the lower of their [`Limits::most_product`], they are said to
+    /// overlap without being compared: the cautious answer, which a caller
+    /// that keeps rules apart refuses as it refuses an overlap.
     #[must_use]
     pub fn overlaps(&self, other: &Self) -> bool {
+        let product = self
+            .written
+            .len()
+            .saturating_add(1)
+            .saturating_mul(other.written.len().saturating_add(1));
+        product > self.product.min(other.product) || self.meets(other)
+    }
+
+    /// Whether a path matches both this glob and `other`, worked out by a
+    /// sweep over every pair of places, one in each glob, that a path can
+    /// reach in both at once.
+    ///
+    /// Every step leads from a pair to one no lower in either glob: a
+    /// token that takes nothing to a place after it, and a character
+    /// taken to the same place or the next. So the pairs are swept row by
+    /// row, a row being every place in `other` beside one place in this
+    /// glob, and each row from its first place to its last; every pair
+    /// that leads to one is swept before it. A row is a bitset, and only
+    /// the rows a step can still reach are held: the one swept, and those
+    /// as far ahead as a deep segment leaps.
+    fn meets(&self, other: &Self) -> bool {
         let (ours, theirs) = (self.sets(), other.sets());
         let width = other.tokens.len().saturating_add(1);
-        let places = self.tokens.len().saturating_add(1).saturating_mul(width);
-        let mut seen = vec![false; places];
-        let mut ahead: Vec<(usize, usize)> = vec![(0, 0)];
+        // How many rows past its own a step from one may reach.
+        let reach = self
+            .tokens
+            .iter()
+            .enumerate()
+            .map(|(at, token)| match *token {
+                Token::Skip(past) => past.saturating_sub(at),
+                _ => 1,
+            })
+            .max()
+            .unwrap_or(1);
+        let mut rows: VecDeque<Row> = (0..=reach).map(|_| Row::new(width)).collect();
+        if let Some(first) = rows.front_mut() {
+            first.mark(0);
+        }
         let last = (self.tokens.len(), other.tokens.len());
-        while let Some((at, on)) = ahead.pop() {
-            let place = at.saturating_mul(width).saturating_add(on);
-            match seen.get_mut(place) {
-                Some(cell) if !*cell => *cell = true,
-                _ => continue,
+        for at in 0..=self.tokens.len() {
+            // Where no row a step can still reach holds a pair, no path
+            // goes further in both globs.
+            if rows.iter().all(Row::is_empty) {
+                return false;
             }
-            if (at, on) == last {
-                return true;
-            }
-            // A token that may take nothing is passed over, by either glob
-            // alone.
-            ahead.extend(self.empty(at).map(|next| (next, on)));
-            ahead.extend(other.empty(on).map(|next| (at, next)));
-            let (Some(token), Some(theirs_token)) = (self.tokens.get(at), other.tokens.get(on))
-            else {
-                continue;
+            let Some(mut row) = rows.pop_front() else {
+                break;
             };
-            let (Some(set), Some(their_set)) = (ours.get(at), theirs.get(on)) else {
-                continue;
-            };
-            if meet(set, their_set) {
-                ahead.push((after(*token, at), after(*theirs_token, on)));
+            let mut from = 0;
+            while let Some(on) = row.next(from) {
+                from = on.saturating_add(1);
+                if (at, on) == last {
+                    return true;
+                }
+                // A token that may take nothing is passed over, by either
+                // glob alone: `other`'s within this row, ahead of `on`.
+                for ahead in other.empty(on) {
+                    row.mark(ahead);
+                }
+                for below in self.empty(at) {
+                    ahead_of(&mut rows, at, below, on);
+                }
+                let (Some(token), Some(their_token)) = (self.tokens.get(at), other.tokens.get(on))
+                else {
+                    continue;
+                };
+                let (Some(set), Some(their_set)) = (ours.get(at), theirs.get(on)) else {
+                    continue;
+                };
+                if meet(set, their_set) {
+                    let (below, ahead) = (after(*token, at), after(*their_token, on));
+                    if below == at {
+                        // A run of this glob's leads within its row, to
+                        // `on` itself where `other` takes a run too.
+                        row.mark(ahead);
+                    } else {
+                        ahead_of(&mut rows, at, below, ahead);
+                    }
+                }
             }
+            row.clear();
+            rows.push_back(row);
         }
         false
     }
@@ -646,10 +755,10 @@ impl Glob {
     /// The characters each token takes, as ranges of scalar values in
     /// order: none for a token that takes nothing.
     fn sets(&self) -> Vec<Vec<(u32, u32)>> {
-        let any = || vec![(0, LAST)];
+        let any = || ANY.to_vec();
         let wild = || {
             if self.segments {
-                without(&any(), &[SLASH_RANGE])
+                without(&ANY, &[SLASH_RANGE])
             } else {
                 any()
             }
@@ -769,6 +878,85 @@ impl Glob {
                 }
             }
         }
+    }
+}
+
+/// The bits of a word of a row.
+const WORD: usize = 64;
+
+/// One row of the sweep of [`Glob::meets`]: a bit for each place of the
+/// other glob, set where the pair is reached, and the first and the last
+/// place set, so that a sweep and a clearing read no more of the row than
+/// holds a pair. Two globs that walk side by side reach a few places of
+/// each row, and a row is as long as a glob.
+struct Row {
+    bits: Vec<u64>,
+    marked: Option<(usize, usize)>,
+}
+
+impl Row {
+    /// A row of `width` places, none reached.
+    fn new(width: usize) -> Self {
+        Self {
+            bits: vec![0; width.div_ceil(WORD)],
+            marked: None,
+        }
+    }
+
+    /// Whether no place of it is reached.
+    const fn is_empty(&self) -> bool {
+        self.marked.is_none()
+    }
+
+    /// Marks the place `on` as reached.
+    fn mark(&mut self, on: usize) {
+        if let Some(word) = self.bits.get_mut(on / WORD) {
+            *word |= 1_u64.rotate_left(bit(on));
+            self.marked = Some(match self.marked {
+                Some((low, high)) => (low.min(on), high.max(on)),
+                None => (on, on),
+            });
+        }
+    }
+
+    /// The first place at `from` or past it that is reached.
+    fn next(&self, from: usize) -> Option<usize> {
+        let (low, high) = self.marked?;
+        let from = from.max(low);
+        let mut at = from / WORD;
+        // The bits of the first word below `from` are left out.
+        let mut word = self.bits.get(at)? & u64::MAX.checked_shl(bit(from)).unwrap_or_default();
+        while word == 0 {
+            at = at.saturating_add(1);
+            if at > high / WORD {
+                return None;
+            }
+            word = *self.bits.get(at)?;
+        }
+        let found = usize::try_from(word.trailing_zeros()).unwrap_or_default();
+        Some(at.saturating_mul(WORD).saturating_add(found))
+    }
+
+    /// Unmarks every place, reading only the words that hold one.
+    fn clear(&mut self) {
+        if let Some((low, high)) = self.marked.take() {
+            let words = self.bits.get_mut(low / WORD..=high / WORD);
+            words.into_iter().flatten().for_each(|word| *word = 0);
+        }
+    }
+}
+
+/// The bit of its word that holds the place `on`.
+fn bit(on: usize) -> u32 {
+    u32::try_from(on % WORD).unwrap_or_default()
+}
+
+/// Marks the place `on` of the row `below` as reached, from the row `at`
+/// whose rows ahead `rows` holds, the next first.
+fn ahead_of(rows: &mut VecDeque<Row>, at: usize, below: usize, on: usize) {
+    let ahead = below.saturating_sub(at).saturating_sub(1);
+    if let Some(row) = rows.get_mut(ahead) {
+        row.mark(on);
     }
 }
 

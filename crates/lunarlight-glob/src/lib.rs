@@ -18,11 +18,13 @@
 //!   below its root, whether it reads classes and escapes, and whether a
 //!   class written wrongly is refused. [`Options::segments`] reads a glob
 //!   over a name, a branch or a version, in which `/` is a character like
-//!   any other, and [`Limits`] raise or lower how long a glob may be.
+//!   any other, and [`Limits`] raise or lower how long a glob may be, and
+//!   how long two may be that are compared.
 //! - [`Glob::overlaps`] says whether one path matches two globs, worked out
-//!   exactly, and [`Glob::literal_characters`] how many characters every
-//!   path a glob matches holds as it writes them: with
-//!   [`Glob::is_literal`], how narrow a glob is.
+//!   exactly up to a bound on the product of their lengths, past which it
+//!   says they do, the cautious answer; and [`Glob::literal_characters`]
+//!   how many characters every path a glob matches holds as it writes
+//!   them: with [`Glob::is_literal`], how narrow a glob is.
 //! - [`stays_below`] says whether a path read from a directory stays in it:
 //!   relative, parted by `/`, and climbing through no `..`.
 //!
@@ -71,4 +73,4 @@ mod error;
 mod glob;
 
 pub use error::Error;
-pub use glob::{Glob, Limits, MOST_BYTES, Options, stays_below};
+pub use glob::{Glob, Limits, MOST_BYTES, MOST_PRODUCT, Options, stays_below};

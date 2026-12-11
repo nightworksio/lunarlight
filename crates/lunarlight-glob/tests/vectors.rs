@@ -20,10 +20,13 @@
 //!   as the glob writes them> }`: each that stands for itself, an escaped
 //!   one as what it escapes, and each `/` that parts two segments but the
 //!   one after a deep `**`.
-//! - `overlap/…`: `input` is `{ "globs" }`, two globs, and the options of
-//!   `match/`, which read both. `expect` is `{ "ok": true }` where a path
-//!   matches both, and `{ "ok": false }` where none does, whatever its
-//!   length; it is the same answer either way round.
+//! - `overlap/…`: `input` is `{ "globs" }`, two globs, the options of
+//!   `match/`, which read both, and `most_product`, the largest product of
+//!   their lengths in bytes, each one more, that is compared, 16785409
+//!   where it is left out. `expect` is `{ "ok": true }` where a path
+//!   matches both, or the product is past `most_product`, and
+//!   `{ "ok": false }` where no path does, whatever its length; it is the
+//!   same answer either way round.
 //! - `below/…`: `input` is `{ "path" }`. `expect` is `{ "ok": null }` where
 //!   the path stays below its root.
 //!
@@ -33,7 +36,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_glob::{Error, Glob, Limits, MOST_BYTES, Options, stays_below};
+    use lunarlight_glob::{Error, Glob, Limits, MOST_BYTES, MOST_PRODUCT, Options, stays_below};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -50,6 +53,7 @@ mod runner {
         segments: Option<bool>,
         strict: Option<bool>,
         most_bytes: Option<usize>,
+        most_product: Option<usize>,
         paths: Option<Vec<String>>,
         globs: Option<Vec<String>>,
         path: Option<String>,
@@ -64,7 +68,11 @@ mod runner {
             .escapes(input.escapes.unwrap_or(false))
             .segments(input.segments.unwrap_or(true))
             .strict(input.strict.unwrap_or(false))
-            .limits(Limits::new().bytes(input.most_bytes.unwrap_or(MOST_BYTES)))
+            .limits(
+                Limits::new()
+                    .bytes(input.most_bytes.unwrap_or(MOST_BYTES))
+                    .product(input.most_product.unwrap_or(MOST_PRODUCT)),
+            )
     }
 
     /// Whether the two globs of an `overlap/` vector overlap, the same

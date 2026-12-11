@@ -758,3 +758,92 @@ fn two_globs_overlap_exactly_where_some_short_path_matches_both() {
         }
     }
 }
+
+#[test]
+fn no_path_holds_a_surrogate_so_no_two_globs_meet_on_one() {
+    let classes = Options::new().classes(true);
+    // Each takes U+D7FF and U+E000 alone of the code points either side of
+    // the surrogates, which the other leaves out.
+    for (one, other, shared) in [
+        ("[\u{D7FF}-\u{E000}]", "[!\u{D7FF}\u{E000}]", false),
+        ("[\u{D7FF}-\u{E000}]", "[!\u{D7FF}]", true),
+        ("[\u{D7FF}-\u{E000}]", "?", true),
+        ("[!\u{D7FF}\u{E000}]", "*", true),
+    ] {
+        assert_eq!(overlap(one, other, classes), shared, "{one} {other}");
+    }
+    let names = classes.segments(false);
+    assert!(!overlap(
+        "[\u{D7FF}-\u{E000}]",
+        "[!\u{D7FF}\u{E000}]",
+        names
+    ));
+    for path in ["\u{D7FF}", "\u{E000}"] {
+        assert!(read("[\u{D7FF}-\u{E000}]", path));
+        assert!(!read("[!\u{D7FF}\u{E000}]", path));
+    }
+}
+
+#[test]
+fn two_globs_of_the_longest_are_compared_exactly() {
+    // Each run of `*a` meets each of `*b`, so nearly every pair of places
+    // is reached before the last characters part the two.
+    let half = MOST_BYTES / 2 - 1;
+    let one = Glob::new(&format!("{}x", "*a".repeat(half))).unwrap();
+    let other = Glob::new(&format!("{}y", "*b".repeat(half))).unwrap();
+    assert!(!one.overlaps(&other));
+    let ended = Glob::new(&format!("{}*x", "*b".repeat(half))).unwrap();
+    assert!(one.overlaps(&ended));
+    assert_eq!(MOST_PRODUCT, (MOST_BYTES + 1) * (MOST_BYTES + 1));
+    let longest = Glob::new(&"a".repeat(MOST_BYTES)).unwrap();
+    assert!(!longest.overlaps(&Glob::new(&"b".repeat(MOST_BYTES)).unwrap()));
+}
+
+#[test]
+fn past_their_bound_two_globs_are_said_to_overlap() {
+    let lowered = |product| Options::new().limits(Limits::new().product(product));
+    let (a, b) = (
+        Glob::with("a", lowered(4)).unwrap(),
+        Glob::with("b", lowered(4)).unwrap(),
+    );
+    assert!(!a.overlaps(&b));
+    let (a, b) = (
+        Glob::with("a", lowered(3)).unwrap(),
+        Glob::with("b", Options::new()).unwrap(),
+    );
+    // The lower bound of the two holds, either way round.
+    assert!(a.overlaps(&b) && b.overlaps(&a));
+    assert_eq!(Limits::new().most_product(), MOST_PRODUCT);
+    assert_eq!(Limits::new().product(9).most_product(), 9);
+    assert_eq!(Limits::new().bytes(7).product(9).most_bytes(), 7);
+    // A glob as long as memory takes is read, and compared without
+    // holding a place for every pair: its rows are kept, not its pairs.
+    let unbounded = Limits::new().bytes(usize::MAX);
+    let long = 1 << 20;
+    let (one, other) = (
+        Glob::with(&"a".repeat(long), Options::new().limits(unbounded)).unwrap(),
+        Glob::with(&"b".repeat(long), Options::new().limits(unbounded)).unwrap(),
+    );
+    assert!(one.overlaps(&other));
+    let lifted = Options::new().limits(unbounded.product(usize::MAX));
+    let (one, other) = (
+        Glob::with(&"a".repeat(long), lifted).unwrap(),
+        Glob::with(&"b".repeat(long), lifted).unwrap(),
+    );
+    assert!(!one.overlaps(&other));
+    assert!(one.overlaps(&Glob::with(&"a".repeat(long), lifted).unwrap()));
+}
+
+#[test]
+fn a_deep_segment_leaps_rows_ahead_when_two_globs_are_compared() {
+    for (one, other, shared) in [
+        ("**/**/**/b", "b", true),
+        ("**/**/b", "a/c/d/b", true),
+        ("a/**/b/**/c", "a/b/c", true),
+        ("a/**/b/**/c", "a/c", false),
+        ("**/x/**", "x", false),
+        ("**/x/**", "*/*/x/*", true),
+    ] {
+        assert_eq!(overlap(one, other, Options::new()), shared, "{one} {other}");
+    }
+}
