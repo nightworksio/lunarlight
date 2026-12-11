@@ -242,10 +242,7 @@ impl<'a> Reader<'a> {
 
     /// The next two bytes, as a number.
     fn u16(&mut self) -> Option<u16> {
-        let [high, low] = self.take(2)? else {
-            return None;
-        };
-        Some(u16::from_be_bytes([*high, *low]))
+        self.take(2)?.first_chunk().copied().map(u16::from_be_bytes)
     }
 
     /// The next four bytes, as a number.
