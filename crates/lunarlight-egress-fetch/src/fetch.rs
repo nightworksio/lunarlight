@@ -165,25 +165,39 @@ fn asked(request: &Request, limit: &Limit) -> Result<Asked, JsValue> {
 async fn answered(asked: &Asked, request: &Request) -> Result<Response, JsValue> {
     let answered = fetch(asked).await?;
     let headers = Array::from(&answered.headers());
-    Ok(Response {
-        status: answered.status(),
-        headers: Headers::received(headers.iter().filter_map(|pair| {
+    let mut response = Response::new(
+        answered.status(),
+        Headers::received(headers.iter().filter_map(|pair| {
             let pair = Array::from(&pair);
             Some((pair.get(0).as_string()?, pair.get(1).as_string()?))
         })),
-        body: match answered.body() {
-            Some(body) if request.method.answered_with_body() => {
-                read(&body.reader(), request.most).await?
-            }
-            _ => Some(Vec::new()),
-        },
-    })
+        Vec::new(),
+    );
+    if let Some(body) = answered.body()
+        && request.method.answered_with_body()
+    {
+        let announced = response.announced_length();
+        response.body = read(&body.reader(), request.most, announced).await?;
+    }
+    Ok(response)
 }
 
-/// The body `reader` reads, or nothing where it is longer than `most`. It is
-/// measured before it is copied, and given up as soon as it is too long.
-async fn read(reader: &Reader, most: usize) -> Result<Option<Vec<u8>>, JsValue> {
+/// The body `reader` reads, or nothing where it is longer than `most`: not
+/// read at all where `announced` says so, and otherwise measured before it is
+/// copied, and given up as soon as it is too long. A length announced with a
+/// coding is none, as `fetch` hands over the body it decoded.
+async fn read(
+    reader: &Reader,
+    most: usize,
+    announced: Option<u64>,
+) -> Result<Option<Vec<u8>>, JsValue> {
     let mut body = Capped::new(most);
+    if body.announced(announced).is_err() {
+        // What comes of the body is no part of the answer, so neither is how
+        // giving it up went.
+        let _ = reader.cancel().await;
+        return Ok(None);
+    }
     while let Some(part) = reader.read().await?.value() {
         let length = part.length() as usize;
         if body.push_with(length, || part.to_vec()).is_err() {
