@@ -72,6 +72,9 @@ pub(super) const ROWS: &[Component] = &[
     // forwards, written by one declarative macro. It names nothing, so the
     // ports of its own layer are written with it.
     core(PORT, Layer::Base),
+    // What Slack's Web API means by the error codes it answers with, which
+    // `gateway` and `chat` both read. It names nothing.
+    core("lunarlight-slack", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.

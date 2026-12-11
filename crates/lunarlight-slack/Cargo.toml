@@ -1,0 +1,19 @@
+[package]
+name = "lunarlight-slack"
+description = "What Slack's Web API means by the error codes it answers with: a refused token, a rate limit, something gone, a message too long, Slack down"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+# The vectors answered.
+lunarlight-testkit = { workspace = true, features = ["vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

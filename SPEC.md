@@ -183,7 +183,7 @@ while a reader of a header never refuses for its bytes but skips the entry.
 
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named · ip · cbor · units
+             named · ip · cbor · units · slack
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv
              crypto (+ crypto-rustcrypto)
@@ -273,7 +273,7 @@ none uses it.
 Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
-  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`.
+  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`.
 - [L1 values](.docs/spec/l1.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
   `crypto` and `crypto-rustcrypto`.

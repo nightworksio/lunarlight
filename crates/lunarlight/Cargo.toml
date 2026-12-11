@@ -51,6 +51,7 @@ base = [
   "rand",
   "secret",
   "shown",
+  "slack",
   "units",
 ]
 values = [
@@ -251,6 +252,7 @@ registry = ["dep:lunarlight-registry"]
 schedule = ["dep:lunarlight-schedule"]
 secret = ["dep:lunarlight-secret"]
 shown = ["dep:lunarlight-shown"]
+slack = ["dep:lunarlight-slack"]
 signature = ["dep:lunarlight-signature"]
 socket = ["dep:lunarlight-socket"]
 sse = ["dep:lunarlight-sse"]
@@ -333,6 +335,7 @@ lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-signature = { workspace = true, optional = true }
+lunarlight-slack = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }

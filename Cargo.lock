@@ -1612,6 +1612,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-shown",
  "lunarlight-signature",
+ "lunarlight-slack",
  "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-statement",
@@ -2488,6 +2489,15 @@ dependencies = [
  "lunarlight-testkit",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "lunarlight-slack"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

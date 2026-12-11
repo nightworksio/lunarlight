@@ -124,6 +124,7 @@ crates/lunarlight-oci/tests/flows.rs:replay::Conversation::finish
 # shape; one check for it.
 crates/lunarlight-gateway/src/slack.rs:is_code
 crates/lunarlight-oauth/src/answer.rs:is_code
+crates/lunarlight-slack/src/lib.rs:is_code
 
 # Q13.9: the fuzz harness copies glob's reference matcher.
 crates/lunarlight-glob/src/glob/tests.rs:reference

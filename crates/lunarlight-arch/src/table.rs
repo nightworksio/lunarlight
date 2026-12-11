@@ -23,7 +23,7 @@ mod rows;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
-    /// `backoff`, `named`, `ip`, `cbor`. `secret`, `clock`, `shown` and `backoff` also exist in PHP
+    /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`. `secret`, `clock`, `shown` and `backoff` also exist in PHP
     /// and TypeScript, and `glob` in PHP.
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,

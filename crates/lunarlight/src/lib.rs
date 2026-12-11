@@ -83,6 +83,9 @@ pub use lunarlight_secret as secret;
 #[cfg(feature = "shown")]
 pub use lunarlight_shown as shown;
 
+#[cfg(feature = "slack")]
+pub use lunarlight_slack as slack;
+
 #[cfg(feature = "units")]
 pub use lunarlight_units as units;
 
