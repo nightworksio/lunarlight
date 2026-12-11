@@ -55,7 +55,7 @@ final class VectorsTest extends VectorsTestCase
 
     /** @return list<string> every vector, the slow ones among them */
     #[Override]
-    public static function answered(): array
+    public static function allAnswered(): array
     {
         return array_map(strval(...), array_keys(parent::vectors()));
     }

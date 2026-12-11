@@ -62,7 +62,7 @@ abstract class VectorsTestCase extends TestCase
      *
      * @return list<string>
      */
-    public static function answered(): array
+    public static function allAnswered(): array
     {
         return array_map(strval(...), array_keys(static::vectors()));
     }
