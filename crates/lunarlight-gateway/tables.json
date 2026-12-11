@@ -38,7 +38,7 @@
     ]
   },
   "slack": {
-    "API": "https://slack.com/api/",
+    "API": "https://slack.com/api",
     "CLOSE": 1000,
     "DOMAIN": "slack.com",
     "HELLO_WITHIN": 10000,

@@ -34,9 +34,9 @@ use crate::error::{Error, Reason};
 use crate::frame::{self, Limits, count, member, optional, quoted, text};
 use crate::later;
 
-/// Where Slack's Web API is, which the request for a connection goes to
-/// where the session is told nowhere else.
-pub const API: &str = "https://slack.com/api/";
+/// Where Slack's Web API is, with no `/` at its end, which the request for
+/// a connection goes to where the session is told nowhere else.
+pub use lunarlight_slack::API;
 
 /// The domain Socket Mode's addresses are under, the only one a session
 /// connects to unless it is told others.
@@ -106,7 +106,7 @@ impl Settings {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            api: API.to_owned(),
+            api: base(API),
             domains: HostName::new(DOMAIN).into_iter().collect(),
             backoff: Backoff::STANDARD,
             hello: HELLO_WITHIN,
@@ -119,12 +119,10 @@ impl Settings {
     /// proxy or a test server stands in for Slack's.
     #[must_use]
     pub fn api(self, api: &str) -> Self {
-        let api = if api.ends_with('/') {
-            api.to_owned()
-        } else {
-            format!("{api}/")
-        };
-        Self { api, ..self }
+        Self {
+            api: base(api),
+            ..self
+        }
     }
 
     /// The same, connecting under `domains` alone.
@@ -796,6 +794,16 @@ fn renewed(now: Timestamp, lifetime: Duration, renew: Duration) -> Option<Timest
     }
     let half = lifetime.checked_div(2).unwrap_or_default();
     Some(later(now, lifetime.saturating_sub(renew.min(half))))
+}
+
+/// `api` as the base a method's name is written after: with one `/` at its
+/// end, whether it was written with one or not.
+fn base(api: &str) -> String {
+    if api.ends_with('/') {
+        api.to_owned()
+    } else {
+        format!("{api}/")
+    }
 }
 
 /// `address` with its query, which holds the connection's ticket, kept as
