@@ -1,7 +1,6 @@
 // What stands where scrubbing took something out.
+import { isWhite } from '@nightworksio/lunarlight-bytes';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
-
-import { isSpace } from './text.ts';
 
 /**
  * What stands in place of a secret, and of each credential scrubbing takes out: the marker of the
@@ -62,7 +61,7 @@ function named(text: string, after: number): number | undefined {
         if (character === ']') {
             return length === 0 ? undefined : at + 1;
         }
-        if (length === MOST_MARKER_CHARS || isSpace(character)) {
+        if (length === MOST_MARKER_CHARS || isWhite(character)) {
             return undefined;
         }
         length += 1;

@@ -2,10 +2,12 @@
 //
 // A document that is parsed and written again has other spaces, other numbers and no member twice.
 // So it is changed as text: each value is found where it stands, and what is not changed is copied.
+import { trimmedWhite, trimmedWhiteEnd, trimmedWhiteStart } from '@nightworksio/lunarlight-bytes';
+
 import { carries } from './credentials.ts';
 import { REDACTED, alone } from './marker.ts';
 import { parsed } from './parse.ts';
-import { sameName, trim, trimEnd, trimStart } from './text.ts';
+import { sameName } from './text.ts';
 
 /** What is written in place of what a document says. */
 export interface Rewrite {
@@ -31,7 +33,7 @@ const NUMBER = /^[ \t\n\r]*-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?[ \t\n\r]*
 
 /** `text` as `by` rewrites it, or nothing where it is no JSON document: an object or a list. */
 export function rewritten(text: string, by: Rewrite): string | undefined {
-    const start = trimStart(text);
+    const start = trimmedWhiteStart(text);
     if (!start.startsWith('{') && !start.startsWith('[')) {
         return undefined;
     }
@@ -39,7 +41,7 @@ export function rewritten(text: string, by: Rewrite): string | undefined {
 }
 
 function value(raw: string, by: Rewrite): string {
-    const core = trim(raw);
+    const core = trimmedWhite(raw);
     const inner = core.slice(1, -1);
     const within = (open: string, close: string) =>
         core.length >= 2 && core.startsWith(open) && core.endsWith(close);
@@ -73,20 +75,20 @@ function changed(raw: string, text: string, next: string): string {
 
 /** `written` with the space that is around `raw`. */
 function inPlace(raw: string, written: string): string {
-    const before = raw.length - trimStart(raw).length;
-    const after = Math.max(trimEnd(raw).length, before);
+    const before = raw.length - trimmedWhiteStart(raw).length;
+    const after = Math.max(trimmedWhiteEnd(raw).length, before);
     return raw.slice(0, before) + written + raw.slice(after);
 }
 
 /** A marker in place of `raw`, or `raw` where it is one. */
 function taken(raw: string): string {
-    const text = string(trim(raw));
+    const text = string(trimmedWhite(raw));
     return text !== undefined && alone(text) ? raw : inPlace(raw, JSON.stringify(REDACTED));
 }
 
 /** The text of a string, or nothing where `core` is none. */
 function string(core: string): string | undefined {
-    const value = parsed(trim(core))?.value;
+    const value = parsed(trimmedWhite(core))?.value;
     return typeof value === 'string' ? value : undefined;
 }
 
@@ -114,7 +116,7 @@ function members(inner: string, by: Rewrite): string {
         .map(([raw, name, held]) => {
             const takes = (announced && isOneOf(name, NAMED)) || by.takes(name, held);
             const written = takes ? taken(held) : value(held, by);
-            return `${inPlace(raw, changed(trim(raw), name, by.text(name)))}:${written}`;
+            return `${inPlace(raw, changed(trimmedWhite(raw), name, by.text(name)))}:${written}`;
         })
         .join(',');
 }

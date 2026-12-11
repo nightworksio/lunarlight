@@ -1,4 +1,4 @@
-import { textOf, utf8 } from '@nightworksio/lunarlight-bytes';
+import { textOf, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Gate,
     type Options,
@@ -17,7 +17,7 @@ import { type Rewrite, rewritten as rewrittenJson } from './json.ts';
 import { leaks } from './leak.ts';
 import { REDACTED, alone, outside } from './marker.ts';
 import { parsed } from './parse.ts';
-import { sameName, trim } from './text.ts';
+import { sameName } from './text.ts';
 
 /**
  * The response headers that are kept: those that say something about the answer itself. Most
@@ -189,7 +189,7 @@ export class Scrub {
     scrubbed(recording: Recording): Cassette {
         // A blank one is in every text.
         const secrets = [...this.#secrets, ...credentialsIn(recording)].filter(
-            (secret) => trim(secret) !== '',
+            (secret) => trimmedWhite(secret) !== '',
         );
         let gate: Gate;
         let redactor: Redactor;

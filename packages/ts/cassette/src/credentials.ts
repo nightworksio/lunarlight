@@ -2,10 +2,10 @@
 //
 // A list of this package's own, beside the keys of the redactor: the leak gate asks it, and what is
 // to find a fault in the scrubbing cannot have the same one.
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { lower, trimmedWhite } from '@nightworksio/lunarlight-bytes';
 
 import { REDACTED, alone } from './marker.ts';
-import { bytesIn, trim } from './text.ts';
+import { bytesIn } from './text.ts';
 
 /** Headers whose value is a credential. */
 export const HEADERS: ReadonlySet<string> = new Set([
@@ -32,7 +32,7 @@ export const TELLING = 16;
 
 /** Whether the header `name` carries a credential. */
 export function carries(name: string): boolean {
-    return HEADERS.has(lower(trim(name).replaceAll('_', '-')));
+    return HEADERS.has(lower(trimmedWhite(name).replaceAll('_', '-')));
 }
 
 /** One piece of a header's value, and whether it is a credential. */

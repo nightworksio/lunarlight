@@ -19,7 +19,7 @@ import { carries, held, masked } from '../src/credentials.ts';
 import { Given, Ids } from '../src/ids.ts';
 import { Marked, alone, covers, outside } from '../src/marker.ts';
 import { parsed, trimmed } from '../src/parse.ts';
-import { bytesIn, isSpace, sameName, trim, trimEnd, trimStart } from '../src/text.ts';
+import { bytesIn, sameName } from '../src/text.ts';
 import { answered, answeredWith, asked, askedWith, exchange } from './make.ts';
 
 /** The character at `point`, written so that no source file holds one nobody sees. */
@@ -73,21 +73,7 @@ test('bytes are UTF-8, Base64 and a form as every writer writes them', () => {
     expect(fromLenientBase64('Z!g')).toEqual(utf8('f'));
 });
 
-test('text is read as Unicode spaces it, and a name ignores the case of ASCII alone', () => {
-    const spaces = [0x09, 0x0d, 0x20, 0x85, 0xa0, 0x1680, 0x2000, 0x200a, 0x2028, 0x2029, 0x202f];
-    for (const point of [...spaces, 0x205f, 0x3000]) {
-        expect(isSpace(at(point)), point.toString(16)).toBe(true);
-    }
-    for (const point of [0x08, 0x0e, 0x1f, 0x21, 0x84, 0x86, 0x200b, 0x2030, 0xfeff, 0x3001]) {
-        expect(isSpace(at(point)), point.toString(16)).toBe(false);
-    }
-    const spaced = `${at(0x85)} a b${at(0x3000)}\t`;
-    expect([trimStart(spaced), trimEnd(spaced), trim(spaced)]).toEqual([
-        `a b${at(0x3000)}\t`,
-        `${at(0x85)} a b`,
-        'a b',
-    ]);
-    expect([trim(' \t '), trimStart(''), trimEnd(at(0xfeff))]).toEqual(['', '', at(0xfeff)]);
+test('a name ignores the case of ASCII alone', () => {
     expect(lower('AZ az@[`{')).toBe('az az@[`{');
     expect(sameName(`${at(0x212a)}ey`, 'key')).toBe(false);
     expect(sameName('X-Key', 'x-KEY')).toBe(true);
