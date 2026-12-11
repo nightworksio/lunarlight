@@ -10,7 +10,12 @@
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
 import { debugQuoted, utf8 } from '@nightworksio/lunarlight-bytes';
-import type { HttpRequest, HttpResponse, Unanswered } from '@nightworksio/lunarlight-http';
+import {
+    Credential,
+    type HttpRequest,
+    type HttpResponse,
+    type Unanswered,
+} from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
 import {
     inspectedAs,
@@ -325,8 +330,8 @@ type Opened =
 /**
  * One Socket Mode session of a Slack app.
  *
- * It holds the app-level token as a `Secret`, in a private field as every part of it is, and the
- * source of random bytes its waits are spread with.
+ * It holds the app-level token, checked as http's `Credential` checks one, in a private field as
+ * every part of it is, and the source of random bytes its waits are spread with.
  *
  * Slack ends each connection after a while, and says in its greeting about how long, as
  * `debug_info.approximate_connection_time`, in seconds. A session asks for the next connection a
@@ -337,7 +342,7 @@ type Opened =
  * old one serves on, and the session asks again after a wait.
  */
 export class Session {
-    readonly #token: Secret;
+    readonly #token: Credential;
     readonly #settings: Held;
     readonly #random: Random | undefined;
     #state: State = { at: 'idle' };
@@ -351,10 +356,16 @@ export class Session {
 
     /**
      * A session of the app whose app-level token is `token`, spreading its waits with draws from
-     * `random`, the host's own source where none is given.
+     * `random`, the host's own source where none is given: a {@link GatewayError} of `bad_token`
+     * where the token is empty, or holds a byte that is not printable ASCII or a space, or a space
+     * at an end, as the header it is sent in would not carry it as it is.
      */
     constructor(token: Secret, settings: Settings = new Settings(), random?: Random) {
-        this.#token = token;
+        try {
+            this.#token = Credential.of(token);
+        } catch {
+            throw new GatewayError('bad_token');
+        }
         this.#settings = held(settings);
         this.#random = random;
     }
@@ -371,7 +382,7 @@ export class Session {
             url: SecretText.of(`${this.#settings.api}${OPEN}`),
             headers: [
                 ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
-                ['Authorization', SecretText.of('Bearer ').thenSecret(this.#token)],
+                ['Authorization', this.#token.under('Bearer')],
             ],
             body: undefined,
             mostBytes: MOST_ANSWER_BYTES,
@@ -677,7 +688,7 @@ export class Session {
         readonly fresh: number | null;
     } {
         return {
-            token: this.#token.redacted(),
+            token: this.#token.secret().redacted(),
             state: this.#state.at,
             live: this.#live?.link ?? null,
             fresh: this.#fresh?.link ?? null,

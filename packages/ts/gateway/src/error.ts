@@ -13,6 +13,7 @@ export type Kind =
     | 'unreachable'
     | 'outside'
     | 'bad_url'
+    | 'bad_token'
     | 'not_ready'
     | 'bad_payload'
     | 'oversized'
@@ -32,6 +33,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     unreachable: 'the request for a connection may not reach its host',
     outside: 'the platform named an address outside the domains the session may connect to',
     bad_url: 'the URL is not a wss address with a host',
+    bad_token: 'the token holds a character its header cannot carry as it is written',
     not_ready: 'there is no connection ready to send on',
     bad_payload: 'what was to be sent is not JSON',
     oversized: 'what was to be sent is longer than the platform takes',

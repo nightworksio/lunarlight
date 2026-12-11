@@ -336,6 +336,14 @@ function opened(settings = new slack.Settings()) {
 }
 
 describe('a session', () => {
+    test('refuses an app-level token a header cannot carry as it is when it is made', () => {
+        for (const given of ['', 'xapp\n', 'xapp\r\nX-Other: 1', ' xapp', 'xapp ', 'x\u00f6pp']) {
+            expect(kindOf(() => new slack.Session(Secret.of(given), undefined, none))).toBe(
+                'bad_token',
+            );
+        }
+    });
+
     test('shows where it is and never its token or its id', () => {
         const fresh = new discord.Session(Secret.named('BOT', 'bot.token-1'), identify);
         expect([JSON.stringify(fresh), inspect(fresh)]).toEqual([

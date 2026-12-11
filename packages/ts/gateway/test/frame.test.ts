@@ -164,8 +164,8 @@ describe('an address', () => {
 describe('an error', () => {
     test('has a sentence of its own for each kind', () => {
         const sentences = KINDS.map((kind) => new GatewayError(kind).message);
-        expect(new Set(sentences).size).toBe(16);
-        expect(KINDS).toHaveLength(16);
+        expect(new Set(sentences).size).toBe(17);
+        expect(KINDS).toHaveLength(17);
         const error = new GatewayError('refused', {
             offset: 7,
             closeCode: 4004,
