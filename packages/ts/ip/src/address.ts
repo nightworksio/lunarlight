@@ -147,7 +147,7 @@ export class Address {
         if (zeros(0, 5) && s[5] === 0xffff) {
             return plain('mapped');
         }
-        if (zeros(0, 7) && (s[7] ?? 0) <= 1) {
+        if (zeros(0, 7) && Number(s[7]) <= 1) {
             return undefined;
         }
         if (zeros(0, 6)) {
@@ -249,7 +249,7 @@ export class Address {
     #groups(): number[] {
         return Array.from(
             { length: 8 },
-            (_, at) => ((this.#bytes[2 * at] ?? 0) << 8) | (this.#bytes[2 * at + 1] ?? 0),
+            (_, at) => (Number(this.#bytes[2 * at]) << 8) | Number(this.#bytes[2 * at + 1]),
         );
     }
 }
@@ -401,7 +401,7 @@ export class Range {
     last(): Address {
         const bytes = this.#first.bytes();
         const kept = mask(bytes.length, this.#prefix);
-        const last = Address.ofBytes(bytes.map((byte, at) => byte | (~(kept[at] ?? 0) & 0xff)));
+        const last = Address.ofBytes(bytes.map((byte, at) => byte | (~Number(kept[at]) & 0xff)));
         const mapped = last.unmapped().version() !== last.version();
         return mapped && this.#prefix < MAPPED_BITS ? Address.read('::fffe:ffff:ffff') : last;
     }
@@ -427,7 +427,7 @@ export class Range {
         return (
             ours.length === theirs.length &&
             ours.every(
-                (byte, at) => (byte & (kept[at] ?? 0)) === ((theirs[at] ?? 0) & (kept[at] ?? 0)),
+                (byte, at) => (byte & Number(kept[at])) === (Number(theirs[at]) & Number(kept[at])),
             )
         );
     }
@@ -442,7 +442,7 @@ export class Range {
 function masked(address: Address, prefix: number): Address {
     const bytes = address.bytes();
     const kept = mask(bytes.length, prefix);
-    return Address.ofBytes(bytes.map((byte, at) => byte & (kept[at] ?? 0)));
+    return Address.ofBytes(bytes.map((byte, at) => byte & Number(kept[at])));
 }
 
 /** The bits of an address of `address`'s family. */

@@ -17,9 +17,12 @@ export const KINDS: readonly (readonly [Reason, string])[] = [
     ['host_bits', 'the range has a bit set past its prefix'],
 ];
 
+/** What each reason says, by its name: every reason is one of {@link KINDS}. */
+const WORDS = Object.fromEntries(KINDS) as Readonly<Record<Reason, string>>;
+
 /** What `reason` says. */
 export function says(reason: Reason): string {
-    return KINDS.find(([kind]) => kind === reason)?.[1] ?? reason;
+    return WORDS[reason];
 }
 
 /**
