@@ -12,8 +12,9 @@
 //! - no `unsafe`, except in a crate whose row allows it, where each block
 //!   has a `// SAFETY:` line directly above it;
 //! - no type that derives `Debug` or `Serialize` over a field or a variant
-//!   named like a credential, unless what it holds is a `Secret` or a
-//!   `SecretText`, or it is a variant that holds nothing.
+//!   named like a credential, unless what it holds is a `Secret`, a
+//!   `SecretText` or a type built over one of them, such as `http`'s
+//!   `Credential`, or it is a variant that holds nothing.
 //!
 //! What each rule cannot see is written on the function that holds it.
 
@@ -108,6 +109,16 @@ const CREDENTIALS: &str = include_str!("../credentials.txt");
 /// through `expose`.
 const SECRET_TYPES: &[&str] = &["Secret", "SecretText"];
 
+/// The types built over a secret, that hold a credential as the types of
+/// [`SECRET_TYPES`] do: a field of one of these redacts by what it holds,
+/// so a type that derives `Debug` over it prints no credential. A crate's
+/// own wrapper of a secret is named here once, rather than each crate that
+/// holds one keeping it in a `Secret` a second time. A name here is no
+/// promise by itself: wherever a type of that name is declared, every field
+/// it has holds a type of [`SECRET_TYPES`], or the declaration is a
+/// finding, so a type cannot take the name to pass.
+const BUILT_OVER_SECRETS: &[&str] = &["Credential"];
+
 /// The keywords an item starts with. `#[cfg(test)]` marks test code only on
 /// an item: on an expression or a match arm it does not say where the test
 /// code ends, so what follows it is judged as shipped code.
@@ -137,14 +148,17 @@ const ITEM_KEYWORDS: &[&str] = &[
 /// Test code is what follows `#[cfg(test)]`, spelled exactly so, on an item:
 /// up to the end of the item's body, or the whole rest of the file after
 /// `#![cfg(test)]`. `cfg(any(test, …))` is not test code, because it is
-/// also built without `test`. Three things are not seen:
+/// also built without `test`. Four things are not seen:
 ///
 /// - a module file reached through `#[path]`, or declared `#[cfg(test)]`
 ///   inside an inline module, is judged as shipped code;
 /// - `unwrap` and `expect` are refused as calls whatever they are called
 ///   on, so a type here cannot have a method of its own by either name;
 /// - a credential held in a field of a tuple struct, or in a field or a
-///   variant whose name is none of the listed words, is not recognised.
+///   variant whose name is none of the listed words, is not recognised;
+/// - a type of [`BUILT_OVER_SECRETS`] is known by its name, wherever it
+///   is imported from; its declaration is judged in the workspace alone,
+///   so one of that name from outside it passes unread.
 #[must_use]
 pub fn scan(file: &str, text: &str, unsafe_allowed: bool) -> Scan {
     let mut scanner = Scanner {
@@ -475,6 +489,7 @@ impl Scanner<'_> {
         let previous = at.checked_sub(1).and_then(|before| tokens.get(before));
         let next = tokens.get(at + 1);
         match name {
+            "struct" | "enum" | "union" if !in_test => self.built_over(tokens, at),
             "unwrap" | "expect" => {
                 let called = group(next, Delimiter::Parenthesis).is_some();
                 if called && !in_test && !is_ident(previous, "fn") {
@@ -534,6 +549,69 @@ impl Scanner<'_> {
             .any(|above| above.contains("SAFETY:"))
     }
 
+    /// Judges the declaration of a type of [`BUILT_OVER_SECRETS`], whose
+    /// keyword is at `at`: every field it holds, named or not, and what
+    /// every variant carries, holds a type of [`SECRET_TYPES`], so that a
+    /// field of the type redacts as the rule takes it to.
+    fn built_over(&mut self, tokens: &[TokenTree], at: usize) {
+        let Some(name @ TokenTree::Ident(ident)) = tokens.get(at + 1) else {
+            return;
+        };
+        let declared = ident.to_string();
+        if !BUILT_OVER_SECRETS.iter().any(|built| *built == declared) {
+            return;
+        }
+        let enumerated = is_ident(tokens.get(at), "enum");
+        let body = tokens
+            .get(at + 2..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|tree| !is_punct(Some(tree), ';'))
+            .find_map(|tree| {
+                group(Some(tree), Delimiter::Brace)
+                    .or_else(|| group(Some(tree), Delimiter::Parenthesis))
+            })
+            .unwrap_or_default();
+        let mut start = 0;
+        let mut open = Vec::new();
+        while start < body.len() {
+            let end = type_end(&body, start);
+            let part = body
+                .get(after_prelude(&body, start)..end)
+                .unwrap_or_default();
+            let carried = if enumerated {
+                part.iter()
+                    .find_map(|tree| match tree {
+                        TokenTree::Group(inner) => Some(trees(inner.stream())),
+                        TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
+                    })
+                    .unwrap_or_default()
+            } else {
+                part.to_vec()
+            };
+            let holds_nothing = enumerated && carried.is_empty();
+            if !holds_nothing && !holds_secret(&carried, false) {
+                open.push(
+                    part.iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                );
+            }
+            start = end + 1;
+        }
+        if !open.is_empty() {
+            self.find(
+                line(name),
+                Rule::Leak,
+                format!(
+                    "`{declared}` is a type the rules read as built over a secret, so each of its fields holds a Secret or a SecretText, and `{}` does not",
+                    open.join("`, `")
+                ),
+            );
+        }
+    }
+
     /// Judges the fields of the struct, enum or union that starts at `from`
     /// and derives `Debug` or `Serialize`.
     fn leaks(&mut self, tokens: &[TokenTree], from: usize) {
@@ -578,7 +656,7 @@ impl Scanner<'_> {
         // A field that was just named is the same credential.
         let named = self.scan.findings.len() > before;
         let variant = name.to_string();
-        if credential(&variant) && !named && !holds_secret(&carried_tokens) {
+        if credential(&variant) && !named && !holds_secret(&carried_tokens, true) {
             self.find(
                 line(name),
                 Rule::Leak,
@@ -600,7 +678,7 @@ impl Scanner<'_> {
             let end = type_end(tokens, at + 2);
             let field = tree.to_string();
             let kept = tokens.get(at + 2..end).unwrap_or_default();
-            if credential(&field) && !holds_secret(kept) {
+            if credential(&field) && !holds_secret(kept, true) {
                 self.find(
                     line(tree),
                     Rule::Leak,
@@ -850,11 +928,18 @@ fn words(name: &str) -> Vec<String> {
     words
 }
 
-/// Whether a type is, or wraps, one of the redacting types.
-fn holds_secret(kept: &[TokenTree]) -> bool {
+/// Whether a type is, or wraps, one of the redacting types, or, where
+/// `built` is true, a type built over one of them. A type built over a
+/// secret is judged with `built` false: it is built over the redacting
+/// types themselves, so its redaction rests on them rather than on a chain
+/// of names.
+fn holds_secret(kept: &[TokenTree], built: bool) -> bool {
     kept.iter().any(|tree| match tree {
-        TokenTree::Ident(ident) => SECRET_TYPES.iter().any(|name| ident == name),
-        TokenTree::Group(inner) => holds_secret(&trees(inner.stream())),
+        TokenTree::Ident(ident) => {
+            SECRET_TYPES.iter().any(|name| ident == name)
+                || (built && BUILT_OVER_SECRETS.iter().any(|name| ident == name))
+        }
+        TokenTree::Group(inner) => holds_secret(&trees(inner.stream()), built),
         TokenTree::Punct(_) | TokenTree::Literal(_) => false,
     })
 }

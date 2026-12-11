@@ -214,6 +214,63 @@ fn a_credential_in_a_redacting_type_is_not() {
 }
 
 #[test]
+fn a_credential_in_a_type_built_over_a_secret_is_not() {
+    let field = "#[derive(Debug)]\nstruct Target {\n    token: Credential,\n    access_token: Option<lunarlight_http::Credential>,\n}\n";
+    assert_eq!(rules(field), []);
+    let variant = "#[derive(Debug)]\nenum Target {\n    Token(Credential),\n    Server { token: Credential },\n}\n";
+    assert_eq!(rules(variant), []);
+}
+
+#[test]
+fn a_type_built_over_a_secret_holds_nothing_but_secrets() {
+    let held = "#[derive(Debug, Clone)]\npub struct Credential(Secret<String>);\n";
+    assert_eq!(rules(held), []);
+    let named = "pub struct Credential {\n    value: lunarlight_secret::Secret<String>,\n    shown: SecretText,\n}\n";
+    assert_eq!(rules(named), []);
+    let kinds = "pub enum Credential {\n    None,\n    #[doc = \"a token\"]\n    Token(SecretText),\n    Pair { user: Secret<String>, password: Secret<String> },\n}\n";
+    assert_eq!(rules(kinds), []);
+    assert_eq!(
+        rules("pub struct Credential;\n"),
+        [],
+        "it holds nothing to print"
+    );
+    let bare = "pub struct Credential(pub(crate) String);\n";
+    assert_eq!(
+        rules(bare),
+        [(1, Rule::Leak)],
+        "no derive is needed: the name is the promise"
+    );
+    let beside = "#[derive(Debug)]\nstruct Credential<T> {\n    value: Secret<String>,\n    hint: Vec<T>,\n}\n";
+    assert_eq!(
+        rules(beside),
+        [(2, Rule::Leak)],
+        "one field beside a secret"
+    );
+    let carried = "enum Credential {\n    Token(String),\n}\n";
+    assert_eq!(rules(carried), [(1, Rule::Leak)]);
+    let chained = "struct Credential(Box<Credential>);\n";
+    assert_eq!(
+        rules(chained),
+        [(1, Rule::Leak)],
+        "it rests on a redacting type, not on its own name"
+    );
+    let said = scan("src/lib.rs", beside, false);
+    assert_eq!(
+        said.findings.first().map(|finding| finding.what.as_str()),
+        Some(
+            "`Credential` is a type the rules read as built over a secret, so each of its fields holds a Secret or a SecretText, and `hint : Vec < T >` does not"
+        )
+    );
+}
+
+#[test]
+fn a_type_built_over_a_secret_in_test_code_is_not_judged() {
+    let text = "#[cfg(test)]\nmod tests {\n    struct Credential(String);\n}\n";
+    assert_eq!(rules(text), []);
+    assert_eq!(rules("struct Credentials(String);\nfn struct_() {}\n"), []);
+}
+
+#[test]
 fn a_type_that_writes_its_own_debug_is_not_judged() {
     let text = "#[derive(Clone, PartialEq)]\nstruct Login { password: String }\n#[derive(Debug)]\nstruct Unit;\n#[derive(Debug)]\nstruct Pair(String, String);\n";
     assert_eq!(rules(text), []);
