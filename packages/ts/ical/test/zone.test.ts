@@ -1,5 +1,5 @@
 // The zones a calendar's times are read in, as the Rust crate's tests of them hold them.
-import { days } from '@nightworksio/lunarlight-bytes';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, days } from '@nightworksio/lunarlight-bytes';
 import { expect, test } from 'vitest';
 
 import { Calendar } from '../src/index.ts';
@@ -219,6 +219,23 @@ test('a zone of the database is UTC at once and any other through Intl', () => {
     expect(tokyo.instant(Number.MAX_SAFE_INTEGER)).toBeUndefined();
     expect(tokyo.wall(at('9999-12-31T20:00:00Z'))).toBeUndefined();
     expect(database('Etc/UTC').wall(at('2026-01-01T00:00:00Z'))).toBe(wall(2026, 1, 1));
+});
+
+test('an instant is one of those the Rust crate holds, from its first to its last', () => {
+    expect([UTC.instant(EARLIEST_TIMESTAMP), UTC.instant(LATEST_TIMESTAMP)]).toEqual([
+        EARLIEST_TIMESTAMP,
+        LATEST_TIMESTAMP,
+    ]);
+    expect([UTC.instant(EARLIEST_TIMESTAMP - 1), UTC.instant(LATEST_TIMESTAMP + 1)]).toEqual([
+        undefined,
+        undefined,
+    ]);
+    // The last day of 9999 is no day of UTC's instants, but most of it is of Tokyo's.
+    expect(database('Etc/UTC').instant(wall(9999, 12, 31))).toBeUndefined();
+    expect(database('Asia/Tokyo').instant(wall(9999, 12, 31))).toBe(at('9999-12-30T15:00:00Z'));
+    const { zone } = here(observance('STANDARD', '19700101T000000', '+0000', '+0000'));
+    expect(zone.instant(wall(9999, 12, 30, 22))).toBe(LATEST_TIMESTAMP);
+    expect(zone.instant(wall(9999, 12, 30, 22) + 1)).toBeUndefined();
 });
 
 test('a definition that cannot be read is refused on its line', () => {

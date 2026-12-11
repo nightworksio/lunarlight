@@ -8,7 +8,7 @@ import type { Rule } from './rule.ts';
 import type { Component } from './tree.ts';
 import { Duration, When, wallParts, wallSeconds } from './value.ts';
 import { DAY, walk } from './walk.ts';
-import { UTC, type Zone, Zones, database } from './zone.ts';
+import { UTC, type Zone, Zones, database, held } from './zone.ts';
 
 /** The most occurrences one expansion answers; past them it is cut short. */
 export const MOST_OCCURRENCES = 10_000;
@@ -178,7 +178,7 @@ class Expanding {
     place(component: Component, when: When, frame: Frame): number | undefined {
         const name = when.zone();
         if (when.form === 'utc') {
-            return wallSeconds(when);
+            return held(wallSeconds(when));
         }
         if (when.form === 'zoned' && name !== undefined) {
             return this.#zone(component, name).instant(wallSeconds(when));
@@ -223,12 +223,12 @@ class Expanding {
     ): [number, number, Occurrence] | undefined {
         let ends: number | undefined = undefined;
         if ('exact' in length) {
-            ends = starts + length.exact;
+            ends = held(starts + length.exact);
         } else {
             const wall = frame.zone.wall(starts);
             const later =
                 wall === undefined ? undefined : frame.zone.instant(wall + length.days * DAY);
-            ends = later === undefined ? undefined : later + length.seconds;
+            ends = later === undefined ? undefined : held(later + length.seconds);
         }
         const start = form(frame, starts);
         const end = ends === undefined ? undefined : form(frame, ends);
@@ -359,11 +359,15 @@ class Expanding {
             }
             const id = form(frame, at);
             const mover = futures.filter((future) => future[0] < at).at(-1);
-            this.keep(
-                mover === undefined
-                    ? Expanding.occurrence(event, frame, at, own ?? length, id)
-                    : Expanding.occurrence(mover[4], mover[3], at + mover[1], mover[2], id),
-            );
+            if (mover === undefined) {
+                this.keep(Expanding.occurrence(event, frame, at, own ?? length, id));
+                continue;
+            }
+            // A time moved past the instants there are is none.
+            const moved = held(at + mover[1]);
+            if (moved !== undefined) {
+                this.keep(Expanding.occurrence(mover[4], mover[3], moved, mover[2], id));
+            }
         }
     }
 
