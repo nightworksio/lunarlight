@@ -320,6 +320,18 @@ fn a_matrix_message_mentions_by_pills_and_its_mentions() {
         &Ids::default(),
     );
     assert_eq!(title_alone[0]["body"], "t\n\n@ann:example.org");
+    // Only the first message mentions anyone.
+    let parted = bodies(
+        &target.limits(Limits::new().first(60).rest(20)),
+        &Post::new("t", "Hi there\n\nmore text here")
+            .unwrap()
+            .mention(Mention::user("@ann:example.org")),
+        &Ids::default(),
+    );
+    let mentions = |body: &Json| body["body"].as_str().unwrap().ends_with("@ann:example.org");
+    assert!(parted.len() > 1);
+    assert!(mentions(&parted[0]));
+    assert!(!parted[1..].iter().any(mentions));
 }
 
 #[test]

@@ -129,12 +129,14 @@ pub(crate) fn mentioned(head: &Head) -> String {
 
 /// `text` with the mentions of the thread headed by `head` after it,
 /// parted by `between`, where it is the first message and mentions anyone.
+/// The first message opens with its title, which is never empty, so there
+/// is text to part them from.
 fn with_mentions(text: String, head: &Head, first: bool, between: &str) -> String {
     let mentioned = mentioned(head);
-    match (first, mentioned.is_empty(), text.is_empty()) {
-        (true, false, false) => format!("{text}{between}{mentioned}"),
-        (true, false, true) => mentioned,
-        _ => text,
+    if first && !mentioned.is_empty() {
+        format!("{text}{between}{mentioned}")
+    } else {
+        text
     }
 }
 
