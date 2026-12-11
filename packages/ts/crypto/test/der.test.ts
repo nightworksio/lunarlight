@@ -146,6 +146,11 @@ describe('a PEM block', () => {
         }
         const broken = '-----BEGIN A-----\nnot base64!\n-----END A-----\n';
         expect(() => pem.unarmour(broken)).toThrow(expect.objectContaining({ kind: 'armour' }));
-        expect(new pem.PemError('label').message.startsWith('the ')).toBe(true);
+        const kinds = ['armour', 'label', 'private'] as const;
+        expect(kinds.map((kind) => new pem.PemError(kind).message)).toEqual([
+            'the text is not one PEM block with nothing around it',
+            'the label is not printable ASCII with single spaces or hyphens between words',
+            'the block holds a private key, which is read and written as a PrivateKey',
+        ]);
     });
 });

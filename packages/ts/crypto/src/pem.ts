@@ -68,8 +68,7 @@ export function unarmour(text: string): Pem {
         throw new PemError('armour');
     }
     publicLabel(label);
-    const read = unarmoured(text) ?? [];
-    const der = read[1];
+    const der = unarmoured(text)?.[1];
     if (der === undefined) {
         throw new PemError('armour');
     }
