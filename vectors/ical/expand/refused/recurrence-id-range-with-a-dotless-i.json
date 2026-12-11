@@ -1,0 +1,14 @@
+{
+  "component": "ical",
+  "case": "expand/refused/recurrence-id-range-with-a-dotless-i",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261224T080000Z\r\nRECURRENCE-ID;RANGE=THıSANDFUTURE:20261224T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-12-01T00:00:00Z",
+    "until": "2027-01-01T00:00:00Z"
+  },
+  "expect": {
+    "error": "value",
+    "line": 8
+  }
+}
