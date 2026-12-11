@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 // Says whether a package's vectors were answered by the engine a run was for, from what
 // guard/Watch.php wrote during it, and fails where one was not (src/Reached.php). The
-// vectors are those the package's runner answers: a case it passes over (its PASSED_OVER)
-// is run in no mode, so none is asked of it.
+// vectors are those the package's runner answers, through any of its providers (its
+// `answered`): a case it passes over (its PASSED_OVER) is run in no mode, so none is asked
+// of it.
 //
 //   php guard.php <component> <pure|native|mismatch> <record> <runner>
 //
@@ -32,7 +33,7 @@ if (count($runners) !== 1) {
     fwrite(STDERR, "php {$component}: {$runner} declares no single runner of vectors\n");
     exit(2);
 }
-$vectors = array_map(strval(...), array_keys($runners[0]::vectors()));
+$vectors = $runners[0]::answered();
 $complaints = Reached::complaints($mode, $vectors, Reached::read($record));
 foreach ($complaints as $complaint) {
     fwrite(STDERR, "php {$component}: {$mode}: {$complaint}\n");

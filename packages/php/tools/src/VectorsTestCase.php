@@ -56,6 +56,18 @@ abstract class VectorsTestCase extends TestCase
     }
 
     /**
+     * Every case the runner answers, whichever of its providers hands it over: `vectors`, unless
+     * a runner answers some of its cases through a provider of their own. What a guard asks
+     * each run to have answered.
+     *
+     * @return list<string>
+     */
+    public static function answered(): array
+    {
+        return array_map(strval(...), array_keys(static::vectors()));
+    }
+
+    /**
      * The cases of `cases` that start with `start`.
      *
      * @param list<string> $cases
