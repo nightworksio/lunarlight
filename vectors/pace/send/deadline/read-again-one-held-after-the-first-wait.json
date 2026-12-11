@@ -1,0 +1,35 @@
+{
+  "component": "pace",
+  "case": "send/deadline/read-again-one-held-after-the-first-wait",
+  "input": {
+    "deadline_read": [
+      {
+        "from_ms": 0,
+        "deadline_ms": null
+      },
+      {
+        "from_ms": 1000,
+        "deadline_ms": 2500
+      }
+    ],
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 2,
+      "waits_ms": [
+        1000
+      ],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

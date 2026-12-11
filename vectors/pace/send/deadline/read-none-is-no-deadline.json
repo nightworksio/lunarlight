@@ -1,0 +1,30 @@
+{
+  "component": "pace",
+  "case": "send/deadline/read-none-is-no-deadline",
+  "input": {
+    "deadline_read": [],
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        1000,
+        2000
+      ],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}

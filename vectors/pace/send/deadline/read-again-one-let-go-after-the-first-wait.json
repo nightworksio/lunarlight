@@ -1,0 +1,39 @@
+{
+  "component": "pace",
+  "case": "send/deadline/read-again-one-let-go-after-the-first-wait",
+  "input": {
+    "deadline_read": [
+      {
+        "from_ms": 0,
+        "deadline_ms": 2500
+      },
+      {
+        "from_ms": 1000,
+        "deadline_ms": null
+      }
+    ],
+    "answers": [
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      },
+      {
+        "status": 503
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 3,
+      "waits_ms": [
+        1000,
+        2000
+      ],
+      "answer": {
+        "status": 503
+      }
+    }
+  }
+}
