@@ -160,20 +160,3 @@ crates/lunarlight-store-dynamodb/src/table/tests.rs:key
 crates/lunarlight-store-dynamodb/tests/table/modelled.rs:key
 crates/lunarlight-store-spin/src/key.rs:tests::key
 standalone/lunarlight-store-fastly-kv/src/key.rs:tests::key
-
-# Not in Q13: the Fastly KV store copies the Spin store's key coding; one
-# key coding in `store` that both take.
-crates/lunarlight-store-spin/src/key.rs:part
-standalone/lunarlight-store-fastly-kv/src/key.rs:part
-
-# Not in Q13: the Fastly KV store copies the Spin store's key coding.
-crates/lunarlight-store-spin/src/key.rs:read
-standalone/lunarlight-store-fastly-kv/src/key.rs:read
-
-# Not in Q13: the Fastly KV store copies the Spin store's key tests.
-crates/lunarlight-store-spin/src/key.rs:tests::a_key_is_written_and_read_back
-standalone/lunarlight-store-fastly-kv/src/key.rs:tests::a_key_is_written_and_read_back
-
-# Not in Q13: the Fastly KV store copies the Spin store's key tests.
-crates/lunarlight-store-spin/src/key.rs:tests::a_row_of_another_is_no_key
-standalone/lunarlight-store-fastly-kv/src/key.rs:tests::an_item_of_another_is_no_key
