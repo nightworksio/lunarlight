@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http\Tests;
 
+use InvalidArgumentException;
 use Lunarlight\Http\CallError;
 use Lunarlight\Http\CallKind;
 use Lunarlight\Http\IdempotencyKey;
 use Lunarlight\Http\MediaReading;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
+use Lunarlight\Secret\SecretText;
 use PHPUnit\Framework\TestCase;
 
 final class CallTest extends TestCase
@@ -20,6 +22,27 @@ final class CallTest extends TestCase
             ->idempotent(IdempotencyKey::new('k'))
             ->json('{}');
         self::assertSame(['{}', 10, true], [$request->body(), $request->mostBytes, $request->repeatable]);
+    }
+
+    public function testAHeaderWithACarriageReturnOrALineFeedIsRefusedWithoutRepeatingIt(): void
+    {
+        $url = 'https://api.example/';
+        $made = [
+            static fn() => new Request('GET', $url, [['X-Token', SecretText::of("s3cr3t\r\nX-Admin: 1")]]),
+            static fn() => new Request('GET', $url, [['X-Token', SecretText::of("s3cr3t\n")]]),
+            static fn() => new Request('GET', $url, [["X-Token\r", SecretText::of('s3cr3t')]]),
+            static fn() => (new Request('GET', $url))->replacing('X-Token', SecretText::of("\rs3cr3t")),
+        ];
+        foreach ($made as $make) {
+            try {
+                $make();
+                self::fail('the header was taken');
+            } catch (InvalidArgumentException $refused) {
+                self::assertStringNotContainsString('s3cr3t', $refused->getMessage());
+            }
+        }
+        $kept = new Request('GET', 'https://api.example/', [['X-Token', SecretText::of("s3cr3t \t\x7F")]]);
+        self::assertSame("s3cr3t \t\x7F", $kept->header('x-token')?->expose());
     }
 
     public function testARefusalQuotesItsBodyWithheldAndWithWhatIsNotUtf8Replaced(): void

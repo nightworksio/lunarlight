@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use InvalidArgumentException;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
@@ -24,6 +25,11 @@ use SensitiveParameterValue;
  * {@see Request::exposedBody()}, which the client reads, writes it. The client reads at most
  * {@see Request::$mostBytes} of the answer, and hands over a {@see Response} without its body
  * where the answer is longer.
+ *
+ * No header holds a carriage return or a line feed, in its name or its value: a client that writes
+ * it as it is would end the header there, and the rest, which may be what a caller was sent, would
+ * be read as a header of its own or as the request's body. Every request is made here, so it is
+ * refused here, once, whichever client sends it.
  */
 final readonly class Request
 {
@@ -44,6 +50,9 @@ final readonly class Request
      * @param list<array{string, SecretText}> $headers each name and value, in the order they are sent
      * @param string|Secret|null $body the body, or null where it has none: a {@see Secret} where it
      *                                 carries a credential
+     *
+     * @throws InvalidArgumentException where a header's name or value holds a carriage return or a
+     *                                  line feed
      */
     public function __construct(
         #[SensitiveParameter]
@@ -62,6 +71,14 @@ final readonly class Request
          */
         public bool $repeatable = false,
     ) {
+        foreach ($headers as [$name, $value]) {
+            if (strpbrk($name . $value->expose(), "\r\n") !== false) {
+                // Neither is repeated: the value may be a credential, and the name be made of one.
+                throw new InvalidArgumentException(
+                    'a header holds a carriage return or a line feed, which would end it and start another',
+                );
+            }
+        }
         $this->url = SecretText::of($url);
         $this->body = new SensitiveParameterValue($body);
     }
