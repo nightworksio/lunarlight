@@ -163,8 +163,8 @@ export class PublicKey {
      * each with an `alg` that fits it, required here: a signature is checked under the algorithm
      * the key names. Every coordinate is as long as its curve's, a point with one coordinate is
      * `unsupported`, and a key with a private part is `invalid`; a label not read here is passed
-     * over. The bytes are read within the CBOR reader's own limits, the key nested at most two
-     * deep and in at most 64 items.
+     * over. The bytes are read within {@link COSE_KEY_LIMITS}: the CBOR reader's own bounds, the key
+     * nested at most two deep and in at most 64 items.
      *
      * It throws a `KeyError` of `too_large` past those bounds; `encoding` where the bytes are not
      * canonical CBOR, or not a map with a `kty`, an `alg` and each member its type needs, each of
@@ -174,7 +174,7 @@ export class PublicKey {
     static fromCose(bytes: Bytes): CoseKey {
         let document: Document;
         try {
-            document = Document.readPrefix(bytes, new Limits().depth(COSE_DEPTH).items(COSE_ITEMS));
+            document = Document.readPrefix(bytes, COSE_KEY_LIMITS);
         } catch (error) {
             const kind = error instanceof CborError ? error.kind : undefined;
             throw new KeyError(
@@ -527,6 +527,13 @@ const COSE_DEPTH = 2;
 
 /** The most items a COSE key is read with: every label of an RSA private key, and room for more. */
 const COSE_ITEMS = 64;
+
+/**
+ * The bounds a `COSE_Key` is read within, {@link PublicKey.fromCose}'s: a reader that finds where a
+ * key ends, or reads one member of it before the key itself, such as an authenticator's data, holds
+ * it to the same ones, so that no key is read whole by one and refused by the other.
+ */
+export const COSE_KEY_LIMITS: Limits = new Limits().depth(COSE_DEPTH).items(COSE_ITEMS);
 
 /** The COSE numbers of the curves read here. */
 const COSE_CURVES: Readonly<Record<number, Curve>> = { 1: 'P-256', 2: 'P-384' };

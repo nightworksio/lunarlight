@@ -95,6 +95,7 @@ export {
 export { DIGEST_LENGTH, Digest, type Framing, Parts, bucket, rollout } from './parts.ts';
 export { ED25519_SEED_LENGTH, PrivateKey, SharedKey } from './private.ts';
 export {
+    COSE_KEY_LIMITS,
     CoseKey,
     ED25519_LENGTH,
     FEWEST_RSA_BITS,
