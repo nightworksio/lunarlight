@@ -1,0 +1,13 @@
+{
+  "component": "oci",
+  "case": "challenge/token-a-header-cannot-carry",
+  "input": {
+    "registry": "https://registry.example",
+    "repository": "acme/app",
+    "challenge": "Bearer realm=\"https://registry.example/token\"",
+    "token": "{\"token\":\"t\\r\\nX-Other: 1\",\"expires_in\":300}"
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}
