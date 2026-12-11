@@ -56,8 +56,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * `tests/vectors.rs` describes them. The rest of the crate is Rust's alone, and so is
  * `authorization/write/`, the `Basic` value a client sends, which this package does not write.
  *
- * The links read leniently, `link/lenient/`, are passed over: this package, which the extension is
- * to replace, reads links strictly alone.
+ * The links read leniently, `link/lenient/`, are passed over: this package reads links strictly
+ * alone, and the extension carries no `http`, so no PHP engine does.
  */
 final class VectorsTest extends VectorsTestCase
 {
