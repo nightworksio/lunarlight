@@ -2,8 +2,7 @@
 //! the bounds it is read within.
 
 use lunarlight_http::base::origin_of;
-use lunarlight_http::{Base, Flow, Method, Plain, Request, Response, Step, status};
-use url::Url;
+use lunarlight_http::{Base, Flow, Method, NextPageError, Plain, Request, Response, Step, status};
 
 use crate::answer::checked;
 use crate::api::Forge;
@@ -90,7 +89,9 @@ impl<T> Listed<T> {
 /// shows none to the token.
 ///
 /// The next page is the one the page's `Link` names as `next`, read as RFC
-/// 8288 writes it, wherever among its links and in whatever case. Where a
+/// 8288 writes it, wherever among its links and in whatever case, and
+/// resolved against the page as [`Response::next_page`] resolves it: it is
+/// followed only below the API, where the token may go. Where a
 /// page has no `Link` at all, as some of Forgejo's listings do not, the
 /// next is asked for by its number: on GitHub and GitLab after a full page,
 /// and on Forgejo after any page that lists anything, since Forgejo lists
@@ -156,27 +157,33 @@ impl<T> List<T> {
     /// The page after the one `response` answered, which listed `listed`
     /// items in all.
     fn next(&self, response: &Response, listed: usize) -> Result<Option<String>, Error> {
-        let links = response.links().map_err(|_| Error::new(Kind::BadLink))?;
-        if let Some(link) = links.iter().find(|link| link.is("next")) {
-            let next = Url::parse(&self.url)
-                .and_then(|here| here.join(&link.target().expose()))
-                .map_err(|_| Error::new(Kind::BadLink))?;
+        let next = response
+            .next_page(&self.url)
+            .map_err(|refused| match refused {
+                NextPageError::Elsewhere(origin) => Error::at(Kind::Elsewhere, origin),
+                _ => Error::new(Kind::BadLink),
+            })?;
+        if let Some(next) = next {
+            let next = next.expose().to_string();
             let base = self.repository.api().base();
             // The base was read as the caller allowed when it was given:
-            // it is read here again only to tell what is below it.
-            let below = Base::new(base, Plain::Allowed).is_ok_and(|base| base.holds(next.as_str()));
+            // it is read here again only to tell what is below it, which
+            // is more than the page's origin that the next page is held to.
+            let below = Base::new(base, Plain::Allowed).is_ok_and(|base| base.holds(&next));
             if !below {
-                return Err(Error::at(Kind::Elsewhere, origin_of(next.as_str())));
+                return Err(Error::at(Kind::Elsewhere, origin_of(&next)));
             }
-            return Ok(Some(next.into()));
+            return Ok(Some(next));
         }
+        // The links were read whole to find no next page among them.
+        let unlinked = response.links().is_ok_and(|links| links.is_empty());
         let forge = self.repository.forge();
         let page = self.repository.api().read_within().page_on(forge);
         let full = match forge {
             Forge::Forgejo => true,
             Forge::GitHub | Forge::GitLab => listed >= page,
         };
-        Ok((links.is_empty() && full).then(|| {
+        Ok((unlinked && full).then(|| {
             let number = self.pages.saturating_add(1);
             format!("{}&page={number}", self.first)
         }))

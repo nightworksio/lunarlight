@@ -255,6 +255,12 @@ fn a_next_page_outside_the_api_is_refused_with_its_origin() {
             "https://ghe.example/api/v3",
             "<http://ghe.example/api/v3/x>; rel=next",
         ),
+        // A client reads `%2e%2e` as `..`, and the path it sends climbs out
+        // of the API.
+        (
+            "https://ghe.example/api/v3",
+            "</api/v3/repos/%2e%2e/%2E%2E/%2e%2e/admin>; rel=next",
+        ),
     ] {
         let repository = Api::at(Forge::GitHub, base)
             .unwrap()
@@ -272,14 +278,19 @@ fn a_next_page_outside_the_api_is_refused_with_its_origin() {
 
 #[test]
 fn a_link_that_cannot_be_read_is_refused() {
-    for link in ["next", r#"<http://[>; rel="next""#] {
-        let error = read(
-            github(Limits::default()).releases(),
-            &[(200, Some(link), released(&["v1"]))],
-        )
-        .unwrap_err();
-        assert_eq!(error.reason(), Kind::BadLink, "{link}");
-    }
+    let error = read(
+        github(Limits::default()).releases(),
+        &[(200, Some("next"), released(&["v1"]))],
+    )
+    .unwrap_err();
+    assert_eq!(error.reason(), Kind::BadLink);
+    // A next page at no origin is at none that is the API's.
+    let error = read(
+        github(Limits::default()).releases(),
+        &[(200, Some(r#"<http://[>; rel="next""#), released(&["v1"]))],
+    )
+    .unwrap_err();
+    assert_eq!((error.reason(), error.origin()), (Kind::Elsewhere, None));
 }
 
 #[test]
