@@ -245,3 +245,25 @@ fn a_challenge_stands_for_its_lifetime_and_its_last_second() {
     assert_eq!(ceremony.stands(30, at(-30)), Ok(()));
     assert_eq!(ceremony.stands(30, at(31)), Err(Error::new(Kind::Expired)));
 }
+
+#[test]
+fn a_begun_ceremony_shows_neither_its_challenge_nor_its_user() {
+    let random = FakeRandom::of(vec![0xab; CHALLENGE_LENGTH]);
+    let user = User::new(b"handle", "ada@example.org", "Ada Lovelace");
+    let begun = party("")
+        .begin_registration(&random, now(), &user, &[])
+        .unwrap();
+    let shown = format!("{begun:?}");
+    assert_eq!(
+        shown,
+        format!(
+            "Begun {{ ceremony: Ceremony {{ registration: true, issued: {}, .. }}, .. }}",
+            now().as_second()
+        )
+    );
+    let challenge = crate::encoding::encoded(&[0xab; CHALLENGE_LENGTH]);
+    for held in [challenge.as_str(), "ada@example.org", "Ada", "aGFuZGxl"] {
+        assert!(begun.options().contains(held), "{held}");
+        assert!(!shown.contains(held), "{held}");
+    }
+}

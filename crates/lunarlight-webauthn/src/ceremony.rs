@@ -218,10 +218,21 @@ impl Ceremony {
 
 /// A ceremony begun: the options to hand the browser, and the ceremony to
 /// keep until it answers.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Its `Debug` shows the ceremony alone, as the ceremony shows itself: the
+/// options hold its challenge, and the user's names and handle.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Begun {
     options: String,
     ceremony: Ceremony,
+}
+
+impl fmt::Debug for Begun {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Begun")
+            .field("ceremony", &self.ceremony)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Begun {
