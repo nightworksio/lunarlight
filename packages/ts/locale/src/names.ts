@@ -59,7 +59,7 @@ export function keyNamed(name: string): string | undefined {
         for (const kind of ['english', 'own']) {
             words(kind, '|').forEach((held, at) => {
                 if (held !== '') {
-                    found.set(folded(held), keys[at] ?? '');
+                    found.set(folded(held), String(keys[at]));
                 }
             });
         }
