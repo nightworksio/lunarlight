@@ -28,7 +28,9 @@ pub enum Kind {
     /// The user a Microsoft Graph request sends as is empty, `.` or `..`.
     BadUser,
     /// A credential holds a character the header it is sent in cannot
-    /// carry: a Mailgun key a control character, which HTTP Basic cannot.
+    /// carry: a Mailgun key a control character, which HTTP Basic cannot,
+    /// and any other a byte that is not printable ASCII or a space, or a
+    /// space at an end, which a header does not carry as it is written.
     BadCredentials,
     /// An address is beyond ASCII, which the provider does not say it
     /// takes.

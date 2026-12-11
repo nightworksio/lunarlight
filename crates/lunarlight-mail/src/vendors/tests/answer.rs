@@ -6,10 +6,10 @@ use super::*;
 
 fn api(provider: Provider) -> Api {
     match provider {
-        Provider::Postmark => Api::postmark(key()),
-        Provider::Resend => Api::resend(key()),
+        Provider::Postmark => Api::postmark(key()).unwrap(),
+        Provider::Resend => Api::resend(key()).unwrap(),
         Provider::Mailgun => Api::mailgun("mg.example.org", &key()).unwrap(),
-        Provider::Graph => Api::graph_me(key()),
+        Provider::Graph => Api::graph_me(key()).unwrap(),
         Provider::Ses => Api::ses("https://email.us-east-1.amazonaws.com").unwrap(),
     }
 }

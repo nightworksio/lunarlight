@@ -67,8 +67,8 @@ fn sent(api: &Api, message: &Message) -> Request {
 
 #[test]
 fn each_provider_is_reached_at_its_own_base_and_another_only_where_it_is_https() {
-    assert_eq!(Api::postmark(key()).base(), POSTMARK_API);
-    assert_eq!(Api::resend(key()).base(), RESEND_API);
+    assert_eq!(Api::postmark(key()).unwrap().base(), POSTMARK_API);
+    assert_eq!(Api::resend(key()).unwrap().base(), RESEND_API);
     assert_eq!(
         Api::mailgun("mg.example.org", &key()).unwrap().base(),
         MAILGUN_API
@@ -77,7 +77,7 @@ fn each_provider_is_reached_at_its_own_base_and_another_only_where_it_is_https()
         Api::graph("u@example.org", key()).unwrap().base(),
         GRAPH_API
     );
-    assert_eq!(Api::graph_me(key()).provider(), Provider::Graph);
+    assert_eq!(Api::graph_me(key()).unwrap().provider(), Provider::Graph);
     let ses = Api::ses("https://email.eu-west-1.amazonaws.com/").unwrap();
     assert_eq!(ses.base(), "https://email.eu-west-1.amazonaws.com");
     assert_eq!(ses.provider(), Provider::Ses);
@@ -88,6 +88,7 @@ fn each_provider_is_reached_at_its_own_base_and_another_only_where_it_is_https()
     assert_eq!(eu.base(), MAILGUN_EU_API);
     assert_eq!(
         Api::resend(key())
+            .unwrap()
             .at("http://localhost:8025")
             .unwrap()
             .base(),
@@ -99,7 +100,7 @@ fn each_provider_is_reached_at_its_own_base_and_another_only_where_it_is_https()
         "ftp://mail.example",
         "",
     ] {
-        let error = Api::postmark(key()).at(base).unwrap_err();
+        let error = Api::postmark(key()).unwrap().at(base).unwrap_err();
         assert_eq!(
             (error.reason(), error.provider()),
             (Kind::BadUrl, Provider::Postmark)
@@ -129,10 +130,10 @@ fn a_domain_or_a_user_that_no_path_holds_is_refused() {
 #[test]
 fn no_credential_is_shown_by_an_api_or_its_request() {
     let apis = [
-        Api::postmark(key()),
-        Api::resend(key()),
+        Api::postmark(key()).unwrap(),
+        Api::resend(key()).unwrap(),
         Api::mailgun("mg.example.org", &key()).unwrap(),
-        Api::graph_me(key()),
+        Api::graph_me(key()).unwrap(),
     ];
     for api in apis {
         let request = sent(&api, &message().bcc_written());
@@ -152,7 +153,10 @@ fn no_credential_is_shown_by_an_api_or_its_request() {
 
 #[test]
 fn postmark_is_sent_the_parts_its_token_by_name_and_no_empty_field() {
-    let request = sent(&Api::postmark(key()).identified("acme/1"), &message());
+    let request = sent(
+        &Api::postmark(key()).unwrap().identified("acme/1"),
+        &message(),
+    );
     assert_eq!(request.method, Method::Post);
     assert_eq!(
         request.url.expose().as_str(),
@@ -194,7 +198,7 @@ fn postmark_is_sent_the_parts_its_token_by_name_and_no_empty_field() {
         })
     );
     let alone = sent(
-        &Api::postmark(key()),
+        &Api::postmark(key()).unwrap(),
         &letter(&["ops@example.org"], &[], &[]),
     );
     assert_eq!(header(&alone, "User-Agent"), None);
@@ -223,7 +227,10 @@ fn postmark_is_sent_the_html_the_reply_to_the_threading_fields_and_what_is_asked
                 .unwrap(),
         )
         .unwrap();
-    let api = Api::postmark(key()).stream("broadcast").tracking(false);
+    let api = Api::postmark(key())
+        .unwrap()
+        .stream("broadcast")
+        .tracking(false);
     let extras = Extras::new()
         .tag("release")
         .metadata("client-id", "12345")
@@ -260,7 +267,7 @@ fn postmark_is_sent_the_html_the_reply_to_the_threading_fields_and_what_is_asked
             "MessageStream": "broadcast",
         })
     );
-    let tracked = Api::postmark(key()).tracking(true);
+    let tracked = Api::postmark(key()).unwrap().tracking(true);
     let tracked = body(&sent(&tracked, &message()));
     assert_eq!(
         (&tracked["TrackOpens"], &tracked["TrackLinks"]),
@@ -270,7 +277,7 @@ fn postmark_is_sent_the_html_the_reply_to_the_threading_fields_and_what_is_asked
 
 #[test]
 fn postmark_takes_fifty_recipients_one_tag_and_ten_short_metadata_entries() {
-    let api = Api::postmark(key());
+    let api = Api::postmark(key()).unwrap();
     let addresses: Vec<String> = (0..51).map(|at| format!("r{at}@example.org")).collect();
     let listed: Vec<&str> = addresses.iter().map(String::as_str).collect();
     assert!(
@@ -334,7 +341,10 @@ fn resend_is_sent_lists_its_metadata_as_tags_and_its_key_once() {
     let extras = Extras::new()
         .metadata("category", "release")
         .idempotent(&idempotency);
-    let request = Api::resend(key()).request(&written, &extras).unwrap();
+    let request = Api::resend(key())
+        .unwrap()
+        .request(&written, &extras)
+        .unwrap();
     assert_eq!(
         request.url.expose().as_str(),
         "https://api.resend.com/emails"
@@ -369,6 +379,7 @@ fn resend_is_sent_lists_its_metadata_as_tags_and_its_key_once() {
         })
     );
     let bare = Api::resend(key())
+        .unwrap()
         .request(
             &letter(&["ops@example.org"], &[], &[]).text(""),
             &Extras::new(),
@@ -390,9 +401,9 @@ fn resend_is_sent_lists_its_metadata_as_tags_and_its_key_once() {
 #[test]
 fn a_name_stays_one_quoted_string_and_never_names_another_recipient() {
     let written = letter(&["\"Ops, Team\" <team@example.org>"], &[], &[]);
-    let postmark = body(&sent(&Api::postmark(key()), &written));
+    let postmark = body(&sent(&Api::postmark(key()).unwrap(), &written));
     assert_eq!(postmark["To"], json!("\"Ops, Team\" <team@example.org>"));
-    let resend = body(&sent(&Api::resend(key()), &written));
+    let resend = body(&sent(&Api::resend(key()).unwrap(), &written));
     assert_eq!(resend["to"], json!(["\"Ops, Team\" <team@example.org>"]));
     // No name that could close the quoted string or stand for an address
     // reaches a request: the mailbox is refused first.
@@ -414,7 +425,7 @@ fn a_name_stays_one_quoted_string_and_never_names_another_recipient() {
 fn resend_takes_fifty_addresses_in_to_whatever_its_copies() {
     let addresses: Vec<String> = (0..51).map(|at| format!("r{at}@example.org")).collect();
     let listed: Vec<&str> = addresses.iter().map(String::as_str).collect();
-    let api = Api::resend(key());
+    let api = Api::resend(key()).unwrap();
     assert!(
         api.request(&letter(&listed[..50], &listed[50..], &[]), &Extras::new())
             .is_ok()
@@ -428,7 +439,7 @@ fn resend_takes_fifty_addresses_in_to_whatever_its_copies() {
 #[test]
 fn a_named_tag_is_letters_digits_underscores_and_dashes_each_name_once() {
     for api in [
-        Api::resend(key()),
+        Api::resend(key()).unwrap(),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ] {
         let fine = |extras: &Extras| api.request(&message().bcc_written(), extras).is_ok();
@@ -560,6 +571,39 @@ fn a_mailgun_key_http_basic_cannot_carry_is_refused_when_it_is_given() {
 }
 
 #[test]
+fn a_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
+    for token in [
+        "t0ken\n",
+        "t0ken\r\nX-Other: 1",
+        " t0ken",
+        "t0ken ",
+        "",
+        "t\u{f6}ken",
+    ] {
+        let secret = || Secret::new(token.to_owned());
+        for (refused, provider) in [
+            (Api::postmark(secret()).unwrap_err(), Provider::Postmark),
+            (Api::resend(secret()).unwrap_err(), Provider::Resend),
+            (Api::graph_me(secret()).unwrap_err(), Provider::Graph),
+            (
+                Api::graph("u@example.org", secret()).unwrap_err(),
+                Provider::Graph,
+            ),
+        ] {
+            assert_eq!(
+                (refused.reason(), refused.provider()),
+                (Kind::BadCredentials, provider),
+                "{token:?}"
+            );
+        }
+    }
+    // A user that names no mailbox is refused first, as it is the caller's
+    // own text and no secret.
+    let both = Api::graph("..", Secret::new("t\n".to_owned())).unwrap_err();
+    assert_eq!(both.reason(), Kind::BadUser);
+}
+
+#[test]
 fn mailgun_takes_an_address_beyond_ascii_three_tags_and_its_options_within_sixteen_kib() {
     let api = Api::mailgun("mg.example.org", &key()).unwrap();
     assert!(
@@ -656,7 +700,7 @@ fn graph_is_sent_the_message_whole_in_base64_from_its_user_or_from_me() {
     assert_eq!(text(&request), STANDARD.encode(mime.text()));
     assert!(mime.text().contains("\r\nBcc: <hidden@example.org>\r\n"));
     let me = sent(
-        &Api::graph_me(key()).tracking(false),
+        &Api::graph_me(key()).unwrap().tracking(false),
         &letter(&["ops@example.org"], &[], &[]),
     );
     assert_eq!(
@@ -668,6 +712,7 @@ fn graph_is_sent_the_message_whole_in_base64_from_its_user_or_from_me() {
 #[test]
 fn graph_sends_no_blind_copy_its_message_does_not_write() {
     let error = Api::graph_me(key())
+        .unwrap()
         .request(&message(), &Extras::new())
         .unwrap_err();
     assert_eq!(
@@ -751,9 +796,9 @@ fn ses_takes_fifty_recipients() {
 #[test]
 fn an_address_beyond_ascii_goes_through_mailgun_alone() {
     let apis = [
-        Api::postmark(key()),
-        Api::resend(key()),
-        Api::graph_me(key()),
+        Api::postmark(key()).unwrap(),
+        Api::resend(key()).unwrap(),
+        Api::graph_me(key()).unwrap(),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ];
     let from = Message::new(
@@ -783,22 +828,40 @@ fn what_a_provider_does_not_take_is_refused_rather_than_left_out() {
     let mailgun = || Api::mailgun("mg.example.org", &key()).unwrap();
     let key = IdempotencyKey::new("k").unwrap();
     let cases: Vec<(Api, Extras)> = vec![
-        (Api::resend(self::key()), Extras::new().tag("t")),
-        (Api::graph_me(self::key()), Extras::new().tag("t")),
+        (Api::resend(self::key()).unwrap(), Extras::new().tag("t")),
+        (Api::graph_me(self::key()).unwrap(), Extras::new().tag("t")),
         (ses(), Extras::new().tag("t")),
-        (Api::graph_me(self::key()), Extras::new().metadata("k", "v")),
-        (Api::postmark(self::key()), Extras::new().idempotent(&key)),
+        (
+            Api::graph_me(self::key()).unwrap(),
+            Extras::new().metadata("k", "v"),
+        ),
+        (
+            Api::postmark(self::key()).unwrap(),
+            Extras::new().idempotent(&key),
+        ),
         (mailgun(), Extras::new().idempotent(&key)),
-        (Api::resend(self::key()).stream("s"), Extras::new()),
+        (Api::resend(self::key()).unwrap().stream("s"), Extras::new()),
         (ses().stream("s"), Extras::new()),
         (
-            Api::postmark(self::key()).configuration_set("c"),
+            Api::postmark(self::key()).unwrap().configuration_set("c"),
             Extras::new(),
         ),
-        (Api::postmark(self::key()).requiring_tls(), Extras::new()),
-        (Api::resend(self::key()).tracking(false), Extras::new()),
-        (Api::resend(self::key()).tracking(true), Extras::new()),
-        (Api::graph_me(self::key()).tracking(true), Extras::new()),
+        (
+            Api::postmark(self::key()).unwrap().requiring_tls(),
+            Extras::new(),
+        ),
+        (
+            Api::resend(self::key()).unwrap().tracking(false),
+            Extras::new(),
+        ),
+        (
+            Api::resend(self::key()).unwrap().tracking(true),
+            Extras::new(),
+        ),
+        (
+            Api::graph_me(self::key()).unwrap().tracking(true),
+            Extras::new(),
+        ),
     ];
     for (api, extras) in cases {
         let error = api
@@ -816,10 +879,10 @@ fn an_inline_part_needs_html_through_every_provider() {
         .unwrap();
     let written = letter(&["ops@example.org"], &[], &[]).attach(logo).unwrap();
     for api in [
-        Api::postmark(key()),
-        Api::resend(key()),
+        Api::postmark(key()).unwrap(),
+        Api::resend(key()).unwrap(),
         Api::mailgun("mg.example.org", &key()).unwrap(),
-        Api::graph_me(key()),
+        Api::graph_me(key()).unwrap(),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ] {
         assert_eq!(
@@ -835,11 +898,12 @@ fn a_request_over_its_bound_is_refused_by_its_length_before_anything_is_encoded(
         .attach(Attachment::new("data.bin", "application/octet-stream", vec![7; 3000]).unwrap())
         .unwrap();
     let length = Api::postmark(key())
+        .unwrap()
         .request(&written, &Extras::new())
         .unwrap()
         .body
         .len();
-    for api in [Api::postmark(key()), Api::resend(key())] {
+    for api in [Api::postmark(key()).unwrap(), Api::resend(key()).unwrap()] {
         let length = api.request(&written, &Extras::new()).unwrap().body.len();
         assert!(
             api.clone()
@@ -856,7 +920,7 @@ fn a_request_over_its_bound_is_refused_by_its_length_before_anything_is_encoded(
     let mime = written.written(usize::MAX).unwrap().text().len();
     for api in [
         Api::mailgun("mg.example.org", &key()).unwrap(),
-        Api::graph_me(key()),
+        Api::graph_me(key()).unwrap(),
         Api::ses("https://email.eu-west-1.amazonaws.com").unwrap(),
     ] {
         assert!(

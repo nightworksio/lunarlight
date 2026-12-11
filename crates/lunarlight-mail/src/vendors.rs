@@ -42,7 +42,7 @@ pub(crate) mod error;
 mod json;
 mod raw;
 
-use lunarlight_http::{Authorization, Base, IdempotencyKey, Method, Plain, Request};
+use lunarlight_http::{Authorization, Base, Credential, IdempotencyKey, Method, Plain, Request};
 use lunarlight_secret::{Secret, SecretText};
 
 pub use error::{Error, Kind};
@@ -332,28 +332,38 @@ impl Api {
     /// Postmark's Email API at [`POSTMARK_API`], sending through the server
     /// whose server token is `token`
     /// (<https://postmarkapp.com/developer/api/email-api>).
-    #[must_use]
-    pub fn postmark(token: Secret<String>) -> Self {
-        Self::named(
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadCredentials`] where `token` is no [`Credential`] a header
+    /// carries as it is written.
+    pub fn postmark(token: Secret<String>) -> Result<Self, Error> {
+        let token = carried(token, Provider::Postmark)?;
+        Ok(Self::named(
             Provider::Postmark,
             POSTMARK_API,
-            Some(("X-Postmark-Server-Token", SecretText::secret(token))),
+            Some(("X-Postmark-Server-Token", token.value())),
             MOST_POSTMARK_BYTES,
-        )
+        ))
     }
 
     /// Resend's API at [`RESEND_API`], sending with the API key `key`
     /// (<https://resend.com/docs/api-reference/emails/send-email>). Resend
     /// refuses a request that names no `User-Agent`, so a caller whose
     /// client sends none says who it is with [`identified`](Self::identified).
-    #[must_use]
-    pub fn resend(key: Secret<String>) -> Self {
-        Self::named(
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadCredentials`] where `key` is no [`Credential`] a header
+    /// carries as it is written.
+    pub fn resend(key: Secret<String>) -> Result<Self, Error> {
+        let key = carried(key, Provider::Resend)?;
+        Ok(Self::named(
             Provider::Resend,
             RESEND_API,
-            Some(bearer(key)),
+            Some(bearer(&key)),
             MOST_RESEND_BYTES,
-        )
+        ))
     }
 
     /// Mailgun's API at [`MAILGUN_API`], sending as `domain` with the API key
@@ -397,27 +407,33 @@ impl Api {
     ///
     /// [`Kind::BadUser`] where `user` is empty, `.` or `..`, which no path
     /// segment names; any other user is written into the path
-    /// percent-encoded.
+    /// percent-encoded. [`Kind::BadCredentials`] where `token` is no
+    /// [`Credential`] a header carries as it is written.
     pub fn graph(user: &str, token: Secret<String>) -> Result<Self, Error> {
         if matches!(user, "" | "." | "..") {
             return Err(Error::new(Kind::BadUser, Provider::Graph));
         }
         Ok(Self {
             user: Some(user.to_owned()),
-            ..Self::graph_me(token)
+            ..Self::graph_me(token)?
         })
     }
 
     /// Microsoft Graph at [`GRAPH_API`], sending from the mailbox of the
     /// user who signed in, `/me`, with that user's access token `token`.
-    #[must_use]
-    pub fn graph_me(token: Secret<String>) -> Self {
-        Self::named(
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadCredentials`] where `token` is no [`Credential`] a header
+    /// carries as it is written.
+    pub fn graph_me(token: Secret<String>) -> Result<Self, Error> {
+        let token = carried(token, Provider::Graph)?;
+        Ok(Self::named(
             Provider::Graph,
             GRAPH_API,
-            Some(bearer(token)),
+            Some(bearer(&token)),
             MOST_GRAPH_BYTES,
-        )
+        ))
     }
 
     /// Amazon SES's API version 2 at `base`, the endpoint of a region, such
@@ -611,12 +627,19 @@ impl Api {
     }
 }
 
+/// `credential` checked as one a header carries as it is written, which
+/// `provider` takes it in.
+///
+/// # Errors
+///
+/// [`Kind::BadCredentials`] where it is not.
+fn carried(credential: Secret<String>, provider: Provider) -> Result<Credential, Error> {
+    Credential::new(credential).map_err(|_| Error::new(Kind::BadCredentials, provider))
+}
+
 /// `token` as the `Authorization` of a bearer token.
-fn bearer(token: Secret<String>) -> (&'static str, SecretText) {
-    (
-        "Authorization",
-        SecretText::plain("Bearer ").then_secret(token),
-    )
+fn bearer(token: &Credential) -> (&'static str, SecretText) {
+    ("Authorization", token.under("Bearer"))
 }
 
 #[cfg(test)]
