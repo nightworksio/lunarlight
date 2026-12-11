@@ -49,8 +49,9 @@ What is here:
   relying party is built unless its roots are given or a chain that
   reaches none is taken (`Unrooted`), and an Android key is taken only
   where the phone's secure hardware keeps it (`Keystore`), each unless
-  the relying party says otherwise. `android-safetynet` is no longer
-  issued, and is refused as a format not read here.
+  the relying party says otherwise. `android-safetynet` is not read:
+  Google does not issue it, and it is refused as a format not read
+  here.
 - `RelyingParty::register`, which checks a registration and answers
   the passkey's `CredentialRecord`, and
   `RelyingParty::authenticate`, which checks an assertion against

@@ -128,7 +128,7 @@ impl Backup {
 /// certificates to a root the relying party gives for that format, and
 /// `packed` may also be signed by the passkey itself. `compound` carries
 /// statements of the other formats, each checked as its own format is.
-/// `android-safetynet` is not read: it is no longer issued, and is
+/// `android-safetynet` is not read: Google does not issue it, and it is
 /// refused as a format not read here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
