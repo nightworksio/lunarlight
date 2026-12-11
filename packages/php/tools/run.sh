@@ -194,7 +194,7 @@ watched() {
   </extensions>"
   echo "php ${component}: guard: ${mode}"
   php "$@" "${tools}/vendor/bin/phpunit" --configuration="${build}/guard-${mode}.xml" --no-progress "${package}/tests/VectorsTest.php"
-  php "${tools}/guard.php" "$component" "$mode" "$record"
+  php "${tools}/guard.php" "$component" "$mode" "$record" "${package}/tests/VectorsTest.php"
 }
 
 step() {
