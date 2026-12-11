@@ -6,6 +6,7 @@ use lunarlight_store::FailedKind;
 use lunarlight_testkit::conformance::{kv_conformance, lease_conformance};
 
 use super::*;
+use crate::layout::Names;
 
 /// A value, its metadata and its generation.
 type Held = (Vec<u8>, String, u64);
@@ -33,6 +34,10 @@ impl Memory {
 }
 
 impl Items for &Memory {
+    fn name(&self) -> &'static str {
+        "memory"
+    }
+
     fn read(&self, name: &str) -> Result<Option<Item>, StoreError> {
         let item = self.items.lock().unwrap().get(name).cloned();
         if let Some(metadata) = self.between.lock().unwrap().take() {
@@ -125,12 +130,12 @@ fn a_writer_who_comes_between_the_read_and_the_write_wins() {
 fn a_versionstamp_writes_nothing_where_there_is_no_item() {
     let memory = Memory::default();
     let kv = over(&memory);
-    for stamp in ["0123", DELETED] {
+    for stamp in ["0123", Layout::TOMBSTONE] {
         let stamp = Versionstamp(stamp.to_owned());
         let expected = Some(stamp.clone());
         assert_eq!(done(kv.set_if(&key(), b"1".to_vec(), expected)), Ok(None));
         assert_eq!(done(kv.delete_if(&key(), stamp)), Ok(false));
-        memory.put("a~", b"", DELETED);
+        memory.put("a~", b"", Layout::TOMBSTONE);
     }
     assert_eq!(memory.written.lock().unwrap().len(), 2);
 }
@@ -194,4 +199,112 @@ fn nothing_is_written_without_random_bytes() {
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert!(memory.written.lock().unwrap().is_empty());
     assert_eq!(format!("{kv:?}"), "FastlyKv { .. }");
+}
+
+/// The layout of a store another program writes: names joined by `/`, Fastly's
+/// generation as the versionstamp, and its own tombstone.
+fn theirs() -> Layout {
+    Layout {
+        names: Names::Joined('/'),
+        stamps: Stamps::Generation,
+        tombstone: "test:gone".to_owned(),
+    }
+}
+
+fn laid_out(memory: &Memory) -> FastlyKv<&Memory, SystemRandom> {
+    over(memory).laid_out(theirs()).unwrap()
+}
+
+#[test]
+fn the_logic_passes_the_suite_in_another_layout() {
+    done(kv_conformance().run(&laid_out(&Memory::default()))).unwrap();
+    done(lease_conformance().run(&laid_out(&Memory::default()))).unwrap();
+}
+
+#[test]
+fn a_store_written_in_another_layout_reads_as_it_was_written() {
+    let memory = Memory::default();
+    memory.put("records/a", b"1", "");
+    memory.put("records/b", b"", "test:gone");
+    memory.put("records/c/d", b"2", "theirs");
+    let kv = laid_out(&memory);
+    let records = || vec!["records".to_owned()];
+    let at = |part: &str| [records(), vec![part.to_owned()]].concat();
+    let found = done(kv.get(&at("a"))).unwrap().unwrap();
+    assert_eq!(found.value, b"1");
+    assert_eq!(found.versionstamp, Versionstamp("1".to_owned()));
+    assert_eq!(done(kv.get(&at("b"))), Ok(None));
+    let mut listed = done(kv.list(&records())).unwrap();
+    listed.sort_by(|one, other| one.key.cmp(&other.key));
+    let keys: Vec<Vec<String>> = listed.into_iter().map(|pair| pair.key).collect();
+    assert_eq!(keys, [at("a"), [at("c"), vec!["d".to_owned()]].concat()]);
+
+    // A write keeps no metadata, and answers the generation it made.
+    let stale = Some(Versionstamp("2".to_owned()));
+    assert_eq!(done(kv.set_if(&at("a"), b"x".to_vec(), stale)), Ok(None));
+    let set = done(kv.set_if(&at("a"), b"3".to_vec(), Some(found.versionstamp)));
+    assert_eq!(set, Ok(Some(Versionstamp("4".to_owned()))));
+    let held = memory.items.lock().unwrap().get("records/a").cloned();
+    assert_eq!(held, Some((b"3".to_vec(), String::new(), 4)));
+    // A deleted key is made again over its tombstone, at its generation.
+    let made = done(kv.set_if(&at("b"), b"5".to_vec(), None)).unwrap();
+    assert_eq!(made, Some(Versionstamp("5".to_owned())));
+    assert_eq!(
+        memory.written.lock().unwrap().last(),
+        Some(&(Some(2), None))
+    );
+    // A delete leaves the tombstone the layout names.
+    assert_eq!(
+        done(kv.delete_if(&at("a"), Versionstamp("4".to_owned()))),
+        Ok(true)
+    );
+    let held = memory.items.lock().unwrap().get("records/a").cloned();
+    assert_eq!(held, Some((Vec::new(), "test:gone".to_owned(), 6)));
+}
+
+#[test]
+fn a_write_whose_key_was_deleted_since_answers_a_stamp_nothing_holds() {
+    let memory = Memory::default();
+    let kv = laid_out(&memory);
+    memory.put("a", b"", "test:gone");
+    let none = Versionstamp(String::new());
+    assert_eq!(kv.made("a"), Ok(none.clone()));
+    assert_eq!(kv.made("b"), Ok(none.clone()));
+    memory.put("a", b"1", "");
+    assert_eq!(kv.made("a"), Ok(Versionstamp("2".to_owned())));
+    assert_eq!(done(kv.delete_if(&key(), none)), Ok(false));
+}
+
+#[test]
+fn every_error_names_the_store() {
+    let memory = Memory::default();
+    let kv = over(&memory);
+    let error = done(kv.get(&[])).unwrap_err();
+    assert_eq!(
+        error.reason(),
+        "the KV store memory: a key has at least one part"
+    );
+    memory.put("a~", b"", "");
+    for error in [
+        done(kv.get(&key())).unwrap_err(),
+        done(kv.set_if(&key(), Vec::new(), None)).unwrap_err(),
+        done(kv.delete_if(&key(), Versionstamp("s".to_owned()))).unwrap_err(),
+        done(kv.list(&[])).unwrap_err(),
+    ] {
+        assert!(
+            error.reason().starts_with("the KV store memory: "),
+            "{error}"
+        );
+    }
+    let unread = Layout {
+        tombstone: String::new(),
+        ..Layout::default()
+    };
+    let refused = over(&memory).laid_out(unread).err().unwrap();
+    assert!(
+        refused
+            .reason()
+            .starts_with("the KV store memory: the layout: "),
+        "{refused}"
+    );
 }

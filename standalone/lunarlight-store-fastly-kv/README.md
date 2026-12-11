@@ -39,6 +39,11 @@ A deleted key stays in the store for a day as an empty item, because Fastly has 
 delete that names a generation: `FastlyKv::remembering` sets another time. Values
 stay until they are deleted.
 
+A store that another program writes is read in its own `Layout`, which
+`FastlyKv::laid_out` takes: the item at a key named by its parts joined with a
+character, the versionstamp the generation Fastly gives each write, and another
+text as the metadata of a deleted item. Every error names the store it is of.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

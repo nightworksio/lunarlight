@@ -36,6 +36,11 @@
 //! A deleted key stays in the store for a day as an empty item, because Fastly has no
 //! delete that names a generation: [`FastlyKv::remembering`] sets another time. Values
 //! stay until they are deleted.
+//!
+//! A store that another program writes is read in its own [`Layout`], which
+//! [`FastlyKv::laid_out`] takes: the item at a key named by its parts joined with a
+//! character, the versionstamp the generation Fastly gives each write, and another
+//! text as the metadata of a deleted item. Every error names the store it is of.
 
 #![forbid(unsafe_code)]
 
@@ -44,8 +49,10 @@ mod fastly;
 mod items;
 mod key;
 mod kv;
+mod layout;
 
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 pub use crate::fastly::Fastly;
 pub use items::{Item, Items, Write};
 pub use kv::FastlyKv;
+pub use layout::{Layout, Names, Stamps};

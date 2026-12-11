@@ -30,6 +30,9 @@ pub struct Write {
 /// The items of one store, as Fastly keeps them. A port of its own, so that all but
 /// the calls to Fastly runs, and is tested, anywhere.
 pub trait Items: Sync {
+    /// The store's name, which every error of it says.
+    fn name(&self) -> &str;
+
     /// The item `name`, if there is one.
     ///
     /// # Errors

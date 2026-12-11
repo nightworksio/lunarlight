@@ -6,7 +6,10 @@ use lunarlight_store::StoreError;
 use crate::items::{Item, Items, Write};
 
 /// A KV store that is linked to the service.
-pub struct Fastly(KVStore);
+pub struct Fastly {
+    store: KVStore,
+    name: String,
+}
 
 impl Fastly {
     /// Opens the store that the service has as `name`.
@@ -15,15 +18,26 @@ impl Fastly {
     ///
     /// When the service has no such store.
     pub fn open(name: &str) -> Result<Self, StoreError> {
-        let store = KVStore::open(name).map_err(failed)?;
-        let store = store.ok_or_else(|| StoreError::refused("the service has no such store"))?;
-        Ok(Self(store))
+        let named = |error: StoreError| {
+            let reason = format!("the KV store {name}: {}", error.reason());
+            error.with_reason(reason)
+        };
+        let store = KVStore::open(name).map_err(|error| named(failed(error)))?;
+        let unlinked = || named(StoreError::refused("the service has no such store"));
+        Ok(Self {
+            store: store.ok_or_else(unlinked)?,
+            name: name.to_owned(),
+        })
     }
 }
 
 impl Items for Fastly {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
     fn read(&self, name: &str) -> Result<Option<Item>, StoreError> {
-        let mut found = match self.0.lookup(name) {
+        let mut found = match self.store.lookup(name) {
             Ok(found) => found,
             Err(KVStoreError::ItemNotFound) => return Ok(None),
             Err(error) => return Err(failed(error)),
@@ -37,7 +51,11 @@ impl Items for Fastly {
     }
 
     fn write(&self, name: &str, write: Write) -> Result<bool, StoreError> {
-        let mut insert = self.0.build_insert().metadata(&write.metadata);
+        let mut insert = self.store.build_insert();
+        // An item that is written with no metadata keeps none.
+        if !write.metadata.is_empty() {
+            insert = insert.metadata(&write.metadata);
+        }
         insert = match write.replaces {
             Some(generation) => insert.if_generation_match(generation),
             None => insert.mode(InsertMode::Add),
@@ -53,7 +71,7 @@ impl Items for Fastly {
     }
 
     fn names(&self, prefix: &str) -> Result<Vec<String>, StoreError> {
-        let mut list = self.0.build_list();
+        let mut list = self.store.build_list();
         if !prefix.is_empty() {
             list = list.prefix(prefix);
         }
@@ -98,8 +116,12 @@ mod tests {
     }
 
     #[test]
-    fn a_store_the_service_does_not_have_is_refused() {
+    fn a_store_the_service_does_not_have_is_refused_by_its_name() {
         let error = Fastly::open("no-such-store").err().unwrap();
         assert_eq!(error.failed(), FailedKind::Refused);
+        assert_eq!(
+            error.reason(),
+            "the KV store no-such-store: the service has no such store"
+        );
     }
 }

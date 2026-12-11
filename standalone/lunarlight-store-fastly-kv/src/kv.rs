@@ -9,15 +9,14 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::items::{Item, Items, Write};
 use crate::key;
-
-/// The metadata of a key that was deleted. No versionstamp is this short.
-const DELETED: &str = "deleted";
+use crate::layout::{Layout, Stamps};
 
 /// A [`Kv`] over a Fastly KV store. Read the [warning](crate) before choosing it.
 pub struct FastlyKv<I, R> {
     items: I,
     random: R,
     remembered: Duration,
+    layout: Layout,
 }
 
 impl<I: Items, R: Random> FastlyKv<I, R> {
@@ -32,6 +31,7 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
             items,
             random,
             remembered: Self::REMEMBERED,
+            layout: Layout::default(),
         }
     }
 
@@ -57,13 +57,32 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         }
     }
 
+    /// The same store, its items laid out as `layout` says, for a store that
+    /// another program writes as well.
+    ///
+    /// # Errors
+    ///
+    /// When the layout could not be read back: a tombstone that is no text, or
+    /// one a drawn versionstamp may be, or parts joined by `%`.
+    pub fn laid_out(self, layout: Layout) -> Result<Self, StoreError> {
+        let layout = layout.checked().map_err(|error| self.named(error))?;
+        Ok(Self { layout, ..self })
+    }
+
+    /// `error`, saying which store it is of.
+    fn named(&self, error: StoreError) -> StoreError {
+        let reason = format!("the KV store {}: {}", self.items.name(), error.reason());
+        error.with_reason(reason)
+    }
+
     /// The item `name`, deleted or not.
     ///
-    /// One without a versionstamp was written by something else, which would change it
-    /// and not its versionstamp.
+    /// Where versionstamps are drawn, one without a versionstamp was written by
+    /// something else, which would change it and not its versionstamp.
     fn item(&self, name: &str) -> Result<Option<Item>, StoreError> {
         let item = self.items.read(name)?;
-        if item.as_ref().is_some_and(|item| item.metadata.is_empty()) {
+        let drawn = self.layout.stamps == Stamps::Drawn;
+        if drawn && item.as_ref().is_some_and(|item| item.metadata.is_empty()) {
             return Err(StoreError::refused("an item there has no versionstamp"));
         }
         Ok(item)
@@ -72,19 +91,33 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
     /// The item `name`, where it is there and was not deleted.
     fn live(&self, name: &str) -> Result<Option<Item>, StoreError> {
         let item = self.item(name)?;
-        Ok(item.filter(|item| item.metadata != DELETED))
+        Ok(item.filter(|item| !self.deleted(item)))
+    }
+
+    /// Whether `item` marks its key as deleted.
+    fn deleted(&self, item: &Item) -> bool {
+        item.metadata == self.layout.tombstone
+    }
+
+    /// The versionstamp of the value `item` holds.
+    fn stamp(&self, item: &Item) -> Versionstamp {
+        Versionstamp(match self.layout.stamps {
+            Stamps::Drawn => item.metadata.clone(),
+            Stamps::Generation => item.generation.to_string(),
+        })
     }
 
     /// The item `name`, where its versionstamp is `expected`.
     fn holding(&self, name: &str, expected: &Versionstamp) -> Result<Option<Item>, StoreError> {
         let item = self.live(name)?;
-        Ok(item.filter(|item| item.metadata == expected.0))
+        Ok(item.filter(|item| self.stamp(item) == *expected))
     }
 
     fn value(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        Ok(self.live(&key::name(key)?)?.map(|item| Stamped {
+        let name = key::name(self.layout.names, key)?;
+        Ok(self.live(&name)?.map(|item| Stamped {
+            versionstamp: self.stamp(&item),
             value: item.value,
-            versionstamp: Versionstamp(item.metadata),
         }))
     }
 
@@ -94,7 +127,7 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         value: Vec<u8>,
         expected: Option<&Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        let name = key::name(key)?;
+        let name = key::name(self.layout.names, key)?;
         let replaces = if let Some(expected) = expected {
             let Some(item) = self.holding(&name, expected)? else {
                 return Ok(None);
@@ -102,30 +135,47 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
             Some(item.generation)
         } else {
             match self.item(&name)? {
-                Some(item) if item.metadata != DELETED => return Ok(None),
+                Some(item) if !self.deleted(&item) => return Ok(None),
                 item => item.map(|deleted| deleted.generation),
             }
         };
-        let stamp = self.random.bytes(16).map_err(StoreError::unavailable)?;
-        let stamp = key::hex(&stamp);
+        let metadata = match self.layout.stamps {
+            Stamps::Drawn => key::hex(&self.random.bytes(16).map_err(StoreError::unavailable)?),
+            Stamps::Generation => String::new(),
+        };
         let write = Write {
             value,
-            metadata: stamp.clone(),
+            metadata: metadata.clone(),
             kept: None,
             replaces,
         };
-        let written = self.items.write(&name, write)?;
-        Ok(written.then_some(Versionstamp(stamp)))
+        if !self.items.write(&name, write)? {
+            return Ok(None);
+        }
+        Ok(Some(match self.layout.stamps {
+            Stamps::Drawn => Versionstamp(metadata),
+            Stamps::Generation => self.made(&name)?,
+        }))
+    }
+
+    /// The versionstamp of the value just written as `name`, read back, because a
+    /// write does not answer with the generation it made.
+    ///
+    /// Where the key was deleted since, it has none, and the empty text, which no
+    /// generation is, is held by no value.
+    fn made(&self, name: &str) -> Result<Versionstamp, StoreError> {
+        let item = self.live(name)?;
+        Ok(item.map_or_else(|| Versionstamp(String::new()), |item| self.stamp(&item)))
     }
 
     fn delete(&self, key: &[String], expected: &Versionstamp) -> Result<bool, StoreError> {
-        let name = key::name(key)?;
+        let name = key::name(self.layout.names, key)?;
         let Some(item) = self.holding(&name, expected)? else {
             return Ok(false);
         };
         let write = Write {
             value: Vec::new(),
-            metadata: DELETED.to_owned(),
+            metadata: self.layout.tombstone.clone(),
             kept: Some(self.remembered),
             replaces: Some(item.generation),
         };
@@ -133,10 +183,13 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
     }
 
     fn under(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        let prefix = key::prefix(prefix);
+        let names = self.layout.names;
         let mut pairs = Vec::new();
-        for name in self.items.names(&prefix)? {
-            let Some(key) = key::read(&name).filter(|_| name != prefix) else {
+        for name in self.items.names(&key::prefix(names, prefix))? {
+            // The key that the prefix is, and an item of another, are not under it.
+            let Some(key) = key::read(names, &name)
+                .filter(|key| key.len() > prefix.len() && key.starts_with(prefix))
+            else {
                 continue;
             };
             if let Some(item) = self.live(&name)? {
@@ -149,10 +202,10 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
 }
 
 /// Fastly's library waits for each answer itself, so every future here is done the
-/// first time it is asked.
+/// first time it is asked. Each error names the store it is of.
 impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        ready(self.value(key)).await
+        ready(self.value(key).map_err(|error| self.named(error))).await
     }
 
     async fn set_if(
@@ -161,15 +214,20 @@ impl<I: Items, R: Random> Kv for FastlyKv<I, R> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        ready(self.set(key, value, expected.as_ref())).await
+        let set = self.set(key, value, expected.as_ref());
+        ready(set.map_err(|error| self.named(error))).await
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        ready(self.delete(key, &expected)).await
+        ready(
+            self.delete(key, &expected)
+                .map_err(|error| self.named(error)),
+        )
+        .await
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        ready(self.under(prefix)).await
+        ready(self.under(prefix).map_err(|error| self.named(error))).await
     }
 }
 
