@@ -115,6 +115,7 @@ const KEY_CERT_SIGN: u8 = 0x04;
 /// certificates it reads to what an authority may write reads strictly,
 /// and each of the two is refused for its own reason.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Reading {
     /// As RFC 5280 has an authority write a certificate, and a negative
     /// serial number and ECDSA named with a `NULL` parameter too.
