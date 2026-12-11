@@ -3,15 +3,17 @@
 //
 // A block whose label names a private key is refused by both, as `private`: its DER would sit in a
 // plain string or array, which prints what it holds. A private key is read and written by
-// `PrivateKey`, which keeps it in a `Secret`.
+// `PrivateKey`, which keeps it in a `Secret`, and `armourPrivate` writes the block of a PKCS#8 key
+// of any kind from one secret into another.
 //
 // A label is what RFC 7468 allows (section 3): printable ASCII, with a single space or hyphen
 // between two other characters. A block is written in lines of 64 characters, and read as the one
 // block that is the whole of the text, with nothing around it but white space.
 
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
+import { Secret, type SecretBytes } from '@nightworksio/lunarlight-secret';
 
-import { armour as armoured, unarmour as unarmoured } from './der.ts';
+import { PRIVATE_KEY, armour as armoured, unarmour as unarmoured } from './der.ts';
 
 /** Why a block is not written or not read: the name it has in every language. */
 export type PemReason = 'armour' | 'label' | 'private';
@@ -52,6 +54,18 @@ const PRIVATE = 'PRIVATE KEY';
 export function armour(label: string, der: Bytes): string {
     publicLabel(label);
     return armoured(der, label);
+}
+
+/**
+ * The `PRIVATE KEY` block of the PKCS#8 private key `der` (RFC 5958), in lines of 64 characters,
+ * each ending with a line feed: a secret named as `der` is, which the caller exposes to write it
+ * out.
+ *
+ * The DER is written as it is handed over, unread, so a key of any algorithm has its block, one
+ * `PrivateKey` does not read among them; a key it reads is written by `PrivateKey.toPem` alike.
+ */
+export function armourPrivate(der: SecretBytes): Secret {
+    return new Secret(armoured(der.expose(), PRIVATE_KEY), der.name);
 }
 
 /**

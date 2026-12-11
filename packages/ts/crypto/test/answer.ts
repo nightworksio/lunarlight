@@ -123,6 +123,10 @@ export async function answer(input: Fields): Promise<unknown> {
         fields(input, ['case', 'label', 'der']);
         return pem.armour(text(input['label']), fromBase64(text(input['der'])) ?? new Uint8Array());
     }
+    if (path.startsWith('pem/private/')) {
+        fields(input, ['case', 'der', 'name']);
+        return pemPrivate(input);
+    }
     if (path.startsWith('pem/unarmour/')) {
         fields(input, ['case', 'text']);
         const read = pem.unarmour(text(input['text']));
@@ -451,4 +455,21 @@ function never(): never {
 /** A digest as `parts/` and `digest/` write one, whole and half. */
 function written(digest: Digest): { hex: string; half: string } {
     return { hex: digest.hex(), half: digest.halfHex() };
+}
+
+/**
+ * What `pem/private/` answers: the label and the lines of the block between its `BEGIN` and its
+ * `END`, and how the secret it is in is shown.
+ */
+function pemPrivate(input: Fields): unknown {
+    const der = fromBase64(text(input['der'])) ?? new Uint8Array();
+    const name = input['name'] === undefined ? undefined : text(input['name']);
+    const block = pem.armourPrivate(new SecretBytes(der, name));
+    const lines = block.expose().split('\n');
+    const [ending, end] = [lines.pop(), lines.pop()];
+    const label = /^-----BEGIN (.*)-----$/.exec(lines.shift() ?? '')?.[1];
+    if (ending !== '' || end !== `-----END ${label ?? ''}-----` || lines.join('') !== base64(der)) {
+        throw new TypeError('the block is not the DER between a BEGIN and an END of its label');
+    }
+    return { label, lines, shown: block.redacted() };
 }

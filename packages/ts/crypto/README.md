@@ -107,6 +107,10 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
 - `der` reads DER one element at a time, in the one spelling DER gives each,
   with tag numbers of more than one byte; a tag is one number, its class and
   form above 2^28 (`der.tag`, `der.explicit`, `der.implicit`).
+- `pem` writes and reads RFC 7468's armour for anything public, and refuses
+  a private key's block; `pem.armourPrivate` writes a PKCS#8 key's
+  `PRIVATE KEY` block, of a key of any kind, from a `SecretBytes` into a
+  `Secret` named as it is.
 - `signatureFromDer` and `signatureToDer` turn an ECDSA signature between
   DER and the fixed length JWS and WebCrypto write.
 - `AgreementPublicKey` and `AgreementPrivateKey` are the halves of an ECDH

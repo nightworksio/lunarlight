@@ -1,9 +1,10 @@
 // The DER reader `der` exports: tags of every class and form, numbers of more than one byte, and
 // what is not read left where it was.
 import { Document } from '@nightworksio/lunarlight-cbor';
+import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test, vi } from 'vitest';
 
-import { INTEGER, MOST_TAG_NUMBER, write } from '../src/der.ts';
+import { INTEGER, MOST_TAG_NUMBER, PRIVATE_KEY, armour, write } from '../src/der.ts';
 import { CoseKey, KeyError, ML_DSA_44_LENGTH, PublicKey, der, pem } from '../src/index.ts';
 
 const bytes = (...values: number[]): Uint8Array<ArrayBuffer> => Uint8Array.from(values);
@@ -131,6 +132,23 @@ describe('a PEM block', () => {
             const block = `-----BEGIN ${label}-----\nnot base64!\n-----END ${label}-----\n`;
             expect(() => pem.unarmour(block)).toThrow(expect.objectContaining({ kind: 'private' }));
         }
+    });
+
+    test('of a private key is written from one secret into another, named as it is', () => {
+        const der = Uint8Array.from({ length: 100 }, (_, at) => at);
+        const block = pem.armourPrivate(SecretBytes.named('SIGNING_KEY', der));
+        expect(block.name).toBe('SIGNING_KEY');
+        expect(String(block)).toBe('[REDACTED:SIGNING_KEY]');
+        expect(block.expose()).toBe(armour(der, PRIVATE_KEY));
+        expect(
+            block
+                .expose()
+                .split('\n')
+                .map((line) => line.length),
+        ).toEqual([27, 64, 64, 8, 25, 0]);
+        const unnamed = pem.armourPrivate(SecretBytes.of(bytes()));
+        expect(unnamed.name).toBeUndefined();
+        expect(unnamed.expose()).toBe(armour(bytes(), PRIVATE_KEY));
     });
 
     test('has a label RFC 7468 allows, and is one block alone', () => {

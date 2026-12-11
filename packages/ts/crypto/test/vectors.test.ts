@@ -13,6 +13,7 @@ test('every vector of algorithm/, der/, der-write/, pem/, cose-key/, key/, ecdsa
         'der-write/',
         'pem/armour/',
         'pem/unarmour/',
+        'pem/private/',
         'cose-key/',
         'key/private/',
         'key/takes/',
