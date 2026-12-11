@@ -13,7 +13,7 @@ use std::time::Duration;
 use lunarlight_http::MediaReading;
 use lunarlight_http::Response;
 use lunarlight_http::percent::{Kept, encode};
-use lunarlight_json::{Document, Limits, Node, Options, Step, Value, parse};
+use lunarlight_json::{Document, Limits, Node, Options, Step, TimeUnit, Value, parse};
 use lunarlight_slack::Refusal;
 
 use crate::error::{Error, Kind};
@@ -330,20 +330,18 @@ const fn slack_kind(refusal: Refusal) -> Kind {
 /// Matrix's `retry_after_ms`, each where its body names one, else its
 /// `Retry-After`, else when its rate limit resets, as Mastodon's
 /// `X-RateLimit-Reset` names it.
+///
+/// A body's number is read as `lunarlight-json` reads a span of time: in
+/// decimal as it is written, a fraction and an exponent included, so that
+/// `2500.5` milliseconds is 2.5005 seconds here as wherever a body's wait
+/// is read.
 fn waited(vendor: Vendor, read: Option<&Document<'_>>, response: &Response) -> Option<Duration> {
-    // A body that is not read, or names no number, leaves the wait to the
-    // headers.
-    let number = |name: &str| match read.and_then(|read| member(read, name))?.value() {
-        Value::Number(written) => Some(written.to_owned()),
-        _ => None,
-    };
+    // A body that is not read, or names no number of no less than nothing,
+    // leaves the wait to the headers.
+    let number = |name: &str, unit: TimeUnit| member(read?, name)?.duration(unit);
     let named = match vendor {
-        Vendor::Discord => number("retry_after")
-            .and_then(|seconds| seconds.parse::<f64>().ok())
-            .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok()),
-        Vendor::Matrix => number("retry_after_ms")
-            .and_then(|millis| millis.parse::<u64>().ok())
-            .map(Duration::from_millis),
+        Vendor::Discord => number("retry_after", TimeUnit::Seconds),
+        Vendor::Matrix => number("retry_after_ms", TimeUnit::Millis),
         Vendor::Slack | Vendor::Teams | Vendor::Mastodon => None,
     };
     named

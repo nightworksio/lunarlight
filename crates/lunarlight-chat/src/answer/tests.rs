@@ -498,6 +498,38 @@ fn a_vendor_s_code_names_the_kind_whatever_the_status_says() {
     }
 }
 
+/// A wait in a body is read as `lunarlight-json` reads a span of time, a
+/// fraction and an exponent as they are written, and before the headers.
+#[test]
+fn a_wait_the_body_names_is_read_as_it_is_written() {
+    let [_, _, _, discord, _, matrix, _] = targets();
+    for (target, body, wait) in [
+        (
+            &matrix,
+            r#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":2500.5}"#,
+            Duration::from_micros(2_500_500),
+        ),
+        (
+            &matrix,
+            r#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":1e3}"#,
+            Duration::from_secs(1),
+        ),
+        (
+            &discord,
+            r#"{"retry_after":2.5e-1}"#,
+            Duration::from_millis(250),
+        ),
+        (
+            &discord,
+            r#"{"retry_after":0.1}"#,
+            Duration::from_millis(100),
+        ),
+    ] {
+        let response = answer(429, &[("Retry-After", "9")], body);
+        assert_eq!(refused(target, &response).2, Some(wait), "{body}");
+    }
+}
+
 #[test]
 fn a_wait_the_body_does_not_name_is_the_one_the_headers_give() {
     let [_, _, _, discord, _, matrix, _] = targets();
@@ -510,6 +542,11 @@ fn a_wait_the_body_does_not_name_is_the_one_the_headers_give() {
             &matrix,
             r#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":"soon"}"#,
         ),
+        (
+            &matrix,
+            r#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":-5}"#,
+        ),
+        (&discord, r#"{"retry_after":1e400}"#),
     ] {
         let response = answer(429, &[("Retry-After", "7")], body);
         assert_eq!(
