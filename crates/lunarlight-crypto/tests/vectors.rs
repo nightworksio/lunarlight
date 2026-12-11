@@ -337,8 +337,8 @@ mod runner {
     use lunarlight_crypto::vapid::{self, Claims, Subject, VapidError, VapidKey};
     use lunarlight_crypto::{
         AgreementPrivateKey, AgreementPublicKey, Algorithm, AuthSecret, BoxPrivateKey,
-        BoxPublicKey, Coding, Curve, Digest, Framing, Hash, Jwk, JwkSet, Limits, Parts, PrivateKey,
-        PublicKey, Sealing, SharedKey, SigningKey, Subscription, bucket, rollout,
+        BoxPublicKey, Coding, Curve, Jwk, JwkSet, Limits, PrivateKey, PublicKey, Sealing,
+        SharedKey, SigningKey, Subscription, bucket, rollout,
     };
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_secret::Secret;
@@ -347,6 +347,7 @@ mod runner {
     use serde_json::{Value, json};
 
     mod der;
+    mod digest;
     mod x509;
 
     fn text(value: &Value) -> &str {
@@ -841,43 +842,6 @@ mod runner {
         }))
     }
 
-    /// The digest of `parts/`, whole and half.
-    fn parts(input: &Value) -> Value {
-        let framing = Framing::from_name(text(&input["framing"])).unwrap();
-        let mut parts = match input["tag"].as_str() {
-            Some(tag) => Parts::new(framing, tag),
-            None => Parts::untagged(framing),
-        };
-        for part in input["parts"].as_array().unwrap() {
-            parts.push(text(part));
-        }
-        written(&parts.digest())
-    }
-
-    /// The digest of `digest/`.
-    fn of_bytes(input: &Value) -> Value {
-        let digest = match input.get("hex") {
-            Some(written) => Digest::of(unhex(written)),
-            None => Digest::of(text(&input["text"])),
-        };
-        written(&digest)
-    }
-
-    /// The digest of `hash/`, by the hash it names.
-    fn hashed(input: &Value) -> Value {
-        let hash = Hash::from_name(text(&input["hash"])).unwrap();
-        let bytes = match input.get("hex") {
-            Some(written) => unhex(written),
-            None => text(&input["text"]).as_bytes().to_vec(),
-        };
-        json!(hex(&hash.digest(&bytes)))
-    }
-
-    /// A digest as `parts/` and `digest/` write one, whole and half.
-    fn written(digest: &Digest) -> Value {
-        json!({ "hex": digest.hex(), "half": digest.half_hex() })
-    }
-
     /// The bucket of `bucket/`.
     fn in_bucket(input: &Value) -> Value {
         let count = u32::try_from(input["count"].as_u64().unwrap()).unwrap();
@@ -981,11 +945,11 @@ mod runner {
         } else if case.starts_with("vapid/token/") {
             vapid_token(input)
         } else if case.starts_with("parts/") {
-            Ok(parts(input))
+            Ok(digest::parts(input))
         } else if case.starts_with("digest/") {
-            Ok(of_bytes(input))
+            Ok(digest::of_bytes(input))
         } else if case.starts_with("hash/") {
-            Ok(hashed(input))
+            Ok(digest::hashed(input))
         } else if case.starts_with("bucket/") {
             Ok(in_bucket(input))
         } else if case.starts_with("rollout/") {
