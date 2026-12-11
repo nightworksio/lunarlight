@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-pgp-public-key-block",
+  "input": {
+    "label": "PGP PUBLIC KEY BLOCK",
+    "der": "AQ=="
+  },
+  "expect": {
+    "ok": "-----BEGIN PGP PUBLIC KEY BLOCK-----\nAQ==\n-----END PGP PUBLIC KEY BLOCK-----\n"
+  }
+}

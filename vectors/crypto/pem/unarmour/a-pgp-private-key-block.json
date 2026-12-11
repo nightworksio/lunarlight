@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "pem/unarmour/a-pgp-private-key-block",
+  "input": {
+    "text": "-----BEGIN PGP PRIVATE KEY BLOCK-----\nAQ==\n-----END PGP PRIVATE KEY BLOCK-----\n"
+  },
+  "expect": {
+    "error": "private"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pem/armour/a-pgp-private-key-block",
+  "input": {
+    "label": "PGP PRIVATE KEY BLOCK",
+    "der": "AQ=="
+  },
+  "expect": {
+    "error": "private"
+  }
+}
