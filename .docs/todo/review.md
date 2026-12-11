@@ -342,5 +342,11 @@ Each item was run or read back against its code.
 - [ ] **Q16.20 Copies already known.** (S each) fastly-kv's and
       store-spin's escaped key coding, into `store`; oauth's `is_code`
       beside `slack::is_code`; `crypto::vapid` writing a JWT by hand
-      beside `jws::Claims` (its header order is RFC 8292's).
-
+      beside `jws::Claims` (its header order is RFC 8292's); PHP
+      webhook's `Internal\Text::cut` beside `Bytes\Text::cut`.
+- [ ] **Q16.21 PHP runners hand a header's NUL over as its stand-in.**
+      (agent: `lunarlight-bindings`, S) `Input::list()` passes lists over
+      raw, so a NUL in a vector's `headers` reaches activitypub, forge,
+      oauth, http, cassette and others as U+10FFFD; webhook's two
+      runners turn it back (91a51536). Change: `Input` turns it back
+      for every runner, in one place.
