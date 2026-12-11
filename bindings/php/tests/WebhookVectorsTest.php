@@ -38,7 +38,9 @@ final class WebhookVectorsTest extends VectorsTestCase
             [$name, $value] = $header;
             self::assertIsString($name);
             self::assertIsString($value);
-            $headers[$name][] = $value;
+            // A list is handed over as it was read, so a U+0000 in a header is still what
+            // stands for it.
+            $headers[$name][] = str_replace(Vector::NUL, "\0", $value);
         }
         $now = new DateTimeImmutable($input->text('now'));
         // A token is read without the body it came with, which is read all the same.
