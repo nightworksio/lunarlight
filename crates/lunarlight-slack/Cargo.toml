@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-slack"
-description = "What Slack's Web API means by the error codes it answers with: a refused token, a rate limit, something gone, a message too long, Slack down"
+description = "Where Slack's Web API is, and what it means by the error codes it answers with: a refused token, a rate limit, something gone, a message too long, Slack down"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

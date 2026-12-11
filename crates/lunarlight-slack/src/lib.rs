@@ -1,5 +1,5 @@
-//! Layer 0, base: what Slack's Web API means by the error codes it answers
-//! with.
+//! Layer 0, base: where Slack's Web API is, and what it means by the error
+//! codes it answers with.
 //!
 //! Slack refuses a call with a code, `{"ok": false, "error": "invalid_auth"}`
 //! from a method of its Web API and the bare word from an incoming webhook,
@@ -25,11 +25,19 @@
 //! says whether a word is written as Slack writes a code at all, so that a
 //! caller quotes a code in its own error and never whatever else a body
 //! held.
+//!
+//! [`API`] is where the Web API is, the one base that posting a message and
+//! asking for a connection both write a method's address below.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
+
+/// Where Slack's Web API is (<https://docs.slack.dev/apis/web-api/>), with
+/// no `/` at its end: a method is at `{API}/{method}`, as
+/// `https://slack.com/api/chat.postMessage`.
+pub const API: &str = "https://slack.com/api";
 
 /// The longest error code that is read as one: Slack's are a few words
 /// joined by `_`, and a longer word is something else.
@@ -171,6 +179,14 @@ mod tests {
         assert_eq!(
             names,
             ["token", "rate_limited", "gone", "too_large", "down"]
+        );
+    }
+
+    #[test]
+    fn a_method_is_written_below_the_api() {
+        assert_eq!(
+            format!("{API}/chat.postMessage"),
+            "https://slack.com/api/chat.postMessage"
         );
     }
 

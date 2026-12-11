@@ -1,7 +1,7 @@
 # lunarlight-slack
 
-Layer 0, base: what Slack's Web API means by the error codes it answers
-with.
+Layer 0, base: where Slack's Web API is, and what it means by the error
+codes it answers with.
 
 Slack refuses a call with a code, `{"ok": false, "error": "invalid_auth"}`
 from a method of its Web API and the bare word from an incoming webhook,
@@ -27,6 +27,9 @@ not listed means nothing more than the status it came with. `is_code`
 says whether a word is written as Slack writes a code at all, so that a
 caller quotes a code in its own error and never whatever else a body
 held.
+
+`API` is where the Web API is, the one base that posting a message and
+asking for a connection both write a method's address below.
 
 ## Lunarlight
 
