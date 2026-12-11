@@ -58,14 +58,16 @@ crate::suite! {
     /// What every [`Dialer`] and the [`Stream`]s it makes do: bytes go
     /// both ways and a closed connection reads nothing; TLS from the first
     /// byte and TLS turned on in place are each said and checked, and turn
-    /// once; bytes received before TLS began are never read as if they came
-    /// over it; a read given up on loses nothing; a dial held to no address
-    /// reaches nothing; and no secret is written before the stream is
-    /// secured, unless its dial allows cleartext.
+    /// once; TLS that fails to begin secures nothing; bytes received
+    /// before TLS began are never read as if they came over it; a read
+    /// given up on loses nothing; a dial held to no address reaches
+    /// nothing; and no secret is written before the stream is secured,
+    /// unless its dial allows cleartext.
     pub fn stream_conformance<P: StreamPeer>:
         bytes_go_both_ways_and_a_closed_connection_reads_nothing,
         tls_from_the_first_byte_is_said_and_turns_no_more,
         a_connection_turned_to_tls_says_so_and_turns_once,
+        tls_that_fails_to_begin_secures_nothing,
         bytes_received_before_tls_are_never_read_as_if_over_it,
         a_read_given_up_on_loses_nothing,
         a_dial_held_to_no_address_reaches_nothing,
@@ -171,6 +173,44 @@ async fn a_connection_turned_to_tls_says_so_and_turns_once<P: StreamPeer>(
     reads(&mut stream, "235\r\n").await?;
     stream.close().await;
     served.await
+}
+
+/// A server that answers TLS with text: the stream is not secured, so a
+/// secret is not written over it, and it reads nothing more.
+async fn tls_that_fails_to_begin_secures_nothing<P: StreamPeer>(peer: &P) -> Result<(), Failure> {
+    let script = vec![
+        Said::Sends(bytes("ready\r\n")),
+        Said::Pauses,
+        Said::Sends(bytes("this is no TLS\r\n")),
+        Said::Closes,
+    ];
+    let (dial, served) = peer.serve(script, false);
+    let mut stream = peer.dialer().dial(dial).await?;
+    reads(&mut stream, "ready\r\n").await?;
+    ensure(
+        stream.start_tls().await.is_err(),
+        "TLS was said to begin with a server that speaks none",
+    )?;
+    ensure(
+        !stream.secured(),
+        "a connection whose TLS failed says it is secured",
+    )?;
+    let secret = SecretText::secret(Secret::new("hunter2")).then("\r\n");
+    let refused = stream.write(secret).await;
+    ensure(
+        refused.is_err_and(|error| error.unanswered() == UnansweredKind::Refused),
+        "a secret was written over a connection whose TLS failed",
+    )?;
+    let mut buffer = [0; 16];
+    ensure(
+        !matches!(stream.read(&mut buffer).await, Ok(read) if read > 0),
+        "a connection whose TLS failed read on",
+    )?;
+    stream.close().await;
+    // The server heard the client's hello where it scripted nothing: what
+    // it says is no part of this case.
+    drop(served);
+    Ok(())
 }
 
 /// RFC 3207 §6: what a server, or one in between, sent after its answer to

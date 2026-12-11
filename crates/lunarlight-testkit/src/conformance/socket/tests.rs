@@ -63,6 +63,7 @@ fn a_dialer_that_reaches_nothing_fails_every_case_that_needs_a_connection() {
             "bytes go both ways and a closed connection reads nothing",
             "tls from the first byte is said and turns no more",
             "a connection turned to tls says so and turns once",
+            "tls that fails to begin secures nothing",
             "bytes received before tls are never read as if over it",
             "a read given up on loses nothing",
             "no secret is written before the stream is secured",
