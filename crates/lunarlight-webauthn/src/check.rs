@@ -2,8 +2,8 @@
 //! Authentication's sections 7.1 and 7.2.
 
 use jiff::Timestamp;
-use lunarlight_cbor::{Document, Limits};
-use lunarlight_crypto::{Algorithm, Digest, PublicKey, Verifier};
+use lunarlight_cbor::Document;
+use lunarlight_crypto::{Algorithm, COSE_KEY_LIMITS, Digest, PublicKey, Verifier};
 
 use crate::attestation::{AttestationObject, Signed, checked, holds};
 use crate::auth_data::AuthenticatorData;
@@ -300,7 +300,7 @@ impl RelyingParty {
 /// names one as an integer: read before the key itself, so that a key of
 /// an algorithm the relying party does not take is refused for that.
 fn named_algorithm(key: &[u8]) -> Option<i64> {
-    let document = Document::read(key, Limits::new().depth(2).items(64)).ok()?;
+    let document = Document::read(key, COSE_KEY_LIMITS).ok()?;
     document.root().map()?.integer(3)?.integer()?.to_i64()
 }
 

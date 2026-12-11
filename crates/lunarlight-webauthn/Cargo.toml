@@ -15,8 +15,6 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
-# An AAGUID written as the text of a UUID.
-base16ct.workspace = true
 # The bytes of the options, the responses, the ceremonies and the records,
 # in base64url as Web Authentication's JSON writes them.
 base64.workspace = true
@@ -27,6 +25,8 @@ lunarlight-cbor.workspace = true
 # The passkey's key in its COSE form, the port its signatures are checked
 # through, and the SHA-256 of the client data and of the relying party's id.
 lunarlight-crypto.workspace = true
+# An AAGUID written as the text of a UUID, and read back.
+lunarlight-http.workspace = true
 # The settings and formats found again by the names they are written as.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
@@ -42,6 +42,8 @@ sha1.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
+# The bytes of the examples and of the extensions answered, written in hex.
+base16ct.workspace = true
 # The keys of the specification's examples, and signatures made with them.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "ml-dsa", "rsa", "sha1"] }
 # The private key an example signs with, handed over as a secret.

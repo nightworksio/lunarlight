@@ -1213,11 +1213,11 @@ version = "0.0.0"
 name = "lunarlight-webauthn"
 version = "0.0.0"
 dependencies = [
- "base16ct",
  "base64",
  "jiff",
  "lunarlight-cbor",
  "lunarlight-crypto",
+ "lunarlight-http",
  "lunarlight-named",
  "lunarlight-rand",
  "serde_json",

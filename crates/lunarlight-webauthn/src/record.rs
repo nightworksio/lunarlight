@@ -1,9 +1,10 @@
 //! What a relying party keeps of a passkey once it is registered.
 
 use lunarlight_crypto::{CoseKey, PublicKey};
+use lunarlight_http::idempotency::uuid_text;
 use serde_json::{Map, Value, json};
 
-use crate::encoding::{decoded, encoded, from_uuid, uuid};
+use crate::encoding::{decoded, encoded, from_uuid};
 use crate::error::{Error, Kind};
 use crate::party::Format;
 
@@ -116,7 +117,7 @@ impl CredentialRecord {
     #[must_use]
     pub fn to_json(&self) -> String {
         json!({
-            "aaguid": uuid(&self.aaguid),
+            "aaguid": uuid_text(&self.aaguid),
             "algorithm": self.algorithm,
             "attestation": self.attestation.name(),
             "backup_eligible": self.backup_eligible,

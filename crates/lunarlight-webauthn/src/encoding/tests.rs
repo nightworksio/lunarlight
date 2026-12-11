@@ -13,7 +13,7 @@ fn base64url_has_one_spelling() {
 #[test]
 fn an_aaguid_is_written_as_a_uuid_in_lower_case() {
     let bytes: [u8; 16] = core::array::from_fn(|at| u8::try_from(at * 17).unwrap());
-    let text = uuid(&bytes);
+    let text = uuid_text(&bytes);
     assert_eq!(text, "00112233-4455-6677-8899-aabbccddeeff");
     assert_eq!(from_uuid(&text), Some(bytes));
     for text in [

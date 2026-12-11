@@ -2,6 +2,7 @@
 //! signs.
 
 use lunarlight_cbor::{Document, Limits};
+use lunarlight_crypto::COSE_KEY_LIMITS;
 
 use crate::error::{Error, Kind};
 
@@ -32,10 +33,6 @@ const EXTENSION_DEPTH: usize = 3;
 
 /// The most items the extensions are read with.
 const EXTENSION_ITEMS: usize = 64;
-
-/// How deep a passkey's key is read, and how many items, as
-/// `lunarlight-crypto` reads a COSE key.
-const KEY_LIMITS: Limits = Limits::new().depth(2).items(64);
 
 /// The authenticator data, read: the hash of the relying party's id, the
 /// flags, the signature counter, and the passkey's id and key and the
@@ -88,7 +85,9 @@ impl<'a> AuthenticatorData<'a> {
             let (length, rest) = rest.split_at_checked(2)?;
             let length = usize::from(u16::from_be_bytes(length.try_into().ok()?));
             let (id, rest) = rest.split_at_checked(length)?;
-            let key = Document::read_prefix(rest, KEY_LIMITS).ok()?.length();
+            // Where the key ends is found within the bounds `lunarlight-crypto`
+            // reads it within, so that a key found here is one it reads whole.
+            let key = Document::read_prefix(rest, COSE_KEY_LIMITS).ok()?.length();
             let (key, rest) = rest.split_at_checked(key)?;
             let aaguid = aaguid.try_into().ok()?;
             (Some(Attested { aaguid, id, key }), rest)

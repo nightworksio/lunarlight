@@ -2739,6 +2739,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-http",
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-rand",
