@@ -31,6 +31,7 @@ fn the_standard_is_two_more_tries_a_second_apart_and_doubling_and_never_is_none(
             wait: SECOND,
             longest: Duration::from_secs(60),
             timed_out: false,
+            reset: true,
         }
     );
     assert_eq!(
@@ -184,6 +185,57 @@ fn a_rate_limit_that_resets_is_waited_for_where_the_answer_refuses_for_it() {
     );
     let long = ("X-RateLimit-Reset-After", "61");
     assert_eq!(again(Retry::STANDARD, 0, &Ok(answered(429, &[long]))), None);
+}
+
+#[test]
+fn where_the_reset_is_not_read_only_retry_after_and_the_hints_name_a_wait() {
+    let alone = Retry {
+        reset: false,
+        ..Retry::STANDARD
+    };
+    let reset = ("X-RateLimit-Reset-After", "12");
+    for fields in [
+        [reset],
+        [("RateLimit-Reset", "12")],
+        [("X-RateLimit-Reset", "12")],
+    ] {
+        let limited = Ok(answered(429, &fields));
+        assert_eq!(again(Retry::STANDARD, 0, &limited), Some(SECOND * 12));
+        assert_eq!(again(alone, 0, &limited), None, "{fields:?}");
+    }
+    // A 403 with none left is a rate limit still, and names no wait.
+    let none_left = Ok(answered(403, &[("X-RateLimit-Remaining", "0"), reset]));
+    assert_eq!(again(alone, 0, &none_left), None);
+    // Retry-After and a hint name a wait all the same.
+    let after = Ok(answered(429, &[reset, ("Retry-After", "5")]));
+    assert_eq!(again(alone, 0, &after), Some(SECOND * 5));
+    let after = Ok(answered(403, &[("Retry-After", "5")]));
+    assert_eq!(again(alone, 0, &after), Some(SECOND * 5));
+    let hinted = Ok(Response::new(
+        429,
+        Headers::received([reset]),
+        r#"{"retry_after": 2}"#,
+    ));
+    let hints = [Hint::seconds(["retry_after"])];
+    assert_eq!(alone.again(0, &hinted, &hints), Some(SECOND * 2));
+    // A refusal in the body that names no other wait is backed off, its
+    // reset passed over.
+    let limited = Hint::rate_limited(["errors", "type"], "RATE_LIMITED");
+    let refused = Ok(Response::new(
+        200,
+        Headers::received([reset]),
+        r#"{"errors": [{"type": "RATE_LIMITED"}]}"#,
+    ));
+    let hints = [limited];
+    assert_eq!(
+        Retry::STANDARD.again(0, &refused, &hints),
+        Some(SECOND * 12)
+    );
+    assert_eq!(alone.again(0, &refused, &hints), Some(SECOND));
+    assert_eq!(alone.again(1, &refused, &hints), Some(SECOND * 2));
+    // A server's own failure is waited for as it always is.
+    let failed = Ok(answered(503, &[reset]));
+    assert_eq!(again(alone, 0, &failed), Some(SECOND));
 }
 
 #[test]

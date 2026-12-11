@@ -36,9 +36,10 @@ use lunarlight_json::{Node, Options, Step, Value, parse};
 /// status that says the request succeeded. A hint made by
 /// [`rate_limited`](Self::rate_limited) says where such a service says so,
 /// and the answer is then read as a `429` is: waited for as long as another
-/// hint or `Retry-After` names, or until the limit resets. Where it names
-/// none of these, it is sent again after the wait the sender chooses, as a
-/// failure of the server's own is.
+/// hint or `Retry-After` names, or until the limit resets where the
+/// [`Retry`](crate::Retry) reads the [`reset`](crate::Retry::reset). Where
+/// it names none of these, it is sent again after the wait the sender
+/// chooses, as a failure of the server's own is.
 ///
 /// The body is read within the default limits of `lunarlight-json`, so a
 /// body larger than they allow names no wait and no refusal.

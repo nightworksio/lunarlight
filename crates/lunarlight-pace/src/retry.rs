@@ -31,7 +31,9 @@ use crate::hint::Hint;
 /// that is struggling is asked less and less often. One that says how long
 /// to wait is waited for as long as it says, where that is no longer than
 /// [`longest`](Self::longest); one that asks for longer is not asked again,
-/// and its answer is the answer.
+/// and its answer is the answer. Where a refusal for the rate limit says
+/// when to ask again in its rate-limit fields alone, by when the limit
+/// resets, that is the wait unless [`reset`](Self::reset) is off.
 ///
 /// ```
 /// use std::time::Duration;
@@ -66,6 +68,18 @@ pub struct Retry {
     /// its waits, and whose service is known to drop a request now and
     /// then, turns it on.
     pub timed_out: bool,
+    /// Whether a refusal for the rate limit that names no wait in its
+    /// `Retry-After` or through a [`Hint`] is waited for until the limit
+    /// resets, as its rate-limit fields (`RateLimit-Reset`,
+    /// `X-RateLimit-Reset-After`, `X-RateLimit-Reset`) say.
+    ///
+    /// On unless turned off. Off, only `Retry-After` and the hints name a
+    /// wait, and a refusal that names neither is one that names none: a
+    /// `429` is not sent again, and a refusal in the body is backed off.
+    /// It is for a service whose reset fields say when a window ends for
+    /// every caller rather than when this one may ask again, and for a
+    /// caller that waits only where it is told to.
+    pub reset: bool,
 }
 
 impl Retry {
@@ -77,13 +91,15 @@ impl Retry {
     /// the wait for a run that is under way, and one that resets later is
     /// the run's to plan around.
     ///
-    /// A request that timed out is not sent again: see
-    /// [`timed_out`](Self::timed_out).
+    /// A request that timed out is not sent again, and a rate limit's reset
+    /// is waited for: see [`timed_out`](Self::timed_out) and
+    /// [`reset`](Self::reset).
     pub const STANDARD: Self = Self {
         attempts: 3,
         wait: Duration::from_secs(1),
         longest: Duration::from_mins(1),
         timed_out: false,
+        reset: true,
     };
 
     /// Nothing sent again: one attempt.
@@ -101,7 +117,7 @@ impl Retry {
     ///
     /// The wait the answer asks for is the first of the hints that reads
     /// one, then its `Retry-After`, then, where it refuses for the rate
-    /// limit, when that resets.
+    /// limit and [`reset`](Self::reset) is on, when that resets.
     #[must_use]
     pub fn again(
         &self,
@@ -125,7 +141,7 @@ impl Retry {
             return None;
         }
         let asked = match answer {
-            Ok(response) => asked(response, hints),
+            Ok(response) => asked(response, hints, self.reset),
             Err(error) => match error.unanswered() {
                 UnansweredKind::Unconnected | UnansweredKind::Broken => Asked::Unsaid,
                 // A request that timed out would cost the whole wait again
@@ -183,19 +199,22 @@ enum Asked {
 }
 
 /// What `response` asks of a retry, reading a wait its body names through
-/// `hints`.
+/// `hints`, and when its rate limit resets where `reset` says to.
 ///
 /// A rate limit names its wait, as the first of the hints that reads one,
-/// its `Retry-After`, or when the limit resets: a `429` that names none is
-/// not asked again. A `403` is a refusal for the rate limit where `http`
+/// its `Retry-After`, or, where `reset`, when the limit resets: a `429`
+/// that names none is not asked again. A `403` is a refusal for the rate limit where `http`
 /// reads it as one, naming a wait or no requests left, or where a hint
 /// names a wait: one that does none of these refuses the credential, which
 /// no wait cures. A failure of the server's own, and an answer of any
 /// status that a hint reads as refused for the rate limit, may name its
 /// wait, and is otherwise sent again after a wait the sender chooses.
-fn asked(response: &Response, hints: &[Hint]) -> Asked {
+fn asked(response: &Response, hints: &[Hint], reset: bool) -> Asked {
     let hinted = || hints.iter().find_map(|hint| hint.read(response));
-    let limited = || hinted().or_else(|| response.rate_limit_wait());
+    let limited = || {
+        let named = hinted().or_else(|| response.retry_after());
+        named.or_else(|| reset.then(|| response.rate_limit_reset()).flatten())
+    };
     if hints.iter().any(|hint| hint.limits(response)) {
         return limited().map_or(Asked::Unsaid, Asked::After);
     }
