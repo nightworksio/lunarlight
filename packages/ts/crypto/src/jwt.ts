@@ -12,24 +12,25 @@ import { type Algorithm, jwsNameOf } from './algorithm.ts';
 
 /**
  * A JWT's claims (RFC 7519, section 4), in the order they are added. Each method answers new
- * claims.
+ * claims, and a claim comes in through `text` or `number` alone, each of which checks it as it is
+ * added, so that what is written is always written.
  *
  * A claim named twice is read as the first by some readers and the last by others, so claims that
  * name one twice mean two things: a claim named again is a `RangeError` when it is added, where
- * the crate's `written` answers `None`, so that what is written is always written. Its string, its
- * JSON and what Node's
- * inspector prints show the names of its claims and nothing they say: a subject is often a person,
- * and a claim may be a credential.
+ * the crate's `written` answers `None`. A caller in JavaScript may hand over any value, so a name
+ * or a text that is no string, and a number that is no safe integer, is a `RangeError` too: it
+ * would be written otherwise than the crate writes it, or as no JSON at all. Its string, its JSON
+ * and what Node's inspector prints show the names of its claims and nothing they say: a subject
+ * is often a person, and a claim may be a credential.
  */
 export class JwtClaims {
-    readonly #members: readonly (readonly [string, string | number])[];
-
-    constructor(members: readonly (readonly [string, string | number])[] = []) {
-        this.#members = members;
-    }
+    #members: readonly (readonly [string, string | number])[] = [];
 
     /** It, with the claim `name` set to the text `value`, after those it has. */
     text(name: string, value: string): JwtClaims {
+        if (typeof value !== 'string') {
+            throw new RangeError('a claim of a text is a string');
+        }
         return this.#with(name, value);
     }
 
@@ -62,10 +63,15 @@ export class JwtClaims {
 
     /** It, with the claim `name` set to `value`, where it has none of that name. */
     #with(name: string, value: string | number): JwtClaims {
+        if (typeof name !== 'string') {
+            throw new RangeError('a claim is named by a string');
+        }
         if (this.#members.some(([named]) => named === name)) {
             throw new RangeError('a claim is named once');
         }
-        return new JwtClaims([...this.#members, [name, value]]);
+        const claims = new JwtClaims();
+        claims.#members = [...this.#members, [name, value]];
+        return claims;
     }
 }
 
@@ -74,9 +80,13 @@ inspectedAs(JwtClaims, 'JwtClaims', (one) => one.toJSON());
 /**
  * The header of a JWT signed under `algorithm`: `alg`, the algorithm's JWS name, `typ` as `JWT`
  * (RFC 7519, section 5.1), and `kid` as `keyId` where one is given, in that order with no space.
- * An algorithm JWS gives no name is a `RangeError`, where the crate answers `None`.
+ * An algorithm JWS gives no name is a `RangeError`, where the crate answers `None`, and so is a
+ * `keyId` that is no string, which a caller in JavaScript may hand over.
  */
 export function jwtHeader(algorithm: Algorithm, keyId?: string): string {
+    if (keyId !== undefined && typeof keyId !== 'string') {
+        throw new RangeError('a key is named by a string');
+    }
     const alg = jwsNameOf(algorithm);
     if (alg === undefined) {
         throw new RangeError('JWS gives the algorithm no name');
