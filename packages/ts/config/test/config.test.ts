@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 
 import { Options as YamlOptions } from '@nightworksio/lunarlight-yaml';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { lineEnd, linesOf, removedFrom, trimmed } from '../src/lines.ts';
 import {
@@ -67,6 +67,22 @@ describe('an error', () => {
         expect([open.kind, open.at, open.line, open.limit]).toEqual(['unclosed', 4, 2, undefined]);
         expect([open.column, open.path]).toEqual([1, ['A']]);
         expect(open.message).not.toContain('A');
+        // It names the setting that opens a quote nothing closes, and not one whose value, read,
+        // starts with a quote.
+        const quoted = refusal(() => {
+            Dotenv.read('K="\'"\nQ=\'"\'\nA="never closed\nB=1\n').set('B', 'a b');
+        });
+        expect([quoted.at, quoted.path]).toEqual([12, ['A']]);
+        // The line a quote left open takes the value into is a setting's, or one of words that is
+        // no setting's.
+        const taken = refusal(() => {
+            Ini.read('k=1\njust "words\n').set('s', 'b', '2');
+        });
+        expect([taken.kind, taken.at, taken.path]).toEqual(['unclosed', 4, undefined]);
+        const named = refusal(() => {
+            Ini.read('[s]\na=x\\\n').set('s', 'b', '2');
+        });
+        expect([named.kind, named.at, named.path]).toEqual(['unclosed', 4, ['s', 'a']]);
         expect(asked.name).toBe('ConfigError');
     });
 
@@ -361,11 +377,13 @@ describe('a dotted path', () => {
     });
 
     test('hands on what is no refusal of the file', () => {
-        expect(() =>
-            get('yaml', 'a: 1\n', ['a'], new Limits().yaml(new YamlOptions({ values: -1 }))),
-        ).toThrow(RangeError);
-        expect(() =>
-            set('yaml', 'a: 1\n', ['a'], 'b', new Limits().yaml(new YamlOptions({ values: -1 }))),
-        ).toThrow(RangeError);
+        const limits = new Limits();
+        const failure = new RangeError('no');
+        vi.spyOn(limits, 'yamlOptions').mockImplementation(() => {
+            throw failure;
+        });
+        expect(() => get('yaml', 'a: 1\n', ['a'], limits)).toThrow(failure);
+        expect(() => set('yaml', 'a: 1\n', ['a'], 'b', limits)).toThrow(failure);
+        expect(() => new YamlOptions({ values: -1 })).toThrow(RangeError);
     });
 });

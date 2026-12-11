@@ -117,11 +117,10 @@ export class Dotenv {
         if (read.get(key)?.text !== value || read.#others(key) !== this.#others(key)) {
             // The setting that opens a quote nothing closes, and not one whose value, read, starts
             // with a quote, as `K="'"` does: nothing but such a quote changes how the settings
-            // after it read.
-            const opening = this.#entries.find((held) => held.open);
-            const at = utf8(text.slice(0, opening?.start ?? text.length)).length;
-            const path = opening === undefined ? undefined : [opening.key];
-            throw new ConfigError('unclosed', placed(utf8(text), at), path);
+            // after it read, so there is one.
+            const [opening] = this.#entries.filter((held) => held.open) as [Entry];
+            const at = utf8(text.slice(0, opening.start)).length;
+            throw new ConfigError('unclosed', placed(utf8(text), at), [opening.key]);
         }
         this.#become(read);
     }

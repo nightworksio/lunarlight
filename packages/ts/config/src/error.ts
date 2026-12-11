@@ -125,13 +125,12 @@ export class ConfigError extends Error {
     }
 
     /**
-     * @internal The same error, about the setting whose key path is `path`, where it names none of
-     * its own: a setting at its place names itself first.
+     * @internal The same error, about the setting whose key path is `path`. It is asked only of a
+     * refusal of a path, or of a YAML edit along one, each made naming no setting of its own: a
+     * setting at its place, which names itself, is no such refusal.
      */
     about(path: readonly string[]): this {
-        if (this.path === undefined) {
-            Object.defineProperty(this, 'path', { value: [...path] });
-        }
+        Object.defineProperty(this, 'path', { value: [...path] });
         return this;
     }
 }
@@ -168,8 +167,9 @@ export function placed(text: Uint8Array, at: number, limit?: number): Place {
  * the end is where the text ends.
  */
 function columnOf(text: Uint8Array, at: number, everyCr: boolean): number {
+    // `text` is UTF-8, whose first byte starts a character, and past its end is no byte.
     let end = Math.min(at, text.length);
-    while (end > 0 && end < text.length && ((text[end] ?? 0) & 0xc0) === 0x80) {
+    while (((text[end] ?? 0) & 0xc0) === 0x80) {
         end -= 1;
     }
     let start = end;
