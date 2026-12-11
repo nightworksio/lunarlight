@@ -73,7 +73,6 @@ final class VectorsTest extends VectorsTestCase
         'base/authority/',
         'rate-limit/reset-fraction-as-written',
         'retry-after/a-part-of-a-nanosecond-is-a-whole-one',
-        'retry-after/the-longest-a-millisecond-can-count',
     ];
 
     /** The vector that is answered, which says what kind of answer a host name's or a base's case wants. */
