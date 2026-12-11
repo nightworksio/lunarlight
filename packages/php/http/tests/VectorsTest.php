@@ -58,14 +58,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * The links read leniently, `link/lenient/`, and as they are written, `link/as-written/`, are
  * passed over: this package reads links strictly alone, and the extension carries no `http`, so no
- * PHP engine does.
+ * PHP engine does. So is a URL's host and port read alone, `base/authority/`, which this package
+ * does not read apart from a base.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'http';
 
     /** The cases passed over, by the start of their paths. */
-    protected const array PASSED_OVER = ['link/lenient/', 'link/as-written/'];
+    protected const array PASSED_OVER = ['link/lenient/', 'link/as-written/', 'base/authority/'];
 
     /** The vector that is answered, which says what kind of answer a host name's or a base's case wants. */
     private string $case = '';
