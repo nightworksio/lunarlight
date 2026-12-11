@@ -1,3 +1,4 @@
+use lunarlight_http::Credential;
 use lunarlight_secret::{Secret, SecretText};
 
 use super::*;
@@ -10,7 +11,7 @@ fn token() -> Secret<String> {
 
 fn get(url: &str) -> Request {
     Request::new(Method::Get, SecretText::plain(url))
-        .bearer(token())
+        .bearer(&Credential::new(token()).unwrap())
         .header("X-Api-Key", SecretText::plain("a plain one"))
         .accepting("text/plain")
         .identified("acme/1")

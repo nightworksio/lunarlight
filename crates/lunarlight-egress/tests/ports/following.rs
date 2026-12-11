@@ -1,7 +1,7 @@
 //! One request let follow redirects to the origins named for it.
 
 use lunarlight_egress::{Egress, Hosts, Origins, Pin, Policy};
-use lunarlight_http::{Headers, Http, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{Credential, Headers, Http, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_testkit::{FakeResolver, ScriptedHttp, answered};
 
@@ -43,7 +43,7 @@ fn token() -> Secret<String> {
 /// A request that carries a credential in every way a header can.
 fn authenticated(url: &str) -> Request {
     get(url)
-        .bearer(token())
+        .bearer(&Credential::new(token()).unwrap())
         .header("X-Api-Key", SecretText::secret(token()))
         .header("Cookie", SecretText::plain("session=plain"))
         .accepting("application/octet-stream")

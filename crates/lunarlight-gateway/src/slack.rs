@@ -409,7 +409,7 @@ impl<R: Random> Session<R> {
             "Content-Type",
             SecretText::plain("application/x-www-form-urlencoded"),
         )
-        .bearer(self.token.secret().clone())
+        .bearer(&self.token)
         .at_most(MOST_ANSWER_BYTES)
     }
 

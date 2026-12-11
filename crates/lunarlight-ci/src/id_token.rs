@@ -227,7 +227,7 @@ fn asked_of_github(
     }
     let request = Request::new(Method::Get, url.into())
         .accepting(media::JSON)
-        .bearer(token.secret().clone())
+        .bearer(&token)
         .at_most(MOST_ANSWER_BYTES);
     Ok(Asking {
         request,
@@ -259,7 +259,7 @@ fn azure(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError> {
     let request = Request::new(Method::Post, url.into())
         .replacing("Content-Type", SecretText::plain(media::JSON))
         .accepting(media::JSON)
-        .bearer(token.secret().clone())
+        .bearer(&token)
         .at_most(MOST_ANSWER_BYTES);
     Ok(Found::Asked(Asking {
         request,

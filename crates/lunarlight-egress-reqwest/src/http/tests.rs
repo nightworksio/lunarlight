@@ -2,7 +2,7 @@ use std::net::Ipv4Addr;
 use std::process::Command;
 use std::time::Duration;
 
-use lunarlight_http::Method;
+use lunarlight_http::{Credential, Method};
 use lunarlight_secret::{Secret, SecretText};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
@@ -57,7 +57,9 @@ async fn a_request_is_sent_as_given_and_its_response_read_back() {
         method: Method::Post,
         ..get(&format!("http://127.0.0.1:{port}/items"))
     };
-    let request = request.bearer(token(["hunter", "2"])).body("{}");
+    let request = request
+        .bearer(&Credential::new(token(["hunter", "2"])).unwrap())
+        .body("{}");
     let answered = internal().send(request).await.unwrap();
     assert_eq!(answered.status, 201);
     assert_eq!(

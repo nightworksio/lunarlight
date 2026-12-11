@@ -9,7 +9,9 @@ mod tests {
     use lunarlight_cassette::{
         Body, Cassette, Limits, OmittedKind, Recorder, Refused, Replay, Scrub,
     };
-    use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
+    use lunarlight_http::{
+        Credential, Headers, Http, HttpError, Method, Request, Response, UnansweredKind,
+    };
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
 
@@ -21,7 +23,8 @@ mod tests {
     }
 
     fn asking() -> Request {
-        Request::new(Method::Get, NOTES.into()).bearer(Secret::named("API_TOKEN", KEY))
+        let token = Credential::new(Secret::named("API_TOKEN", KEY)).unwrap();
+        Request::new(Method::Get, NOTES.into()).bearer(&token)
     }
 
     fn answer(body: &str) -> Response {
@@ -59,7 +62,8 @@ mod tests {
         );
 
         let replay = Replay::new(made);
-        let another = Request::new(Method::Get, NOTES.into()).bearer(Secret::new("test"));
+        let test = Credential::new(Secret::new("test")).unwrap();
+        let another = Request::new(Method::Get, NOTES.into()).bearer(&test);
         let played = answered(replay.send(another.clone())).unwrap().unwrap();
         assert_eq!(played, answer("[\"[REDACTED]\"]"));
         let failed = answered(replay.send(another)).unwrap().unwrap_err();

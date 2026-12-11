@@ -3,8 +3,9 @@
 use std::fmt;
 use std::net::IpAddr;
 
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::SecretText;
 
+use crate::credential::Credential;
 use crate::headers::Headers;
 use crate::idempotency::{HEADER, IdempotencyKey};
 use crate::method::Method;
@@ -91,13 +92,12 @@ impl Request {
         self
     }
 
-    /// The request carrying `token` as its bearer token.
+    /// The request carrying `token` as its bearer token. A token is a
+    /// [`Credential`], checked when it was given, so no request carries
+    /// one that a client would cut short or send otherwise than another.
     #[must_use]
-    pub fn bearer(self, token: Secret<String>) -> Self {
-        self.header(
-            "Authorization",
-            SecretText::plain("Bearer ").then_secret(token),
-        )
+    pub fn bearer(self, token: &Credential) -> Self {
+        self.header("Authorization", token.under("Bearer"))
     }
 
     /// The request asking for a body of the media type `kind`, by its

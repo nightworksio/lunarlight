@@ -386,7 +386,7 @@ impl Api {
             (Some(Access { credential, .. }), Forge::Forgejo) => {
                 request.header("Authorization", credential.under("token"))
             }
-            (Some(Access { credential, .. }), _) => request.bearer(credential.secret().clone()),
+            (Some(Access { credential, .. }), _) => request.bearer(credential),
         }
     }
 }

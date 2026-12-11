@@ -1,3 +1,5 @@
+use lunarlight_secret::Secret;
+
 use super::*;
 use crate::media;
 use crate::testing::a_credential;
@@ -6,8 +8,8 @@ fn get() -> Request {
     Request::new(Method::Get, SecretText::plain("https://example.org"))
 }
 
-fn token() -> Secret<String> {
-    Secret::named("TOKEN", a_credential())
+fn token() -> Credential {
+    Credential::new(Secret::named("TOKEN", a_credential())).unwrap()
 }
 
 #[test]
@@ -57,7 +59,7 @@ fn a_request_reads_what_it_asks_for_and_a_policy_only_narrows_it() {
 #[test]
 fn a_request_says_who_sends_it_and_what_it_accepts() {
     let request = get()
-        .bearer(token())
+        .bearer(&token())
         .identified("example/1.0")
         .accepting(media::JSON);
     assert_eq!(
@@ -97,7 +99,7 @@ fn a_conditional_request_names_each_validator_it_was_given() {
 
 #[test]
 fn a_request_displays_with_its_secrets_redacted_and_its_body_where_asked() {
-    let url = SecretText::plain("https://example.org/hook/").then_secret(token());
+    let url = SecretText::plain("https://example.org/hook/").then_secret(token().secret().clone());
     let request = Request::new(Method::Post, url)
         .header("Content-Type", SecretText::plain(media::JSON))
         .body(r#"{"content":"hi"}"#);
@@ -118,7 +120,7 @@ fn a_request_without_a_body_displays_no_blank_line() {
 #[test]
 fn a_debugged_request_shows_everything_but_its_secrets() {
     let mut request = Request::new(Method::Put, SecretText::plain("https://example.org/a"))
-        .bearer(token())
+        .bearer(&token())
         .body("abc")
         .at_most(9);
     request.addresses = Some(vec![IpAddr::from([192, 0, 2, 1])]);
@@ -133,7 +135,7 @@ fn a_debugged_request_shows_everything_but_its_secrets() {
 #[test]
 fn a_sealed_body_is_sent_as_it_is_and_shown_by_its_length_alone() {
     let body = format!("{{\"secret\":\"{}\"}}", a_credential());
-    let request = get().bearer(token()).sealed_body(body.clone());
+    let request = get().bearer(&token()).sealed_body(body.clone());
     assert_eq!(request.body, body.as_bytes());
     assert!(request.sealed);
     let shown = [

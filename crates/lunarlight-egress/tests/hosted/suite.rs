@@ -5,7 +5,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
 use lunarlight_egress::{Policy, Unkept};
-use lunarlight_http::{Http, HttpError, Method, Request, Response};
+use lunarlight_http::{Credential, Http, HttpError, Method, Request, Response};
 use lunarlight_secret::{Secret, SecretText};
 
 /// How long a service is waited for that never answers to the end.
@@ -84,13 +84,16 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
     }
 
     async fn exchanged(&mut self, client: &H) {
+        let token = Credential::new(Secret::named("TOKEN", ["hunter", "2"].concat()));
+        let Ok(token) = token else {
+            return self.check("a token a header carries", "refused", "taken");
+        };
         for method in [Method::Post, Method::Put, Method::Patch, Method::Delete] {
-            let token = Secret::named("TOKEN", ["hunter", "2"].concat());
             let request = Request {
                 method,
                 ..self.get("echo?a=b%20c#part")
             };
-            let answered = client.send(request.bearer(token).body("{}")).await;
+            let answered = client.send(request.bearer(&token).body("{}")).await;
             let said = format!("201 {method} /echo?a=b%20c Bearer hunter2 2 {{}}");
             self.check("a request as given", &came(&answered), &said);
             let headers = answered

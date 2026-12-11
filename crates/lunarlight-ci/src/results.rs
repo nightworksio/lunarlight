@@ -254,7 +254,7 @@ impl Results {
         let url = format!("{}{service}{method}", self.origin);
         Request::new(Method::Post, SecretText::plain(url))
             .json(body.to_string())
-            .bearer(self.token.secret().clone())
+            .bearer(&self.token)
             .at_most(MOST_ANSWER_BYTES)
     }
 }

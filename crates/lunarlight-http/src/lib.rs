@@ -38,7 +38,8 @@
 //! - A [`Credential`], a token or a key that a header carries as it is
 //!   written, checked when it is given: printable ASCII and spaces, with
 //!   no space at an end, so no line end it was read with cuts its header
-//!   short and every client sends it the same way.
+//!   short and every client sends it the same way. [`Request::bearer`]
+//!   takes only one of these.
 //! - [`cookie`]s (RFC 6265): a [`SetCookie`] a service answered with, read
 //!   as a user agent reads one and written as a server writes one, and the
 //!   [`cookies`] of a request's `Cookie` header, written by

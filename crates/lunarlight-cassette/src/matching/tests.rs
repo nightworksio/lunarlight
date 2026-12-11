@@ -1,4 +1,4 @@
-use lunarlight_http::Method;
+use lunarlight_http::{Credential, Method};
 use lunarlight_secret::Secret;
 
 use super::*;
@@ -22,7 +22,8 @@ fn a_named_secret_is_matched_by_its_name() {
         (Secret::named("WRITER", "a"), false),
         (Secret::new("a"), true),
     ] {
-        assert_eq!(matching.matches(&recorded, &get().bearer(secret)), matches);
+        let token = Credential::new(secret).unwrap();
+        assert_eq!(matching.matches(&recorded, &get().bearer(&token)), matches);
     }
     let mut recorded = asked(&format!("{URL}bot[REDACTED:READER]"));
     for (name, matches) in [("READER", true), ("WRITER", false)] {
