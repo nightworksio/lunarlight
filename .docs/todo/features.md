@@ -604,6 +604,41 @@ the architecture table lands with the crate.
       `getrandom` by default on any target; only an application naming
       `lunarlight-rand/system` (or `js`) does, and the generator comes
       through the `Random` port (P9.30).
+- [ ] **P9.45 Options a consumer's stores, pace and OAuth need.**
+      (agent: `lunarlight-extractor`, L in parts) Asked 2026-12-11 by a
+      consumer that moves onto them only where its tests hold, each as
+      an opt-in option with the defaults unchanged:
+      - SQL stores: an error keeps the driver's own message and its
+        source chain; SQLite's syntax error its statement and offset,
+        Postgres's the server's message beside the SQLSTATE. What is
+        kept is structured, so a caller words it; a value a server
+        echoes in its detail stays out of `Display`.
+      - deno-kv: a versionstamp is asked about as the host gave it, and
+        Deno's refusal of one it could not have given reads as "not
+        held", so a host whose stamps are not ten bytes in hexadecimal
+        is answered alike.
+      - fastly-kv: a layout option (item names, how a stamp is made,
+        the tombstone's value), so a store written in another layout
+        reads as it was written; an error names the store.
+      - dynamodb: a layout and condition-model option, the token form
+        `{epoch}.{n}`, and the crate named by a caller's store list
+        without the runtime's own list.
+      - pace: a `TimedOut` send retried where asked; a deadline read
+        again before each attempt from a source the caller shares, and
+        a send-once with no timer; `Retry-After` alone, without the
+        rate-limit reset fields; `AtOnce` lends its inner client.
+      - oauth: a form encoding of RFC 3986's unreserved characters
+        (`%20`, `~` kept, `*` escaped) beside the WHATWG one; the
+        grant's and refresh's field order a caller gives; `Held` keeps
+        a `Secret` with its expiry; the answer's bound and
+        `User-Agent` set by the caller; an assertion's claims written
+        in the order given (with Q15.31's one claims builder).
+      Not taken: d1 binding an integer past `EXACT_INTEGER` or reading a
+      fraction as nothing, as D1 binds and answers JavaScript numbers
+      and either loses a value without a word; a host without
+      `prepare`/`batch`, which is not D1's binding and needs an adapter
+      of its own. Nor a consumer's own wording of an error: the error
+      holds what it is worded from.
 
 Not now, each with what would change that:
 
