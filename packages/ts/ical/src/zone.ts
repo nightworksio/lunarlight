@@ -55,28 +55,33 @@ export function database(name: string): Zone {
     return name === 'UTC' ? UTC : new Database(name);
 }
 
-/** A zone a `VTIMEZONE` defines: each change of offset, sorted. */
+/** A zone a `VTIMEZONE` defines: each change of offset, sorted, of which there is at least one. */
 class Defined implements Zone {
-    readonly #transitions: readonly Transition[];
+    readonly #transitions: readonly [Transition, ...Transition[]];
 
-    constructor(transitions: readonly Transition[]) {
+    constructor(transitions: readonly [Transition, ...Transition[]]) {
         this.#transitions = transitions;
     }
 
     /** The offset at the instant `at`; before the first change, the offset it is from. */
     #offset(at: number): number {
-        let found: Transition | undefined;
+        let offset = this.#transitions[0].from;
         for (const transition of this.#transitions) {
             if (transition.at > at) {
                 break;
             }
-            found = transition;
+            offset = transition.to;
         }
-        return found?.to ?? this.#transitions[0]?.from ?? 0;
+        return offset;
     }
 
     instant(wall: number): number | undefined {
+        // An offset is less than a day, so a change more than two days from the clock offers none
+        // the clock could be read with: the changes near it are those tried, which saves trying
+        // every one, and changes no answer.
+        // Stryker disable next-line MethodExpression: trying every change's offsets gives the same instant, as said above.
         const offsets = this.#transitions
+            // Stryker disable next-line ConditionalExpression,EqualityOperator: as said above, more changes tried, or a change exactly two days off, give the same instant; trying none is the fold's test to tell.
             .filter((transition) => Math.abs(transition.at - wall) <= 2 * DAY)
             .flatMap((transition) => [transition.from, transition.to]);
         offsets.push(this.#offset(wall));
@@ -88,7 +93,9 @@ class Defined implements Zone {
         }
         const gap = this.#transitions.find(
             (transition) =>
-                wall >= transition.at + transition.from && wall < transition.at + transition.to,
+                wall >= transition.at + transition.from &&
+                // Stryker disable next-line EqualityOperator: a clock at the end of a gap is its change's own instant read with the offset after it, found above, so none reaches here.
+                wall < transition.at + transition.to,
         );
         return gap === undefined ? undefined : wall - gap.from;
     }
@@ -104,11 +111,7 @@ export function offsetOf(value: string): number | undefined {
     if (found === null) {
         return undefined;
     }
-    const [hours, minutes, secondsOf] = [
-        Number(found[2]),
-        Number(found[3]),
-        Number(found[4] ?? '0'),
-    ];
+    const [hours, minutes, secondsOf] = [Number(found[2]), Number(found[3]), Number(found[4] ?? 0)];
     if (hours > 23 || minutes > 59 || secondsOf > 59) {
         return undefined;
     }
@@ -173,8 +176,8 @@ export class Zones {
         return zone;
     }
 
-    /** The changes of offset `component` defines, sorted, each instant once. */
-    #transitions(component: Component): Transition[] {
+    /** The changes of offset `component` defines, sorted, each instant once: at least one. */
+    #transitions(component: Component): [Transition, ...Transition[]] {
         const transitions: Transition[] = [];
         for (const observance of component.components()) {
             if (observance.name() !== 'STANDARD' && observance.name() !== 'DAYLIGHT') {
@@ -236,6 +239,10 @@ export class Zones {
             throw new IcalError('value', component.line());
         }
         transitions.sort((a, b) => a.at - b.at || a.from - b.from || a.to - b.to);
-        return transitions.filter((each, at) => at === 0 || transitions[at - 1]?.at !== each.at);
+        // The first has none before it, and is kept.
+        return transitions.filter((each, at) => transitions[at - 1]?.at !== each.at) as [
+            Transition,
+            ...Transition[],
+        ];
     }
 }
