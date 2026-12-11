@@ -38,6 +38,7 @@ test('a length this cannot write is refused', () => {
     for (const asked of [-1, Number.NaN, Number.POSITIVE_INFINITY, MOST_MILLISECONDS + 2]) {
         expect(() => writeDuration(asked)).toThrow(RangeError);
     }
+    expect(() => writeDuration(-1)).toThrow('-1 is no length this writes');
 });
 
 test('a text that is no length says why, and names the symbol a slip meant', () => {
