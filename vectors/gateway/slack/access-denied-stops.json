@@ -1,0 +1,64 @@
+{
+  "component": "gateway",
+  "case": "slack/access-denied-stops",
+  "input": {
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 100,
+        "answer": {
+          "status": 200,
+          "body": "{\"ok\": false, \"error\": \"access_denied\"}"
+        }
+      },
+      {
+        "at_ms": 100000,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "stop": {
+              "kind": "refused",
+              "said": "access_denied",
+              "status": 200
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": null,
+        "out": []
+      }
+    ]
+  }
+}
