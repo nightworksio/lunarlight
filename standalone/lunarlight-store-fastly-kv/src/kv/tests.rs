@@ -338,3 +338,56 @@ fn every_error_names_the_store() {
         "{refused}"
     );
 }
+
+fn by_generation(memory: &Memory) -> FastlyKv<&Memory, Undrawn> {
+    FastlyKv::generations_overwrite_protection_unproven(memory)
+}
+
+#[test]
+fn a_store_of_generations_needs_no_generator_and_passes_the_suite() {
+    done(kv_conformance().run(&by_generation(&Memory::default()))).unwrap();
+    done(lease_conformance().run(&by_generation(&Memory::default()))).unwrap();
+    let theirs = |memory| by_generation(memory).laid_out(theirs()).unwrap();
+    done(kv_conformance().run(&theirs(&Memory::default()))).unwrap();
+}
+
+#[test]
+fn a_store_of_generations_keeps_its_names_and_tombstone_and_no_metadata() {
+    let memory = Memory::default();
+    let kv = by_generation(&memory);
+    let made = done(kv.set_if(&key(), b"1".to_vec(), None)).unwrap();
+    assert_eq!(made, Some(Versionstamp("1".to_owned())));
+    let items = memory.items.lock().unwrap().clone();
+    assert_eq!(items.get("a~"), Some(&(b"1".to_vec(), String::new(), 1)));
+    drop(items);
+    let gone = done(kv.delete_if(&key(), Versionstamp("1".to_owned())));
+    assert_eq!(gone, Ok(true));
+    let items = memory.items.lock().unwrap();
+    assert_eq!(items.get("a~").map(|item| item.1.as_str()), Some("deleted"));
+}
+
+#[test]
+fn a_store_of_generations_takes_no_layout_whose_stamps_are_drawn() {
+    let memory = Memory::default();
+    let drawn = Layout {
+        tombstone: "test:gone".to_owned(),
+        ..Layout::default()
+    };
+    let refused = by_generation(&memory)
+        .laid_out(drawn.clone())
+        .err()
+        .unwrap();
+    assert_eq!(refused.failed(), FailedKind::Refused);
+    assert_eq!(
+        refused.reason(),
+        "the KV store memory: the layout: versionstamps are drawn, and this store has nothing to draw them from"
+    );
+    // One with a generator takes it.
+    assert!(over(&memory).laid_out(drawn).is_ok());
+    let error = Undrawn.fill(&mut [0]).unwrap_err();
+    assert_eq!(error.kind(), "unavailable");
+    assert_eq!(
+        Undrawn.bytes(0).err().map(|error| error.kind()),
+        Some("unavailable")
+    );
+}

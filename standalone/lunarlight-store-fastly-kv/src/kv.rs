@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::ready;
 use std::time::Duration;
 
-use lunarlight_rand::Random;
+use lunarlight_rand::{Random, RandomError};
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::items::{Item, Items, Write};
@@ -15,8 +15,52 @@ use crate::layout::{Layout, Stamps};
 pub struct FastlyKv<I, R> {
     items: I,
     random: R,
+    /// Whether `random` draws, so that a layout whose versionstamps are
+    /// drawn may be chosen.
+    draws: bool,
     remembered: Duration,
     layout: Layout,
+}
+
+/// The generator of a store whose versionstamps are the generations Fastly
+/// gives, made by [`FastlyKv::generations_overwrite_protection_unproven`]: a
+/// generation draws nothing, so it has nothing to draw from.
+///
+/// Such a store takes no layout whose versionstamps are drawn, so nothing asks
+/// it for a byte. Were it asked, it would refuse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Undrawn;
+
+impl Random for Undrawn {
+    fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
+        let detail = "a store whose versionstamps are generations draws nothing".to_owned();
+        Err(RandomError::Unavailable { detail })
+    }
+}
+
+impl<I: Items> FastlyKv<I, Undrawn> {
+    /// The store with `items`, whose versionstamps are the generations Fastly
+    /// gives each write, as [`Stamps::Generation`] says, so that nothing is
+    /// drawn and no generator is needed. Its names and its tombstone are this
+    /// crate's own, unless [`laid_out`](Self::laid_out) says otherwise, and a
+    /// layout whose versionstamps are drawn is refused there.
+    ///
+    /// **That one of several writers wins is Fastly's promise, and not proven.** The
+    /// [crate's documentation](crate) says what that means, and what else is different
+    /// about this store.
+    #[must_use]
+    pub fn generations_overwrite_protection_unproven(items: I) -> Self {
+        Self {
+            items,
+            random: Undrawn,
+            draws: false,
+            remembered: Self::REMEMBERED,
+            layout: Layout {
+                stamps: Stamps::Generation,
+                ..Layout::default()
+            },
+        }
+    }
 }
 
 impl<I: Items, R: Random> FastlyKv<I, R> {
@@ -30,6 +74,7 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         Self {
             items,
             random,
+            draws: true,
             remembered: Self::REMEMBERED,
             layout: Layout::default(),
         }
@@ -64,8 +109,14 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
     ///
     /// When the layout could not be read back: a tombstone that is no text, or
     /// one a drawn versionstamp may be, or parts joined by `%` or a
-    /// hexadecimal digit.
+    /// hexadecimal digit. And when its versionstamps are drawn, where the store
+    /// was made with nothing to draw them from.
     pub fn laid_out(self, layout: Layout) -> Result<Self, StoreError> {
+        if layout.stamps == Stamps::Drawn && !self.draws {
+            let why =
+                "the layout: versionstamps are drawn, and this store has nothing to draw them from";
+            return Err(self.named(StoreError::refused(why)));
+        }
         let layout = layout.checked().map_err(|error| self.named(error))?;
         Ok(Self { layout, ..self })
     }

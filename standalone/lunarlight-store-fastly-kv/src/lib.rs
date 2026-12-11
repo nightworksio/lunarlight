@@ -41,6 +41,11 @@
 //! [`FastlyKv::laid_out`] takes: the item at a key named by its parts joined with a
 //! character, the versionstamp the generation Fastly gives each write, and another
 //! text as the metadata of a deleted item. Every error names the store it is of.
+//!
+//! A store whose versionstamps are generations draws nothing, so
+//! [`FastlyKv::generations_overwrite_protection_unproven`] makes one with no
+//! generator: no `Random` is asked for, and no layout whose versionstamps are
+//! drawn is taken.
 
 #![forbid(unsafe_code)]
 
@@ -54,5 +59,5 @@ mod layout;
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 pub use crate::fastly::Fastly;
 pub use items::{Item, Items, Write};
-pub use kv::FastlyKv;
+pub use kv::{FastlyKv, Undrawn};
 pub use layout::{Layout, Names, Stamps};

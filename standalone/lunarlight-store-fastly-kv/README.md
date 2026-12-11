@@ -44,6 +44,11 @@ A store that another program writes is read in its own `Layout`, which
 character, the versionstamp the generation Fastly gives each write, and another
 text as the metadata of a deleted item. Every error names the store it is of.
 
+A store whose versionstamps are generations draws nothing, so
+`FastlyKv::generations_overwrite_protection_unproven` makes one with no
+generator: no `Random` is asked for, and no layout whose versionstamps are
+drawn is taken.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
