@@ -121,7 +121,8 @@ fn a_token_once_issued_goes_with_every_later_request() {
 
 #[test]
 fn the_challenge_s_own_scope_is_asked_for_beside_the_session_s() {
-    let registry = registry().credentials(Credentials::new("robot", Secret::new("pw".to_owned())));
+    let registry =
+        registry().credentials(Credentials::new("robot", &Secret::new("pw".to_owned())).unwrap());
     let mut session = Session::push(&registry, "acme/app").unwrap();
     let mut flow = session.manifest("v1").unwrap();
     flow.start();
@@ -209,7 +210,8 @@ fn a_challenge_that_cannot_be_read_or_answered_is_refused() {
 
 #[test]
 fn a_basic_challenge_is_answered_with_the_credentials() {
-    let registry = registry().credentials(Credentials::new("robot", Secret::new("pw".to_owned())));
+    let registry =
+        registry().credentials(Credentials::new("robot", &Secret::new("pw".to_owned())).unwrap());
     let mut session = Session::pull(&registry, "acme/app").unwrap();
     let mut flow = session.manifest("v1").unwrap();
     flow.start();
@@ -380,7 +382,8 @@ fn a_token_refused_with_403_is_asked_for_once_again() {
     );
 
     // A 403 to a session with no token service is the answer.
-    let basic = registry().credentials(Credentials::new("robot", Secret::new("pw".to_owned())));
+    let basic =
+        registry().credentials(Credentials::new("robot", &Secret::new("pw".to_owned())).unwrap());
     let mut session = Session::pull(&basic, "acme/app").unwrap();
     let mut flow = session.manifest("v1").unwrap();
     flow.start();
@@ -417,25 +420,4 @@ fn a_scope_added_is_asked_for_beside_the_session_s_and_renews_a_narrower_token()
         first_url(&mut session),
         "https://registry.example/token?scope=repository%3Aacme%2Fapp%3Apull%2Cpush&scope=repository%3Aacme%2Fbase%3Apull&scope=repository%3Aacme%2Fother%3Apull"
     );
-}
-
-#[test]
-fn credentials_http_basic_cannot_carry_are_not_sent() {
-    let registry = registry().credentials(Credentials::new("ro:bot", Secret::new("pw".to_owned())));
-    let mut session = Session::pull(&registry, "acme/app").unwrap();
-    let mut flow = session.manifest("v1").unwrap();
-    flow.start();
-    let token = sent(
-        flow.answer(challenged(
-            r#"Bearer realm="https://registry.example/token""#,
-        ))
-        .unwrap(),
-    );
-    assert_eq!(header(&token, "authorization"), None);
-    let mut flow = session.manifest("v1").unwrap();
-    flow.start();
-    let refused = flow
-        .answer(challenged(r#"Basic realm="registry""#))
-        .unwrap_err();
-    assert_eq!(refused.reason(), Kind::Unauthorized);
 }

@@ -45,7 +45,12 @@
 //!   "ok": { "repositories", "asked" } }`: the repositories, or `null`
 //!   where the registry serves no catalog, and the URL of every page asked
 //!   for.
-//!
+//! - `credentials/…`: a registry at `https://registry.example` is given
+//!   `username` and `password`, and a manifest of `acme/app` it is asked
+//!   for is answered `401` with `Basic realm="Registry"`. `input` is `{
+//!   "username", "password" }`. `expect` is `{ "ok": <the Authorization
+//!   the manifest is asked for again with> }`; credentials HTTP Basic
+//!   cannot carry are refused as `bad_credentials`, before any request.
 //! - `exists/…`: whether `acme/app` at `https://registry.example` holds
 //!   the blob `sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a`
 //!   is asked with a `HEAD`, and answered `status` with `headers`, a list
@@ -127,6 +132,13 @@ mod runner {
         #[serde(default)]
         credentials: bool,
         token: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Login {
+        username: String,
+        password: String,
     }
 
     #[derive(Deserialize)]
@@ -274,7 +286,7 @@ mod runner {
         let mut registry = Registry::at(&input.registry)?.trusting(&input.trusting)?;
         if input.credentials {
             registry =
-                registry.credentials(Credentials::new("user", Secret::new("pass".to_owned())));
+                registry.credentials(Credentials::new("user", &Secret::new("pass".to_owned()))?);
         }
         let mut session = if input.push {
             Session::push(&registry, &input.repository)?
@@ -294,6 +306,21 @@ mod runner {
             "asked_with": authorization(&asked),
             "retried_with": retried,
         }))
+    }
+
+    fn credentials(input: Json) -> Answer {
+        let input: Login = serde_json::from_value(input).unwrap();
+        let credentials = Credentials::new(&input.username, &Secret::new(input.password))?;
+        let registry = Registry::at("https://registry.example")?.credentials(credentials);
+        let mut session = Session::pull(&registry, "acme/app")?;
+        let mut flow = session.manifest("latest")?;
+        flow.start();
+        let challenged = response(
+            401,
+            vec![("WWW-Authenticate", r#"Basic realm="Registry""#.to_owned())],
+            "",
+        );
+        Ok(json!(authorization(&sent(flow.answer(challenged)?))))
     }
 
     fn tags(input: Json) -> Answer {
@@ -441,6 +468,7 @@ mod runner {
             Some("platform") => platform(input),
             Some("manifest") => manifest(input),
             Some("challenge") => challenge(input),
+            Some("credentials") => credentials(input),
             Some("tags") => tags(input),
             Some("catalog") => catalog(input),
             Some("exists") => exists(input),

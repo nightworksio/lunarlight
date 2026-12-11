@@ -168,24 +168,31 @@ impl Limits {
 /// A username and its password or token, which a registry or its token
 /// service takes as HTTP Basic.
 ///
-/// The password is a [`Secret`], so its `Debug` shows the username alone.
-/// A username that holds a `:`, or either that holds a control character,
-/// cannot be carried by HTTP Basic, and is not sent: the registry refuses
-/// the request as unauthorized.
+/// They are written as an `Authorization` value when they are given, and
+/// held so, as a secret: its `Debug` shows the username alone. A username
+/// that holds a `:`, or either that holds a control character, cannot be
+/// carried by HTTP Basic and is refused there, so that no request of a
+/// registry given credentials goes out without them.
 #[derive(Debug, Clone)]
 pub struct Credentials {
     username: String,
-    password: Secret<String>,
+    basic: SecretText,
 }
 
 impl Credentials {
     /// `username` with `password`, which many registries take as a token.
-    #[must_use]
-    pub fn new(username: &str, password: Secret<String>) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadCredentials`] where `username` holds a `:`, or either a
+    /// control character, which HTTP Basic cannot carry.
+    pub fn new(username: &str, password: &Secret<String>) -> Result<Self, Error> {
+        let basic = Authorization::basic_header(username, password)
+            .ok_or(Error::new(Kind::BadCredentials))?;
+        Ok(Self {
             username: username.to_owned(),
-            password,
-        }
+            basic,
+        })
     }
 
     /// The username.
@@ -195,10 +202,9 @@ impl Credentials {
     }
 
     /// The credentials as an `Authorization` value of HTTP Basic, as
-    /// `http` writes it, the encoded pair held as a secret; nothing where
-    /// HTTP Basic cannot carry them.
-    pub(crate) fn basic(&self) -> Option<SecretText> {
-        Authorization::basic_header(&self.username, &self.password)
+    /// `http` writes it, the encoded pair held as a secret.
+    pub(crate) fn basic(&self) -> SecretText {
+        self.basic.clone()
     }
 }
 
@@ -501,16 +507,28 @@ mod tests {
 
     #[test]
     fn what_it_is_asked_with_is_its_callers() {
-        let credentials = Credentials::new("robot", Secret::new("hunter2".to_owned()));
+        let credentials = Credentials::new("robot", &Secret::new("hunter2".to_owned())).unwrap();
         assert_eq!(credentials.username(), "robot");
-        assert!(!format!("{credentials:?}").contains("hunter2"));
+        let shown = format!("{credentials:?}");
+        assert!(!shown.contains("hunter2") && !shown.contains("cm9ib3Q6aHVudGVyMg"));
         assert_eq!(
-            credentials.basic().unwrap().expose().as_str(),
+            credentials.basic().expose().as_str(),
             "Basic cm9ib3Q6aHVudGVyMg=="
         );
-        assert_eq!(credentials.basic().unwrap().redacted(), "Basic [REDACTED]");
-        let colon = Credentials::new("ro:bot", Secret::new("hunter2".to_owned()));
-        assert!(colon.basic().is_none());
+        assert_eq!(credentials.basic().redacted(), "Basic [REDACTED]");
+        for (username, password) in [
+            ("ro:bot", "hunter2"),
+            ("ro\nbot", "pw"),
+            ("robot", "hunter\r2"),
+        ] {
+            assert_eq!(
+                Credentials::new(username, &Secret::new(password.to_owned()))
+                    .map(|_| ())
+                    .map_err(|error| error.reason()),
+                Err(Kind::BadCredentials),
+                "{username:?}"
+            );
+        }
         let limits = Limits::default()
             .manifest(usize::MAX)
             .tags(5)

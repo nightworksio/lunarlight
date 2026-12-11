@@ -28,6 +28,11 @@ impl Explain for Error {
                 UNASKED,
                 "Write it as `registry/repository:tag@sha256:…`, the registry as a URL of its origin, and the platform as `os/architecture`.",
             ),
+            Kind::BadCredentials => (
+                "The credential cannot be sent as HTTP Basic.",
+                UNASKED,
+                "Give a username without a `:`, and a username and a password without control characters.",
+            ),
             Kind::Unauthorized | Kind::UntrustedRealm => (
                 "The registry asks for a credential this cannot give.",
                 REFUSED,
@@ -83,6 +88,7 @@ mod tests {
         for (kind, what) in [
             (Kind::BadTag, "The image, the registry"),
             (Kind::Unauthorized, "The registry asks for a credential"),
+            (Kind::BadCredentials, "The credential cannot be sent"),
             (Kind::Redirected, "The registry leads to an origin"),
             (Kind::WrongDigest, "The registry answered content other"),
             (Kind::NoPlatform, "The image is not built"),

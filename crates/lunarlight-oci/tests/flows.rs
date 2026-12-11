@@ -159,10 +159,9 @@ mod replay {
     fn an_artifact_is_pushed_blob_by_blob_then_tagged() {
         let registry = Registry::at("https://registry.example")
             .unwrap()
-            .credentials(Credentials::new(
-                "robot",
-                Secret::new("robot-password".to_owned()),
-            ));
+            .credentials(
+                Credentials::new("robot", &Secret::new("robot-password".to_owned())).unwrap(),
+            );
         let replay = Conversation::of("push-artifact.cassette", &registry);
         let mut session = Session::push(&registry, "acme/notes").unwrap();
         let config = replay
@@ -196,13 +195,9 @@ mod replay {
 
     #[test]
     fn a_registry_that_takes_basic_is_sent_the_credentials() {
-        let registry =
-            Registry::at("http://localhost:5000")
-                .unwrap()
-                .credentials(Credentials::new(
-                    "team",
-                    Secret::new("team-password".to_owned()),
-                ));
+        let registry = Registry::at("http://localhost:5000").unwrap().credentials(
+            Credentials::new("team", &Secret::new("team-password".to_owned())).unwrap(),
+        );
         let replay = Conversation::of("basic-auth.cassette", &registry);
         let mut session = Session::pull(&registry, "team/app").unwrap();
         let fetched = replay
@@ -251,10 +246,9 @@ mod replay {
     fn a_blob_is_mounted_from_another_repository_with_a_token_that_reads_it() {
         let registry = Registry::at("https://registry.example")
             .unwrap()
-            .credentials(Credentials::new(
-                "robot",
-                Secret::new("robot-password".to_owned()),
-            ));
+            .credentials(
+                Credentials::new("robot", &Secret::new("robot-password".to_owned())).unwrap(),
+            );
         let replay = Conversation::of("mount.cassette", &registry);
         let mut session = Session::push(&registry, "acme/notes").unwrap();
         let config = Artifact::config();
@@ -276,10 +270,9 @@ mod replay {
     fn a_blob_not_mounted_is_uploaded_to_the_upload_the_registry_began() {
         let registry = Registry::at("https://registry.example")
             .unwrap()
-            .credentials(Credentials::new(
-                "robot",
-                Secret::new("robot-password".to_owned()),
-            ));
+            .credentials(
+                Credentials::new("robot", &Secret::new("robot-password".to_owned())).unwrap(),
+            );
         let replay = Conversation::of("mount-uploaded.cassette", &registry);
         let mut session = Session::push(&registry, "acme/notes").unwrap();
         let config = Artifact::config();

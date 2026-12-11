@@ -39,6 +39,10 @@ pub enum Kind {
     /// A registry's base URL, or an origin given for it, is not the
     /// address of a host over HTTP or HTTPS on its own.
     BadUrl,
+    /// A username holds a `:`, or a username or a password a control
+    /// character, which HTTP Basic cannot carry: sent without them, a
+    /// request would go out anonymous.
+    BadCredentials,
     /// A registry's answer is not the JSON it should be: a manifest, a tag
     /// listing or a token service's answer.
     Malformed,
@@ -103,6 +107,7 @@ impl Kind {
             Self::UnsupportedAlgorithm => "unsupported_algorithm",
             Self::BadPlatform => "bad_platform",
             Self::BadUrl => "bad_url",
+            Self::BadCredentials => "bad_credentials",
             Self::Malformed => "malformed",
             Self::UnknownMediaType => "unknown_media_type",
             Self::WrongForm => "wrong_form",
@@ -141,6 +146,9 @@ impl fmt::Display for Kind {
             }
             Self::BadPlatform => "the platform is not `os/architecture` with any variant",
             Self::BadUrl => "the URL is not the address of a host over HTTP or HTTPS on its own",
+            Self::BadCredentials => {
+                "the username holds a `:`, or the username or the password a control character, which HTTP Basic cannot carry"
+            }
             Self::Malformed => "the registry's answer is not the JSON it should be",
             Self::UnknownMediaType => "the manifest is of a media type that is not read",
             Self::WrongForm => "the manifest is an index where an image was asked for, or an image where an index was",
@@ -292,6 +300,7 @@ mod tests {
             (Kind::UnsupportedAlgorithm, "unsupported_algorithm"),
             (Kind::BadPlatform, "bad_platform"),
             (Kind::BadUrl, "bad_url"),
+            (Kind::BadCredentials, "bad_credentials"),
             (Kind::Malformed, "malformed"),
             (Kind::UnknownMediaType, "unknown_media_type"),
             (Kind::WrongForm, "wrong_form"),

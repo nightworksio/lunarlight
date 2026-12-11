@@ -224,11 +224,7 @@ impl Session {
             return Ok(Challenged::Token(request));
         }
         let basic = challenges.iter().any(|challenge| challenge.is("Basic"));
-        match self
-            .registry
-            .credentials_given()
-            .and_then(Credentials::basic)
-        {
+        match self.registry.credentials_given().map(Credentials::basic) {
             Some(authorization) if basic => {
                 self.authorization = Some(authorization);
                 Ok(Challenged::Again(self.authorize(request.clone())))
@@ -270,11 +266,7 @@ impl Session {
             .accepting(lunarlight_http::media::JSON)
             .at_most(MOST_TOKEN);
         Ok(
-            match self
-                .registry
-                .credentials_given()
-                .and_then(Credentials::basic)
-            {
+            match self.registry.credentials_given().map(Credentials::basic) {
                 Some(authorization) => request.header("Authorization", authorization),
                 None => request,
             },
