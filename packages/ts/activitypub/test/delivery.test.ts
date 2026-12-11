@@ -161,6 +161,16 @@ test('a delivery is verified only with the key it names, of the algorithm it nam
     expect(signed.fetch(rules(), 'tester/1.0').url.expose()).toBe(ACTOR);
 });
 
+test('a key of a kind no delivery is signed with is refused before its id is written', async () => {
+    const key = { ...(await signingJwk(Secret.of(JWK))), kind: 'ml_dsa_65' } as const;
+    const post = asked('POST', 'https://social.example/inbox', FOLLOW);
+    await expect(outbox.sign(post, '', key, clock)).rejects.toMatchObject({ kind: 'algorithm' });
+    // A request that names no id is refused before its key.
+    await expect(outbox.sign(asked('POST', 'not a url'), KEY, key, clock)).rejects.toMatchObject({
+        kind: 'bad_id',
+    });
+});
+
 test('a fetch is signed with no digest, and a request that names no id is not signed', async () => {
     const key = await signingJwk(Secret.of(JWK));
     const get = asked('GET', 'https://social.example:8443/users/bo');

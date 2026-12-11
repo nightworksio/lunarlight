@@ -198,6 +198,10 @@ test('a signing key whose parts do not agree signs nothing', async () => {
     const key = await signing(Secret.of(rsa.private));
     // An RSA key held as an Ed25519 key is.
     await expect(sign({ ...key, kind: 'ed25519' }, 'a')).rejects.toMatchObject({ kind: 'crypto' });
+    // A key held as one of a kind no delivery is signed with is refused for its kind.
+    await expect(sign({ ...key, kind: 'ml_dsa_44' }, 'a')).rejects.toMatchObject({
+        kind: 'algorithm',
+    });
     // A key on P-384 held as one on P-256 signs as long a signature as its own curve's.
     const larger = await signing(
         Secret.of((await pair({ name: 'ECDSA', namedCurve: 'P-384' })).private),

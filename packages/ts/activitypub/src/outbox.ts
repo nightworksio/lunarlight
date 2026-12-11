@@ -26,7 +26,7 @@ import { written } from './date.ts';
 import { digestField } from './digest.ts';
 import { refused } from './error.ts';
 import { type Ids, parsed } from './id.ts';
-import { type Signing, sign as signedBy } from './keys.ts';
+import { type Signing, algorithmOf, sign as signedBy } from './keys.ts';
 import { ACTIVITY_JSON } from './media.ts';
 import type { Body } from './read.ts';
 
@@ -63,7 +63,8 @@ export function delivery(inbox: string, activity: Body, ids: Ids, agent: string)
  *
  * A `GET` is signed the same way, over its target, its host and its date, as a server that answers
  * only signed fetches asks. A request whose URL is not one an id may be, with plain HTTP and a
- * port taken, is refused as `bad_id`.
+ * port taken, is refused as `bad_id`, and then a key of a kind no delivery is signed with, as
+ * `algorithm`.
  */
 export async function sign(
     request: HttpRequest,
@@ -76,7 +77,8 @@ export async function sign(
     if (url === undefined || url.host === '') {
         throw refused('bad_id');
     }
-    const name: Named = key.kind === 'rsa' ? 'rsa-sha256' : 'hs2019';
+    // A key of a kind no delivery is signed with is refused before anything is written.
+    const name: Named = algorithmOf(key.kind) === 'RsaPkcs1Sha256' ? 'rsa-sha256' : 'hs2019';
     let dated = replacing(request, 'Date', SecretText.of(written(now)));
     const covered = ['(request-target)', 'host', 'date'];
     // A body is digested as the bytes it is sent as: a text as its UTF-8, bytes as they are.

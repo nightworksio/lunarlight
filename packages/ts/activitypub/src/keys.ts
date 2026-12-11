@@ -66,13 +66,7 @@ export class PublicKey {
      */
     async verifies(message: Bytes, signature: Bytes): Promise<boolean> {
         const kind = this.kind();
-        const algorithm = ALGORITHMS[kind];
-        if (algorithm === undefined) {
-            throw ActivityPubError.signature(
-                'algorithm',
-                'the key is of a kind no delivery is signed with',
-            );
-        }
+        const algorithm = algorithmOf(kind);
         const curve = curveOf(kind);
         // A delivery writes an ECDSA signature as DER, which the ports take at the curve's length.
         const fixed = curve === undefined ? signature : signatureFromDer(curve, signature);
@@ -97,6 +91,21 @@ const ALGORITHMS: Readonly<Partial<Record<KeyKind, Algorithm>>> = {
     ec_p256: 'EcdsaP256Sha256',
     ec_p384: 'EcdsaP384Sha384',
 };
+
+/**
+ * The algorithm a key of `kind` signs a delivery with. A kind none is signed with is refused as a
+ * signature's `algorithm`, before anything is signed or checked.
+ */
+export function algorithmOf(kind: KeyKind): Algorithm {
+    const algorithm = ALGORITHMS[kind];
+    if (algorithm === undefined) {
+        throw ActivityPubError.signature(
+            'algorithm',
+            'the key is of a kind no delivery is signed with',
+        );
+    }
+    return algorithm;
+}
 
 /** A private key a delivery is signed with: its kind, and the key, which prints its kind and never itself. */
 export interface Signing {
@@ -150,9 +159,10 @@ function unread(): never {
 
 /** `key`'s signature of `message`, as the `Signature` header carries it: an ECDSA one as DER. */
 export async function sign(key: Signing, message: string): Promise<Bytes> {
+    const algorithm = algorithmOf(key.kind);
     let signature: Bytes;
     try {
-        signature = await signed(ALGORITHMS[key.kind] ?? 'Ed25519', key.key, utf8(message));
+        signature = await signed(algorithm, key.key, utf8(message));
     } catch {
         throw unsupported();
     }
