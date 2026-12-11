@@ -22,10 +22,18 @@ impl Fastly {
             let reason = format!("the KV store {name}: {}", error.reason());
             error.with_reason(reason)
         };
-        let store = KVStore::open(name).map_err(|error| named(failed(error)))?;
-        let unlinked = || named(StoreError::refused("the service has no such store"));
+        // The host answers a store the service does not have with an error
+        // that quotes its name, and the library's type leaves room for none
+        // as well: either is the one refusal.
+        let store = match KVStore::open(name) {
+            Ok(Some(store)) => store,
+            Ok(None) | Err(KVStoreError::StoreNotFound(_)) => {
+                return Err(named(StoreError::refused("the service has no such store")));
+            }
+            Err(error) => return Err(named(failed(error))),
+        };
         Ok(Self {
-            store: store.ok_or_else(unlinked)?,
+            store,
             name: name.to_owned(),
         })
     }
