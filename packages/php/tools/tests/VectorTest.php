@@ -85,10 +85,15 @@ final class VectorTest extends TestCase
     public function testAU0000IsReadWhereverItIsEvenAsAKey(): void
     {
         $vector = self::vector('{"input": {"a": "\\u0000b\\\\u0000\\\\\\u0000",'
-            . ' "b": ["\\u0000\\u0000"], "c": "\\u0000"}, "expect": {"ok": {"\\u0000k": "\\u0000"}}}');
+            . ' "b": ["\\u0000\\u0000"], "c": "\\u0000", "d": [["\\u0000", {"e": "\\u0000"}]]},'
+            . ' "expect": {"ok": {"\\u0000k": "\\u0000"}}}');
         self::assertSame("\0b\\u0000\\\0", $vector->input->text('a'));
         self::assertSame(["\0\0"], $vector->input->texts('b'));
         self::assertSame("\0", $vector->input->maybe('c'));
+        $pair = $vector->input->list('d')[0] ?? null;
+        self::assertIsArray($pair);
+        self::assertSame("\0", $pair[0]);
+        self::assertSame("\0", Input::of('d', $pair[1])->text('e'));
         self::assertSame(Vector::json($vector->expect), Vector::json(['ok' => ["\0k" => "\0"]]));
         self::assertNotSame(Vector::json($vector->expect), Vector::json(['ok' => ['k' => "\0"]]));
         self::assertRefused(

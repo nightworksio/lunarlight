@@ -43,12 +43,17 @@ final class Input
         return \array_key_exists($name, $this->fields);
     }
 
-    /** The value as it is, or nothing where there is none. */
+    /**
+     * The value as it is, or nothing where there is none, with each {@see Vector::NUL} in a text
+     * of it, or of a list at any depth within it, the U+0000 it stands for: a runner that reads a
+     * list of pairs, such as headers, hands each over as the vector wrote it. An object within
+     * it is read through {@see Input::object} or {@see Input::objects}, which do the same.
+     */
     public function any(string $name): mixed
     {
         $this->read[$name] = true;
 
-        return $this->fields[$name] ?? null;
+        return self::restored($this->fields[$name] ?? null);
     }
 
     public function text(string $name): string
@@ -60,7 +65,7 @@ final class Input
     {
         $value = $this->any($name);
 
-        return $value === null || \is_string($value) ? self::read($value) : throw $this->wrong($name, 'a text');
+        return $value === null || \is_string($value) ? $value : throw $this->wrong($name, 'a text');
     }
 
     public function number(string $name): int
@@ -74,9 +79,7 @@ final class Input
     public function texts(string $name): array
     {
         return array_map(
-            fn(mixed $text): string => \is_string($text)
-                ? self::read($text)
-                : throw $this->wrong($name, 'a list of texts'),
+            fn(mixed $text): string => \is_string($text) ? $text : throw $this->wrong($name, 'a list of texts'),
             $this->list($name),
         );
     }
@@ -121,10 +124,14 @@ final class Input
         return $unread;
     }
 
-    /** @return ($text is null ? null : string) the text with each {@see Vector::NUL} the U+0000 it stands for */
-    private static function read(?string $text): ?string
+    /** `value` with each {@see Vector::NUL} in a text of it, or of a list within it, the U+0000 it stands for. */
+    private static function restored(mixed $value): mixed
     {
-        return $text === null ? null : str_replace(Vector::NUL, "\0", $text);
+        return match (true) {
+            \is_string($value) => str_replace(Vector::NUL, "\0", $value),
+            \is_array($value) => array_map(self::restored(...), $value),
+            default => $value,
+        };
     }
 
     private function wrong(string $name, string $wanted): RuntimeException
