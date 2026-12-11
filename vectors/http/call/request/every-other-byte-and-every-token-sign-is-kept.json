@@ -1,0 +1,40 @@
+{
+  "component": "http",
+  "case": "call/request/every-other-byte-and-every-token-sign-is-kept",
+  "input": {
+    "headers": [
+      [
+        "!#$%&'*+-.^_`|~0aZ",
+        " tab\tdel\u007f\u0001café "
+      ],
+      [
+        "X-Empty",
+        ""
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "!#$%&'*+-.^_`|~0aZ",
+          " tab\tdel\u007f\u0001café "
+        ],
+        [
+          "X-Empty",
+          ""
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "[]"
+    }
+  }
+}

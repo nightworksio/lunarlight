@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-name-is-read-before-its-value",
+  "input": {
+    "headers": [
+      [
+        "X\n",
+        "a\r"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "name",
+    "at": 1
+  }
+}

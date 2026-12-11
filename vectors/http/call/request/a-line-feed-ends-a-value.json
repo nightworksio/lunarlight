@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-line-feed-ends-a-value",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        "hunter2\n"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 7
+  }
+}

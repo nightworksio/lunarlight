@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-line-break-in-a-name",
+  "input": {
+    "headers": [
+      [
+        "X-Token\r\nX-Admin",
+        "1"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "name",
+    "at": 7
+  }
+}

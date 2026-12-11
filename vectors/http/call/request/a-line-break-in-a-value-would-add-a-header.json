@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-line-break-in-a-value-would-add-a-header",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        "hunter2\r\nX-Admin: 1"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 7
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/an-empty-name",
+  "input": {
+    "headers": [
+      [
+        "",
+        "1"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "name",
+    "at": 0
+  }
+}

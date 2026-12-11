@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-carriage-return-alone",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        "\rhunter2"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 0
+  }
+}

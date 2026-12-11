@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-name-beyond-ascii",
+  "input": {
+    "headers": [
+      [
+        "X-Töken",
+        "1"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "name",
+    "at": 3
+  }
+}

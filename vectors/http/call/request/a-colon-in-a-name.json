@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-colon-in-a-name",
+  "input": {
+    "headers": [
+      [
+        "X-Token:",
+        "1"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "name",
+    "at": 7
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "call/request/the-first-header-refused-is-named",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "text/html"
+      ],
+      [
+        "X-A",
+        "a\n"
+      ],
+      [
+        "X B",
+        "b"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "call/request/a-null-in-a-value",
+  "input": {
+    "headers": [
+      [
+        "X-Token",
+        "hun\u0000ter2"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "error": "value",
+    "at": 3
+  }
+}
