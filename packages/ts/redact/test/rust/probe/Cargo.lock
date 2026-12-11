@@ -82,6 +82,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-secret",
+ "lunarlight-units",
 ]
 
 [[package]]

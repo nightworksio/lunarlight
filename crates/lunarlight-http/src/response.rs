@@ -96,7 +96,9 @@ impl Response {
     ///
     /// The seconds are decimal digits, with a fraction where a service
     /// writes one: `120`, `1.5`. No sign, exponent or word is read as a
-    /// number, so every language that reads the field reads the same wait.
+    /// number, and the number is read exactly as it is written, not
+    /// through a double, a part of a nanosecond taken as a whole one, so
+    /// every language that reads the field reads the same wait.
     ///
     /// The wait is the service's own word and has no ceiling. Whoever waits
     /// decides how long is too long.

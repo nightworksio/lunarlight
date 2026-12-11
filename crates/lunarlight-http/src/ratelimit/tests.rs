@@ -34,6 +34,34 @@ fn a_number_longer_than_is_read_is_none() {
 fn a_wait_too_long_to_hold_is_none() {
     let huge = format!("1{}", "0".repeat(40));
     assert_eq!(seconds(&huge), None);
+    let longest = format!("{}.999999999", u64::MAX);
+    assert_eq!(seconds(&longest), Some(Duration::MAX));
+    assert_eq!(seconds(&format!("{}", u128::from(u64::MAX) + 1)), None);
+}
+
+#[test]
+fn a_number_of_seconds_is_read_exactly_as_it_is_written() {
+    // A double holds a little less than each of these.
+    assert_eq!(seconds("0.1"), Some(Duration::from_millis(100)));
+    assert_eq!(
+        seconds("999999999.001"),
+        Some(Duration::new(999_999_999, 1_000_000))
+    );
+    // A part of a nanosecond is a whole one, so the wait is never shorter.
+    assert_eq!(seconds("0.0000000001"), Some(Duration::from_nanos(1)));
+    assert_eq!(seconds("1.0000000015"), Some(Duration::new(1, 2)));
+    assert_eq!(
+        reset("1793448300.001"),
+        Some(Reset::At(at("2026-10-31T12:05:00.001Z")))
+    );
+    assert_eq!(
+        reset("999999999.9999999999"),
+        Some(Reset::At(at("2001-09-09T01:46:40Z")))
+    );
+    assert_eq!(
+        reset("999999999.999999999"),
+        Some(Reset::After(Duration::new(999_999_999, 999_999_999)))
+    );
 }
 
 #[test]

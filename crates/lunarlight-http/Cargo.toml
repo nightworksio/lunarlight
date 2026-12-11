@@ -26,6 +26,8 @@ lunarlight-named.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
+# A number of seconds read exactly as it is written in decimal.
+lunarlight-units.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and a clock
