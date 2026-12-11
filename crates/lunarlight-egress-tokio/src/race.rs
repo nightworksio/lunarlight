@@ -14,7 +14,6 @@ use std::future::{Future, poll_fn};
 use std::io;
 use std::mem;
 use std::net::SocketAddr;
-use std::pin::Pin;
 use std::task::Poll;
 use std::time::Duration;
 
@@ -22,8 +21,8 @@ use std::time::Duration;
 /// §5's recommended Connection Attempt Delay.
 pub(crate) const HEAD_START: Duration = Duration::from_millis(250);
 
-/// One attempt to connect.
-pub(crate) type Attempt<'a, T> = Pin<Box<dyn Future<Output = io::Result<T>> + Send + 'a>>;
+/// One attempt to connect, boxed as every port's future is.
+pub(crate) type Attempt<'a, T> = lunarlight_secret::Boxed<'a, io::Result<T>>;
 
 /// What the first of `attempts` to connect connected, or why the last to
 /// fail failed where none connects.
