@@ -248,3 +248,25 @@ fn a_socket_that_is_not_secured_carries_no_secret_unless_it_allows_cleartext() {
     assert_eq!(refused.url(), "ws://10.0.0.1/");
     assert_eq!(refused.unanswered(), UnansweredKind::Refused);
 }
+
+#[test]
+fn a_socket_reads_no_message_longer_than_the_policy_reads_a_body() {
+    let resolver = at(&[OUT_V4]);
+    let policy = || Policy {
+        body_most: 4096,
+        ..Policy::STANDARD
+    };
+    let asked = Handshake::new("wss://api.out-there/").at_most(1 << 20);
+    assert_eq!(opened(policy(), &resolver, asked).unwrap().most, 4096);
+    let less = Handshake::new("wss://api.out-there/").at_most(512);
+    assert_eq!(opened(policy(), &resolver, less).unwrap().most, 512);
+    let past = Policy {
+        body_most: usize::MAX,
+        ..Policy::STANDARD
+    };
+    let whole = Handshake::new("wss://api.out-there/").at_most(usize::MAX);
+    assert_eq!(
+        opened(past, &resolver, whole).unwrap().most,
+        Policy::MOST_BODY_BYTES
+    );
+}

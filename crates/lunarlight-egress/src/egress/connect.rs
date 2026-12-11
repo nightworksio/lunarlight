@@ -81,9 +81,10 @@ impl<C, R: Resolver> Egress<C, R> {
     /// Its URL is read as every adapter reads it, `socket`'s
     /// `Handshake::place`, and refused where no socket is opened to it;
     /// then the web URL it shares a host and a port with is judged as a
-    /// request to it is, and spelled back. A socket that is not secured
-    /// sends no secret in its handshake, unless the handshake allows
-    /// cleartext. Every handshake passes here; it is public as
+    /// request to it is, and spelled back. A message is read no further
+    /// than the policy reads a body, whatever the handshake asks. A socket
+    /// that is not secured sends no secret in its handshake, unless the
+    /// handshake allows cleartext. Every handshake passes here; it is public as
     /// [`dialing`](Self::dialing) is.
     ///
     /// # Errors
@@ -96,9 +97,11 @@ impl<C, R: Resolver> Egress<C, R> {
             ..Request::new(Method::Get, url)
         };
         let judged = self.judged(request).await?;
-        // The policy spells a URL with a web scheme, so it reads back.
+        // The policy spells a URL with a web scheme, so it reads back. A
+        // message is read no further than a body is.
         let handshake = Handshake {
             addresses: judged.addresses,
+            most: handshake.most.min(self.policy.reads()),
             ..handshake
         }
         .at_web(&judged.url)
