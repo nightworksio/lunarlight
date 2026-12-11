@@ -30,6 +30,11 @@ use crate::later;
 /// now. Thirty seconds is long against a platform's own chatter, so a
 /// healthy connection is rarely pinged, and short against what is missed
 /// meanwhile.
+///
+/// A silence of zero judges no socket by its silence, as on a host whose
+/// sockets cannot ping: a socket silent for no time at all is every socket
+/// between two frames, and pinging each at once and giving it up at the
+/// next turn would lose every connection as soon as it is made.
 pub const SILENCE: Duration = Duration::from_secs(30);
 
 /// What a platform's session names its sockets and its effects by, and the
@@ -148,7 +153,8 @@ impl<S: Platform, W, C, T> Driver<S, W, C, T> {
     }
 
     /// The same, pinging a socket that said nothing for `silence`, and
-    /// giving it up after as long again.
+    /// giving it up after as long again; or, where `silence` is zero,
+    /// pinging none.
     pub(crate) fn silence(self, silence: Duration) -> Self {
         Self { silence, ..self }
     }
@@ -413,9 +419,10 @@ impl<K: Copy + PartialEq> Linked<K> {
         self.pinged = false;
     }
 
-    /// When its silence is next judged, where it can be.
+    /// When its silence is next judged, where it can be: never where it
+    /// cannot be pinged, or where no silence is judged.
     fn judged(&self, silence: Duration) -> Option<Timestamp> {
-        self.pings.then(|| later(self.heard, silence))
+        (self.pings && !silence.is_zero()).then(|| later(self.heard, silence))
     }
 
     /// Whether it is still taken as alive at `now`: pinged where it was

@@ -195,6 +195,20 @@ fn a_silent_connection_is_pinged_and_then_given_up() {
 }
 
 #[test]
+fn a_silence_of_zero_pings_no_connection_and_keeps_each() {
+    let held = Held::new();
+    let http = opening(ScriptedHttp::default(), ADDRESS);
+    let socket = ScriptedWebSocket::default().receives(text(HELLO)).silent();
+    let sockets = ScriptedWebSockets::default().opening(ADDRESS, socket);
+    let mut driven = carried(&held, &sockets, &http).silence(Duration::ZERO);
+    assert_eq!(hello(held.ran(driven.next())), Some(1));
+    assert_eq!(held.within(driven.next(), Duration::from_hours(1)), None);
+    assert_eq!(sockets.transcript(), [OPENED]);
+    assert_eq!(http.finish(), Ok(()));
+    assert_eq!(sockets.finish(), Ok(()));
+}
+
+#[test]
 fn a_socket_that_cannot_be_opened_or_breaks_off_is_a_lost_connection() {
     let held = Held::new();
     let http = opening(opening(ScriptedHttp::default(), ADDRESS), NEXT);

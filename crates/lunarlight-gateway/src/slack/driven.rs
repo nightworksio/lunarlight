@@ -77,7 +77,9 @@ where
     }
 
     /// The same, pinging a socket that said nothing for `silence`, and
-    /// giving it up after as long again.
+    /// giving it up after as long again. A zero `silence` pings no socket,
+    /// and leaves one that died without a word to the session's own
+    /// deadlines.
     #[must_use]
     pub fn silence(self, silence: Duration) -> Self {
         Self {

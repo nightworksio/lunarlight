@@ -68,6 +68,16 @@ fn a_socket_that_cannot_ping_is_never_judged_and_one_whose_ping_fails_is_lost() 
 }
 
 #[test]
+fn no_socket_is_judged_by_a_silence_of_zero() {
+    let mut link = linked(Some(true));
+    assert_eq!(link.judged(Duration::ZERO), None);
+    assert_eq!(answered(link.alive(at(0), Duration::ZERO)), Ok(true));
+    assert_eq!(answered(link.alive(at(900), Duration::ZERO)), Ok(true));
+    assert!(!link.pinged);
+    assert_eq!(until(None, at(5), &[link], Duration::ZERO), None);
+}
+
+#[test]
 fn a_driver_waits_for_the_soonest_of_the_session_and_its_sockets() {
     let links = [
         linked(Some(true)),

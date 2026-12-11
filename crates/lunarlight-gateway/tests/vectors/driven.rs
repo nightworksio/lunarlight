@@ -4,7 +4,8 @@
 //!
 //! `input` is `{ "settings", "draws", "until_ms", "sockets" }`, the first
 //! two as a session case's, and may have `silence_ms`, how long a socket is
-//! silent before it is pinged, 30 seconds where absent; and for Slack
+//! silent before it is pinged, 30 seconds where absent and never where 0;
+//! and for Slack
 //! `answers`, what each request for a connection comes to, in turn, each as
 //! a session case's `answer`, and `acknowledge`, whether each envelope is
 //! acknowledged as it is handed over. The driver is asked for its next
