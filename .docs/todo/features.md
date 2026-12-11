@@ -581,6 +581,29 @@ the architecture table lands with the crate.
       hands the status list in as it hands roots, and a key whose
       certificate it revokes is refused, in the crate and its TS twin,
       with vectors.
+- [ ] **P9.44 What a consumer's full move needs next.** (agent:
+      `lunarlight-extractor`, M, then `lunarlight-bindings` for the
+      twins) Asked 2026-12-11 by a consumer that moves onto every
+      component in its next minor release:
+      - `http`'s `Link` read leniently on request: one malformed link
+        in a field is passed over, and the others are read, beside the
+        strict reading that refuses the field, in the crate and its TS
+        twin, with vectors.
+      - A private key's PKCS#8 PEM written through `crypto`: `pem::armour`
+        refuses private labels, so a key a caller generated has no
+        writer. The PEM is a `Secret` the caller exposes to write
+        (AGENTS.md rule 3), from `PrivateKey` or a private armour path.
+      - `markdown`'s HTML reader behind a feature of its own that brings
+        neither `toml` nor `lunarlight-yaml`, nor `markdown` where the
+        HTML reader needs none of it, for a consumer that carries it in
+        every build, wasm among them.
+      - A `der::Tag` made from its one byte, public, as `Class::of`
+        makes it inside the crate.
+      Already so (2026-12-11, HEAD 2b08fbc1): `oauth`, `pace`, `token`,
+      `store-forge`, `store-dynamodb` and `gateway` pull in no
+      `getrandom` by default on any target; only an application naming
+      `lunarlight-rand/system` (or `js`) does, and the generator comes
+      through the `Random` port (P9.30).
 
 Not now, each with what would change that:
 
