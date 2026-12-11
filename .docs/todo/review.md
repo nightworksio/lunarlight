@@ -1,4 +1,4 @@
-# Lunarlight — TODO, Q15: the review of 2026-12-11 (agent: per item)
+# Lunarlight — TODO, Q15 and Q16: the reviews of 2026-12-11 (agent: per item)
 
 Part of [TODO.md](../../TODO.md), where the open phases are. Q0 to Q14
 are in [quality.md](quality.md), Q11 in [follow-ups.md](follow-ups.md).
@@ -235,3 +235,112 @@ input is left out.
       value where a request is built, in one place every crate goes
       through, with vectors; the crates that refuse a Basic credential
       when it is given (oci, oauth, mail, registry) keep that.
+
+## Q16 The review of 2026-12-11, second batch
+
+A read of the batch `e0abecfd..66d36e10` (256 commits): four readers, for
+credentials, I/O and stores, text and data, and the twins with copies.
+Each item was run or read back against its code.
+
+### Q16.A Answers that are wrong
+
+- [ ] **Q16.1 `ical` answers a dense rule's late window empty.** (agent:
+      `lunarlight-extractor`, M) `walk.rs:331,458,536` and the TS
+      `walk.ts` count every time from about three days before the window
+      toward `MOST_TIMES`: `FREQ=SECONDLY` from 2026-01-01, asked for
+      2026-06-01T00:00:00Z to 00:00:10Z, answers no time, cut short, where
+      it is ten. Change: no time before the earliest that can matter is
+      kept or counted, and the walk reaches that place by arithmetic.
+- [ ] **Q16.2 `ical` tries every place before the start.** (S, with
+      Q16.1) `walk.rs:480`, `walk.ts:336`: a yearly rule of every second
+      with `COUNT=2` from 2026-12-31T23:59:59 tries 31.5M places. Change:
+      start at the first place at or after the start.
+- [ ] **Q16.3 A webhook header is trimmed three ways.** (agent:
+      `lunarlight-bindings`, S) Rust `str::trim`
+      (`webhook/src/delivery.rs:279,299`, `check.rs:163`), JS `.trim()`
+      (`packages/ts/webhook/src/delivery.ts:190`) and PHP `trim()`
+      (`Internal/Delivery.php:197`, `Verifier.php:183`) differ on `\f`,
+      U+0085, U+FEFF and `\0` beside a valid signature. Change: each twin
+      trims as Rust does, through its `bytes` package, with vectors.
+- [ ] **Q16.4 A Fastly stamp read back may be another writer's.**
+      (agent: `lunarlight-extractor`, S) `store-fastly-kv/src/kv.rs:157-169`
+      under `Stamps::Generation`: a write between the write and its read
+      back hands the caller a stamp for a value it never read. Change:
+      the value read back is compared with the one written, and a stamp
+      no item holds answered where they differ.
+- [ ] **Q16.5 A Fastly name does not read back as it is written.** (S)
+      `key.rs:34`, `layout.rs:48`: under `Joined`, an item another
+      program named `a%20b` lists as `["a b"]`, which `get` answers
+      `None`; a hexadecimal digit as the separator hides keys. Change: a
+      name is a key only where writing the key gives it back; a
+      separator that is a hexadecimal digit is refused.
+- [ ] **Q16.6 Deno KV takes a stamp written otherwise than it gave.** (S)
+      `store-deno-kv/src/binding.rs:79-96` takes `…A0000` for `…a0000`;
+      the `Kv` contract compares stamps as text. Change: compared as text.
+- [ ] **Q16.7 dynamodb's layout option.** (S) Taken out (owner,
+      2026-12-11): `laid_out`, `Layout` and `Condition::Counted` were for
+      one consumer's tables, which it leaves. The `#placeholders` stay.
+      Its two faults go with it: `PutItem` dropping another program's
+      attributes, and `e.07` taken for `e.7`.
+- [ ] **Q16.8 TS `JwtClaims` is built around its checks.** (agent:
+      `lunarlight-bindings`, S) `packages/ts/crypto/src/jwt.ts:27`: the
+      public constructor takes claims unchecked, so
+      `[['sub','a'],['sub','b']]` and `NaN` are written into signed bytes.
+      Change: claims come in through `text` and `number` alone, each
+      checked at run time.
+- [ ] **Q16.9 TS oauth forgets a refusal a later call replaces.** (S)
+      `packages/ts/oauth/src/grant.ts:248,278`: `.order([dup]).order(ok)`
+      and `.identified(bad).identified(ok)` send where Rust
+      (`grant.rs:258,637`) refuses. Change: one rule in both, with a
+      chained vector.
+- [ ] **Q16.10 TS oauth's `within` takes `NaN` and negatives.** (S)
+      `grant.ts:268`. Change: a safe integer of 0 or more alone.
+- [ ] **Q16.11 The lenient `Link` reader drops good links.** (agent:
+      `lunarlight-extractor`, S) `http/src/link.rs:159` and its TS twin
+      read any `<` as a target and any `"` as a quote, so
+      `</a>; rel=<x, </b>; rel=next` answers none. Change: `<` opens a
+      target only where a link starts, `"` a quote only after `=`; the
+      four inputs of the review as vectors.
+
+### Q16.B Builds, docs and claims
+
+- [ ] **Q16.12 markdown's tests need `parse`.** (S) `src/html/tests.rs`
+      and `src/error/tests.rs` fail to build with
+      `--no-default-features --features html --all-targets`, which CI's
+      `alone.sh` never builds. Change: those tests behind `parse`, and
+      the HTML-alone build with its tests in CI.
+- [ ] **Q16.13 pace's deadline bounds the waits, not the run.** (S)
+      `pace/src/retrying.rs:26-32` says a run ends by its deadline; a
+      request sent after the last wait may finish past it. Change: the
+      doc says what is bounded, or the last request is held to it.
+- [ ] **Q16.14 The PHP package's `IdTokenRules` reaches no new rule.**
+      (P4.0) `IdTokenRules.php:141` hands the extension leeway, age and
+      lifetime alone; profile, the RSA floor and `screen()` are the
+      extension's. Taken with P4.0, where the package goes.
+- [ ] **Q16.15 http's PHP runner says the extension answers
+      `link/lenient/`.** (S) `packages/php/http/tests/VectorsTest.php`:
+      no PHP engine carries `http`. Change: the comment says so.
+
+### Q16.C One copy
+
+- [ ] **Q16.16 A URL's host and port are read three ways.** (M)
+      `http::base::host_and_port` (crate-private), `socket::Place::read`
+      and `native::proxy::ported` read `a:b:80` three ways. Change: http's
+      public, the others call it.
+- [ ] **Q16.17 A `Link: rel=next` page is followed twice.** (M)
+      `forge/src/list.rs:158` and `oci/src/listing.rs:147` join with
+      `url::Url::join`, beside `http::reference::resolve`, and differ on
+      `%2e%2e`. Change: one helper in `http`.
+- [ ] **Q16.18 A wait a JSON body names is read twice.** (M)
+      `chat/src/answer.rs:333` and `pace::Hint::read` differ on
+      `{"retry_after_ms": 2500.5}`. Change: the reading in
+      `lunarlight-json`, below both.
+- [ ] **Q16.19 Unicode's white space is listed again.** (S) TS cassette,
+      csv, secret, messageformat and http/retry, PHP cassette, config and
+      http copy `bytes`' list, which the twice lists cannot see. Change:
+      each takes `bytes`'.
+- [ ] **Q16.20 Copies already known.** (S each) fastly-kv's and
+      store-spin's escaped key coding, into `store`; oauth's `is_code`
+      beside `slack::is_code`; `crypto::vapid` writing a JWT by hand
+      beside `jws::Claims` (its header order is RFC 8292's).
+

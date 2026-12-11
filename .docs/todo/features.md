@@ -620,8 +620,9 @@ the architecture table lands with the crate.
       - fastly-kv: a layout option (item names, how a stamp is made,
         the tombstone's value), so a store written in another layout
         reads as it was written; an error names the store.
-      - dynamodb: a layout and condition-model option, and the token
-        form `{epoch}.{n}`.
+      - dynamodb: none. The consumer takes the crate's own layout, so the
+        layout and condition-model option built for its tables is taken
+        out (owner, 2026-12-11; Q16.7).
       - pace: a `TimedOut` send retried where asked; a deadline read
         again before each attempt from a source the caller shares, and
         a send-once with no timer; `Retry-After` alone, without the
