@@ -1,6 +1,10 @@
-//! What the drivers of both platforms share: the sockets they hold, how
-//! each is judged by its silence, and the wait for whichever speaks first.
+//! What the drivers of both platforms share: the loop that carries out a
+//! session's effects and hands it what its sockets receive, the sockets
+//! they hold, how each is judged by its silence, and the wait for whichever
+//! speaks first.
 
+use std::collections::VecDeque;
+use std::fmt;
 use std::future::{Future, pending, poll_fn};
 use std::pin::pin;
 use std::task::Poll;
@@ -9,8 +13,10 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::HttpError;
-use lunarlight_socket::{Boxed, DynWebSocket, Received, WebSocket as _};
+use lunarlight_secret::SecretText;
+use lunarlight_socket::{Boxed, DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
 
+use crate::error::{Error, Reason};
 use crate::later;
 
 /// How long a driver hears nothing on a socket before it pings it, and then
@@ -26,10 +32,360 @@ use crate::later;
 /// meanwhile.
 pub const SILENCE: Duration = Duration::from_secs(30);
 
+/// What a platform's session names its sockets and its effects by, and the
+/// form the one loop reads each effect in.
+pub(crate) trait Platform {
+    /// What names one of the sockets the session holds.
+    type Key: Copy + PartialEq;
+    /// An effect the session asks for.
+    type Effect: Clone;
+    /// What the driver hands its caller.
+    type Event;
+    /// What the session asks for elsewhere than over a socket, which the
+    /// platform's driver asks itself.
+    type Ask;
+
+    /// The code a socket taken as lost is closed with.
+    const LOST: u16;
+
+    /// `effect`, as the loop carries it out.
+    fn step(effect: Self::Effect) -> Step<Self::Key, Self::Event, Self::Ask>;
+
+    /// The event a frame that was not read is handed over as.
+    fn unreadable(error: Error) -> Self::Event;
+}
+
+/// What a driver tells a platform's session, and asks of it.
+pub(crate) trait Carried: Platform {
+    /// The effects of starting.
+    fn start(&mut self, now: Timestamp) -> Vec<Self::Effect>;
+
+    /// When it next needs to be ticked.
+    fn deadline(&self) -> Option<Timestamp>;
+
+    /// The effects of the time being `now`.
+    fn tick(&mut self, now: Timestamp) -> Vec<Self::Effect>;
+
+    /// The effects of the text frame `frame` received over `key`.
+    ///
+    /// # Errors
+    ///
+    /// Where the frame is not read, as the session refuses it.
+    fn received(
+        &mut self,
+        now: Timestamp,
+        key: Self::Key,
+        frame: &str,
+    ) -> Result<Vec<Self::Effect>, Error>;
+
+    /// The effects of the socket of `key` ending, with `code` where it
+    /// closed with one.
+    fn closed(&mut self, now: Timestamp, key: Self::Key, code: Option<u16>) -> Vec<Self::Effect>;
+
+    /// The closes of ending the session, on the platform's side too.
+    fn stop(&mut self) -> Vec<Self::Effect>;
+
+    /// The longest message a socket it opens reads.
+    fn most_bytes(&self) -> usize;
+}
+
+/// An effect, as the one loop carries it out.
+pub(crate) enum Step<K, V, A> {
+    /// Open a socket at this address, as this key.
+    Connect(K, SecretText),
+    /// Send this text frame over the socket of this key.
+    Send(K, SecretText),
+    /// Close the socket of this key with this code.
+    Close(K, u16),
+    /// Hand this event to the caller.
+    Event(V),
+    /// Stop, for good.
+    Stop(Error),
+    /// Ask this elsewhere than over a socket.
+    Ask(A),
+}
+
+/// What a turn of the loop came to.
+pub(crate) enum Turn<V, A> {
+    /// The next event, or the stop.
+    Event(Result<V, Error>),
+    /// An ask, which the platform's driver carries out and hands the
+    /// answer of to [`Driver::asked`].
+    Ask(A),
+}
+
+/// A session carried over the sockets a [`WebSockets`] opens, every wait by
+/// the caller's [`Clock`] and [`Timer`]: the loop each platform's driver is
+/// a layer over.
+pub(crate) struct Driver<S: Platform, W, C, T> {
+    pub(crate) session: S,
+    sockets: W,
+    pub(crate) clock: C,
+    timer: T,
+    silence: Duration,
+    links: Vec<Linked<S::Key>>,
+    effects: VecDeque<S::Effect>,
+    started: bool,
+    stopped: Option<Error>,
+}
+
+impl<S: Platform, W, C, T> Driver<S, W, C, T> {
+    /// `session`, carried over sockets `sockets` opens, waiting by `clock`
+    /// and `timer`, and pinging a socket silent for [`SILENCE`]. It starts
+    /// on the first [`next`](Self::next).
+    pub(crate) const fn new(session: S, sockets: W, clock: C, timer: T) -> Self {
+        Self {
+            session,
+            sockets,
+            clock,
+            timer,
+            silence: SILENCE,
+            links: Vec::new(),
+            effects: VecDeque::new(),
+            started: false,
+            stopped: None,
+        }
+    }
+
+    /// The same, pinging a socket that said nothing for `silence`, and
+    /// giving it up after as long again.
+    pub(crate) fn silence(self, silence: Duration) -> Self {
+        Self { silence, ..self }
+    }
+}
+
+impl<S, W, C, T> Driver<S, W, C, T>
+where
+    S: Carried,
+    W: WebSockets,
+    C: Clock,
+    T: Timer,
+{
+    /// The next event, the stop, or what is to be asked before the session
+    /// goes on.
+    ///
+    /// An ask stays first among the effects until its answer is handed to
+    /// [`asked`](Self::asked), so a call given up on while it is asked asks
+    /// it again.
+    pub(crate) async fn next(&mut self) -> Turn<S::Event, S::Ask> {
+        if let Some(stopped) = &self.stopped {
+            return Turn::Event(Err(stopped.clone()));
+        }
+        if !self.started {
+            self.started = true;
+            let now = self.clock.now();
+            self.effects.extend(self.session.start(now));
+        }
+        loop {
+            if let Some(effect) = self.effects.front().cloned() {
+                match self.carry(S::step(effect)).await {
+                    None => {
+                        self.effects.pop_front();
+                    }
+                    Some(Turn::Ask(asked)) => return Turn::Ask(asked),
+                    Some(Turn::Event(answer)) => {
+                        self.effects.pop_front();
+                        if let Err(stopped) = &answer {
+                            self.stopped = Some(stopped.clone());
+                        }
+                        return Turn::Event(answer);
+                    }
+                }
+                continue;
+            }
+            match self.waited().await {
+                Ok(Some(event)) => return Turn::Event(Ok(event)),
+                Ok(None) => {}
+                Err(stopped) => return Turn::Event(Err(stopped)),
+            }
+        }
+    }
+
+    /// The ask first among the effects answered: what it came to, as the
+    /// session reads it in `then` at the time now, takes its place.
+    pub(crate) fn asked(&mut self, then: impl FnOnce(&mut S, Timestamp) -> Vec<S::Effect>) {
+        let now = self.clock.now();
+        self.effects.pop_front();
+        let effects = then(&mut self.session, now);
+        self.effects.extend(effects);
+    }
+
+    /// `effects` carried out, outside the loop, as what the caller asked of
+    /// the session comes to: frames to send and sockets to close, which
+    /// hand the caller no event and ask nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::NotReady`] where a socket broke off as they were carried
+    /// out, which the session is told.
+    pub(crate) async fn carried(&mut self, effects: Vec<S::Effect>) -> Result<(), Error> {
+        let held = self.links.len();
+        self.carry_all(effects).await;
+        if self.links.len() < held {
+            return Err(Error::new(Reason::NotReady));
+        }
+        Ok(())
+    }
+
+    /// `effects` carried out, outside the loop: the closes a session that
+    /// ends asks for.
+    pub(crate) async fn carry_all(&mut self, effects: Vec<S::Effect>) {
+        for effect in effects {
+            self.carry(S::step(effect)).await;
+        }
+    }
+
+    /// The session ended, and every socket it holds closed as it asks.
+    pub(crate) async fn stop(mut self) {
+        let effects = self.session.stop();
+        self.carry_all(effects).await;
+    }
+
+    /// `step` carried out, and the event or the stop it is for the caller;
+    /// or the ask, which the platform's driver carries out.
+    async fn carry(
+        &mut self,
+        step: Step<S::Key, S::Event, S::Ask>,
+    ) -> Option<Turn<S::Event, S::Ask>> {
+        match step {
+            Step::Connect(key, address) => {
+                let most = self.session.most_bytes();
+                let opened = self
+                    .sockets
+                    .open(Handshake::new(address).at_most(most))
+                    .await;
+                let now = self.clock.now();
+                match opened {
+                    Ok(socket) => self.links.push(Linked::new(key, socket, now)),
+                    Err(_) => self.effects.extend(self.session.closed(now, key, None)),
+                }
+            }
+            Step::Send(key, frame) => {
+                if let Some(linked) = self.linked(key)
+                    && linked.socket.send(frame).await.is_err()
+                {
+                    self.lost(key).await;
+                }
+            }
+            Step::Close(key, code) => self.close(key, code).await,
+            Step::Event(event) => return Some(Turn::Event(Ok(event))),
+            Step::Stop(error) => {
+                self.links.clear();
+                return Some(Turn::Event(Err(error)));
+            }
+            Step::Ask(asked) => return Some(Turn::Ask(asked)),
+        }
+        None
+    }
+
+    /// The session ticked where its deadline came, a silent socket pinged
+    /// or given up, or what a socket received handed over; and the event
+    /// that is for the caller, where there is one.
+    async fn waited(&mut self) -> Result<Option<S::Event>, Error> {
+        let now = self.clock.now();
+        if self
+            .session
+            .deadline()
+            .is_some_and(|deadline| deadline <= now)
+        {
+            // A deadline come always has something to do: to connect, to
+            // beat, to ask for a connection, or to give up one not greeted
+            // or not answered.
+            self.effects.extend(self.session.tick(now));
+            return Ok(None);
+        }
+        let mut silent = None;
+        for linked in &mut self.links {
+            if !linked.alive(now, self.silence).await {
+                silent = Some(linked.key);
+                break;
+            }
+        }
+        if let Some(key) = silent {
+            self.lost(key).await;
+            return Ok(None);
+        }
+        let until = until(self.session.deadline(), now, &self.links, self.silence);
+        if until.is_none() && self.links.is_empty() {
+            // Nothing will ever happen: the session holds no connection and
+            // waits for none.
+            return Err(Error::new(Reason::NotReady));
+        }
+        let heard = first(&mut self.links, until, &self.clock, &self.timer).await;
+        let now = self.clock.now();
+        let Heard::Received(key, received) = heard else {
+            return Ok(None);
+        };
+        match received {
+            Ok(Received::Text(text)) => {
+                self.heard(key, now);
+                match self.session.received(now, key, &text) {
+                    Ok(effects) => self.effects.extend(effects),
+                    Err(unread) => return Ok(Some(S::unreadable(unread))),
+                }
+            }
+            Ok(Received::Binary(_)) => {
+                self.heard(key, now);
+                return Ok(Some(S::unreadable(Error::new(Reason::Unreadable))));
+            }
+            Ok(Received::Closed(code)) => {
+                self.links.retain(|linked| linked.key != key);
+                self.effects.extend(self.session.closed(now, key, code));
+            }
+            Err(_) => {
+                self.links.retain(|linked| linked.key != key);
+                self.effects.extend(self.session.closed(now, key, None));
+            }
+            Ok(_) => self.heard(key, now),
+        }
+        Ok(None)
+    }
+
+    fn linked(&mut self, key: S::Key) -> Option<&mut Linked<S::Key>> {
+        self.links.iter_mut().find(|linked| linked.key == key)
+    }
+
+    fn heard(&mut self, key: S::Key, now: Timestamp) {
+        if let Some(linked) = self.linked(key) {
+            linked.heard(now);
+        }
+    }
+
+    /// The socket of `key` closed with `code`, where it is held.
+    async fn close(&mut self, key: S::Key, code: u16) {
+        let closed: Vec<_> = self
+            .links
+            .extract_if(.., |linked| linked.key == key)
+            .collect();
+        for mut linked in closed {
+            linked.socket.close(code).await;
+        }
+    }
+
+    /// The socket of `key` taken as lost: closed with the platform's code
+    /// for that, and the session told.
+    async fn lost(&mut self, key: S::Key) {
+        self.close(key, S::LOST).await;
+        let now = self.clock.now();
+        self.effects.extend(self.session.closed(now, key, None));
+    }
+}
+
+impl<S: Platform + fmt::Debug, W, C, T> fmt::Debug for Driver<S, W, C, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Driven")
+            .field("session", &self.session)
+            .field("silence", &self.silence)
+            .field("connections", &self.links.len())
+            .field("stopped", &self.stopped)
+            .finish_non_exhaustive()
+    }
+}
+
 /// One socket a driver holds, by the key its session names it with.
 pub(crate) struct Linked<K> {
-    pub(crate) key: K,
-    pub(crate) socket: Box<dyn DynWebSocket>,
+    key: K,
+    socket: Box<dyn DynWebSocket>,
     /// When anything was last heard on it, or it was last pinged.
     heard: Timestamp,
     /// Whether it was pinged since it was last heard.
@@ -41,7 +397,7 @@ pub(crate) struct Linked<K> {
 
 impl<K: Copy + PartialEq> Linked<K> {
     /// `socket`, opened as `key` at `now`.
-    pub(crate) fn new(key: K, socket: Box<dyn DynWebSocket>, now: Timestamp) -> Self {
+    fn new(key: K, socket: Box<dyn DynWebSocket>, now: Timestamp) -> Self {
         Self {
             key,
             socket,
@@ -52,7 +408,7 @@ impl<K: Copy + PartialEq> Linked<K> {
     }
 
     /// Something was heard at `now`.
-    pub(crate) const fn heard(&mut self, now: Timestamp) {
+    const fn heard(&mut self, now: Timestamp) {
         self.heard = now;
         self.pinged = false;
     }
@@ -65,7 +421,7 @@ impl<K: Copy + PartialEq> Linked<K> {
     /// Whether it is still taken as alive at `now`: pinged where it was
     /// silent for `silence`, and lost where it was silent as long again
     /// after a ping, or the ping failed.
-    pub(crate) async fn alive(&mut self, now: Timestamp, silence: Duration) -> bool {
+    async fn alive(&mut self, now: Timestamp, silence: Duration) -> bool {
         if self.judged(silence).is_none_or(|judged| judged > now) {
             return true;
         }
@@ -89,7 +445,7 @@ impl<K: Copy + PartialEq> Linked<K> {
 
 /// When a driver next has something to do of its own: the session's
 /// deadline, where it is still to come, or a socket's silence.
-pub(crate) fn until<K: Copy + PartialEq>(
+fn until<K: Copy + PartialEq>(
     deadline: Option<Timestamp>,
     now: Timestamp,
     links: &[Linked<K>],
@@ -103,7 +459,7 @@ pub(crate) fn until<K: Copy + PartialEq>(
 }
 
 /// What came first.
-pub(crate) enum Heard<K> {
+enum Heard<K> {
     /// The socket of this key received this.
     Received(K, Result<Received, HttpError>),
     /// The time waited for came.
@@ -114,7 +470,7 @@ pub(crate) enum Heard<K> {
 /// `clock` and `timer`. A socket is asked first, so what it received at the
 /// very time is kept, and every receive left waiting is given up on, which
 /// loses nothing.
-pub(crate) async fn first<K, C, T>(
+async fn first<K, C, T>(
     links: &mut [Linked<K>],
     until: Option<Timestamp>,
     clock: &C,

@@ -2,12 +2,14 @@ use std::future::Future;
 
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_secret::Secret;
+use lunarlight_socket::Received;
 use lunarlight_testkit::{
     FakeClock, FakeRandom, FakeTimer, ScriptedHttp, ScriptedWebSocket, ScriptedWebSockets,
 };
 
 use super::*;
 use crate::driven::testing::Held;
+use crate::error::Reason;
 use crate::slack::Settings;
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -297,7 +299,7 @@ fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
     let mut driven = carried(&held, &sockets, &http);
     let shown = format!("{driven:?}");
     assert!(!shown.contains("app-level-token"), "{shown}");
-    assert!(shown.contains("links: []"), "{shown}");
+    assert!(shown.contains("connections: 0"), "{shown}");
     sendable(driven.next());
     sendable(driven.acknowledge("e-1", None));
 }

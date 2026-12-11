@@ -1,13 +1,14 @@
 use std::future::Future;
 
-use jiff::Timestamp;
 use lunarlight_http::UnansweredKind;
 use lunarlight_secret::Secret;
+use lunarlight_socket::Received;
 use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedWebSocket, ScriptedWebSockets};
 
 use super::*;
 use crate::discord::{ENDING_CLOSE, GATEWAY, Identify, Settings};
 use crate::driven::testing::Held;
+use crate::error::Reason;
 
 const SECOND: Duration = Duration::from_secs(1);
 const HELLO: &str = r#"{"op":10,"d":{"heartbeat_interval":40000}}"#;
@@ -322,7 +323,7 @@ fn a_driven_session_shows_no_token_and_can_be_handed_to_another_thread() {
     let mut driven = carried(&held, &sockets);
     let shown = format!("{driven:?}");
     assert!(!shown.contains("bot-token"), "{shown}");
-    assert!(shown.contains("connected: false"), "{shown}");
+    assert!(shown.contains("connections: 0"), "{shown}");
     sendable(driven.next());
     sendable(driven.send(3, "{}"));
     assert_eq!(held.clock.now(), Timestamp::UNIX_EPOCH, "nothing ran");

@@ -1,18 +1,18 @@
 //! A Discord session carried over sockets, waiting by the caller's
 //! clock.
 
-use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::fmt;
-use std::mem;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_rand::Random;
-use lunarlight_socket::{Handshake, Received, WebSocket as _, WebSockets};
+use lunarlight_socket::WebSockets;
 
 use super::{Dispatch, Effect, RESUMING_CLOSE, Resumable, Session};
-use crate::driven::{Heard, Linked, SILENCE, first, until};
-use crate::error::{Error, Reason};
+use crate::driven::{Carried, Driver, Platform, Step, Turn};
+use crate::error::Error;
 
 /// What a driven session hands its caller.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,33 +44,18 @@ pub enum Event {
 /// `next` may be raced against a caller's own work; given up on while it
 /// opens a socket or sends a frame, the next call does that again.
 pub struct Driven<R, W, C, T> {
-    session: Session<R>,
-    sockets: W,
-    clock: C,
-    timer: T,
-    silence: Duration,
-    link: Vec<Linked<()>>,
-    effects: VecDeque<Effect>,
-    started: bool,
-    stopped: Option<Error>,
+    driver: Driver<Session<R>, W, C, T>,
 }
 
 impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
     /// `session`, carried over sockets `sockets` opens, waiting by `clock`
-    /// and `timer`, and pinging a socket silent for [`SILENCE`]. It starts
-    /// on the first [`next`](Self::next).
+    /// and `timer`, and pinging a socket silent for
+    /// [`SILENCE`](crate::SILENCE). It starts on the first
+    /// [`next`](Self::next).
     #[must_use]
     pub const fn new(session: Session<R>, sockets: W, clock: C, timer: T) -> Self {
         Self {
-            session,
-            sockets,
-            clock,
-            timer,
-            silence: SILENCE,
-            link: Vec::new(),
-            effects: VecDeque::new(),
-            started: false,
-            stopped: None,
+            driver: Driver::new(session, sockets, clock, timer),
         }
     }
 
@@ -78,13 +63,15 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
     /// giving it up after as long again.
     #[must_use]
     pub fn silence(self, silence: Duration) -> Self {
-        Self { silence, ..self }
+        Self {
+            driver: self.driver.silence(silence),
+        }
     }
 
     /// The session, as it stands.
     #[must_use]
     pub const fn session(&self) -> &Session<R> {
-        &self.session
+        &self.driver.session
     }
 
     /// The next event, once it comes.
@@ -94,31 +81,9 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
     /// Where the session stopped, and reconnecting cannot help; it is
     /// answered so from then on.
     pub async fn next(&mut self) -> Result<Event, Error> {
-        if let Some(stopped) = &self.stopped {
-            return Err(stopped.clone());
-        }
-        if !self.started {
-            self.started = true;
-            let now = self.clock.now();
-            self.effects.extend(self.session.start(now));
-        }
-        loop {
-            if let Some(effect) = self.effects.front().cloned() {
-                let answer = self.carry(effect).await;
-                self.effects.pop_front();
-                match answer {
-                    Some(Ok(event)) => return Ok(event),
-                    Some(Err(stopped)) => {
-                        self.stopped = Some(stopped.clone());
-                        return Err(stopped);
-                    }
-                    None => continue,
-                }
-            }
-            if let Some(event) = self.waited().await? {
-                return Ok(event);
-            }
-        }
+        // A Discord session asks nothing but over its socket.
+        let Turn::Event(answer) = self.driver.next().await;
+        answer
     }
 
     /// Sends `data`, a JSON value, as the payload of opcode `op`, as
@@ -126,161 +91,93 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
     ///
     /// # Errors
     ///
-    /// As [`Session::send`] refuses it, and [`Reason::NotReady`] where the
-    /// socket broke off as it was sent, which the session is told.
+    /// As [`Session::send`] refuses it, and
+    /// [`Reason::NotReady`](crate::Reason::NotReady) where the socket broke
+    /// off as it was sent, which the session is told.
     pub async fn send(&mut self, op: u8, data: &str) -> Result<(), Error> {
-        let now = self.clock.now();
+        let now = self.driver.clock.now();
         // The session sends only over a connection open, which the driver
         // holds until it is lost; and one lost as the frame went is gone.
-        for effect in self.session.send(now, op, data)? {
-            self.carry(effect).await;
-        }
-        if self.link.is_empty() {
-            return Err(Error::new(Reason::NotReady));
-        }
-        Ok(())
+        let effects = self.driver.session.send(now, op, data)?;
+        self.driver.carried(effects).await
     }
 
     /// Stops here and keeps the session on Discord's side: closes the
     /// socket with the code that keeps it, and answers with what another
     /// session takes it up from, where Discord took it up.
     pub async fn suspend(mut self) -> Option<Resumable> {
-        let resumable = self.session.resumable();
-        let effects = self.session.suspend();
-        self.closing(effects).await;
+        let resumable = self.driver.session.resumable();
+        let effects = self.driver.session.suspend();
+        self.driver.carry_all(effects).await;
         resumable
     }
 
     /// Ends the session, on Discord's side too: closes the socket with the
     /// code that ends it.
-    pub async fn stop(mut self) {
-        let effects = self.session.stop();
-        self.closing(effects).await;
-    }
-
-    /// The closes of `effects` carried out.
-    async fn closing(&mut self, effects: Vec<Effect>) {
-        for effect in effects {
-            self.carry(effect).await;
-        }
-    }
-
-    /// `effect` carried out, and the event or the stop it is for the caller.
-    async fn carry(&mut self, effect: Effect) -> Option<Result<Event, Error>> {
-        match effect {
-            Effect::Connect(url) => {
-                let most = self.session.settings.limits.most_bytes();
-                let opened = self.sockets.open(Handshake::new(url).at_most(most)).await;
-                let now = self.clock.now();
-                match opened {
-                    Ok(socket) => self.link = vec![Linked::new((), socket, now)],
-                    Err(_) => self.effects.extend(self.session.closed(now, None)),
-                }
-            }
-            Effect::Send(frame) => {
-                if let Some(link) = self.link.first_mut()
-                    && link.socket.send(frame).await.is_err()
-                {
-                    self.lost().await;
-                }
-            }
-            Effect::Close(code) => self.close(code).await,
-            Effect::Dispatch(dispatch) => return Some(Ok(Event::Dispatch(dispatch))),
-            Effect::Stop(error) => {
-                self.link.clear();
-                return Some(Err(error));
-            }
-        }
-        None
-    }
-
-    /// The session ticked where its deadline came, a silent socket pinged
-    /// or given up, or what the socket received handed over; and the event
-    /// that is for the caller, where there is one.
-    async fn waited(&mut self) -> Result<Option<Event>, Error> {
-        let now = self.clock.now();
-        if self
-            .session
-            .deadline()
-            .is_some_and(|deadline| deadline <= now)
-        {
-            // A deadline come always has something to do: to connect, to
-            // beat, or to give up a connection not greeted or not answered.
-            self.effects.extend(self.session.tick(now));
-            return Ok(None);
-        }
-        if let Some(link) = self.link.first_mut()
-            && !link.alive(now, self.silence).await
-        {
-            self.lost().await;
-            return Ok(None);
-        }
-        let until = until(self.session.deadline(), now, &self.link, self.silence);
-        if until.is_none() && self.link.is_empty() {
-            // Nothing will ever happen: the session is neither connected
-            // nor waiting to be.
-            return Err(Error::new(Reason::NotReady));
-        }
-        let heard = first(&mut self.link, until, &self.clock, &self.timer).await;
-        let now = self.clock.now();
-        let Heard::Received((), received) = heard else {
-            return Ok(None);
-        };
-        match received {
-            Ok(Received::Text(text)) => {
-                self.heard(now);
-                match self.session.received(now, &text) {
-                    Ok(effects) => self.effects.extend(effects),
-                    Err(unread) => return Ok(Some(Event::Unreadable(unread))),
-                }
-            }
-            Ok(Received::Binary(_)) => {
-                self.heard(now);
-                return Ok(Some(Event::Unreadable(Error::new(Reason::Unreadable))));
-            }
-            Ok(Received::Closed(code)) => {
-                self.link.clear();
-                self.effects.extend(self.session.closed(now, code));
-            }
-            Err(_) => {
-                self.link.clear();
-                self.effects.extend(self.session.closed(now, None));
-            }
-            Ok(_) => self.heard(now),
-        }
-        Ok(None)
-    }
-
-    fn heard(&mut self, now: jiff::Timestamp) {
-        if let Some(link) = self.link.first_mut() {
-            link.heard(now);
-        }
-    }
-
-    /// The socket closed with `code`, where there is one.
-    async fn close(&mut self, code: u16) {
-        for mut link in mem::take(&mut self.link) {
-            link.socket.close(code).await;
-        }
-    }
-
-    /// The socket taken as lost: closed with the code that keeps the
-    /// session on Discord's side, and the session told.
-    async fn lost(&mut self) {
-        self.close(RESUMING_CLOSE).await;
-        let now = self.clock.now();
-        self.effects.extend(self.session.closed(now, None));
+    pub async fn stop(self) {
+        self.driver.stop().await;
     }
 }
 
 impl<R, W, C, T> fmt::Debug for Driven<R, W, C, T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Driven")
-            .field("session", &self.session)
-            .field("silence", &self.silence)
-            .field("connected", &!self.link.is_empty())
-            .field("stopped", &self.stopped)
-            .finish_non_exhaustive()
+        self.driver.fmt(f)
+    }
+}
+
+/// A Discord session holds one socket at a time, so it names none, and
+/// closes one taken as lost with the code that keeps the session on
+/// Discord's side.
+impl<R> Platform for Session<R> {
+    type Key = ();
+    type Effect = Effect;
+    type Event = Event;
+    type Ask = Infallible;
+
+    const LOST: u16 = RESUMING_CLOSE;
+
+    fn step(effect: Effect) -> Step<(), Event, Infallible> {
+        match effect {
+            Effect::Connect(url) => Step::Connect((), url.into()),
+            Effect::Send(frame) => Step::Send((), frame),
+            Effect::Close(code) => Step::Close((), code),
+            Effect::Dispatch(dispatch) => Step::Event(Event::Dispatch(dispatch)),
+            Effect::Stop(error) => Step::Stop(error),
+        }
+    }
+
+    fn unreadable(error: Error) -> Event {
+        Event::Unreadable(error)
+    }
+}
+
+impl<R: Random> Carried for Session<R> {
+    fn start(&mut self, now: Timestamp) -> Vec<Effect> {
+        Self::start(self, now)
+    }
+
+    fn deadline(&self) -> Option<Timestamp> {
+        Self::deadline(self)
+    }
+
+    fn tick(&mut self, now: Timestamp) -> Vec<Effect> {
+        Self::tick(self, now)
+    }
+
+    fn received(&mut self, now: Timestamp, (): (), frame: &str) -> Result<Vec<Effect>, Error> {
+        Self::received(self, now, frame)
+    }
+
+    fn closed(&mut self, now: Timestamp, (): (), code: Option<u16>) -> Vec<Effect> {
+        Self::closed(self, now, code)
+    }
+
+    fn stop(&mut self) -> Vec<Effect> {
+        Self::stop(self)
+    }
+
+    fn most_bytes(&self) -> usize {
+        self.settings.limits.most_bytes()
     }
 }
 
