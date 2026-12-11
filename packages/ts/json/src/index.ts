@@ -16,6 +16,9 @@
  *   JSON, the same bytes the Rust crate's `New::compact` writes.
  * - {@link Pointer} reads a JSON Pointer (RFC 6901) within the same limits and writes it back
  *   escaped; {@link pointed} resolves one and {@link pointerOf} names any value.
+ * - {@link Node.nanoseconds} reads a number as a span of time in a {@link TimeUnit}, as a service
+ *   names a wait in a body, in decimal as it is written and not through a double, so that `2500.5`
+ *   milliseconds is the same wait in every language.
  * - {@link Limits} bound the bytes and the depth read.
  */
 
@@ -28,6 +31,7 @@ export {
     type Kind,
     type Node,
 } from './document.ts';
+export type { TimeUnit } from './duration.ts';
 export { JsonError, type Reason } from './error.ts';
 export { NewValue } from './new.ts';
 export { BYTES, DEPTH, Limits, parse, read } from './parse.ts';

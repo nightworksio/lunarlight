@@ -2,6 +2,7 @@
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
+import { nanoseconds, type TimeUnit } from './duration.ts';
 import { JsonError } from './error.ts';
 
 /**
@@ -108,6 +109,14 @@ export interface Node {
      * of an array or the document's own value: the name a member is looked up by.
      */
     name(): string;
+    /**
+     * The span of time a number counts in `unit`, as a service names a wait: `1.5` seconds,
+     * `2500.5` or `1e3` milliseconds. It is in nanoseconds, a bigint, as a double would round it,
+     * and is read in decimal as it is written, a part of a nanosecond taken as a whole one, as the
+     * Rust crate's `Node::duration` reads it. Nothing for any other value, a number below nothing,
+     * or one longer than the Rust crate's `Duration` holds.
+     */
+    nanoseconds(unit: TimeUnit): bigint | undefined;
 }
 
 /**
@@ -124,7 +133,7 @@ export class ReadNode implements Node {
     readonly shadowed: boolean;
 
     /** @internal */
-    constructor(node: Omit<Node, 'name'>) {
+    constructor(node: Omit<Node, 'name' | 'nanoseconds'>) {
         this.kind = node.kind;
         this.span = node.span;
         this.path = node.path;
@@ -136,6 +145,12 @@ export class ReadNode implements Node {
 
     name(): string {
         return this.key?.name ?? '';
+    }
+
+    nanoseconds(unit: TimeUnit): bigint | undefined {
+        return this.kind === 'number' && typeof this.said === 'string'
+            ? nanoseconds(this.said, unit)
+            : undefined;
     }
 
     /** Its kind and its span. */

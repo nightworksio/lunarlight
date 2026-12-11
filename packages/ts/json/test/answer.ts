@@ -1,5 +1,6 @@
-// What this package answers for a vector of `vectors/json/parse/`, `quoted/`, `pointer/` and
-// `compact/`, here and inside workerd, as the Rust crate's `tests/vectors.rs` describes them.
+// What this package answers for a vector of `vectors/json/parse/`, `quoted/`, `pointer/`,
+// `compact/` and `duration/`, here and inside workerd, as the Rust crate's `tests/vectors.rs`
+// describes them.
 
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
@@ -11,6 +12,7 @@ import {
     parse,
     pointed,
     quoted,
+    type TimeUnit,
 } from '../src/index.ts';
 
 /** What this package answers for `input`. */
@@ -22,6 +24,19 @@ export function answer(input: Fields): unknown {
     if ('quote' in input) {
         fields(input, ['quote']);
         return quoted(text(input['quote']));
+    }
+    if ('unit' in input) {
+        fields(input, ['text', 'unit']);
+        const unit = text(input['unit']);
+        if (unit !== 'seconds' && unit !== 'millis') {
+            throw new Error(`${unit} is no unit`);
+        }
+        return (
+            parse(text(input['text']))
+                .root()
+                .nanoseconds(unit satisfies TimeUnit)
+                ?.toString() ?? null
+        );
     }
     fields(input, ['text', 'limits', 'pointer']);
     const bounds =
