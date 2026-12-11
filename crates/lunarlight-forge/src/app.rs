@@ -164,9 +164,7 @@ impl App {
             .number("exp", ends)
             .text("iss", &self.issuer)
             .written();
-        header
-            .zip(claims)
-            .ok_or_else(|| Error::new(Kind::Unsigned))
+        header.zip(claims).ok_or_else(|| Error::new(Kind::Unsigned))
     }
 }
 
