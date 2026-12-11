@@ -23,7 +23,8 @@
 //! - [`Headers`], which a request and a response both carry, and which a
 //!   webhook verifier takes on its own. A header given to them is held
 //!   only where it can be written as one header, a name that is a token
-//!   and a value with no carriage return, line feed or NUL, and a client
+//!   and a value that is a field-value of RFC 9110, as
+//!   [`Headers::unwritable`] says, and a client
 //!   sends no headers that [`Headers::unsendable`] names a
 //!   [`HeaderError`] for.
 //! - An [`IdempotencyKey`], the name of one attempt at a change, which

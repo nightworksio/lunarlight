@@ -37,15 +37,18 @@ const SHOWN: &[&str] = &[
 /// framework received.
 ///
 /// A header given to it is held only where it can be written as one
-/// header: a name that is a token of RFC 9110, and a value with no
-/// carriage return, line feed or NUL in it. A client that writes either as
-/// it is would end the header there and read the rest, which may be what a
-/// caller was sent, as a header of its own or as a request of its own, and
-/// whether a client refuses one is its own check. So a header that cannot
-/// be written is not held, the headers keep why, and a client sends no
-/// headers that [`unsendable`](Self::unsendable) answers for. The headers
-/// of a message that came from elsewhere are held as they arrived, for a
-/// verifier, and are refused the same way if they are sent.
+/// header, as [`unwritable`](Self::unwritable) says: a name that is a token
+/// of RFC 9110, and a value that is a field-value of it. A client that
+/// writes a line end as it is would end the header there and read the
+/// rest, which may be what a caller was sent, as a header of its own or as
+/// a request of its own; and the clients part on the rest of what a
+/// field-value refuses, one refusing a control byte that another sends, or
+/// trimming a space at an end that another keeps, so the same request
+/// would go out as different bytes. So a header that cannot be written is
+/// not held, the headers keep why, and a client sends no headers that
+/// [`unsendable`](Self::unsendable) answers for. The headers of a message
+/// that came from elsewhere are held as they arrived, for a verifier, and
+/// are refused the same way if they are sent.
 ///
 /// Its `Debug` and its `Display` show each value with its secrets redacted.
 #[derive(Clone, PartialEq, Eq, Default)]
@@ -96,7 +99,7 @@ impl Headers {
     /// cannot be put into a header as plain text without that being written.
     pub fn add(&mut self, name: impl Into<String>, value: SecretText) {
         let name = name.into();
-        match unwritable(&name, &value.expose()) {
+        match Self::unwritable(&name, &value.expose()) {
             None => self.held.push((name, value)),
             Some(fault) => self.refused = self.refused.or(Some(fault)),
         }
@@ -122,8 +125,51 @@ impl Headers {
         self.refused.or_else(|| {
             self.held
                 .iter()
-                .find_map(|(name, value)| unwritable(name, &value.expose()))
+                .find_map(|(name, value)| Self::unwritable(name, &value.expose()))
         })
+    }
+
+    /// Why the header `name: value` cannot be written as one header, or
+    /// nothing where it can: the rule every header given to headers is
+    /// held to, for whatever else writes or reads one, such as a recording
+    /// of a request.
+    ///
+    /// The name is a token of RFC 9110 (section 5.6.2). The value is a
+    /// field-value of it (section 5.5): no control byte but a tab, and no
+    /// space or tab at either end. A carriage return, a line feed or a NUL
+    /// may end the header in a client that writes it as it is; another
+    /// control byte is refused by one client and sent by another; and a
+    /// space at an end is trimmed by one and kept by another. A byte past
+    /// ASCII is kept, as RFC 9110 keeps it. The name is read first, and the
+    /// fault is at the first byte that breaks the rule.
+    ///
+    /// ```
+    /// use lunarlight_http::{HeaderKind, Headers};
+    ///
+    /// assert_eq!(Headers::unwritable("Accept", "text/html"), None);
+    /// assert_eq!(Headers::unwritable("Accept", "a\tb"), None);
+    /// let fault = Headers::unwritable("Accept", "text/html ").unwrap();
+    /// assert_eq!((fault.reason(), fault.at()), (HeaderKind::Value, 9));
+    /// let fault = Headers::unwritable("X Y", "a\n").unwrap();
+    /// assert_eq!((fault.reason(), fault.at()), (HeaderKind::Name, 1));
+    /// ```
+    #[must_use]
+    pub fn unwritable(name: &str, value: &str) -> Option<HeaderError> {
+        if name.is_empty() {
+            return Some(HeaderError::new(HeaderKind::Name, 0));
+        }
+        if let Some(at) = name.bytes().position(|byte| !tchar(char::from(byte))) {
+            return Some(HeaderError::new(HeaderKind::Name, at));
+        }
+        let last = value.len().saturating_sub(1);
+        value
+            .bytes()
+            .enumerate()
+            .find(|&(at, byte)| {
+                let inner = matches!(byte, b' ' | b'\t') && at != 0 && at != last;
+                !(inner || byte.is_ascii_graphic() || !byte.is_ascii())
+            })
+            .map(|(at, _)| HeaderError::new(HeaderKind::Value, at))
     }
 
     /// The value of the header `name`, or nothing where it was not sent.
@@ -153,23 +199,6 @@ impl Headers {
     }
 }
 
-/// Why the header `name: value` cannot be written as one header, or nothing
-/// where it can: a name that is no token of RFC 9110 (section 5.6.2), or a
-/// value that holds a carriage return, a line feed or a NUL, each of which
-/// a client may read as the end of the header. The name is read first.
-fn unwritable(name: &str, value: &str) -> Option<HeaderError> {
-    if name.is_empty() {
-        return Some(HeaderError::new(HeaderKind::Name, 0));
-    }
-    if let Some(at) = name.bytes().position(|byte| !tchar(char::from(byte))) {
-        return Some(HeaderError::new(HeaderKind::Name, at));
-    }
-    value
-        .bytes()
-        .position(|byte| matches!(byte, b'\r' | b'\n' | b'\0'))
-        .map(|at| HeaderError::new(HeaderKind::Value, at))
-}
-
 /// What makes a header one that cannot be written as one header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -177,7 +206,8 @@ pub enum HeaderKind {
     /// Its name is no token of RFC 9110: empty, or holding a byte that is
     /// not a letter, a digit or one of ``!#$%&'*+-.^_`|~``.
     Name,
-    /// Its value holds a carriage return, a line feed or a NUL.
+    /// Its value is no field-value of RFC 9110: it holds a control byte
+    /// other than a tab, or a space or a tab at either end.
     Value,
 }
 
@@ -196,7 +226,9 @@ impl fmt::Display for HeaderKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Name => "a header's name is a token of RFC 9110",
-            Self::Value => "a header's value holds no carriage return, line feed or NUL",
+            Self::Value => {
+                "a header's value holds no control byte but a tab, and no white space at either end"
+            }
         })
     }
 }

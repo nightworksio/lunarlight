@@ -108,11 +108,24 @@ fn a_header_that_cannot_be_written_as_one_is_not_held_and_says_why_without_itsel
 }
 
 #[test]
-fn a_header_value_may_hold_any_other_byte_and_a_name_any_sign_a_token_may() {
+fn a_value_is_a_field_value_of_rfc_9110_and_a_name_any_token() {
+    let refused = |value: &str| {
+        let fault = Headers::unwritable("X", value).unwrap();
+        (fault.reason(), fault.at())
+    };
+    assert_eq!(refused(" a"), (HeaderKind::Value, 0));
+    assert_eq!(refused("a "), (HeaderKind::Value, 1));
+    assert_eq!(refused("\t"), (HeaderKind::Value, 0));
+    assert_eq!(refused(" "), (HeaderKind::Value, 0));
+    assert_eq!(refused("a\t"), (HeaderKind::Value, 1));
+    assert_eq!(refused("a\u{1}b"), (HeaderKind::Value, 1));
+    assert_eq!(refused("del\u{7f}"), (HeaderKind::Value, 3));
+    assert_eq!(refused("\u{e9}\u{1f} "), (HeaderKind::Value, 2));
     let mut headers = Headers::new();
     let kept = [
-        ("!#$%&'*+-.^_`|~0aZ", " tab\tdel\u{7f}\u{1}\u{e9} "),
+        ("!#$%&'*+-.^_`|~0aZ", "tab\tand space \u{e9}~"),
         ("X-Empty", ""),
+        ("X-One", "\u{e9}"),
     ];
     for (name, value) in kept {
         headers.add(name, SecretText::plain(value));
@@ -171,7 +184,8 @@ fn a_header_s_fault_is_worded_by_its_rule_and_its_byte() {
     headers.add("X", SecretText::plain("a\r"));
     assert_eq!(
         headers.unsendable().unwrap().to_string(),
-        "a header's value holds no carriage return, line feed or NUL, at byte 1"
+        "a header's value holds no control byte but a tab, and no white space at either end, \
+         at byte 1"
     );
     assert_eq!(HeaderKind::Name.name(), "name");
     assert_eq!(HeaderKind::Value.name(), "value");

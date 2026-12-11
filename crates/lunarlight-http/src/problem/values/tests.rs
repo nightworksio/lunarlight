@@ -140,13 +140,16 @@ fn a_header_that_cannot_be_written_says_where_and_not_what() {
             "A request's header could not be written as one header.",
             "The request is not sent, so nothing was changed there.",
             "Name the header with a token of RFC 9110, of letters, digits and the marks it \
-             allows, and give it a value with no carriage return, line feed or NUL, as the \
-             detail says.",
+             allows, and give it a value with no control character but a tab, and no space or \
+             tab at either end, as the detail says.",
         ]
     );
     assert_eq!(
         explained.detail(),
-        Some("a header's value holds no carriage return, line feed or NUL, at byte 6")
+        Some(
+            "a header's value holds no control byte but a tab, and no white space at either \
+             end, at byte 6"
+        )
     );
     assert!(!format!("{explained:?}").contains("s3cr3t"));
 }

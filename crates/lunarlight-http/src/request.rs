@@ -78,9 +78,9 @@ impl Request {
     }
 
     /// The request with the header `name` added, where it can be written
-    /// as one header: a name that is a token, and a value with no carriage
-    /// return, line feed or NUL. One that cannot is not held, and the
-    /// request is not sent: [`Headers::unsendable`] says why.
+    /// as one header, as [`Headers::unwritable`] says: a name that is a
+    /// token, and a value that is a field-value. One that cannot is not
+    /// held, and the request is not sent: [`Headers::unsendable`] says why.
     #[must_use]
     pub fn header(mut self, name: impl Into<String>, value: SecretText) -> Self {
         self.headers.add(name, value);
