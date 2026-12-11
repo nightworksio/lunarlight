@@ -3,12 +3,15 @@
 
 use std::time::Duration;
 
+use lunarlight_egress::Policy;
 use lunarlight_egress_tokio::Native;
 use lunarlight_http::UnansweredKind;
 use lunarlight_socket::{DynWebSocket, Handshake, Received, WebSocket as _, WebSockets as _};
+use lunarlight_testkit::FakeRandom;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWriteExt as _};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
+use tokio_rustls::server::TlsStream;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
 
 use crate::peer::{HOST, listening, served};
@@ -42,22 +45,60 @@ async fn heard(from: &mut (impl AsyncRead + Unpin)) -> Option<Heard> {
 }
 
 /// A server that accepts one handshake with what `answer` makes of its key,
-/// waits `pause`, sends `sends` as they are, and answers every frame the
+/// sends `sends` as they are, waits `pause`, and answers every frame the
 /// client sent until the connection ends; and the sockets that trust it.
 fn server(
     answer: impl FnOnce(&str) -> String + Send + 'static,
     pause: Duration,
     sends: Vec<u8>,
 ) -> (Handshake, JoinHandle<Vec<Heard>>, Native) {
+    serving(
+        answer,
+        |policy| policy,
+        move |mut tls| async move {
+            tls.write_all(&sends).await.unwrap();
+            tls.flush().await.unwrap();
+            tokio::time::sleep(pause).await;
+            frames(&mut tls).await
+        },
+    )
+}
+
+/// Every frame a client sent, up to its close or the connection's end.
+async fn frames(from: &mut (impl AsyncRead + Unpin)) -> Vec<Heard> {
+    let mut frames = Vec::new();
+    while let Some(frame) = heard(from).await {
+        let closes = frame.0 == 0x88;
+        frames.push(frame);
+        if closes {
+            break;
+        }
+    }
+    frames
+}
+
+/// A server that accepts one handshake with what `answer` makes of its key,
+/// and then does what `then` does with the connection; and the sockets,
+/// held to what `policy` makes of the policy that trusts it.
+fn serving<T, F>(
+    answer: impl FnOnce(&str) -> String + Send + 'static,
+    policy: impl FnOnce(Policy) -> Policy,
+    then: impl FnOnce(TlsStream<TcpStream>) -> F + Send + 'static,
+) -> (Handshake, JoinHandle<T>, Native)
+where
+    T: Send + 'static,
+    F: Future<Output = T> + Send,
+{
     let served = served();
-    let native = Native::new(&served.policy).unwrap();
+    let native = Native::new(&policy(served.policy)).unwrap();
     let (listener, dial) = listening(true);
     let mut handshake = Handshake::new(format!("wss://{HOST}:{}/gateway", dial.port()));
     handshake.addresses = dial.addresses;
+    let acceptor = served.acceptor;
     let task = tokio::spawn(async move {
         let listener = TcpListener::from_std(listener).unwrap();
         let (socket, _) = listener.accept().await.unwrap();
-        let mut tls = served.acceptor.accept(socket).await.unwrap();
+        let mut tls = acceptor.accept(socket).await.unwrap();
         let mut asked = Vec::new();
         while !asked.ends_with(b"\r\n\r\n") {
             asked.push(tls.read_u8().await.unwrap());
@@ -69,18 +110,7 @@ fn server(
             .unwrap()
             .to_owned();
         tls.write_all(answer(&key).as_bytes()).await.unwrap();
-        tokio::time::sleep(pause).await;
-        tls.write_all(&sends).await.unwrap();
-        tls.flush().await.unwrap();
-        let mut frames = Vec::new();
-        while let Some(frame) = heard(&mut tls).await {
-            let closes = frame.0 == 0x88;
-            frames.push(frame);
-            if closes {
-                break;
-            }
-        }
-        frames
+        then(tls).await
     });
     (handshake, task, native)
 }
@@ -114,6 +144,8 @@ async fn fragments_are_read_whole_and_a_ping_between_them_answered_with_its_payl
         Received::Closed(Some(1000))
     );
     assert_eq!(socket.receive().await.unwrap(), Received::Closed(None));
+    // A close after the close that was echoed sends nothing more.
+    socket.close(1001).await;
     assert_eq!(
         served.await.unwrap(),
         [(0x8A, b"abc".to_vec()), (0x88, vec![0x03, 0xE8])],
@@ -217,4 +249,125 @@ async fn a_send_given_up_on_halfway_is_finished_before_the_next_frame() {
     assert_eq!(heard[0], (0x82, long));
     assert_eq!(heard[1], (0x81, b"after".to_vec()));
     assert_eq!(heard[2], (0x88, Vec::new()));
+}
+
+#[tokio::test]
+async fn a_receive_given_up_on_as_it_answers_a_ping_answers_at_the_next() {
+    // The ping comes at once, and the server reads nothing until it is
+    // told to, so the pong waits behind a long message given up on
+    // halfway.
+    let (read, reading) = tokio::sync::oneshot::channel();
+    let (handshake, served, native) = serving(
+        |key| accepting(key, ""),
+        |policy| policy,
+        |mut tls| async move {
+            tls.write_all(&[0x89, 1, b'p']).await.unwrap();
+            tls.flush().await.unwrap();
+            reading.await.unwrap();
+            frames(&mut tls).await
+        },
+    );
+    let mut socket = opened(&native, handshake).await;
+    let long = vec![7; 8 << 20];
+    let given_up =
+        tokio::time::timeout(Duration::from_millis(50), socket.send_binary(long.clone())).await;
+    assert!(given_up.is_err(), "the send was not given up on");
+    let given_up = tokio::time::timeout(Duration::from_millis(50), socket.receive()).await;
+    assert!(given_up.is_err(), "the receive was not given up on");
+    read.send(()).unwrap();
+    assert_eq!(socket.receive().await.unwrap(), Received::Heard);
+    socket.close(1000).await;
+    let heard = served.await.unwrap();
+    assert_eq!(heard.len(), 3);
+    assert_eq!(heard[0], (0x82, long));
+    assert_eq!(
+        heard[1..],
+        [(0x8A, b"p".to_vec()), (0x88, vec![0x03, 0xE8])]
+    );
+}
+
+#[tokio::test]
+async fn a_ping_goes_out_and_a_pong_is_something_heard() {
+    let (handshake, served, native) =
+        server(|key| accepting(key, ""), Duration::ZERO, vec![0x8A, 0]);
+    let mut socket = opened(&native, handshake).await;
+    assert!(socket.ping().await.unwrap());
+    assert_eq!(socket.receive().await.unwrap(), Received::Heard);
+    socket.close(1000).await;
+    assert_eq!(
+        served.await.unwrap(),
+        [(0x89, Vec::new()), (0x88, vec![0x03, 0xE8])]
+    );
+}
+
+#[tokio::test]
+async fn a_connection_that_ends_without_a_close_is_a_socket_that_broke() {
+    let (handshake, served, native) = serving(
+        |key| accepting(key, ""),
+        |policy| policy,
+        |mut tls| async move { tls.shutdown().await.unwrap() },
+    );
+    let mut socket = opened(&native, handshake).await;
+    let ended = socket.receive().await.err().unwrap();
+    assert_eq!(ended.unanswered(), UnansweredKind::Broken);
+    assert!(
+        ended.to_string().contains("it ended without a close"),
+        "{ended}"
+    );
+    assert_eq!(socket.receive().await.unwrap(), Received::Closed(None));
+    assert!(socket.send("after".into()).await.is_err());
+    served.await.unwrap();
+}
+
+#[tokio::test]
+async fn an_answer_that_is_neither_an_upgrade_nor_a_redirect_is_refused() {
+    let answer = |_: &str| "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".to_owned();
+    let (handshake, _served, native) = server(answer, Duration::ZERO, Vec::new());
+    let refused = native.open(handshake).await.err().unwrap();
+    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert!(
+        refused
+            .to_string()
+            .contains("it answered the handshake with 200"),
+        "{refused}"
+    );
+}
+
+#[tokio::test]
+async fn a_handshake_not_answered_in_time_is_given_up_on() {
+    let (handshake, held, native) = serving(
+        |_| String::new(),
+        |policy| Policy {
+            connect: Duration::from_millis(200),
+            ..policy
+        },
+        |tls| async move {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            drop(tls);
+        },
+    );
+    let late = native.open(handshake).await.err().unwrap();
+    assert_eq!(late.unanswered(), UnansweredKind::TimedOut);
+    assert!(
+        late.to_string().contains("it did not open in time"),
+        "{late}"
+    );
+    held.abort();
+}
+
+#[tokio::test]
+async fn a_socket_s_keys_are_drawn_from_the_source_it_is_told_to_draw_from() {
+    // Sixteen bytes of sevens are the handshake's nonce, and none is left
+    // for the mask of a frame.
+    let answer = |key: &str| {
+        assert_eq!(key, "BwcHBwcHBwcHBwcHBwcHBw==");
+        accepting(key, "")
+    };
+    let (handshake, served, native) = server(answer, Duration::ZERO, Vec::new());
+    let drawing = native.drawing(FakeRandom::of([7; 16]));
+    let mut socket = opened(&drawing, handshake).await;
+    let undrawn = socket.send("masked".into()).await.err().unwrap();
+    assert_eq!(undrawn.unanswered(), UnansweredKind::Broken);
+    drop(socket);
+    assert_eq!(served.await.unwrap(), []);
 }

@@ -1,6 +1,7 @@
 //! What the adapter keeps of a policy, beside the ports' promises.
 
 use std::net::{IpAddr, Ipv4Addr};
+use std::process::Command;
 use std::time::Duration;
 
 use lunarlight_egress::{Outward, Policy, Proxy};
@@ -55,6 +56,35 @@ fn a_policy_that_cannot_be_kept_builds_no_client() {
         ..Policy::STANDARD
     };
     assert_eq!(client(roots).err().map(|error| error.kind()), Some("roots"));
+}
+
+/// The environment is a process's own, so this test runs itself again in one
+/// whose environment names a proxy that cannot be read.
+#[test]
+fn the_environment_s_proxy_is_read_only_where_the_policy_says_so() {
+    const NAME: &str = "policy::the_environment_s_proxy_is_read_only_where_the_policy_says_so";
+    const INSIDE: &str = "LUNARLIGHT_TEST_PROXIED";
+    if std::env::var_os(INSIDE).is_some() {
+        let environment = Policy {
+            proxy: Proxy::Environment,
+            ..Policy::STANDARD
+        };
+        assert_eq!(
+            client(environment).err().map(|error| error.kind()),
+            Some("proxy")
+        );
+        assert!(client(Policy::STANDARD).is_ok());
+        return;
+    }
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", NAME, "--nocapture"])
+        .env(INSIDE, "1")
+        .env("HTTPS_PROXY", "socks5://proxy.example")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let told = String::from_utf8_lossy(&output.stdout);
+    assert!(told.contains("1 passed"), "{told}");
 }
 
 #[tokio::test]
@@ -121,6 +151,16 @@ async fn nothing_listening_is_unconnected_and_silence_runs_out_of_time() {
     let (listener, dial) = listening(true);
     let silent = native.dial(dial).await.err().unwrap();
     assert_eq!(silent.unanswered(), UnansweredKind::TimedOut);
+    drop(listener);
+    // TLS begun over a plain connection never spoken to waits as long.
+    let (listener, dial) = listening(false);
+    let mut plain = native.dial(dial).await.unwrap();
+    let late = plain.start_tls().await.err().unwrap();
+    assert_eq!(late.unanswered(), UnansweredKind::TimedOut);
+    assert!(
+        late.to_string().contains("TLS did not begin in time"),
+        "{late}"
+    );
     drop(listener);
 }
 

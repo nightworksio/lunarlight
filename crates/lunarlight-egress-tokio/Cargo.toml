@@ -39,11 +39,11 @@ zeroize.workspace = true
 [dev-dependencies]
 # The messages of the WebSocket at a test's other end, sent and received.
 futures-util.workspace = true
-lunarlight-testkit = { workspace = true, features = ["socket"] }
+lunarlight-testkit = { workspace = true, features = ["rand", "socket"] }
 rcgen.workspace = true
 # The servers' TLS of a test's other end.
 rustls.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 # The other end of each connection a test makes: a TLS server, and a
 # WebSocket's, written by others than this crate's frames, so each suite
 # holds them to another reading of RFC 6455.
