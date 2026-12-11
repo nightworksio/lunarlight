@@ -73,6 +73,25 @@ pub fn is_token(text: &str) -> bool {
     !text.is_empty() && text.chars().all(tchar)
 }
 
+/// The first byte of `value` at which a header cannot carry it as it is
+/// written, or nothing where it can: a byte that is not printable ASCII or
+/// a space, or a space at either end. A control character would end the
+/// header early and start another, a byte past ASCII is read differently
+/// by each stack, and a space at an end is trimmed by some and kept by
+/// others, so whatever this crate writes into a header as it was given is
+/// held to this.
+pub(crate) fn unwritten(value: &str) -> Option<usize> {
+    let last = value.len().saturating_sub(1);
+    value
+        .bytes()
+        .enumerate()
+        .find(|&(at, byte)| {
+            let edge = at == 0 || at == last;
+            !(byte.is_ascii_graphic() || (byte == b' ' && !edge))
+        })
+        .map(|(at, _)| at)
+}
+
 /// Whether `c` may stand in a token.
 pub(crate) fn tchar(c: char) -> bool {
     c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c)

@@ -10,6 +10,7 @@
 
 use std::fmt;
 
+use crate::field;
 use crate::headers::Headers;
 use crate::percent::hex;
 
@@ -51,14 +52,15 @@ impl IdempotencyKey {
                 MOST_BYTES,
             ));
         }
-        let last = key.len().saturating_sub(1);
-        let refused = key.bytes().enumerate().find(|&(at, byte)| {
-            let edge = at == 0 || at == last;
-            let quote = at == 0 && byte == b'"';
-            quote || !(byte.is_ascii_graphic() || (byte == b' ' && !edge))
-        });
+        // A key written bare that starts with a quote is read as a quoted
+        // string; every other byte is held to what a header carries.
+        let refused = if key.starts_with('"') {
+            Some(0)
+        } else {
+            field::unwritten(key)
+        };
         match refused {
-            Some((at, _)) => Err(IdempotencyKeyError::new(IdempotencyKeyKind::Character, at)),
+            Some(at) => Err(IdempotencyKeyError::new(IdempotencyKeyKind::Character, at)),
             None => Ok(Self(key.to_owned())),
         }
     }

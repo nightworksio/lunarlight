@@ -35,6 +35,10 @@
 //! - The [`Authorization`] a request carries, read as a service reads it:
 //!   its scheme matched without regard to case, and its bearer token or
 //!   basic user and password, each held as a secret.
+//! - A [`Credential`], a token or a key that a header carries as it is
+//!   written, checked when it is given: printable ASCII and spaces, with
+//!   no space at an end, so no line end it was read with cuts its header
+//!   short and every client sends it the same way.
 //! - [`cookie`]s (RFC 6265): a [`SetCookie`] a service answered with, read
 //!   as a user agent reads one and written as a server writes one, and the
 //!   [`cookies`] of a request's `Cookie` header, written by
@@ -96,6 +100,7 @@ pub mod call;
 mod capped;
 pub mod challenge;
 pub mod cookie;
+mod credential;
 mod date;
 mod error;
 mod field;
@@ -129,6 +134,7 @@ pub use call::{CallError, CallKind};
 pub use capped::{Capped, TooLong};
 pub use challenge::{Challenge, ChallengeError};
 pub use cookie::{CookieError, CookieKind, SameSite, SetCookie, cookie_header, cookies};
+pub use credential::{Credential, CredentialError, CredentialKind};
 pub use date::http_date;
 pub use error::{HttpError, UnansweredKind};
 pub use field::is_token;

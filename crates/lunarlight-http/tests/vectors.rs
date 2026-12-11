@@ -191,6 +191,16 @@
 //! of the `Basic` scheme in full and as it is shown, or `{ "ok": null }`
 //! where the two cannot be written as one.
 //!
+//! A case of `credential/` has `credential` in its `input`, a token or a
+//! key to be written into a header as it is, and may have `scheme`, the
+//! word it is written under, `Bearer`, `Bot` or `token`, and `named`, the
+//! name it is held under. `expect` is `{ "ok": { "value", "shown" } }`, the
+//! header's value in full and as it is shown: the credential alone, or the
+//! scheme, a space and the credential. Where it cannot be written,
+//! `expect` is `{ "error", "at" }`: `empty`, or `character`, a byte that is
+//! not printable ASCII or a space, or a space at an end, at the byte of
+//! the fault.
+//!
 //! A case of `target/read/` has `target` in its `input`, a request's
 //! target as its bytes arrived. `expect` is `{ "ok": { "path", "query",
 //! "segments", "pairs" } }` where it is in the normal form: its path and
@@ -222,7 +232,7 @@ mod runner {
         http_date,
     };
     use lunarlight_http::{
-        CookieError, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
+        CookieError, Credential, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
     };
     use lunarlight_http::{Jar, Scope};
     use lunarlight_http::{host, percent};
@@ -278,6 +288,8 @@ mod runner {
         user: Option<String>,
         password: Option<String>,
         named: Option<String>,
+        credential: Option<String>,
+        scheme: Option<String>,
     }
 
     /// What a jar is asked to do at one moment.
@@ -485,6 +497,7 @@ mod runner {
             "call" => call(case, input),
             "authorization" if case.starts_with("authorization/write/") => basic(input),
             "authorization" => authorization(input),
+            "credential" => credential(input),
             "target" => target(input),
             "idempotency" => idempotency(case, input),
             "cookie" => cookie(case, input),
@@ -510,6 +523,32 @@ mod runner {
             } }),
             Err(refused) => json!({ "ok": { "kind": refused.kind(), "at": refused.at() } }),
         }
+    }
+
+    /// The answer to a vector below `credential/`.
+    fn credential(input: &Input) -> Json {
+        let text = input
+            .credential
+            .clone()
+            .expect("the vector names a credential");
+        let held = match &input.named {
+            Some(name) => Secret::named(name.clone(), text),
+            None => Secret::new(text),
+        };
+        let credential = match Credential::new(held) {
+            Ok(credential) => credential,
+            Err(refused) => return json!({ "error": refused.kind(), "at": refused.at() }),
+        };
+        // A scheme is a word of the caller's code, so the vectors name the
+        // ones the crates write.
+        let value = match input.scheme.as_deref() {
+            None => credential.value(),
+            Some("Bearer") => credential.under("Bearer"),
+            Some("Bot") => credential.under("Bot"),
+            Some("token") => credential.under("token"),
+            Some(other) => panic!("{other} is no scheme the vectors write"),
+        };
+        json!({ "ok": { "value": value.expose().as_str(), "shown": value.redacted() } })
     }
 
     /// The answer to a vector below `authorization/write/`.
