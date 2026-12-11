@@ -19,7 +19,28 @@ fn unanswered(how: UnansweredKind) -> Result<Response, HttpError> {
 }
 
 fn again(retry: Retry, sent: u32, answer: &Result<Response, HttpError>) -> Option<Duration> {
-    retry.again(sent, answer, &[])
+    alike(&retry, sent, answer, &[])
+}
+
+/// The wait `retry` answers for `answer`, which it answers alike whether it
+/// is handed the answer or what was heard of it.
+fn alike(
+    retry: &Retry,
+    sent: u32,
+    answer: &Result<Response, HttpError>,
+    hints: &[Hint],
+) -> Option<Duration> {
+    let heard = match answer {
+        Ok(response) => Heard::Answered {
+            status: response.status,
+            headers: &response.headers,
+            body: response.body.as_deref(),
+        },
+        Err(error) => Heard::Unanswered(error.unanswered()),
+    };
+    let wait = retry.again(sent, answer, hints);
+    assert_eq!(retry.again_heard(sent, heard, hints), wait, "{heard:?}");
+    wait
 }
 
 #[test]
@@ -217,7 +238,7 @@ fn where_the_reset_is_not_read_only_retry_after_and_the_hints_name_a_wait() {
         r#"{"retry_after": 2}"#,
     ));
     let hints = [Hint::seconds(["retry_after"])];
-    assert_eq!(alone.again(0, &hinted, &hints), Some(SECOND * 2));
+    assert_eq!(alike(&alone, 0, &hinted, &hints), Some(SECOND * 2));
     // A refusal in the body that names no other wait is backed off, its
     // reset passed over.
     let limited = Hint::rate_limited(["errors", "type"], "RATE_LIMITED");
@@ -228,11 +249,11 @@ fn where_the_reset_is_not_read_only_retry_after_and_the_hints_name_a_wait() {
     ));
     let hints = [limited];
     assert_eq!(
-        Retry::STANDARD.again(0, &refused, &hints),
+        alike(&Retry::STANDARD, 0, &refused, &hints),
         Some(SECOND * 12)
     );
-    assert_eq!(alone.again(0, &refused, &hints), Some(SECOND));
-    assert_eq!(alone.again(1, &refused, &hints), Some(SECOND * 2));
+    assert_eq!(alike(&alone, 0, &refused, &hints), Some(SECOND));
+    assert_eq!(alike(&alone, 1, &refused, &hints), Some(SECOND * 2));
     // A server's own failure is waited for as it always is.
     let failed = Ok(answered(503, &[reset]));
     assert_eq!(again(alone, 0, &failed), Some(SECOND));
@@ -244,7 +265,7 @@ fn a_wait_its_body_names_goes_before_the_fields_and_the_first_hint_that_reads_on
         Hint::millis(["retry_after_ms"]),
         Hint::seconds(["retry_after"]),
     ];
-    let again = |answer: &Result<Response, HttpError>| Retry::STANDARD.again(0, answer, &hints);
+    let again = |answer: &Result<Response, HttpError>| alike(&Retry::STANDARD, 0, answer, &hints);
     assert_eq!(
         again(&Ok(with_body(429, r#"{"retry_after": 2}"#))),
         Some(SECOND * 2)
@@ -275,7 +296,12 @@ fn a_wait_its_body_names_goes_before_the_fields_and_the_first_hint_that_reads_on
     assert_eq!(again(&Ok(with_body(403, r#"{"message": "no"}"#))), None);
     // Without the hints, the body is not read.
     assert_eq!(
-        Retry::STANDARD.again(0, &Ok(with_body(429, r#"{"retry_after": 2}"#)), &[]),
+        alike(
+            &Retry::STANDARD,
+            0,
+            &Ok(with_body(429, r#"{"retry_after": 2}"#)),
+            &[]
+        ),
         None
     );
 }
@@ -319,7 +345,8 @@ fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_what
     let reset = ("X-RateLimit-Reset-After", "12");
     let hints = [limited.clone()];
     assert_eq!(
-        Retry::STANDARD.again(
+        alike(
+            &Retry::STANDARD,
             0,
             &refused(&[("X-RateLimit-Remaining", "0"), reset]),
             &hints
@@ -338,7 +365,7 @@ fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_what
     // Naming no wait, it is backed off as a server's own failure is, held
     // to the longest wait.
     assert_eq!(
-        Retry::STANDARD.again(0, &refused(&[]), &hints),
+        alike(&Retry::STANDARD, 0, &refused(&[]), &hints),
         Some(SECOND)
     );
     assert_eq!(
@@ -353,18 +380,24 @@ fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_what
         longest: SECOND * 3,
         ..Retry::STANDARD
     };
-    assert_eq!(short.again(4, &refused(&[]), &hints), Some(SECOND * 3));
+    assert_eq!(alike(&short, 4, &refused(&[]), &hints), Some(SECOND * 3));
     // A 429 naming no wait is still not asked again.
     let plain = Ok(Response::new(429, Headers::new(), r#"{"data": {}}"#));
-    assert_eq!(Retry::STANDARD.again(0, &plain, &hints), None);
+    assert_eq!(alike(&Retry::STANDARD, 0, &plain, &hints), None);
     // A Retry-After, or a wait another hint reads, goes before the reset.
     assert_eq!(
-        Retry::STANDARD.again(0, &refused(&[reset, ("Retry-After", "5")]), &hints),
+        alike(
+            &Retry::STANDARD,
+            0,
+            &refused(&[reset, ("Retry-After", "5")]),
+            &hints
+        ),
         Some(SECOND * 5)
     );
     let with_wait = r#"{"errors": [{"type": "RATE_LIMITED"}], "retry_after": 2}"#;
     assert_eq!(
-        Retry::STANDARD.again(
+        alike(
+            &Retry::STANDARD,
             0,
             &Ok(Response::new(200, Headers::received([reset]), with_wait)),
             &[Hint::seconds(["retry_after"]), limited.clone()]
@@ -373,20 +406,54 @@ fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_what
     );
     // A reset later than the longest wait is not waited for.
     let long = ("X-RateLimit-Reset-After", "61");
-    assert_eq!(Retry::STANDARD.again(0, &refused(&[long]), &hints), None);
+    assert_eq!(alike(&Retry::STANDARD, 0, &refused(&[long]), &hints), None);
     // Its tries run out as any other's do.
-    assert_eq!(Retry::STANDARD.again(2, &refused(&[reset]), &hints), None);
+    assert_eq!(alike(&Retry::STANDARD, 2, &refused(&[reset]), &hints), None);
     // A server's own failure the hint reads as a rate limit naming no wait
     // is backed off.
     let failed = Ok(Response::new(503, Headers::new(), body));
-    assert_eq!(Retry::STANDARD.again(0, &failed, &hints), Some(SECOND));
+    assert_eq!(alike(&Retry::STANDARD, 0, &failed, &hints), Some(SECOND));
     // Where the body says nothing of the rate limit, the status decides.
     let fine = Ok(Response::new(
         200,
         Headers::received([reset]),
         r#"{"data": {}}"#,
     ));
-    assert_eq!(Retry::STANDARD.again(0, &fine, &hints), None);
+    assert_eq!(alike(&Retry::STANDARD, 0, &fine, &hints), None);
     let busy = Ok(Response::new(503, Headers::new(), r#"{"data": {}}"#));
-    assert_eq!(Retry::STANDARD.again(0, &busy, &hints), Some(SECOND));
+    assert_eq!(alike(&Retry::STANDARD, 0, &busy, &hints), Some(SECOND));
+}
+
+#[test]
+fn what_was_heard_is_decided_over_as_the_answer_is() {
+    let headers = Headers::received([("Retry-After", "3"), ("Set-Cookie", "session=hunter2")]);
+    let limited = |body| Heard::Answered {
+        status: 429,
+        headers: &headers,
+        body,
+    };
+    let retry = Retry::STANDARD;
+    assert_eq!(retry.again_heard(0, limited(None), &[]), Some(SECOND * 3));
+    let hints = [Hint::seconds(["wait"])];
+    let body = Some(&br#"{"wait": 5}"#[..]);
+    assert_eq!(
+        retry.again_heard(0, limited(body), &hints),
+        Some(SECOND * 5)
+    );
+    // Without its body a hint reads nothing, and the header names the wait.
+    assert_eq!(
+        retry.again_heard(0, limited(None), &hints),
+        Some(SECOND * 3)
+    );
+    let broken = Heard::Unanswered(UnansweredKind::Broken);
+    assert_eq!(retry.again_heard(0, broken, &[]), Some(SECOND));
+    assert_eq!(retry.again_heard(2, broken, &[]), None);
+    let timed_out = Heard::Unanswered(UnansweredKind::TimedOut);
+    assert_eq!(retry.again_heard(0, timed_out, &[]), None);
+
+    let shown = format!("{:?} {broken:?}", limited(Some(b"token=hunter2")));
+    assert!(!shown.contains("hunter2"), "{shown}");
+    assert!(shown.contains("429"), "{shown}");
+    assert!(shown.contains("Some(13)"), "{shown}");
+    assert!(shown.contains("Unanswered(Broken)"), "{shown}");
 }

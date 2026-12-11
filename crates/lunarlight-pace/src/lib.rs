@@ -22,7 +22,10 @@
 //!   wait the sender chose is moved at random. A refusal for the rate limit
 //!   is waited for as long as it names, and where it names nothing, a
 //!   `429` is not sent again and a refusal in the body is backed off as a
-//!   failure of the server's own is.
+//!   failure of the server's own is. [`Heard`] is what a sending came to
+//!   for a caller whose client is not an `Http`: a status and headers, or
+//!   how nothing answered, which a `Retry` decides over as it does over a
+//!   `Response`.
 //! - [`Breaker`] and [`Trip`], `lunarlight-backoff`'s circuit breaker, which
 //!   [`Breaking`] keeps through a [`Kept`]: in memory with [`Held`], or in
 //!   whatever store the caller's processes share. [`outcome`] says what an
@@ -132,5 +135,5 @@ pub use lunarlight_backoff::Jitter;
 pub use lunarlight_backoff::{Admission, AdmissionKind, Backoff, Breaker, Outcome, Target, Trip};
 pub use pace::Pace;
 pub use rate::Rate;
-pub use retry::Retry;
+pub use retry::{Heard, Retry};
 pub use retrying::Retrying;

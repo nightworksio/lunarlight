@@ -1,9 +1,10 @@
 //! When a request that failed is sent again, and how long it waits first.
 
+use std::fmt;
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_http::{HttpError, Response, UnansweredKind, status};
+use lunarlight_http::{Headers, HttpError, Response, UnansweredKind, status};
 
 use crate::hint::Hint;
 
@@ -128,6 +129,34 @@ impl Retry {
         self.decide(sent, answer, hints).map(|wait| wait.after)
     }
 
+    /// The wait [`again`](Self::again) answers, for a sending that `heard`
+    /// says what it came to: for a caller whose client hands it no
+    /// [`Response`] and no [`HttpError`], only a status and headers, or how
+    /// nothing answered.
+    ///
+    /// It is the one decision `again` makes, over the same answer.
+    #[must_use]
+    pub fn again_heard(&self, sent: u32, heard: Heard<'_>, hints: &[Hint]) -> Option<Duration> {
+        let answer = match heard {
+            Heard::Answered {
+                status,
+                headers,
+                body,
+            } => Ok(Response {
+                status,
+                headers: headers.clone(),
+                body: body.map(<[u8]>::to_vec),
+            }),
+            Heard::Unanswered(unanswered) => Err(unanswered),
+        };
+        let decided = self.decided(
+            sent,
+            answer.as_ref().map_err(|unanswered| *unanswered),
+            hints,
+        );
+        decided.map(|wait| wait.after)
+    }
+
     /// The wait [`again`](Self::again) answers, and whether the answer named
     /// it or the sender chose it.
     pub(crate) fn decide(
@@ -136,13 +165,25 @@ impl Retry {
         answer: &Result<Response, HttpError>,
         hints: &[Hint],
     ) -> Option<Wait> {
+        self.decided(sent, answer.as_ref().map_err(HttpError::unanswered), hints)
+    }
+
+    /// The wait for a sending numbered `sent` that was answered with a
+    /// response, or went unanswered as the kind says: the one decision
+    /// [`again`](Self::again) and [`again_heard`](Self::again_heard) make.
+    fn decided(
+        &self,
+        sent: u32,
+        answer: Result<&Response, UnansweredKind>,
+        hints: &[Hint],
+    ) -> Option<Wait> {
         // The sending numbered `sent` is attempt `sent + 1`.
         if sent.saturating_add(1) >= self.attempts {
             return None;
         }
         let asked = match answer {
             Ok(response) => asked(response, hints, self.reset),
-            Err(error) => match error.unanswered() {
+            Err(unanswered) => match unanswered {
                 UnansweredKind::Unconnected | UnansweredKind::Broken => Asked::Unsaid,
                 // A request that timed out would cost the whole wait again
                 // and may have been acted on, so it is sent again only
@@ -175,6 +216,47 @@ impl Retry {
             jitter: false,
         }
         .wait(sent, None)
+    }
+}
+
+/// What one sending came to, as [`Retry::again_heard`] reads it.
+///
+/// An answer is its status and its headers, as
+/// [`Headers::received`](lunarlight_http::Headers::received) holds the ones a
+/// client read, and its body where a [`Hint`] is to read one: without it, a
+/// hint reads nothing. Its `Debug` shows the body by its length alone, as a
+/// [`Response`]'s does, because a service that issues a credential issues it
+/// there.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Heard<'a> {
+    /// The service answered.
+    Answered {
+        /// The status code, whatever it was.
+        status: u16,
+        /// The headers it answered with, in the order they arrived.
+        headers: &'a Headers,
+        /// The body, where it was read and a hint is to read it.
+        body: Option<&'a [u8]>,
+    },
+    /// Nothing answered, in the way the kind says.
+    Unanswered(UnansweredKind),
+}
+
+impl fmt::Debug for Heard<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Answered {
+                status,
+                headers,
+                body,
+            } => f
+                .debug_struct("Answered")
+                .field("status", status)
+                .field("headers", headers)
+                .field("body", &body.map(<[u8]>::len))
+                .finish(),
+            Self::Unanswered(unanswered) => f.debug_tuple("Unanswered").field(unanswered).finish(),
+        }
     }
 }
 

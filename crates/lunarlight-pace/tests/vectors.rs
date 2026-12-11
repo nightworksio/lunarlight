@@ -32,7 +32,9 @@
 //! - `again/…`: `input` is `{ "retry", "hints", "sent", "answer" }`: the
 //!   sending numbered `sent`, the first being 0, came to `answer`. `expect`
 //!   is `{ "ok": { "wait_ms": <n> | null } }`, how long to wait before it
-//!   is sent again, or `null` where it is not.
+//!   is sent again, or `null` where it is not. It is asked of the answer
+//!   as a client hands it back and of what was heard of it, its status and
+//!   headers, or how nothing answered, and the two answer alike.
 //! - `send/…`: `input` is `{ "retry", "hints", "method", "repeatable",
 //!   "deadline_ms", "deadline_read", "jitter", "untimed", "answers" }`: a
 //!   request, `GET` and not said to be repeatable where absent, sent until
@@ -72,7 +74,7 @@ mod runner {
     use jiff::{SignedDuration, Timestamp};
     use lunarlight_clock::Clock;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
-    use lunarlight_pace::{Hint, Jitter, Outcome, Retry, Retrying, outcome};
+    use lunarlight_pace::{Heard, Hint, Jitter, Outcome, Retry, Retrying, outcome};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
@@ -208,11 +210,25 @@ mod runner {
         whole
     }
 
+    /// The wait, asked of the answer and of what was heard of it, which
+    /// are one decision and answer alike.
     fn again(input: Json) -> Json {
         let input: Again = serde_json::from_value(input).unwrap();
-        let answer = answer(input.answer)
+        let (retry, hints) = (retry(input.retry), hints(input.hints));
+        let answer = answer(input.answer);
+        let heard = match &answer {
+            Ok(response) => Heard::Answered {
+                status: response.status,
+                headers: &response.headers,
+                body: response.body.as_deref(),
+            },
+            Err(kind) => Heard::Unanswered(*kind),
+        };
+        let heard = retry.again_heard(input.sent, heard, &hints);
+        let answer = answer
             .map_err(|kind| HttpError::new(kind, &SecretText::plain(URL), "the vector says so"));
-        let wait = retry(input.retry).again(input.sent, &answer, &hints(input.hints));
+        let wait = retry.again(input.sent, &answer, &hints);
+        assert_eq!(heard, wait, "what was heard is decided otherwise");
         json!({ "ok": { "wait_ms": wait.map(millis) } })
     }
 
