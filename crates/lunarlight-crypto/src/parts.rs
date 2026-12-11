@@ -65,6 +65,9 @@ pub enum Framing {
 }
 
 impl Framing {
+    /// Every framing.
+    pub const ALL: [Self; 3] = [Self::Netstring, Self::LittleEndian, Self::BigEndian];
+
     /// The name the vectors and the twins give the framing:
     /// `netstring`, `little_endian` or `big_endian`.
     #[must_use]
@@ -75,15 +78,10 @@ impl Framing {
             Self::BigEndian => "big_endian",
         }
     }
-
-    /// The framing named `name`, as [`name`](Self::name) writes it.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Netstring, Self::LittleEndian, Self::BigEndian]
-            .into_iter()
-            .find(|framing| framing.name() == name)
-    }
 }
+
+// A framing is found again by the name `name` writes.
+lunarlight_named::named!(Framing);
 
 /// A digest being taken: the tag, then each part in the order it was
 /// handed over, each framed as its [`Framing`] says.

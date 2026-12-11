@@ -46,12 +46,6 @@ impl Hash {
         }
     }
 
-    /// The hash [`name`](Self::name) writes as `name`, in that case alone.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|hash| hash.name() == name)
-    }
-
     /// How many bytes its digest is.
     #[must_use]
     pub const fn length(self) -> usize {
@@ -74,6 +68,9 @@ impl Hash {
         }
     }
 }
+
+// A hash is found again by the name `name` writes, in that case alone.
+lunarlight_named::named!(Hash);
 
 #[cfg(test)]
 mod tests;

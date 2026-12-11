@@ -25,6 +25,8 @@ jiff.workspace = true
 # A passkey's public key, which is a `COSE_Key` in CTAP2's canonical CBOR.
 lunarlight-cbor.workspace = true
 lunarlight-clock.workspace = true
+# A hash and a framing found again by their names, as every closed set is.
+lunarlight-named.workspace = true
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A private or shared key is held as a secret: never printed, zeroed when

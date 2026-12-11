@@ -8,7 +8,7 @@ use super::{hex, text, unhex};
 
 /// The digest of `parts/`, whole and half.
 pub(super) fn parts(input: &Value) -> Value {
-    let framing = Framing::from_name(text(&input["framing"])).unwrap();
+    let framing = Framing::named(text(&input["framing"])).unwrap();
     let mut parts = match input["tag"].as_str() {
         Some(tag) => Parts::new(framing, tag),
         None => Parts::untagged(framing),
@@ -30,7 +30,7 @@ pub(super) fn of_bytes(input: &Value) -> Value {
 
 /// The digest of `hash/`, by the hash it names.
 pub(super) fn hashed(input: &Value) -> Value {
-    let hash = Hash::from_name(text(&input["hash"])).unwrap();
+    let hash = Hash::named(text(&input["hash"])).unwrap();
     let bytes = match input.get("hex") {
         Some(written) => unhex(written),
         None => text(&input["text"]).as_bytes().to_vec(),

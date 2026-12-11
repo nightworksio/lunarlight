@@ -31,13 +31,13 @@ fn each_hash_digests_abc_as_fips_180_gives_it() {
 #[test]
 fn a_hash_is_found_again_by_its_name_in_its_case_alone() {
     for hash in Hash::ALL {
-        assert_eq!(Hash::from_name(hash.name()), Some(hash));
-        assert_eq!(Hash::from_name(&hash.name().to_lowercase()), None);
+        assert_eq!(Hash::named(hash.name()), Some(hash));
+        assert_eq!(Hash::named(&hash.name().to_lowercase()), None);
     }
     assert_eq!(Hash::Sha1.name(), "SHA-1");
     assert_eq!(Hash::Sha512.name(), "SHA-512");
     for name in ["", "SHA256", "sha-256", "SHA-224", "MD5", "SHAKE256"] {
-        assert_eq!(Hash::from_name(name), None, "{name}");
+        assert_eq!(Hash::named(name), None, "{name}");
     }
 }
 

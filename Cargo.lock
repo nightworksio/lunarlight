@@ -1851,6 +1851,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-clock",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",

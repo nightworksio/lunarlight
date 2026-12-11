@@ -776,6 +776,7 @@ dependencies = [
  "jiff",
  "lunarlight-cbor",
  "lunarlight-clock",
+ "lunarlight-named",
  "lunarlight-port",
  "lunarlight-secret",
  "serde_json",

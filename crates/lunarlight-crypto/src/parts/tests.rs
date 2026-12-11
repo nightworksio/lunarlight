@@ -1,11 +1,5 @@
 use super::*;
 
-const FRAMINGS: [Framing; 3] = [
-    Framing::Netstring,
-    Framing::LittleEndian,
-    Framing::BigEndian,
-];
-
 fn digest(framing: Framing, tag: &str, parts: &[&str]) -> Digest {
     parts
         .iter()
@@ -56,7 +50,7 @@ fn a_fixed_length_is_eight_bytes_in_the_order_its_framing_names() {
 
 #[test]
 fn no_two_lists_of_parts_are_the_same_bytes() {
-    for framing in FRAMINGS {
+    for framing in Framing::ALL {
         let lists: [(&str, &[&str]); 8] = [
             ("t", &["ab", "c"]),
             ("t", &["a", "bc"]),
@@ -91,14 +85,14 @@ fn a_digest_is_written_whole_or_half() {
 
 #[test]
 fn a_framing_is_known_by_its_name() {
-    for framing in FRAMINGS {
-        assert_eq!(Framing::from_name(framing.name()), Some(framing));
+    for framing in Framing::ALL {
+        assert_eq!(Framing::named(framing.name()), Some(framing));
     }
     assert_eq!(
-        FRAMINGS.map(Framing::name),
+        Framing::ALL.map(Framing::name),
         ["netstring", "little_endian", "big_endian"]
     );
-    assert_eq!(Framing::from_name("Netstring"), None);
+    assert_eq!(Framing::named("Netstring"), None);
 }
 
 #[test]
