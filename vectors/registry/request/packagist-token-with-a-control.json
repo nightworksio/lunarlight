@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "request/packagist-token-with-a-control",
+  "input": {
+    "registry": "packagist",
+    "call": "versions",
+    "name": "monolog/monolog",
+    "token": "hunter2\u007f"
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

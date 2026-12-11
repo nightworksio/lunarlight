@@ -1,0 +1,17 @@
+{
+  "component": "registry",
+  "case": "request/pypi-token-with-a-control",
+  "input": {
+    "registry": "pypi",
+    "call": "versions",
+    "name": "dateutil",
+    "api": "https://pypi.example/simple/",
+    "account": {
+      "username": "ci",
+      "token": "t0k\r\n"
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}
