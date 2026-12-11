@@ -112,10 +112,18 @@ fn a_place_shows_where_it_leads_and_nothing_it_asks_for() {
 
 #[test]
 fn a_socket_s_url_is_the_web_url_it_shares_a_host_with_its_secrets_where_they_were() {
-    let ticket = SecretText::plain("WSS://push.example/?ticket=").then_secret(Secret::new("t-1"));
+    let ticket = SecretText::plain("WSS://push.example/?ticket=")
+        .then_secret(Secret::new("t-1"))
+        .then("&v=2");
     let web = Handshake::new(ticket).web().unwrap();
-    assert_eq!(web.expose().as_str(), "https://push.example/?ticket=t-1");
-    assert_eq!(web.redacted(), "https://push.example/?ticket=[REDACTED]");
+    assert_eq!(
+        web.expose().as_str(),
+        "https://push.example/?ticket=t-1&v=2"
+    );
+    assert_eq!(
+        web.redacted(),
+        "https://push.example/?ticket=[REDACTED]&v=2"
+    );
     for (url, asked) in [
         ("wss://gateway.example", "https://gateway.example"),
         ("ws://localhost:8080/live", "http://localhost:8080/live"),
