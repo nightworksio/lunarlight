@@ -16,12 +16,13 @@ use crate::{
 };
 
 /// Every kind of a refused ID token, in the order the enum declares them.
-const ID_TOKEN_KINDS: [IdTokenKind; 12] = [
+const ID_TOKEN_KINDS: [IdTokenKind; 13] = [
     IdTokenKind::NoCi,
     IdTokenKind::Unsupported,
     IdTokenKind::Unnamed,
     IdTokenKind::NotSet,
     IdTokenKind::NotGranted,
+    IdTokenKind::BadToken,
     IdTokenKind::Address,
     IdTokenKind::Refused,
     IdTokenKind::TooLong,

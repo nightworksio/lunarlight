@@ -213,6 +213,36 @@ fn a_github_job_not_granted_the_token_is_told_so() {
 }
 
 #[test]
+fn a_request_token_a_header_cannot_carry_as_it_is_is_refused_before_it_is_asked_with() {
+    for token in ["t\n", "t\r\nX-Other: 1", " t", "t ", "t\u{f6}"] {
+        let github = github(&[(GITHUB_REQUEST_TOKEN, token)]);
+        assert_eq!(
+            kind(&github, &Ask::new()),
+            IdTokenKind::BadToken,
+            "{token:?}"
+        );
+        let azure = azure(&[(AZURE_SERVICE_CONNECTION, "c"), (AZURE_ACCESS_TOKEN, token)]);
+        assert_eq!(
+            kind(&azure, &Ask::new()),
+            IdTokenKind::BadToken,
+            "{token:?}"
+        );
+        let url = Secret::new("https://t.example".to_owned());
+        let held = Asking::github(&url, Secret::new(token.to_owned()), &Ask::new());
+        assert_eq!(held.unwrap_err().reason(), IdTokenKind::BadToken);
+    }
+    // An address that may not be asked is the caller's own text and no
+    // secret, so it is refused first.
+    let both = github(&[
+        (GITHUB_REQUEST_URL, "http://token.example/idtoken"),
+        (GITHUB_REQUEST_TOKEN, "t\n"),
+    ]);
+    assert_eq!(kind(&both, &Ask::new()), IdTokenKind::Address);
+    let said = IdTokenError::new(IdTokenKind::BadToken, Some(Ci::AzurePipelines)).to_string();
+    assert!(said.contains("Azure Pipelines"), "{said}");
+}
+
+#[test]
 fn a_token_is_asked_of_https_alone_or_of_this_machine() {
     let plain = github(&[(GITHUB_REQUEST_URL, "http://token.example/idtoken")]);
     assert_eq!(kind(&plain, &Ask::new()), IdTokenKind::Address);
@@ -524,6 +554,7 @@ fn every_kind_has_its_name_and_says_what_to_do() {
             "not_granted",
             Some(Ci::AzurePipelines),
         ),
+        (IdTokenKind::BadToken, "bad_token", Some(Ci::GithubActions)),
         (IdTokenKind::Address, "address", Some(Ci::GithubActions)),
         (IdTokenKind::Refused, "refused", Some(Ci::GithubActions)),
         (IdTokenKind::TooLong, "too_long", Some(Ci::GithubActions)),

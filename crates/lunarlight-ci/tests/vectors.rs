@@ -53,8 +53,8 @@
 //!   `github` is `{ "url", "token" }`, GitHub's request URL and request
 //!   token as a caller holds them itself, asked with as GitHub Actions is,
 //!   whatever the variables say. An error is `no_ci`, `unsupported`,
-//!   `unnamed`, `not_set`, `not_granted`, `address`, `refused`,
-//!   `too_long`, `unanswered`, `unreadable` or `audience`.
+//!   `unnamed`, `not_set`, `not_granted`, `bad_token`, `address`,
+//!   `refused`, `too_long`, `unanswered`, `unreadable` or `audience`.
 //! - `uses/…`: `input` is `{ "text" }`, a `uses:`. `expect` is `{ "ok": {
 //!   "form", "pinned", "owner", "repository", "path", "reference",
 //!   "image", "digest" } }`, `form` `action`, `local` or `docker` and each
@@ -81,7 +81,7 @@
 //!   `name`, `media`; `finalize_artifact` `name`, `size`, `digest`;
 //!   `list_artifacts` `name`; `artifact_address` and `delete_artifact`
 //!   `name`. `expect` is the request, as in `id-token/…`, or an error:
-//!   `not_set`, `address` or `no_run`.
+//!   `not_set`, `bad_token`, `address` or `no_run`.
 //! - `results/answer/…`: `input` is `{ "read", "status", "headers", "body"
 //!   }`, the answer as in `id-token/…`, read as the answer to `lookup`
 //!   (`{ "key", "address" }` or `null`), `reserved` (`{ "upload" }`,

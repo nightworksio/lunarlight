@@ -225,6 +225,19 @@ fn the_service_is_named_by_the_job_s_variables() {
 }
 
 #[test]
+fn a_runtime_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
+    for suffix in ["\n", "\r\nX-Other: 1", " ", "\u{f6}"] {
+        let given = Secret::new(format!("{}{suffix}", token(RUN)));
+        let refused = Results::new("https://results.example", given).unwrap_err();
+        assert_eq!(refused.reason(), ResultsKind::BadToken, "{suffix:?}");
+    }
+    // An address that may not be asked is the caller's own text and no
+    // secret, so it is refused first.
+    let both = Results::new("http://results.example", Secret::new("t\n".to_owned()));
+    assert_eq!(both.unwrap_err().reason(), ResultsKind::Address);
+}
+
+#[test]
 fn neither_the_service_nor_an_address_shows_what_it_grants() {
     let results = results();
     let shown = format!("{results:?}");
@@ -503,6 +516,7 @@ fn nothing_answering_is_unreachable() {
 fn every_kind_has_its_name_and_its_sentence() {
     for (kind, name) in [
         (ResultsKind::NotSet, "not_set"),
+        (ResultsKind::BadToken, "bad_token"),
         (ResultsKind::Address, "address"),
         (ResultsKind::NoRun, "no_run"),
         (ResultsKind::Refused, "refused"),

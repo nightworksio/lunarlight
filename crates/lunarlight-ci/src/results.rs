@@ -31,7 +31,7 @@ use std::fmt;
 
 use lunarlight_crypto::jws::Compact;
 use lunarlight_http::{
-    Base, CallError, HttpError, MediaReading, Method, Plain, Request, Response, base,
+    Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request, Response, base,
 };
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
@@ -78,7 +78,7 @@ const WRITE_DENIED: &str = "cache write denied:";
 #[derive(Clone)]
 pub struct Results {
     origin: String,
-    token: Secret<String>,
+    token: Credential,
     run: Option<(String, String)>,
 }
 
@@ -104,12 +104,14 @@ impl Results {
     /// # Errors
     ///
     /// [`ResultsKind::Address`] where `url` is not `https`, or plain
-    /// `http` to this machine.
+    /// `http` to this machine, and [`ResultsKind::BadToken`] where `token`
+    /// holds a character its header cannot carry as it is written.
     pub fn new(url: &str, token: Secret<String>) -> Result<Self, ResultsError> {
         let origin = Base::endpoint(url, Plain::Loopback)
             .map_err(|_| ResultsError::new(ResultsKind::Address))?
             .origin();
-        let run = run_of(token.expose());
+        let token = Credential::new(token).map_err(|_| ResultsError::new(ResultsKind::BadToken))?;
+        let run = run_of(token.secret().expose());
         Ok(Self { origin, token, run })
     }
 
@@ -252,7 +254,7 @@ impl Results {
         let url = format!("{}{service}{method}", self.origin);
         Request::new(Method::Post, SecretText::plain(url))
             .json(body.to_string())
-            .bearer(self.token.clone())
+            .bearer(self.token.secret().clone())
             .at_most(MOST_ANSWER_BYTES)
     }
 }
@@ -635,6 +637,10 @@ pub enum ResultsKind {
     /// [`RESULTS_URL`] or [`RUNTIME_TOKEN`] is not set: the step does not
     /// pass on what the runner hands an action.
     NotSet,
+    /// The runtime token holds a byte that is not printable ASCII or a
+    /// space, or a space at an end, so its header cannot carry it as it is
+    /// written.
+    BadToken,
     /// The service's address, or a signed address it answers, is not
     /// `https`, nor plain `http` to this machine.
     Address,
@@ -660,6 +666,7 @@ impl ResultsKind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::NotSet => "not_set",
+            Self::BadToken => "bad_token",
             Self::Address => "address",
             Self::NoRun => "no_run",
             Self::Refused => "refused",
@@ -746,6 +753,9 @@ impl fmt::Display for ResultsError {
             ResultsKind::NotSet => write!(
                 f,
                 "{RESULTS_URL} or {RUNTIME_TOKEN} is not set; the runner hands them to an action, and a step passes them on"
+            ),
+            ResultsKind::BadToken => f.write_str(
+                "the runtime token holds a character its header cannot carry as it is written",
             ),
             ResultsKind::Address => f.write_str(
                 "the results service, or an address it answered, is not https, nor plain http to this machine",

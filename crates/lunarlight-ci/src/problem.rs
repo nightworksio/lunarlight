@@ -35,7 +35,10 @@ impl Explain for IdTokenError {
             IdTokenKind::NoCi | IdTokenKind::Unsupported => {
                 "Run the job on a CI that issues ID tokens, or name the variable that holds one."
             }
-            IdTokenKind::Unnamed | IdTokenKind::NotSet | IdTokenKind::NotGranted => {
+            IdTokenKind::Unnamed
+            | IdTokenKind::NotSet
+            | IdTokenKind::NotGranted
+            | IdTokenKind::BadToken => {
                 "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job."
             }
             IdTokenKind::Address => "Run the job where the CI's address for ID tokens is https.",

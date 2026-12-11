@@ -54,6 +54,7 @@
     "unnamed",
     "not_set",
     "not_granted",
+    "bad_token",
     "address",
     "refused",
     "too_long",

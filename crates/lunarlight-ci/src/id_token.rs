@@ -23,7 +23,8 @@ use std::fmt;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
-    Base, CallError, Flow, HttpError, MediaReading, Method, Plain, Request, Response, Step, media,
+    Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request, Response,
+    Step, media,
 };
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::Value;
@@ -171,8 +172,9 @@ pub enum Found {
 /// variable that holds it is not set; [`IdTokenKind::NotGranted`] where the
 /// variables a request is made of are not, as for a job not granted the
 /// token; [`IdTokenKind::Address`] where the URL to ask is not `https`, or
-/// plain `http` to this machine; and, for a token held, as
-/// [`Asking::read`] checks one.
+/// plain `http` to this machine; [`IdTokenKind::BadToken`] where the token
+/// a request is made with holds a character its header cannot carry as it
+/// is written; and, for a token held, as [`Asking::read`] checks one.
 pub fn id_token(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError> {
     let ci = Ci::detect(variables).ok_or_else(|| IdTokenError::new(IdTokenKind::NoCi, None))?;
     let error = |kind| IdTokenError::new(kind, Some(ci));
@@ -219,12 +221,13 @@ fn asked_of_github(
     ci: Ci,
 ) -> Result<Asking, IdTokenError> {
     let mut url = endpoint(url, ci)?;
+    let token = carried(token, ci)?;
     if let Some(audience) = &ask.audience {
         url = parameter(url, "audience", audience);
     }
     let request = Request::new(Method::Get, url.into())
         .accepting(media::JSON)
-        .bearer(token)
+        .bearer(token.secret().clone())
         .at_most(MOST_ANSWER_BYTES);
     Ok(Asking {
         request,
@@ -250,12 +253,13 @@ fn azure(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError> {
         .or_else(|| variables.get(AZURE_SERVICE_CONNECTION))
         .ok_or_else(|| IdTokenError::new(IdTokenKind::Unnamed, Some(ci)))?;
     let url = endpoint(&Secret::named(AZURE_REQUEST_URL, url.to_owned()), ci)?;
+    let token = carried(Secret::named(AZURE_ACCESS_TOKEN, token.to_owned()), ci)?;
     let url = parameter(url, "api-version", AZURE_API_VERSION);
     let url = parameter(url, "serviceConnectionId", connection);
     let request = Request::new(Method::Post, url.into())
         .replacing("Content-Type", SecretText::plain(media::JSON))
         .accepting(media::JSON)
-        .bearer(Secret::named(AZURE_ACCESS_TOKEN, token.to_owned()))
+        .bearer(token.secret().clone())
         .at_most(MOST_ANSWER_BYTES);
     Ok(Found::Asked(Asking {
         request,
@@ -263,6 +267,16 @@ fn azure(variables: &Variables, ask: &Ask) -> Result<Found, IdTokenError> {
         audience: ask.audience.clone(),
         ci,
     }))
+}
+
+/// `token`, which the request for an ID token of `ci` is made with,
+/// checked as one a header carries as it is written.
+///
+/// # Errors
+///
+/// [`IdTokenKind::BadToken`] where it is not.
+fn carried(token: Secret<String>, ci: Ci) -> Result<Credential, IdTokenError> {
+    Credential::new(token).map_err(|_| IdTokenError::new(IdTokenKind::BadToken, Some(ci)))
 }
 
 /// The URL a request goes to: the secret one it is made of, as an
@@ -344,7 +358,8 @@ impl Asking {
     ///
     /// [`IdTokenKind::Address`] where the URL is not `https`, or plain
     /// `http` to this machine: the request token would go in clear to any
-    /// host.
+    /// host. [`IdTokenKind::BadToken`] where the request token holds a
+    /// character its header cannot carry as it is written.
     pub fn github(
         url: &Secret<String>,
         token: Secret<String>,
@@ -464,6 +479,10 @@ pub enum IdTokenKind {
     /// Azure Pipelines the step's environment does not map
     /// `System.AccessToken`.
     NotGranted,
+    /// The token a request for one is made with holds a byte that is not
+    /// printable ASCII or a space, or a space at an end, so its header
+    /// cannot carry it as it is written.
+    BadToken,
     /// The URL to ask is not `https`, or plain `http` to this machine.
     Address,
     /// The CI answered with a status that is no success.
@@ -492,6 +511,7 @@ impl IdTokenKind {
             Self::Unnamed => "unnamed",
             Self::NotSet => "not_set",
             Self::NotGranted => "not_granted",
+            Self::BadToken => "bad_token",
             Self::Address => "address",
             Self::Refused => "refused",
             Self::TooLong => "too_long",
@@ -618,6 +638,10 @@ impl fmt::Display for IdTokenError {
             IdTokenKind::NotGranted => write!(
                 f,
                 "{ci} hands this job no {GITHUB_REQUEST_URL} and {GITHUB_REQUEST_TOKEN}; give the job write access to id-token in its permissions"
+            ),
+            IdTokenKind::BadToken => write!(
+                f,
+                "{ci}'s token for the request of an ID token holds a character its header cannot carry as it is written"
             ),
             IdTokenKind::Address => write!(
                 f,
