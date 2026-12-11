@@ -155,17 +155,18 @@ impl App {
         };
         let issued = within(second.checked_sub(seconds(APP_JWT_BACKDATED)))?;
         let ends = within(second.checked_add(seconds(self.lasts)))?;
-        let (issued, ends) = (issued.to_string(), ends.to_string());
-        let header = New::Object(vec![
-            ("alg", New::String("RS256")),
-            ("typ", New::String("JWT")),
-        ]);
-        let claims = New::Object(vec![
-            ("iat", New::Number(&issued)),
-            ("exp", New::Number(&ends)),
-            ("iss", New::String(&self.issuer)),
-        ]);
-        Ok((header.compact(), claims.compact()))
+        // RS256 has its JWS name, and three claims each named once are
+        // written: neither is ever `None`, and is answered as unsigned were
+        // it to be.
+        let header = jws::jwt_header(Algorithm::RsaPkcs1Sha256, None);
+        let claims = jws::Claims::new()
+            .number("iat", issued)
+            .number("exp", ends)
+            .text("iss", &self.issuer)
+            .written();
+        header
+            .zip(claims)
+            .ok_or_else(|| Error::new(Kind::Unsigned))
     }
 }
 
