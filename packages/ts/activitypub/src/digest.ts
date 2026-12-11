@@ -10,12 +10,17 @@ import {
     same,
 } from '@nightworksio/lunarlight-bytes';
 
-import { type Reason } from './error.ts';
-import { trimmed } from './request.ts';
+import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';
 import { type Dictionary, dictionary } from '@nightworksio/lunarlight-http';
 
+import { type Reason } from './error.ts';
+import { trimmed } from './request.ts';
+
 /** An algorithm a digest an attacker may choose the body of is checked by: its key, and WebCrypto's name. */
-const HASHES = { 'sha-256': 'SHA-256', 'sha-512': 'SHA-512' } as const;
+const HASHES: Readonly<Record<'sha-256' | 'sha-512', DigestHash>> = {
+    'sha-256': 'SHA-256',
+    'sha-512': 'SHA-512',
+};
 
 /** A digest's algorithm, by its key in `Content-Digest`. */
 export type Hash = keyof typeof HASHES;
@@ -25,7 +30,7 @@ export type Unnamed = Extract<Reason, `digest_${string}`>;
 
 /** The digest of `body` by `hash`. */
 export async function digest(hash: Hash, body: Bytes): Promise<Bytes> {
-    return new Uint8Array(await crypto.subtle.digest(HASHES[hash], body));
+    return digestBy(HASHES[hash], body);
 }
 
 /** The `Digest` header naming `body` by `hash`, such as `SHA-256=…`. */
