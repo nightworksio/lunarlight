@@ -130,7 +130,7 @@ export function jwsNameOf(algorithm: Algorithm): string | undefined {
  * without by the name COSE gives it, or as the ECDSA it is.
  */
 export function nameOf(algorithm: Algorithm): string {
-    return TABLE[algorithm][1] ?? TABLE[algorithm][5] ?? algorithm;
+    return String(TABLE[algorithm][1] ?? TABLE[algorithm][5]);
 }
 
 /**

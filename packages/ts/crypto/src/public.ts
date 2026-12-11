@@ -176,7 +176,11 @@ export class PublicKey {
         try {
             document = Document.readPrefix(bytes, COSE_KEY_LIMITS);
         } catch (error) {
-            const kind = error instanceof CborError ? error.kind : undefined;
+            // What is no refusal of the bytes is no one's to name here.
+            if (!(error instanceof CborError)) {
+                throw error;
+            }
+            const kind = error.kind;
             throw new KeyError(
                 kind === 'too_long' || kind === 'depth' || kind === 'items'
                     ? 'too_large'

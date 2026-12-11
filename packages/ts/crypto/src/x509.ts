@@ -64,6 +64,7 @@ import {
     implicit,
     unsigned,
     whole,
+    write,
 } from './der.ts';
 import { signatureFromDer } from './ecdsa.ts';
 import type { Verify } from './jws.ts';
@@ -104,6 +105,9 @@ const UNDERSTOOD: readonly string[] = [
     '2.5.29.14',
     '2.5.29.35',
 ];
+
+/** The version of a certificate that writes its version, as it is written. */
+const VERSION_3 = write(INTEGER, Uint8Array.of(2));
 
 /** The bit of a key usage that lets a key sign certificates. */
 const KEY_CERT_SIGN = 0x04;
@@ -270,9 +274,9 @@ function signedOf(content: Bytes, reading: Reading): Signed {
  * bytes, and whether it is negative: written in its fewest bytes, neither zero nor of more than
  * {@link MOST_SERIAL_BYTES} bytes of magnitude.
  */
-function serialOf(content: Bytes | undefined): [Bytes, boolean] {
-    const [first = 0, second = 0] = content ?? [];
-    const negative = content !== undefined && first >= 0x80;
+function serialOf(content: Bytes): [Bytes, boolean] {
+    const [first = 0, second = 0] = content;
+    const negative = first >= 0x80;
     let magnitude: Bytes | undefined;
     if (negative) {
         // DER writes a negative number in its fewest bytes: a leading `ff` only where the next
@@ -284,7 +288,7 @@ function serialOf(content: Bytes | undefined): [Bytes, boolean] {
         // at least `80`, so nothing carries past it.
         const complement = content.map((byte) => ~byte & 0xff);
         for (let at = complement.length - 1; at >= 0; at -= 1) {
-            complement[at] = ((complement[at] ?? 0) + 1) & 0xff;
+            complement[at] = (Number(complement[at]) + 1) & 0xff;
             if (complement[at] !== 0) {
                 break;
             }
@@ -294,11 +298,8 @@ function serialOf(content: Bytes | undefined): [Bytes, boolean] {
     } else {
         magnitude = unsigned(content);
     }
-    if (
-        magnitude === undefined ||
-        magnitude.length > MOST_SERIAL_BYTES ||
-        magnitude.every((byte) => byte === 0)
-    ) {
+    // Zero is written as the one byte `00`, whose magnitude is no bytes.
+    if (magnitude === undefined || magnitude.length > MOST_SERIAL_BYTES || magnitude.length === 0) {
         return malformed();
     }
     return [magnitude, negative];
@@ -359,11 +360,8 @@ export class Name {
             }
             const set = new Reader(written);
             while (!set.empty()) {
-                const pair = set.element(SEQUENCE);
-                if (pair === undefined) {
-                    return undefined;
-                }
-                const reader = new Reader(pair);
+                // An element that is no `SEQUENCE` is read as nothing, which holds no type.
+                const reader = new Reader(set.element(SEQUENCE));
                 const oid = dotted(reader.element(OID));
                 const value = reader.any();
                 if (oid === undefined || value === undefined || !reader.empty()) {
@@ -513,13 +511,11 @@ export class Certificate {
             return malformed();
         }
         const tbs = new Reader(signed.content);
+        // Version 1 is the default, which DER leaves out, and version 2 is read by none: version 3,
+        // the `INTEGER` 2, is the one written.
         const written = tbs.optional(explicit(0));
-        let version = 1;
-        if (written !== undefined) {
-            const [only, ...rest] = whole(written, INTEGER) ?? [];
-            version = only === 2 && rest.length === 0 ? 3 : malformed();
-        }
-        const [serial, negativeSerial] = serialOf(tbs.element(INTEGER));
+        const version = written === undefined ? 1 : same(written, VERSION_3) ? 3 : malformed();
+        const [serial, negativeSerial] = serialOf(tbs.element(INTEGER) ?? malformed());
         if (negativeSerial && reading === 'strict') {
             throw new X509Error('negative_serial');
         }
@@ -872,9 +868,7 @@ function extensionsOf(written: Bytes): Extension[] {
  * leaves out as the default, is read as it is written, as every reader of certificates reads it.
  */
 function extensionOf(content: Bytes | undefined): Extension | undefined {
-    if (content === undefined) {
-        return undefined;
-    }
+    // Nothing, where the element is no `SEQUENCE`, is read as no type.
     const reader = new Reader(content);
     const oid = dotted(reader.element(OID));
     const flag = reader.optional(BOOLEAN);
@@ -896,7 +890,7 @@ function basicConstraints(value: Bytes): BasicConstraints | undefined {
     // `FALSE` is the default, which DER leaves out.
     const authority = flag === undefined ? false : boolean(flag) === true ? true : undefined;
     const written = reader.optional(INTEGER);
-    const digits = written === undefined ? undefined : unsigned(written);
+    const digits = unsigned(written);
     if (
         authority === undefined ||
         (written !== undefined && (digits === undefined || digits.length > 4 || !authority)) ||
@@ -910,11 +904,8 @@ function basicConstraints(value: Bytes): BasicConstraints | undefined {
 
 /** The purposes the extended key usage `value` names: at least one. */
 function purposesOf(value: Bytes): string[] | undefined {
-    const content = whole(value, SEQUENCE);
-    if (content === undefined) {
-        return undefined;
-    }
-    const reader = new Reader(content);
+    // A value that is no `SEQUENCE` is read as one of no purposes, which is refused.
+    const reader = new Reader(whole(value, SEQUENCE));
     const named: string[] = [];
     while (!reader.empty()) {
         const purpose = dotted(reader.element(OID));

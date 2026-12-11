@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import {
     BIT_STRING,
     BOOLEAN,
+    GENERALIZED_TIME,
     INTEGER,
     NULL,
     OCTET_STRING,
@@ -17,6 +18,7 @@ import {
 } from '../src/der.ts';
 import { signatureToDer } from '../src/ecdsa.ts';
 import { type Algorithm, JwsError, PublicKey, type SharedKey, x509 } from '../src/index.ts';
+import { dotted } from '../src/x509/fields.ts';
 
 const { Certificate, ChainError, Check, X509Error } = x509;
 
@@ -357,5 +359,167 @@ test('a basic constraint written as its default is refused however a certificate
     const der = certificate('own', key(7), 'Root', key(1), [written]);
     for (const reading of ['lenient', 'strict'] as const) {
         expect(() => Certificate.read(der, reading)).toThrow(new X509Error('malformed'));
+    }
+});
+
+/** What reading `der` answers: its version, or the kind of its refusal. */
+function readOf(der: Bytes): number | string {
+    try {
+        return Certificate.read(der).version();
+    } catch (error) {
+        return error instanceof X509Error ? error.kind : 'thrown';
+    }
+}
+
+/** A certificate of `parts` signed by key 1, in place of what `certificate` writes. */
+function written(...parts: readonly Bytes[]): Bytes {
+    const tbs = write(SEQUENCE, ...parts);
+    return write(SEQUENCE, tbs, ED25519, write(BIT_STRING, Uint8Array.of(0), fake(key(1), tbs)));
+}
+
+/** The parts of a certificate past its version, of the validity `from` to `until`. */
+function after(from: Bytes, until: Bytes): readonly Bytes[] {
+    return [
+        write(INTEGER, Uint8Array.of(1)),
+        ED25519,
+        name('Root'),
+        write(SEQUENCE, from, until),
+        name('own'),
+        key(7).toSpki(),
+    ];
+}
+
+const FROM = write(UTC_TIME, utf8('250101000000Z'));
+const UNTIL = write(UTC_TIME, utf8('350101000000Z'));
+
+test('a version is left out as 1 or written as 3, in its one spelling, before a serial number', () => {
+    const version = (...content: number[]): Bytes =>
+        write(explicit(0), write(INTEGER, Uint8Array.from(content)));
+    expect(readOf(written(...after(FROM, UNTIL)))).toBe(1);
+    expect(readOf(written(version(2), ...after(FROM, UNTIL)))).toBe(3);
+    for (const wrong of [
+        version(0),
+        version(1),
+        version(2, 0),
+        version(0, 2),
+        write(explicit(0), write(OCTET_STRING, Uint8Array.of(2))),
+        write(explicit(0)),
+    ]) {
+        expect(readOf(written(wrong, ...after(FROM, UNTIL)))).toBe('malformed');
+    }
+    // A serial number is an `INTEGER`, and nothing else in its place.
+    const [, ...rest] = after(FROM, UNTIL);
+    expect(readOf(written(write(OCTET_STRING, Uint8Array.of(1)), ...rest))).toBe('malformed');
+});
+
+test('a time is its digits and a Z, of a day its month has', () => {
+    const at = (tag: number, text: string): Bytes => write(tag, utf8(text));
+    const time = (from: Bytes): number | string => readOf(written(...after(from, UNTIL)));
+    expect(time(at(UTC_TIME, '250101000000Z'))).toBe(1);
+    expect(time(at(GENERALIZED_TIME, '20250101000000Z'))).toBe(1);
+    // A leap year's February has a 29th, and its other months none of a day more.
+    expect(time(at(UTC_TIME, '280229000000Z'))).toBe(1);
+    expect(time(at(GENERALIZED_TIME, '20000229000000Z'))).toBe(1);
+    for (const wrong of [
+        at(UTC_TIME, '2501010000000'),
+        at(UTC_TIME, '250101000000z'),
+        at(UTC_TIME, '250101000000'),
+        at(UTC_TIME, '20250101000000Z'),
+        at(GENERALIZED_TIME, '250101000000Z'),
+        at(UTC_TIME, '280431000000Z'),
+        at(UTC_TIME, '270229000000Z'),
+        at(GENERALIZED_TIME, '21000229000000Z'),
+        write(UTC_TIME, Uint8Array.of(0xff, ...utf8('50101000000Z'))),
+        write(UTF8_STRING, utf8('250101000000Z')),
+    ]) {
+        expect(time(wrong)).toBe('malformed');
+    }
+});
+
+test('an object identifier is read in its fewest bytes, of arcs within 64 bits', () => {
+    const named = (...content: number[]): string => {
+        try {
+            const der = certificate(
+                'own',
+                key(7),
+                'Root',
+                key(1),
+                [],
+                Uint8Array.of(1),
+                write(SEQUENCE, write(OID, Uint8Array.from(content))),
+            );
+            return Certificate.read(der).signedWith(key(9)) ?? 'none';
+        } catch (error) {
+            return error instanceof X509Error ? error.kind : 'thrown';
+        }
+    };
+    // `1.3.101.112`, Ed25519's, in its one spelling and in one with a byte to spare.
+    expect(named(0x2b, 0x65, 0x70)).toBe('Ed25519');
+    expect(named(0x80, 0x2b, 0x65, 0x70)).toBe('malformed');
+    expect(named(0x2b, 0x80, 0x65, 0x70)).toBe('malformed');
+    expect(named(0x2b, 0x65, 0x70, 0x80)).toBe('malformed');
+    expect(named()).toBe('malformed');
+    const of = (content: readonly number[]): string | undefined => dotted(Uint8Array.from(content));
+    // A byte of 80 within an arc is one of its digits.
+    expect(of([0x2b, 0x81, 0x80, 0x01])).toBe('1.3.16385');
+    // The most an arc holds, and one more.
+    expect(of([0x2b, 0x81, ...new Array<number>(8).fill(0xff), 0x7f])).toBe(
+        `1.3.${2n ** 64n - 1n}`,
+    );
+    expect(of([0x2b, 0x82, ...new Array<number>(8).fill(0x80), 0x00])).toBeUndefined();
+    // The first two arcs are written as one.
+    expect([0x27, 0x28, 0x4f, 0x50].map((first) => of([first]))).toEqual([
+        '0.39',
+        '1.0',
+        '1.39',
+        '2.0',
+    ]);
+    expect(of([0x81, 0x00])).toBe('2.48');
+});
+
+test('an extension of each type read here, or that holds nothing asked of, may be marked critical', () => {
+    const critical = (type: string): Bytes =>
+        write(
+            SEQUENCE,
+            oid(type),
+            write(BOOLEAN, Uint8Array.of(0xff)),
+            write(OCTET_STRING, write(SEQUENCE, write(OID, Uint8Array.of(0x2b)))),
+        );
+    const understood = (type: string): boolean =>
+        Certificate.read(certificate('own', key(7), 'Root', key(1), [critical(type)])).understood();
+    for (const type of ['2.5.29.37', '2.5.29.17', '2.5.29.32', '2.5.29.14', '2.5.29.35']) {
+        expect([type, understood(type)]).toEqual([type, true]);
+    }
+    expect(understood('2.5.29.18')).toBe(false);
+});
+
+test('an extension or a list of purposes that is no SEQUENCE is refused', () => {
+    const read = (extension: Bytes): string => {
+        try {
+            const der = certificate('own', key(7), 'Root', key(1), [extension]);
+            return String(Certificate.read(der).purposes());
+        } catch (error) {
+            return error instanceof X509Error ? error.kind : 'thrown';
+        }
+    };
+    const purposes = (value: Bytes): Bytes =>
+        write(SEQUENCE, oid('2.5.29.37'), write(OCTET_STRING, value));
+    expect(read(purposes(write(SEQUENCE, oid('1.3.6.1.5.5.7.3.1'))))).toBe('1.3.6.1.5.5.7.3.1');
+    expect(read(purposes(write(SET, oid('1.3.6.1.5.5.7.3.1'))))).toBe('malformed');
+    expect(read(write(SET, oid('2.5.29.18'), write(OCTET_STRING)))).toBe('malformed');
+});
+
+test('a certificate signed under ML-DSA names the parameter set of the key that signs it', () => {
+    for (const [last, kind, length, algorithm] of [
+        [17, 'ml_dsa_44', 1312, 'MlDsa44'],
+        [18, 'ml_dsa_65', 1952, 'MlDsa65'],
+        [19, 'ml_dsa_87', 2592, 'MlDsa87'],
+    ] as const) {
+        const named = write(SEQUENCE, oid(`2.16.840.1.101.3.4.3.${String(last)}`));
+        const own = Certificate.read(
+            certificate('own', key(7), 'Root', key(1), [], Uint8Array.of(1), named),
+        );
+        expect(own.signedWith(PublicKey.mlDsa(kind, new Uint8Array(length)))).toBe(algorithm);
+        expect(own.signedWith(key(9))).toBeUndefined();
     }
 });

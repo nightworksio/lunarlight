@@ -1,6 +1,7 @@
 // The DER reader `der` exports: tags of every class and form, numbers of more than one byte, and
 // what is not read left where it was.
-import { describe, expect, test } from 'vitest';
+import { Document } from '@nightworksio/lunarlight-cbor';
+import { describe, expect, test, vi } from 'vitest';
 
 import { INTEGER, MOST_TAG_NUMBER, write } from '../src/der.ts';
 import { CoseKey, KeyError, ML_DSA_44_LENGTH, PublicKey, der, pem } from '../src/index.ts';
@@ -19,6 +20,8 @@ describe('a tag', () => {
         expect(der.SEQUENCE).toBe(der.tag('universal', true, 16));
         expect(der.tagClass(der.tag('private', false, 9))).toBe('private');
         expect(der.tagClass(der.tag('application', true, 0))).toBe('application');
+        // A number above every class's reads as the last class.
+        expect(der.tagClass(2 ** 31)).toBe('private');
         expect(der.tagConstructed(INTEGER)).toBe(false);
     });
 
@@ -84,6 +87,18 @@ describe('an ML-DSA key', () => {
             cose.length,
             'ml_dsa_44',
         ]);
+    });
+
+    test('passes on what goes wrong that is no refusal of its bytes', () => {
+        const broken = new RangeError('out of memory');
+        const reading = vi.spyOn(Document, 'readPrefix').mockImplementation(() => {
+            throw broken;
+        });
+        try {
+            expect(() => PublicKey.fromCose(bytes(0xa0))).toThrow(broken);
+        } finally {
+            reading.mockRestore();
+        }
     });
 });
 

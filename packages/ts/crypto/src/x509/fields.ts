@@ -1,7 +1,7 @@
 // The fields of a certificate that are read alone, each to what it says or to nothing where it is
 // not written as RFC 5280 writes it, for `x509.ts` to refuse.
 
-import { type Bytes, days, textOf } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, days, lossy } from '@nightworksio/lunarlight-bytes';
 
 import { BIT_STRING, GENERALIZED_TIME, Reader, SEQUENCE, UTC_TIME, whole } from '../der.ts';
 
@@ -28,12 +28,12 @@ function moment(reader: Reader): number | undefined {
     const tag = reader.peek();
     const century = tag === UTC_TIME;
     const written = century || tag === GENERALIZED_TIME ? reader.element(tag) : undefined;
-    const text = written === undefined ? undefined : textOf(written);
-    const digits = text?.endsWith('Z') === true ? text.slice(0, -1) : '';
-    if (!new RegExp(`^\\d{${century ? 12 : 14}}$`).test(digits)) {
+    // Nothing read is no time, and a byte that is no UTF-8 reads as a character that is no digit.
+    const text = lossy(written ?? new Uint8Array());
+    if (!new RegExp(`^\\d{${century ? 12 : 14}}Z$`).test(text)) {
         return undefined;
     }
-    const field = (at: number, length = 2): number => Number(digits.slice(at, at + length));
+    const field = (at: number, length = 2): number => Number(text.slice(at, at + length));
     const short = field(0);
     const [year, rest] = century ? [short + (short >= 50 ? 1900 : 2000), 2] : [field(0, 4), 4];
     const [month, day, hour, minute, second] = [0, 2, 4, 6, 8].map((at) => field(rest + at)) as [
@@ -98,6 +98,8 @@ export function dotted(content: Bytes | undefined): string | undefined {
     if (!fresh || first === undefined) {
         return undefined;
     }
-    const top = first / 40n < 2n ? first / 40n : 2n;
+    // The first two arcs are written as one, 40 times the first and the second: the first is 0 or 1
+    // where they make less than 80, and 2 for every second beyond.
+    const top = first / 40n > 1n ? 2n : first / 40n;
     return [top, first - top * 40n, ...rest].join('.');
 }
