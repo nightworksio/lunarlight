@@ -112,6 +112,13 @@ extern "C" {
     #[wasm_bindgen(method, catch)]
     pub(crate) fn accept(this: &WebSocket) -> Result<(), JsValue>;
 
+    /// How a binary message is handed over: as a `Blob` by the standard,
+    /// and so by a Worker from its compatibility date 2026-03-17 on, whose
+    /// bytes are only read by waiting for them; as an `ArrayBuffer` where
+    /// it is `"arraybuffer"`.
+    #[wasm_bindgen(method, setter = binaryType)]
+    pub(crate) fn set_binary_type(this: &WebSocket, kind: &str);
+
     #[wasm_bindgen(method, catch, js_name = send)]
     pub(crate) fn send_text(this: &WebSocket, text: &str) -> Result<(), JsValue>;
 

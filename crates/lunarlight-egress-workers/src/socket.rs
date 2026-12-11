@@ -102,6 +102,9 @@ pub(crate) async fn open(handshake: &Handshake, within: i32) -> Result<WorkersSo
         let why = "it did not upgrade the connection to a WebSocket";
         return Err(failed(UnansweredKind::Broken, why));
     };
+    // A binary message is handed over as its bytes, whatever the Worker's
+    // compatibility date makes the default.
+    socket.set_binary_type("arraybuffer");
     socket.accept().map_err(|thrown| {
         failed(
             UnansweredKind::Broken,
