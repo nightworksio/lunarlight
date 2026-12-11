@@ -2,7 +2,7 @@
 // caller's lookup answers for it, as the Rust crate reads it. Wall clocks are seconds from 1970 as
 // if they were UTC's, and instants seconds from 1970.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, upper } from '@nightworksio/lunarlight-bytes';
 import { fromSeconds, instant, seconds, wallOf } from '@nightworksio/lunarlight-schedule';
 
 import { IcalError } from './error.ts';
@@ -13,6 +13,9 @@ import { DAY, walk } from './walk.ts';
 
 /** The name of a zone's component. */
 export const TIME_ZONE = 'VTIMEZONE';
+
+/** Three days, in seconds: past any offset, and past the most two offsets differ by, the longest skip. */
+const THREE_DAYS = 3 * DAY;
 
 /** An instant a defined zone's offset changes at, with the offsets before and after, in seconds. */
 interface Transition {
@@ -27,6 +30,19 @@ export interface Zone {
     instant(wall: number): number | undefined;
     /** The wall clock the instant `at` is on. */
     wall(at: number): number | undefined;
+    /**
+     * The least and the greatest offset in force from three days before the instant `at` to three
+     * days after it. A wall clock is read with the offset in force at its instant, or where the
+     * clocks skip it, with the one just before, at most a skip earlier: so one whose instant is `at`
+     * or later is no earlier than `at` with the least, and one whose instant is `at` or earlier no
+     * later than `at` with the greatest. No offset or skip is as long as three days.
+     */
+    offsets(at: number): readonly [number, number];
+}
+
+/** The least and the greatest of `offsets`, of which there is at least one. */
+function bounds(offsets: readonly number[]): readonly [number, number] {
+    return [Math.min(...offsets), Math.max(...offsets)];
 }
 
 /** A zone of the IANA database, by its name, read through `Intl` with `schedule`'s arithmetic. */
@@ -47,10 +63,25 @@ export class Database implements Zone {
         const parts = wallOf(this.#name, new Date(at * 1000));
         return parts === undefined ? undefined : seconds(parts);
     }
+
+    /**
+     * Read at three days before `at`, at it and three days after, as `schedule` reads a wall clock
+     * by the offsets a day either side: a zone of the database changes its offset seldom. An
+     * instant past those there are is read at the nearest that is, as the crate reads it.
+     */
+    offsets(at: number): readonly [number, number] {
+        return bounds(
+            [at - THREE_DAYS, at, at + THREE_DAYS].map((each) => {
+                const instant = Math.min(Math.max(each, EARLIEST_TIMESTAMP), LATEST_TIMESTAMP);
+                // Each such instant is on a wall clock of the years read in.
+                return Number(this.wall(instant)) - instant;
+            }),
+        );
+    }
 }
 
 /** UTC, whose clock is its instants, read without `Intl`. */
-export const UTC: Zone = { instant: held, wall: (at) => at };
+export const UTC: Zone = { instant: held, wall: (at) => at, offsets: () => [0, 0] };
 
 /** The zone of the IANA database `name` names: UTC at once, any other through `Intl`. */
 export function database(name: string): Zone {
@@ -104,6 +135,14 @@ class Defined implements Zone {
 
     wall(at: number): number {
         return at + this.#offset(at);
+    }
+
+    offsets(at: number): readonly [number, number] {
+        const [early, late] = [at - THREE_DAYS, at + THREE_DAYS];
+        const near = this.#transitions
+            .filter((transition) => transition.at > early && transition.at <= late)
+            .flatMap((transition) => [transition.from, transition.to]);
+        return bounds([this.#offset(early), ...near]);
     }
 }
 
@@ -228,9 +267,11 @@ export class Zones {
                           ? wall - from > wallSeconds(until)
                           : wall > wallSeconds(until);
                 const walked = walk(rule, first, {
-                    lastDay: this.#days[1],
-                    // A year before the first day, so that the offset in force on it is among them.
-                    skipTo: this.#days[0] - 366,
+                    // From a year before the first day, so that the offset in force on it is among
+                    // them. A rule of a count may have ended long before, and its last change is
+                    // the one in force, so each of its changes is named.
+                    from: rule.count === undefined ? (this.#days[0] - 366) * DAY : undefined,
+                    last: (this.#days[1] + 1) * DAY - 1,
                     pastUntil,
                 });
                 this.cutShort ||= walked.cutShort;

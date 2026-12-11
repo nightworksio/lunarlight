@@ -7,9 +7,16 @@
 // are set; its times of day those `BYHOUR`, `BYMINUTE` and `BYSECOND` name, the start's where they
 // name none. A period's times are each of its days at each time of day, in order, reached one at a
 // time: `BYSETPOS` finds the one at a place from its day and its time of day by arithmetic, so a
-// period of every second of a year costs no more than the times it picks. A walk ends once it has
-// named `MOST_TIMES` times, or once the days of the periods it examined would pass a 400-year cycle
-// of the calendar, and then says it was cut short.
+// period of every second of a year costs no more than the times it picks.
+//
+// A walk is asked for the times from a wall clock on, the earliest that can matter to its caller,
+// and names none before it. A rule with no `COUNT` is walked from the period that holds that clock;
+// one with a `COUNT` numbers its times from its start, so its periods are each taken from the
+// start's, but the times before that clock are counted by how many there are. Within a period, the
+// place of its first time at or after that clock, or after the start, is found by halves, so no
+// time before it is reached. A walk ends once it has named `MOST_TIMES` times, or once the days of
+// the periods it examined would pass a 400-year cycle of the calendar, and then says it was cut
+// short.
 
 import { civil, days as fromCivil } from '@nightworksio/lunarlight-bytes';
 import { daysIn, leap, weekday as sundayFirst } from '@nightworksio/lunarlight-schedule';
@@ -32,14 +39,16 @@ const LAST_DAY = 2_932_896;
 export interface Walked {
     readonly times: number[];
     cutShort: boolean;
+    /** How many times were offered, the start among them: the work of the walk. */
+    offered: number;
 }
 
-/** Where a walk ends. */
+/** Where a walk starts and ends, as wall clocks: the times it names are between the two. */
 export interface Ends {
-    /** The last day a time may be on, from 1970. */
-    readonly lastDay: number;
-    /** The day to start from where the rule has no `COUNT`. */
-    readonly skipTo: number | undefined;
+    /** The earliest time that matters: none before it is named. Nothing names every time from the start. */
+    readonly from: number | undefined;
+    /** The last time that matters: a walk ends at the first after it, and passes no period after it. */
+    readonly last: number;
     /** Whether a time is past the rule's `UNTIL`. */
     readonly pastUntil: (wall: number) => boolean;
 }
@@ -166,36 +175,52 @@ function positioned(positions: readonly number[], count: number): number[] {
     return [...places].sort((a, b) => a - b);
 }
 
-/**
- * The places a rule takes of `count` things it holds in order: every one where it names no
- * `BYSETPOS`, else those its positions name. They are given one at a time, so a period of many
- * times is never listed.
- */
-function* places(positions: readonly number[], count: number): Generator<number> {
-    if (positions.length === 0) {
-        for (let place = 0; place < count; place += 1) {
-            yield place;
-        }
-    } else {
-        yield* positioned(positions, count);
-    }
+/** Things held in order by place: how many there are, and the one at a place. */
+interface Placed {
+    readonly length: number;
+    at(place: number): number;
 }
 
 /**
- * The times at the places `taken` of a period of `days` each at `times`, as seconds from 1970: the
- * day `place / times`, at the time of day `place % times`.
+ * The times of a period, as wall clocks: each of `units` at each of `within`, in order, a unit's
+ * start `base` plus it, times `seconds`. They are held as the two lists, so that the time at a place
+ * is found without those before it.
  */
-function* grid(
-    days: readonly number[],
-    times: readonly number[],
-    taken: Iterable<number>,
-): Generator<number> {
-    for (const place of taken) {
-        yield (
-            Number(days[Math.floor(place / times.length)]) * DAY +
-            Number(times[place % times.length])
-        );
+function grid(
+    units: readonly number[],
+    base: number,
+    seconds: number,
+    within: readonly number[],
+): Placed {
+    return {
+        length: units.length * within.length,
+        at: (place) =>
+            (base + Number(units[Math.floor(place / within.length)])) * seconds +
+            Number(within[place % within.length]),
+    };
+}
+
+/** Of `all`, those a rule takes: every one where it names no `BYSETPOS`, else those its positions name. */
+function taken(positions: readonly number[], all: Placed): Placed {
+    if (positions.length === 0) {
+        return all;
     }
+    const places = positioned(positions, all.length);
+    return { length: places.length, at: (place) => all.at(Number(places[place])) };
+}
+
+/** How many of the places from 0 to `length` `before` holds of, it holding of each up to one and none after. */
+function search(length: number, before: (place: number) => boolean): number {
+    let [low, high] = [0, length];
+    while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (before(middle)) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return low;
 }
 
 /** Every whole number from 0 up to `to`. */
@@ -210,19 +235,16 @@ function upTo(to: number): number[] {
 export function walk(rule: Rule, start: number, ends: Ends): Walked {
     const startDay = Math.floor(start / DAY);
     const filter = new Filter(rule, startDay);
-    const walked: Walked = { times: [], cutShort: false };
+    const walked: Walked = { times: [], cutShort: false, offered: 0 };
     let counted = 1;
     let examined = 0;
-    /** 'go', 'done' or 'cut' for the time `seconds`. */
+    /** Whether the time `seconds` is within the ends: by the last, of the years held, by the `UNTIL`. */
+    const within = (seconds: number): boolean =>
+        seconds <= ends.last && Math.floor(seconds / DAY) <= LAST_DAY && !ends.pastUntil(seconds);
+    /** 'go', 'done' or 'cut' for the time `seconds`, the start or a later one. */
     const offer = (seconds: number): 'go' | 'done' | 'cut' => {
-        // A start past the last day or the `UNTIL` ends the walk here, and so does the time offered
-        // after it, as it is later still, where `<=` would read the start as one before it.
-        // Stryker disable next-line EqualityOperator: as said above, the walk ends with the same times either way.
-        if (seconds < start) {
-            return 'go';
-        }
-        const day = Math.floor(seconds / DAY);
-        if (day > ends.lastDay || day > LAST_DAY || ends.pastUntil(seconds)) {
+        walked.offered += 1;
+        if (!within(seconds)) {
             return 'done';
         }
         if (seconds === start) {
@@ -240,7 +262,7 @@ export function walk(rule: Rule, start: number, ends: Ends): Walked {
     };
     /** Whether to stop before a period from `firstDay`, `length` days long. */
     const stops = (firstDay: number, length: number): boolean => {
-        if (firstDay > ends.lastDay) {
+        if (firstDay * DAY > ends.last) {
             return true;
         }
         if (examined + length > CYCLE) {
@@ -250,10 +272,28 @@ export function walk(rule: Rule, start: number, ends: Ends): Walked {
         examined += length;
         return false;
     };
-    /** Offers each of `times`, and says whether the walk is over. */
-    const offerAll = (times: Iterable<number>): boolean => {
-        for (const time of times) {
-            const step = offer(time);
+    /**
+     * Offers the times of a period, and says whether the walk is over. A time before the start or
+     * the earliest that matters is not offered: those after the start are counted toward the
+     * `COUNT` by their number, and the last of them ends the walk where it is past the ends, as
+     * the first such would, the times rising with their place.
+     */
+    const offerAll = (times: Placed): boolean => {
+        const before = (seconds: number): number =>
+            search(times.length, (place) => times.at(place) < seconds);
+        const first = before(Math.max(ends.from ?? start, start));
+        const passed = first - before(start + 1);
+        if (passed > 0) {
+            counted += passed;
+            if (
+                !within(times.at(first - 1)) ||
+                (rule.count !== undefined && counted > rule.count)
+            ) {
+                return true;
+            }
+        }
+        for (let place = first; place < times.length; place += 1) {
+            const step = offer(times.at(place));
             if (step !== 'go') {
                 walked.cutShort ||= step === 'cut';
                 return true;
@@ -261,11 +301,11 @@ export function walk(rule: Rule, start: number, ends: Ends): Walked {
         }
         return false;
     };
-    const skip = rule.count === undefined ? ends.skipTo : undefined;
+    const from = rule.count === undefined ? ends.from : undefined;
     if (rule.withinADay()) {
-        withinDays(rule, start, filter, skip, stops, offerAll);
+        withinDays(rule, start, filter, from, stops, offerAll);
     } else {
-        periods(rule, start, filter, skip, stops, offerAll);
+        periods(rule, start, filter, from, stops, offerAll);
     }
     return walked;
 }
@@ -275,9 +315,9 @@ function periods(
     rule: Rule,
     start: number,
     filter: Filter,
-    skip: number | undefined,
+    from: number | undefined,
     stops: (firstDay: number, length: number) => boolean,
-    offerAll: (times: Iterable<number>) => boolean,
+    offerAll: (times: Placed) => boolean,
 ): void {
     const startDay = Math.floor(start / DAY);
     const of = start - startDay * DAY;
@@ -320,10 +360,11 @@ function periods(
     };
     const first = indexOf(startDay);
     let index = first;
-    if (skip !== undefined) {
+    if (from !== undefined) {
         index =
             first +
-            Math.max(0, Math.floor((indexOf(skip) - first) / rule.interval)) * rule.interval;
+            Math.max(0, Math.floor((indexOf(Math.floor(from / DAY)) - first) / rule.interval)) *
+                rule.interval;
     }
     for (;;) {
         const [firstDay, length] = period(index);
@@ -333,8 +374,7 @@ function periods(
         const days = upTo(length)
             .map((at) => firstDay + at)
             .filter((day) => filter.passes(day));
-        const found = grid(days, times, places(rule.positions, days.length * times.length));
-        if (offerAll(found)) {
+        if (offerAll(taken(rule.positions, grid(days, 0, DAY, times)))) {
             return;
         }
         index += rule.interval;
@@ -346,9 +386,9 @@ function withinDays(
     rule: Rule,
     start: number,
     filter: Filter,
-    skip: number | undefined,
+    from: number | undefined,
     stops: (firstDay: number, length: number) => boolean,
-    offerAll: (times: Iterable<number>) => boolean,
+    offerAll: (times: Placed) => boolean,
 ): void {
     const unit = rule.frequency === 'SECONDLY' ? 1 : rule.frequency === 'MINUTELY' ? 60 : 3600;
     const perDay = DAY / unit;
@@ -371,7 +411,11 @@ function withinDays(
         }
     }
     const inner = [...within];
-    const picked = [...places(rule.positions, inner.length)].map((place) => Number(inner[place]));
+    const picks = taken(rule.positions, {
+        length: inner.length,
+        at: (place) => Number(inner[place]),
+    });
+    const picked = Array.from({ length: picks.length }, (_, place) => picks.at(place));
     const interval = rule.interval;
     const firstPlace = Math.floor(start / unit);
     // The periods by their remainder over the interval, so that a day's are found at once. Where the
@@ -386,7 +430,7 @@ function withinDays(
             bucket.push(place);
         }
     }
-    let day = skip === undefined ? startDay : Math.max(startDay, skip);
+    let day = from === undefined ? startDay : Math.max(startDay, Math.floor(from / DAY));
     for (;;) {
         const dayPlace = day * perDay;
         // The first place from this day's that counts a whole number of intervals from the start's.
@@ -402,10 +446,7 @@ function withinDays(
         }
         if (filter.passes(day)) {
             const aligned = buckets.get(place - dayPlace) ?? [];
-            const found = aligned.flatMap((each) =>
-                picked.map((offset) => (dayPlace + each) * unit + offset),
-            );
-            if (offerAll(found)) {
+            if (offerAll(grid(aligned, dayPlace, unit, picked))) {
                 return;
             }
         }

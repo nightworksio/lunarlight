@@ -9,23 +9,23 @@ import { CYCLE, DAY, type Ends, MOST_TIMES, walk } from '../src/walk.ts';
 const wall = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0): number =>
     Date.UTC(year, month - 1, day, hour, minute, second) / 1000;
 
-/** The walk's ends: the last day, the day it skips to, and no `UNTIL`. */
-function ends(last: readonly [number, number, number], skipTo?: number): Ends {
-    return { lastDay: days(...last), skipTo, pastUntil: () => false };
+/** The walk's ends: to the end of the day `last`, from the wall clock `from`, and no `UNTIL`. */
+function ends(last: readonly [number, number, number], from?: number): Ends {
+    return { from, last: (days(...last) + 1) * DAY - 1, pastUntil: () => false };
 }
+
+/** A wall clock as ISO 8601 text. */
+const iso = (time: number): string => new Date(time * 1000).toISOString().slice(0, 19);
 
 /** The times `text` names from `start` up to the end of `last`, as ISO 8601 text. */
 function named(
     text: string,
     start: number,
     last: readonly [number, number, number],
-    skipTo?: number,
+    from?: number,
 ) {
-    const walked = walk(Rule.parse(text), start, ends(last, skipTo));
-    return {
-        times: walked.times.map((time) => new Date(time * 1000).toISOString().slice(0, 19)),
-        cutShort: walked.cutShort,
-    };
+    const walked = walk(Rule.parse(text), start, ends(last, from));
+    return { times: walked.times.map(iso), cutShort: walked.cutShort };
 }
 
 test('the start is not among the times but counts', () => {
@@ -47,41 +47,157 @@ test('the start is not among the times but counts', () => {
     expect(named('FREQ=DAILY;COUNT=1', wall(2026, 1, 1), [2027, 1, 1]).times).toEqual([]);
 });
 
-test('a walk without a count starts at the period of the day it skips to', () => {
+test('a walk without a count starts at the period of the time it starts from', () => {
     const start = wall(2000, 1, 1);
-    const skip = days(2026, 6, 15);
-    const monthly = named('FREQ=MONTHLY', start, [2026, 9, 1], skip).times;
-    // June, July, August, and the 1st of September, the last day.
-    expect(monthly).toEqual([
-        '2026-06-01T00:00:00',
-        '2026-07-01T00:00:00',
-        '2026-08-01T00:00:00',
-        '2026-09-01T00:00:00',
+    const from = wall(2026, 6, 15);
+    // July, August, and the 1st of September, the last day: the 1st of June is before the time the
+    // walk starts from, and is not named. The walk ends before October's period, past its last day.
+    const monthly = walk(Rule.parse('FREQ=MONTHLY'), start, ends([2026, 9, 1], from));
+    expect([monthly.times.map(iso), monthly.offered]).toEqual([
+        ['2026-07-01T00:00:00', '2026-08-01T00:00:00', '2026-09-01T00:00:00'],
+        3,
     ]);
-    const counted = named('FREQ=MONTHLY;COUNT=400', start, [2026, 9, 1], skip).times;
-    expect(counted[0]).toBe('2000-02-01T00:00:00');
     // Every third week from the first of January 2000, a Saturday, of weeks from Monday: the walk
-    // starts at the last such week that begins on or before the day it skips to, that of the 8th.
-    const weekly = named('FREQ=WEEKLY;INTERVAL=3', start, [2026, 9, 1], skip).times;
-    expect(weekly.slice(0, 2)).toEqual(['2026-06-13T00:00:00', '2026-07-04T00:00:00']);
-    // Every second month from January: the walk starts in May, the second before June.
-    expect(named('FREQ=MONTHLY;INTERVAL=2', start, [2026, 9, 1], skip).times).toEqual([
-        '2026-05-01T00:00:00',
+    // starts at the last such week that begins on or before the 15th, that of the 8th, whose
+    // Saturday the 13th is before the 15th.
+    const weekly = named('FREQ=WEEKLY;INTERVAL=3', start, [2026, 9, 1], from).times;
+    expect(weekly.slice(0, 2)).toEqual(['2026-07-04T00:00:00', '2026-07-25T00:00:00']);
+    // Every second month from January: the walk starts in May, whose 1st is before the 15th.
+    expect(named('FREQ=MONTHLY;INTERVAL=2', start, [2026, 9, 1], from).times).toEqual([
         '2026-07-01T00:00:00',
         '2026-09-01T00:00:00',
     ]);
-    // Every second year from 2000: 2026 is one of them, and its first day is named.
-    expect(named('FREQ=YEARLY;INTERVAL=2', start, [2027, 9, 1], skip).times).toEqual([
-        '2026-01-01T00:00:00',
-    ]);
-    expect(named('FREQ=YEARLY;INTERVAL=2;BYMONTH=7', start, [2029, 9, 1], skip).times).toEqual([
-        '2026-07-01T00:00:00',
-        '2028-07-01T00:00:00',
-    ]);
-    // A day to skip to before the start skips nothing.
+    // Every second year from 2000: 2026 is one of them, and the walk starts in it.
     expect(
-        named('FREQ=DAILY;INTERVAL=2', wall(2026, 6, 15), [2026, 6, 19], days(2026, 1, 1)).times,
+        named('FREQ=YEARLY;INTERVAL=2;BYMONTH=7', start, [2029, 9, 1], wall(2026, 1, 1)).times,
+    ).toEqual(['2026-07-01T00:00:00', '2028-07-01T00:00:00']);
+    // A time to start from before the start starts at the start.
+    expect(
+        named('FREQ=DAILY;INTERVAL=2', wall(2026, 6, 15), [2026, 6, 19], wall(2026, 1, 1)).times,
     ).toEqual(['2026-06-17T00:00:00', '2026-06-19T00:00:00']);
+});
+
+test('a walk names a time at either of its ends and none past them', () => {
+    const second = (at: number): number => wall(2026, 6, 1, 0, 0, at);
+    const within: Ends = { from: second(3), last: second(5), pastUntil: () => false };
+    for (const text of ['FREQ=SECONDLY', 'FREQ=SECONDLY;COUNT=100000000']) {
+        const walked = walk(Rule.parse(text), wall(2026, 1, 1), within);
+        // The time after the last is offered, and ends the walk.
+        expect([walked.times, walked.cutShort, walked.offered]).toEqual([
+            [second(3), second(4), second(5)],
+            false,
+            4,
+        ]);
+    }
+    // Ends at one time name it alone.
+    const alone = { from: second(3), last: second(3), pastUntil: () => false };
+    expect(
+        walk(Rule.parse('FREQ=SECONDLY;COUNT=100000000'), wall(2026, 1, 1), alone).times,
+    ).toEqual([second(3)]);
+    // A period that starts at the last time is walked, and its time named.
+    const daily = { from: wall(2026, 1, 1), last: wall(2026, 1, 3), pastUntil: () => false };
+    expect(walk(Rule.parse('FREQ=DAILY'), wall(2026, 1, 1), daily).times).toEqual([
+        wall(2026, 1, 2),
+        wall(2026, 1, 3),
+    ]);
+});
+
+test('a dense rule names a late window without the times before it', () => {
+    // Five months of seconds, of quarter minutes, or of half hours of every day of a year are each
+    // more than a walk names: the times from the window on are found all the same, and nothing
+    // before them is kept.
+    const start = wall(2026, 1, 1);
+    const from = wall(2026, 6, 1);
+    for (const text of ['FREQ=SECONDLY', 'FREQ=SECONDLY;COUNT=4294967295']) {
+        const walked = walk(Rule.parse(text), start, {
+            from,
+            last: from + 9,
+            pastUntil: () => false,
+        });
+        expect([walked.times.length, walked.times[0], walked.cutShort, walked.offered]).toEqual([
+            10,
+            from,
+            false,
+            11,
+        ]);
+    }
+    const quarters = walk(Rule.parse('FREQ=MINUTELY;BYSECOND=0,15,30,45'), start, {
+        from,
+        last: from + 59,
+        pastUntil: () => false,
+    });
+    expect(quarters.times).toEqual([from, from + 15, from + 30, from + 45]);
+    const list = (count: number, first: number): string =>
+        Array.from({ length: count }, (_, at) => at + first).join(',');
+    const halves = walk(
+        Rule.parse(
+            `FREQ=YEARLY;BYMONTH=${list(12, 1)};BYMONTHDAY=${list(31, 1)};BYHOUR=${list(24, 0)};BYMINUTE=0,30`,
+        ),
+        start,
+        { from: wall(2026, 12, 31), last: wall(2026, 12, 31, 0, 59, 59), pastUntil: () => false },
+    );
+    expect([halves.times.map(iso), halves.cutShort]).toEqual([
+        ['2026-12-31T00:00:00', '2026-12-31T00:30:00'],
+        false,
+    ]);
+});
+
+test('a count numbers the times before the time a walk starts from', () => {
+    const start = wall(2000, 1, 1);
+    const from = wall(2026, 6, 1);
+    const counted = (count: number) =>
+        walk(Rule.parse(`FREQ=MONTHLY;COUNT=${String(count)}`), start, ends([2026, 9, 1], from));
+    // The start and the 316 months to May 2026 are 317 times: a count of them names none from
+    // June, one more names June, and three more the summer, each offered and no time before it.
+    expect([counted(317).times, counted(317).offered, counted(316).offered]).toEqual([[], 1, 0]);
+    expect(counted(318).times.map(iso)).toEqual(['2026-06-01T00:00:00']);
+    const summer = counted(320);
+    expect([summer.times.map(iso), summer.offered, summer.cutShort]).toEqual([
+        ['2026-06-01T00:00:00', '2026-07-01T00:00:00', '2026-08-01T00:00:00'],
+        4,
+        false,
+    ]);
+    // A time before the start is not among those counted.
+    expect(named('FREQ=DAILY;COUNT=3', wall(2026, 5, 30, 12), [2026, 6, 30], from).times).toEqual([
+        '2026-06-01T12:00:00',
+    ]);
+});
+
+test('a count past its until before the time a walk starts from ends there', () => {
+    // The times to 2001 are numbered, and the first past it ends the walk, rather than four
+    // hundred years of days walked to a window after it.
+    const start = wall(2000, 1, 1);
+    const rule = Rule.parse('FREQ=DAILY;COUNT=1000000');
+    const until = walk(rule, start, {
+        from: wall(2400, 1, 1),
+        last: wall(2400, 2, 1),
+        pastUntil: (at) => at > wall(2001, 1, 1),
+    });
+    expect([until.times, until.cutShort, until.offered]).toEqual([[], false, 0]);
+    // So does one past the last.
+    const last = walk(rule, start, {
+        from: wall(2400, 1, 1),
+        last: wall(2001, 1, 1),
+        pastUntil: () => false,
+    });
+    expect([last.times, last.cutShort]).toEqual([[], false]);
+});
+
+test('a set position is taken from the time a walk starts from', () => {
+    // The first and last Mondays of each month from 2000, from the 10th of June 2026: the 1st of
+    // June is passed over, and the 29th is named. Counted, the start and the two of each month to
+    // May are 634 times, the 1st of June the 635th.
+    const start = wall(2000, 1, 3, 9);
+    const from = wall(2026, 6, 10);
+    const both = ['2026-06-29T09:00:00', '2026-07-06T09:00:00'];
+    for (const count of ['', ';COUNT=637']) {
+        expect(
+            named(`FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1,-1${count}`, start, [2026, 7, 6], from).times,
+        ).toEqual(both);
+    }
+    expect(
+        named('FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1,-1;COUNT=636', start, [2026, 7, 6], from).times,
+    ).toEqual(both.slice(0, 1));
 });
 
 test('the days examined end a walk at a cycle of the calendar', () => {
@@ -114,8 +230,8 @@ test('a walk names at most its bound of times', () => {
 test('a walk stops at its until and at the end of the years', () => {
     const start = wall(2026, 1, 1);
     const bounded: Ends = {
-        lastDay: days(2027, 1, 1),
-        skipTo: undefined,
+        from: undefined,
+        last: wall(2027, 1, 1),
         pastUntil: (at) => at > wall(2026, 1, 3),
     };
     expect(walk(Rule.parse('FREQ=DAILY'), start, bounded).times).toEqual([
@@ -160,12 +276,13 @@ test('a rule of hours finds its places however long its interval', () => {
     expect(
         named('FREQ=HOURLY;INTERVAL=24;COUNT=3', wall(2026, 1, 1, 7), [2027, 1, 1]).times,
     ).toEqual(['2026-01-02T07:00:00', '2026-01-03T07:00:00']);
-    // A day to skip to before the start skips nothing, and one after it starts the walk there.
+    // A time to start from before the start starts at the start, and one after it starts the walk
+    // there.
     expect(
-        named('FREQ=HOURLY;INTERVAL=5', wall(2026, 1, 1, 7), [2026, 1, 1], days(2025, 1, 1)).times,
+        named('FREQ=HOURLY;INTERVAL=5', wall(2026, 1, 1, 7), [2026, 1, 1], wall(2025, 1, 1)).times,
     ).toEqual(['2026-01-01T12:00:00', '2026-01-01T17:00:00', '2026-01-01T22:00:00']);
     expect(
-        named('FREQ=HOURLY;INTERVAL=5', wall(2026, 1, 1, 7), [2026, 1, 2], days(2026, 1, 2)).times,
+        named('FREQ=HOURLY;INTERVAL=5', wall(2026, 1, 1, 7), [2026, 1, 2], wall(2026, 1, 2)).times,
     ).toEqual([
         '2026-01-02T03:00:00',
         '2026-01-02T08:00:00',
@@ -381,4 +498,18 @@ test('a set position counts across the days and the times of a period', () => {
         '2026-02-02T17:00:00',
         '2026-02-23T09:00:00',
     ]);
+});
+
+test('a period’s times before the start are not offered', () => {
+    // Every second of 2026 is a place of its period, and the start is its last: the walk offers it
+    // and the next year's first, and no other.
+    const start = wall(2026, 12, 31, 23, 59, 59);
+    for (const from of [undefined, wall(2026, 1, 1)]) {
+        const walked = walk(
+            Rule.parse(`FREQ=YEARLY;COUNT=2;${EVERY_SECOND}`),
+            start,
+            ends([2027, 12, 31], from),
+        );
+        expect([walked.times.map(iso), walked.offered]).toEqual([['2027-01-01T00:00:00'], 3]);
+    }
 });

@@ -87,13 +87,18 @@ export interface Expansion {
 /** How long each time of an event lasts: days on the wall clock then seconds, or exact seconds. */
 type Length = { readonly days: number; readonly seconds: number } | { readonly exact: number };
 
-/** The most whole days a length may take. */
-function daysOf(length: Length): number {
-    const [days, seconds] = 'exact' in length ? [0, length.exact] : [length.days, length.seconds];
-    const whole = days + Math.ceil(seconds / DAY);
-    // A day more for a change of the clocks on the way.
-    // Stryker disable next-line ArithmeticOperator: a day less still reaches back past every time that lasts into the window, as a walk starts three days before it.
-    return whole + 1;
+/** The most two offsets from UTC differ by, in seconds: each is within 26 hours of it, as `jiff` holds them. */
+const OFFSETS_APART = 187_198;
+
+/**
+ * The most seconds a length may take. A length of days ends on the wall clock that many days on,
+ * which the clocks may have moved by as much as two offsets differ.
+ */
+function longest(length: Length): number {
+    if ('exact' in length) {
+        return length.exact;
+    }
+    return length.days === 0 ? length.seconds : length.days * DAY + length.seconds + OFFSETS_APART;
 }
 
 /** A length as `duration` writes it, either way. */
@@ -311,26 +316,27 @@ class Expanding {
         const length = this.length(component, event, frame);
         const [replaced, futures] = this.#overrides(overrides, frame);
         futures.sort((a, b) => a[0] - b[0]);
-        const byDays = (at: Date): number => Math.floor(at.getTime() / 1000 / DAY);
-        const longest = Math.max(daysOf(length), ...futures.map((future) => daysOf(future[2])));
+        const lasts = Math.max(longest(length), ...futures.map((future) => longest(future[2])));
         const later = Math.max(0, ...futures.map((future) => future[1]));
         const earlier = Math.min(0, ...futures.map((future) => future[1]));
-        const lastDay = byDays(this.#window.until) + 3 - Math.floor(earlier / DAY);
-        const skipTo = byDays(this.#window.from) - 3 - longest - Math.ceil(later / DAY);
+        // A time matters where it starts before the window ends and ends after it starts: it starts
+        // at an instant from the window's start less the longest a time lasts and the furthest an
+        // override moves one later, to the last whole second before the window's end less the
+        // furthest one moves one earlier. On the wall clock it is walked on, that is from the
+        // earliest with the least offset near it to the latest with the greatest.
+        const earliest = Math.trunc(this.#window.from.getTime() / 1000) - lasts - later;
+        const latest = Math.ceil(this.#window.until.getTime() / 1000) - 1 - earlier;
+        const ends = {
+            from: earliest + frame.zone.offsets(earliest)[0],
+            last: latest + frame.zone.offsets(latest)[1],
+        };
         const times: [number, Length | undefined][] = [];
         const first = this.place(component, start, frame);
         if (first !== undefined) {
             times.push([first, undefined]);
         }
         for (const rule of event.rules()) {
-            for (const wall of this.#walk(
-                component,
-                rule,
-                wallSeconds(start),
-                frame,
-                skipTo,
-                lastDay,
-            )) {
+            for (const wall of this.#walk(component, rule, wallSeconds(start), frame, ends)) {
                 const at = frame.zone.instant(wall);
                 if (at !== undefined) {
                     times.push([at, undefined]);
@@ -378,14 +384,13 @@ class Expanding {
         return nominal(duration);
     }
 
-    /** The wall clocks `rule` names from `start`. */
+    /** The wall clocks `rule` names from `start`, from `ends.from` to `ends.last`. */
     #walk(
         component: Component,
         rule: Rule,
         start: number,
         frame: Frame,
-        skipTo: number,
-        lastDay: number,
+        ends: { readonly from: number; readonly last: number },
     ): number[] {
         const until = rule.until;
         const untilAt = until?.form === 'utc' ? this.place(component, until, frame) : undefined;
@@ -402,7 +407,7 @@ class Expanding {
                 ? Math.floor(wall / DAY) > Math.floor(untilWall / DAY)
                 : wall > untilWall;
         };
-        const walked = walk(rule, start, { lastDay, skipTo, pastUntil });
+        const walked = walk(rule, start, { ...ends, pastUntil });
         this.cutShort ||= walked.cutShort;
         return walked.times;
     }

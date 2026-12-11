@@ -53,9 +53,10 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   time the clocks skip moved on by the gap and one they repeat the first,
   each `TZID` the file's own `VTIMEZONE` or else the IANA zone `lookup`
   names, through `Intl` and `@nightworksio/lunarlight-schedule`, an unknown
-  one refused as `zone`. A rule names at most 10,000 times and examines at
-  most a 400-year cycle of days; an expansion answers at most 10,000
-  occurrences, and says when a bound cut it short. `withTimeZones(lookup)`
+  one refused as `zone`. A rule names at most 10,000 times, none before the
+  earliest that can reach the window, and examines at most a 400-year cycle
+  of days; an expansion answers at most 10,000 occurrences, and says when a
+  bound cut it short. `withTimeZones(lookup)`
   and `timeZone` write a `VTIMEZONE` for the years the events span.
 - `calendar.alarms(window, lookup)` lists the instants the alarms fire at
   within the window, a length's days on the clock of the event's times, for

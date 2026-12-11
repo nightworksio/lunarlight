@@ -89,6 +89,33 @@ test('an offset is read as a VTIMEZONE writes it', () => {
     }
 });
 
+test('the offsets near an instant are those in force three days either side', () => {
+    const threeDays = 259_200;
+    const spring = at('2026-03-29T01:00:00Z');
+    for (const zone of [SUMMER, new Database('Europe/Amsterdam')]) {
+        expect(zone.offsets(spring)).toEqual([3600, 7200]);
+        // A change three days on is near, and one a second further is not; one three days back is
+        // in force from then on, and the offset before it is not.
+        expect(zone.offsets(spring - threeDays)).toEqual([3600, 7200]);
+        expect(zone.offsets(spring - threeDays - 1)).toEqual([3600, 3600]);
+        expect(zone.offsets(spring + threeDays - 1)).toEqual([3600, 7200]);
+        expect(zone.offsets(spring + threeDays)).toEqual([7200, 7200]);
+    }
+    // Two changes within the days either side are both near: an hour on and back a day later.
+    const twice = here([
+        ...observance('STANDARD', '20250101T000000', '+0100', '+0100'),
+        ...observance('DAYLIGHT', '20260301T000000', '+0100', '+0200'),
+        ...observance('STANDARD', '20260302T010000', '+0200', '+0100'),
+    ]).zone;
+    expect(twice.offsets(at('2026-03-03T00:00:00Z'))).toEqual([3600, 7200]);
+    expect(UTC.offsets(spring)).toEqual([0, 0]);
+    expect(database('UTC').offsets(spring)).toEqual([0, 0]);
+    // Past the instants there are, a zone of the database is read at the nearest.
+    const york = new Database('America/New_York');
+    expect(york.offsets(1e15)).toEqual([-18_000, -18_000]);
+    expect(york.offsets(-1e15)).toEqual(york.offsets(EARLIEST_TIMESTAMP));
+});
+
 test('a defined zone reads a gap shifted and a fold the first time', () => {
     const zone = SUMMER;
     expect(zone.instant(wall(2026, 3, 29, 1, 30))).toBe(at('2026-03-29T00:30:00Z'));
