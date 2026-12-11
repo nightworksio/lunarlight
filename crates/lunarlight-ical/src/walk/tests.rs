@@ -153,3 +153,108 @@ fn a_rule_of_hours_finds_its_places_however_long_its_interval() {
     );
     assert_eq!(past_nine.times, [date(2026, 1, 26).at(9, 0, 0, 0)]);
 }
+
+#[test]
+fn a_set_position_reaches_its_time_without_the_period_s_being_listed() {
+    // Every second of a year is 31 million times a period, and four
+    // hundred of them are walked: each pick is found by its place alone.
+    let every = "BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23;\
+        BYMINUTE=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,\
+        28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,\
+        56,57,58,59;BYSECOND=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,\
+        24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,\
+        52,53,54,55,56,57,58,59,60";
+    let start = date(2026, 1, 1).at(0, 0, 0, 0);
+    let first = walk(
+        &rule(&format!("FREQ=YEARLY;BYSETPOS=1;{every}")),
+        start,
+        &ends((9999, 1, 1), None),
+    );
+    assert_eq!(first.times.len(), 399);
+    assert_eq!(first.times.first(), Some(&date(2027, 1, 1).at(0, 0, 0, 0)));
+    assert_eq!(first.times.last(), Some(&date(2425, 1, 1).at(0, 0, 0, 0)));
+    assert!(first.cut_short);
+    let last = walk(
+        &rule(&format!("FREQ=YEARLY;BYSETPOS=-1;COUNT=3;{every}")),
+        start,
+        &ends((9999, 1, 1), None),
+    );
+    assert_eq!(
+        last.times,
+        [
+            date(2026, 12, 31).at(23, 59, 59, 0),
+            date(2027, 12, 31).at(23, 59, 59, 0)
+        ]
+    );
+    // With no position, the times are offered one at a time until the
+    // count is reached, and the rest of the year is never reached.
+    let counted = walk(
+        &rule(&format!("FREQ=YEARLY;COUNT=3;{every}")),
+        start,
+        &ends((9999, 1, 1), None),
+    );
+    assert_eq!(
+        counted.times,
+        [
+            date(2026, 1, 1).at(0, 0, 1, 0),
+            date(2026, 1, 1).at(0, 0, 2, 0)
+        ]
+    );
+}
+
+#[test]
+fn a_set_position_past_either_end_of_a_period_names_nothing() {
+    let start = date(2026, 1, 5).at(9, 0, 0, 0);
+    let ends = ends((2026, 1, 12), None);
+    // A week of Monday, Wednesday and Friday holds three times: the third
+    // from either end is its first or its last, and the fourth is none.
+    let from_start = walk(
+        &rule("FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=3,4"),
+        start,
+        &ends,
+    );
+    assert_eq!(from_start.times, [date(2026, 1, 9).at(9, 0, 0, 0)]);
+    let from_end = walk(
+        &rule("FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=-3,-4"),
+        start,
+        &ends,
+    );
+    assert_eq!(from_end.times, [date(2026, 1, 12).at(9, 0, 0, 0)]);
+    // A place named twice, from the start and from the end, is one time.
+    let twice = walk(
+        &rule("FREQ=WEEKLY;BYDAY=MO,WE,FR;BYSETPOS=-1,2,3"),
+        start,
+        &ends,
+    );
+    assert_eq!(
+        twice.times,
+        [
+            date(2026, 1, 7).at(9, 0, 0, 0),
+            date(2026, 1, 9).at(9, 0, 0, 0)
+        ]
+    );
+    // A day of no time of day holds no place to pick.
+    let none = walk(&rule("FREQ=DAILY;BYSECOND=60;BYSETPOS=1"), start, &ends);
+    assert_eq!(none.times, []);
+    assert!(!none.cut_short);
+}
+
+#[test]
+fn a_set_position_counts_across_the_days_and_the_times_of_a_period() {
+    // The Mondays of January 2026 at nine and at five: the second time is
+    // the 5th at five, and the second from the end the 26th at nine.
+    let walked = walk(
+        &rule("FREQ=MONTHLY;BYDAY=MO;BYHOUR=9,17;BYMINUTE=0;BYSETPOS=2,-2"),
+        date(2026, 1, 5).at(9, 0, 0, 0),
+        &ends((2026, 2, 28), None),
+    );
+    assert_eq!(
+        walked.times,
+        [
+            date(2026, 1, 5).at(17, 0, 0, 0),
+            date(2026, 1, 26).at(9, 0, 0, 0),
+            date(2026, 2, 2).at(17, 0, 0, 0),
+            date(2026, 2, 23).at(9, 0, 0, 0)
+        ]
+    );
+}

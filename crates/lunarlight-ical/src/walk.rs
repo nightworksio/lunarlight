@@ -13,8 +13,11 @@
 //! yearly rule with no day named is on the start's month and day of the
 //! month, a monthly one on the start's day of the month, a weekly one on the
 //! start's weekday. Its times of day are those `BYHOUR`, `BYMINUTE` and
-//! `BYSECOND` name, the start's where they name none. `BYSETPOS` then picks
-//! out of the period's times in order, without their ever being listed.
+//! `BYSECOND` name, the start's where they name none. The period's times
+//! are each of its days at each time of day, in order, and are reached one
+//! at a time: `BYSETPOS` finds the one at a place from its day and its time
+//! of day by arithmetic, so a period of every second of a year costs no more
+//! than the times it picks, and is never listed.
 //!
 //! The work is bounded whatever the rule: a walk ends once it has named
 //! [`MOST_TIMES`] times, or once the days of the periods it has examined
@@ -248,6 +251,17 @@ fn or_else(named: &[u8], fallback: impl IntoIterator<Item = i64>) -> Vec<i64> {
     }
 }
 
+/// The places a rule takes of `count` things it holds in order: every one
+/// where it names no `BYSETPOS`, else those its positions name. They are
+/// given one at a time, so a period of many times is never listed.
+fn places(positions: &[i16], count: usize) -> Box<dyn Iterator<Item = usize>> {
+    if positions.is_empty() {
+        Box::new(0..count)
+    } else {
+        Box::new(positioned(positions, count).into_iter())
+    }
+}
+
 /// The ones of `values` `positions` name, counted from one and from the
 /// end where negative, in order and each once: `BYSETPOS` over a list of
 /// `count` things the caller holds by place.
@@ -271,6 +285,29 @@ fn positioned(positions: &[i16], count: usize) -> Vec<usize> {
     places.sort_unstable();
     places.dedup();
     places
+}
+
+/// The times of a period: each of its days at each time of day, in order,
+/// held as the two lists, so that the time at a place is found without
+/// those before it.
+struct Grid<'g> {
+    days: &'g [i64],
+    times: &'g [i64],
+}
+
+impl Grid<'_> {
+    /// How many times the period holds.
+    fn len(&self) -> usize {
+        self.days.len().saturating_mul(self.times.len())
+    }
+
+    /// The time at `place`, as seconds from 1970 on the wall clock: the
+    /// day `place / times`, at the time of day `place % times`.
+    fn at(&self, place: usize) -> Option<i64> {
+        let day = self.days.get(place.checked_div(self.times.len())?)?;
+        let time = self.times.get(place.checked_rem(self.times.len())?)?;
+        Some(day.saturating_mul(DAY).saturating_add(*time))
+    }
 }
 
 impl<'a> Walk<'a> {
@@ -318,6 +355,22 @@ impl<'a> Walk<'a> {
         self.walked.times.push(wall);
         self.counted = self.counted.saturating_add(1);
         Step::Go
+    }
+
+    /// Offers each of `times` in turn, and says whether the walk is over; a
+    /// stop for the bound of times is written down.
+    fn offer_all(&mut self, times: impl Iterator<Item = i64>) -> bool {
+        for at in times {
+            match self.offer(at) {
+                Step::Go => {}
+                Step::Done => return true,
+                Step::CutShort => {
+                    self.walked.cut_short = true;
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     /// Whether to stop before a period that starts on `first_day` and is
@@ -403,6 +456,7 @@ impl<'a> Walk<'a> {
     /// period, the days of each with its times of day, `BYSETPOS` picking
     /// out of them by place.
     fn periods(&mut self) {
+        let rule = self.rule;
         let times = self.times_of_day();
         let interval = i64::from(self.rule.interval());
         let first = self.index_of(self.start_day);
@@ -419,33 +473,13 @@ impl<'a> Walk<'a> {
             if self.stops_before(first_day, length) {
                 return;
             }
-            // Every time of every day of the period, in order, which
-            // `BYSETPOS` picks out of by their places.
-            let candidates: Vec<i64> = days
-                .iter()
-                .flat_map(|day| {
-                    times
-                        .iter()
-                        .map(move |time| day.saturating_mul(DAY).saturating_add(*time))
-                })
-                .collect();
-            let picked: Vec<i64> = if self.rule.positions().is_empty() {
-                candidates
-            } else {
-                positioned(self.rule.positions(), candidates.len())
-                    .into_iter()
-                    .filter_map(|place| candidates.get(place).copied())
-                    .collect()
+            let grid = Grid {
+                days: &days,
+                times: &times,
             };
-            for at in picked {
-                match self.offer(at) {
-                    Step::Go => {}
-                    Step::Done => return,
-                    Step::CutShort => {
-                        self.walked.cut_short = true;
-                        return;
-                    }
-                }
+            let found = places(rule.positions(), grid.len()).filter_map(|place| grid.at(place));
+            if self.offer_all(found) {
+                return;
             }
             index = index.saturating_add(interval);
         }
@@ -489,14 +523,8 @@ impl<'a> Walk<'a> {
         periods.dedup();
         within.sort_unstable();
         within.dedup();
-        let places = if self.rule.positions().is_empty() {
-            (0..within.len()).collect()
-        } else {
-            positioned(self.rule.positions(), within.len())
-        };
-        let picked: Vec<i64> = places
-            .iter()
-            .filter_map(|place| within.get(*place).copied())
+        let picked: Vec<i64> = places(self.rule.positions(), within.len())
+            .filter_map(|place| within.get(place).copied())
             .collect();
         (periods, picked)
     }
@@ -555,21 +583,16 @@ impl<'a> Walk<'a> {
                     None if periods.binary_search(&wanted).is_ok() => std::slice::from_ref(&wanted),
                     None => &[],
                 };
-                for place in aligned.iter().copied() {
-                    for offset in &picked {
-                        let at = day_place
-                            .saturating_add(place)
+                let found = aligned.iter().flat_map(|place| {
+                    picked.iter().map(move |offset| {
+                        day_place
+                            .saturating_add(*place)
                             .saturating_mul(unit)
-                            .saturating_add(*offset);
-                        match self.offer(at) {
-                            Step::Go => {}
-                            Step::Done => return,
-                            Step::CutShort => {
-                                self.walked.cut_short = true;
-                                return;
-                            }
-                        }
-                    }
+                            .saturating_add(*offset)
+                    })
+                });
+                if self.offer_all(found) {
+                    return;
                 }
             }
             day = day.saturating_add(1);
