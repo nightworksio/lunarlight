@@ -127,19 +127,6 @@ impl Unit {
         }
     }
 
-    /// One of it in nanoseconds, as a few digits and the power of ten they
-    /// are multiplied by: a minute is 6 × 10¹⁰.
-    const fn scale(self) -> (u32, i128) {
-        match self {
-            Self::Millisecond => (1, 6),
-            Self::Second => (1, 9),
-            Self::Minute => (6, 10),
-            Self::Hour => (36, 11),
-            Self::Day => (864, 11),
-            Self::Week => (6_048, 11),
-        }
-    }
-
     /// The unit `written` is the symbol of.
     ///
     /// # Errors

@@ -19,6 +19,10 @@ const FAR: i128 = 1 << 64;
 /// The nanoseconds in a second.
 const NANOS_PER_SECOND: u128 = 1_000_000_000;
 
+/// How many places a nanosecond is below a millisecond, the unit a
+/// [`Unit`] counts its length in.
+const PLACES_BELOW_A_MILLISECOND: i128 = 6;
+
 /// The length of time `number` counts in `unit`, read in decimal exactly
 /// as it is written.
 ///
@@ -74,8 +78,9 @@ pub fn decimal(number: &str, unit: Unit) -> Option<Duration> {
     if negative {
         return None;
     }
-    let (factor, places) = unit.scale();
-    let digits = times(&significant, factor)?;
+    // Multiplied before any digit is dropped, since a minute and longer is
+    // no power of ten of a nanosecond.
+    let digits = times(&significant, unit.milliseconds())?;
     // The grammar leaves an exponent only one way to fail: too long.
     let exponent = exponent.unwrap_or("0");
     let exponent = exponent
@@ -84,7 +89,7 @@ pub fn decimal(number: &str, unit: Unit) -> Option<Duration> {
     // The number is `digits` × 10^shift nanoseconds.
     let shift = exponent
         .saturating_sub(i128::try_from(fraction.len()).ok()?)
-        .saturating_add(places);
+        .saturating_add(PLACES_BELOW_A_MILLISECOND);
     let length = i128::try_from(digits.len()).ok()?;
     let nanos = if shift >= 0 {
         // A power of ten past what a `u128` holds is past the longest
@@ -114,25 +119,29 @@ pub fn decimal(number: &str, unit: Unit) -> Option<Duration> {
 /// `digits`, decimal digits without a zero before them, times `factor`,
 /// worked digit by digit: the digits a number is written with may be more
 /// than any integer holds, and each of them may count.
-fn times(digits: &str, factor: u32) -> Option<String> {
-    if factor == 1 {
-        return Some(digits.to_owned());
-    }
-    let mut product = Vec::with_capacity(digits.len().saturating_add(4));
-    let mut carry = 0_u32;
-    for digit in digits.chars().rev() {
-        let value = digit
-            .to_digit(10)?
+fn times(digits: &str, factor: u64) -> Option<String> {
+    let mut product = Vec::with_capacity(digits.len().saturating_add(9));
+    let mut carry = 0_u64;
+    for digit in digits.bytes().rev() {
+        // At most 9 × 604,800,000 and a carry below the factor: far within
+        // a `u64`.
+        let value = u64::from(digit.checked_sub(b'0')?)
             .checked_mul(factor)?
             .checked_add(carry)?;
-        product.push(char::from_digit(value % 10, 10)?);
+        product.push(written(value)?);
         carry = value / 10;
     }
     while carry > 0 {
-        product.push(char::from_digit(carry % 10, 10)?);
+        product.push(written(carry)?);
         carry /= 10;
     }
-    Some(product.into_iter().rev().collect())
+    product.reverse();
+    String::from_utf8(product).ok()
+}
+
+/// The last digit of `value`, as it is written.
+fn written(value: u64) -> Option<u8> {
+    u8::try_from(value % 10).ok()?.checked_add(b'0')
 }
 
 #[cfg(test)]
