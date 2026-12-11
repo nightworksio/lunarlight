@@ -42,11 +42,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // The DER and PEM of every key, the DER reader with its tags of any number, the JWK reader
     // with its strict JSON, a COSE key with the CBOR reader beneath it, the algorithm table, the
     // keys of an agreement and of a push subscription, the JWK set and JWS compact reader, a JWT's
-    // header and claims written in the order given, VAPID's key, contact and claims, with what
-    // each refusal says, the digest of framed parts with the buckets read from one, and X.509
-    // certificates read, leniently or strictly, and their chains checked, near 3,600 of it;
-    // SHA-256 is `bytes`'.
-    crypto: 14_600,
+    // header and claims written in the order given, each claim checked as it is added, VAPID's
+    // key, contact and claims, with what each refusal says, the digest of framed parts with the
+    // buckets read from one, and X.509 certificates read, leniently or strictly, and their chains
+    // checked, near 3,600 of it; SHA-256 is `bytes`'.
+    crypto: 14_700,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
     // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message.
