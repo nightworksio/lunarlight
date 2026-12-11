@@ -5,10 +5,11 @@ import {
     type Flow,
     type HttpRequest,
     type HttpResponse,
-    type Link,
+    NextPageError,
     type Send,
     type Step,
     linksOf,
+    nextPageOf,
     originOf,
     run,
 } from '@nightworksio/lunarlight-http';
@@ -163,39 +164,27 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
 
     /** The page after the one `response` answered, which listed `listed` items in all. */
     #next(response: HttpResponse, listed: number): string | undefined {
-        let links: Link[];
+        let named: string | undefined;
         try {
-            links = linksOf(response);
-        } catch {
-            throw new ForgeError('bad_link');
+            named = nextPageOf(response, this.#url)?.expose();
+        } catch (refused) {
+            throw refused instanceof NextPageError
+                ? new ForgeError('elsewhere', { origin: refused.origin })
+                : new ForgeError('bad_link');
         }
-        const named = links.find((link) => link.is('next'));
         if (named !== undefined) {
-            const next = this.#joined(named.target().expose());
-            if (!this.#below(next)) {
-                throw new ForgeError('elsewhere', { origin: originOf(next) });
+            if (!this.#below(named)) {
+                throw new ForgeError('elsewhere', { origin: originOf(named) });
             }
-            return next;
+            return named;
         }
         const forge = this.#repository.forge();
         const limits = this.#repository.api().readWithin();
         const full = forge === 'forgejo' || listed >= limits.pageOn(forge);
-        return links.length === 0 && full
+        // The links were read whole to find no next page among them.
+        return linksOf(response).length === 0 && full
             ? `${this.#first}&page=${String(this.#pages + 1)}`
             : undefined;
-    }
-
-    /**
-     * `named` read against the page it was found on, and written as a URL parser writes it.
-     *
-     * @throws {ForgeError} `bad_link` where it is no URL
-     */
-    #joined(named: string): string {
-        try {
-            return new URL(named, this.#url).href;
-        } catch {
-            throw new ForgeError('bad_link');
-        }
     }
 
     /**

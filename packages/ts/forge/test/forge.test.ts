@@ -662,9 +662,9 @@ describe('a listing', () => {
         expect(next.act === 'send' && next.request.url.expose()).toBe(
             'https://ghe.example/api/v3/repos/a/b/releases?per_page=1&page=2',
         );
-        expect(
-            kindOf(() => listing.answer(response(200, page, [['Link', '<http://[>; rel=next']]))),
-        ).toBe('bad_link');
+        expect(kindOf(() => listing.answer(response(200, page, [['Link', 'next']])))).toBe(
+            'bad_link',
+        );
         listing.start();
         const elsewhere = (link: string) => {
             try {
@@ -680,6 +680,13 @@ describe('a listing', () => {
         ]);
         expect(elsewhere('/api/v4/x')).toEqual(['elsewhere', 'https://ghe.example']);
         expect(elsewhere('mailto:a@b')).toEqual(['elsewhere', undefined]);
+        // A next page at no origin is at none that is the API's.
+        expect(elsewhere('http://[')).toEqual(['elsewhere', undefined]);
+        // A client reads `%2e%2e` as `..`, and the path it sends climbs out of the API.
+        expect(elsewhere('/api/v3/repos/a/b/%2e%2e/x')).toEqual([
+            'elsewhere',
+            'https://ghe.example',
+        ]);
         listing.start();
         listing.answer(response(200, page));
         listing.answer(response(200, page));
