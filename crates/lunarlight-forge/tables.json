@@ -1,0 +1,69 @@
+{
+  "AGENT": "lunarlight-forge",
+  "APP_JWT_BACKDATED": 60,
+  "APP_JWT_LASTS": 540,
+  "CHECK_KINDS": [
+    "run",
+    "status"
+  ],
+  "CHECK_STATES": [
+    "pending",
+    "passed",
+    "failed"
+  ],
+  "CODEBERG_API": "https://codeberg.org/api/v1",
+  "ENTRY_KINDS": [
+    "file",
+    "executable",
+    "link",
+    "directory",
+    "submodule"
+  ],
+  "EVENT_KINDS": [
+    "push",
+    "release",
+    "pull_request",
+    "workflow_run",
+    "other"
+  ],
+  "FORGEJO_PAGE": 50,
+  "FORGES": [
+    "github",
+    "gitlab",
+    "forgejo"
+  ],
+  "GITHUB_API": "https://api.github.com",
+  "GITHUB_MEDIA": "application/vnd.github+json",
+  "GITHUB_PUSHED": 2048,
+  "GITHUB_VERSION": "2022-11-28",
+  "GITLAB_API": "https://gitlab.com/api/v4",
+  "MOST_ANSWER_BYTES": 8388608,
+  "MOST_APP_JWT": 600,
+  "MOST_CHANGED": 100,
+  "MOST_EVENT_BYTES": 26214400,
+  "MOST_FILE_PATH": 4096,
+  "MOST_GITLAB_NAMES": 22,
+  "MOST_ITEMS": 1000,
+  "MOST_NAME": 1024,
+  "MOST_NUMBER": 9007199254740991,
+  "MOST_PAGE": 100,
+  "MOST_PAGES": 100,
+  "MOST_PATH": 1024,
+  "MOST_PUSHED": 2048,
+  "MOST_SAID": 512,
+  "MOST_TOKEN_REPOSITORIES": 500,
+  "PULL_ACTIONS": [
+    "opened",
+    "reopened",
+    "pushed",
+    "closed",
+    "merged",
+    "other"
+  ],
+  "RELEASE_ACTIONS": [
+    "published",
+    "edited",
+    "deleted",
+    "other"
+  ]
+}

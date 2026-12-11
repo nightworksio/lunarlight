@@ -45,9 +45,10 @@ url.workspace = true
 lunarlight-cassette.workspace = true
 # The app's JWT signed in the tests, with the published key of the vectors.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["rsa"] }
-# The answers a flow is handed, the step it takes, and the random bytes the
-# signer is made with, which an RSA signature never draws from.
-lunarlight-testkit = { workspace = true, features = ["http", "rand", "vectors"] }
+# The answers a flow is handed, the step it takes, the random bytes the
+# signer is made with, which an RSA signature never draws from, and the
+# tables the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["http", "rand", "tables", "vectors"] }
 
 [lints]
 workspace = true

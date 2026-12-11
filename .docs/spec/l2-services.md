@@ -273,7 +273,9 @@ whose work is another service's requests and answers; the others are in
   narrowed by `Narrowing` to repositories by name or id (500 at most) and
   permissions each at a level, and reads it as a `Secret` with its expiry;
   `InstallationToken::within` says whether GitHub's answer holds no more
-  than was asked, besides the `metadata: read` every token has; and
+  than was asked, besides the `metadata: read` every token has, a
+  repository's name compared as GitHub compares it, in either ASCII case;
+  and
   `Api::revoke_installation_token` revokes a token with itself. GitLab and
   Forgejo refuse each as `unsupported`.
 - Every answer and delivery is read through `json`'s strict reader, so a

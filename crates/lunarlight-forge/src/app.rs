@@ -401,7 +401,8 @@ impl Narrowing {
     /// holds a `/`, or is longer than is read, an id is larger than
     /// [`MOST_NUMBER`], or a permission or a level is empty; and
     /// [`Kind::TooMany`] where more than [`MOST_TOKEN_REPOSITORIES`] are
-    /// named, or a repository or a permission is named twice.
+    /// named, or a repository or a permission is named twice: a
+    /// repository's name in either case, as GitHub reads one.
     fn body(&self) -> Result<Option<String>, Error> {
         let counted = self
             .repositories
@@ -431,7 +432,13 @@ impl Narrowing {
             .iter()
             .map(|(name, _)| name.as_str())
             .collect();
-        if twice(&self.repositories) || twice(&self.repository_ids) || twice(&granted) {
+        let repositories = twice(&self.repositories, |one, other| {
+            one.eq_ignore_ascii_case(other)
+        });
+        if repositories
+            || twice(&self.repository_ids, PartialEq::eq)
+            || twice(&granted, PartialEq::eq)
+        {
             return Err(Error::new(Kind::TooMany));
         }
         if self.whole() {
@@ -458,13 +465,13 @@ impl Narrowing {
     }
 }
 
-/// Whether `items` holds one item twice.
-fn twice<T: PartialEq>(items: &[T]) -> bool {
+/// Whether `items` holds one item twice, as `same` tells two apart.
+fn twice<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> bool {
     items.iter().enumerate().any(|(at, item)| {
         items
             .iter()
             .skip(at.saturating_add(1))
-            .any(|other| other == item)
+            .any(|other| same(other, item))
     })
 }
 
@@ -557,7 +564,10 @@ impl InstallationToken {
     /// level asked and no other but `metadata` at `read`, which GitHub
     /// gives every token; and where repositories were asked for, its answer
     /// names those and no other, each by its name or its id as it was
-    /// asked for. A token that holds more is one to revoke, not to use.
+    /// asked for. A name is GitHub's, which takes `Hello-World` for
+    /// `hello-world`, so names are compared with ASCII's case set aside,
+    /// as a repository's name is ASCII. A token that holds more is one to
+    /// revoke, not to use.
     #[must_use]
     pub fn within(&self, narrowing: &Narrowing) -> bool {
         let asked = &narrowing.permissions;
@@ -571,12 +581,20 @@ impl InstallationToken {
         let repositories = (narrowing.repositories.is_empty()
             && narrowing.repository_ids.is_empty())
             || self.repositories.as_deref().is_some_and(|reached| {
-                let one = |repository: &Reached| {
-                    narrowing.repositories.contains(&repository.name)
-                        || narrowing.repository_ids.contains(&repository.id)
+                let asked = |name: &str| {
+                    narrowing
+                        .repositories
+                        .iter()
+                        .any(|wanted| wanted.eq_ignore_ascii_case(name))
                 };
-                let named =
-                    |name: &String| reached.iter().any(|repository| &repository.name == name);
+                let one = |repository: &Reached| {
+                    asked(&repository.name) || narrowing.repository_ids.contains(&repository.id)
+                };
+                let named = |name: &String| {
+                    reached
+                        .iter()
+                        .any(|repository| repository.name.eq_ignore_ascii_case(name))
+                };
                 let counted = |id: &u64| reached.iter().any(|repository| repository.id == *id);
                 reached.iter().all(one)
                     && narrowing.repositories.iter().all(named)

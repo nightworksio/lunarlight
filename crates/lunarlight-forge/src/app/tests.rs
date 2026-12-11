@@ -293,6 +293,7 @@ fn an_installation_is_read_as_github_writes_it() {
             r#"{"id":1,"permissions":{"contents":1}}"#,
             Kind::Malformed,
         ),
+        (200, r#"{"id":1,"permissions":null}"#, Kind::Malformed),
         (
             200,
             r#"{"id":1,"suspended_at":"yesterday"}"#,
@@ -389,6 +390,17 @@ fn a_token_is_asked_for_narrowed_or_whole() {
         body(&Narrowing::new().permission("actions", "write")),
         json!({ "permissions": { "actions": "write" } })
     );
+    // Permissions are asked for in the order they are named, a name that
+    // reads as a number among them.
+    let numbered = Narrowing::new()
+        .permission("2", "read")
+        .permission("10", "write")
+        .permission("1", "read");
+    let request = first(asserted().installation_token(9, &numbered).unwrap());
+    assert_eq!(
+        String::from_utf8(request.body.clone()).unwrap(),
+        r#"{"permissions":{"2":"read","10":"write","1":"read"}}"#
+    );
 }
 
 #[test]
@@ -429,6 +441,10 @@ fn a_narrowing_github_would_not_take_is_refused_before_it_is_asked() {
     );
     assert_eq!(
         refused(Narrowing::new().repository("r").repository("r")),
+        Kind::TooMany
+    );
+    assert_eq!(
+        refused(Narrowing::new().repository("r").repository("R")),
         Kind::TooMany
     );
     assert_eq!(
@@ -581,6 +597,22 @@ fn a_token_holding_more_than_was_asked_is_not_within_it() {
     let both = json!([{ "id": 1, "name": "r", "full_name": "o/r" }, { "id": 2, "name": "s", "full_name": "o/s" }]);
     assert!(holding(&actions, &both).within(&Narrowing::new().repository("r").repository_id(2)));
     assert!(!holding(&actions, &one).within(&Narrowing::new().repository("r").repository_id(2)));
+    // GitHub's names are the same in either case, as ASCII has them.
+    let cased = json!([{ "id": 1, "name": "Hello-World", "full_name": "o/Hello-World" }]);
+    for asked in ["hello-world", "HELLO-WORLD", "Hello-World"] {
+        let narrowing = Narrowing::new().repository(asked);
+        assert!(holding(&actions, &cased).within(&narrowing), "{asked}");
+    }
+    let kelvin = json!([{ "id": 1, "name": "\u{212A}", "full_name": "o/\u{212A}" }]);
+    assert!(!holding(&actions, &kelvin).within(&Narrowing::new().repository("k")));
+    assert!(!holding(&actions, &cased).within(&Narrowing::new().repository("hello-worlds")));
+}
+
+#[test]
+fn permissions_written_as_null_are_no_permissions() {
+    let mut answer = minted();
+    answer["permissions"] = Value::Null;
+    assert_eq!(token_of(&answer).unwrap_err().reason(), Kind::Malformed);
 }
 
 #[test]

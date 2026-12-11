@@ -154,6 +154,8 @@ mod repository;
 mod single;
 mod state;
 #[cfg(test)]
+mod tables;
+#[cfg(test)]
 mod testing;
 mod tree;
 
