@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "request/npm-token-with-a-space-first",
+  "input": {
+    "registry": "npm",
+    "call": "versions",
+    "name": "left-pad",
+    "token": " hunter2"
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

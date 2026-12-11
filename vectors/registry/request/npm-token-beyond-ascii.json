@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "request/npm-token-beyond-ascii",
+  "input": {
+    "registry": "npm",
+    "call": "versions",
+    "name": "left-pad",
+    "token": "h\u00fcnter2"
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}

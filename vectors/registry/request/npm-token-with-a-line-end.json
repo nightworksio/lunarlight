@@ -1,0 +1,13 @@
+{
+  "component": "registry",
+  "case": "request/npm-token-with-a-line-end",
+  "input": {
+    "registry": "npm",
+    "call": "versions",
+    "name": "left-pad",
+    "token": "hunter2\n"
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}
