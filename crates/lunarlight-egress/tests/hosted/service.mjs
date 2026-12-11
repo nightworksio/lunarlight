@@ -19,6 +19,11 @@ const paths = {
     setTimeout(() => response.end("ghijkl"), 50);
   },
   empty: (_, response) => response.writeHead(204).end(),
+  // A megabyte announced, six bytes sent, and the connection dropped.
+  cut(request, response) {
+    response.writeHead(200, { "Content-Length": 1_048_576 });
+    response.write("abcdef", () => request.socket.destroy());
+  },
   endless(_, response) {
     response.on("close", () => left++);
     const more = () => {
