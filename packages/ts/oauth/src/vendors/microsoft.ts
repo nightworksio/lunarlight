@@ -14,8 +14,9 @@
 // the one signed in at. `Cloud.issuer` is the issuer a tenant's documents and tokens name, which is
 // known beforehand only for a tenant named by its id.
 
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
+
 import { Failure } from '../failure.ts';
-import { trimmedEnd } from '../text.ts';
 
 /**
  * What a {@link Tenant} names: `id`, one tenant by its id, a GUID; `domain`, one tenant by a domain
