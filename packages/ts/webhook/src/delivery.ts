@@ -1,6 +1,13 @@
 // What a delivery carries, read by its vendor's row and not yet believed.
 
-import { type Bytes, fromBase64, joined, jsonTree, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type Bytes,
+    fromBase64,
+    joined,
+    jsonTree,
+    trimmedWhite,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import { formFields } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -186,8 +193,13 @@ export function namesASignature(label: string): boolean {
     return label !== '' && label !== 't' && !/[,=]/.test(label);
 }
 
+/**
+ * The entries of a list in a header, each without Unicode's white space around it, as the crate
+ * trims them: JavaScript's `trim` takes the byte order mark too and leaves U+0085, and a header
+ * that one language reads as signed and another does not is a bug.
+ */
 export function trimmed(list: string): string[] {
-    return list.split(',').map((entry) => entry.trim());
+    return list.split(',').map(trimmedWhite);
 }
 
 function signedTime(
