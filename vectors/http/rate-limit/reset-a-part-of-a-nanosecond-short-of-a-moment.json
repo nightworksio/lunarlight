@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "rate-limit/reset-a-part-of-a-nanosecond-short-of-a-moment",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "Date",
+        "Sun, 08 Nov 2026 22:00:00 GMT"
+      ],
+      [
+        "RateLimit-Reset",
+        "999999999.9999999999"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": true,
+      "wait": null
+    }
+  }
+}

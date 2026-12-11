@@ -1,6 +1,6 @@
 {
   "component": "http",
-  "case": "rate-limit/reset-fraction-not-as-written",
+  "case": "rate-limit/reset-wait-a-part-of-a-nanosecond-short-of-a-millisecond",
   "input": {
     "status": 429,
     "headers": [
@@ -9,15 +9,15 @@
         "Sun, 08 Nov 2026 22:00:00 GMT"
       ],
       [
-        "X-RateLimit-Reset",
-        "1794175500.001"
+        "X-RateLimit-Reset-After",
+        "2.0009999999"
       ]
     ]
   },
   "expect": {
     "ok": {
       "limited": true,
-      "wait": 300000
+      "wait": 2001
     }
   }
 }
