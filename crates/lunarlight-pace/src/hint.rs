@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use lunarlight_http::Response;
-use lunarlight_json::{Node, Options, Step, Value, parse};
+use lunarlight_json::{Node, Options, Step, TimeUnit, Value, parse};
 
 /// Where a service names, in the JSON body of an answer that refuses a
 /// request, how long to wait before asking again: the member at a path of
@@ -53,29 +53,23 @@ pub struct Hint {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Reads {
     /// A wait, as a number of this unit.
-    Wait(Unit),
+    Wait(TimeUnit),
     /// A refusal for the rate limit, where this string stands there.
     Limited(String),
-}
-
-/// What a hint's number counts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Unit {
-    Seconds,
-    Millis,
 }
 
 impl Hint {
     /// The number of seconds at `path`, a fraction allowed: `1.5`.
     #[must_use]
     pub fn seconds<K: Into<String>>(path: impl IntoIterator<Item = K>) -> Self {
-        Self::new(path, Unit::Seconds)
+        Self::new(path, TimeUnit::Seconds)
     }
 
-    /// The number of milliseconds at `path`: `2500`.
+    /// The number of milliseconds at `path`, a fraction allowed: `2500`,
+    /// `2500.5`.
     #[must_use]
     pub fn millis<K: Into<String>>(path: impl IntoIterator<Item = K>) -> Self {
-        Self::new(path, Unit::Millis)
+        Self::new(path, TimeUnit::Millis)
     }
 
     /// An answer refused for the rate limit, whatever its status, where
@@ -107,7 +101,7 @@ impl Hint {
         }
     }
 
-    fn new<K: Into<String>>(path: impl IntoIterator<Item = K>, unit: Unit) -> Self {
+    fn new<K: Into<String>>(path: impl IntoIterator<Item = K>, unit: TimeUnit) -> Self {
         Self {
             path: path.into_iter().map(Into::into).collect(),
             reads: Reads::Wait(unit),
@@ -118,6 +112,10 @@ impl Hint {
     /// where it has no body, the body is not JSON, what stands there is not
     /// a number of no less than nothing that a wait can hold, or the hint
     /// reads a refusal and not a wait.
+    ///
+    /// The number is read as [`Node::duration`] reads it: in decimal as it
+    /// is written, a fraction and an exponent included, and a part of a
+    /// nanosecond as a whole one.
     #[must_use]
     pub fn read(&self, response: &Response) -> Option<Duration> {
         let Reads::Wait(unit) = self.reads else {
@@ -126,20 +124,7 @@ impl Hint {
         let body = std::str::from_utf8(response.body.as_deref()?).ok()?;
         let document = parse(body, &Options::new()).ok()?;
         let path: Vec<Step<'_>> = self.path.iter().map(|key| Step::Key(key)).collect();
-        let Value::Number(number) = document.find(&path)?.value() else {
-            return None;
-        };
-        // A whole number of milliseconds is taken exactly, as a float would
-        // not always give it.
-        if let (Unit::Millis, Ok(millis)) = (unit, number.parse::<u64>()) {
-            return Some(Duration::from_millis(millis));
-        }
-        let number: f64 = number.parse().ok()?;
-        let seconds = match unit {
-            Unit::Seconds => number,
-            Unit::Millis => number / 1000.0,
-        };
-        Duration::try_from_secs_f64(seconds).ok()
+        document.find(&path)?.duration(unit)
     }
 
     /// Whether `response`'s body says, where this hint says, that it was

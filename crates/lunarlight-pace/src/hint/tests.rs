@@ -23,7 +23,7 @@ fn a_wait_in_seconds_is_read_whole_or_with_a_fraction() {
 }
 
 #[test]
-fn a_wait_in_milliseconds_is_read_exactly_where_it_is_whole() {
+fn a_wait_in_milliseconds_is_read_exactly() {
     let hint = Hint::millis(["retry_after_ms"]);
     let read = |body| hint.read(&refused(body));
     assert_eq!(
@@ -42,10 +42,19 @@ fn a_wait_in_milliseconds_is_read_exactly_where_it_is_whole() {
         read(r#"{"retry_after_ms": 18446744073709551615}"#),
         Some(Duration::from_millis(u64::MAX))
     );
-    // Too many to count exactly, and still a wait.
+    // More than a `u64` counts, and still a wait, to the millisecond.
     assert_eq!(
         read(r#"{"retry_after_ms": 18446744073709551616}"#),
-        Some(Duration::from_secs(18_446_744_073_709_552))
+        Some(Duration::new(18_446_744_073_709_551, 616_000_000))
+    );
+    // A fraction and an exponent, as they are written.
+    assert_eq!(
+        read(r#"{"retry_after_ms": 2500.5}"#),
+        Some(Duration::from_micros(2_500_500))
+    );
+    assert_eq!(
+        read(r#"{"retry_after_ms": 1e3}"#),
+        Some(Duration::from_secs(1))
     );
 }
 
