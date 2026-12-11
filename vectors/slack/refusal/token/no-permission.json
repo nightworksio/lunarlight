@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/token/no-permission",
+  "input": {
+    "code": "no_permission"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "token"
+    }
+  }
+}

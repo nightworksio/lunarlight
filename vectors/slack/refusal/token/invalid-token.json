@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/token/invalid-token",
+  "input": {
+    "code": "invalid_token"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "token"
+    }
+  }
+}

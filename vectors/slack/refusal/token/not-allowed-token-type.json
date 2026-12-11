@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/token/not-allowed-token-type",
+  "input": {
+    "code": "not_allowed_token_type"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "token"
+    }
+  }
+}

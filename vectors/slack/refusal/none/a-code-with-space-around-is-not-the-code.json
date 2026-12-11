@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/none/a-code-with-space-around-is-not-the-code",
+  "input": {
+    "code": " invalid_auth"
+  },
+  "expect": {
+    "ok": {
+      "refusal": null
+    }
+  }
+}

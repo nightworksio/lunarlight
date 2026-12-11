@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/token/access-denied",
+  "input": {
+    "code": "access_denied"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "token"
+    }
+  }
+}

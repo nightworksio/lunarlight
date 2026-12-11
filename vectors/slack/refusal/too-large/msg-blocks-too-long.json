@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/too-large/msg-blocks-too-long",
+  "input": {
+    "code": "msg_blocks_too_long"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "too_large"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/down/internal-error",
+  "input": {
+    "code": "internal_error"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "down"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/none/nothing-means-nothing",
+  "input": {
+    "code": ""
+  },
+  "expect": {
+    "ok": {
+      "refusal": null
+    }
+  }
+}

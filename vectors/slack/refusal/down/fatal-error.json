@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/down/fatal-error",
+  "input": {
+    "code": "fatal_error"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "down"
+    }
+  }
+}

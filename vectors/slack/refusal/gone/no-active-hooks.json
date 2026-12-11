@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/gone/no-active-hooks",
+  "input": {
+    "code": "no_active_hooks"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "gone"
+    }
+  }
+}

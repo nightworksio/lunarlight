@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/gone/team-disabled",
+  "input": {
+    "code": "team_disabled"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "gone"
+    }
+  }
+}

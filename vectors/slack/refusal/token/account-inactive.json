@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/token/account-inactive",
+  "input": {
+    "code": "account_inactive"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "token"
+    }
+  }
+}

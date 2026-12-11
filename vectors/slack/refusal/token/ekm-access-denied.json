@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/token/ekm-access-denied",
+  "input": {
+    "code": "ekm_access_denied"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "token"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/none/a-code-in-capitals-is-not-the-code",
+  "input": {
+    "code": "INVALID_AUTH"
+  },
+  "expect": {
+    "ok": {
+      "refusal": null
+    }
+  }
+}

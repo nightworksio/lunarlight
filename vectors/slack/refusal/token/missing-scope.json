@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/token/missing-scope",
+  "input": {
+    "code": "missing_scope"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "token"
+    }
+  }
+}

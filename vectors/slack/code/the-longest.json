@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "code/the-longest",
+  "input": {
+    "word": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "ok": {
+      "code": true
+    }
+  }
+}

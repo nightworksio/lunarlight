@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/none/an-unlisted-code-means-nothing",
+  "input": {
+    "code": "invalid_arguments"
+  },
+  "expect": {
+    "ok": {
+      "refusal": null
+    }
+  }
+}

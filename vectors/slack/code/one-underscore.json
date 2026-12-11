@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "code/one-underscore",
+  "input": {
+    "word": "_"
+  },
+  "expect": {
+    "ok": {
+      "code": true
+    }
+  }
+}

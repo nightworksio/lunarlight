@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "code/empty",
+  "input": {
+    "word": ""
+  },
+  "expect": {
+    "ok": {
+      "code": false
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/rate-limited/ratelimited",
+  "input": {
+    "code": "ratelimited"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "rate_limited"
+    }
+  }
+}

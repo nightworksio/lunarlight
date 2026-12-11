@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "code/a-hyphen",
+  "input": {
+    "word": "invalid-auth"
+  },
+  "expect": {
+    "ok": {
+      "code": false
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/token/token-expired",
+  "input": {
+    "code": "token_expired"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "token"
+    }
+  }
+}

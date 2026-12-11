@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/down/request-timeout",
+  "input": {
+    "code": "request_timeout"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "down"
+    }
+  }
+}

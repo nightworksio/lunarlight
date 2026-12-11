@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "code/a-word-of-letters-and-underscores",
+  "input": {
+    "word": "invalid_auth"
+  },
+  "expect": {
+    "ok": {
+      "code": true
+    }
+  }
+}

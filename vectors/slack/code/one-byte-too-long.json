@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "code/one-byte-too-long",
+  "input": {
+    "word": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "expect": {
+    "ok": {
+      "code": false
+    }
+  }
+}

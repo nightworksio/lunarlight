@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/down/service-unavailable",
+  "input": {
+    "code": "service_unavailable"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "down"
+    }
+  }
+}

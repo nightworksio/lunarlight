@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/gone/user-not-found",
+  "input": {
+    "code": "user_not_found"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "gone"
+    }
+  }
+}

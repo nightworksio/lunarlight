@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/gone/channel-not-found",
+  "input": {
+    "code": "channel_not_found"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "gone"
+    }
+  }
+}

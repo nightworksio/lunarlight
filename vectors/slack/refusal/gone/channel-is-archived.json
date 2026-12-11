@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/gone/channel-is-archived",
+  "input": {
+    "code": "channel_is_archived"
+  },
+  "expect": {
+    "ok": {
+      "refusal": "gone"
+    }
+  }
+}

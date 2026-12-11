@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "refusal/none/rate-limited-written-with-an-underscore-is-not-the-code",
+  "input": {
+    "code": "rate_limited"
+  },
+  "expect": {
+    "ok": {
+      "refusal": null
+    }
+  }
+}

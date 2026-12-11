@@ -1,0 +1,12 @@
+{
+  "component": "slack",
+  "case": "code/a-letter-beyond-ascii",
+  "input": {
+    "word": "é"
+  },
+  "expect": {
+    "ok": {
+      "code": false
+    }
+  }
+}
