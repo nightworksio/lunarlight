@@ -174,8 +174,13 @@ fn a_header_given_that_cannot_be_written_is_not_held_and_the_request_is_not_sent
     ] {
         assert_eq!(request.headers.iter().count(), 0, "{request}");
         assert!(request.headers.unsendable().is_some(), "{request}");
-        // Sent as JSON, it is still not sent.
-        assert!(request.json("{}").headers.unsendable().is_some());
     }
     assert_eq!(get().identified("app/1").headers.unsendable(), None);
+    // Sent as JSON, it is still not sent, but where JSON's own `Accept`
+    // is set in place of the one refused.
+    let json = |request: Request| request.json("{}").headers.unsendable().is_some();
+    assert!(json(get().identified(agent)));
+    assert!(json(get().header("X Token", SecretText::plain("a"))));
+    assert!(!json(get().accepting("text/html\n")));
+    assert!(!json(get().identified("bot\n").replacing("User-Agent", SecretText::plain("bot"))));
 }

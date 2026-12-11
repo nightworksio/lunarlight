@@ -88,8 +88,8 @@ impl Request {
     }
 
     /// The request with the header `name` set to `value` alone, in place of
-    /// any value it held, and held only as [`header`](Self::header) holds
-    /// one.
+    /// any value it held and of any of that name that was refused, and held
+    /// only as [`header`](Self::header) holds one.
     #[must_use]
     pub fn replacing(mut self, name: &str, value: SecretText) -> Self {
         self.headers.set(name, value);
