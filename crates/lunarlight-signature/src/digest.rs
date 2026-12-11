@@ -6,7 +6,6 @@
 use std::fmt;
 
 use lunarlight_http::structured::{Bare, Item, Member, parse_dictionary};
-use sha2::{Digest as _, Sha256, Sha512};
 
 /// The field the digest of the content a message carries travels in.
 pub const CONTENT_DIGEST: &str = "content-digest";
@@ -45,13 +44,18 @@ impl Hash {
             .find(|hash| hash.key() == key)
     }
 
+    /// The hash it is, which its digest is taken with.
+    const fn hash(self) -> lunarlight_crypto::Hash {
+        match self {
+            Self::Sha256 => lunarlight_crypto::Hash::Sha256,
+            Self::Sha512 => lunarlight_crypto::Hash::Sha512,
+        }
+    }
+
     /// The digest of `body`.
     #[must_use]
     pub fn digest(self, body: &[u8]) -> Vec<u8> {
-        match self {
-            Self::Sha256 => Sha256::digest(body).to_vec(),
-            Self::Sha512 => Sha512::digest(body).to_vec(),
-        }
+        self.hash().digest(body)
     }
 
     /// The field's value naming `body` by this algorithm, such as

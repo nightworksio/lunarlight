@@ -26,8 +26,8 @@ use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
+use lunarlight_crypto::Hash;
 use lunarlight_json::{Document, Integers, Kind, Limits, New, Node, Step, Value, parse};
-use sha2::{Digest as _, Sha256};
 
 use crate::multibase;
 
@@ -606,7 +606,7 @@ fn hash(text: &str, limits: Limits) -> Result<Vec<u8>, Unproven> {
     let canonical = read(text, limits)?
         .canonical(Integers::Exact)
         .map_err(|error| Unproven::Uncanonical(error.reason()))?;
-    Ok(Sha256::digest(canonical).to_vec())
+    Ok(Hash::Sha256.digest(canonical.as_bytes()))
 }
 
 /// Whether the document's context `held` starts with every value of the

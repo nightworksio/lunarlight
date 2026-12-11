@@ -2,6 +2,7 @@
 //! cryptosuite and to documents written here.
 
 use lunarlight_testkit::FakeClock;
+use sha2::{Digest as _, Sha256};
 
 use super::*;
 use crate::testing::unhex;

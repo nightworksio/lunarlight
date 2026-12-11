@@ -24,8 +24,8 @@ base64.workspace = true
 jiff.workspace = true
 # The time a proof is checked at.
 lunarlight-clock.workspace = true
-# The ports a signature is made and checked through, and the keys handed
-# to them.
+# The ports a signature is made and checked through, the keys handed to
+# them, and the digest of a body and of a proof's canonical form.
 lunarlight-crypto.workspace = true
 # The structured fields a signature and a digest travel in.
 lunarlight-http.workspace = true
@@ -34,8 +34,6 @@ lunarlight-json.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A signature base holds the fields it covers, a credential among them.
 lunarlight-secret.workspace = true
-# The digest of a body.
-sha2.workspace = true
 
 [dev-dependencies]
 # The hexadecimal the tests write bytes in.
@@ -50,6 +48,9 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519
 # that stands still.
 lunarlight-testkit = { workspace = true, features = ["clock", "rand", "vectors"] }
 serde_json.workspace = true
+# The hashes the tests check a proof's message and an HMAC against, by a
+# library apart from the one the crate takes them from.
+sha2.workspace = true
 
 [lints]
 workspace = true
