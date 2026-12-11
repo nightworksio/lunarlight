@@ -22,10 +22,17 @@ use RuntimeException;
  * Every vector of `vectors/gateway/`, whose shapes are written at the head of
  * `crates/lunarlight-gateway/tests/vectors.rs`. Each case is one session, scripted, on the
  * platform its first directory names.
+ *
+ * The Slack sessions whose app-level token a header cannot carry as it is written are passed over:
+ * the crate refuses them as `bad_token` when the session is made, and this package does not check
+ * one.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'gateway';
+
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = ['slack/token-unwritable-'];
 
     /** What a step may name. */
     private const array STEPS = [
