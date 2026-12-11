@@ -192,6 +192,6 @@ function bsn(found: Uint8Array): number | undefined {
     ) {
         return undefined;
     }
-    const sum = found.reduce((sum, byte, at) => sum + (byte - 0x30) * (BSN_WEIGHTS[at] ?? 0), 0);
+    const sum = found.reduce((sum, byte, at) => sum + (byte - 0x30) * Number(BSN_WEIGHTS[at]), 0);
     return sum % 11 === 0 && found.some((byte) => byte !== 0x30) ? found.length : undefined;
 }
