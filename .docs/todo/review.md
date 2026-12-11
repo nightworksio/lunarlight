@@ -350,3 +350,18 @@ Each item was run or read back against its code.
       oauth, http, cassette and others as U+10FFFD; webhook's two
       runners turn it back (91a51536). Change: `Input` turns it back
       for every runner, in one place.
+- [ ] **Q16.22 A token reaches a header only through `Credential`.**
+      (agent: `lunarlight-architect`, S) Q15.35 made `http::Credential`
+      the one way a token or key is written into a header; nothing holds
+      a crate to it. Change: an arch rule that refuses an `Authorization`
+      or token header written from a raw secret outside `Credential`.
+- [ ] **Q16.23 Eight crates word a refused token alike.** (S) chat, ci,
+      forge, gateway, llm, mail, registry and aws each map
+      `CredentialError` to a kind of their own and write its sentence.
+      Change: `http` gives the sentence (and its `problem` text) once.
+- [ ] **Q16.24 A big-endian reader that refuses at its end.** (S)
+      `packages/ts/webauthn/src/reader.ts` beside the crate's TPM reader
+      and its `split_at_checked` reading of authenticator data. Change:
+      one reader in `bytes` (TS) and the crate's own, shared where the
+      layers let it.
+
