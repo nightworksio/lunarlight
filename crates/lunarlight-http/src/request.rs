@@ -207,9 +207,8 @@ impl Request {
     /// names neither a header nor its value, which may be a credential.
     #[must_use]
     pub fn unsendable(&self) -> Option<HttpError> {
-        let refused = |why: &dyn fmt::Display| {
-            Some(HttpError::new(UnansweredKind::Refused, &self.url, why))
-        };
+        let refused =
+            |why: &dyn fmt::Display| Some(HttpError::new(UnansweredKind::Refused, &self.url, why));
         if let Some(fault) = self.headers.unsendable() {
             return refused(&fault);
         }

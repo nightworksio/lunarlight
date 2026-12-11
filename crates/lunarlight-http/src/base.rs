@@ -363,7 +363,9 @@ pub fn led(url: &str) -> SecretText {
 /// Whether the authority of `url`, as RFC 3986 splits it, holds a login:
 /// a user, and perhaps a password, before an `@`.
 pub(crate) fn has_login(url: &str) -> bool {
-    split(url).authority.is_some_and(|authority| authority.contains('@'))
+    split(url)
+        .authority
+        .is_some_and(|authority| authority.contains('@'))
 }
 
 /// The bytes of a host written as a name that RFC 3986 leaves in the host

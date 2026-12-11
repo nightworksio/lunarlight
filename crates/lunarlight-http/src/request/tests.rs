@@ -185,7 +185,11 @@ fn a_header_given_that_cannot_be_written_is_not_held_and_the_request_is_not_sent
     assert!(json(get().identified(agent)));
     assert!(json(get().header("X Token", SecretText::plain("a"))));
     assert!(!json(get().accepting("text/html\n")));
-    assert!(!json(get().identified("bot\n").replacing("User-Agent", SecretText::plain("bot"))));
+    assert!(!json(
+        get()
+            .identified("bot\n")
+            .replacing("User-Agent", SecretText::plain("bot"))
+    ));
 }
 
 #[test]
