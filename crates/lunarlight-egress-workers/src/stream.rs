@@ -219,8 +219,12 @@ impl Open {
         let _ = self.reader.release();
         let _ = self.writer.release();
         match self.turned().await {
-            // Secured once TLS is agreed and not before, so nothing written
-            // while it is begun, or after it failed, counts as secured.
+            // Secured once the platform says TLS began and not before, so
+            // nothing written while it is begun, or after it failed to,
+            // counts as secured. workerd agrees TLS at the first read or
+            // write over it, and says it began as soon as it is asked: a
+            // handshake that fails then fails that read or write, and
+            // nothing goes out but over TLS.
             Ok(()) => {
                 self.secured = true;
                 Ok(())
@@ -235,7 +239,7 @@ impl Open {
     }
 
     /// The socket turned to TLS in place, its streams taken anew, and TLS
-    /// agreed within the time it may take.
+    /// begun within the time it may take.
     async fn turned(&mut self) -> Result<(), HttpError> {
         let secured = self.socket.start_tls().map_err(|thrown| {
             let why = said(&thrown, "TLS could not begin");

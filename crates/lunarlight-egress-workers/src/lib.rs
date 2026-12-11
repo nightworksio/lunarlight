@@ -30,6 +30,11 @@
 //!   look its name up again.
 //! - The platform refuses some places by itself: port 25, and addresses
 //!   of its own network. Such a dial fails as the platform says.
+//! - **A TLS that fails is told late.** The platform says TLS began as
+//!   soon as `startTls()` is asked, and agrees it at the first read or
+//!   write over it, so `start_tls` does not refuse a server that speaks no
+//!   TLS. A handshake that fails fails the read or the write that waits on
+//!   it, a secret's as well, and nothing goes out but over TLS.
 //! - **A ping is not seen.** The platform answers a ping by itself and
 //!   shows neither it nor a pong, so a socket never receives `Heard`, and
 //!   its `ping` answers `false`: a protocol judges silence by what it says
