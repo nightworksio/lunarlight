@@ -66,11 +66,14 @@ fn gateway() -> Handshake {
 
 #[test]
 fn a_header_that_cannot_be_written_as_one_is_refused_by_the_reason_its_headers_give() {
-    let value = "a header cannot be sent: a header's value holds no carriage return, line feed \
-                 or NUL, at byte 1";
+    let value = "a header cannot be sent: a header's value holds no control byte but a tab, and \
+                 no white space at either end, at byte 1";
     for refused in [
         gateway().header("x-a", "1\r\nhost: elsewhere"),
         gateway().header("x-a", "1\0"),
+        gateway().header("x-a", "1\u{1}"),
+        gateway().header("x-a", "1\u{7f}"),
+        gateway().header("x-a", "1 "),
     ] {
         assert_eq!(refused.unsendable().as_deref(), Some(value));
     }
@@ -87,10 +90,6 @@ fn a_header_that_cannot_be_written_as_one_is_refused_by_the_reason_its_headers_g
 #[test]
 fn a_header_that_cannot_be_sent_or_stands_in_for_the_protocol_s_is_refused() {
     for (refused, why) in [
-        (
-            gateway().header("x-a", "1\u{1}"),
-            "the header x-a cannot be sent",
-        ),
         (
             gateway().protocol("v1/chat"),
             "its sub-protocols cannot be sent",

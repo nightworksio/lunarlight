@@ -175,11 +175,11 @@ impl Handshake {
     /// adapter. A sub-protocol is a token (RFC 9110 §5.6.2, which RFC 6455
     /// §4.1 names for it), and its headers are held to what
     /// [`Headers::unsendable`] holds every request's to, a name that is a
-    /// token and a value with no line end or NUL in it: a host that writes
-    /// the request itself, as a Worker's does, refuses anything else, so one
-    /// written by hand takes no more. A header's value has no other control
-    /// byte but a tab either, so the request stays one request; no header of
-    /// the caller's is one the protocol writes itself; and no secret is sent
+    /// token and a value that is a field-value, no control byte but a tab and
+    /// no space or tab at either end: a host that writes the request itself,
+    /// as a Worker's does, refuses or trims anything else, so one written by
+    /// hand takes no more, and the request stays one request. No header of
+    /// the caller's is one the protocol writes itself, and no secret is sent
     /// over a socket that is not secured, unless the handshake [allows
     /// cleartext](Self::cleartext_allowed).
     #[must_use]
@@ -190,12 +190,9 @@ impl Handshake {
         if let Some(fault) = self.headers.unsendable() {
             return Some(format!("a header cannot be sent: {fault}"));
         }
-        for (name, value) in &self.headers {
+        for (name, _) in &self.headers {
             if OWN.iter().any(|own| own.eq_ignore_ascii_case(name)) {
                 return Some(format!("the header {name} is the handshake's own"));
-            }
-            if !sendable(&value.expose()) {
-                return Some(format!("the header {name} cannot be sent"));
             }
         }
         self.exposes_secret()
@@ -227,14 +224,6 @@ pub(crate) fn secured(url: &SecretText) -> bool {
     let url = url.expose();
     url.get(..4)
         .is_some_and(|scheme| scheme.eq_ignore_ascii_case("wss:"))
-}
-
-/// Whether `value` may be sent as a header's value: no line ends in it, and
-/// no other control byte but a tab.
-fn sendable(value: &str) -> bool {
-    value
-        .bytes()
-        .all(|byte| byte == b'\t' || !byte.is_ascii_control())
 }
 
 #[cfg(test)]
