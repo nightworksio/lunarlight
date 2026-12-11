@@ -3,7 +3,7 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
-import { Link, LinkError, type LinkFault, linksOf } from '../src/index.ts';
+import { Link, LinkError, type LinkFault, linksLenientOf, linksOf } from '../src/index.ts';
 
 function fault(text: string): LinkFault | undefined {
     try {
@@ -68,4 +68,69 @@ test("a response's links are all its Link fields as one list", () => {
     });
     expect(links.map((link) => link.target().expose())).toEqual(['a', 'b']);
     expect(linksOf({ status: 200, headers: [], body: '' })).toEqual([]);
+});
+
+function lenient(text: string): string[] {
+    return Link.parseLenient(text).map((link) => link.target().expose());
+}
+
+test('leniently a link that cannot be read is passed over and the rest are read', () => {
+    const cases: [string, string[]][] = [
+        // A target with a space in it, which strictly refuses the field.
+        ['</a b>; rel=prev, </c>; rel=next', ['/c']],
+        // Two links with no comma between them are one element.
+        ['</a> </b>, </c>', ['/c']],
+        ['</a>, nowhere, </c>', ['/a', '/c']],
+        ['</a>; =x, </c>; rel=next', ['/c']],
+        ['</a>; rel=next x, </c>', ['/c']],
+        ['</a<b>; rel=next, </c>', ['/c']],
+        // A comma in a target or a quoted string is a part of it.
+        ['<a b,c>; rel=x, </d>', ['/d']],
+        ['</a>; title="x, y" z, </d>', ['/d']],
+        ['</a>; title="x\\", y" z, </d>', ['/d']],
+        ['</a>; title="\u0001, y", </d>', ['/d']],
+        // A target runs to its first `>`, and one left open to the end, all that follows it
+        // passed over.
+        ['</a, </b>, </c>', ['/c']],
+        ['</a, </b, </c', []],
+        ['</a>; title="x, </b>', []],
+        ['</a>; title="x\\', []],
+        ['</a>, </b', ['/a']],
+        // A stray `>` outside a target is no part of one.
+        ['</a>>, </c>', ['/c']],
+        ['', []],
+        [' , ,</a>,', ['/a']],
+        [`</a>${';x'.repeat(Link.MOST_PARAMETERS + 1)}, </b>`, ['/b']],
+    ];
+    for (const [text, read] of cases) {
+        expect(lenient(text), text).toEqual(read);
+    }
+    const [last] = Link.parseLenient('</a b>, </c>; rel="next last"; title="the end"');
+    expect(last?.is('last')).toBe(true);
+    expect(last?.parameter('title')?.expose()).toBe('the end');
+});
+
+test('leniently only a link that can be read counts, and the bounds are the same', () => {
+    const listed = Array<string>(Link.MOST_LINKS).fill('</a>').join(',');
+    expect(lenient(`${listed},x`)).toHaveLength(Link.MOST_LINKS);
+    expect(() => Link.parseLenient(`${listed},</b>`)).toThrow(LinkError);
+    expect(fault(`${listed},x`)).toBe('too_many');
+    expect(() => Link.parseLenient(`</a>${' '.repeat(Link.MOST_BYTES - 3)}`)).toThrow(
+        'its links are longer than are read',
+    );
+});
+
+test("leniently a response's Link fields are one list, each link that cannot be read passed over", () => {
+    const response = {
+        status: 200,
+        headers: [
+            ['Link', '</a b>; rel=prev, </c>; rel=next'],
+            ['Link', 'nowhere'],
+            ['link', '</d>; rel=last'],
+        ] as [string, string][],
+        body: '',
+    };
+    expect(linksLenientOf(response).map((link) => link.target().expose())).toEqual(['/c', '/d']);
+    expect(() => linksOf(response)).toThrow(LinkError);
+    expect(linksLenientOf({ status: 200, headers: [], body: '' })).toEqual([]);
 });

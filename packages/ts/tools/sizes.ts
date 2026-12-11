@@ -72,7 +72,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // An HTTP date, a Retry-After, a rate limit's fields, an RFC 3339 timestamp with its
     // annotations read a run at a time, the whole of a structured dictionary's reader, a host name,
     // a base with the origin every reader of a URL finds, a reference resolved and the links of
-    // RFC 8288, each read byte by byte as the Rust crate reads it, percent-encoding with its two
+    // RFC 8288, each read byte by byte as the Rust crate reads it, strictly or with a link that
+    // cannot be read passed over, percent-encoding with its two
     // decoders and a form's fields read, which four packages above it share, a media type read
     // with its essence
     // and its suffix, cookies read and written, the moments and seconds a written one takes
@@ -81,7 +82,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // a URL held as a secret text shown without its secrets, a JSON call, the `Authorization` a
     // request carries, its target held to its normal form, and the special-use names, IANA's
     // registry among them; its errors are `bytes`' `RefusedAt` each with a name of its own.
-    http: 15_000,
+    http: 15_200,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

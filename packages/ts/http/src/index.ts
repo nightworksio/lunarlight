@@ -85,6 +85,7 @@ export {
     type HttpResponse,
     cookiesSetBy,
     headerOf,
+    linksLenientOf,
     linksOf,
     mediaTypeOf,
     rateLimitWait,

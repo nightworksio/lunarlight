@@ -3,7 +3,7 @@
 import { lower } from '@nightworksio/lunarlight-bytes';
 
 import { SetCookie } from './cookie.ts';
-import { type Link, linksIn } from './link.ts';
+import { type Link, linksIn, linksLenientIn } from './link.ts';
 import { type MediaReading, MediaType } from './media.ts';
 import { noneLeft, rateLimitReset } from './ratelimit.ts';
 import { type Headers, header, retryAfter } from './retry.ts';
@@ -109,4 +109,16 @@ export function rateLimitWait(response: HttpResponse): number | undefined {
  */
 export function linksOf(response: HttpResponse): Link[] {
     return linksIn(response.headers);
+}
+
+/**
+ * Every link of the `Link` fields of `response` that can be read, in the order they were written,
+ * each link that cannot passed over as {@link Link.parseLenient} passes it over: for a service that
+ * writes one link no reader takes beside those a caller wants.
+ *
+ * @throws {LinkError} where the fields together are longer or hold more links that can be read than
+ *   are read: the bounds are the same as for {@link linksOf}
+ */
+export function linksLenientOf(response: HttpResponse): Link[] {
+    return linksLenientIn(response.headers);
 }

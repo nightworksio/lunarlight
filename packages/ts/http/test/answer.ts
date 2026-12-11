@@ -36,6 +36,7 @@ import {
     dictionary,
     httpDate,
     isToken,
+    linksLenientOf,
     linksOf,
     originOf,
     percentDecode,
@@ -160,8 +161,10 @@ export function answer(input: Fields): unknown {
         return isToken(text(input['text']));
     }
     if (path.startsWith('link/')) {
-        fields(input, ['case', 'headers']);
-        return linksOf({ status: 200, headers: headersOf(input), body: '' }).map(shown);
+        fields(input, ['case', 'headers', 'reading']);
+        const response = { status: 200, headers: headersOf(input), body: '' };
+        const read = readingOf(input) === 'lenient' ? linksLenientOf : linksOf;
+        return read(response).map(shown);
     }
     if ('reference' in input) {
         fields(input, ['base', 'reference']);

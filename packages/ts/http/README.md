@@ -115,7 +115,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   signs the link to its next page. Fields longer than 16 KiB together, more
   than 64 links or more than 16 parameters on one, or a list not written as
   RFC 8288 says, are refused whole with a `LinkError`, whose `kind` is
-  `too_long`, `too_many` or `malformed`.
+  `too_long`, `too_many` or `malformed`. `linksLenientOf` and
+  `Link.parseLenient` pass over a link that cannot be read, to the next
+  comma outside a target and a quoted string, and read the rest within the
+  same bounds, for a service that writes one link no reader takes.
 - `timestamp` reads an RFC 3339 timestamp, with what ISO 8601 also allows of
   it and any RFC 9557 annotations, as its seconds since 1970 and the
   nanoseconds after them: a float holds no nanoseconds this far from 1970,

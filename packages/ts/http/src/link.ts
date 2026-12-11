@@ -93,10 +93,27 @@ export class Link {
      *   parameters, or is not written as RFC 8288 says
      */
     static parse(text: string): Link[] {
-        if (longerThan(text, Link.MOST_BYTES)) {
-            throw new LinkError('too_long');
-        }
-        return new Reader(text).links();
+        return read(text, false);
+    }
+
+    /**
+     * Every link in `text` that can be read, in the order they were written, each link that cannot
+     * passed over.
+     *
+     * Some services write a field with one link no reader takes, a target with a space in it or a
+     * parameter with no name, beside the links a caller wants, such as the next page of a listing.
+     * A link not written as RFC 8288 says, or with more than {@link Link.MOST_PARAMETERS}
+     * parameters, is passed over to the next comma outside a target and a quoted string, and the
+     * rest are read as {@link Link.parse} reads them. A target or a quoted string left open runs to
+     * the end of the text, and so is passed over with all that follows it: where it would have
+     * ended cannot be told.
+     *
+     * @throws {LinkError} where the text is longer than {@link Link.MOST_BYTES}, or holds more than
+     *   {@link Link.MOST_LINKS} links that can be read: the bounds are the same as for a strict
+     *   reading, and a field past them is refused whole
+     */
+    static parseLenient(text: string): Link[] {
+        return read(text, true);
     }
 
     /** Where the link leads, as it was written. */
@@ -150,6 +167,25 @@ export class Link {
  *   are not written as RFC 8288 says
  */
 export function linksIn(headers: Headers): Link[] {
+    return linksRead(headers, (text) => read(text, false));
+}
+
+/**
+ * Every link of the `Link` fields of `headers` that can be read, in the order they were written,
+ * each link that cannot passed over as {@link Link.parseLenient} passes it over.
+ *
+ * @throws {LinkError} where the fields together are longer or hold more links that can be read than
+ *   are read: the bounds are the same as for {@link linksIn}
+ */
+export function linksLenientIn(headers: Headers): Link[] {
+    return linksRead(headers, (text) => read(text, true));
+}
+
+/**
+ * Every link of the `Link` fields of `headers`, each field read by `read` and the bounds held
+ * across all of them: the fields are one list.
+ */
+function linksRead(headers: Headers, read: (text: string) => Link[]): Link[] {
     const links: Link[] = [];
     let length = 0;
     for (const [name, value] of headers) {
@@ -160,12 +196,50 @@ export function linksIn(headers: Headers): Link[] {
         if (length > Link.MOST_BYTES) {
             throw new LinkError('too_long');
         }
-        links.push(...Link.parse(value));
+        links.push(...read(value));
         if (links.length > Link.MOST_LINKS) {
             throw new LinkError('too_many');
         }
     }
     return links;
+}
+
+/** Every link in `text`, read strictly or, where `lenient`, with each link that cannot be read passed over. */
+function read(text: string, lenient: boolean): Link[] {
+    if (longerThan(text, Link.MOST_BYTES)) {
+        throw new LinkError('too_long');
+    }
+    return new Reader(text).links(lenient);
+}
+
+/**
+ * Where the element of a list that starts at `at` in `text` ends, past the comma that ends it:
+ * at the first comma outside a `<target>` and a quoted string, whose own commas are a part of them.
+ */
+function pastElement(text: string, at: number): number {
+    while (at < text.length) {
+        const c = text[at++];
+        if (c === ',') {
+            return at;
+        }
+        // A target and a quoted string each run to their end, or to the end of the text where
+        // they have none.
+        if (c === '<') {
+            const close = text.indexOf('>', at);
+            at = close < 0 ? text.length : close + 1;
+        } else if (c === '"') {
+            while (at < text.length) {
+                const quoted = text[at++];
+                if (quoted === '"') {
+                    break;
+                }
+                if (quoted === '\\') {
+                    at++;
+                }
+            }
+        }
+    }
+    return text.length;
 }
 
 /** `text` with the capitals of ASCII alone in lower case. */
@@ -182,8 +256,8 @@ class Reader {
         this.#text = text;
     }
 
-    /** Every link in it. */
-    links(): Link[] {
+    /** Every link in it, where `lenient` each that cannot be read passed over. */
+    links(lenient: boolean): Link[] {
         const links: Link[] = [];
         for (;;) {
             this.#space();
@@ -195,18 +269,41 @@ class Reader {
                 this.#at++;
                 continue;
             }
+            // Strictly, a field of more links than are read is refused before the one past the
+            // bound is looked at; leniently, only a link that can be read counts, so the bound is
+            // checked once one is.
+            if (!lenient && links.length === Link.MOST_LINKS) {
+                throw new LinkError('too_many');
+            }
+            const element = this.#at;
+            let link: Link;
+            try {
+                link = this.#element();
+            } catch (refused) {
+                if (!lenient || !(refused instanceof LinkError)) {
+                    throw refused;
+                }
+                this.#at = pastElement(this.#text, element);
+                continue;
+            }
             if (links.length === Link.MOST_LINKS) {
                 throw new LinkError('too_many');
             }
-            links.push(this.#link());
-            this.#space();
-            if (this.#at < this.#text.length) {
-                if (this.#text[this.#at] !== ',') {
-                    throw new LinkError('malformed');
-                }
-                this.#at++;
-            }
+            links.push(link);
         }
+    }
+
+    /** One element of the list: a link, and the comma after it or the end of the field. */
+    #element(): Link {
+        const link = this.#link();
+        this.#space();
+        if (this.#at < this.#text.length) {
+            if (this.#text[this.#at] !== ',') {
+                throw new LinkError('malformed');
+            }
+            this.#at++;
+        }
+        return link;
     }
 
     #space(): void {
