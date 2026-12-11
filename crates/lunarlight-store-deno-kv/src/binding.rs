@@ -9,7 +9,7 @@ use lunarlight_store_js::message;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
-use crate::stamp::possible;
+use crate::stamp::never_given;
 
 #[wasm_bindgen]
 extern "C" {
@@ -76,21 +76,23 @@ impl DenoKv {
         let store = self.store.clone();
         let key = SendWrapper::new(parts(key));
         SendWrapper::new(async move {
-            if !expected.as_ref().is_none_or(possible) {
-                return Ok(None);
-            }
             let expected = expected.map_or(JsValue::NULL, |stamp| stamp.0.into());
             let check = object(&[("key", &key), ("versionstamp", &expected)]);
             let atomic = store.atomic().map_err(failed)?;
-            atomic.check(&check).map_err(failed)?;
-            match value {
-                Some(value) => atomic.set(&key, &Uint8Array::from(value.as_slice())),
-                None => atomic.delete(&key),
+            let written = async {
+                atomic.check(&check)?;
+                match value {
+                    Some(value) => atomic.set(&key, &Uint8Array::from(value.as_slice())),
+                    None => atomic.delete(&key),
+                }?;
+                atomic.commit().await
+            };
+            match written.await {
+                // A commit whose check failed has none.
+                Ok(committed) => Ok(stamp(&committed)),
+                Err(thrown) if unheld(&thrown) => Ok(None),
+                Err(thrown) => Err(failed(thrown)),
             }
-            .map_err(failed)?;
-            let committed = atomic.commit().await.map_err(failed)?;
-            // A commit whose check failed has none.
-            Ok(stamp(&committed))
         })
     }
 }
@@ -179,6 +181,12 @@ fn value(entry: &JsValue) -> Result<Vec<u8>, StoreError> {
     value
         .map(|value| value.to_vec())
         .map_err(|_| StoreError::refused("a value is no bytes"))
+}
+
+/// Whether `thrown` is Deno's refusal of a versionstamp it could not have given,
+/// which no key holds.
+fn unheld(thrown: &JsValue) -> bool {
+    thrown.is_instance_of::<TypeError>() && never_given(&message(thrown))
 }
 
 /// Deno throws a `TypeError` for what it does not hold, such as a value that is too

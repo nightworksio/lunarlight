@@ -9,6 +9,58 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+/**
+ * A store that stands in for Deno KV, as a host other than Deno may, whose
+ * versionstamps are counted from "1": the store asks about each as it was given.
+ */
+function counting() {
+  const items = new Map();
+  let count = 0;
+  const id = (key) => JSON.stringify(key);
+  const under = (prefix, key) => key.length > prefix.length && prefix.every((part, at) => key[at] === part);
+  return {
+    async get(key) {
+      return items.get(id(key)) ?? { key, value: null, versionstamp: null };
+    },
+    list({ prefix }) {
+      const found = [...items.values()].filter((item) => under(prefix, item.key));
+      return {
+        async next() {
+          return found.length ? { done: false, value: found.shift() } : { done: true, value: undefined };
+        },
+      };
+    },
+    atomic() {
+      const checks = [];
+      const writes = [];
+      return {
+        check(check) {
+          checks.push(check);
+          return this;
+        },
+        set(key, value) {
+          writes.push([key, value]);
+          return this;
+        },
+        delete(key) {
+          writes.push([key, null]);
+          return this;
+        },
+        async commit() {
+          const held = ({ key, versionstamp }) => (items.get(id(key))?.versionstamp ?? null) === versionstamp;
+          if (!checks.every(held)) return { ok: false };
+          const versionstamp = String(++count);
+          for (const [key, value] of writes) {
+            if (value === null) items.delete(id(key));
+            else items.set(id(key), { key, value, versionstamp });
+          }
+          return { ok: true, versionstamp };
+        },
+      };
+    },
+  };
+}
+
 const built = execFileSync(
   "cargo",
   ["build", "--example", "deno_kv_suite", "--target", "wasm32-unknown-unknown", "--message-format", "json"],
@@ -23,7 +75,8 @@ try {
   initSync({ module: readFileSync(join(out, "suite_bg.wasm")) });
 
   using kv = await Deno.openKv(":memory:");
-  console.log(await conformance(kv));
+  const told = [await conformance(kv), await conformance(counting())];
+  console.log(told.every((said) => said === "it conforms") ? "it conforms" : told.join("\n"));
 
   using other = await Deno.openKv(":memory:");
   await other.set(["other"], "text");
