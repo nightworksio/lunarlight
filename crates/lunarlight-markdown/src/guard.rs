@@ -6,7 +6,6 @@
 //! guard reads the text, or a cheaper parse of it, first.
 
 mod open;
-mod underline;
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -15,6 +14,7 @@ use lunarlight_lines::Ends;
 use markdown::mdast::Node;
 use markdown::{ParseOptions, to_mdast};
 
+use crate::line::{self, Mark, opener, ruled};
 use crate::tree::{self, span};
 use crate::{Error, Kind, Options};
 
@@ -30,17 +30,8 @@ use crate::{Error, Kind, Options};
 /// copied.
 pub(crate) fn stops(text: &str, parser: &dyn Fn() -> ParseOptions) -> Result<(), Error> {
     let parser = parser();
-    underline::underline(text, parser.constructs.gfm_footnote_definition)?;
+    line::underline(text, parser.constructs.gfm_footnote_definition)?;
     open::open(text, parser)
-}
-
-/// Whether `text` has an underline that may underline nothing before text
-/// with an underline of its own, read with no footnotes, which is when the
-/// most lines may be one: a text that [`stops`] refuses as
-/// [`Kind::LooseUnderline`] whatever the parser reads.
-#[cfg(feature = "html")]
-pub(crate) fn loose(text: &str) -> bool {
-    underline::underline(text, false).is_err()
 }
 
 /// Refuses a line that opens more block quotes, list items and footnote
@@ -58,9 +49,9 @@ pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
     for line in lunarlight_lines::split(text, Ends::All) {
         let mut rest = text.as_bytes().get(line.content).unwrap_or_default();
         let mut count = 0_usize;
-        while let Some(opener) = opener(rest, options.gfm) {
-            count = count.saturating_add(usize::from(opener.mark != Mark::Space));
-            rest = rest.get(opener.length..).unwrap_or_default();
+        while let Some((length, mark)) = opener(rest, options.gfm) {
+            count = count.saturating_add(usize::from(mark != Mark::Space));
+            rest = rest.get(length..).unwrap_or_default();
         }
         if count > depth {
             let start = line.whole.start;
@@ -68,74 +59,6 @@ pub(crate) fn markers(text: &str, options: &Options) -> Result<(), Error> {
         }
     }
     Ok(())
-}
-
-/// What may start a line before its text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mark {
-    /// A space or a tab.
-    Space,
-    /// The `>` of a block quote.
-    Quote,
-    /// The marker of a list item.
-    Item,
-    /// `[^label]:`, which opens a footnote's definition.
-    Note,
-}
-
-/// What starts a line: a marker that may open a container, or space before
-/// one.
-struct Opener {
-    /// How many bytes it is.
-    length: usize,
-    /// What it is.
-    mark: Mark,
-}
-
-/// The marker or the space at the start of `rest`, if it is either. A
-/// footnote's definition is one only where `notes` says the parser reads
-/// them.
-fn opener(rest: &[u8], notes: bool) -> Option<Opener> {
-    // A list marker is followed by a space, a tab or the line's end.
-    let spaced = |at: usize| rest.get(at).is_none_or(u8::is_ascii_whitespace);
-    let digits = rest.iter().take_while(|byte| byte.is_ascii_digit()).count();
-    let (length, mark) = match rest.first()? {
-        b' ' | b'\t' => (1, Mark::Space),
-        b'>' => (1, Mark::Quote),
-        b'-' | b'*' | b'+' if spaced(1) => (1, Mark::Item),
-        b'0'..=b'9'
-            if digits <= 9
-                && matches!(rest.get(digits), Some(b'.' | b')'))
-                && spaced(digits.saturating_add(1)) =>
-        {
-            (digits.saturating_add(1), Mark::Item)
-        }
-        b'[' if notes && rest.get(1) == Some(&b'^') => (note(rest)?, Mark::Note),
-        _ => return None,
-    };
-    Some(Opener { length, mark })
-}
-
-/// How long `[^label]:` at the start of `rest` is: up to the first `]`
-/// that no backslash escapes, where a `:` follows it.
-///
-/// The parser asks more of a label, that it holds no space for one. What
-/// it takes as one is taken as one here, which is what the guards need: a
-/// line may be read as opening more than it does, and never less.
-fn note(rest: &[u8]) -> Option<usize> {
-    let mut escaped = false;
-    for (at, byte) in rest.iter().enumerate().skip(2) {
-        match byte {
-            _ if escaped => escaped = false,
-            b'\\' => escaped = true,
-            b']' => {
-                return (rest.get(at.saturating_add(1)) == Some(&b':'))
-                    .then_some(at.saturating_add(2));
-            }
-            _ => {}
-        }
-    }
-    None
 }
 
 /// Refuses an MDX document whose JSX the parser would stop the process on.
@@ -247,15 +170,6 @@ fn endings(text: &str) -> Vec<Range<usize>> {
         }
     }
     found
-}
-
-/// Whether `written` is nothing but `=` or nothing but `-`, and at least
-/// one: what a heading's underline is, between its indent and the spaces
-/// it ends in.
-fn ruled(written: &str) -> bool {
-    ["=", "-"]
-        .into_iter()
-        .any(|mark| !written.is_empty() && written.trim_start_matches(mark).is_empty())
 }
 
 /// `text` with each byte of `ranges` a space. Each is ASCII, so what is

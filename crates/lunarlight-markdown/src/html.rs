@@ -46,7 +46,7 @@ use std::fmt::Write as _;
 use lunarlight_xml::{Element, Event, Options, Reader};
 
 use crate::chat::escape::{SCHEMES, safe_url};
-use crate::{Error, Kind, Limits, guard};
+use crate::{Error, Kind, Limits, line};
 use escape::{escaped, reference, unfinished, unreferenced};
 
 mod escape;
@@ -65,7 +65,7 @@ mod escape;
 /// [`Kind::TooDeep`] for elements nested deeper.
 pub fn markdown(html: &str, limits: Limits) -> Result<String, Error> {
     let fenced = read(html, limits, Writer::new(Form::Markdown))?;
-    if !guard::loose(&fenced) {
+    if !line::loose(&fenced) {
         return Ok(fenced);
     }
     // Outside a code block, a line of `-` is a rule, with a blank line or

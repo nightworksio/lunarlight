@@ -367,22 +367,6 @@ fn a_footnote_s_label_ends_at_the_first_bracket_no_backslash_escapes() {
 }
 
 #[test]
-fn what_starts_a_line_is_told_apart() {
-    let mark = |rest: &str, notes| {
-        opener(rest.as_bytes(), notes).map(|opener| (opener.mark, opener.length))
-    };
-    assert_eq!(mark(" x", false), Some((Mark::Space, 1)));
-    assert_eq!(mark("\tx", false), Some((Mark::Space, 1)));
-    assert_eq!(mark(">x", false), Some((Mark::Quote, 1)));
-    assert_eq!(mark("- x", false), Some((Mark::Item, 1)));
-    assert_eq!(mark("123) x", false), Some((Mark::Item, 4)));
-    assert_eq!(mark("[^ab]: x", true), Some((Mark::Note, 6)));
-    assert_eq!(mark("[^ab]: x", false), None);
-    assert_eq!(mark("x", true), None);
-    assert_eq!(mark("", true), None);
-}
-
-#[test]
 fn a_text_the_parser_stops_on_whatever_it_is_read_as_is_refused() {
     let commonmark = || Options::new().parser();
     let gfm = || Options::new().gfm().parser();

@@ -64,6 +64,7 @@ mod front;
 mod guard;
 #[cfg(feature = "html")]
 pub mod html;
+mod line;
 mod options;
 mod parse;
 #[cfg(feature = "problem")]

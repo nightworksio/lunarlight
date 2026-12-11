@@ -79,7 +79,7 @@ fn starts_with_bracket(content: &str, notes: bool) -> bool {
     let mut rest = content.as_bytes();
     loop {
         let length = match opener(rest, false) {
-            Some(opener) => opener.length,
+            Some((length, _)) => length,
             None if notes => note(rest),
             None => 0,
         };

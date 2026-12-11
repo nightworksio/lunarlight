@@ -22,7 +22,7 @@
 use lunarlight_lines::Ends;
 use markdown::{CompileOptions, Constructs, ParseOptions, to_html_with_options};
 
-use super::{Mark, opener};
+use crate::line::{Mark, opener};
 use crate::{Error, Kind};
 
 /// Refuses a text in which a list ends within another that opens after it.
@@ -268,8 +268,10 @@ impl Start {
             marked: false,
             wild: false,
         };
-        while let Some(opener) = opener(bytes.get(start.length..).unwrap_or_default(), notes) {
-            match opener.mark {
+        while let Some((length, mark)) =
+            opener(bytes.get(start.length..).unwrap_or_default(), notes)
+        {
+            match mark {
                 Mark::Space => tabbed |= bytes.get(start.length) == Some(&b'\t'),
                 Mark::Quote => start.wild = true,
                 Mark::Item if indent => {
@@ -277,9 +279,9 @@ impl Start {
                 }
                 Mark::Item | Mark::Note => {}
             }
-            indent &= opener.mark == Mark::Space;
-            start.marked |= matches!(opener.mark, Mark::Item | Mark::Note);
-            start.length = start.length.saturating_add(opener.length);
+            indent &= mark == Mark::Space;
+            start.marked |= matches!(mark, Mark::Item | Mark::Note);
+            start.length = start.length.saturating_add(length);
         }
         start.wild |= tabbed;
         start
