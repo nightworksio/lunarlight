@@ -363,15 +363,14 @@ impl Frames {
         taken
     }
 
-    /// Wipes what was received once all of it is read.
+    /// Wipes what was received, all of it read: the frames ask for more
+    /// only once no byte of it waits.
     fn emptied(&mut self) {
-        if self.start >= self.end {
-            if let Some(read) = self.inbox.get_mut(..self.end) {
-                read.zeroize();
-            }
-            self.start = 0;
-            self.end = 0;
+        if let Some(read) = self.inbox.get_mut(..self.end) {
+            read.zeroize();
         }
+        self.start = 0;
+        self.end = 0;
     }
 
     /// Ends the socket: nothing more is read, and nothing held is kept.
@@ -409,7 +408,7 @@ impl Frames {
             } else {
                 held(&mut self.message, read, self.most);
                 if self.text == Some(true) {
-                    self.check(false)?;
+                    self.check()?;
                 }
             }
             if let Some(frame) = &mut self.frame {
@@ -559,11 +558,11 @@ impl Frames {
             Opcode::Close => self.closed(),
             Opcode::Text | Opcode::Binary if !fin => Ok(Step::Read),
             Opcode::Text => {
-                self.check(true)?;
                 let bytes = mem::take(&mut *self.message);
                 self.text = None;
                 self.checked = 0;
-                // Checked as it arrived, so it is text; a fault otherwise.
+                // Checked as it arrived, but for a character its last
+                // fragment may cut short, which is read whole here.
                 String::from_utf8(bytes)
                     .map(|text| Step::Arrived(Arrived::Text(text)))
                     .map_err(|refused| {
@@ -604,15 +603,16 @@ impl Frames {
 
     /// Checks the text message's bytes for UTF-8 from where they were last
     /// checked: a byte that can begin or go on with no character fails at
-    /// once, and a character cut short fails only at the message's end.
-    fn check(&mut self, whole: bool) -> Result<(), Fault> {
+    /// once, and a character cut short is left for what arrives next, or
+    /// for the message's end.
+    fn check(&mut self) -> Result<(), Fault> {
         let unchecked = self.message.get(self.checked..).unwrap_or_default();
         match std::str::from_utf8(unchecked) {
             Ok(_) => {
                 self.checked = self.message.len();
                 Ok(())
             }
-            Err(error) if error.error_len().is_some() || whole => Err(Fault::NotText),
+            Err(error) if error.error_len().is_some() => Err(Fault::NotText),
             Err(error) => {
                 self.checked = self.checked.saturating_add(error.valid_up_to());
                 Ok(())
