@@ -180,3 +180,13 @@ regexes = [
     '''^ef1deba56dce48f674a447ccf63b9599258ce87648e5c396f2ef0ca1da460e3b$''',
     '''^pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA$''',
 ]
+
+# The TypeScript WebAuthn twin's test of a stored record: its `key` is a
+# passkey's public key, COSE in base64url, which the record holds as a
+# public key is held. It is the key the crate's own record vectors read.
+[[allowlists]]
+description = "a passkey's public key in the TypeScript WebAuthn record test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^packages/ts/webauthn/test/read\.test\.ts$''']
+regexes = ['''^pQECAyYgASFYIK_voW-XypstI-uGzLZAmNINuQhWBi6yScM6m2cvJt9hIlggkwpWuHovymYzSwNFir-HlxfBLMaO1zKQry4mZHlrkiA$''']
