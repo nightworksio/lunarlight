@@ -220,11 +220,7 @@ impl PrivateKey {
     /// The key as a `PRIVATE KEY` PEM block, a secret named as the key is.
     #[must_use]
     pub fn to_pem(&self) -> Secret<String> {
-        let mut block = pem::armour_held(self.der.expose(), pem::PRIVATE_KEY);
-        match self.name() {
-            Some(name) => Secret::named(name, std::mem::take(&mut *block)),
-            None => Secret::new(std::mem::take(&mut *block)),
-        }
+        pem::armour_private(&self.der)
     }
 }
 

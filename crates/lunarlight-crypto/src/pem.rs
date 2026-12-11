@@ -7,7 +7,8 @@
 //! its DER would sit in a plain `String` or `Vec`, which prints what it
 //! holds and is not zeroed when it is dropped. A private key is read and
 //! written by [`PrivateKey`](crate::PrivateKey), which keeps it in a
-//! [`Secret`](lunarlight_secret::Secret) and its PEM in one too.
+//! [`Secret`] and its PEM in one too, and [`armour_private`] writes the
+//! block of a PKCS#8 key of any kind from a `Secret` into another.
 //!
 //! A label is what RFC 7468 allows (section 3): printable ASCII, with a
 //! single space or hyphen between two other characters, and nothing else.
@@ -20,6 +21,7 @@ use std::fmt;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
 /// The label of a PKCS#8 private key's block.
@@ -129,6 +131,26 @@ impl Pem {
 pub fn armour(label: &str, der: &[u8]) -> Result<String, PemError> {
     public(label)?;
     Ok(std::mem::take(&mut *armour_held(der, label)))
+}
+
+/// The `PRIVATE KEY` block of the PKCS#8 private key `der` (RFC 5958), in
+/// lines of 64 characters, each line ending with `\n`: a secret named as
+/// `der` is, which the caller exposes to write it out.
+///
+/// The DER is written as it is handed over, unread, so a key of any
+/// algorithm has its block, one [`PrivateKey`](crate::PrivateKey) does not
+/// read among them; a key it reads is written by
+/// [`PrivateKey::to_pem`](crate::PrivateKey::to_pem) alike. The block is
+/// built in a buffer of exactly its size, so it leaves no copy of the key
+/// behind in memory that was given back as it grew.
+#[must_use]
+pub fn armour_private(der: &Secret<Vec<u8>>) -> Secret<String> {
+    let mut block = armour_held(der.expose(), PRIVATE_KEY);
+    let block = std::mem::take(&mut *block);
+    match der.name() {
+        Some(name) => Secret::named(name, block),
+        None => Secret::new(block),
+    }
 }
 
 /// The one PEM block that is the whole of `text`, with only whitespace

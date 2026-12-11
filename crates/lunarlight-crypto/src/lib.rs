@@ -62,8 +62,10 @@
 //!   numbers of more than one byte, and never past the bytes it is handed;
 //!   and its writers, which write that spelling and no other.
 //! - [`pem`], the armour around DER (RFC 7468), written and read for
-//!   anything public; a private key's block is refused there, and read and
-//!   written by [`PrivateKey`], which keeps it secret.
+//!   anything public; a private key's block is refused there, read and
+//!   written by [`PrivateKey`], which keeps it secret, and written for a
+//!   PKCS#8 key of any kind by [`pem::armour_private`], from one secret into
+//!   another.
 //! - [`x509`], an X.509 certificate read whole within bounds, and a chain
 //!   of them checked through [`Verifier`] to roots the caller gives, at the
 //!   moment the caller's clock gives: each authority one by its

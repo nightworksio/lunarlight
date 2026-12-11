@@ -163,6 +163,24 @@ fn a_private_key_is_neither_written_nor_read_as_a_plain_block() {
     assert_eq!(super::unarmour(&broken), Err(PemError::Private));
 }
 
+/// A key of any kind, read by nothing here, as a caller made it.
+#[test]
+fn a_private_key_s_block_is_written_into_a_secret_named_as_its_der_is() {
+    let der: Vec<u8> = (0..=99).collect();
+    let block = armour_private(&Secret::named("SIGNING_KEY", der.clone()));
+    assert_eq!(block.name(), Some("SIGNING_KEY"));
+    assert_eq!(format!("{block:?}"), "[REDACTED:SIGNING_KEY]");
+    assert_eq!(block.expose().capacity(), block.expose().len());
+    assert_eq!(*block.expose(), *armour_held(&der, PRIVATE_KEY));
+    assert_eq!(read(block.expose(), PRIVATE_KEY), Some(der));
+    let unnamed = armour_private(&Secret::new(Vec::new()));
+    assert_eq!(unnamed.name(), None);
+    assert_eq!(
+        *unnamed.expose(),
+        "-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----\n"
+    );
+}
+
 #[test]
 fn a_label_is_one_rfc_7468_allows() {
     for label in [

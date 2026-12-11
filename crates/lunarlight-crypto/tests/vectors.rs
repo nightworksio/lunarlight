@@ -57,6 +57,12 @@
 //!   "label", "der" } }`, or the error `armour` for text that is not one
 //!   block with only whitespace around it, `label`, or `private`, which is
 //!   asked before the body is decoded.
+//! - `pem/private/…`: `input` is `{ "der" }`, a PKCS#8 private key's DER in
+//!   base64, and may add `name`, the name of the secret it is in. `expect`
+//!   is `{ "ok": { "label", "lines", "shown" } }`: the label of the block it
+//!   is written as, each line of base64 between its `BEGIN` and its `END`,
+//!   which are left out so that no scanner of secrets takes the vector for
+//!   a leaked key, and how the secret the block is in is shown.
 //! - `cose-key/…`: `input` is `{ "hex" }`, the bytes a `COSE_Key` starts.
 //!   `expect` is `{ "ok": { "cose", "kind", "length", "spki" } }`: the
 //!   algorithm the key names, by the number COSE gives it, which for a
@@ -860,7 +866,10 @@ mod runner {
             Ok(der::read(input))
         } else if case.starts_with("der-write/") {
             Ok(der::write(input))
-        } else if case.starts_with("pem/armour/") || case.starts_with("pem/unarmour/") {
+        } else if case.starts_with("pem/armour/")
+            || case.starts_with("pem/unarmour/")
+            || case.starts_with("pem/private/")
+        {
             der::pem(case, input)
         } else if case.starts_with("cose-key/") {
             cose_key(input)
