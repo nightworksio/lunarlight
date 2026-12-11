@@ -5,15 +5,22 @@ use std::time::Duration;
 use lunarlight_egress::{counted, held_to_addresses};
 use lunarlight_http::{Method, Request};
 
-/// Why `request` cannot be sent with `fetch` as it is, or nothing where it can.
-pub(crate) fn unsendable(request: &Request) -> Option<&'static str> {
+/// Why `request` cannot be sent with `fetch` as it is, or nothing where it can:
+/// first a header that cannot be written as one header, which `fetch` would
+/// refuse in words of its own that may quote it.
+pub(crate) fn unsendable(request: &Request) -> Option<String> {
+    if let Some(refused) = request.headers.unsendable() {
+        return Some(refused.to_string());
+    }
     let bodied = match request.method {
         _ if request.body.is_empty() => None,
         Method::Get => Some("it is a GET with a body, which this host does not send"),
         Method::Head => Some("it is a HEAD with a body, which this host does not send"),
         Method::Post | Method::Put | Method::Patch | Method::Delete => None,
     };
-    held_to_addresses(request.addresses.as_deref()).or(bodied)
+    held_to_addresses(request.addresses.as_deref())
+        .or(bodied)
+        .map(str::to_owned)
 }
 
 /// `limit` in the milliseconds a JavaScript timer takes. One past the longest
@@ -46,20 +53,26 @@ mod tests {
         assert_eq!(unsendable(&request(Method::Get, "")), None);
         assert_eq!(unsendable(&request(Method::Post, "{}")), None);
         assert_eq!(
-            unsendable(&request(Method::Get, "{}")),
+            unsendable(&request(Method::Get, "{}")).as_deref(),
             Some("it is a GET with a body, which this host does not send")
         );
         assert_eq!(unsendable(&request(Method::Head, "")), None);
         assert_eq!(
-            unsendable(&request(Method::Head, "{}")),
+            unsendable(&request(Method::Head, "{}")).as_deref(),
             Some("it is a HEAD with a body, which this host does not send")
+        );
+        let broken = request(Method::Get, "{}").header("X Test", SecretText::plain("a"));
+        assert_eq!(
+            unsendable(&broken).as_deref(),
+            Some("a header's name is a token of RFC 9110, at byte 1"),
+            "a header that cannot be written is said first"
         );
         let held = Request {
             addresses: Some(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]),
             ..request(Method::Get, "")
         };
         assert_eq!(
-            unsendable(&held),
+            unsendable(&held).as_deref(),
             Some("it is held to addresses, and this host looks names up itself")
         );
         let both = Request {
