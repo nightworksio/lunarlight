@@ -1,5 +1,5 @@
-//! What `der/`, `der-write/`, `pem/armour/`, `pem/unarmour/` and
-//! `pem/private/` answer, as the head of the runner writes each.
+//! What `der/`, `der-write/`, `der-tag/`, `pem/armour/`, `pem/unarmour/`
+//! and `pem/private/` answer, as the head of the runner writes each.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -14,15 +14,32 @@ pub(super) fn read(input: &Value) -> Value {
     let mut reader = lunarlight_crypto::der::Reader::new(&bytes);
     let mut elements = Vec::new();
     while let Some(element) = reader.any() {
-        let tag = element.tag();
-        elements.push(json!({
-            "class": tag.class().name(),
-            "constructed": tag.constructed(),
-            "number": tag.number(),
-            "content": hex(element.content()),
-        }));
+        let mut read = tag_of(element.tag());
+        read["content"] = json!(hex(element.content()));
+        elements.push(read);
     }
     json!({ "elements": elements, "rest": hex(reader.rest()) })
+}
+
+/// A tag as a vector writes it: its class by name, its form and its
+/// number.
+fn tag_of(tag: lunarlight_crypto::der::Tag) -> Value {
+    json!({
+        "class": tag.class().name(),
+        "constructed": tag.constructed(),
+        "number": tag.number(),
+    })
+}
+
+/// What `der-tag/` answers: the tag the byte is made into, which `der/`
+/// reads alike from the byte with an empty content after it, or nothing
+/// where it is no tag alone.
+pub(super) fn tag(input: &Value) -> Value {
+    use lunarlight_crypto::der::{Reader, Tag};
+    let byte = u8::try_from(input["byte"].as_u64().unwrap()).unwrap();
+    let made = Tag::from_byte(byte);
+    assert_eq!(made, Reader::new(&[byte, 0x00]).peek());
+    made.map_or(Value::Null, tag_of)
 }
 
 /// What `der-write/` answers: the element it writes, which `der/` reads

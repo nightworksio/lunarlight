@@ -49,6 +49,11 @@
 //!   each in their shortest form, and an integer without the zeros it does
 //!   not need and with one where its first bit is set. Every element it
 //!   writes, `der/` reads back as it was written.
+//! - `der-tag/…`: `input` is `{ "byte" }`, a number from 0 to 255, the one
+//!   byte a tag is made from. `expect` is `{ "ok": { "class",
+//!   "constructed", "number" } }`, the tag it is as `der/` reads it, or
+//!   `{ "ok": null }` where its five low bits are all set and it opens a
+//!   longer tag.
 //! - `pem/armour/…`: `input` is `{ "label", "der" }`, the DER in base64.
 //!   `expect` is `{ "ok": "<the block>" }`, in lines of 64 characters each
 //!   ending with a line feed, or the error `label` for a label RFC 7468
@@ -866,6 +871,8 @@ mod runner {
             Ok(der::read(input))
         } else if case.starts_with("der-write/") {
             Ok(der::write(input))
+        } else if case.starts_with("der-tag/") {
+            Ok(der::tag(input))
         } else if case.starts_with("pem/armour/")
             || case.starts_with("pem/unarmour/")
             || case.starts_with("pem/private/")

@@ -256,6 +256,31 @@ fn a_tag_says_its_class_its_form_and_its_number() {
 }
 
 #[test]
+fn a_tag_is_made_from_its_one_byte_as_it_is_read() {
+    assert_eq!(Tag::from_byte(0x30), Some(Tag::SEQUENCE));
+    assert_eq!(Tag::from_byte(0xa0), Some(Tag::explicit(0)));
+    assert_eq!(Tag::from_byte(0x81), Some(Tag::implicit(1)));
+    assert_eq!(
+        Tag::from_byte(0x5e),
+        Some(Tag::new(Class::Application, false, 30))
+    );
+    assert_eq!(
+        Tag::from_byte(0xfe),
+        Some(Tag::new(Class::Private, true, 30))
+    );
+    // A byte whose five low bits are all set opens a longer tag, which a
+    // number of 0 after it does not make.
+    for byte in 0..=u8::MAX {
+        let made = Tag::from_byte(byte);
+        assert_eq!(made, Reader::new(&[byte, 0x00]).peek(), "{byte:#04x}");
+        assert_eq!(made.is_none(), byte & 0x1f == 0x1f, "{byte:#04x}");
+        if let Some(tag) = made {
+            assert_eq!(tag.identifier(), [byte]);
+        }
+    }
+}
+
+#[test]
 fn what_is_not_read_is_left_as_it_was() {
     let mut reader = Reader::new(&[0x02, 0x01, 0x80, 0x05, 0x00]);
     assert_eq!(reader.unsigned(), None);

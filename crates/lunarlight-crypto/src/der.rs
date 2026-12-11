@@ -127,6 +127,20 @@ impl Tag {
         }
     }
 
+    /// The tag a one-byte identifier is, such as `0x30` for a `SEQUENCE`
+    /// or `0xa0` for `[0]` around another element: its class in the two
+    /// high bits, whether it is constructed in the next, and its number in
+    /// the five low ones, as the reader reads it.
+    ///
+    /// Nothing where the five low bits are all set: that byte opens a tag
+    /// whose number, 31 or more, is written in the bytes after it, so it is
+    /// no tag alone.
+    #[must_use]
+    pub fn from_byte(byte: u8) -> Option<Self> {
+        let number = byte & 0x1f;
+        (number != 0x1f).then(|| Self::new(Class::of(byte), byte & 0x20 != 0, u32::from(number)))
+    }
+
     /// The universal tag of number `number`.
     const fn universal(number: u32, constructed: bool) -> Self {
         Self::new(Class::Universal, constructed, number)
@@ -346,11 +360,11 @@ impl<'a> Reader<'a> {
 /// in its shortest form.
 fn tag(der: &[u8]) -> Option<(Tag, &[u8])> {
     let (&first, mut rest) = der.split_first()?;
+    if let Some(tag) = Tag::from_byte(first) {
+        return Some((tag, rest));
+    }
     let class = Class::of(first);
     let constructed = first & 0x20 != 0;
-    if first & 0x1f != 0x1f {
-        return Some((Tag::new(class, constructed, u32::from(first & 0x1f)), rest));
-    }
     // A number in base 128, most significant group first, every byte but
     // the last with its high bit set. A first group of zero is a byte it
     // does not need, and a number below 31 is written in the first byte.
