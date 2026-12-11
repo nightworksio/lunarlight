@@ -112,10 +112,11 @@ impl RequestPayload {
         let bounds = lunarlight_json::Limits::default()
             .bytes(limits.most_bytes())
             .depth(limits.most_depth());
+        // The text is no longer than the bytes JSON is given, as was checked
+        // above, so JSON refuses it for its depth or for what it says alone.
         let document =
             parse(source, &Options::new().limits(bounds)).map_err(|error| {
                 match error.reason() {
-                    Kind::TooLarge { .. } => PayloadError::TooLarge,
                     Kind::TooDeep { .. } => PayloadError::TooDeep,
                     _ => PayloadError::Unreadable,
                 }
