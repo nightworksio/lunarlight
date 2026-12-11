@@ -9,7 +9,6 @@
 //! the next begins beside it, and the next begins at once where it fails;
 //! the first to connect is taken and the rest are dropped.
 
-use std::collections::VecDeque;
 use std::future::{Future, poll_fn};
 use std::io;
 use std::mem;
@@ -37,47 +36,39 @@ pub(crate) async fn raced<T>(
     let mut waiting = attempts.into_iter();
     let mut running: Vec<Attempt<'_, T>> = Vec::new();
     let mut last = String::from("there is nowhere to connect to");
+    let mut failed = false;
     let mut lead = Box::pin(tokio::time::sleep(head_start));
     poll_fn(move |context| {
-        let mut failed = false;
-        loop {
-            // The next attempt begins where none runs, where one just
-            // failed, or where the one begun last has had its head start.
-            let over =
-                !running.is_empty() && waiting.len() > 0 && lead.as_mut().poll(context).is_ready();
-            if running.is_empty() || failed || over {
-                match waiting.next() {
-                    Some(attempt) => {
-                        running.push(attempt);
-                        lead.as_mut()
-                            .reset(tokio::time::Instant::now() + head_start);
-                    }
-                    None if running.is_empty() => {
-                        return Poll::Ready(Err(mem::take(&mut last)));
-                    }
-                    None => {}
-                }
+        // The next attempt begins where none runs, where one failed since
+        // the last poll, or where the one begun last has had its head start.
+        if waiting.as_slice().is_empty() {
+            if running.is_empty() {
+                return Poll::Ready(Err(mem::take(&mut last)));
             }
-            failed = false;
-            let mut pending = Vec::with_capacity(running.len());
-            for mut attempt in running.drain(..) {
-                match attempt.as_mut().poll(context) {
-                    Poll::Ready(Ok(connected)) => return Poll::Ready(Ok(connected)),
-                    Poll::Ready(Err(error)) => {
-                        last = error.to_string();
-                        failed = true;
-                    }
-                    Poll::Pending => pending.push(attempt),
+        } else if running.is_empty() || failed || lead.as_mut().poll(context).is_ready() {
+            running.extend(waiting.next());
+            lead.as_mut()
+                .reset(tokio::time::Instant::now() + head_start);
+        }
+        failed = false;
+        let mut pending = Vec::with_capacity(running.len());
+        for mut attempt in running.drain(..) {
+            match attempt.as_mut().poll(context) {
+                Poll::Ready(Ok(connected)) => return Poll::Ready(Ok(connected)),
+                Poll::Ready(Err(error)) => {
+                    last = error.to_string();
+                    failed = true;
                 }
-            }
-            running = pending;
-            // Otherwise the head start wakes this where another attempt
-            // waits to begin, and an attempt that runs wakes it as it goes.
-            let woken = waiting.len() > 0 && lead.as_mut().poll(context).is_ready();
-            if !failed && !woken {
-                return Poll::Pending;
+                Poll::Pending => pending.push(attempt),
             }
         }
+        running = pending;
+        // An attempt that runs wakes this as it goes, and the head start
+        // where another waits to begin. A failure is acted on at once.
+        if failed || (!waiting.as_slice().is_empty() && lead.as_mut().poll(context).is_ready()) {
+            context.waker().wake_by_ref();
+        }
+        Poll::Pending
     })
     .await
 }
@@ -87,16 +78,15 @@ pub(crate) async fn raced<T>(
 /// addresses in the order they came.
 pub(crate) fn interleaved(addresses: Vec<SocketAddr>) -> Vec<SocketAddr> {
     let first_is_v6 = addresses.first().is_some_and(SocketAddr::is_ipv6);
-    let total = addresses.len();
-    let (mut first, mut second): (VecDeque<_>, VecDeque<_>) = addresses
+    let (first, second): (Vec<_>, Vec<_>) = addresses
         .into_iter()
         .partition(|address| address.is_ipv6() == first_is_v6);
-    let mut ordered = Vec::with_capacity(total);
-    while !first.is_empty() || !second.is_empty() {
-        ordered.extend(first.pop_front());
-        ordered.extend(second.pop_front());
-    }
-    ordered
+    let turns = first.len().max(second.len());
+    (0..turns)
+        .flat_map(|turn| [first.get(turn), second.get(turn)])
+        .flatten()
+        .copied()
+        .collect()
 }
 
 #[cfg(test)]

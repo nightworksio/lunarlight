@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use super::*;
 
@@ -32,6 +32,15 @@ fn begins(begun: &Arc<AtomicBool>, value: u8) -> Attempt<'static, u8> {
         begun.store(true, Ordering::SeqCst);
         Ok(value)
     })
+}
+
+/// An attempt that never answers, and counts the polls it is given.
+fn counted(polls: &Arc<AtomicUsize>) -> Attempt<'static, u8> {
+    let polls = Arc::clone(polls);
+    Box::pin(poll_fn(move |_| {
+        polls.fetch_add(1, Ordering::SeqCst);
+        Poll::Pending
+    }))
 }
 
 /// What `attempts` come to, failing the case where they take a second.
@@ -74,6 +83,20 @@ async fn an_attempt_that_connects_within_its_head_start_is_raced_by_none() {
     .await;
     assert_eq!(raced, Ok(1));
     assert!(!begun.load(Ordering::SeqCst), "the next attempt began");
+}
+
+#[tokio::test]
+async fn a_race_that_waits_is_polled_only_as_it_is_woken() {
+    let polls = Arc::new(AtomicUsize::new(0));
+    let at_once: Attempt<'static, u8> = Box::pin(std::future::ready(Ok(2)));
+    let raced = race(vec![counted(&polls), at_once], Duration::from_millis(50)).await;
+    assert_eq!(raced, Ok(2));
+    // As it begins, and as the head start wakes the race to begin the next.
+    assert_eq!(
+        polls.load(Ordering::SeqCst),
+        2,
+        "the race spun as it waited"
+    );
 }
 
 #[tokio::test]
