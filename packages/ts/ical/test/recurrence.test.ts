@@ -150,3 +150,23 @@ test('a VTIMEZONE is refused for a year outside four digits, and Tokyo has one o
     }
     expect(timeZone('Asia/Tokyo', 'Asia/Tokyo', 9999, 9999).components()).toHaveLength(1);
 });
+
+test('a zone is written for the years its times say, and a rule without an end or a value no time says none', () => {
+    const file = calendar(
+        'DTSTART;TZID=Europe/Amsterdam:20260105T090000',
+        'RRULE:FREQ=DAILY',
+        'EXDATE;TZID=Europe/Amsterdam;VALUE=DATE:20300106',
+        'RDATE;TZID=Europe/Amsterdam;VALUE=PERIOD:20260107T090000/PT1H',
+    );
+    const zone = file
+        .withTimeZones((name) => name)
+        .component()
+        .components()
+        .find((component) => component.name() === 'VTIMEZONE');
+    const written = zone
+        ?.components()
+        .flatMap((observance) => [observance.find('DTSTART'), observance.find('RDATE')])
+        .flatMap((property) => property?.value().split(',') ?? []);
+    expect(written?.length).toBeGreaterThan(1);
+    expect(written?.every((value) => value.startsWith('2026'))).toBe(true);
+});

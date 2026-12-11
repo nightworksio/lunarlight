@@ -23,6 +23,7 @@ import {
     MOST_PARAMS,
     MOST_PROPERTIES,
     MOST_TIMES_OF_A_RULE,
+    Period,
     Property,
     When,
     fold,
@@ -172,6 +173,24 @@ test('what is written reads back as it was, and an event ends by an end or by a 
         Property.raw('DURATION', 'PT1H'),
     ]);
     expect(refused(() => Event.read(both))).toEqual(['end_and_duration', undefined]);
+    for (const twice of [
+        [Property.raw('DTEND', '20261224'), Property.raw('DTEND', '20261225')],
+        [Property.raw('DURATION', 'PT1H'), Property.raw('DURATION', 'PT2H')],
+        [Property.raw('RECURRENCE-ID', 'x')],
+    ]) {
+        expect(refused(() => Event.read(new Component('VEVENT', twice)))).toEqual([
+            'value',
+            undefined,
+        ]);
+    }
+    // An event read without a UID or a stamp is written without them.
+    const bare = Event.read(new Component('VEVENT', [Property.raw('DTSTART', '20261224')]));
+    expect(
+        bare
+            .toComponent()
+            .properties()
+            .map((property) => property.name()),
+    ).toEqual(['DTSTART']);
 });
 
 test('a time past four digits of years is refused when written', () => {
@@ -181,6 +200,10 @@ test('a time past four digits of years is refused when written', () => {
         Event.new('u', ancient),
         Event.new('u', NOW).withStart(When.date(-1, 1, 1)),
         Event.new('u', new Date('+010000-01-01T00:00:00Z')),
+        Event.new('u', NOW).withRecurrenceId(When.date(-1, 1, 1)),
+        Event.new('u', NOW).withRdate(When.date(-1, 1, 1)),
+        Event.new('u', NOW).withRdate(Period.ending(When.date(-1, 1, 1), When.date(2026, 1, 1))),
+        Event.new('u', NOW).withExdate(When.date(-1, 1, 1)),
     ]) {
         expect(refused(() => event.toComponent())).toEqual(['year', undefined]);
     }
@@ -201,6 +224,7 @@ test('parts that name no time, and counts past a length, are refused', () => {
     ]) {
         expect(made).toThrow(RangeError);
     }
+    expect(() => When.date(2026, 2, 30)).toThrow('the parts name no time');
 });
 
 test('a time has its form, and only a moment in UTC is a moment', () => {
@@ -238,6 +262,10 @@ test('a length has its parts and one spelling', () => {
     expect(new Duration(true, 0, 0).negative).toBe(false);
     expect(new Duration(false, 0, 86_400).toString()).toBe('PT24H');
     expect(Duration.parse('P1D\n')).toBeUndefined();
+    // A length says at least one count, and a `T` at least one after it.
+    for (const empty of ['P', '-P', 'PT', 'P1DT']) {
+        expect(Duration.parse(empty), empty).toBeUndefined();
+    }
 });
 
 test('each limit is set by its name and answered by most', () => {
@@ -286,6 +314,11 @@ test('one calendar is read, more are refused where the second begins, and text i
     const one = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n';
     expect(Calendar.read(one).component().name()).toBe('VCALENDAR');
     expect(refused(() => Calendar.read(one + one))).toEqual(['several', 3]);
+    // A parameter's value that runs to the end of its line leaves the line no value.
+    expect(refused(() => Calendar.read('BEGIN:VCALENDAR\r\nX;A=b\r\nEND:VCALENDAR'))).toEqual([
+        'syntax',
+        2,
+    ]);
     expect(Calendar.readAll(new TextEncoder().encode(one + one))).toHaveLength(2);
     expect(refused(() => Calendar.read(`BEGIN:VCALENDAR\r\nX:a\uD800b\r\nEND:VCALENDAR`))).toEqual([
         'not_text',

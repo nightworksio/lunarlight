@@ -119,6 +119,18 @@ test('a time past the last instant is none, and an end there ends it at its star
     expect(starts(startsPast, '9999-12-29T00:00:00Z', '9999-12-30T22:00:00Z')).toEqual([]);
 });
 
+test('a time a rule walks to past the last instant is none', () => {
+    const daily = event('DTSTART:99991229T000000', 'RRULE:FREQ=DAILY');
+    const expansion = daily.occurrences(
+        new Window(new Date('9999-12-29T00:00:00Z'), new Date(8.64e15)),
+        database,
+    );
+    expect(expansion.occurrences.map((occurrence) => occurrence.starts.toISOString())).toEqual([
+        '9999-12-29T00:00:00.000Z',
+        '9999-12-30T00:00:00.000Z',
+    ]);
+});
+
 test('an override of an event that does not recur is answered beside it', () => {
     const file = calendar(
         'BEGIN:VEVENT',
