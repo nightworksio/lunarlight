@@ -56,7 +56,7 @@ final class SlackTest extends TestCase
             new Session(Secret::of('x'), new Settings()->api('https://p.example/'))->opening()->url->expose(),
         );
         self::assertSame(
-            Session::API . 'apps.connections.open',
+            Session::API . '/apps.connections.open',
             new Session(Secret::of('x'))->opening()->url->expose(),
         );
     }

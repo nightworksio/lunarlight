@@ -50,8 +50,11 @@ use SensitiveParameter;
  */
 final class Session
 {
-    /** Where Slack's Web API is, which the request for a connection goes to where the session is told nowhere else. */
-    public const string API = 'https://slack.com/api/';
+    /**
+     * Where Slack's Web API is, with no `/` at its end, which the request for a connection goes to
+     * where the session is told nowhere else.
+     */
+    public const string API = 'https://slack.com/api';
 
     /** The domain Socket Mode's addresses are under, the only one a session connects to unless it is told others. */
     public const string DOMAIN = 'slack.com';

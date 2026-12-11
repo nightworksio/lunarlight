@@ -191,7 +191,7 @@ final class EdgesTest extends TestCase
             self::assertNotSame($slack, $changed);
         }
         self::assertSame(
-            [SlackSession::API, ['slack.com'], SlackSession::RENEW_BEFORE * 1000],
+            [SlackSession::API . '/', ['slack.com'], SlackSession::RENEW_BEFORE * 1000],
             [$slack->api, $slack->domains, $slack->renew],
         );
         $none = new Limits()->bytes(0)->depth(0);

@@ -15,7 +15,7 @@ use ValueError;
 final class Settings
 {
     /** @internal Where the Web API is, ending in `/`. */
-    public private(set) string $api = Session::API;
+    public private(set) string $api = Session::API . '/';
 
     /**
      * @internal The domains a session connects under.
