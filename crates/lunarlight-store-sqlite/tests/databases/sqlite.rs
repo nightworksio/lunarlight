@@ -203,18 +203,18 @@ fn chain(error: &dyn std::error::Error) -> Vec<String> {
 #[tokio::test]
 async fn what_sqlite_said_is_kept_whole_beside_the_reason() {
     let sql = Sqlite::in_memory().unwrap();
-    let unread = "SELECT 1 FROM notes WHER 1";
+    let unread = "SELECT 1 FROM notes ORDER 1";
     let error = sql.transaction(vec![query(unread)]).await.unwrap_err();
     let said = error.said().unwrap();
     assert_eq!(said.statement(), Some(unread));
-    assert_eq!(said.offset(), Some(25));
+    assert_eq!(said.offset(), Some(26));
     assert_eq!(said.sqlite_code(), Some(1));
     assert_eq!(said.message().expose(), "near \"1\": syntax error");
     assert_eq!(
         chain(&error),
         [
             "the store refused: statement 1: near \"1\": syntax error",
-            "near \"1\": syntax error in SELECT 1 FROM notes WHER 1 at offset 25",
+            "near \"1\": syntax error in SELECT 1 FROM notes ORDER 1 at offset 26",
             "Error code 1: SQL logic error",
         ]
     );
