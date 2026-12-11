@@ -59,6 +59,12 @@ const DEPTH: usize = 2;
 /// with each of its values, and room for what is passed over.
 const ITEMS: usize = 64;
 
+/// The bounds a `COSE_Key` is read within, [`PublicKey::from_cose`]'s: a
+/// reader that finds where a key ends, or reads one member of it before
+/// the key itself, such as an authenticator's data, holds it to the same
+/// ones, so that no key is read whole by one and refused by the other.
+pub const COSE_KEY_LIMITS: Limits = Limits::new().depth(DEPTH).items(ITEMS);
+
 /// A public key read from a `COSE_Key`, with the algorithm it is for and
 /// the bytes it was read from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,8 +109,8 @@ impl PublicKey {
     ///
     /// The keys read are `EC2` on P-256 and P-384, `OKP` on Ed25519, `RSA`
     /// and `AKP` for ML-DSA, each with an `alg` that fits it. `bytes` are
-    /// read within the bounds of the CBOR reader's own limits, the key
-    /// nested at most two deep and in at most 64 items.
+    /// read within [`COSE_KEY_LIMITS`]: the CBOR reader's own bounds, the
+    /// key nested at most two deep and in at most 64 items.
     ///
     /// # Errors
     ///
@@ -117,9 +123,8 @@ impl PublicKey {
     /// the key, a value is not as long as the key's are, or the key
     /// carries a private part.
     pub fn from_cose(bytes: &[u8]) -> Result<CoseKey, KeyError> {
-        let limits = Limits::new().depth(DEPTH).items(ITEMS);
         let document =
-            Document::read_prefix(bytes, limits).map_err(|error| match error.kind() {
+            Document::read_prefix(bytes, COSE_KEY_LIMITS).map_err(|error| match error.kind() {
                 "too_long" | "depth" | "items" => Reason::TooLarge,
                 _ => Reason::Encoding,
             })?;

@@ -136,7 +136,7 @@ pub use agreement::{
 };
 pub use algorithm::{Algorithm, Curve, KeyKind};
 pub use bucket::{bucket, rollout};
-pub use cose::CoseKey;
+pub use cose::{COSE_KEY_LIMITS, CoseKey};
 pub use error::{CryptoError, KeyError, Reason};
 pub use jwk::{Jwk, JwkSet, Limits};
 pub use parts::{DIGEST_LENGTH, Digest, Framing, Parts};
