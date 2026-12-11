@@ -191,14 +191,12 @@ impl Dotenv {
         let back = read.get(key).map(Value::text) == Some(value);
         if !back || read.others(key) != self.others(key) {
             // The setting that opens a quote nothing closes, and not one
-            // whose value, read, starts with a quote, as `K="'"` does.
+            // whose value, read, starts with a quote, as `K="'"` does. A
+            // value written as `set` writes it reads back unless one does.
             let open = self.entries.iter().find(|entry| entry.open);
             let at = open.map_or(0, |entry| entry.start);
-            let refused = Error::new(Kind::Unclosed, &self.text, at);
-            return Err(match open {
-                Some(entry) => refused.about(&[&entry.key]),
-                None => refused,
-            });
+            let keys = open.map(|entry| &entry.key);
+            return Err(Error::new(Kind::Unclosed, &self.text, at).about(keys.as_slice()));
         }
         *self = read;
         Ok(())
