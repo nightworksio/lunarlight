@@ -1,0 +1,41 @@
+{
+  "component": "oauth",
+  "case": "request/again/an-order-then-another",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "password"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "order": [
+      "client_secret"
+    ],
+    "again": {
+      "order": [
+        "client_id"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "client_id=app&grant_type=client_credentials&client_secret=password"
+    }
+  }
+}

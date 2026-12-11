@@ -1,0 +1,29 @@
+{
+  "component": "oauth",
+  "case": "request/again/an-order-named-twice-then-one-that-is-not",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "password"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "order": [
+      "scope",
+      "grant_type",
+      "scope"
+    ],
+    "again": {
+      "order": [
+        "client_id"
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

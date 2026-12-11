@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "request/again/an-agent-with-a-line-break-then-one-without",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "password"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "agent": "app\r\nX-Other: 1",
+    "again": {
+      "agent": "app"
+    }
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

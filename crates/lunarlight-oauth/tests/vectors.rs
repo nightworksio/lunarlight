@@ -19,9 +19,12 @@
 //!   given, `order` lists the names of the parameters written first, in
 //!   its order; `encoding` is `form` or `unreserved`; `within` narrows the
 //!   bytes of the answer that are read; and `agent` is the `User-Agent`
-//!   sent. `expect` is `{ "ok": { "method", "url", "headers", "body" } }`,
-//!   the headers as `[name, value]` pairs in order, and `most`, the bytes
-//!   of the answer that are read, where `within` is given.
+//!   sent. `again`, where it is given, holds `order`, `encoding`, `within`
+//!   and `agent` once more, each given after the first, so that a value
+//!   refused stays refused when another replaces it. `expect` is
+//!   `{ "ok": { "method", "url", "headers", "body" } }`, the headers as
+//!   `[name, value]` pairs in order, and `most`, the bytes of the answer
+//!   that are read, where `within` is given.
 //! - `token/…`: `input` is `{ "status", "headers", "body" }`, the body as
 //!   text or `null` where it was dropped for its length. `expect` is
 //!   `{ "ok": { "access_token", "token_type", "expires_in",
@@ -209,21 +212,9 @@ mod runner {
                 other => panic!("no parameter {other}"),
             };
         }
-        if let Some(order) = input.get("order") {
-            grant = grant.order(&names(order));
-        }
-        if let Some(encoding) = input.get("encoding") {
-            grant = grant.encoding(match text(encoding) {
-                "form" => Encoding::Form,
-                "unreserved" => Encoding::Unreserved,
-                other => panic!("no encoding {other}"),
-            });
-        }
-        if let Some(within) = input.get("within") {
-            grant = grant.within(usize::try_from(within.as_u64().unwrap()).unwrap());
-        }
-        if let Some(agent) = input.get("agent") {
-            grant = grant.identified(text(agent));
+        grant = settings(grant, input);
+        if let Some(again) = input.get("again") {
+            grant = settings(grant, again);
         }
         let request = grant
             .request(text(&input["endpoint"]), &client(&input["client"]))
@@ -243,6 +234,28 @@ mod runner {
             answer["most"] = json!(request.most);
         }
         Ok(answer)
+    }
+
+    /// `grant` with the order, the encoding, the bound and the agent
+    /// `input` gives, each where it gives one.
+    fn settings(mut grant: Grant, input: &Value) -> Grant {
+        if let Some(order) = input.get("order") {
+            grant = grant.order(&names(order));
+        }
+        if let Some(encoding) = input.get("encoding") {
+            grant = grant.encoding(match text(encoding) {
+                "form" => Encoding::Form,
+                "unreserved" => Encoding::Unreserved,
+                other => panic!("no encoding {other}"),
+            });
+        }
+        if let Some(within) = input.get("within") {
+            grant = grant.within(usize::try_from(within.as_u64().unwrap()).unwrap());
+        }
+        if let Some(agent) = input.get("agent") {
+            grant = grant.identified(text(agent));
+        }
+        grant
     }
 
     fn response(input: &Value) -> Response {

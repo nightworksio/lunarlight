@@ -1,0 +1,38 @@
+{
+  "component": "oauth",
+  "case": "request/again/a-bound-then-a-wider-one",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "password"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "within": 16384,
+    "again": {
+      "within": 70000
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=client_credentials&client_id=app&client_secret=password",
+      "most": 16384
+    }
+  }
+}
