@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/algorithm-past-53-bits",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"algorithms\":[9007199254740993]}"
+  },
+  "expect": {
+    "error": "algorithms"
+  }
+}

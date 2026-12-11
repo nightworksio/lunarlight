@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/lifetime-with-a-fraction",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"lifetime\":300.0}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

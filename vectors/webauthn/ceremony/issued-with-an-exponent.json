@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "ceremony/issued-with-an-exponent",
+  "input": {
+    "ceremony": "{\"challenge\":\"eGnCt3LUtY66k3jPjynibPk1qnffDaifqZwL3Ap29-U\",\"issued\":1.8e9,\"type\":\"registration\",\"user\":\"dXNlcg\"}"
+  },
+  "expect": {
+    "error": "ceremony"
+  }
+}

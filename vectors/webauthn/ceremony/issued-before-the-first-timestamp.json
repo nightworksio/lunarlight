@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "ceremony/issued-before-the-first-timestamp",
+  "input": {
+    "ceremony": "{\"challenge\":\"eGnCt3LUtY66k3jPjynibPk1qnffDaifqZwL3Ap29-U\",\"issued\":-377705023202,\"type\":\"registration\",\"user\":\"dXNlcg\"}"
+  },
+  "expect": {
+    "error": "ceremony"
+  }
+}

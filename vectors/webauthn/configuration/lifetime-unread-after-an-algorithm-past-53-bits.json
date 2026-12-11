@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/lifetime-unread-after-an-algorithm-past-53-bits",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"lifetime\":\"300\",\"algorithms\":[-9007199254740993]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

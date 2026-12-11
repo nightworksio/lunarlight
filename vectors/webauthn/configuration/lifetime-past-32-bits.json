@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/lifetime-past-32-bits",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"lifetime\":4294967296}"
+  },
+  "expect": {
+    "error": "lifetime"
+  }
+}
