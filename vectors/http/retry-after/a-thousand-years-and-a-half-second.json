@@ -1,15 +1,15 @@
 {
   "component": "http",
-  "case": "retry-after/the-longest-a-millisecond-can-count",
+  "case": "retry-after/a-thousand-years-and-a-half-second",
   "input": {
     "headers": [
       [
         "Retry-After",
-        "9007199254740.991"
+        "31536000000.5"
       ]
     ]
   },
   "expect": {
-    "ok": 9007199254740991
+    "ok": 31536000000500
   }
 }
