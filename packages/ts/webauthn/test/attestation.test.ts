@@ -2,7 +2,7 @@
 // byte, the roots a relying party is given, and the refusals a certificate or a chain passes on.
 import { base64, hex, sha256 } from '@nightworksio/lunarlight-bytes';
 import { Document } from '@nightworksio/lunarlight-cbor';
-import { PublicKey, x509 } from '@nightworksio/lunarlight-crypto';
+import { PublicKey, der, x509 } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
 
 import {
@@ -15,13 +15,20 @@ import {
     signs,
 } from '../src/android.ts';
 import { nonce } from '../src/apple.ts';
-import { chain, checked, readStatement, rooted, signingAlgorithm } from '../src/attestation.ts';
+import {
+    chain,
+    checked,
+    readAttestationObject,
+    readStatement,
+    rooted,
+    signingAlgorithm,
+} from '../src/attestation.ts';
 import { MOST_STATEMENTS, RelyingParty, WebAuthnError } from '../src/index.ts';
 import { STRENGTH } from '../src/record.ts';
 import { type Configuration, built as settingsOf } from '../src/settings.ts';
+import { Reader } from '../src/reader.ts';
 import {
     TPM_ATTRIBUTES,
-    TpmReader,
     attributes,
     coordinate,
     digest,
@@ -31,15 +38,8 @@ import {
     readPublic,
     signedOver,
 } from '../src/tpm.ts';
+import { cborMap, cborText, fromHex } from './make.ts';
 import { thrown } from './thrown.ts';
-
-/** The bytes `text` writes in hex, spaces passed over. */
-function bytes(text: string): Uint8Array<ArrayBuffer> {
-    const digits = text.replaceAll(' ', '');
-    return Uint8Array.from({ length: digits.length / 2 }, (_, at) =>
-        Number.parseInt(digits.slice(at * 2, at * 2 + 2), 16),
-    );
-}
 
 /** `content` written whole under the one-byte tag `tag`. */
 function wrapped(tag: number, content: Uint8Array): Uint8Array<ArrayBuffer> {
@@ -54,9 +54,14 @@ const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.o
 
 describe('a relying party', () => {
     test('is given each format’s roots once, and roots for a format of chains alone', () => {
-        const root = x509.Certificate.read(bytes(ROOT));
+        const root = x509.Certificate.read(fromHex(ROOT));
         const built = (more: object) => thrown(() => RelyingParty.of({ ...PARTY, ...more }));
         expect(built({ formats: ['none', 'tpm'], roots: { tpm: [root] } })).toBe('taken');
+        // A packed statement is asked for as it was made where a root can vouch for its chain.
+        const options = RelyingParty.of({ ...PARTY, roots: { packed: [root] } })
+            .beginRegistration(new Date(0), { id: Uint8Array.of(1), name: 'a', displayName: '' })
+            .options();
+        expect(options).toContain('"attestation":"direct"');
         expect(built({ roots: { packed: [] } })).toBe('taken');
         expect(built({ roots: { none: [root] } })).toBe('roots');
         expect(built({ roots: { apple: [root] } })).toBe('roots');
@@ -76,12 +81,50 @@ describe('a relying party', () => {
         expect(built({ formats: [] })).toBe('formats');
         const json = (roots: unknown) =>
             thrown(() => RelyingParty.fromJson(JSON.stringify({ ...PARTY, roots })));
-        expect(json({ packed: [base64(bytes(ROOT))] })).toBe('taken');
+        expect(json({ packed: [base64(fromHex(ROOT))] })).toBe('taken');
         expect(json({ packed: ['*'] })).toBe('roots');
-        expect(json({ packed: [base64(bytes('3000'))] })).toBe('roots');
+        expect(json({ packed: [base64(fromHex('3000'))] })).toBe('roots');
         expect(json(null)).toBe('configuration');
+        // A list of roots of a format that is none, beside one of a format there is.
+        expect(json({ packed: [], tpm2: [] })).toBe('roots');
+        expect(built({ roots: { packed: [], tpm2: [] } })).toBe('roots');
         expect(json([])).toBe('configuration');
     });
+});
+
+test('the attestation object is a map of its three members alone, each of its type', () => {
+    const object = (...pairs: (readonly [string, string])[]) =>
+        thrown(() =>
+            readAttestationObject(
+                Uint8Array.from(
+                    cborMap(pairs.map(([name, value]) => [cborText(name), [...fromHex(value)]])),
+                ),
+            ),
+        );
+    const fmt = ['fmt', '646e6f6e65'] as const;
+    const statement = ['attStmt', 'a0'] as const;
+    const data = ['authData', '4100'] as const;
+    expect(object(fmt, statement, data)).toBe('taken');
+    expect(object(['fmt', '68636f6d706f756e64'], ['attStmt', '80'], data)).toBe('taken');
+    for (const pairs of [
+        // A member more, in its place in CBOR's order of keys.
+        [fmt, ['more', '00'], statement, data],
+        [fmt, statement],
+        [fmt, data],
+        [statement, data],
+        [['fmt', '00'], statement, data],
+        [fmt, ['attStmt', '80'], data],
+        [['fmt', '68636f6d706f756e64'], statement, data],
+        [fmt, statement, ['authData', '6100']],
+    ] as const) {
+        expect(object(...pairs), JSON.stringify(pairs)).toBe('attestation_object');
+    }
+    for (const written of ['', 'ff', '80', 'a0ff']) {
+        expect(
+            thrown(() => readAttestationObject(fromHex(written))),
+            written,
+        ).toBe('attestation_object');
+    }
 });
 
 describe('a statement', () => {
@@ -89,6 +132,10 @@ describe('a statement', () => {
         for (const format of ['none', 'compound'] as const) {
             expect(await attested(format, 'ff')).toBe('attestation_statement');
         }
+        // A statement of none is an empty map, and nothing else.
+        expect(await attested('none', 'a0')).toBe('none');
+        expect(await attested('none', '80')).toBe('attestation_statement');
+        expect(await attested('none', 'a10102')).toBe('attestation_statement');
     });
 
     test('of a compound attestation is two to four statements, each of a format allowed', async () => {
@@ -123,6 +170,8 @@ describe('a statement', () => {
             expect(await attested('compound', `82${none}${second}`, allowed), second).toBe(kind);
         }
         // Each is read and allowed before any is checked.
+        const listed = `82a263666d74646e6f6e656761747453746d7480${emptyOf('tpm')}`;
+        expect(await attested('compound', listed, allowed)).toBe('attestation_statement');
         const unread = `83a263666d74646e6f6e656761747453746d74a163736967f6${none}${emptyOf('tpm')}`;
         expect(await attested('compound', unread, allowed)).toBe('format_not_allowed');
     });
@@ -133,20 +182,23 @@ describe('a statement', () => {
 
     const every = ['ver', 'alg', 'x5c', 'sig', 'certInfo', 'pubArea'];
     const read = (cbor: string, names: readonly string[] = every) =>
-        thrown(() => readStatement(Document.read(bytes(cbor)).root(), names));
+        thrown(() => readStatement(Document.read(fromHex(cbor)).root(), names));
 
     test('holds its format’s members, each of its type', () => {
         const whole =
             'a663616c67266373696741006376657263322e3063783563824100410167707562' +
             '41726561406863657274496e666f40';
-        const statement = readStatement(Document.read(bytes(whole)).root(), every);
+        const statement = readStatement(Document.read(fromHex(whole)).root(), every);
         expect(statement.alg).toBe(-7n);
         expect(statement.ver).toBe('2.0');
-        expect([statement.x5c?.own, statement.x5c?.above]).toEqual([bytes('00'), [bytes('01')]]);
+        expect([statement.x5c?.own, statement.x5c?.above]).toEqual([
+            fromHex('00'),
+            [fromHex('01')],
+        ]);
         expect([statement.certInfo, statement.pubArea, statement.sig]).toEqual([
             new Uint8Array(),
             new Uint8Array(),
-            bytes('00'),
+            fromHex('00'),
         ]);
         expect(read(whole, every.slice(0, 5))).toBe('attestation_statement');
         for (const [name, value] of [
@@ -165,7 +217,7 @@ describe('a statement', () => {
 
     test('carries one to ten certificates, each bytes', () => {
         const length = (cbor: string) => {
-            const x5c = chain(Document.read(bytes(cbor)).root());
+            const x5c = chain(Document.read(fromHex(cbor)).root());
             return x5c === undefined ? undefined : 1 + x5c.above.length;
         };
         expect(length('8140')).toBe(1);
@@ -196,7 +248,7 @@ test('a chain that is not one passes its own refusal on', async () => {
     // Past the last day the root holds.
     const now = new Date(Date.UTC(3500, 0, 1));
     const trust = { roots: [], unrooted: 'refused', keystore: 'hardware', now } as const;
-    const root = x509.Certificate.read(bytes(ROOT));
+    const root = x509.Certificate.read(fromHex(ROOT));
     const refused = await rooted(() => Promise.resolve(true), trust, [root], true).catch(
         (error: unknown) => error,
     );
@@ -223,22 +275,22 @@ describe('a TPM', () => {
         '2a0b024c7f4b72072a1f96bd30a7261aae9571dd39870eb29e55c0941c6b08e89629a1ea1216aa64ce57c2807bf3901a';
     const sized = (content: Uint8Array) =>
         Uint8Array.of(content.length >> 8, content.length & 0xff, ...content);
-    const start = (kind: string) => bytes(`${kind} 000b 00060472 0000 0010`);
+    const start = (kind: string) => fromHex(`${kind} 000b 00060472 0000 0010`);
     const modulus = new Uint8Array(256).fill(0xc5);
     const rsa = (scheme: string, bits: string, exponent: string) =>
         Uint8Array.of(
             ...start('0001'),
-            ...bytes(scheme),
-            ...bytes(bits),
-            ...bytes(exponent),
+            ...fromHex(scheme),
+            ...fromHex(bits),
+            ...fromHex(exponent),
             ...sized(modulus),
         );
     const ecc = (scheme: string, curve: string, kdf: string, x: Uint8Array, y: Uint8Array) =>
         Uint8Array.of(
             ...start('0023'),
-            ...bytes(scheme),
-            ...bytes(curve),
-            ...bytes(kdf),
+            ...fromHex(scheme),
+            ...fromHex(curve),
+            ...fromHex(kdf),
             ...sized(x),
             ...sized(y),
         );
@@ -247,12 +299,12 @@ describe('a TPM', () => {
         const key = PublicKey.rsa(modulus, Uint8Array.of(1, 0, 1));
         for (const scheme of ['0010', '0014000b', '0016000c']) {
             const read = readPublic(rsa(scheme, '0800', '00000000'));
-            expect(read?.key.equals(key)).toBe(true);
-            expect([read?.nameAlg, read?.name]).toEqual([0x000b, 'SHA-256']);
+            expect(read.key.equals(key)).toBe(true);
+            expect([read.nameAlg, read.name]).toEqual([0x000b, 'SHA-256']);
         }
-        expect(readPublic(rsa('0010', '0800', '00010001'))?.key.equals(key)).toBe(true);
+        expect(readPublic(rsa('0010', '0800', '00010001')).key.equals(key)).toBe(true);
         expect(
-            readPublic(rsa('0010', '0800', '00000003'))?.key.equals(
+            readPublic(rsa('0010', '0800', '00000003')).key.equals(
                 PublicKey.rsa(modulus, Uint8Array.of(3)),
             ),
         ).toBe(true);
@@ -263,19 +315,19 @@ describe('a TPM', () => {
             rsa('00140012', '0800', '00000000'),
             Uint8Array.of(...rsa('0010', '0800', '00000000'), 0),
         ]) {
-            expect(readPublic(area)).toBeUndefined();
+            expect(thrown(() => readPublic(area))).toBe('pub_area');
         }
     });
 
     test('describes an elliptic curve key', () => {
-        const [x, y] = [bytes(P256_X), bytes(P256_Y)];
+        const [x, y] = [fromHex(P256_X), fromHex(P256_Y)];
         const key = PublicKey.ec('P-256', Uint8Array.of(4, ...x, ...y));
         for (const scheme of ['0010', '0018000b']) {
-            expect(readPublic(ecc(scheme, '0003', '0010', x, y))?.key.equals(key)).toBe(true);
+            expect(readPublic(ecc(scheme, '0003', '0010', x, y)).key.equals(key)).toBe(true);
         }
-        const [x384, y384] = [bytes(P384_X), bytes(P384_Y)];
+        const [x384, y384] = [fromHex(P384_X), fromHex(P384_Y)];
         expect(
-            readPublic(ecc('0010', '0004', '0010', x384, y384))?.key.equals(
+            readPublic(ecc('0010', '0004', '0010', x384, y384)).key.equals(
                 PublicKey.ec('P-384', Uint8Array.of(4, ...x384, ...y384)),
             ),
         ).toBe(true);
@@ -283,9 +335,11 @@ describe('a TPM', () => {
             ecc('0010', '0005', '0010', x, y),
             ecc('0010', '0003', '0020', x, y),
             ecc('0014000b', '0003', '0010', x, y),
+            ecc('0016000b', '0003', '0010', x, y),
+            ecc('00180012', '0003', '0010', x, y),
             ecc('0010', '0003', '0010', Uint8Array.of(0, ...x), y),
         ]) {
-            expect(readPublic(area)).toBeUndefined();
+            expect(thrown(() => readPublic(area))).toBe('pub_area');
         }
     });
 
@@ -298,10 +352,10 @@ describe('a TPM', () => {
         ] as const) {
             const changed = Uint8Array.from(area);
             changed[at] = byte;
-            expect(readPublic(changed)).toBeUndefined();
+            expect(thrown(() => readPublic(changed))).toBe('pub_area');
         }
         for (let cut = 0; cut < area.length; cut += 1) {
-            expect(readPublic(area.subarray(0, cut))).toBeUndefined();
+            expect(thrown(() => readPublic(area.subarray(0, cut)))).toBe('pub_area');
         }
     });
 
@@ -311,7 +365,6 @@ describe('a TPM', () => {
         );
         expect(coordinate(new Uint8Array(48).fill(7), 'P-384')).toEqual(new Uint8Array(48).fill(7));
         expect(coordinate(new Uint8Array(33), 'P-256')).toBeUndefined();
-        expect(coordinate(undefined, 'P-256')).toBeUndefined();
     });
 
     test('names each hash by its algorithm or its number', async () => {
@@ -337,8 +390,8 @@ describe('a TPM', () => {
     test('signs what it attests, named and of this ceremony', () => {
         const attest = (magic: string, kind: string) =>
             Uint8Array.of(
-                ...bytes(magic),
-                ...bytes(kind),
+                ...fromHex(magic),
+                ...fromHex(kind),
                 ...sized(Uint8Array.of(1)),
                 ...sized(Uint8Array.of(2)),
                 ...new Uint8Array(25),
@@ -347,12 +400,14 @@ describe('a TPM', () => {
             );
         const info = attest('ff544347', '8017');
         const read = readAttest(info);
-        expect([read?.extraData, read?.name]).toEqual([Uint8Array.of(2), Uint8Array.of(3)]);
-        expect(readAttest(attest('ff544348', '8017'))).toBeUndefined();
-        expect(readAttest(attest('ff544347', '8014'))).toBeUndefined();
-        expect(readAttest(Uint8Array.of(...info, 0))).toBeUndefined();
-        for (let cut = 0; cut < info.length; cut += 1) {
-            expect(readAttest(info.subarray(0, cut))).toBeUndefined();
+        expect([read.extraData, read.name]).toEqual([Uint8Array.of(2), Uint8Array.of(3)]);
+        for (const refused of [
+            attest('ff544348', '8017'),
+            attest('ff544347', '8014'),
+            Uint8Array.of(...info, 0),
+            ...Array.from({ length: info.length }, (_, cut) => info.subarray(0, cut)),
+        ]) {
+            expect(thrown(() => readAttest(refused))).toBe('cert_info');
         }
     });
 
@@ -381,17 +436,19 @@ describe('a TPM', () => {
         const names = (...parts: Uint8Array[]) =>
             wrapped(0x30, Uint8Array.of(...parts.flatMap((part) => [...part])));
         const together = directory([[maker, model, version]]);
-        const dns = bytes('820361 2e62');
+        const dns = fromHex('820361 2e62');
         expect(namesTheTpm(names(together))).toBe(true);
         expect(namesTheTpm(names(directory([[version], [model], [maker]])))).toBe(true);
         expect(namesTheTpm(names(dns, together))).toBe(true);
         expect(namesTheTpm(names(directory([[maker, version]])))).toBe(false);
         expect(namesTheTpm(names(dns))).toBe(false);
         expect(namesTheTpm(together)).toBe(false);
-        expect(namesTheTpm(names(bytes('a4020500')))).toBe(false);
-        expect(namesTheTpm(names(bytes('a400')))).toBe(false);
-        expect(namesTheTpm(names(together, bytes('05')))).toBe(false);
-        const name = (content: string) => wrapped(0x30, bytes(content));
+        expect(namesTheTpm(names(fromHex('a4020500')))).toBe(false);
+        expect(namesTheTpm(names(fromHex('a400')))).toBe(false);
+        expect(namesTheTpm(names(together, fromHex('05')))).toBe(false);
+        expect(namesTheTpm(names(together, fromHex('a4020500')))).toBe(false);
+        expect(attributes(fromHex('0500'))).toBeUndefined();
+        const name = (content: string) => wrapped(0x30, fromHex(content));
         expect(attributes(name('310830060601020c0178'))).toEqual([Uint8Array.of(2)]);
         expect(attributes(name('3000'))).toBeUndefined();
         expect(attributes(name('3105300306012a'))).toBeUndefined();
@@ -399,27 +456,54 @@ describe('a TPM', () => {
         expect(attributes(name('3103310100'))).toBeUndefined();
     });
 
-    test('reads no further than its bytes', () => {
-        expect(new TpmReader(Uint8Array.of(1)).u16()).toBeUndefined();
-        const reader = new TpmReader(Uint8Array.of(1, 2, 3));
-        expect([reader.u32(), reader.u16(), reader.end()]).toEqual([undefined, 0x0102, false]);
-        expect(new TpmReader(Uint8Array.of(0, 3, 1, 2)).sized()).toBeUndefined();
-        expect(new TpmReader(new Uint8Array()).scheme(0x0014)).toBe(false);
+    test('reads no further than its bytes, and refuses each read that runs out', () => {
+        const reader = new Reader(Uint8Array.of(9, 1, 2, 3, 4, 5, 6, 7, 0, 1, 8, 7), 'pub_area');
+        expect([reader.byte(), reader.u16(), reader.u32()]).toEqual([9, 0x0102, 0x03040506]);
+        expect([reader.take(0), reader.left()]).toEqual([
+            new Uint8Array(),
+            Uint8Array.of(7, 0, 1, 8, 7),
+        ]);
+        expect(reader.take(1)).toEqual(Uint8Array.of(7));
+        expect(reader.sized()).toEqual(Uint8Array.of(8));
+        expect(
+            thrown(() => {
+                reader.end();
+            }),
+        ).toBe('pub_area');
+        expect(reader.take(1)).toEqual(Uint8Array.of(7));
+        expect(
+            thrown(() => {
+                reader.end();
+            }),
+        ).toBe('taken');
+        // A read past the end is refused, whatever the buffer holds beyond the bytes read.
+        const within = Uint8Array.of(0xff, 1, 2, 3, 0xff).subarray(1, 4);
+        for (const read of [
+            (from: Reader) => from.take(4),
+            (from: Reader) => from.u32(),
+            (from: Reader) => [from.u16(), from.u16()],
+            (from: Reader) => [from.take(3), from.byte()],
+            (from: Reader) => from.sized(),
+        ]) {
+            expect(thrown(() => read(new Reader(within, 'cert_info')))).toBe('cert_info');
+        }
+        expect(new Reader(within, 'cert_info').take(3)).toEqual(Uint8Array.of(1, 2, 3));
+        expect(new Reader(Uint8Array.of(0, 1, 2), 'cert_info').sized()).toEqual(Uint8Array.of(2));
     });
 });
 
 describe('an Android key', () => {
     const SIGNS = 'a1053103020102bf853e03020100';
-    const list = (fields: string) => wrapped(0x30, bytes(fields));
+    const list = (fields: string) => wrapped(0x30, fromHex(fields));
     const described = (levels: readonly [number, number], software: string, hardware: string) =>
         wrapped(
             0x30,
             Uint8Array.of(
-                ...bytes('0202012c'),
+                ...fromHex('0202012c'),
                 0x0a,
                 0x01,
                 levels[0],
-                ...bytes('0202012c'),
+                ...fromHex('0202012c'),
                 0x0a,
                 0x01,
                 levels[1],
@@ -447,8 +531,19 @@ describe('an Android key', () => {
         }
         expect(readDescription(described([3, 1], '', SIGNS))).toBeUndefined();
         expect(readDescription(described([1, 1], '05', SIGNS))).toBeUndefined();
-        const kept = bytes('3005 0202012c 0a');
+        const kept = fromHex('3005 0202012c 0a');
         expect(readDescription(kept)).toBeUndefined();
+        // Each field is read in its place: neither version, nor the key's unique id, is passed over.
+        const fields = (whole: Uint8Array<ArrayBuffer>) => {
+            const read = new der.Reader(der.whole(whole, der.SEQUENCE));
+            return Array.from({ length: 8 }, () => read.any()?.encoded ?? new Uint8Array());
+        };
+        const all = fields(value);
+        for (const left of [0, 2, 5]) {
+            const without = all.filter((_, at) => at !== left).flatMap((field) => [...field]);
+            const read = readDescription(wrapped(0x30, Uint8Array.from(without)));
+            expect(read, String(left)).toBeUndefined();
+        }
     });
 
     test('is in hardware where both levels and the hardware’s list say so', () => {
@@ -469,15 +564,20 @@ describe('an Android key', () => {
         expect(read([1, 1], '', 'a1053103020102')).toEqual([false, false]);
         expect(read([1, 1], '', 'bf853e03020100')).toEqual([false, false]);
         expect(read([1, 1], '', 'a1083106020102020103bf853e03020100')).toEqual([false, false]);
+        // An origin and a purpose are each one byte.
+        expect(read([1, 1], '', 'a1053103020102bf853e0402020000')).toEqual([false, false]);
+        expect(read([1, 1], '', 'a10631040202 0200 bf853e03020100')).toEqual([false, false]);
     });
 
     test('lists each field read here once', () => {
-        const read = (fields: string) => readAuthorizations(bytes(fields))?.allApplications;
+        const read = (fields: string) => readAuthorizations(fromHex(fields))?.allApplications;
         expect(read('')).toBe(false);
         expect(read(SIGNS)).toBe(false);
         expect(read('bf84580205000302ff')).toBeUndefined();
         expect(read('bf8458020500')).toBe(true);
         expect(read('a203020101bf8458020500')).toBe(true);
+        // A field not read here may be given twice.
+        expect(read('a203020103a203020103')).toBe(false);
         for (const fields of [
             'a1053103020102a1053103020102',
             'bf8458020500bf8458020500',
@@ -492,14 +592,15 @@ describe('an Android key', () => {
             expect(read(fields), fields).toBeUndefined();
         }
         expect(readAuthorizations(undefined)).toBeUndefined();
-        expect(integers(bytes('3106020102020103'))).toEqual([Uint8Array.of(2), Uint8Array.of(3)]);
-        expect(integers(bytes('3100'))).toEqual([]);
-        expect(integers(bytes('3003020102'))).toBeUndefined();
-        expect(integers(bytes('31020500'))).toBeUndefined();
-        expect(integers(bytes('310302010200'))).toBeUndefined();
+        expect(integers(fromHex('3106020102020103'))).toEqual([Uint8Array.of(2), Uint8Array.of(3)]);
+        expect(integers(fromHex('3100'))).toEqual([]);
+        expect(integers(fromHex('3003020102'))).toBeUndefined();
+        expect(integers(fromHex('31020500'))).toBeUndefined();
+        expect(integers(fromHex('310302010200'))).toBeUndefined();
         expect(signs([Uint8Array.of(2)])).toBe(true);
         expect(signs([Uint8Array.of(2), Uint8Array.of(3)])).toBe(false);
         expect(signs([])).toBe(false);
+        expect(signs([Uint8Array.of(2, 0)])).toBe(false);
         expect([level(Uint8Array.of(0)), level(Uint8Array.of(2))]).toEqual([0, 2]);
         expect([level(Uint8Array.of(3)), level(Uint8Array.of(0, 1)), level(undefined)]).toEqual([
             undefined,
@@ -512,7 +613,7 @@ describe('an Android key', () => {
 test('Apple’s nonce is the one octet string inside tag one', () => {
     const value = new Uint8Array(32).fill(7);
     const named = (head: string, more = '') =>
-        nonce(Uint8Array.of(...bytes(head), ...value, ...bytes(more)));
+        nonce(Uint8Array.of(...fromHex(head), ...value, ...fromHex(more)));
     expect(named('3024a1220420')).toEqual(value);
     expect(named('30220420')).toBeUndefined();
     expect(named('3024a2220420')).toBeUndefined();
@@ -539,7 +640,7 @@ async function attested(
         return await checked(
             () => Promise.resolve(true),
             format,
-            bytes(cbor),
+            fromHex(cbor),
             {} as Parameters<typeof checked>[3],
             settingsOf({ ...PARTY, ...more }),
             new Date(1_800_000_000_000),

@@ -1,6 +1,6 @@
 // What a relying party keeps of a passkey once it is registered.
 
-import { jsonObject, utf8, uuidText } from '@nightworksio/lunarlight-bytes';
+import { utf8, uuidText } from '@nightworksio/lunarlight-bytes';
 import { type CoseKey, base64url, fromCose } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -10,8 +10,9 @@ import {
     MOST_TRANSPORTS,
     MOST_USER_BYTES,
 } from './bounds.ts';
-import { coseKey, decoded, fromUuid, integer } from './encoding.ts';
-import { WebAuthnError } from './error.ts';
+import { I64, coseKey, fromUuid } from './encoding.ts';
+import { readOr } from './error.ts';
+import { JsonObject } from './object.ts';
 import { FORMATS, type Format } from './settings.ts';
 
 /**
@@ -33,12 +34,12 @@ const ATTESTATIONS: readonly Attestation[] = ['none', 'self', 'certified', 'unce
  */
 export const STRENGTH: readonly Attestation[] = ['none', 'self', 'uncertified', 'certified'];
 
-/** A transport's name: lower-case letters, digits and hyphens. */
-const TRANSPORT = new RegExp(`^[a-z0-9-]{1,${MOST_TRANSPORT_CHARS}}$`, 'u');
-
-/** Whether `name` is written as a transport's name is. */
+/**
+ * Whether `name` is written as a transport's name is: lower-case letters, digits and hyphens, at
+ * most {@link MOST_TRANSPORT_CHARS} of them.
+ */
 export function isTransport(name: string): boolean {
-    return TRANSPORT.test(name);
+    return name.length <= MOST_TRANSPORT_CHARS && /^[a-z0-9-]+$/u.test(name);
 }
 
 /** A record's members, as {@link CredentialRecord} holds them. */
@@ -171,88 +172,43 @@ export class CredentialRecord {
      * not a COSE key of its algorithm.
      */
     static fromJson(json: string | Uint8Array): CredentialRecord {
-        const record = read(typeof json === 'string' ? utf8(json) : json);
-        if (record === undefined) {
-            throw new WebAuthnError('record');
+        const members = JsonObject.read(
+            typeof json === 'string' ? utf8(json) : json,
+            MOST_RECORD_BYTES,
+            'record',
+        );
+        // Whether the passkey can be found with no id named is not always known, and is written as
+        // `null` or left out then.
+        const discoverable =
+            (members.value('discoverable') ?? null) === null
+                ? undefined
+                : members.flag('discoverable');
+        const record = new CredentialRecord({
+            id: members.bytes('id', 1, MOST_ID_BYTES),
+            user: members.bytes('user', 1, MOST_USER_BYTES),
+            key: members.bytes('key'),
+            // An algorithm past what a number holds exactly is no algorithm there is, and refused
+            // below as one, as the crate refuses it.
+            algorithm: Number(members.integer('algorithm', I64)),
+            signCount: Number(members.integer('sign_count', U32)),
+            uvInitialized: members.flag('uv_initialized'),
+            backupEligible: members.flag('backup_eligible'),
+            backupState: members.flag('backup_state'),
+            transports: kept(members.list('transports')) ?? members.refuse(),
+            aaguid: fromUuid(members.text('aaguid')) ?? members.refuse(),
+            format: FORMATS.find((name) => name === members.text('format')) ?? members.refuse(),
+            attestation:
+                ATTESTATIONS.find((name) => name === members.text('attestation')) ??
+                members.refuse(),
+            discoverable,
+        });
+        const key = readOr('record', () => record.publicKey());
+        if (key.length() !== record.key.length || fromCose(record.algorithm) !== key.algorithm()) {
+            members.refuse();
         }
         return record;
     }
 }
-
-/** The record `json` writes, where it is one. */
-function read(json: Uint8Array): CredentialRecord | undefined {
-    const members = json.length > MOST_RECORD_BYTES ? undefined : jsonObject(json, true);
-    if (members === undefined) {
-        return undefined;
-    }
-    const discoverable = members['discoverable'];
-    if (discoverable !== undefined && discoverable !== null && typeof discoverable !== 'boolean') {
-        return undefined;
-    }
-    const id = decoded(members['id']);
-    const user = decoded(members['user']);
-    const key = decoded(members['key']);
-    // An algorithm past what a number holds exactly is no algorithm there is, and refused below
-    // as one, as the crate refuses it.
-    const algorithm = integer(members['algorithm'], SAFE);
-    const signCount = integer(members['sign_count'], U32);
-    const uvInitialized = members['uv_initialized'];
-    const backupEligible = members['backup_eligible'];
-    const backupState = members['backup_state'];
-    const transports = kept(members['transports']);
-    const aaguid = typeof members['aaguid'] === 'string' ? fromUuid(members['aaguid']) : undefined;
-    const format = FORMATS.find((name) => name === members['format']);
-    const attestation = ATTESTATIONS.find((name) => name === members['attestation']);
-    if (
-        id === undefined ||
-        id.length === 0 ||
-        id.length > MOST_ID_BYTES ||
-        user === undefined ||
-        user.length === 0 ||
-        user.length > MOST_USER_BYTES ||
-        key === undefined ||
-        algorithm === undefined ||
-        signCount === undefined ||
-        typeof uvInitialized !== 'boolean' ||
-        typeof backupEligible !== 'boolean' ||
-        typeof backupState !== 'boolean' ||
-        transports === undefined ||
-        aaguid === undefined ||
-        format === undefined ||
-        attestation === undefined
-    ) {
-        return undefined;
-    }
-    const record = new CredentialRecord({
-        id,
-        user,
-        key,
-        algorithm: Number(algorithm),
-        signCount: Number(signCount),
-        uvInitialized,
-        backupEligible,
-        backupState,
-        transports,
-        aaguid,
-        format,
-        attestation,
-        discoverable: discoverable ?? undefined,
-    });
-    try {
-        const read = record.publicKey();
-        return read.length() === key.length && fromCose(record.algorithm) === read.algorithm()
-            ? record
-            : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
-/** The integers a number holds exactly. */
-const SAFE: readonly [bigint, bigint] = [
-    BigInt(Number.MIN_SAFE_INTEGER),
-    BigInt(Number.MAX_SAFE_INTEGER),
-];
 
 /** The integers a `u32` holds, which a signature counter is. */
 const U32: readonly [bigint, bigint] = [0n, 0xffff_ffffn];
@@ -261,14 +217,12 @@ const U32: readonly [bigint, bigint] = [0n, 0xffff_ffffn];
  * The transports a record keeps: each a transport's name, none twice, at most
  * {@link MOST_TRANSPORTS}.
  */
-function kept(value: unknown): readonly string[] | undefined {
-    if (!Array.isArray(value) || value.length > MOST_TRANSPORTS) {
-        return undefined;
-    }
-    const names = value as readonly unknown[];
-    return names.every(
-        (name, at) => typeof name === 'string' && isTransport(name) && names.indexOf(name) === at,
-    )
+function kept(names: readonly unknown[]): readonly string[] | undefined {
+    return names.length <= MOST_TRANSPORTS &&
+        names.every(
+            (name, at) =>
+                typeof name === 'string' && isTransport(name) && names.indexOf(name) === at,
+        )
         ? (names as readonly string[])
         : undefined;
 }

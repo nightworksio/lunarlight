@@ -1,11 +1,11 @@
 // The client data: what the browser says of the ceremony it ran, which the authenticator signs the
 // hash of.
 
-import { jsonObject } from '@nightworksio/lunarlight-bytes';
 import { base64url } from '@nightworksio/lunarlight-crypto';
 
 import { MOST_CLIENT_DATA_BYTES } from './bounds.ts';
 import { refuse } from './error.ts';
+import { JsonObject } from './object.ts';
 import type { Settings } from './settings.ts';
 
 /** The client data's `type` of a registration. */
@@ -27,21 +27,13 @@ export function checkClientData(
     type: string,
     challenge: Uint8Array,
 ): void {
-    const members = bytes.length > MOST_CLIENT_DATA_BYTES ? undefined : jsonObject(bytes);
-    const written = members?.['type'];
-    const said = members?.['challenge'];
-    const origin = members?.['origin'];
-    const crossOrigin = members?.['crossOrigin'];
-    const topOrigin = members?.['topOrigin'];
-    if (
-        typeof written !== 'string' ||
-        typeof said !== 'string' ||
-        typeof origin !== 'string' ||
-        (crossOrigin !== undefined && typeof crossOrigin !== 'boolean') ||
-        (topOrigin !== undefined && typeof topOrigin !== 'string')
-    ) {
-        return refuse('client_data');
-    }
+    const members = JsonObject.read(bytes, MOST_CLIENT_DATA_BYTES, 'client_data');
+    const written = members.text('type');
+    const said = members.text('challenge');
+    const origin = members.text('origin');
+    const crossOrigin = members.value('crossOrigin') !== undefined && members.flag('crossOrigin');
+    const topOrigin =
+        members.value('topOrigin') === undefined ? undefined : members.text('topOrigin');
     if (written !== type) {
         refuse('type');
     }
@@ -54,7 +46,7 @@ export function checkClientData(
     // A ceremony in a frame of another origin is taken only by a relying party that names the pages
     // it may be framed in; the page is checked where the browser names it, which an older one does
     // not.
-    if (crossOrigin === true && settings.topOrigins.length === 0) {
+    if (crossOrigin && settings.topOrigins.length === 0) {
         refuse('cross_origin');
     }
     if (topOrigin !== undefined && !settings.topOrigins.includes(topOrigin)) {

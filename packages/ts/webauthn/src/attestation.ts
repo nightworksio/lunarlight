@@ -11,7 +11,7 @@
 // says what the most of them vouched for.
 
 import { joined, same, sha256 } from '@nightworksio/lunarlight-bytes';
-import { Document, type Entries, type Item } from '@nightworksio/lunarlight-cbor';
+import { Document, type Item } from '@nightworksio/lunarlight-cbor';
 import {
     type Algorithm,
     type CoseKey,
@@ -29,7 +29,7 @@ import { checkedAndroid } from './android.ts';
 import { checkedApple } from './apple.ts';
 import { MOST_STATEMENTS } from './bounds.ts';
 import { coseAlgorithm } from './encoding.ts';
-import { WebAuthnError, refuse } from './error.ts';
+import { WebAuthnError, readOr, refuse } from './error.ts';
 import { checkedPacked } from './packed.ts';
 import { type Attestation, STRENGTH } from './record.ts';
 import {
@@ -59,28 +59,21 @@ export interface AttestationObject {
  * read within the cbor package's own limits, and nothing after it.
  */
 export function readAttestationObject(bytes: Uint8Array<ArrayBuffer>): AttestationObject {
-    let entries: Entries | undefined;
-    try {
-        entries = Document.read(bytes).root().map();
-    } catch {
-        entries = undefined;
-    }
+    const root = readOr('attestation_object', () => Document.read(bytes).root());
+    const entries = root.map() ?? refuse('attestation_object');
     let format: string | undefined;
     let statement: Item | undefined;
     let authData: Uint8Array<ArrayBuffer> | undefined;
-    for (const [name, value] of entries?.pairs() ?? []) {
-        switch (name.text()) {
-            case 'fmt':
-                format = value.text();
-                break;
-            case 'attStmt':
-                statement = value;
-                break;
-            case 'authData':
-                authData = value.bytes();
-                break;
-            default:
-                return refuse('attestation_object');
+    for (const [name, value] of entries.pairs()) {
+        const named = name.text();
+        if (named === 'fmt') {
+            format = value.text();
+        } else if (named === 'attStmt') {
+            statement = value;
+        } else if (named === 'authData') {
+            authData = value.bytes();
+        } else {
+            return refuse('attestation_object');
         }
     }
     const shaped = format === 'compound' ? statement?.array() : statement?.map();
@@ -217,18 +210,14 @@ export async function checked(
     settings: Settings,
     now: Date,
 ): Promise<Attestation> {
-    let root: Item;
-    try {
-        root = Document.read(statement).root();
-    } catch {
-        return refuse('attestation_statement');
-    }
+    const root = readOr('attestation_statement', () => Document.read(statement).root());
     if (format !== 'compound') {
         return single(verify, format, root, signed, trustOf(settings, format, now));
     }
     let vouched: Attestation = 'none';
     for (const [named, item] of compound(root, settings)) {
         const attested = await single(verify, named, item, signed, trustOf(settings, named, now));
+        // Stryker disable next-line EqualityOperator: two of one strength are the same attestation.
         if (STRENGTH.indexOf(attested) > STRENGTH.indexOf(vouched)) {
             vouched = attested;
         }
@@ -292,7 +281,9 @@ async function single(
         // formats, and would hold none of its own.
         case 'none':
         case 'compound':
-            readStatement(root, []);
+            if (root.map()?.pairs().length !== 0) {
+                refuse('attestation_statement');
+            }
             return 'none';
         case 'packed':
             return checkedPacked(verify, readStatement(root, ['alg', 'sig', 'x5c']), signed, trust);
@@ -350,9 +341,9 @@ export function aaguidNotCritical(own: x509.Certificate): boolean {
 
 /**
  * The algorithm the COSE number `alg` names, where it signs with a key of `key`'s kind: RSA over
- * SHA-1 only where `sha1` says a TPM's attestation may be signed with it.
+ * SHA-1 only where `sha1` says a TPM's attestation may be signed with it, which no other is.
  */
-export function signingAlgorithm(alg: bigint, key: PublicKey, sha1: boolean): Algorithm {
+export function signingAlgorithm(alg: bigint, key: PublicKey, sha1 = false): Algorithm {
     const algorithm = coseAlgorithm(alg);
     if (
         algorithm === undefined ||
@@ -379,14 +370,14 @@ export async function signedBy(
 
 /**
  * What `certificates` vouches for, checked to `trust`'s roots, with the dates of the attestation's
- * own certificate set aside where `dated` is false: `certified` where it reaches one of them, and
- * `uncertified` where it reaches none and the relying party allows that.
+ * own certificate set aside where `dated` is false, as only an Android key's are: `certified` where
+ * it reaches one of them, and `uncertified` where it reaches none and the relying party allows that.
  */
 export async function rooted(
     verify: Verify,
     trust: Trust,
     certificates: readonly x509.Certificate[],
-    dated: boolean,
+    dated = true,
 ): Promise<Attestation> {
     const check = new x509.Check(trust.roots, trust.now);
     try {

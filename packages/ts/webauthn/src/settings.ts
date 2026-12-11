@@ -1,7 +1,7 @@
 // What a relying party is configured with, read and checked when it is built, as the Rust crate's
 // `RelyingParty` is.
 
-import { fromBase64, jsonMembers, jsonObject, same, utf8 } from '@nightworksio/lunarlight-bytes';
+import { fromBase64, jsonMembers, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Algorithm, fromCose, keyOf, x509 } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -13,7 +13,8 @@ import {
     MOST_NAME_BYTES,
 } from './bounds.ts';
 import { I64, U64, integer } from './encoding.ts';
-import { refuse } from './error.ts';
+import { readOr, refuse } from './error.ts';
+import { JsonObject } from './object.ts';
 import { isDomain, isOrigin } from './origin.ts';
 
 /** Whether the authenticator is to verify the user, beside seeing that someone is there. */
@@ -185,7 +186,7 @@ export function built(configuration: Configuration): Settings {
     // caller would not see otherwise; and a format that vouches by a chain alone, with no root to
     // check it to, takes nothing unless the caller takes what reaches none.
     const misplaced = FORMATS.some((format) => {
-        const roots = settings.roots[format] ?? [];
+        const roots = rootsOf(settings, format);
         return (
             roots.length > 0 &&
             (!readsChains(format) ||
@@ -292,17 +293,17 @@ export function wantsChains(settings: Settings): boolean {
  * where the JSON is not such an object, and as {@link built} refuses.
  */
 export function readConfiguration(json: string | Uint8Array): Settings {
-    const bytes = typeof json === 'string' ? utf8(json) : json;
-    const members = bytes.length > MOST_CONFIGURATION_BYTES ? undefined : jsonObject(bytes, true);
-    if (members === undefined || Object.keys(members).some((name) => !inMembers(name))) {
-        return refuse('configuration');
+    const members = JsonObject.read(
+        typeof json === 'string' ? utf8(json) : json,
+        MOST_CONFIGURATION_BYTES,
+        'configuration',
+    );
+    if (members.names().some((name) => !inMembers(name))) {
+        return members.refuse();
     }
-    const read: Record<string, unknown> = {
-        id: text(members['id'] ?? refuse('configuration')),
-        name: text(members['name'] ?? refuse('configuration')),
-    };
+    const read: Record<string, unknown> = { id: members.text('id'), name: members.text('name') };
     for (const name of MEMBERS) {
-        const value = members[name];
+        const value = members.value(name);
         if (value !== undefined) {
             Object.assign(read, setting(name, value));
         }
@@ -347,7 +348,7 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
             return { backup: word(value, BACKUPS) };
         default:
             // A lifetime past what 32 bits hold is past the most there is, and refused as that.
-            return { lifetime: Math.min(Number(whole(value, U64)), 2 ** 32 - 1) };
+            return { lifetime: Number(whole(value, U64)) };
     }
 }
 
@@ -365,13 +366,11 @@ function roots(value: unknown): Roots {
     for (const format of FORMATS) {
         const listed = members[format];
         if (listed !== undefined) {
-            read[format] = texts(listed).map((written) => {
-                try {
-                    return x509.Certificate.read(fromBase64(written) ?? refuse('roots'));
-                } catch {
-                    return refuse('roots');
-                }
-            });
+            read[format] = texts(listed).map((written) =>
+                readOr('roots', () =>
+                    x509.Certificate.read(fromBase64(written) ?? refuse('roots')),
+                ),
+            );
         }
     }
     return read;

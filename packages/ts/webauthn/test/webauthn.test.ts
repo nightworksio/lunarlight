@@ -2,18 +2,18 @@
 // bounds each reader keeps.
 import { inspect } from 'node:util';
 
-import { hex, utf8 } from '@nightworksio/lunarlight-bytes';
-import { CryptoError, KeyError, base64url } from '@nightworksio/lunarlight-crypto';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { CryptoError, KeyError, base64url, x509 } from '@nightworksio/lunarlight-crypto';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { describe, expect, test } from 'vitest';
 
-import { type Fields, fields, text } from '../../tools/vectors.ts';
+import { text } from '../../tools/vectors.ts';
 import {
     AuthenticationResponse,
-    AuthenticatorData,
     Ceremony,
     CredentialRecord,
     KINDS,
+    type Kind,
     RegistrationResponse,
     RelyingParty,
     WebAuthnError,
@@ -21,27 +21,8 @@ import {
 } from '../src/index.ts';
 import { fromUuid } from '../src/encoding.ts';
 import { isDomain, isOrigin } from '../src/origin.ts';
-import { cases } from './cases.ts';
+import { input, refusal } from './make.ts';
 import { thrown } from './thrown.ts';
-
-/** The input of the vector at `path`. */
-function input(path: string): Fields {
-    const found = cases().find((vector) => vector.path === `${path}.json`);
-    if (found === undefined) {
-        throw new Error(`no vector ${path}`);
-    }
-    return fields(found.input);
-}
-
-/** The kind `promise` is refused with. */
-async function refusal(promise: Promise<unknown>): Promise<string> {
-    try {
-        await promise;
-    } catch (error) {
-        return error instanceof WebAuthnError ? error.kind : String(error);
-    }
-    return 'taken';
-}
 
 const PARTY = { id: 'example.org', name: 'Example', origins: ['https://example.org'] };
 const NOW = new Date(1_800_000_000_000);
@@ -180,6 +161,86 @@ describe('a relying party', () => {
     });
 });
 
+describe('a relying party’s settings', () => {
+    const built = (more: object) => thrown(() => RelyingParty.of({ ...PARTY, ...more }));
+
+    test('hold at their bounds, and not past them', () => {
+        expect(built({ name: 'é'.repeat(512) })).toBe('taken');
+        expect(built({ name: `${'é'.repeat(511)}ab` })).toBe('taken');
+        expect(built({ name: `${'é'.repeat(511)}abc` })).toBe('user');
+        expect(built({ lifetime: 600 })).toBe('taken');
+        expect(built({ lifetime: 601 })).toBe('lifetime');
+        expect(built({ origins: ['https://example.org', 'https://example.org'] })).toBe('origins');
+        expect(built({ origins: ['https://example.org', 'https://a.example.org'] })).toBe('taken');
+        expect(built({ topOrigins: ['https://a.example', 'https://a.example'] })).toBe(
+            'top_origins',
+        );
+        expect(
+            built({ topOrigins: [`android:apk-key-hash:${base64url(new Uint8Array(32))}`] }),
+        ).toBe('top_origins');
+        expect(built({ origins: [`android:apk-key-hash:${base64url(new Uint8Array(32))}`] })).toBe(
+            'taken',
+        );
+        expect(built({ formats: ['packed', 'packed'] })).toBe('formats');
+    });
+
+    test('take the algorithms a passkey signs with alone', () => {
+        expect(built({ algorithms: [-7, -8, -257] })).toBe('taken');
+        // RSA over SHA-1, a shared key's, and none there is.
+        for (const algorithm of [-65535, 5, 1234]) {
+            expect(built({ algorithms: [-7, algorithm] }), String(algorithm)).toBe('algorithms');
+        }
+    });
+
+    test('are given roots only where a chain is read', () => {
+        expect(built({ roots: { none: [] } })).toBe('taken');
+        expect(built({ roots: { tpm: [] } })).toBe('taken');
+        expect(built({ roots: { compound: [] } })).toBe('taken');
+    });
+
+    test('ask the browser for the attestation as it was made only where a chain can vouch', () => {
+        const asked = (more: object) =>
+            (
+                JSON.parse(
+                    RelyingParty.of({ ...PARTY, ...more })
+                        .beginRegistration(NOW, {
+                            id: Uint8Array.of(1),
+                            name: 'a',
+                            displayName: '',
+                        })
+                        .options(),
+                ) as { attestation: string }
+            ).attestation;
+        expect(asked({})).toBe('none');
+        expect(asked({ formats: ['packed'], unrooted: 'allowed' })).toBe('direct');
+        expect(asked({ formats: ['none', 'tpm'], unrooted: 'allowed' })).toBe('direct');
+        expect(asked({ formats: ['none', 'compound'], unrooted: 'allowed' })).toBe('none');
+    });
+
+    test('begin a registration for a user within its bounds', () => {
+        const party = RelyingParty.of(PARTY);
+        const begun = (user: { id: Uint8Array; name: string; displayName: string }) =>
+            thrown(() => party.beginRegistration(NOW, user));
+        const user = {
+            id: new Uint8Array(64),
+            name: 'é'.repeat(512),
+            displayName: 'é'.repeat(512),
+        };
+        expect(begun(user)).toBe('taken');
+        expect(begun({ ...user, displayName: '' })).toBe('taken');
+        expect(begun({ ...user, id: new Uint8Array(1) })).toBe('taken');
+        for (const more of [
+            { id: new Uint8Array(65) },
+            { id: new Uint8Array() },
+            { name: '' },
+            { name: `${user.name}a` },
+            { displayName: `${user.displayName}a` },
+        ]) {
+            expect(begun({ ...user, ...more }), JSON.stringify(more)).toBe('user');
+        }
+    });
+});
+
 describe('a ceremony checked', () => {
     test('is refused as unverifiable where the verifier will not check it, and passes on another throw', async () => {
         const registration = input('registration/spec/packed-self-es256');
@@ -275,34 +336,6 @@ describe('a ceremony checked', () => {
     });
 });
 
-test('authenticator data is read as its flags say', () => {
-    const data = AuthenticatorData.read(
-        new Uint8Array([...new Array<number>(32).fill(0xaa), 0x1d, 0, 0, 0, 7]),
-    );
-    expect([
-        hex(data.rpIdHash),
-        data.userPresent,
-        data.userVerified,
-        data.backupEligible,
-        data.backupState,
-        data.signCount,
-        data.attested,
-        data.extensions,
-    ]).toEqual(['aa'.repeat(32), true, true, true, true, 7, undefined, undefined]);
-    expect(thrown(() => AuthenticatorData.read(new Uint8Array(36)))).toBe('authenticator_data');
-    const attested = new Uint8Array([
-        ...new Array<number>(32).fill(0),
-        0x41,
-        0,
-        0,
-        0,
-        0,
-        ...new Array<number>(16).fill(0),
-        0,
-    ]);
-    expect(thrown(() => AuthenticatorData.read(attested))).toBe('authenticator_data');
-});
-
 test('each kind is named and explained as the crate names and explains it', () => {
     expect(KINDS).toHaveLength(52);
     expect(KINDS.slice(0, 3)).toEqual(['configuration', 'rp_id', 'origins']);
@@ -310,59 +343,191 @@ test('each kind is named and explained as the crate names and explains it', () =
     const { UNTAKEN: code } = codes('https://acme.example/errors', {
         UNTAKEN: { code: 'ACME-1', status: 422, title: 'Passkey refused', docs: 'Try again.' },
     });
+    const sentences = new Set<string>();
     for (const kind of KINDS) {
         const error = new WebAuthnError(kind);
         expect([
             error.name,
+            error.kind,
+            error.message,
+            error.cause,
+            error.key,
+            error.crypto,
+            error.certificate,
+            error.chain,
+        ]).toEqual([
+            'WebAuthnError',
+            kind,
+            says(kind),
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+        ]);
+        sentences.add(says(kind));
+        const problem = error.explain(code);
+        expect([problem.code, problem.detail]).toEqual([code, says(kind)]);
+        for (const part of [problem.what, problem.means, problem.todo]) {
+            expect(part, kind).toMatch(/^[A-Z].*\.$/u);
+        }
+    }
+    // Each kind says something of its own, and not nothing.
+    expect(sentences.size).toBe(KINDS.length);
+    expect([...sentences].every((sentence) => /^[a-zA-Z].*[a-z0-9]$/u.test(sentence))).toBe(true);
+    const explained = (kind: Kind) => {
+        const problem = new WebAuthnError(kind).explain(code);
+        return [problem.what, problem.means, problem.todo];
+    };
+    // Each kind that is no refusal probed is explained apart, and the refusals probed alike: a
+    // person is shown one refusal whatever the kind.
+    const refused = explained('origin');
+    expect(refused[2]).toContain('probes it');
+    const whats = new Set(KINDS.map((kind) => explained(kind)[0]));
+    const todos = new Set(KINDS.map((kind) => explained(kind)[2]));
+    expect([whats.size, todos.size]).toEqual([17, 17]);
+    // Not built, not begun, nothing checked, and refused.
+    expect(new Set(KINDS.map((kind) => explained(kind)[1])).size).toBe(4);
+    expect(explained('lifetime')[2]).toContain('10 minutes');
+    expect(explained('roots')[2]).toContain('reach none');
+    expect(explained('expired')).toEqual([
+        'The challenge is not good at this time.',
+        refused[1],
+        'Begin the ceremony again.',
+    ]);
+});
+
+test('a refusal passes on the refusal of what it read, as what it is', () => {
+    const key = new KeyError('encoding');
+    const crypto = new CryptoError('unsupported');
+    const certificate = new x509.X509Error('malformed');
+    const chain = new x509.ChainError('no_root');
+    const of = (kind: Kind, cause: KeyError | CryptoError | x509.X509Error | x509.ChainError) => {
+        const error = new WebAuthnError(kind, cause);
+        return [
+            error.cause,
             error.message,
             error.key,
             error.crypto,
             error.certificate,
             error.chain,
-        ]).toEqual(['WebAuthnError', says(kind), undefined, undefined, undefined, undefined]);
-        const problem = error.explain(code);
-        expect([problem.code, problem.detail]).toEqual([code, says(kind)]);
-        expect(problem.what).not.toBe('');
-    }
-    expect(new WebAuthnError('origin').explain(code).todo).toContain('probes it');
-    expect(new WebAuthnError('lifetime').explain(code).todo).toContain('10 minutes');
-    expect(new WebAuthnError('roots').explain(code).todo).toContain('reach none');
-    const key = new KeyError('encoding');
-    const read = new WebAuthnError('public_key', key);
-    expect([read.key, read.crypto, read.cause, read.message]).toEqual([
-        key,
-        undefined,
+        ];
+    };
+    expect(of('public_key', key)).toEqual([
         key,
         `${says('public_key')}: ${key.message}`,
+        key,
+        undefined,
+        undefined,
+        undefined,
     ]);
+    expect(of('unverifiable', crypto)).toEqual([
+        crypto,
+        `${says('unverifiable')}: ${crypto.message}`,
+        undefined,
+        crypto,
+        undefined,
+        undefined,
+    ]);
+    expect(of('certificate', certificate).slice(2)).toEqual([
+        undefined,
+        undefined,
+        certificate,
+        undefined,
+    ]);
+    expect(of('chain', chain).slice(2)).toEqual([undefined, undefined, undefined, chain]);
 });
 
-test('a domain, an origin and an AAGUID are written one way', () => {
-    expect(['example.org', 'localhost', 'a-b.example'].every(isDomain)).toBe(true);
-    expect(
-        ['', 'example.org.', '-a.example', 'a.123', 'a'.repeat(64), `${'a.'.repeat(126)}ab`].some(
-            isDomain,
-        ),
-    ).toBe(false);
+test('a domain is written as a relying party’s id is', () => {
+    for (const domain of [
+        'example.org',
+        'localhost',
+        'a-b.example',
+        'a.1.example',
+        '1a.example',
+        'x1',
+        `${'a'.repeat(63)}.example`,
+        `${'a.'.repeat(126)}a`,
+    ]) {
+        expect(isDomain(domain), domain).toBe(true);
+    }
+    for (const domain of [
+        '',
+        'example.org.',
+        '.example.org',
+        'a..example',
+        '-a.example',
+        'a-.example',
+        'a.-b',
+        'a.b-',
+        'a.123',
+        'a.b.123',
+        '123',
+        'A.example',
+        'a_b.example',
+        'a b.example',
+        'a.example:443',
+        'a'.repeat(64),
+        `${'a.'.repeat(126)}ab`,
+    ]) {
+        expect(isDomain(domain), domain).toBe(false);
+    }
+});
+
+test('an origin is written as a browser writes one', () => {
     const app = `android:apk-key-hash:${base64url(new Uint8Array(32))}`;
     expect([isOrigin(app, true), isOrigin(app, false)]).toEqual([true, false]);
-    for (const origin of [
-        'https://example.org:8443',
-        'http://localhost:3000',
-        'http://a.localhost',
+    for (const other of [
+        `android:apk-key-hash:${base64url(new Uint8Array(31))}`,
+        `android:apk-key-hash:${base64url(new Uint8Array(33))}`,
+        'android:apk-key-hash:*',
+        `x${app}`,
     ]) {
-        expect(isOrigin(origin, false)).toBe(true);
+        expect(isOrigin(other, true), other).toBe(false);
+    }
+    for (const origin of [
+        'https://example.org',
+        'https://example.org:8443',
+        'https://example.org:80',
+        'https://example.org:1',
+        'https://example.org:65535',
+        'http://localhost',
+        'http://localhost:3000',
+        'http://localhost:443',
+        'http://a.localhost',
+        'http://a.b.localhost:8080',
+    ]) {
+        expect(isOrigin(origin, false), origin).toBe(true);
     }
     for (const origin of [
         'https://example.org:443',
         'https://example.org:65536',
+        'https://example.org:100000',
         'https://example.org:0',
+        'https://example.org:080',
+        'https://example.org:',
+        'https://example.org:a',
+        'https://example.org:8443:1',
+        'https://example.org/',
+        'https://Example.org',
+        'https://',
+        'http://localhost:80',
         'http://example.org',
+        'http://alocalhost',
+        'http://localhost.example',
         'ftp://example.org',
+        'https:/example.org',
+        ' https://example.org',
+        'https://example.org ',
+        'xhttps://example.org',
     ]) {
-        expect(isOrigin(origin, true)).toBe(false);
+        expect(isOrigin(origin, true), origin).toBe(false);
     }
+});
+
+test('an AAGUID is written as a UUID in lower case alone', () => {
     const bytes = Uint8Array.from({ length: 16 }, (_, at) => at * 17);
     expect(fromUuid('00112233-4455-6677-8899-aabbccddeeff')).toEqual(bytes);
     expect(fromUuid('00112233-4455-6677-8899-AABBCCDDEEFF')).toBeUndefined();
+    expect(fromUuid('00112233445566778899aabbccddeeff')).toBeUndefined();
 });

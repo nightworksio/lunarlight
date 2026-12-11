@@ -12,7 +12,7 @@ import {
     fromCose,
 } from '@nightworksio/lunarlight-crypto';
 
-import { WebAuthnError } from './error.ts';
+import { type Kind, WebAuthnError, refuse } from './error.ts';
 
 /**
  * The AAGUID the text of a UUID in lower case writes: the one spelling `bytes`' `uuidText` writes
@@ -26,6 +26,20 @@ export function fromUuid(text: string): Uint8Array<ArrayBuffer> | undefined {
 /** The bytes `value` writes in base64url without padding, where it is a text that does. */
 export function decoded(value: unknown): Uint8Array<ArrayBuffer> | undefined {
     return typeof value === 'string' ? fromBase64url(value) : undefined;
+}
+
+/**
+ * The `fewest` to `most` bytes `value` writes in base64url without padding, or a refusal of `kind`
+ * where it is no text that writes them.
+ */
+export function bytesOf(
+    value: unknown,
+    kind: Kind,
+    fewest = 0,
+    most: number = Number.POSITIVE_INFINITY,
+): Uint8Array<ArrayBuffer> {
+    const bytes = decoded(value) ?? refuse(kind);
+    return bytes.length < fewest || bytes.length > most ? refuse(kind) : bytes;
 }
 
 /** The passkey's key `bytes` hold in its COSE form, read, or `public_key` thrown with the key's refusal. */
@@ -55,11 +69,9 @@ export function integer(
 }
 
 /**
- * The algorithm the COSE number `number` names, where it names one: read exact, so that a number
- * past 2⁵³ names none, where a `number` would round it to one.
+ * The algorithm the COSE number `number` names, where it names one: a number past 2⁵³ rounds to
+ * another as large, which names none, as the exact one does.
  */
 export function coseAlgorithm(number: bigint): Algorithm | undefined {
-    return number >= BigInt(Number.MIN_SAFE_INTEGER) && number <= BigInt(Number.MAX_SAFE_INTEGER)
-        ? fromCose(Number(number))
-        : undefined;
+    return fromCose(Number(number));
 }

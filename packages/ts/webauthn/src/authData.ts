@@ -4,10 +4,8 @@ import { Document, Limits } from '@nightworksio/lunarlight-cbor';
 import { COSE_KEY_LIMITS } from '@nightworksio/lunarlight-crypto';
 
 import { MOST_EXTENSION_BYTES } from './bounds.ts';
-import { WebAuthnError } from './error.ts';
-
-/** The bytes before the flags say what follows: the hash of the relying party's id, the flags and the counter. */
-const FIXED = 37;
+import { readOr } from './error.ts';
+import { Reader } from './reader.ts';
 
 const UP = 0x01;
 const UV = 0x04;
@@ -56,17 +54,18 @@ export class AuthenticatorData {
     readonly extensions: Uint8Array<ArrayBuffer> | undefined;
 
     private constructor(
-        bytes: Uint8Array<ArrayBuffer>,
+        rpIdHash: Uint8Array<ArrayBuffer>,
+        flags: number,
+        signCount: number,
         attested: Attested | undefined,
         extensions: Uint8Array<ArrayBuffer> | undefined,
     ) {
-        const flags = bytes[32] ?? 0;
-        this.rpIdHash = bytes.slice(0, 32);
+        this.rpIdHash = rpIdHash;
         this.userPresent = (flags & UP) !== 0;
         this.userVerified = (flags & UV) !== 0;
         this.backupEligible = (flags & BE) !== 0;
         this.backupState = (flags & BS) !== 0;
-        this.signCount = new DataView(bytes.buffer, bytes.byteOffset + 33, 4).getUint32(0);
+        this.signCount = signCount;
         this.attested = attested;
         this.extensions = extensions;
     }
@@ -77,48 +76,38 @@ export class AuthenticatorData {
      * written as their flags say, or something follows them.
      */
     static read(given: Uint8Array): AuthenticatorData {
-        const bytes = Uint8Array.from(given);
-        const flags = bytes[32];
-        if (flags === undefined || bytes.length < FIXED) {
-            throw new WebAuthnError('authenticator_data');
-        }
-        let at = FIXED;
-        let attested: Attested | undefined;
-        try {
-            if ((flags & AT) !== 0) {
-                const length =
-                    bytes.length < at + 18
-                        ? -1
-                        : ((bytes[at + 16] ?? 0) << 8) | (bytes[at + 17] ?? 0);
-                const keyAt = at + 18 + length;
-                if (length < 0 || keyAt > bytes.length) {
-                    throw new WebAuthnError('authenticator_data');
-                }
-                const key = Document.readPrefix(bytes.subarray(keyAt), COSE_KEY_LIMITS).length();
-                attested = {
-                    aaguid: bytes.slice(at, at + 16),
-                    id: bytes.slice(at + 18, keyAt),
-                    key: bytes.slice(keyAt, keyAt + key),
-                };
-                at = keyAt + key;
-            }
-            let extensions: Uint8Array<ArrayBuffer> | undefined;
-            if ((flags & ED) !== 0) {
-                const rest = bytes.slice(at);
-                const entries = Document.read(rest, EXTENSION_LIMITS).root().map();
-                if (
-                    entries === undefined ||
-                    entries.pairs().some(([name]) => name.text() === undefined)
-                ) {
-                    throw new WebAuthnError('authenticator_data');
-                }
-                extensions = rest;
-            } else if (at !== bytes.length) {
-                throw new WebAuthnError('authenticator_data');
-            }
-            return new AuthenticatorData(bytes, attested, extensions);
-        } catch {
-            throw new WebAuthnError('authenticator_data');
-        }
+        const reader = new Reader(Uint8Array.from(given), 'authenticator_data');
+        const rpIdHash = reader.take(32);
+        const flags = reader.byte();
+        const signCount = reader.u32();
+        const attested = (flags & AT) === 0 ? undefined : readAttested(reader);
+        const extensions = (flags & ED) === 0 ? undefined : readExtensions(reader);
+        reader.end();
+        return new AuthenticatorData(rpIdHash, flags, signCount, attested, extensions);
     }
+}
+
+/** The passkey the attested data `reader` is at describes: its model, its id and its key. */
+function readAttested(reader: Reader): Attested {
+    const aaguid = reader.take(16);
+    const id = reader.take(reader.u16());
+    // Where the key ends is found within the bounds the crypto package reads it within, so that a
+    // key found here is one it reads whole.
+    const length = readOr('authenticator_data', () =>
+        Document.readPrefix(reader.left(), COSE_KEY_LIMITS).length(),
+    );
+    return { aaguid, id, key: reader.take(length) };
+}
+
+/** The extensions that are the rest of what `reader` reads: a CBOR map of them, each named by text. */
+function readExtensions(reader: Reader): Uint8Array<ArrayBuffer> {
+    const extensions = reader.take(reader.left().length);
+    const root = readOr('authenticator_data', () =>
+        Document.read(extensions, EXTENSION_LIMITS).root(),
+    );
+    const named = root
+        .map()
+        ?.pairs()
+        .every(([name]) => name.text() !== undefined);
+    return named === true ? extensions : reader.refuse();
 }

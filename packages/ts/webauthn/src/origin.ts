@@ -13,6 +13,12 @@ const MOST_DOMAIN_BYTES = 253;
 /** One label of a domain name: lower-case letters, digits and hyphens, not at either end. */
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/u;
 
+/**
+ * An origin of the web: its scheme, its host, and its port where one is written, which takes all
+ * that follows the host's colon, so that a match reaches the end.
+ */
+const ORIGIN = /^(https?):\/\/([^:]*)(?::([^]*))?/u;
+
 /** What an Android app's origin starts with: the SHA-256 of its signing certificate follows. */
 const ANDROID = 'android:apk-key-hash:';
 
@@ -22,11 +28,10 @@ const ANDROID = 'android:apk-key-hash:';
  * digits, which would make it an IPv4 address.
  */
 export function isDomain(text: string): boolean {
-    const labels = text.split('.');
     return (
         text.length <= MOST_DOMAIN_BYTES &&
-        !/^[0-9]*$/u.test(labels.at(-1) ?? '') &&
-        labels.every((label) => LABEL.test(label))
+        !/^[0-9]*$/u.test(text.slice(text.lastIndexOf('.') + 1)) &&
+        text.split('.').every((label) => LABEL.test(label))
     );
 }
 
@@ -39,18 +44,21 @@ export function isOrigin(text: string, apps: boolean): boolean {
     if (text.startsWith(ANDROID)) {
         return apps && fromBase64url(text.slice(ANDROID.length))?.length === 32;
     }
-    const scheme = /^(https?):\/\/([^:]*)(?::([^]*))?$/u.exec(text);
-    if (scheme === null) {
+    const found = ORIGIN.exec(text);
+    const host = found?.[2];
+    if (host === undefined) {
         return false;
     }
-    const [, name = '', host = '', port] = scheme;
-    const local = name === 'http';
-    const ported =
-        port === undefined ||
-        (port !== (local ? '80' : '443') &&
-            /^[1-9][0-9]{0,4}$/u.test(port) &&
-            Number(port) <= 65535);
+    const local = found?.[1] === 'http';
+    const port = found?.[3];
+    const ported = port === undefined || (port !== (local ? '80' : '443') && isPort(port));
     return (
         ported && isDomain(host) && (!local || host === 'localhost' || host.endsWith('.localhost'))
     );
+}
+
+/** Whether `text` is a port as a browser writes one: 1 to 65535, in digits, no zero first. */
+function isPort(text: string): boolean {
+    const number = Number.parseInt(text, 10);
+    return String(number) === text && number > 0 && number <= 65535;
 }

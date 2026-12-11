@@ -47,5 +47,5 @@ export async function checkedU2f(
         material.point,
     ]);
     await signedBy(verify, 'EcdsaP256Sha256', own.key(), bytes, sig);
-    return rooted(verify, trust, chain, true);
+    return rooted(verify, trust, chain);
 }

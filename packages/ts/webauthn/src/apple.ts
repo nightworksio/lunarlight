@@ -41,7 +41,7 @@ export async function checkedApple(
     if (named === undefined || !same(named, hashed(message(signed)))) {
         return refuse('nonce');
     }
-    return rooted(verify, trust, chain, true);
+    return rooted(verify, trust, chain);
 }
 
 /**

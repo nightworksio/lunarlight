@@ -10,7 +10,6 @@ import {
     EARLIEST_TIMESTAMP,
     HOST_RANDOM,
     LATEST_TIMESTAMP,
-    jsonObject,
     type Random,
     secondsOf,
     utf8,
@@ -28,8 +27,9 @@ import {
     MOST_SKEW,
     MOST_USER_BYTES,
 } from './bounds.ts';
-import { decoded, integer } from './encoding.ts';
-import { WebAuthnError, refuse } from './error.ts';
+import { bytesOf } from './encoding.ts';
+import { refuse } from './error.ts';
+import { JsonObject } from './object.ts';
 import type { CredentialRecord } from './record.ts';
 import { type Settings, wantsChains } from './settings.ts';
 
@@ -130,11 +130,7 @@ export class Ceremony {
      * an integer, written with no fraction and no exponent, of a second a timestamp holds.
      */
     static fromJson(json: string | Uint8Array): Ceremony {
-        const ceremony = read(typeof json === 'string' ? utf8(json) : json);
-        if (ceremony === undefined) {
-            throw new WebAuthnError('ceremony');
-        }
-        return ceremony;
+        return read(typeof json === 'string' ? utf8(json) : json);
     }
 
     /** It is shown by when it was issued and which ceremony it is, not by its challenge. */
@@ -163,42 +159,27 @@ function seconds(now: Date): number {
     return second;
 }
 
-/** The ceremony `json` writes, where it is one. */
-function read(json: Uint8Array): Ceremony | undefined {
-    const members = json.length > MOST_CEREMONY_BYTES ? undefined : jsonObject(json, true);
-    const challenge = decoded(members?.['challenge']);
-    const written = integer(members?.['issued'], TIMESTAMPS);
-    if (
-        members === undefined ||
-        challenge === undefined ||
-        challenge.length < FEWEST_CHALLENGE_BYTES ||
-        challenge.length > MOST_CHALLENGE_BYTES ||
-        written === undefined
-    ) {
-        return undefined;
-    }
-    const issued = Number(written);
-    switch (members['type']) {
-        case 'registration': {
-            const user = decoded(members['user']);
-            return user !== undefined && user.length > 0 && user.length <= MOST_USER_BYTES
-                ? new Ceremony(challenge, issued, { user })
-                : undefined;
-        }
+/** The ceremony `json` writes. */
+function read(json: Uint8Array): Ceremony {
+    const members = JsonObject.read(json, MOST_CEREMONY_BYTES, 'ceremony');
+    const challenge = members.bytes('challenge', FEWEST_CHALLENGE_BYTES, MOST_CHALLENGE_BYTES);
+    const issued = Number(members.integer('issued', TIMESTAMPS));
+    switch (members.text('type')) {
+        case 'registration':
+            return new Ceremony(challenge, issued, {
+                user: members.bytes('user', 1, MOST_USER_BYTES),
+            });
         case 'authentication': {
-            const listed = members['allowed'];
-            if (!Array.isArray(listed) || listed.length > MOST_LISTED) {
-                return undefined;
+            const listed = members.list('allowed');
+            if (listed.length > MOST_LISTED) {
+                members.refuse();
             }
-            const allowed = (listed as readonly unknown[]).map(decoded);
-            return allowed.every(
-                (id) => id !== undefined && id.length > 0 && id.length <= MOST_ID_BYTES,
-            )
-                ? new Ceremony(challenge, issued, { allowed: allowed as Uint8Array<ArrayBuffer>[] })
-                : undefined;
+            return new Ceremony(challenge, issued, {
+                allowed: listed.map((id) => bytesOf(id, 'ceremony', 1, MOST_ID_BYTES)),
+            });
         }
         default:
-            return undefined;
+            return members.refuse();
     }
 }
 

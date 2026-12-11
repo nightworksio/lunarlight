@@ -1,47 +1,43 @@
 // What a browser hands back: the JSON its `PublicKeyCredential.toJSON()` writes, or the same parts
 // given one by one.
 
-import { jsonMembers, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { MOST_RESPONSE_BYTES, MOST_TRANSPORTS } from './bounds.ts';
-import { decoded } from './encoding.ts';
-import { WebAuthnError } from './error.ts';
+import { bytesOf } from './encoding.ts';
+import { refuse } from './error.ts';
+import { JsonObject } from './object.ts';
 import { isTransport } from './record.ts';
-
-type Members = Readonly<Record<string, unknown>>;
 
 /** What every response holds. */
 interface Shared {
     readonly id: Uint8Array<ArrayBuffer>;
-    readonly response: Members;
-    readonly extensions: Members | undefined;
+    readonly response: JsonObject;
+    readonly extensions: JsonObject | undefined;
 }
 
 /**
  * What every response holds: `type`, which is `public-key`, `id` and `rawId`, the same base64url,
  * and `response`, an object; and `clientExtensionResults`, where it is written, an object.
  */
-function shared(json: string | Uint8Array): Shared | undefined {
-    const bytes = typeof json === 'string' ? utf8(json) : json;
-    const members = bytes.length > MOST_RESPONSE_BYTES ? undefined : jsonObject(bytes);
-    const written = members?.['id'];
-    const results = members?.['clientExtensionResults'];
-    const extensions = jsonMembers(results);
-    const response = jsonMembers(members?.['response']);
-    const id = decoded(written);
-    return members?.['type'] === 'public-key' &&
-        members['rawId'] === written &&
-        id !== undefined &&
-        id.length > 0 &&
-        response !== undefined &&
-        (results === undefined || extensions !== undefined)
-        ? { id, response, extensions }
-        : undefined;
-}
-
-/** The bytes of the base64url member `name`. */
-function bytes(members: Members, name: string): Uint8Array<ArrayBuffer> | undefined {
-    return decoded(members[name]);
+function shared(json: string | Uint8Array): Shared {
+    const members = JsonObject.read(
+        typeof json === 'string' ? utf8(json) : json,
+        MOST_RESPONSE_BYTES,
+        'response',
+    );
+    const id = members.text('id');
+    if (members.text('type') !== 'public-key' || members.text('rawId') !== id) {
+        members.refuse();
+    }
+    return {
+        id: bytesOf(id, 'response', 1),
+        response: members.object('response'),
+        extensions:
+            members.value('clientExtensionResults') === undefined
+                ? undefined
+                : members.object('clientExtensionResults'),
+    };
 }
 
 /**
@@ -87,42 +83,33 @@ export class RegistrationResponse {
      * not such a response.
      */
     static fromJson(json: string | Uint8Array): RegistrationResponse {
-        const read = shared(json);
-        const response = read?.response;
-        const clientData = response === undefined ? undefined : bytes(response, 'clientDataJSON');
-        const attestationObject =
-            response === undefined ? undefined : bytes(response, 'attestationObject');
-        const listed = response?.['transports'];
-        const transports = listed === undefined ? [] : kept(listed);
-        const properties = read?.extensions?.['credProps'];
-        const rk = jsonMembers(properties)?.['rk'];
-        if (
-            read === undefined ||
-            clientData === undefined ||
-            attestationObject === undefined ||
-            transports === undefined ||
-            (properties !== undefined && jsonMembers(properties) === undefined) ||
-            (rk !== undefined && typeof rk !== 'boolean')
-        ) {
-            throw new WebAuthnError('response');
-        }
-        const registration = new RegistrationResponse(read.id, clientData, attestationObject);
+        const { id, response, extensions } = shared(json);
+        const transports =
+            response.value('transports') === undefined ? [] : kept(response.list('transports'));
+        const properties =
+            extensions?.value('credProps') === undefined
+                ? undefined
+                : extensions.object('credProps');
+        const discoverable =
+            properties?.value('rk') === undefined ? undefined : properties.flag('rk');
+        const registration = new RegistrationResponse(
+            id,
+            response.bytes('clientDataJSON'),
+            response.bytes('attestationObject'),
+        );
         registration.#transports = Object.freeze(transports);
-        registration.#discoverable = rk;
+        registration.#discoverable = discoverable;
         return registration;
     }
 }
 
-/** The transports of `listed` that are kept, or nothing where it is not a list of texts. */
-function kept(listed: unknown): string[] | undefined {
-    if (
-        !Array.isArray(listed) ||
-        !(listed as readonly unknown[]).every((name) => typeof name === 'string')
-    ) {
-        return undefined;
-    }
+/** The transports of `listed` that are kept, each a text. */
+function kept(listed: readonly unknown[]): string[] {
     const kept: string[] = [];
-    for (const name of listed as readonly string[]) {
+    for (const name of listed) {
+        if (typeof name !== 'string') {
+            return refuse('response');
+        }
         if (isTransport(name) && kept.length < MOST_TRANSPORTS && !kept.includes(name)) {
             kept.push(name);
         }
@@ -173,22 +160,15 @@ export class AuthenticationResponse {
      * {@link RegistrationResponse.fromJson} does.
      */
     static fromJson(json: string | Uint8Array): AuthenticationResponse {
-        const read = shared(json);
-        const response = read?.response;
-        const clientData = response === undefined ? undefined : bytes(response, 'clientDataJSON');
-        const data = response === undefined ? undefined : bytes(response, 'authenticatorData');
-        const signature = response === undefined ? undefined : bytes(response, 'signature');
-        const handle = response?.['userHandle'] ?? null;
-        const userHandle = handle === null ? new Uint8Array() : decoded(handle);
-        if (
-            read === undefined ||
-            clientData === undefined ||
-            data === undefined ||
-            signature === undefined ||
-            userHandle === undefined
-        ) {
-            throw new WebAuthnError('response');
-        }
-        return new AuthenticationResponse(read.id, clientData, data, signature, userHandle);
+        const { id, response } = shared(json);
+        return new AuthenticationResponse(
+            id,
+            response.bytes('clientDataJSON'),
+            response.bytes('authenticatorData'),
+            response.bytes('signature'),
+            (response.value('userHandle') ?? null) === null
+                ? undefined
+                : response.bytes('userHandle'),
+        );
     }
 }

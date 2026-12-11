@@ -28,7 +28,8 @@ import {
     signedBy,
     signingAlgorithm,
 } from './attestation.ts';
-import { refuse } from './error.ts';
+import { readOr, refuse } from './error.ts';
+import { Reader } from './reader.ts';
 import type { Attestation } from './record.ts';
 
 /** What a statement's `ver` names: the TPM specification it is signed under, 2.0. */
@@ -62,6 +63,9 @@ const DEFAULT_EXPONENT = Uint8Array.of(0x01, 0x00, 0x01);
 
 /** The bytes of the clock and the counts of restarts `certInfo` writes, which nothing here reads. */
 const CLOCK_BYTES = 17;
+
+/** The bytes of the firmware's version `certInfo` writes, which nothing here reads. */
+const FIRMWARE_BYTES = 8;
 
 /** The purpose a TPM's attestation key is certified for (`tcg-kp-AIKCertificate`). */
 const AIK = '2.23.133.8.3';
@@ -147,11 +151,11 @@ export async function checkedTpm(
     // writes itself, which nobody chooses the start of.
     const algorithm = signingAlgorithm(alg, own.key(), true);
     const hash = signedOver(algorithm) ?? refuse('attestation_algorithm');
-    const area = readPublic(pubArea) ?? refuse('pub_area');
+    const area = readPublic(pubArea);
     if (!area.key.equals(signed.key.key())) {
         return refuse('attested_key');
     }
-    const attested = readAttest(certInfo) ?? refuse('cert_info');
+    const attested = readAttest(certInfo);
     const name = joined([
         Uint8Array.of(area.nameAlg >> 8, area.nameAlg & 0xff),
         await digest(area.name, pubArea),
@@ -163,7 +167,7 @@ export async function checkedTpm(
         return refuse('cert_info');
     }
     await signedBy(verify, algorithm, own.key(), certInfo, sig);
-    return rooted(verify, trust, chain, true);
+    return rooted(verify, trust, chain);
 }
 
 /**
@@ -190,11 +194,8 @@ function fits(own: x509.Certificate): boolean {
  * attributes are looked for across the name's sets. @internal
  */
 export function namesTheTpm(value: Uint8Array<ArrayBuffer>): boolean {
-    const content = der.whole(value, der.SEQUENCE);
-    if (content === undefined) {
-        return false;
-    }
-    const names = new der.Reader(content);
+    // A value that is no `SEQUENCE` is read as no names, which name no TPM.
+    const names = new der.Reader(der.whole(value, der.SEQUENCE));
     const found: Uint8Array<ArrayBuffer>[] = [];
     for (let name = names.any(); name !== undefined; name = names.any()) {
         if (name.tag === der.explicit(4)) {
@@ -212,10 +213,11 @@ export function namesTheTpm(value: Uint8Array<ArrayBuffer>): boolean {
 
 /** The object identifiers' bytes of the attributes the `Name` `bytes` holds. @internal */
 export function attributes(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer>[] | undefined {
-    const sets = new der.Reader(der.whole(bytes, der.SEQUENCE));
-    if (der.whole(bytes, der.SEQUENCE) === undefined) {
+    const content = der.whole(bytes, der.SEQUENCE);
+    if (content === undefined) {
         return undefined;
     }
+    const sets = new der.Reader(content);
     const oids: Uint8Array<ArrayBuffer>[] = [];
     while (!sets.empty()) {
         const set = sets.element(der.SET);
@@ -235,62 +237,17 @@ export function attributes(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuff
     return oids;
 }
 
-/** The bytes of a TPM structure, read from the front, each read refused where too few are left. @internal */
-export class TpmReader {
-    #rest: Uint8Array<ArrayBuffer>;
-
-    constructor(bytes: Uint8Array<ArrayBuffer>) {
-        this.#rest = bytes;
+/** Reads a scheme from `reader`: none, or one of `signing` with the hash it signs over. */
+function scheme(reader: Reader, signing: number): void {
+    const named = reader.u16();
+    if (named === NULL) {
+        return;
     }
-
-    /** The next `length` bytes. */
-    take(length: number): Uint8Array<ArrayBuffer> | undefined {
-        if (this.#rest.length < length) {
-            return undefined;
-        }
-        const taken = this.#rest.subarray(0, length);
-        this.#rest = this.#rest.subarray(length);
-        return taken;
+    if (named !== signing && !(signing === RSASSA && named === RSAPSS)) {
+        reader.refuse();
     }
-
-    /** The next two bytes, as a number. */
-    u16(): number | undefined {
-        const bytes = this.take(2);
-        return bytes === undefined
-            ? undefined
-            : new DataView(bytes.buffer, bytes.byteOffset).getUint16(0);
-    }
-
-    /** The next four bytes, as a number. */
-    u32(): number | undefined {
-        const bytes = this.take(4);
-        return bytes === undefined
-            ? undefined
-            : new DataView(bytes.buffer, bytes.byteOffset).getUint32(0);
-    }
-
-    /** The bytes of a sized buffer (`TPM2B_`): two bytes of length, then that many. */
-    sized(): Uint8Array<ArrayBuffer> | undefined {
-        const length = this.u16();
-        return length === undefined ? undefined : this.take(length);
-    }
-
-    /** Whether a scheme follows: none, or one of `signing` with the hash it signs over. */
-    scheme(signing: number): boolean {
-        const scheme = this.u16();
-        if (scheme === NULL) {
-            return true;
-        }
-        if (scheme === signing || (signing === RSASSA && scheme === RSAPSS)) {
-            const hash = this.u16();
-            return hash !== undefined && numbered(hash) !== undefined;
-        }
-        return false;
-    }
-
-    /** Whether every byte was read. */
-    end(): boolean {
-        return this.#rest.length === 0;
+    if (numbered(reader.u16()) === undefined) {
+        reader.refuse();
     }
 }
 
@@ -303,82 +260,64 @@ export interface Public {
 
 /**
  * The key a `TPMT_PUBLIC` describes: an RSA key or an elliptic curve key on P-256 or P-384, with no
- * symmetric algorithm, and nothing after it. @internal
+ * symmetric algorithm, and nothing after it. It throws a `WebAuthnError` of `pub_area` where it
+ * describes none. @internal
  */
-export function readPublic(area: Uint8Array<ArrayBuffer>): Public | undefined {
-    const reader = new TpmReader(area);
+export function readPublic(area: Uint8Array<ArrayBuffer>): Public {
+    const reader = new Reader(area, 'pub_area');
     const kind = reader.u16();
     const nameAlg = reader.u16();
-    const name = nameAlg === undefined ? undefined : numbered(nameAlg);
+    const name = numbered(nameAlg) ?? reader.refuse();
     // Its attributes and the policy it is used under are the TPM's.
-    if (
-        nameAlg === undefined ||
-        name === undefined ||
-        reader.u32() === undefined ||
-        reader.sized() === undefined ||
-        reader.u16() !== NULL
-    ) {
-        return undefined;
+    reader.u32();
+    reader.sized();
+    if (reader.u16() !== NULL) {
+        reader.refuse();
     }
-    let key: PublicKey | undefined;
+    let key: PublicKey;
     if (kind === RSA) {
         key = rsa(reader);
     } else if (kind === ECC) {
         key = ecc(reader);
+    } else {
+        return reader.refuse();
     }
-    return key !== undefined && reader.end() ? { key, nameAlg, name } : undefined;
+    reader.end();
+    return { key, nameAlg, name };
 }
 
 /** The RSA key the rest of a `TPMT_PUBLIC` describes. */
-function rsa(reader: TpmReader): PublicKey | undefined {
-    if (!reader.scheme(RSASSA)) {
-        return undefined;
-    }
+function rsa(reader: Reader): PublicKey {
+    scheme(reader, RSASSA);
     const bits = reader.u16();
     const exponent = reader.take(4);
     const modulus = reader.sized();
-    if (exponent === undefined || modulus === undefined || modulus.length * 8 !== bits) {
-        return undefined;
+    if (modulus.length * 8 !== bits) {
+        reader.refuse();
     }
-    try {
-        return PublicKey.rsa(
-            modulus,
-            exponent.every((byte) => byte === 0) ? DEFAULT_EXPONENT : exponent,
-        );
-    } catch {
-        return undefined;
-    }
+    const exponentOf = exponent.every((byte) => byte === 0) ? DEFAULT_EXPONENT : exponent;
+    return readOr('pub_area', () => PublicKey.rsa(modulus, exponentOf));
 }
 
 /** The elliptic curve key the rest of a `TPMT_PUBLIC` describes. */
-function ecc(reader: TpmReader): PublicKey | undefined {
-    if (!reader.scheme(ECDSA)) {
-        return undefined;
+function ecc(reader: Reader): PublicKey {
+    scheme(reader, ECDSA);
+    const curve = CURVES[reader.u16()] ?? reader.refuse();
+    if (reader.u16() !== NULL) {
+        reader.refuse();
     }
-    const numberedCurve = reader.u16();
-    const curve = numberedCurve === undefined ? undefined : CURVES[numberedCurve];
-    if (curve === undefined || reader.u16() !== NULL) {
-        return undefined;
-    }
-    const x = coordinate(reader.sized(), curve);
-    const y = coordinate(reader.sized(), curve);
-    if (x === undefined || y === undefined) {
-        return undefined;
-    }
-    try {
-        return PublicKey.ec(curve, joined([Uint8Array.of(0x04), x, y]));
-    } catch {
-        return undefined;
-    }
+    const x = coordinate(reader.sized(), curve) ?? reader.refuse();
+    const y = coordinate(reader.sized(), curve) ?? reader.refuse();
+    return readOr('pub_area', () => PublicKey.ec(curve, joined([Uint8Array.of(0x04), x, y])));
 }
 
 /** A coordinate of a point on `curve`, at the curve's full length: a TPM may leave out the zero bytes it starts with. @internal */
 export function coordinate(
-    written: Uint8Array<ArrayBuffer> | undefined,
+    written: Uint8Array<ArrayBuffer>,
     curve: Curve,
 ): Uint8Array<ArrayBuffer> | undefined {
     const length = COORDINATE[curve];
-    if (written === undefined || written.length > length) {
+    if (written.length > length) {
         return undefined;
     }
     const padded = new Uint8Array(length);
@@ -392,26 +331,22 @@ export interface Attest {
     readonly name: Uint8Array<ArrayBuffer>;
 }
 
-/** What a `TPMS_ATTEST` of a key the TPM holds says, where it is one the TPM generated, and nothing follows it. @internal */
-export function readAttest(info: Uint8Array<ArrayBuffer>): Attest | undefined {
-    const reader = new TpmReader(info);
+/**
+ * What a `TPMS_ATTEST` of a key the TPM holds says, where it is one the TPM generated, and nothing
+ * follows it. It throws a `WebAuthnError` of `cert_info` where it is not. @internal
+ */
+export function readAttest(info: Uint8Array<ArrayBuffer>): Attest {
+    const reader = new Reader(info, 'cert_info');
     if (reader.u32() !== GENERATED || reader.u16() !== CERTIFY) {
-        return undefined;
+        reader.refuse();
     }
     // Who signed, its clock and its firmware are the TPM's, and may be hidden.
-    const signer = reader.sized();
+    reader.sized();
     const extraData = reader.sized();
-    const clock = reader.take(CLOCK_BYTES);
-    const firmware = reader.take(8);
+    reader.take(CLOCK_BYTES);
+    reader.take(FIRMWARE_BYTES);
     const name = reader.sized();
-    const qualified = reader.sized();
-    return signer !== undefined &&
-        extraData !== undefined &&
-        clock !== undefined &&
-        firmware !== undefined &&
-        name !== undefined &&
-        qualified !== undefined &&
-        reader.end()
-        ? { extraData, name }
-        : undefined;
+    reader.sized();
+    reader.end();
+    return { extraData, name };
 }

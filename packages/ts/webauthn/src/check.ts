@@ -134,9 +134,9 @@ export async function authenticate(
     if (!(await holds(verify, key.algorithm(), key.key(), message, response.signature))) {
         refuse('signature');
     }
-    // An authenticator that counts nothing writes 0 each time, and both 0 is no sign of anything.
-    const counted = data.signCount !== 0 || record.signCount !== 0;
-    const regressed = counted && data.signCount <= record.signCount;
+    // An authenticator that counts nothing writes 0 each time, and a record of 0 has seen no count
+    // to fall back from, so that both 0 is no sign of anything.
+    const regressed = record.signCount !== 0 && data.signCount <= record.signCount;
     if (regressed && settings.counter === 'increasing') {
         refuse('counter');
     }
@@ -186,15 +186,12 @@ function checkFlags(
  * The COSE number a key's `alg` names, where the key is a CBOR map that names one as an integer an
  * `i64` holds, as the Rust crate reads it: read before the key itself, so that a key of an
  * algorithm the relying party does not take is refused for that, and read exact, so that a number
- * past 2⁵³ is refused as one too.
+ * past 2⁵³ is refused as one too. The authenticator data's reader found where the key ends by
+ * reading it within the same limits, so it is read whole here.
  */
 function namedAlgorithm(key: Uint8Array): bigint | undefined {
-    try {
-        const named = Document.read(key, COSE_KEY_LIMITS).root().map()?.integer(3)?.integer();
-        return integer(named?.toBigInt(), I64);
-    } catch {
-        return undefined;
-    }
+    const named = Document.read(key, COSE_KEY_LIMITS).root().map()?.integer(3)?.integer();
+    return integer(named?.toBigInt(), I64);
 }
 
 /** What a passkey signs: the authenticator data, then the SHA-256 of the client data. */

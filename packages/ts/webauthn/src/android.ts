@@ -72,7 +72,7 @@ export async function checkedAndroid(
         return refuse('attestation_statement');
     }
     const [own, chain] = certificates(x5c);
-    const algorithm = signingAlgorithm(alg, own.key(), false);
+    const algorithm = signingAlgorithm(alg, own.key());
     if (!own.key().equals(signed.key.key())) {
         return refuse('attested_key');
     }

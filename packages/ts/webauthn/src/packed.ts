@@ -54,9 +54,9 @@ export async function checkedPacked(
         return refuse('attestation_certificate');
     }
     sameModel(own, signed.aaguid);
-    const algorithm = signingAlgorithm(alg, own.key(), false);
+    const algorithm = signingAlgorithm(alg, own.key());
     await signedBy(verify, algorithm, own.key(), bytes, sig);
-    return rooted(verify, trust, chain, true);
+    return rooted(verify, trust, chain);
 }
 
 /**

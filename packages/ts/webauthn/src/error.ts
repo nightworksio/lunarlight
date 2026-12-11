@@ -224,3 +224,15 @@ export class WebAuthnError extends Error implements Explain {
 export function refuse(kind: Kind): never {
     throw new WebAuthnError(kind);
 }
+
+/**
+ * What `read` answers, or a refusal of `kind` where it throws: for a reader of another package,
+ * such as CBOR's, whose refusal is this package's `kind` where it reads what a browser handed over.
+ */
+export function readOr<T>(kind: Kind, read: () => T): T {
+    try {
+        return read();
+    } catch {
+        return refuse(kind);
+    }
+}
