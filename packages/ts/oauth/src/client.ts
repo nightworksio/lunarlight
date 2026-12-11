@@ -83,20 +83,30 @@ export class Client {
         return form;
     }
 
-    /** The `Authorization` header it sends, where it sends one: `bad_setting` where its id or its secret is empty. */
+    /**
+     * The `Authorization` header it sends, where it sends one: `bad_setting` where its id or its
+     * secret is empty, or where HTTP Basic cannot carry them, so that a client that proves itself so
+     * never asks without its proof.
+     */
     authorization(): SecretText | undefined {
         const proof = this.#proof;
         if (this.id === undefined || proof.kind !== 'basic') {
             return undefined;
         }
-        if (this.id === '' || proof.secret.expose() === '') {
+        // Each is form-encoded first (RFC 6749, section 2.3.1), so neither holds a `:` or a control
+        // character by the time HTTP Basic carries them, and the writer writes them. Were the writer
+        // to refuse them all the same, the request is refused here rather than sent without the
+        // client's proof.
+        const header =
+            this.id === '' || proof.secret.expose() === ''
+                ? undefined
+                : Authorization.basicHeader(
+                      percentForm(this.id),
+                      Secret.of(percentForm(proof.secret.expose())),
+                  );
+        if (header === undefined) {
             throw new Failure('bad_setting');
         }
-        // Each is form-encoded first (RFC 6749, section 2.3.1), so neither holds a `:` or a control
-        // character by the time HTTP Basic carries them, and the writer writes them.
-        return Authorization.basicHeader(
-            percentForm(this.id),
-            Secret.of(percentForm(proof.secret.expose())),
-        );
+        return header;
     }
 }

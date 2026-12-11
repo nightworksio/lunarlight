@@ -102,6 +102,10 @@ describe('a client', () => {
         expect(Client.basic('a:p p', Secret.of('s é')).authorization()?.expose()).toBe(
             `Basic ${btoa('a%3Ap+p:s+%C3%A9')}`,
         );
+        // A control character is carried too, encoded: none is dropped.
+        expect(Client.basic('a\tb', Secret.of('c\r\nd\u007f')).authorization()?.expose()).toBe(
+            `Basic ${btoa('a%09b:c%0D%0Ad%7F')}`,
+        );
         expect(Client.basic('app', secret).authorization()?.toString()).not.toContain(
             btoa('app:s'),
         );
