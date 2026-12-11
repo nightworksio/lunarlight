@@ -71,7 +71,7 @@ impl Hosts {
     /// rule the policy is held to.
     #[must_use]
     pub fn lists(&self, host: &str) -> bool {
-        reached_form(host).is_some_and(|host| self.0.contains(&host))
+        self.admit_host(host).is_ok()
     }
 
     /// Every host on the list, in the form it is matched in, in order.
@@ -92,12 +92,14 @@ impl Hosts {
 
 impl Hosts {
     /// Nothing where `host`, as a connection names it, is on the list: a
-    /// host name, or an address with or without its brackets.
+    /// host name, or an address with or without its brackets. What
+    /// [`lists`](Self::lists) answers, with why where it is not.
     pub(crate) fn admit_host(&self, host: &str) -> Result<(), Inward> {
-        match reached_form(host) {
-            Some(host) if self.0.contains(&host) => Ok(()),
-            Some(host) => Err(Inward::Unlisted(host)),
-            None => Err(Inward::Nameless),
+        let host = reached_form(host).ok_or(Inward::Nameless)?;
+        if self.0.contains(&host) {
+            Ok(())
+        } else {
+            Err(Inward::Unlisted(host))
         }
     }
 }
