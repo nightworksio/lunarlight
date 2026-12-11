@@ -42,8 +42,8 @@ use stdClass;
  * adapter answers them for the core crate. A case of any other kind is refused rather than
  * answered as one it resembles.
  *
- * The cases of `x509/read/`, `x509/chain/` and `x5c/` are passed over: PHP reaches certificates
- * through the extension alone, and this package, which the extension replaces, does not read them.
+ * The cases of `x509/read/`, `x509/chain/` and `x5c/` are passed over: this package does not read
+ * certificates, and the extension carries no `crypto`, so no PHP engine does.
  * So are `der-write/` and `pem/`, the writers and the armour the crate makes public, and the
  * tokens of `jws/` whose header marks a member as critical, which the crate refuses as `critical`.
  *
@@ -56,7 +56,7 @@ final class VectorsTest extends VectorsTestCase
 
     /**
      * The cases passed over, by the start of their paths: the kinds this package leaves to
-     * `nightworksio/lunarlight-crypto-rustcrypto` and to the extension.
+     * `nightworksio/lunarlight-crypto-rustcrypto`, and those no PHP engine answers.
      */
     protected const array PASSED_OVER = [
         'agree/', 'agreement-public/', 'box-open/', 'box-public/', 'box-seal/', 'coded-open/', 'coded-seal/',

@@ -57,9 +57,8 @@ use RuntimeException;
  * Each vector of `vectors/forge/`, whose shapes are written at the head of
  * `crates/lunarlight-forge/tests/vectors.rs`: the first directory of a case says what it does.
  *
- * The cases of `app/`, a GitHub App's JWT, installation and token, are passed over: PHP reaches
- * them through the extension alone, and this package, which the extension replaces, does not
- * answer them.
+ * The cases of `app/`, a GitHub App's JWT, installation and token, are passed over: this package
+ * does not answer them, and the extension carries no `forge`, so no PHP engine does.
  */
 final class VectorsTest extends VectorsTestCase
 {

@@ -19,8 +19,8 @@ use RuntimeException;
  * `crates/lunarlight-units/tests/vectors.rs`. A case's kind is told by its first directory, and a
  * count of bytes is a decimal text.
  *
- * Lengths of time and rates are passed over: PHP reaches them through the extension alone, and
- * this package, which the extension replaces, does not answer them.
+ * Lengths of time and rates are passed over: this package does not answer them, and the extension
+ * carries no `units`, so no PHP engine does.
  */
 final class VectorsTest extends VectorsTestCase
 {

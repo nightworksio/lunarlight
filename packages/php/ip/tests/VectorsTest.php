@@ -16,9 +16,9 @@ use RuntimeException;
  * Every vector of `vectors/ip/`, whose shapes are written at the head of
  * `crates/lunarlight-ip/tests/vectors.rs`. A case's kind is told by its directory.
  *
- * Whether an address is public is passed over: PHP reaches it through the extension alone, and
- * this package, which the extension replaces, does not answer it. Each kind is named, so the list
- * empties as the package goes.
+ * Whether an address is public is passed over: this package does not answer it, and the extension
+ * carries no `ip`, so no PHP engine does. Each kind is named, so the list empties as the package
+ * goes.
  */
 final class VectorsTest extends VectorsTestCase
 {

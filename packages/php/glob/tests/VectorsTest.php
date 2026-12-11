@@ -16,8 +16,9 @@ use RuntimeException;
  * `crates/lunarlight-glob/tests/vectors.rs`. A case's kind is told by its first directory.
  *
  * The cases of `characters/` and `overlap/`, and those of `match/` that read a glob over a name,
- * strictly or within limits of the caller's, are passed over: this package, which the extension
- * is to replace, does not answer them. Each is named, so the list empties as the package goes.
+ * strictly or within limits of the caller's, are passed over: this package does not answer them,
+ * and the extension carries no `glob`, so no PHP engine does. Each is named, so the list empties
+ * as the package goes.
  */
 final class VectorsTest extends VectorsTestCase
 {

@@ -26,9 +26,8 @@ use stdClass;
  * Each vector of `vectors/config/`, answered as the Rust crate's `tests/vectors.rs` describes them:
  * the first two directories of its case say what is asked.
  *
- * The cases of `where/`, an error's column and the key path of its setting, are passed over: PHP
- * reaches them through the extension alone, and this package, which the extension replaces, does
- * not answer them.
+ * The cases of `where/`, an error's column and the key path of its setting, are passed over: this
+ * package does not answer them, and the extension carries no `config`, so no PHP engine does.
  */
 final class VectorsTest extends VectorsTestCase
 {

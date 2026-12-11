@@ -34,8 +34,8 @@ use RuntimeException;
  * variables say of its run, the log and the summary, and the results service are the crate's.
  *
  * The request for an ID token a caller makes of a URL and a token it holds itself,
- * `id-token/held-by-the-caller/`, is passed over: this package, which the extension is to replace,
- * does not make it.
+ * `id-token/held-by-the-caller/`, is passed over: this package does not make it, and the extension
+ * carries no `ci`, so no PHP engine does.
  */
 final class VectorsTest extends VectorsTestCase
 {

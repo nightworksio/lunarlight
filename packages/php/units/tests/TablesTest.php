@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 /** What is written in two languages is the same in both: the Rust crate's tables say what it is. */
 final class TablesTest extends TestCase
 {
-    /** The tables of lengths of time and rates, which PHP reaches through the extension alone. */
+    /** The tables of lengths of time and rates, which this package does not have, nor any PHP engine. */
     private const array PASSED_OVER = ['TIME' => true];
 
     public function testTheBoundsAreTheCrates(): void

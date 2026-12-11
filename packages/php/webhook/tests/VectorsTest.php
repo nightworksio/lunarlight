@@ -29,7 +29,8 @@ use RuntimeException;
  *
  * The ID tokens of `id-token/` are passed over, and so is every case whose answer names which time
  * is not accepted, or a critical header or an unfit key, of a token pushed by Google: the crate
- * tells those apart, and this package, which the extension replaces, does not.
+ * tells those apart, and this package's own code does not. The extension answers every one of
+ * them, in `bindings/php/tests/WebhookVectorsTest.php`.
  */
 final class VectorsTest extends VectorsTestCase
 {
