@@ -4,9 +4,6 @@ use lunarlight_egress::held_to_addresses;
 use lunarlight_socket::{Dial, Handshake};
 use zeroize::Zeroizing;
 
-/// Why a URL is no WebSocket's.
-const NO_SOCKET: &str = "it is no ws: or wss: URL";
-
 /// Why `dial` cannot be made here, or nothing where it can.
 pub(crate) fn undialable(dial: &Dial) -> Option<&'static str> {
     held_to_addresses(dial.addresses.as_deref())
@@ -23,8 +20,9 @@ pub(crate) const fn transport(dial: &Dial) -> &'static str {
     }
 }
 
-/// The URL `fetch` is asked to upgrade for `handshake`, in a buffer that is
-/// wiped, or why it cannot be.
+/// The URL `fetch` is asked to upgrade for `handshake`, the web URL its
+/// URL shares a host and a port with, read as every adapter reads it, in a
+/// buffer that is wiped, or why it cannot be.
 pub(crate) fn asked(handshake: &Handshake) -> Result<Zeroizing<String>, String> {
     if let Some(why) = held_to_addresses(handshake.addresses.as_deref()) {
         return Err(why.to_owned());
@@ -32,32 +30,8 @@ pub(crate) fn asked(handshake: &Handshake) -> Result<Zeroizing<String>, String> 
     if let Some(why) = handshake.unsendable() {
         return Err(why);
     }
-    web(&handshake.url.expose()).map_err(str::to_owned)
-}
-
-/// `url`, a `ws:` or a `wss:` URL, as the `http:` or `https:` one a Worker's
-/// `fetch` upgrades, without a copy that is not wiped: its query may hold a
-/// ticket to connect with.
-fn web(url: &str) -> Result<Zeroizing<String>, &'static str> {
-    let (scheme, rest) = url.split_once(':').ok_or(NO_SOCKET)?;
-    let to = if scheme.eq_ignore_ascii_case("wss") {
-        "https"
-    } else if scheme.eq_ignore_ascii_case("ws") {
-        "http"
-    } else {
-        return Err(NO_SOCKET);
-    };
-    let after = rest.strip_prefix("//").ok_or(NO_SOCKET)?;
-    let end = after.find(['/', '?', '#']).unwrap_or(after.len());
-    let authority = after.get(..end).unwrap_or_default();
-    if authority.contains('@') {
-        return Err("it names a user, and a credential goes in a header");
-    }
-    let mut web = Zeroizing::new(String::with_capacity(url.len().saturating_add(1)));
-    web.push_str(to);
-    web.push(':');
-    web.push_str(rest);
-    Ok(web)
+    let web = handshake.web().map_err(|why| why.to_string())?;
+    Ok(web.expose())
 }
 
 /// Why a handshake answered with `status` opened no socket, or nothing
@@ -147,23 +121,45 @@ mod tests {
 
     #[test]
     fn a_url_that_is_no_socket_s_or_names_a_user_is_refused() {
+        let no_socket = "it is no ws: or wss: URL";
+        let user = "it names a user, and a credential goes in a header";
         for (url, why) in [
-            ("https://gateway.example/", NO_SOCKET),
-            ("wss:gateway.example", NO_SOCKET),
-            ("wss", NO_SOCKET),
-            ("", NO_SOCKET),
-            ("wsss://gateway.example/", NO_SOCKET),
+            ("https://gateway.example/", no_socket),
+            ("wss:gateway.example", no_socket),
+            ("wss", no_socket),
+            ("", no_socket),
+            ("wsss://gateway.example/", no_socket),
+            ("wss://user:pass@gateway.example/", user),
+            ("ws://user@gateway.example", user),
+            // What `fetch` reads as a URL of `gateway.example`, and the
+            // policy and every other adapter refuse, is refused here too.
+            ("wss://gateway.example\\@elsewhere.example/", user),
+            ("wss:///gateway.example/", "its host cannot be read"),
+            ("wss://gateway.example:/", "its port cannot be read"),
             (
-                "wss://user:pass@gateway.example/",
-                "it names a user, and a credential goes in a header",
-            ),
-            (
-                "ws://user@gateway.example",
-                "it names a user, and a credential goes in a header",
+                "wss://gateway.example/a b",
+                "its path or query cannot be sent as it is written",
             ),
         ] {
             assert_eq!(asking(url), Err(why.to_owned()), "{url}");
         }
+    }
+
+    #[test]
+    fn a_secret_is_not_asked_for_over_a_socket_that_is_not_secured() {
+        let token = || SecretText::plain("Bot ").then_secret(Secret::new("t-1"));
+        let signed = Handshake::new("ws://gateway.example/").header("authorization", token());
+        assert_eq!(
+            asked(&signed).map(|_| ()),
+            Err("it is not secured, so no secret is sent in its handshake".to_owned())
+        );
+        let allowed = signed.cleartext_allowed();
+        assert_eq!(
+            asked(&allowed).map(|web| web.as_str().to_owned()),
+            Ok("http://gateway.example/".to_owned())
+        );
+        let secured = Handshake::new("wss://gateway.example/").header("authorization", token());
+        assert!(asked(&secured).is_ok());
     }
 
     #[test]
