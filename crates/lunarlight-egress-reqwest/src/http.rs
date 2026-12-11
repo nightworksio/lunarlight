@@ -208,25 +208,33 @@ async fn exchange(
         None => client.execute(built).await.map_err(failure)?,
         Some((tunnels, via)) => tunnels.send(via, built).await?,
     };
-    Ok(Response {
-        status: response.status().as_u16(),
-        headers: Headers::received(response.headers().iter().map(|(name, value)| {
+    let mut answer = Response::new(
+        response.status().as_u16(),
+        Headers::received(response.headers().iter().map(|(name, value)| {
             let value = String::from_utf8_lossy(value.as_bytes());
             (name.as_str(), value.into_owned())
         })),
-        body: if request.method.answered_with_body() {
-            body(&mut response, request.most).await.map_err(failure)?
-        } else {
-            Some(Vec::new())
-        },
-    })
+        Vec::new(),
+    );
+    if request.method.answered_with_body() {
+        let announced = answer.announced_length();
+        answer.body = body(&mut response, request.most, announced)
+            .await
+            .map_err(failure)?;
+    }
+    Ok(answer)
 }
 
 /// The body of `response`, or nothing where it is longer than `most`: not
-/// read where it announces that, and no further than `most` where it does not.
-async fn body(response: &mut reqwest::Response, most: usize) -> reqwest::Result<Option<Vec<u8>>> {
+/// read where its headers announce that, as every adapter reads them, and no
+/// further than `most` where they do not.
+async fn body(
+    response: &mut reqwest::Response,
+    most: usize,
+    announced: Option<u64>,
+) -> reqwest::Result<Option<Vec<u8>>> {
     let mut body = Capped::new(most);
-    if body.announced(response.content_length()).is_err() {
+    if body.announced(announced).is_err() {
         return Ok(None);
     }
     while let Some(chunk) = response.chunk().await? {

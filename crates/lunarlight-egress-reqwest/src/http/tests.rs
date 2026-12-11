@@ -198,6 +198,31 @@ async fn a_body_longer_than_the_request_reads_is_absent_whether_or_not_its_lengt
     server.await.unwrap();
 }
 
+/// A body announced as longer than the request reads is not read, so a
+/// server that breaks off before the end leaves an answer with no body,
+/// where reading it would have found the connection broken.
+#[tokio::test]
+async fn a_body_announced_as_too_long_is_absent_however_it_ends() {
+    let cut = "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 1048576\r\n\r\nabcdef";
+    let (port, server) = serve(vec![cut.to_owned()]).await;
+    let request = get(&format!("http://127.0.0.1:{port}/")).at_most(11);
+    let answered = internal().send(request).await.unwrap();
+    assert_eq!((answered.status, answered.body), (200, None));
+    server.await.unwrap();
+}
+
+/// A `304` names the length of a body it does not send.
+#[tokio::test]
+async fn a_status_with_no_content_is_answered_with_an_empty_body_whatever_length_it_names() {
+    let unchanged =
+        "HTTP/1.1 304 Not Modified\r\nConnection: close\r\nContent-Length: 1048576\r\n\r\n";
+    let (port, server) = serve(vec![unchanged.to_owned()]).await;
+    let request = get(&format!("http://127.0.0.1:{port}/")).at_most(1);
+    let answered = internal().send(request).await.unwrap();
+    assert_eq!((answered.status, answered.body), (304, Some(Vec::new())));
+    server.await.unwrap();
+}
+
 /// What a request reading at most `most` bytes is answered by a server that
 /// sends `parts` one at a time and says no length, and whether the server
 /// could send them all.
