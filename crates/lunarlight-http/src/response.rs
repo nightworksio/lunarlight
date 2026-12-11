@@ -61,6 +61,51 @@ impl Response {
         self
     }
 
+    /// The length its body is announced as, by its `Content-Length`, for a
+    /// client to hand [`Capped::announced`](crate::Capped::announced) before
+    /// it reads the body: a body announced as longer than the request reads
+    /// is not read at all, so the answer is a response with no body even
+    /// where the body then breaks off or stalls.
+    ///
+    /// Nothing is announced by a status that carries no content (`1xx`,
+    /// `204` and `304`, whose length is that of a body not sent), nor where
+    /// a `Content-Encoding` is named, as a client that decodes the body,
+    /// as `fetch` does, reads another length than the one announced, nor
+    /// where a `Transfer-Encoding` is named, which RFC 9112 §6.3 puts
+    /// above any length. The fields may repeat the one length, in one list
+    /// or several (RFC 9110 §8.6); a value that is not decimal digits, a
+    /// length past what 64 bits hold, or two lengths that differ announce
+    /// nothing. Whatever is announced is the sender's word alone, so the
+    /// body is measured as it is read all the same.
+    ///
+    /// The answer to a `HEAD` names the length of a body it does not send,
+    /// which [`Method::answered_with_body`](crate::Method::answered_with_body)
+    /// tells a client before this is asked.
+    #[must_use]
+    pub fn announced_length(&self) -> Option<u64> {
+        let content = !matches!(
+            self.status,
+            100..=199 | status::NO_CONTENT | status::NOT_MODIFIED
+        );
+        let coded = ["content-encoding", "transfer-encoding"]
+            .into_iter()
+            .any(|name| self.headers.get(name).is_some());
+        if !content || coded {
+            return None;
+        }
+        let mut announced = None;
+        for field in self.headers.all("content-length") {
+            for length in field.expose().split(',') {
+                let length = ratelimit::count(length)?;
+                if announced.is_some_and(|announced| announced != length) {
+                    return None;
+                }
+                announced = Some(length);
+            }
+        }
+        announced
+    }
+
     /// Whether the status is a success, `2xx`.
     #[must_use]
     pub const fn succeeded(&self) -> bool {

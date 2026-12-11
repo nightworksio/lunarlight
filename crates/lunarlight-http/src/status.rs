@@ -8,6 +8,8 @@
 pub const OK: u16 = 200;
 /// The request was taken, and its work is done after the answer.
 pub const ACCEPTED: u16 = 202;
+/// The request succeeded, and the answer has no content.
+pub const NO_CONTENT: u16 = 204;
 /// The first status past the successes: a redirection.
 const REDIRECTION: u16 = 300;
 /// What was asked for is unchanged since the copy the request names.

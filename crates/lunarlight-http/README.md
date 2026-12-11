@@ -74,7 +74,9 @@ What is here:
   agrees on, so a gate that checks a path and the service that serves
   it read the same one.
 - `Capped`, a body read a piece at a time and refused once it is
-  longer than a request reads, for the client that reads a stream.
+  longer than a request reads, for the client that reads a stream, and
+  not read at all where the length a response announces
+  (`Response::announced_length`) is longer.
 - A `Base`, the URL a credential may be sent below: `https`, or
   plain `http` only where the caller allows it, with no login, and what
   is below it told by its origin, which `origin_of`

@@ -76,6 +76,11 @@
 //! refuses for a rate limit, and the whole milliseconds it asks to wait for
 //! one, or `null` where it names none.
 //!
+//! A case of `announced/` has `status` and `headers` in its `input`, and
+//! `expect` is `{ "ok": <length> }`, the length the response's body is
+//! announced as, or `{ "ok": null }` where none is: a status with no
+//! content, a coded body, or a `Content-Length` that cannot be read.
+//!
 //! A case of `link/` has `headers` in its `input`, and `expect` is
 //! `{ "ok": [ … ] }`, each link of the response's `Link` fields in the
 //! order they were written, as `{ "target", "relations", "parameters" }`:
@@ -358,6 +363,12 @@ mod runner {
             let wait = response.rate_limit_wait().map(|wait| wait.as_millis());
             let wait = wait.map(|wait| u64::try_from(wait).expect("a wait a vector holds"));
             return json!({ "ok": { "limited": response.rate_limited(), "wait": wait } });
+        }
+        if case.starts_with("announced/") {
+            let headers = input.headers.clone().expect("the vector names headers");
+            let status = input.status.expect("the vector names a status");
+            let response = Response::new(status, Headers::received(headers), "");
+            return json!({ "ok": response.announced_length() });
         }
         if let Some(answer) = value(case, input) {
             return answer;

@@ -33,6 +33,84 @@ fn a_body_is_held_whole_or_not_at_all() {
     assert_eq!(over.within(usize::MAX).body, None);
 }
 
+/// The length `headers` announce on an answer of `status`.
+fn announced(status: u16, headers: &[(&str, &str)]) -> Option<u64> {
+    let headers = Headers::received(headers.iter().copied());
+    Response::new(status, headers, "").announced_length()
+}
+
+#[test]
+fn a_length_is_announced_by_content_length_in_decimal_digits() {
+    let length = |value| announced(200, &[("Content-Length", value)]);
+    assert_eq!(length("1048576"), Some(1_048_576));
+    assert_eq!(length("0"), Some(0));
+    assert_eq!(length(" \t12\t "), Some(12));
+    assert_eq!(length("007"), Some(7));
+    assert_eq!(length("18446744073709551615"), Some(u64::MAX));
+    for unread in [
+        "",
+        " ",
+        "+1",
+        "-1",
+        "1e3",
+        "0x10",
+        "1.0",
+        "１２",
+        "18446744073709551616",
+    ] {
+        assert_eq!(length(unread), None, "{unread:?}");
+    }
+    assert_eq!(announced(200, &[]), None);
+    assert_eq!(announced(200, &[("Content-Type", "text/plain")]), None);
+}
+
+#[test]
+fn the_one_length_may_be_repeated_and_two_lengths_announce_none() {
+    let lengths = |headers: &[(&str, &str)]| announced(200, headers);
+    assert_eq!(lengths(&[("Content-Length", "6, 6")]), Some(6));
+    assert_eq!(
+        lengths(&[("content-length", "6"), ("CONTENT-LENGTH", "6")]),
+        Some(6)
+    );
+    assert_eq!(
+        lengths(&[("Content-Length", "6,6"), ("Content-Length", "6")]),
+        Some(6)
+    );
+    assert_eq!(lengths(&[("Content-Length", "6, 7")]), None);
+    assert_eq!(
+        lengths(&[("Content-Length", "6"), ("Content-Length", "7")]),
+        None
+    );
+    assert_eq!(lengths(&[("Content-Length", "6,")]), None);
+    assert_eq!(
+        lengths(&[("Content-Length", "6"), ("Content-Length", "x")]),
+        None
+    );
+}
+
+#[test]
+fn a_status_with_no_content_announces_no_length() {
+    let length = |status| announced(status, &[("Content-Length", "12")]);
+    for none in [100, 101, 103, 199, 204, 304] {
+        assert_eq!(length(none), None, "{none}");
+    }
+    for some in [200, 201, 203, 205, 206, 299, 300, 302, 303, 305, 404, 500] {
+        assert_eq!(length(some), Some(12), "{some}");
+    }
+}
+
+#[test]
+fn a_coded_body_announces_no_length() {
+    for coding in ["Content-Encoding", "Transfer-Encoding"] {
+        for value in ["gzip", "chunked", "identity", ""] {
+            let headers = [("Content-Length", "12"), (coding, value)];
+            assert_eq!(announced(200, &headers), None, "{coding}: {value}");
+        }
+    }
+    let other = [("Content-Length", "12"), ("Content-Language", "en")];
+    assert_eq!(announced(200, &other), Some(12));
+}
+
 #[test]
 fn retry_after_names_seconds_or_a_date_measured_from_the_answer_s_own() {
     let after = |value| answered(&[SENT, ("Retry-After", value)]).retry_after();

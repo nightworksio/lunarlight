@@ -65,7 +65,8 @@ pub(crate) fn reset(text: &str) -> Option<Reset> {
     Timestamp::from_duration(since).ok().map(Reset::At)
 }
 
-/// The count `text` names: `0`, `4999`.
+/// The count `text` names: `0`, `4999`. Decimal digits alone, between
+/// spaces and tabs, as HTTP writes a count of requests or a length.
 pub(crate) fn count(text: &str) -> Option<u64> {
     let text = text.trim_matches([' ', '\t']);
     // Digits alone: the parser would also take a sign.

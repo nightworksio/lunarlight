@@ -36,9 +36,10 @@ impl Capped {
         }
     }
 
-    /// Takes the length a response announces for its whole body, such as its
-    /// `Content-Length`, so that a body announced as too long is not read at
-    /// all. Nothing announced is no reason to refuse.
+    /// Takes the length a response announces for its whole body, as
+    /// [`Response::announced_length`](crate::Response::announced_length)
+    /// reads it, so that a body announced as too long is not read at all.
+    /// Nothing announced is no reason to refuse.
     ///
     /// The announcement is the sender's word alone, so the pieces are
     /// measured all the same.
