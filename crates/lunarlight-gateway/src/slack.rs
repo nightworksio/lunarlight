@@ -19,7 +19,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_backoff::Backoff;
-use lunarlight_http::{HostName, HttpError, Method, Request, Response, UnansweredKind, status};
+use lunarlight_http::{
+    Credential, HostName, HttpError, Method, Request, Response, UnansweredKind, status,
+};
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse};
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
@@ -332,8 +334,9 @@ struct Socket {
 
 /// One Socket Mode session of a Slack app.
 ///
-/// It holds the app-level token as a [`Secret`], which its `Debug`
-/// redacts, and the source of random bytes its waits are spread with.
+/// It holds the app-level token, checked as `http`'s [`Credential`] checks
+/// one and redacted by its `Debug`, and the source of random bytes its
+/// waits are spread with.
 ///
 /// # Renewing a connection
 ///
@@ -348,7 +351,7 @@ struct Socket {
 /// cannot be had, the old one serves on, and the session asks again after
 /// a wait.
 pub struct Session<R> {
-    token: Secret<String>,
+    token: Credential,
     settings: Settings,
     random: R,
     state: State,
@@ -364,9 +367,16 @@ pub struct Session<R> {
 impl<R: Random> Session<R> {
     /// A session of the app whose app-level token is `token`, spreading its
     /// waits with draws from `random`.
-    #[must_use]
-    pub const fn new(token: Secret<String>, settings: Settings, random: R) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::BadToken`] where `token` is empty, or holds a byte that is
+    /// not printable ASCII or a space, or a space at an end: the header it
+    /// is sent in would not carry it as it is, and a line end in it would
+    /// end the header and write another.
+    pub fn new(token: Secret<String>, settings: Settings, random: R) -> Result<Self, Error> {
+        let token = Credential::new(token).map_err(|_| Error::new(Reason::BadToken))?;
+        Ok(Self {
             token,
             settings,
             random,
@@ -375,7 +385,7 @@ impl<R: Random> Session<R> {
             fresh: None,
             links: 0,
             failures: 0,
-        }
+        })
     }
 
     /// Starts the session: asks for a connection. A session that started
@@ -399,7 +409,7 @@ impl<R: Random> Session<R> {
             "Content-Type",
             SecretText::plain("application/x-www-form-urlencoded"),
         )
-        .bearer(self.token.clone())
+        .bearer(self.token.secret().clone())
         .at_most(MOST_ANSWER_BYTES)
     }
 

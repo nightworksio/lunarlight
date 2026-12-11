@@ -49,7 +49,8 @@ fn carried<'a>(
         Secret::new("app-level-token".to_owned()),
         Settings::new(),
         FakeRandom::of([]),
-    );
+    )
+    .unwrap();
     Driven::new(session, sockets, http, &held.clock, &held.timer)
 }
 
@@ -295,7 +296,8 @@ fn a_session_that_waits_for_nothing_says_so() {
         Secret::new("t".to_owned()),
         Settings::new(),
         FakeRandom::of([]),
-    );
+    )
+    .unwrap();
     session.stop();
     let mut driven = Driven::new(session, &sockets, &http, &held.clock, &held.timer);
     assert_eq!(

@@ -242,7 +242,7 @@ pub(crate) fn answer(platform: &str, input: Json) -> Json {
             }
         }
         "slack" => {
-            let session = slack_made(&input.settings, &input.draws);
+            let session = slack_made(&input.settings, &input.draws).unwrap();
             let url = session.opening().url;
             for answer in &input.answers {
                 http = match slack_answer(answer) {

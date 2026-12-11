@@ -58,6 +58,11 @@ impl Explain for Error {
                 UNSENT,
                 "Give a wss URL with a host and no login.",
             ),
+            Reason::BadToken => (
+                "The token given for the session is not written as a header carries it.",
+                UNSENT,
+                "Give the token as the platform issued it, with no line end, no space at either end and nothing beyond ASCII.",
+            ),
             Reason::NotReady => (
                 "There is no connection ready to send on.",
                 UNSENT,
@@ -101,6 +106,11 @@ mod tests {
             (Reason::Unreachable, STOPPED, "Allow"),
             (Reason::Outside, STOPPED, "Add the address's domain"),
             (Reason::Url, UNSENT, "Give a wss URL"),
+            (
+                Reason::BadToken,
+                UNSENT,
+                "Give the token as the platform issued it",
+            ),
             (Reason::NotReady, UNSENT, "Send once"),
             (Reason::Payload, UNSENT, "Send a JSON value"),
             (Reason::Oversized, UNSENT, "Send a JSON value"),

@@ -12,7 +12,7 @@ fn at(millis: i64) -> Timestamp {
 }
 
 fn session_with(settings: Settings) -> Session<FakeRandom> {
-    Session::new(Secret::new(TOKEN), settings, FakeRandom::of([]))
+    Session::new(Secret::new(TOKEN), settings, FakeRandom::of([])).unwrap()
 }
 
 fn fresh() -> Session<FakeRandom> {
@@ -276,7 +276,8 @@ fn each_wait_doubles_until_slack_greets_a_connection() {
         [],
         "a connection that is gone ends once"
     );
-    let mut spread = Session::new(Secret::new(TOKEN), Settings::new(), FakeRandom::of([0, 0]));
+    let mut spread =
+        Session::new(Secret::new(TOKEN), Settings::new(), FakeRandom::of([0, 0])).unwrap();
     spread.start();
     spread.answered(at(0), &Ok(answer(500, "")));
     assert_eq!(spread.deadline(), Some(at(500)));
@@ -288,7 +289,8 @@ fn each_wait_doubles_until_slack_greets_a_connection() {
         Secret::new(TOKEN),
         Settings::new().backoff(steady),
         FakeRandom::of([0, 0]),
-    );
+    )
+    .unwrap();
     unspread.start();
     unspread.answered(at(0), &Ok(answer(500, "")));
     assert_eq!(unspread.deadline(), Some(at(1_000)));
@@ -721,4 +723,20 @@ fn a_link_is_the_number_the_session_gave_it() {
     let shown = format!("{:?}", connected());
     assert!(shown.contains("live: Some"), "{shown}");
     assert!(!shown.contains(TOKEN));
+}
+
+#[test]
+fn an_app_level_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given() {
+    for given in [
+        "",
+        "xapp\n",
+        "xapp\r\nX-Other: 1",
+        " xapp",
+        "xapp ",
+        "x\u{f6}pp",
+    ] {
+        let refused = Session::new(Secret::new(given), Settings::new(), FakeRandom::of([]));
+        let refused = refused.map(|_| ()).unwrap_err();
+        assert_eq!(refused.reason(), Reason::BadToken, "{given:?}");
+    }
 }

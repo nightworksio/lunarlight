@@ -46,7 +46,10 @@
 //!   `timed_out`), and `acknowledge` is `{ "envelope_id", "payload" }`,
 //!   the payload a JSON value or absent.
 //!
-//! `expect` is `{ "ok": [<answer>, …] }`, an answer for each step:
+//! `expect` is `{ "ok": [<answer>, …] }`, an answer for each step, or
+//! `{ "error": <kind> }` where the session is not made: `bad_token`, a
+//! Slack app-level token its header cannot carry as it is written. An
+//! answer is
 //! `{ "out": [<effect>, …], "deadline_ms": <n> | null }`, or, where the
 //! step is refused, `{ "error": <kind>, "deadline_ms": <n> | null }`, or,
 //! for `resumable`, `{ "resumable": { "session_id", "sequence", "url" } |
@@ -432,8 +435,12 @@ mod runner {
         }
     }
 
-    /// The Slack session `settings` and `draws` make.
-    pub(crate) fn slack_made(settings: &Settings, draws: &[u16]) -> slack::Session<FakeRandom> {
+    /// The Slack session `settings` and `draws` make, or why it is not
+    /// made.
+    pub(crate) fn slack_made(
+        settings: &Settings,
+        draws: &[u16],
+    ) -> Result<slack::Session<FakeRandom>, Error> {
         let mut chosen = slack::Settings::new()
             .backoff(backoff(settings))
             .limits(limits(settings));
@@ -453,10 +460,10 @@ mod runner {
         slack::Session::new(Secret::new(token), chosen, random(draws))
     }
 
-    fn slack_session(input: &Input) -> Vec<Json> {
-        let mut session = slack_made(&input.settings, &input.draws);
+    fn slack_session(input: &Input) -> Result<Vec<Json>, Error> {
+        let mut session = slack_made(&input.settings, &input.draws)?;
         let mut newest = slack::Link::new(0);
-        input
+        Ok(input
             .steps
             .iter()
             .map(|step| {
@@ -489,7 +496,7 @@ mod runner {
                 }
                 answered(effects, session.deadline(), slack_effect)
             })
-            .collect()
+            .collect())
     }
 
     fn answer_case(case: &str, input: Json) -> Json {
@@ -498,7 +505,10 @@ mod runner {
         let steps = match (kinds.next(), kinds.next()) {
             (Some("driven"), Some(platform)) => return crate::driven::answer(platform, input),
             (Some("discord"), _) => discord_session(&session(input)),
-            (Some("slack"), _) => slack_session(&session(input)),
+            (Some("slack"), _) => match slack_session(&session(input)) {
+                Ok(steps) => steps,
+                Err(error) => return json!({ "error": error.kind() }),
+            },
             _ => panic!("a case the runner does not know: {case}"),
         };
         json!({ "ok": steps })

@@ -93,7 +93,8 @@ impl Http for Opens {
 /// `frames`, acknowledging each envelope, for a day of fake time at most.
 fn driven(draws: Vec<u8>, limits: Limits, frames: VecDeque<Option<String>>) {
     let settings = Settings::new().limits(limits);
-    let session = Session::new(Secret::new("fuzz-token"), settings, FakeRandom::of(draws));
+    let session = Session::new(Secret::new("fuzz-token"), settings, FakeRandom::of(draws))
+        .expect("the token is one a header carries");
     let clock = FakeClock::default();
     let timer = FakeTimer::new(&clock);
     let sockets = Frames(Arc::new(Mutex::new(frames)));
@@ -196,7 +197,8 @@ fuzz_target!(|input: Input| {
         Secret::new("fuzz-token"),
         Settings::new().limits(limits),
         FakeRandom::of(input.draws),
-    );
+    )
+    .expect("the token is one a header carries");
     let mut now = Timestamp::UNIX_EPOCH;
     let mut stopped = false;
     let mut newest = 0_u64;
