@@ -431,6 +431,20 @@ fn unmade(why: &str, code: &str) -> String {
     format!("the connection ended ({why}) and could not be made again: error {code}")
 }
 
+/// Whether `error` keeps what the database said as it ended the connection
+/// before: the server's message, its severity and its code, apart from what
+/// the login after said.
+fn kept_why_the_connection_ended(error: &StoreError, login: &str) {
+    let closed = error.closed().unwrap();
+    assert_eq!(
+        closed.message().expose(),
+        "terminating connection due to administrator command"
+    );
+    assert_eq!(closed.severity(), Some("FATAL"));
+    assert_eq!(closed.sqlstate(), Some("57P01"));
+    assert_eq!(error.said().unwrap().sqlstate(), Some(login));
+}
+
 #[tokio::test]
 async fn a_connection_the_database_ended_during_a_statement_says_why_until_one_is_made_again() {
     let ended = fails(When::Terminated, "57P01", None);
@@ -451,6 +465,7 @@ async fn a_connection_the_database_ended_during_a_statement_says_why_until_one_i
             (error.failed(), error.reason()),
             (FailedKind::Refused, &*refused)
         );
+        kept_why_the_connection_ended(&error, "28000");
     }
     *refusing.lock().unwrap() = None;
     let answered = sql.transaction(vec![first()]).await.unwrap();
@@ -474,6 +489,7 @@ async fn a_connection_the_database_ended_between_transactions_says_why_as_during
         (error.failed(), error.reason()),
         (FailedKind::Unavailable, &*away)
     );
+    kept_why_the_connection_ended(&error, "57P03");
 }
 
 #[tokio::test]
@@ -490,6 +506,10 @@ async fn a_connection_that_closed_without_a_word_says_so() {
     *refusing.lock().unwrap() = Some("28000");
     let error = sql.transaction(vec![]).await.unwrap_err();
     assert_eq!(error.reason(), unmade("connection closed", "28000"));
+    // The driver's own words, which have no code of the server's.
+    let closed = error.closed().unwrap();
+    assert_eq!(closed.message().expose(), "connection closed");
+    assert_eq!((closed.severity(), closed.sqlstate()), (None, None));
 }
 
 #[tokio::test]
@@ -505,4 +525,6 @@ async fn a_database_that_stopped_answering_says_so_when_none_can_be_made_again()
     let error = sql.transaction(vec![]).await.unwrap_err();
     let unanswered = "the database did not answer within 300 ms";
     assert_eq!(error.reason(), unmade(unanswered, "28000"));
+    // Nothing was said, so nothing is kept: the reason says it.
+    assert_eq!(error.closed(), None);
 }

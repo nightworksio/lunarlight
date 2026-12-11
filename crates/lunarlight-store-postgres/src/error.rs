@@ -62,9 +62,20 @@ fn told(error: Error, reason: &str) -> StoreError {
         }
         _ => StoreError::unavailable(reason),
     };
+    let told = told.with_said(said(&error));
+    // The driver's error prints the server's detail, so the chain stops here.
+    if error.as_db_error().is_some() {
+        told
+    } else {
+        told.with_source(error)
+    }
+}
+
+/// All that was said of `error`: by the server, where it is the server's, and
+/// otherwise the driver's words, which go on to their cause.
+pub(crate) fn said(error: &Error) -> Said {
     let Some(database) = error.as_db_error() else {
-        let said = Said::new(error.to_string());
-        return told.with_said(said).with_source(error);
+        return Said::new(error.to_string());
     };
     let mut said = Said::new(database.message())
         .with_severity(database.severity())
@@ -75,5 +86,5 @@ fn told(error: Error, reason: &str) -> StoreError {
     if let Some(constraint) = database.constraint() {
         said = said.with_constraint(constraint);
     }
-    told.with_said(said)
+    said
 }

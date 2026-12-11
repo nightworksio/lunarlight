@@ -13,12 +13,12 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use lunarlight_store::StoreError;
+use lunarlight_store::{Said, StoreError};
 use tokio::task::JoinHandle;
 use tokio_postgres::error::{DbError, Severity};
 use tokio_postgres::{Client, Config, Error};
 
-use crate::error::{named, unconnected};
+use crate::error::{named, said, unconnected};
 use crate::tls::Tls;
 
 /// Why a connection closed where nothing said why.
@@ -44,9 +44,28 @@ pub(crate) struct Connection {
 pub(crate) struct Closing {
     /// The fatal error the database answered something with, or the wait for
     /// an answer that ran out: the first of these.
-    said: Option<String>,
+    said: Option<Why>,
     /// What ended the task that read the connection.
-    ended: Arc<Mutex<Option<String>>>,
+    ended: Arc<Mutex<Option<Why>>>,
+}
+
+/// Why a connection closed: in words that quote nothing, for the reason of
+/// an error, and all that the server or the driver said of it, where either
+/// said anything, for a caller that words it.
+#[derive(Clone)]
+struct Why {
+    named: String,
+    said: Option<Said>,
+}
+
+impl Why {
+    /// The connection closed with `error`.
+    fn of(error: &Error) -> Self {
+        Self {
+            named: named(error),
+            said: Some(said(error)),
+        }
+    }
 }
 
 impl Closing {
@@ -55,14 +74,14 @@ impl Closing {
     pub(crate) fn heard_from(&mut self, error: Error) -> Error {
         let severity = error.as_db_error().and_then(DbError::parsed_severity);
         if matches!(severity, Some(Severity::Fatal | Severity::Panic)) {
-            self.first(named(&error));
+            self.first(Why::of(&error));
         }
         error
     }
 
     /// Keeps `why` as why the connection closes, unless something said so
     /// before.
-    fn first(&mut self, why: String) {
+    fn first(&mut self, why: Why) {
         if self.said.is_none() {
             self.said = Some(why);
         }
@@ -70,10 +89,13 @@ impl Closing {
 
     /// Why the connection closed: what the database said, else what ended
     /// the task that read it, else that the database closed it.
-    fn why(&self) -> String {
+    fn why(&self) -> Why {
         let ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
-        let why = self.said.as_ref().or(ended.as_ref());
-        why.map_or(UNSAID, String::as_str).to_owned()
+        let why = self.said.as_ref().or(ended.as_ref()).cloned();
+        why.unwrap_or_else(|| Why {
+            named: UNSAID.to_owned(),
+            said: None,
+        })
     }
 }
 
@@ -94,7 +116,7 @@ impl Connection {
         // once why is kept.
         let reading = tokio::spawn(async move {
             let mut connection = pin!(connection);
-            let why = connection.as_mut().await.err().map(|error| named(&error));
+            let why = connection.as_mut().await.err().map(|error| Why::of(&error));
             *said.lock().unwrap_or_else(PoisonError::into_inner) = why;
         });
         let closing = Closing { said: None, ended };
@@ -109,9 +131,10 @@ impl Connection {
     /// `limit`.
     ///
     /// Where it cannot be made, the error says why this one closed as well as
-    /// why it could not be made: the first is what an operator looks into. This
-    /// one is kept, and so is why it closed, so every attempt until one
-    /// succeeds says the same.
+    /// why it could not be made: the first is what an operator looks into, and
+    /// what the server or the driver said of it is kept in the error's
+    /// [`closed`](StoreError::closed). This one is kept, and so is why it
+    /// closed, so every attempt until one succeeds says the same.
     pub(crate) async fn again(
         &self,
         config: &Config,
@@ -119,12 +142,17 @@ impl Connection {
         limit: Duration,
     ) -> Result<Self, StoreError> {
         Self::made(config, tls, limit).await.map_err(|error| {
+            let why = self.closing.why();
             let said = format!(
                 "the connection ended ({}) and could not be made again: {}",
-                self.closing.why(),
+                why.named,
                 error.reason()
             );
-            error.with_reason(said)
+            let error = error.with_reason(said);
+            match why.said {
+                Some(closed) => error.with_closed(closed),
+                None => error,
+            }
         })
     }
 
@@ -139,7 +167,10 @@ impl Connection {
         match within(limit, self.client.check_connection()).await {
             Ok(Ok(())) => return true,
             Ok(Err(error)) => drop(self.closing.heard_from(error)),
-            Err(silent) => self.closing.first(silent.reason().to_owned()),
+            Err(silent) => self.closing.first(Why {
+                named: silent.reason().to_owned(),
+                said: None,
+            }),
         }
         // The task would otherwise keep reading a socket nobody is answered on
         // until the operating system notices that it is dead. The client left

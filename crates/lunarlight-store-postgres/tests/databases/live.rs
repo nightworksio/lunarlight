@@ -13,7 +13,7 @@
 use std::time::Duration;
 
 use lunarlight_secret::Secret;
-use lunarlight_store::{Answer, FailedKind, Sql, Statement, Value};
+use lunarlight_store::{Answer, FailedKind, Sql, Statement, StoreError, Value};
 use lunarlight_store_postgres::{Options, Postgres};
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
@@ -206,4 +206,59 @@ async fn a_statement_runs_no_longer_than_it_was_given() {
     let error = slow.await.unwrap_err();
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "statement 1: error 57014");
+}
+
+/// A role that may log in once and is then refused, so that a connection it
+/// had is ended and cannot be made again. Roles are the server's, not a
+/// schema's, so it has a name no other test takes.
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn a_connection_the_server_ended_keeps_why_when_none_can_be_made_again() {
+    let admin = connected("public", &Options::default()).await;
+    let role = "lunarlight_ended";
+    let made = [
+        change(&format!("DROP ROLE IF EXISTS {role}")),
+        change(&format!("CREATE ROLE {role} LOGIN PASSWORD 'ended'")),
+    ];
+    admin.transaction(made.to_vec()).await.unwrap();
+    let address = std::env::var(ADDRESS).unwrap();
+    let (scheme, rest) = address.split_once("://").unwrap();
+    let (_, place) = rest.split_once('@').unwrap();
+    let as_role = Secret::named(ADDRESS, format!("{scheme}://{role}:ended@{place}"));
+    let ended = Postgres::connect(&as_role, &Options::default())
+        .await
+        .unwrap();
+    let pid = ended.transaction(vec![query("SELECT pg_backend_pid()::text")]);
+    let pid = pid.await.unwrap().remove(0).rows.remove(0).remove(0);
+    let ending = [
+        change(&format!("ALTER ROLE {role} NOLOGIN")),
+        Statement::query("SELECT pg_terminate_backend($1::int)::text", vec![pid]),
+    ];
+    admin.transaction(ending.to_vec()).await.unwrap();
+
+    // A statement that went before the server ended the connection is
+    // answered with why, and the transaction after it makes one again.
+    let mut error = ended.transaction(vec![query("SELECT 1")]).await;
+    if error.as_ref().err().map(StoreError::reason) == Some("statement 1: error 57P01") {
+        error = ended.transaction(vec![query("SELECT 1")]).await;
+    }
+    let error = error.unwrap_err();
+    assert!(
+        error
+            .reason()
+            .starts_with("the connection ended (error 57P01)"),
+        "{error}"
+    );
+    let closed = error.closed().unwrap();
+    assert_eq!(closed.severity(), Some("FATAL"));
+    assert_eq!(closed.sqlstate(), Some("57P01"));
+    assert_eq!(
+        closed.message().expose(),
+        "terminating connection due to administrator command"
+    );
+    assert_eq!(error.said().unwrap().sqlstate(), Some("28000"));
+    admin
+        .transaction(vec![change(&format!("DROP ROLE {role}"))])
+        .await
+        .unwrap();
 }
