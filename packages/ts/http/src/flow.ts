@@ -9,6 +9,7 @@
 
 import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
 
+import { unsendable, unwritable } from './header.ts';
 import type { HttpResponse } from './response.ts';
 
 /**
@@ -61,10 +62,22 @@ export function headerIn(request: HttpRequest, name: string): SecretText | undef
 }
 
 /**
+ * `request` with the header `name` added after the headers it carries, as the Rust crate's
+ * `Request::header` adds it: a `HeaderError` where it cannot be written as one header, a name that
+ * is no token or a value with a carriage return, a line feed or a NUL in it.
+ */
+export function withHeader(request: HttpRequest, name: string, value: SecretText): HttpRequest {
+    refuse(name, value);
+    return { ...request, headers: [...request.headers, [name, value]] };
+}
+
+/**
  * `request` with the header `name`, in any case of ASCII, set to `value` alone, after the headers it
- * keeps, as the Rust crate's `Request::replacing` sets it.
+ * keeps, as the Rust crate's `Request::replacing` sets it: a `HeaderError` where it cannot be
+ * written as one header, as {@link withHeader} refuses one.
  */
 export function replacing(request: HttpRequest, name: string, value: SecretText): HttpRequest {
+    refuse(name, value);
     const wanted = lowered(name);
     const kept = request.headers.filter(([held]) => lowered(held) !== wanted);
     return { ...request, headers: [...kept, [name, value]] };
@@ -95,7 +108,8 @@ export type Step<T> =
 
 /**
  * What the caller sends a request with: its own client, which answers with what came back, or
- * throws where nothing did.
+ * throws where nothing did. It sends no request that `unsendable` answers for, as `run` hands it
+ * none.
  */
 export type Send = (request: HttpRequest) => HttpResponse | Promise<HttpResponse>;
 
@@ -114,16 +128,29 @@ export interface Flow<T> {
 /**
  * What `flow` finds, each request it asks for sent by `send`.
  *
- * @throws as the flow fails, or as `send` does
+ * @throws as the flow fails, or as `send` does; a `HeaderError` where a request it asks for has a
+ *     header that cannot be written as one header, which is not sent
  */
 export async function run<T>(flow: Flow<T>, send: Send): Promise<T> {
     let request = flow.start();
     for (;;) {
+        const fault = unsendable(request);
+        if (fault !== undefined) {
+            throw fault;
+        }
         const step = flow.answer(await send(request));
         if (step.act === 'done') {
             return step.found;
         }
         request = step.request;
+    }
+}
+
+/** Nothing where the header `name: value` can be written as one header; its fault thrown where not. */
+function refuse(name: string, value: SecretText): void {
+    const fault = unwritable(name, value.expose());
+    if (fault !== undefined) {
+        throw fault;
     }
 }
 

@@ -3,7 +3,9 @@
 // announces for its body, a structured field's
 // dictionary, a host name, a base a credential may be sent below, a reference resolved against a
 // base, the links a response points onward with and an RFC 3339 timestamp; the `Authorization` a
-// request carries, and a credential checked once so that a header carries it as it is written; its target held to its normal form; cookies read and written, and kept in a jar
+// request carries, and a credential checked once so that a header carries it as it is written; a
+// header held to what can be written as one header; its target held to its normal form; cookies
+// read and written, and kept in a jar
 // by origin or by host; a JSON call sent and read; an idempotency key made, carried and read, and
 // a UUID's text; how a request went unanswered; a media type read; whether a text is a token of
 // RFC 9110; percent-encoding written and read; and a conversation with a service held as values,
@@ -47,7 +49,9 @@ export {
     repeats,
     replacing,
     run,
+    withHeader,
 } from './flow.ts';
+export { HeaderError, type HeaderKind, unsendable } from './header.ts';
 export {
     HostName,
     HostNameError,

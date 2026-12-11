@@ -13,6 +13,7 @@ import {
     CallError,
     Credential,
     CredentialError,
+    HeaderError,
     type Headers,
     HostName,
     HostNameError,
@@ -52,7 +53,9 @@ import {
     percentEncode,
     percentForm,
     type Plain,
+    type HttpRequest,
     jsonBodyOf,
+    withHeader,
     withJson,
     type Unanswered,
     type WrittenLink,
@@ -74,12 +77,12 @@ import {
  * with the `case` it is of, a `reference` and its `base`, a date's `text`, a response's `headers`, or a
  * `field`.
  */
-/** The places a refusal names beside its kind: the byte of a credential's fault. */
+/** The places a refusal names beside its kind: the byte of a credential's or a header's fault. */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
     if (error instanceof NextPageError) {
         return { origin: error.origin ?? null };
     }
-    return error instanceof CredentialError ? { at: error.at } : {};
+    return error instanceof CredentialError || error instanceof HeaderError ? { at: error.at } : {};
 }
 
 export function answer(input: Fields): unknown {
@@ -441,16 +444,18 @@ function call(input: Fields, path: string): unknown {
     fields(input, ['case', 'status', 'headers', 'body', 'reading']);
     const headers = headersOf(input);
     if (path.startsWith('call/request/')) {
-        const request = withJson(
+        // Each header is given as the Rust runner gives it, and a refused one is thrown.
+        const given = headers.reduce<HttpRequest>(
+            (request, [name, value]) => withHeader(request, name, SecretText.of(value)),
             {
                 method: 'POST',
                 url: SecretText.of('https://api.example/'),
-                headers: headers.map(([name, value]) => [name, SecretText.of(value)] as const),
+                headers: [],
                 body: undefined,
                 mostBytes: 1,
             },
-            text(input['body']),
         );
+        const request = withJson(given, text(input['body']));
         return {
             headers: request.headers.map(([name, value]) => [name, value.expose()]),
             body: request.body,

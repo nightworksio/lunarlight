@@ -154,9 +154,14 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   headers as `SecretText`, so a token in either is never printed, its body, a `Secret` where it carries a credential, which
   the client reads through `exposedBody`, and the most bytes of the answer
   read, `MOST_RESPONSE` where nothing says otherwise. `headerIn` reads a header,
-  `replacing` sets one alone, in place of any of its name, and `repeats` says
-  whether it may be sent again where it failed in a way that may pass, as a
-  `GET` or a `HEAD` may.
+  `withHeader` adds one, `replacing` sets one alone, in place of any of its
+  name, and `repeats` says whether it may be sent again where it failed in a
+  way that may pass, as a `GET` or a `HEAD` may. A header given to either is
+  one that can be written as one header, a name that is a token and a value
+  with no carriage return, line feed or NUL, or a `HeaderError` names the
+  byte of its fault and neither the name nor the value; `unsendable` says
+  why a request written as a value cannot be sent, and `run` sends none it
+  answers for.
 - `split` parts a text as RFC 3986 does, and `resolve` resolves a reference
   against a base strictly as its section 5.2 says, decoding nothing.
 - `Target.read` takes a request's target only in the one normal form every

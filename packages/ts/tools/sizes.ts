@@ -82,10 +82,11 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // kept in a jar by origin or by host, which checks each as RFC 6265bis does (near 1,500 of it),
     // an idempotency key made, carried and read, how a request went unanswered with a URL held as a
     // secret text shown without its secrets, a JSON call, the `Authorization` a request carries and
-    // a credential checked for a header, its target held to its normal form, and the special-use
-    // names, IANA's registry among them, and the length a response announces for its body; its
-    // errors are `bytes`' `RefusedAt` each with a name of its own.
-    http: 15_900,
+    // a credential checked for a header, a header held to what can be written as one header, its
+    // target held to its normal form, and the special-use names, IANA's registry among them, and
+    // the length a response announces for its body; its errors are `bytes`' `RefusedAt` each with
+    // a name of its own.
+    http: 16_200,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
