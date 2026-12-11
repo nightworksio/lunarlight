@@ -1,0 +1,43 @@
+{
+  "component": "ical",
+  "case": "write/zones/a-calendar-of-zones-alone-kept-as-it-is",
+  "input": {
+    "product": "-//Example//Test//EN",
+    "zones": [
+      "Europe/Amsterdam"
+    ],
+    "components": [
+      {
+        "name": "VTIMEZONE",
+        "properties": [
+          {
+            "name": "TZID",
+            "text": "Europe/Amsterdam"
+          }
+        ],
+        "components": [
+          {
+            "name": "STANDARD",
+            "properties": [
+              {
+                "name": "DTSTART",
+                "raw": "19700101T000000"
+              },
+              {
+                "name": "TZOFFSETFROM",
+                "raw": "+0100"
+              },
+              {
+                "name": "TZOFFSETTO",
+                "raw": "+0100"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Amsterdam\r\nBEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0100\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n"
+  }
+}
