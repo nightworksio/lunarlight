@@ -93,6 +93,22 @@ test('a zone neither the file nor the caller knows is refused on its line', () =
     expect(() => zoned.withTimeZones(() => undefined)).toThrow(refusal('zone'));
 });
 
+test('the zones a calendar is given are in the order of their names in UTF-8', () => {
+    // U+FF61 is EF BD A1 in UTF-8 and U+1F600 is F0 9F 98 80, though its first unit in UTF-16 is
+    // the lower, D83D.
+    const named = Calendar.new('p').withEvent(
+        Event.new('a', STAMP)
+            .withStart(When.zoned(2026, 1, 5, 9, 0, 0, '\u{1F600}'))
+            .withEnd(When.zoned(2026, 1, 5, 10, 0, 0, '\u{FF61}')),
+    );
+    const zones = named
+        .withTimeZones(() => 'Europe/Amsterdam')
+        .component()
+        .components()
+        .flatMap((component) => component.find('TZID')?.asText() ?? []);
+    expect(zones).toEqual(['\u{FF61}', '\u{1F600}']);
+});
+
 test('the times an event recurs by are typed and written back', () => {
     const at = (text: string): When => When.utc(new Date(text));
     const event = Event.new('r', STAMP)

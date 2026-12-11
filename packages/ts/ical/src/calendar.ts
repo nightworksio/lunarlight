@@ -1,5 +1,7 @@
 // A `VCALENDAR`: the component a calendar file is, read and written whole.
 
+import { bytewise, utf8 } from '@nightworksio/lunarlight-bytes';
+
 import { type Busy, busy } from './busy.ts';
 import { IcalError } from './error.ts';
 import { EVENT, Event } from './event.ts';
@@ -171,11 +173,12 @@ export class Calendar {
         const defined = new Set(
             held
                 .filter((component) => component.name() === TIME_ZONE)
-                .flatMap((component) => component.find('TZID')?.asText() ?? []),
+                .map((component) => component.find('TZID')?.asText()),
         );
         const zones = [...yearsNamed(this.#component)]
             .filter(([name]) => !defined.has(name))
-            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            // In the order of their bytes in UTF-8, as the crate's map of names holds them.
+            .sort(([one], [other]) => bytewise(utf8(one), utf8(other)))
             .map(([name, [first, last]]) => {
                 const known = lookup(name);
                 if (known === undefined) {
@@ -183,8 +186,11 @@ export class Calendar {
                 }
                 return timeZone(name, known, first, last);
             });
-        const at = held.findIndex((component) => component.name() !== TIME_ZONE);
-        const before = at < 0 ? held.length : at;
+        // After the zones it starts with and before all else, as zones are read before the times in them.
+        let before = 0;
+        while (held[before]?.name() === TIME_ZONE) {
+            before++;
+        }
         return new Calendar(
             new Component(
                 this.#component.name(),
