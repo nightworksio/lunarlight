@@ -13,7 +13,7 @@ import { LATEST_TIMESTAMP_MILLIS, lower, utf8 } from '@nightworksio/lunarlight-b
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
-import { hostAndPort, originOf } from './base.ts';
+import { agreed, originOf } from './base.ts';
 import { MOST_COOKIE_BYTES, MOST_MAX_AGE, type SetCookie } from './cookie.ts';
 import { numeric } from './host.ts';
 import { split } from './reference.ts';
@@ -349,18 +349,18 @@ export class Jar {
     }
 }
 
-/** The place of `url`, where it is an `http` or `https` URL with a host. */
+/** The place of `url`, where it is an `http` or `https` URL with a host that every reader finds. */
 function placeOf(url: string): Place | undefined {
     const origin = originOf(url);
-    const { authority, path } = split(url);
-    const found = hostAndPort(authority?.slice(authority.lastIndexOf('@') + 1) ?? '');
+    const found = agreed(url);
+    const { path } = split(url);
     return origin === undefined || found === undefined
         ? undefined
         : {
               origin,
-              host: lower(found[0]),
+              host: lower(found[1]),
               path: path === '' ? '/' : path,
-              secure: origin.startsWith('https:'),
+              secure: found[0] === 'https',
           };
 }
 

@@ -140,7 +140,7 @@ test('an origin is written one way', () => {
         ['https://user:pass@h.example/', 'https://h.example'],
         ['https://a@b@h.example/', 'https://h.example'],
         ['https://[::1]:5000/v2/', 'https://[::1]:5000'],
-        ['https://İ.example/', 'https://İ.example'],
+        ['https://İ.example/', undefined],
         ['ftp://h.example/', undefined],
         ['/relative', undefined],
         ['https:no-authority', undefined],
@@ -227,4 +227,122 @@ test('a URL led to shows its origin alone', () => {
     expect(led('https://blobs.example:8443/').redacted()).toBe(
         'https://blobs.example:8443[REDACTED]',
     );
+});
+
+test('a URL two readers split apart has no origin', () => {
+    for (const url of [
+        // A WHATWG reader ends the authority at the `\`, and sends this to `evil.example`.
+        'https://evil.example\\@hub.docker.com/v2/x?page=2',
+        'https://evil.example\\@hub.docker.com',
+        'HTTP://evil.example\\@hub.docker.com/',
+        'https://hub.docker.com\\@evil.example/',
+        'https://hub.docker.com\\evil/',
+        'https://\\evil.example/',
+        'https://user:pa\\ss@hub.docker.com/',
+        // A tab or a newline is dropped by one reader and kept by the other.
+        'https://evil.example\t@hub.docker.com/',
+        'https://evil.example\n@hub.docker.com/',
+        'https://evil.example\r@hub.docker.com/',
+        'https://hub.docker.com\t/v2/',
+        'https://hub.docker\n.com/v2/',
+        'https://hub.docker.com:44\t3/',
+        'https://hub.docker.com /v2/',
+        'https://hüb.docker.com/v2/',
+        'https://hub.docker.com\u0000/v2/',
+        // A host written as a name with a `%` is decoded by one reader.
+        'https://evil.example%5C@hub.docker.com%2F/',
+        'https://hub%2edocker.com/v2/',
+        'https://evil.example%2F@/',
+        'https://evil.example%40hub.docker.com/',
+        // A character no domain holds, which one reader refuses.
+        'https://hub<docker.com/',
+        'https://hub>docker.com/',
+        'https://hub^docker.com/',
+        'https://hub|docker.com/',
+        'https://hub[docker.com/',
+        'https://hub]docker.com/',
+        'https://a[b:80]/',
+        // An address in brackets with more than an address's characters.
+        'https://[::1%25eth0]/',
+        'https://[v1.x]/',
+        'https://[::1\\]/',
+    ]) {
+        expect(originOf(url), JSON.stringify(url)).toBeUndefined();
+        expect(led(url).redacted(), JSON.stringify(url)).toBe('[REDACTED]');
+    }
+});
+
+test('a URL two readers split alike keeps its origin', () => {
+    for (const [url, origin] of [
+        // An `@` in the path, the query or the fragment is no login.
+        ['https://hub.docker.com/@evil.example', 'https://hub.docker.com'],
+        ['https://hub.docker.com/x\\@evil.example', 'https://hub.docker.com'],
+        ['https://hub.docker.com?@evil.example', 'https://hub.docker.com'],
+        ['https://hub.docker.com#@evil.example', 'https://hub.docker.com'],
+        ['https://evil.example/\\@hub.docker.com', 'https://evil.example'],
+        ['https://evil.example?\\@hub.docker.com', 'https://evil.example'],
+        // A login, ended by its last `@` in both readings.
+        ['https://evil.example@hub.docker.com/', 'https://hub.docker.com'],
+        ['https://a@b@hub.docker.com/', 'https://hub.docker.com'],
+        ['https://user%5C:p%40ss@hub.docker.com/', 'https://hub.docker.com'],
+        ['https://u[s]e^r@hub.docker.com/', 'https://hub.docker.com'],
+        // What follows the path is no host, whatever it holds.
+        ['https://hub.docker.com/v2/\tx y', 'https://hub.docker.com'],
+        ['https://[2001:DB8::1]:8443/', 'https://[2001:db8::1]:8443'],
+        ['https://[::ffff:127.0.0.1]/', 'https://[::ffff:127.0.0.1]'],
+    ] as const) {
+        expect(originOf(url), JSON.stringify(url)).toBe(origin);
+    }
+});
+
+test('a URL a client sends elsewhere is below no base', () => {
+    const base = Base.new('https://hub.docker.com/v2');
+    for (const url of [
+        'https://evil.example\\@hub.docker.com/v2/x?page=2',
+        'https://evil.example\t@hub.docker.com/v2/x',
+        'https://hub.docker.com\\@evil.example/v2/x',
+        // The same origin, and a path a client sends as another.
+        'https://hub.docker.com/v2/../admin',
+        'https://hub.docker.com/v2/./x',
+        'https://hub.docker.com/v2/..',
+        'https://hub.docker.com/v2/%2e%2E/admin',
+        'https://hub.docker.com/v2/.%2e/admin',
+        'https://hub.docker.com/v2/%2E./admin',
+        'https://hub.docker.com/v2/%2e',
+        'https://hub.docker.com/v2/x/..\\..\\..\\admin',
+        'https://hub.docker.com/v2/.\t./admin',
+        'https://hub.docker.com/v2/\n',
+        'https://hub.docker.com/v2/r\u00e9po',
+    ]) {
+        expect(base.holds(url), JSON.stringify(url)).toBe(false);
+    }
+    for (const url of [
+        'https://hub.docker.com/v2/x?page=2',
+        'https://user@hub.docker.com/v2/x',
+        // An encoded `\` is a login's to both readers.
+        'https://evil.example%5C@hub.docker.com/v2/x',
+        'https://hub.docker.com/v2/x?next=..\\..\\@evil.example',
+        'https://hub.docker.com/v2/x#..',
+        'https://hub.docker.com/v2/...',
+        'https://hub.docker.com/v2/.x/..y',
+        'https://hub.docker.com/v2/%2e%2e%2e',
+        'https://hub.docker.com/v2/a%2Fb',
+    ]) {
+        expect(base.holds(url), JSON.stringify(url)).toBe(true);
+    }
+});
+
+test('a base whose host a client reads otherwise is refused', () => {
+    for (const text of [
+        'https://hub.docker.com\\evil',
+        'https://\\hub.docker.com',
+        'https://hub%2edocker.com',
+        'https://hub|docker.com/v2',
+        'https://[::1%25lo]:5000',
+        'https://[fe80::1]x',
+    ]) {
+        expect(fault(text, 'allowed'), JSON.stringify(text)).toBe('host');
+    }
+    expect(fault('https://evil.example\\@hub.docker.com', 'allowed')).toBe('login');
+    expect(fault('https://[2001:db8::1]:5000/v2')).toBeUndefined();
 });

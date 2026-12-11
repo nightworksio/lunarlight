@@ -10,6 +10,13 @@
 //
 // The rule is read from the text the caller gave, byte by byte, and the text is kept as written,
 // so every language refuses the same URLs and sends to the same ones.
+//
+// The text is split as RFC 3986 splits a URI, and sent by a client that reads it as the WHATWG URL
+// standard does, as `fetch` and the `URL` class do. The two agree on most URLs and not on all: to
+// WHATWG a `\` in an `http` or `https` URL is a `/`, so it ends the authority, and a tab or a
+// newline anywhere is dropped. So `https://evil.example\@api.example/` has the host `api.example`
+// to RFC 3986 and is sent to `evil.example`. A URL the two read differently where it matters is
+// given no origin and is below no base: what is judged here is where the request goes.
 
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -31,13 +38,28 @@ const SAYS: Readonly<Record<BaseFault, string>> = {
     scheme: 'is neither https nor http',
     plain: 'is plain http to a host it may not be sent to',
     login: 'has a login in it',
-    host: 'has no host, or a port that is not a number up to 65535',
+    host: 'has no host that every reader finds, or a port that is not a number up to 65535',
     query: 'has a query',
     fragment: 'has a fragment',
 };
 
 /** The hosts that are this machine's own, as a URL writes them. */
 const LOOPBACK: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** Printable ASCII but the `\`, which a WHATWG reader of an `http` or `https` URL reads as `/`. */
+const READ_AS_WRITTEN = /^[\x21-\x5b\x5d-\x7e]*$/;
+
+/**
+ * The characters of a host written as a name that RFC 3986 leaves in the host and WHATWG's URL
+ * standard reads otherwise: `%`, which it decodes, and `<`, `>`, `[`, `]`, `^` and `|`, for which it
+ * refuses the URL. They are the code points it forbids in a domain, less those that end a host here
+ * before they can be in one (`#`, `/`, `:`, `?`, `@`), the `\` that ends the authority to WHATWG
+ * alone, and those that are not printable.
+ */
+const READ_OTHERWISE = /[%<>[\]^|]/;
+
+/** An address in brackets as every reader reads it: hexadecimal digits, `:` and `.` alone. */
+const ADDRESS = /^\[[\da-fA-F:.]+\]$/;
 
 /** The port each scheme an origin is read for has as its own. */
 const OWN_PORTS: ReadonlyMap<string, string> = new Map([
@@ -106,7 +128,7 @@ export class Base {
         if (parts.authority.includes('@')) {
             throw new BaseError('login');
         }
-        const found = hostAndPort(parts.authority);
+        const found = agreed(text);
         if (found === undefined) {
             throw new BaseError('host');
         }
@@ -119,7 +141,7 @@ export class Base {
         const reached =
             parts.scheme === 'https' ||
             plain === 'allowed' ||
-            (plain === 'loopback' && LOOPBACK.has(lowered(found[0])));
+            (plain === 'loopback' && LOOPBACK.has(lowered(found[1])));
         if (!reached) {
             throw new BaseError('plain');
         }
@@ -165,36 +187,48 @@ export class Base {
     /**
      * Whether `url` is below it, where its credential may go: of the same origin, with a path that
      * is its path, its `/` at the end left out, and then a `/` and more.
+     *
+     * The path is compared as it is written, so it is below only where a client sends that path:
+     * one with a `\`, which a client reads as a `/`, a character that is not printable ASCII,
+     * among them the tab and the newline a client drops, or a dot segment, which a client
+     * resolves, is below no base. `/api/v4/../../admin` begins with `/api/v4/` and is sent as
+     * `/admin`.
      */
     holds(url: string): boolean {
         const root = trimmedEnd(this.path(), /\//);
         const { path } = split(url);
         return (
-            originOf(url) === this.origin() && path.startsWith(root) && path[root.length] === '/'
+            originOf(url) === this.origin() &&
+            sentAsWritten(path) &&
+            path.startsWith(root) &&
+            path[root.length] === '/'
         );
     }
 }
 
 /**
  * The origin of `url`, its scheme, host and port as a browser compares them, where it is an
- * `http` or `https` URL with a host: the scheme and the host in lower case, any login left out,
- * and the port only where it is not the scheme's own, without the zeros it began with.
+ * `http` or `https` URL with a host that every reader of it finds: the scheme and the host in
+ * lower case, any login left out, and the port only where it is not the scheme's own, without the
+ * zeros it began with.
  *
  * Nothing else is changed: a host is not decoded, mapped to its ASCII form or read as an address,
  * so two spellings of one address are two origins.
+ *
+ * A URL whose host a client could read as another has none: one with a `\`, a character that is
+ * not printable ASCII before its path, a host written as a name with a `%`, `<`, `>`, `[`, `]`,
+ * `^` or `|` in it, or an address in brackets with more than hexadecimal digits, `:` and `.`. So
+ * `https://evil.example\@blobs.example/`, which a client sends to `evil.example`, is given no
+ * origin rather than that of `blobs.example`. A login, kept apart from the host by its last `@`
+ * in both readings, is left out.
  */
 export function originOf(url: string): string | undefined {
-    const { scheme: written, authority } = split(url);
-    const scheme = lowered(written ?? '');
-    const own = OWN_PORTS.get(scheme);
-    if (own === undefined || authority === undefined) {
-        return undefined;
-    }
-    const found = hostAndPort(authority.slice(authority.lastIndexOf('@') + 1));
+    const found = agreed(url);
     if (found === undefined) {
         return undefined;
     }
-    const [host, port] = found;
+    const [scheme, host, port] = found;
+    const own = scheme === 'https' ? '443' : '80';
     const trimmed = port?.replace(/^0+/, '') ?? own;
     const shown = trimmed === '' ? '0' : trimmed;
     const shownPort = shown === own ? '' : `:${shown}`;
@@ -217,6 +251,57 @@ export function led(url: string): SecretText {
         : SecretText.of(Secret.of(url));
 }
 
+/**
+ * The scheme in lower case, the host as written and the port of `url`, where it is an `http` or
+ * `https` URL whose host every reader finds.
+ *
+ * It is split as RFC 3986 splits it, and the host is the one a WHATWG reader finds only where
+ * nothing before the path is read differently by it. To WHATWG a `\` ends the authority as a `/`
+ * does, so a login before it is a host; a tab or a newline is dropped, and a character that is
+ * not printable ASCII is mapped or encoded; and a host written as a name is decoded, or refused for
+ * a character no domain holds. So the authority is printable ASCII with no `\`, the host after
+ * its last `@`, where both readers find it, holds none of {@link READ_OTHERWISE}, and an address in
+ * brackets holds hexadecimal digits, `:` and `.` alone.
+ *
+ * A login is kept apart from the host by its last `@` in both readings, so it is allowed here; a
+ * caller that must not send one, as a {@link Base} must not, refuses it on its own.
+ */
+export function agreed(
+    url: string,
+): readonly [scheme: string, host: string, port: string | undefined] | undefined {
+    const { scheme: written, authority } = split(url);
+    const scheme = lowered(written ?? '');
+    if (!OWN_PORTS.has(scheme) || authority === undefined || !READ_AS_WRITTEN.test(authority)) {
+        return undefined;
+    }
+    const found = hostAndPort(authority.slice(authority.lastIndexOf('@') + 1));
+    if (found === undefined) {
+        return undefined;
+    }
+    const [host, port] = found;
+    const alike = host.startsWith('[') ? ADDRESS.test(host) : !READ_OTHERWISE.test(host);
+    return alike ? [scheme, host, port] : undefined;
+}
+
+/**
+ * Whether a client sends `path` as it is written: it holds only printable ASCII, no `\` and no dot
+ * segment.
+ *
+ * A WHATWG reader of an `http` or `https` URL reads a `\` as a `/`, drops a tab or a newline, and
+ * resolves a segment of `.` or `..`, each dot written as itself or as `%2e`; it encodes what else
+ * is not printable ASCII, which changes no segment, and this rule refuses it all the same, as a base
+ * refuses it.
+ */
+function sentAsWritten(path: string): boolean {
+    return (
+        READ_AS_WRITTEN.test(path) &&
+        !path.split('/').some((segment) => {
+            const dots = lowered(segment).replaceAll('%2e', '.');
+            return dots === '.' || dots === '..';
+        })
+    );
+}
+
 /** `text` with the capitals of ASCII alone in lower case, as a URL's scheme and host compare. */
 function lowered(text: string): string {
     return text.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase());
@@ -226,7 +311,7 @@ function lowered(text: string): string {
  * The host of `authority` and its port, where it has a host and any port is digits that name a
  * port: 65535 at most, with any zeros before.
  */
-export function hostAndPort(authority: string): readonly [string, string | undefined] | undefined {
+function hostAndPort(authority: string): readonly [string, string | undefined] | undefined {
     let host: string;
     let port: string | undefined;
     if (authority.startsWith('[')) {
