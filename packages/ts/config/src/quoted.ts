@@ -81,9 +81,11 @@ export function unquoted(raw: string): DotenvValue {
         return new DotenvValue(text, false);
     }
     const cut = text.indexOf(' #');
-    // The run at the end is tried only where a run starts, as in `dotenv.ts`.
+    // The run at the end is tried only where a run starts, as in `dotenv.ts`. The vertical tab is
+    // written by its code point: Stryker's regex mutator reads `\v` as a class and negates it to
+    // `\V`, which a `u` pattern refuses, and the module would not load.
     const value = (cut < 0 ? text : text.slice(0, cut)).replace(
-        /(?<![ \t\r\v\f])[ \t\r\v\f]+$/u,
+        /(?<![ \t\r\u000b\f])[ \t\r\u000b\f]+$/u,
         '',
     );
     return new DotenvValue(value.replaceAll('$$', '$'), refers(value));
