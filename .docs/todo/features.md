@@ -655,6 +655,27 @@ the architecture table lands with the crate.
       It keeps the 16 KiB and 64-link bound of the others (owner). With
       `Response`'s reading of it, the TS twin and vectors.
 
+- [ ] **P9.47 More a consumer's move needs.** (agent:
+      `lunarlight-extractor`, M) Asked 2026-12-11, each opt-in with the
+      defaults unchanged:
+      - store-sqlite: a column refused for what it holds (neither an
+        integer nor text, as a fraction) says so in `Said`, so a caller
+        words it.
+      - store-postgres: why a connection closed keeps the server's
+        message and its cause, structured as `Said` is.
+      - store-fastly-kv: `Stamps::Generation` made with no `Random` port,
+        as a generation draws nothing.
+      - pace: `Retry`'s decision over a plain view of the answer (status,
+        headers, or how it went unanswered), for a caller that holds no
+        `http` response.
+      - http and the egress adapters: an answer longer than the request
+        reads is a `Response` with no body, as the spec says, never
+        `Broken`, which says the request may have been acted on unseen.
+      Not taken: an oauth request that cannot fail for a grant written in
+      constants. Its checks run when it is written, constants or not, so
+      one that cannot fail would panic or skip them; the caller returns a
+      `Result`.
+
 Not now, each with what would change that:
 
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each
