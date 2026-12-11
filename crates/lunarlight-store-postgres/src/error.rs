@@ -1,25 +1,34 @@
 //! What Postgres says went wrong, without any value or address it says it about.
+//!
+//! The reason of each error is printed anywhere, so it leaves out what the
+//! server said once a statement runs. All that the server said is kept beside
+//! it, in the error's [`Said`]. An error that is not the server's is the
+//! driver's, whose words quote nothing, and is the source of the store's; one
+//! that is the server's has none, because the driver's error prints the
+//! server's detail.
 
-use lunarlight_store::StoreError;
+use lunarlight_store::{Said, StoreError};
 use tokio_postgres::Error;
 
 /// The database could not be reached, or a transaction could not begin or end.
-pub(crate) fn unconnected(error: &Error) -> StoreError {
-    told(error, &named(error))
+pub(crate) fn unconnected(error: Error) -> StoreError {
+    let reason = named(&error);
+    told(error, &reason)
 }
 
 /// The statement at `place` could not be read. What Postgres says of it is about
 /// the statement's own text: no value is bound yet.
-pub(crate) fn unread(place: usize, error: &Error) -> StoreError {
+pub(crate) fn unread(place: usize, error: Error) -> StoreError {
     let said = error
         .as_db_error()
-        .map_or_else(|| named(error), |database| database.message().to_owned());
+        .map_or_else(|| named(&error), |database| database.message().to_owned());
     told(error, &format!("statement {place}: {said}"))
 }
 
 /// The statement at `place` failed as it ran.
-pub(crate) fn unrun(place: usize, error: &Error) -> StoreError {
-    told(error, &format!("statement {place}: {}", named(error)))
+pub(crate) fn unrun(place: usize, error: Error) -> StoreError {
+    let reason = format!("statement {place}: {}", named(&error));
+    told(error, &reason)
 }
 
 /// The code of `error`, and not its message. Once a statement runs, Postgres
@@ -44,13 +53,27 @@ pub(crate) fn named(error: &Error) -> String {
 /// operator or a timeout, and the machine.
 const PASSING: [&str; 6] = ["08", "40", "53", "55", "57", "58"];
 
-/// `error` as a store's, for `reason`. An error that is not the database's is of
-/// the way there.
-fn told(error: &Error, reason: &str) -> StoreError {
-    match error.code() {
+/// `error` as a store's, for `reason`, with all that was said of it kept. An
+/// error that is not the database's is of the way there.
+fn told(error: Error, reason: &str) -> StoreError {
+    let told = match error.code() {
         Some(code) if !PASSING.iter().any(|class| code.code().starts_with(class)) => {
             StoreError::refused(reason)
         }
         _ => StoreError::unavailable(reason),
+    };
+    let Some(database) = error.as_db_error() else {
+        let said = Said::new(error.to_string());
+        return told.with_said(said).with_source(error);
+    };
+    let mut said = Said::new(database.message())
+        .with_severity(database.severity())
+        .with_sqlstate(database.code().code());
+    if let Some(detail) = database.detail() {
+        said = said.with_detail(detail);
     }
+    if let Some(constraint) = database.constraint() {
+        said = said.with_constraint(constraint);
+    }
+    told.with_said(said)
 }

@@ -126,14 +126,14 @@ impl Sql for Postgres {
         let connection = &mut *held;
         let closing = &mut connection.closing;
         let begun = within(self.answer, connection.client.transaction()).await?;
-        let transaction = begun.map_err(|error| unconnected(&closing.heard_from(error)))?;
+        let transaction = begun.map_err(|error| unconnected(closing.heard_from(error)))?;
         let mut answers = Vec::with_capacity(statements.len());
         for (place, statement) in (1..).zip(&statements) {
             let answer = answered(&transaction, statement, place, self.answer, closing).await?;
             answers.push(answer);
         }
         let committed = within(self.answer, transaction.commit()).await?;
-        committed.map_err(|error| unconnected(&closing.heard_from(error)))?;
+        committed.map_err(|error| unconnected(closing.heard_from(error)))?;
         Ok(answers)
     }
 }
@@ -148,7 +148,7 @@ async fn answered(
     closing: &mut Closing,
 ) -> Result<Answer, StoreError> {
     let prepared = within(limit, transaction.prepare(&statement.sql)).await?;
-    let prepared = prepared.map_err(|error| unread(place, &closing.heard_from(error)))?;
+    let prepared = prepared.map_err(|error| unread(place, closing.heard_from(error)))?;
     let (expected, given) = (prepared.params().len(), statement.params.len());
     if expected != given {
         return Err(StoreError::refused(format_args!(
@@ -157,7 +157,7 @@ async fn answered(
     }
     let bound: Vec<Bound<'_>> = statement.params.iter().map(Bound).collect();
     let bound: Vec<&(dyn ToSql + Sync)> = bound.iter().map(|value| value as _).collect();
-    let failed = |error| unrun(place, &closing.heard_from(error));
+    let failed = |error| unrun(place, closing.heard_from(error));
     match statement.answers {
         Answers::Changes => {
             let changed = within(limit, transaction.execute(&prepared, &bound)).await?;

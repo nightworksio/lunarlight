@@ -209,6 +209,48 @@ async fn an_error_tells_its_code_and_quotes_nothing_once_a_value_is_bound() {
 }
 
 #[tokio::test]
+async fn what_the_server_said_is_kept_whole_beside_its_code() {
+    let replies = vec![
+        ("TWICE", fails(When::Run, "23505", Some("notes_pkey"))),
+        ("CLOSED", fails(When::Closed, "", None)),
+    ];
+    let (sql, _) = driven(replies).await;
+    let twice = vec![Statement::change("TWICE", vec![])];
+    let error = sql.transaction(twice).await.unwrap_err();
+    let said = error.said().unwrap();
+    assert_eq!(said.severity(), Some("ERROR"));
+    assert_eq!(said.sqlstate(), Some("23505"));
+    assert_eq!(said.message().expose(), "\"a value\" is wrong");
+    let detail = said.detail().map(|detail| detail.expose().as_str());
+    assert_eq!(detail, Some("Key (id)=(a value) already exists."));
+    assert_eq!(said.constraint(), Some("notes_pkey"));
+    assert_eq!((said.statement(), said.offset()), (None, None));
+    // The driver's error prints the detail, so the chain stops at the store's.
+    assert!(std::error::Error::source(&error).is_none());
+    let printed = format!("{error} {error:?}");
+    assert!(!printed.contains("a value"), "{printed}");
+
+    let closed = vec![Statement::change("CLOSED", vec![])];
+    let error = sql.transaction(closed).await.unwrap_err();
+    let said = error.said().unwrap();
+    assert_eq!(said.message().expose(), "connection closed");
+    assert_eq!((said.sqlstate(), said.severity()), (None, None));
+    let source = std::error::Error::source(&error).map(ToString::to_string);
+    assert_eq!(source.as_deref(), Some("connection closed"));
+
+    let closed = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let away = connected(&format!("{closed}/notes?sslmode=disable"), None)
+        .await
+        .unwrap_err();
+    let driver = std::error::Error::source(&away).unwrap();
+    assert_eq!(driver.to_string(), "error connecting to server");
+    assert!(driver.source().is_some(), "the socket's error is not kept");
+}
+
+#[tokio::test]
 async fn a_database_that_stops_answering_is_given_up_on_and_connected_to_again() {
     let silent = fails(When::Silent, "", None);
     let (port, sent) = serve(Door::Plain, vec![("SILENT", silent)]).await;

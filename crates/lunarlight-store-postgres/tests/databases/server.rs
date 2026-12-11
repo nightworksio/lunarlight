@@ -159,10 +159,12 @@ fn short(length: usize) -> [u8; 2] {
     i16::try_from(length).unwrap().to_be_bytes()
 }
 
-/// An error, with a message that has what no error may tell in it.
+/// An error, with a message and a detail that have what no error may tell in
+/// them.
 fn error(code: &str, constraint: Option<&str>) -> Vec<u8> {
     let constraint = constraint.map_or_else(String::new, |name| format!("n{name}\0"));
-    let body = format!("SERROR\0C{code}\0M\"a value\" is wrong\0{constraint}\0");
+    let detail = "DKey (id)=(a value) already exists.\0";
+    let body = format!("SERROR\0C{code}\0M\"a value\" is wrong\0{detail}{constraint}\0");
     message(b'E', body.as_bytes())
 }
 

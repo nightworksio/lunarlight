@@ -6,7 +6,7 @@
 //!
 //! ```text
 //! docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=lunarlight postgres:17-alpine
-//! export LUNARLIGHT_TEST_POSTGRES='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable'
+//! export LUNARLIGHT_TEST_POSTGRES='postgres://postgres:lunarlight@127.0.0.1/postgres?sslmode=disable'
 //! cargo nextest run -p lunarlight-store-postgres --run-ignored only
 //! ```
 
@@ -155,6 +155,43 @@ async fn an_error_says_which_statement_and_what_is_wrong_with_it() {
         [Answer::rows(vec![vec![0.into()]])],
         "a connection that closed was not made again, or kept something"
     );
+}
+
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn what_the_server_said_is_kept_beside_its_code_and_out_of_what_is_printed() {
+    let sql = fresh("said").await;
+    let made = change("CREATE TABLE people (email TEXT CONSTRAINT one_each UNIQUE)");
+    sql.transaction(vec![made]).await.unwrap();
+    let email = "ada@example.com";
+    let insert = || Statement::change("INSERT INTO people VALUES ($1)", vec![email.into()]);
+    let error = sql.transaction(vec![insert(), insert()]).await.unwrap_err();
+    assert_eq!(
+        error.reason(),
+        "statement 2: error 23505 of the constraint one_each"
+    );
+    let said = error.said().unwrap();
+    assert_eq!(said.severity(), Some("ERROR"));
+    assert_eq!(said.sqlstate(), Some("23505"));
+    assert_eq!(
+        said.message().expose(),
+        "duplicate key value violates unique constraint \"one_each\""
+    );
+    let detail = said.detail().map(|detail| detail.expose().as_str());
+    assert_eq!(
+        detail,
+        Some("Key (email)=(ada@example.com) already exists.")
+    );
+    assert_eq!(said.constraint(), Some("one_each"));
+    let printed = format!("{error} {error:?}");
+    assert!(!printed.contains(email), "{printed}");
+    assert!(std::error::Error::source(&error).is_none());
+
+    let unread = sql.transaction(vec![query("SELEC 1")]).await.unwrap_err();
+    let said = unread.said().unwrap();
+    assert_eq!(said.sqlstate(), Some("42601"));
+    assert_eq!(said.message().expose(), "syntax error at or near \"SELEC\"");
+    assert_eq!(said.detail(), None);
 }
 
 #[tokio::test]

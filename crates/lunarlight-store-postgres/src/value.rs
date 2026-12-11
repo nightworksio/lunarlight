@@ -69,6 +69,6 @@ fn held<'a, T: FromSql<'a>>(
     place: usize,
     value: impl Fn(T) -> Value,
 ) -> Result<Value, StoreError> {
-    let held: Option<T> = row.try_get(index).map_err(|error| unrun(place, &error))?;
+    let held: Option<T> = row.try_get(index).map_err(|error| unrun(place, error))?;
     Ok(held.map_or(Value::Null, value))
 }

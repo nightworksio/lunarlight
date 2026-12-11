@@ -86,7 +86,7 @@ impl Connection {
         limit: Duration,
     ) -> Result<Self, StoreError> {
         let connecting = within(limit, config.connect(tls.clone())).await?;
-        let (client, connection) = connecting.map_err(|error| unconnected(&error))?;
+        let (client, connection) = connecting.map_err(unconnected)?;
         let ended = Arc::new(Mutex::new(None));
         let said = Arc::clone(&ended);
         // It ends with the connection, and keeps why. The connection is dropped
@@ -124,7 +124,7 @@ impl Connection {
                 self.closing.why(),
                 error.reason()
             );
-            StoreError::new(error.failed(), said)
+            error.with_reason(said)
         })
     }
 
