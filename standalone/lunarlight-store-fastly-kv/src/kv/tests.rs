@@ -22,6 +22,8 @@ struct Memory {
     written: Mutex<Vec<Wrote>>,
     /// Another writer, who comes between the next read and the write after it.
     between: Mutex<Option<&'static str>>,
+    /// Another writer, who writes this value right after the next write.
+    after: Mutex<Option<&'static [u8]>>,
 }
 
 impl Memory {
@@ -58,6 +60,9 @@ impl Items for &Memory {
         self.put(name, &write.value, &write.metadata);
         let last = (write.replaces, write.kept);
         *self.written.lock().unwrap().last_mut().unwrap() = last;
+        if let Some(value) = self.after.lock().unwrap().take() {
+            self.put(name, value, "");
+        }
         Ok(true)
     }
 
@@ -268,11 +273,36 @@ fn a_write_whose_key_was_deleted_since_answers_a_stamp_nothing_holds() {
     let kv = laid_out(&memory);
     memory.put("a", b"", "test:gone");
     let none = Versionstamp(String::new());
-    assert_eq!(kv.made("a"), Ok(none.clone()));
-    assert_eq!(kv.made("b"), Ok(none.clone()));
+    assert_eq!(kv.made("a", b""), Ok(none.clone()));
+    assert_eq!(kv.made("b", b""), Ok(none.clone()));
     memory.put("a", b"1", "");
-    assert_eq!(kv.made("a"), Ok(Versionstamp("2".to_owned())));
+    assert_eq!(kv.made("a", b"1"), Ok(Versionstamp("2".to_owned())));
+    assert_eq!(kv.made("a", b"2"), Ok(none.clone()));
     assert_eq!(done(kv.delete_if(&key(), none)), Ok(false));
+}
+
+#[test]
+fn a_write_another_came_after_answers_a_stamp_nothing_holds() {
+    let memory = Memory::default();
+    let kv = laid_out(&memory);
+    // Theirs is written between ours and its read back, and its generation is no
+    // versionstamp of ours: a write at it would lose theirs, which was never read.
+    *memory.after.lock().unwrap() = Some(b"theirs");
+    let none = Versionstamp(String::new());
+    let made = done(kv.set_if(&key(), b"ours".to_vec(), None));
+    assert_eq!(made, Ok(Some(none.clone())));
+    assert_eq!(
+        done(kv.set_if(&key(), b"lost".to_vec(), Some(none))),
+        Ok(None)
+    );
+    let there = done(kv.get(&key())).unwrap().unwrap();
+    assert_eq!(there.value, b"theirs");
+    // The same value, written after ours, is what the caller wrote: its
+    // generation is answered.
+    *memory.after.lock().unwrap() = Some(b"same");
+    let expected = Some(there.versionstamp);
+    let made = done(kv.set_if(&key(), b"same".to_vec(), expected));
+    assert_eq!(made, Ok(Some(Versionstamp("4".to_owned()))));
 }
 
 #[test]

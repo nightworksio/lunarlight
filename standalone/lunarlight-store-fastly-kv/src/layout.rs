@@ -90,7 +90,11 @@ pub enum Stamps {
     /// back. A store that answers that read with the item as it was before,
     /// as one that is eventually consistent may, answers a versionstamp that
     /// the next write does not hold, and that write is refused rather than
-    /// lost.
+    /// lost. Where another writer came between the write and the read, the
+    /// item read back holds another value, whose generation would let the
+    /// next write replace a value its writer never read: there, and wherever
+    /// the value read back is not the one written, the write answers a
+    /// versionstamp no item holds, and the next write is refused too.
     Generation,
 }
 

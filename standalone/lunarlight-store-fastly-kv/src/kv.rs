@@ -144,6 +144,8 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
             Stamps::Drawn => key::hex(&self.random.bytes(16).map_err(StoreError::unavailable)?),
             Stamps::Generation => String::new(),
         };
+        // What is read back is compared with what was written.
+        let written = (self.layout.stamps == Stamps::Generation).then(|| value.clone());
         let write = Write {
             value,
             metadata: metadata.clone(),
@@ -153,19 +155,23 @@ impl<I: Items, R: Random> FastlyKv<I, R> {
         if !self.items.write(&name, write)? {
             return Ok(None);
         }
-        Ok(Some(match self.layout.stamps {
-            Stamps::Drawn => Versionstamp(metadata),
-            Stamps::Generation => self.made(&name)?,
+        Ok(Some(match written {
+            None => Versionstamp(metadata),
+            Some(written) => self.made(&name, &written)?,
         }))
     }
 
-    /// The versionstamp of the value just written as `name`, read back, because a
+    /// The versionstamp of `written`, just written as `name`, read back, because a
     /// write does not answer with the generation it made.
     ///
-    /// Where the key was deleted since, it has none, and the empty text, which no
-    /// generation is, is held by no value.
-    fn made(&self, name: &str) -> Result<Versionstamp, StoreError> {
-        let item = self.live(name)?;
+    /// Where the key was deleted since, or holds another value, its generation is
+    /// not that of `written`: another writer came between, and its value is one the
+    /// caller never read. The empty text, which no generation is, is held by no
+    /// value, so the caller's next write is refused, and it reads the key again. A
+    /// value the same as `written` is answered with its generation, as the caller's
+    /// view of the key is then true.
+    fn made(&self, name: &str, written: &[u8]) -> Result<Versionstamp, StoreError> {
+        let item = self.live(name)?.filter(|item| item.value == written);
         Ok(item.map_or_else(|| Versionstamp(String::new()), |item| self.stamp(&item)))
     }
 
