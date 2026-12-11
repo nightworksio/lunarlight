@@ -27,9 +27,15 @@ use crate::retry::{Retry, Wait};
 /// with [`until`](Self::until), or read again before each wait from a
 /// source the caller shares with [`until_read`](Self::until_read), is
 /// read on a [`Clock`]: no wait is taken that would end at or past it,
-/// and the answer the request had is the answer. A run that must end by a
-/// time ends by it, and is told why the request failed rather than that it
-/// ran out of time.
+/// and the answer the request had is the answer, so the run is told why
+/// the request failed rather than that it ran out of time.
+///
+/// The deadline bounds the waits, not the sending. A request is sent for
+/// as long as the client takes to answer it, the first one and one sent
+/// again after a wait that ended in time alike, so a run ends past its
+/// deadline by up to as long as one request takes. The client's own
+/// timeout is what bounds that, and a run that must end by a time is
+/// given a client whose timeout fits in what is left of it.
 ///
 /// A wait it chose itself, where the answer named none, is moved at random
 /// where it is [`jittered`](Self::jittered), so that clients that failed
