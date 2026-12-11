@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/exponent-without-digits",
+  "input": {
+    "text": "1e+",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

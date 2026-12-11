@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/digit-of-another-script",
+  "input": {
+    "text": "١",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

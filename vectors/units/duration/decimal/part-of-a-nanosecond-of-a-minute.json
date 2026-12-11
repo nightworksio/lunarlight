@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/part-of-a-nanosecond-of-a-minute",
+  "input": {
+    "text": "0.00000000002",
+    "unit": "m"
+  },
+  "expect": {
+    "ok": "2"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/one-nanosecond",
+  "input": {
+    "text": "0.000000001",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "1"
+  }
+}

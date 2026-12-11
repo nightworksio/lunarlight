@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/negative",
+  "input": {
+    "text": "-1",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/far-below-a-nanosecond-is-one",
+  "input": {
+    "text": "1e-99999999999999999999999999999999999999999",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "1"
+  }
+}

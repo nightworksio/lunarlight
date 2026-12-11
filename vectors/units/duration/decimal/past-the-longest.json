@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/past-the-longest",
+  "input": {
+    "text": "18446744073709551616",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

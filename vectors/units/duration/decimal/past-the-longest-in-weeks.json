@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/past-the-longest-in-weeks",
+  "input": {
+    "text": "30500568904944",
+    "unit": "w"
+  },
+  "expect": {
+    "ok": null
+  }
+}

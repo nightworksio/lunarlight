@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/hours-quarter",
+  "input": {
+    "text": "0.25",
+    "unit": "h"
+  },
+  "expect": {
+    "ok": "900000000000"
+  }
+}

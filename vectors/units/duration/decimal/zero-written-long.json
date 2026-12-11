@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/zero-written-long",
+  "input": {
+    "text": "-0.0e5",
+    "unit": "w"
+  },
+  "expect": {
+    "ok": "0"
+  }
+}

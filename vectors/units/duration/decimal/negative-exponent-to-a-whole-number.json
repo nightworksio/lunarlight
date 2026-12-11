@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/negative-exponent-to-a-whole-number",
+  "input": {
+    "text": "100e-2",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "1000000000"
+  }
+}

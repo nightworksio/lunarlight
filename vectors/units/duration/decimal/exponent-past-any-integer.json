@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/exponent-past-any-integer",
+  "input": {
+    "text": "1e99999999999999999999999999999999999999999",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

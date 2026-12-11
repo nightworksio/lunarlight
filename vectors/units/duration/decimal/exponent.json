@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/exponent",
+  "input": {
+    "text": "1.5e2",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "150000000000"
+  }
+}

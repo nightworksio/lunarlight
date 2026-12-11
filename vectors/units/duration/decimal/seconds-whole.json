@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/seconds-whole",
+  "input": {
+    "text": "3",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "3000000000"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/millis-fraction",
+  "input": {
+    "text": "2500.5",
+    "unit": "ms"
+  },
+  "expect": {
+    "ok": "2500500000"
+  }
+}

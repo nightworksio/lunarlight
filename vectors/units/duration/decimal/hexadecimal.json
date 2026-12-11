@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/hexadecimal",
+  "input": {
+    "text": "0x10",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

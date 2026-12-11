@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/point-last",
+  "input": {
+    "text": "5.",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

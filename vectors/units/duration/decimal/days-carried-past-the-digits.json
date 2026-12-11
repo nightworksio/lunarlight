@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/days-carried-past-the-digits",
+  "input": {
+    "text": "9.99",
+    "unit": "d"
+  },
+  "expect": {
+    "ok": "863136000000000"
+  }
+}

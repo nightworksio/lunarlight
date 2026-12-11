@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/exponent-with-a-sign-and-a-capital",
+  "input": {
+    "text": "1E+3",
+    "unit": "ms"
+  },
+  "expect": {
+    "ok": "1000000000"
+  }
+}

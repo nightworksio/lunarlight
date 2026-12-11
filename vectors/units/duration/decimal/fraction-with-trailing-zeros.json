@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/fraction-with-trailing-zeros",
+  "input": {
+    "text": "0.250",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "250000000"
+  }
+}

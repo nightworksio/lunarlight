@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/a-tenth-is-read-as-written",
+  "input": {
+    "text": "0.1",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "100000000"
+  }
+}

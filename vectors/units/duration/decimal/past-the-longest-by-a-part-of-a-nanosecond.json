@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/past-the-longest-by-a-part-of-a-nanosecond",
+  "input": {
+    "text": "18446744073709551615.9999999991",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

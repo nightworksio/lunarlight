@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/negative-exponent",
+  "input": {
+    "text": "25e-1",
+    "unit": "ms"
+  },
+  "expect": {
+    "ok": "2500000"
+  }
+}

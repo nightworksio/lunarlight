@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/weeks-fraction",
+  "input": {
+    "text": "1.5",
+    "unit": "w"
+  },
+  "expect": {
+    "ok": "907200000000000"
+  }
+}

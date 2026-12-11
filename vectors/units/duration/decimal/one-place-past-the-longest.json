@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/one-place-past-the-longest",
+  "input": {
+    "text": "1e20",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

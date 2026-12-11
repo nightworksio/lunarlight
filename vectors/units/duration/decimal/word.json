@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/word",
+  "input": {
+    "text": "inf",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": null
+  }
+}

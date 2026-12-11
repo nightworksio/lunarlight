@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/seconds-fraction",
+  "input": {
+    "text": "1.5",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "1500000000"
+  }
+}

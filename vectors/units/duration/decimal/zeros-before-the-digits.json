@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/zeros-before-the-digits",
+  "input": {
+    "text": "007.5",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "7500000000"
+  }
+}

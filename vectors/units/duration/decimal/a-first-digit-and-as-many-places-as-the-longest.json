@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/a-first-digit-and-as-many-places-as-the-longest",
+  "input": {
+    "text": "1e19",
+    "unit": "s"
+  },
+  "expect": {
+    "ok": "10000000000000000000000000000"
+  }
+}
