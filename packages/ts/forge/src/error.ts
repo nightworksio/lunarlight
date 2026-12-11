@@ -6,6 +6,7 @@ import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-probl
 /** What went wrong, by the name it has in every language. */
 export type Kind =
     | 'bad_url'
+    | 'bad_token'
     | 'bad_repository'
     | 'bad_name'
     | 'bad_path'
@@ -31,6 +32,7 @@ export type Kind =
 const SAYS: Readonly<Record<Kind, string>> = {
     bad_url:
         'the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own',
+    bad_token: 'the token holds a character its header cannot carry as it is written',
     bad_repository: "the repository's path is not the names its forge takes, joined by `/`",
     bad_name: 'the tag, branch, commit, marker or number names nothing a forge is asked for',
     bad_path: "the file's path is not names joined by `/`, none of them empty",
@@ -91,6 +93,12 @@ function explained(kind: Kind): readonly [string, string, string] {
                 'The forge, the repository or what was asked of it is not written as the forge reads it.',
                 UNASKED,
                 "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once.",
+            ];
+        case 'bad_token':
+            return [
+                'The token is not written as a header carries it.',
+                UNASKED,
+                'Give the token as the forge issued it, with no line end, no space at either end and nothing beyond ASCII.',
             ];
         case 'conflict':
             return [

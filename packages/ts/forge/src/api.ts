@@ -1,7 +1,13 @@
 // A forge's API, the repositories below it, and what is asked of them.
 
 import { longerThan, trimmedEnd } from '@nightworksio/lunarlight-bytes';
-import { Base, type HttpRequest, type Plain, percentForm } from '@nightworksio/lunarlight-http';
+import {
+    Base,
+    Credential,
+    type HttpRequest,
+    type Plain,
+    percentForm,
+} from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import {
@@ -75,20 +81,29 @@ const GITLAB_DRAFT = 'Draft: ';
 const FORGEJO_DRAFT = 'WIP: ';
 
 /**
+ * The token an API's requests carry, checked when it was given: whether it is a job's, which GitLab
+ * takes in a header of its own, and the token.
+ */
+interface Access {
+    readonly job: boolean;
+    readonly credential: Credential;
+}
+
+/**
  * A forge's API: where it answers, the token each request carries, who it says asks, and the
  * limits its answers are read within. It shows no token where it is printed.
  */
 export class Api {
     readonly #forge: Forge;
     readonly #base: string;
-    readonly #token: Token | undefined;
+    readonly #token: Access | undefined;
     readonly #agent: string;
     readonly #limits: Limits;
 
     private constructor(
         forge: Forge,
         base: string,
-        token?: Token,
+        token?: Access,
         agent: string = AGENT,
         limits: Limits = new Limits(),
     ) {
@@ -152,9 +167,20 @@ export class Api {
         return new Api(forge, trimmedEnd(read.asStr(), '/'));
     }
 
-    /** The same API, each request carrying `token`. */
+    /**
+     * The same API, each request carrying `token`: a {@link ForgeError} of `bad_token` where it is
+     * empty, or holds a byte that is not printable ASCII or a space, or a space at an end, as its
+     * header would not carry it as it is.
+     */
     token(token: Token): Api {
-        return new Api(this.#forge, this.#base, token, this.#agent, this.#limits);
+        let credential: Credential;
+        try {
+            credential = Credential.of(token.secret);
+        } catch {
+            throw new ForgeError('bad_token');
+        }
+        const access = { job: token.job, credential };
+        return new Api(this.#forge, this.#base, access, this.#agent, this.#limits);
     }
 
     /** The same API, each request saying it is sent by `agent`, in place of {@link AGENT}. */
@@ -295,10 +321,10 @@ export class Api {
         const token = this.#token;
         if (token !== undefined) {
             if (token.job && this.#forge === 'gitlab') {
-                headers.push(['JOB-TOKEN', SecretText.of(token.secret)]);
+                headers.push(['JOB-TOKEN', token.credential.value()]);
             } else {
-                const scheme = this.#forge === 'forgejo' ? 'token ' : 'Bearer ';
-                headers.push(['Authorization', SecretText.of(scheme).thenSecret(token.secret)]);
+                const scheme = this.#forge === 'forgejo' ? 'token' : 'Bearer';
+                headers.push(['Authorization', token.credential.under(scheme)]);
             }
         }
         if (body !== undefined) {

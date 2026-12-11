@@ -161,6 +161,22 @@ describe('an API', () => {
         expect(headerIn(posted, 'authorization')).toBeUndefined();
     });
 
+    test('a token a header cannot carry as it is is refused when it is given', () => {
+        for (const given of [
+            '',
+            't0ken\n',
+            't0ken\r\nX-Other: 1',
+            ' t0ken',
+            't0ken ',
+            't\u00f6ken',
+        ]) {
+            for (const token of [Token.access(Secret.of(given)), Token.job(Secret.of(given))]) {
+                expect(kindOf(() => Api.gitlab().token(token))).toBe('bad_token');
+            }
+        }
+        expect(Api.github().token(Token.access(Secret.of('a t0ken')))).toBeInstanceOf(Api);
+    });
+
     test("a token shows whether it is a job's and never its secret", () => {
         const token = Token.job(Secret.named('CI_JOB_TOKEN', 't0ken'));
         for (const shown of [
