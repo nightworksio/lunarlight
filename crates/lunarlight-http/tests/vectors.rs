@@ -87,6 +87,13 @@
 //! passed over. A case of `link/as-written/` says `reading: as_written`,
 //! and each link is read as it is written, its target unchecked.
 //!
+//! A case of `next/` has `headers` and `page` in its `input`, the URL a
+//! page of a listing was asked at, and `expect` is `{ "ok": <URL> }`, the
+//! next page its `next` link names, resolved against the page, or
+//! `{ "ok": null }` where none is named. Where it is refused, `expect` is
+//! its kind: a kind of `link/`'s where the links cannot be read, or
+//! `elsewhere` with `origin`, the origin the next page is at or `null`.
+//!
 //! A case of `percent/` has `text` in its `input`.
 //!
 //! - `percent/encode/…`: `input` may add `kept`, ASCII characters kept as
@@ -233,8 +240,8 @@ mod runner {
     };
     use lunarlight_http::{Authorization, HttpError, Method, Request, Target, UnansweredKind};
     use lunarlight_http::{
-        Base, Headers, HostName, Link, MediaReading, MediaType, PathTemplate, Plain, Response,
-        WrittenLink, http_date,
+        Base, Headers, HostName, Link, MediaReading, MediaType, NextPageError, PathTemplate, Plain,
+        Response, WrittenLink, http_date,
     };
     use lunarlight_http::{
         CookieError, Credential, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
@@ -296,6 +303,7 @@ mod runner {
         credential: Option<String>,
         scheme: Option<String>,
         authority: Option<String>,
+        page: Option<String>,
     }
 
     /// What a jar is asked to do at one moment.
@@ -417,6 +425,20 @@ mod runner {
         }
     }
 
+    /// The answer to a vector below `next/`.
+    fn next_page(input: &Input) -> Json {
+        let headers = input.headers.clone().expect("the vector names headers");
+        let page = input.page.as_deref().expect("the vector names a page");
+        let response = Response::new(200, Headers::received(headers), "");
+        match response.next_page(page) {
+            Ok(next) => json!({ "ok": next.map(|url| url.expose().to_string()) }),
+            Err(NextPageError::Elsewhere(origin)) => {
+                json!({ "error": "elsewhere", "origin": origin })
+            }
+            Err(refused) => json!({ "error": refused.kind() }),
+        }
+    }
+
     /// A link, as a vector holds it.
     fn link_of(link: &Link) -> Json {
         shown_link(link.target(), link.relations(), link.parameters())
@@ -525,6 +547,7 @@ mod runner {
         let (kind, _) = case.split_once('/')?;
         Some(match kind {
             "link" => links(input),
+            "next" => next_page(input),
             "unanswered" => unanswered(case, input),
             "call" => call(case, input),
             "authorization" if case.starts_with("authorization/write/") => basic(input),

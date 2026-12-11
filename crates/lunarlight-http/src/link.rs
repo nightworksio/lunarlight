@@ -365,6 +365,57 @@ impl fmt::Display for LinkError {
 
 impl std::error::Error for LinkError {}
 
+/// Why the next page a response names is not followed, as
+/// [`Response::next_page`](crate::Response::next_page) reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NextPageError {
+    /// Its `Link` fields cannot be read, as the [`LinkError`] says.
+    Links(LinkError),
+    /// The next page is at another origin than the page that names it,
+    /// the one it is at where it has one: an origin holds no credential,
+    /// so it is shown. A page that is no URL a reference is resolved
+    /// against leads to none.
+    Elsewhere(Option<String>),
+}
+
+impl NextPageError {
+    /// The reason's name, in `snake_case`: the [`LinkError`]'s where the
+    /// links cannot be read, and `elsewhere`.
+    #[must_use]
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Links(refused) => refused.kind(),
+            Self::Elsewhere(_) => "elsewhere",
+        }
+    }
+}
+
+/// The reason, the origin the next page is at among it, and nothing of the
+/// page's path or query, which a service may sign.
+impl fmt::Display for NextPageError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Links(refused) => refused.fmt(f),
+            Self::Elsewhere(Some(origin)) => {
+                write!(f, "the next page is at {origin}, not at the page's origin")
+            }
+            Self::Elsewhere(None) => {
+                f.write_str("the next page is at no origin that is the page's")
+            }
+        }
+    }
+}
+
+impl std::error::Error for NextPageError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Links(refused) => Some(refused),
+            Self::Elsewhere(_) => None,
+        }
+    }
+}
+
 /// A link, read from a field.
 impl Reading<'_> {
     /// `<target>` and its parameters, the target held, where `checked`, to

@@ -30,7 +30,9 @@
 //!   the limit has left and when it resets, when what it answers for is deprecated or ends, and the
 //!   [`Link`]s it points onward with, read strictly, with each link that
 //!   cannot be read passed over, or as written with each target unchecked
-//!   for a caller that judges it. [`http_date`] reads the dates.
+//!   for a caller that judges it, and the next page of a listing its
+//!   `next` link names, resolved against the page and held to its origin.
+//!   [`http_date`] reads the dates.
 //! - The [`Challenge`]s a response asks for a credential with, in its
 //!   `WWW-Authenticate`.
 //! - The [`Authorization`] a request carries, read as a service reads it:
@@ -147,7 +149,7 @@ pub use headers::Headers;
 pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use jar::{Jar, JarError, JarKind, Scope};
-pub use link::{Link, LinkError, WrittenLink};
+pub use link::{Link, LinkError, NextPageError, WrittenLink};
 pub use media::{MediaReading, MediaType};
 pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};

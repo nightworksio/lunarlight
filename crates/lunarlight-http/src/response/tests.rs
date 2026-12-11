@@ -413,3 +413,103 @@ fn a_deprecation_and_a_sunset_are_shown_and_a_link_is_not() {
         "Deprecation: @1688169599\nSunset: Sat, 31 Dec 2018 23:59:59 GMT\nLink: [REDACTED]"
     );
 }
+
+const PAGE: &str = "https://r.example/v2/a/tags/list?n=2";
+
+fn next(link: &str) -> Result<Option<String>, NextPageError> {
+    answered(&[("Link", link)])
+        .next_page(PAGE)
+        .map(|next| next.map(|url| url.expose().to_string()))
+}
+
+#[test]
+fn the_next_page_is_resolved_against_the_page_as_rfc_3986_resolves_it() {
+    for (link, url) in [
+        (
+            r#"</v2/a/tags/list?n=2&last=b>; rel="next""#,
+            "https://r.example/v2/a/tags/list?n=2&last=b",
+        ),
+        (
+            "<?n=2&last=b>; rel=next",
+            "https://r.example/v2/a/tags/list?n=2&last=b",
+        ),
+        ("<../b/x>; rel=NEXT", "https://r.example/v2/a/b/x"),
+        // Nothing is normalised: a client's reading of the path is the
+        // caller's to hold.
+        (
+            "</v2/a/%2e%2e/b/tags/list>; rel=next",
+            "https://r.example/v2/a/%2e%2e/b/tags/list",
+        ),
+        (
+            "<https://r.example:443/x>; rel=\"prev next\"",
+            "https://r.example:443/x",
+        ),
+        ("<//R.Example/x>; rel=next", "https://R.Example/x"),
+        ("</a>; rel=prev, </b>; rel=next", "https://r.example/b"),
+    ] {
+        assert_eq!(next(link), Ok(Some(url.to_owned())), "{link}");
+    }
+    for none in ["</a>; rel=prev", "</a>"] {
+        assert_eq!(next(none), Ok(None), "{none}");
+    }
+    assert_eq!(answered(&[]).next_page(PAGE), Ok(None));
+    let signed = answered(&[("Link", "</x?sig=abc>; rel=next")])
+        .next_page(PAGE)
+        .unwrap()
+        .unwrap();
+    assert_eq!(signed.redacted(), "https://r.example[REDACTED]");
+}
+
+#[test]
+fn a_next_page_elsewhere_or_unread_is_refused_with_why() {
+    for (link, origin) in [
+        (
+            "<https://elsewhere.example/x>; rel=next",
+            Some("https://elsewhere.example"),
+        ),
+        ("<http://r.example/x>; rel=next", Some("http://r.example")),
+        (
+            "<https://r.example:8443/x>; rel=next",
+            Some("https://r.example:8443"),
+        ),
+        (
+            "<//elsewhere.example/x>; rel=next",
+            Some("https://elsewhere.example"),
+        ),
+        ("<ftp://r.example/x>; rel=next", None),
+        ("<https://evil.example\\@r.example/>; rel=next", None),
+    ] {
+        assert_eq!(
+            next(link),
+            Err(NextPageError::Elsewhere(origin.map(str::to_owned))),
+            "{link}"
+        );
+    }
+    let at = |page: &str| answered(&[("Link", "</x>; rel=next")]).next_page(page);
+    assert_eq!(at("/relative"), Err(NextPageError::Elsewhere(None)));
+    assert_eq!(at("ftp://r.example/"), Err(NextPageError::Elsewhere(None)));
+    assert_eq!(
+        next("</a b>; rel=next"),
+        Err(NextPageError::Links(LinkError::Malformed))
+    );
+}
+
+#[test]
+fn why_a_next_page_is_refused_reads_as_a_sentence_without_its_path() {
+    let elsewhere = NextPageError::Elsewhere(Some("https://elsewhere.example".to_owned()));
+    assert_eq!(
+        elsewhere.to_string(),
+        "the next page is at https://elsewhere.example, not at the page's origin"
+    );
+    assert_eq!(elsewhere.kind(), "elsewhere");
+    assert!(std::error::Error::source(&elsewhere).is_none());
+    let nowhere = NextPageError::Elsewhere(None);
+    assert_eq!(
+        nowhere.to_string(),
+        "the next page is at no origin that is the page's"
+    );
+    let unread = NextPageError::Links(LinkError::TooMany);
+    assert_eq!(unread.kind(), "too_many");
+    assert_eq!(unread.to_string(), LinkError::TooMany.to_string());
+    assert!(std::error::Error::source(&unread).is_some());
+}
