@@ -1,6 +1,8 @@
 // A recurrence rule, `RRULE`, read strictly and written in one spelling, as the Rust crate reads
 // and writes one.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
+
 import { IcalError } from './error.ts';
 import { type When, bareWhen, writtenBare } from './value.ts';
 
@@ -64,7 +66,7 @@ function signed(most: number): (text: string) => number | undefined {
 
 /** A `BYDAY` value: two letters, after an ordinal or none. */
 function byDay(text: string): ByDay | undefined {
-    const weekday = WEEKDAYS.indexOf(text.slice(-2).toUpperCase());
+    const weekday = WEEKDAYS.indexOf(upper(text.slice(-2)));
     if (text.length < 2 || weekday < 0) {
         return undefined;
     }
@@ -137,12 +139,12 @@ function part(parts: Parts, name: string, value: string): boolean {
         parts[key] = read;
         return true;
     };
-    const weekday = WEEKDAYS.indexOf(value.toUpperCase());
+    const weekday = WEEKDAYS.indexOf(upper(value));
     const reads: Record<string, () => boolean> = {
         FREQ: () =>
             set(
                 'frequency',
-                FREQUENCIES.find((each) => each === value.toUpperCase()),
+                FREQUENCIES.find((each) => each === upper(value)),
             ),
         INTERVAL: () => set('interval', small(1, MOST)(value)),
         COUNT: () => set('count', small(1, MOST)(value)),
@@ -251,7 +253,7 @@ export class Rule {
         const seen = new Set<string>();
         for (const each of text.split(';')) {
             const equals = each.indexOf('=');
-            const name = each.slice(0, equals).toUpperCase();
+            const name = upper(each.slice(0, equals));
             if (equals < 0 || seen.has(name) || !part(parts, name, each.slice(equals + 1))) {
                 throw new IcalError('value');
             }

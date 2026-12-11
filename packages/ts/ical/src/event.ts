@@ -243,14 +243,15 @@ export class Event {
                 for (const value of property.value().split(',')) {
                     if (name === 'EXDATE') {
                         exdates.push(readValue(value, kind, zone) ?? refused());
-                    } else if (kind?.toUpperCase() === 'PERIOD') {
+                    } else if (kind !== undefined && upper(kind) === 'PERIOD') {
                         rdates.push(Period.read(value, zone) ?? refused());
                     } else {
                         rdates.push(readValue(value, kind, zone) ?? refused());
                     }
                 }
             } else if (name === 'RECURRENCE-ID') {
-                const range = property.findParam('RANGE')?.value().toUpperCase();
+                const said = property.findParam('RANGE')?.value();
+                const range = said === undefined ? undefined : upper(said);
                 if (
                     recurrenceId !== undefined ||
                     (range !== undefined && range !== 'THISANDFUTURE')

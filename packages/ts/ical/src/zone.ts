@@ -2,6 +2,7 @@
 // caller's lookup answers for it, as the Rust crate reads it. Wall clocks are seconds from 1970 as
 // if they were UTC's, and instants seconds from 1970.
 
+import { upper } from '@nightworksio/lunarlight-bytes';
 import { fromSeconds, instant, seconds, wallOf } from '@nightworksio/lunarlight-schedule';
 
 import { IcalError } from './error.ts';
@@ -200,7 +201,7 @@ export class Zones {
                 const kind = property.findParam('VALUE')?.value();
                 for (const value of property.value().split(',')) {
                     const when =
-                        kind?.toUpperCase() === 'PERIOD'
+                        kind !== undefined && upper(kind) === 'PERIOD'
                             ? Period.read(value)?.start
                             : readValue(value, kind);
                     if (when?.form === 'floating') {

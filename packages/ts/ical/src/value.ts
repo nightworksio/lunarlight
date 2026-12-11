@@ -1,6 +1,6 @@
 // The values an event is placed by: a day or a time, and a length.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, upper } from '@nightworksio/lunarlight-bytes';
 
 import { Property } from './tree.ts';
 
@@ -192,7 +192,7 @@ export function readWhen(property: Property): When | undefined {
 
 /** The time `value` writes, with the `VALUE` and `TZID` its property has, as {@link readWhen} says. */
 export function readValue(value: string, kind?: string, zone?: string): When | undefined {
-    const upperKind = kind?.toUpperCase();
+    const upperKind = kind === undefined ? undefined : upper(kind);
     if (upperKind !== undefined && upperKind !== 'DATE' && upperKind !== 'DATE-TIME') {
         return undefined;
     }
