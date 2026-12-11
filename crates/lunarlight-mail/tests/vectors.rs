@@ -92,7 +92,11 @@
 //!   JSON and as text where it is not, and whether it may be sent again.
 //!   A refusal names `count` and `most` where it is of a size. A message
 //!   whose parts are refused, such as a mailbox's name, is refused by
-//!   `mail`'s own kind, as a `message/` case is.
+//!   `mail`'s own kind, as a `message/` case is. An `agent` that cannot be
+//!   written as one header is refused by the kind of `lunarlight-http`'s
+//!   `HeaderError` and the byte it is at, `at`, as `http`'s
+//!   `call/request/` vectors write one: the crate holds the request as one
+//!   no client sends, and every other language refuses it as it is made.
 //! - `vendors/answer/<provider>/…`: `input` is `{ "provider", "status",
 //!   "headers", "body" }`, the headers as pairs and the body a text or
 //!   `null`, one longer than a request reads. `expect` is `{ "ok": { "id" }
@@ -679,7 +683,7 @@ mod runner {
     /// The cases of `vendors/`: a provider's request, and its answer read.
     #[cfg(feature = "vendors")]
     mod vendors {
-        use lunarlight_http::{Headers, IdempotencyKey, Response};
+        use lunarlight_http::{HeaderError, Headers, IdempotencyKey, Response};
         use lunarlight_mail::vendors::{Api, Error, Extras};
         use lunarlight_secret::Secret;
         use serde::Deserialize;
@@ -721,6 +725,19 @@ mod runner {
             body: Option<String>,
         }
 
+        /// Why a request case is refused: by the crate, or for a header of
+        /// the request it made that no client sends.
+        enum Refused {
+            Mail(Error),
+            Header(HeaderError),
+        }
+
+        impl From<Error> for Refused {
+            fn from(error: Error) -> Self {
+                Self::Mail(error)
+            }
+        }
+
         /// The API of `provider`, with the options a request case may set.
         fn api(
             provider: &str,
@@ -742,7 +759,7 @@ mod runner {
             }
         }
 
-        fn request(input: &Asked, message: &Message) -> Result<Json, Error> {
+        fn request(input: &Asked, message: &Message) -> Result<Json, Refused> {
             let mut api = api(
                 &input.provider,
                 input.credential.as_deref(),
@@ -781,6 +798,9 @@ mod runner {
                 extras = extras.idempotent(&IdempotencyKey::new(key).unwrap());
             }
             let request = api.request(message, &extras)?;
+            if let Some(fault) = request.headers.unsendable() {
+                return Err(Refused::Header(fault));
+            }
             let headers: Vec<String> = request
                 .headers
                 .iter()
@@ -846,12 +866,13 @@ mod runner {
                         Err(refused) => return json!({ "error": refused.kind() }),
                     }
                 }
-                Some("answer") => read(input),
+                Some("answer") => read(input).map_err(Refused::Mail),
                 _ => panic!("{case}: no such kind of case"),
             };
             match answer {
                 Ok(answer) => json!({ "ok": answer }),
-                Err(error) => refused(&error),
+                Err(Refused::Mail(error)) => refused(&error),
+                Err(Refused::Header(fault)) => json!({ "error": fault.kind(), "at": fault.at() }),
             }
         }
     }
