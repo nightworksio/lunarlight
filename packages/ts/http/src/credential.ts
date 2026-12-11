@@ -31,8 +31,8 @@ export class CredentialError extends RefusedAt<CredentialKind> {
  * either end, the one rule an {@link IdempotencyKey} is held to as well. A control character would
  * end the header early and start another, a byte past ASCII is read differently by each stack, and
  * a space at an end is trimmed by some and kept by others. It is held as a secret. A credential of
- * HTTP Basic is encoded before it is written, and `Authorization.basicHeader` checks it by a rule of
- * its own.
+ * HTTP Basic is encoded before it is written, and `Authorization.basicHeader` checks it by a rule
+ * of its own.
  */
 export class Credential {
     readonly #secret: Secret;
@@ -62,7 +62,7 @@ export class Credential {
         return SecretText.of(this.#secret);
     }
 
-    /** The header value of the credential under `scheme`, such as `Bearer`: the scheme, a space and it. */
+    /** The header value of the credential under `scheme`, such as `Bearer`, and a space. */
     under(scheme: string): SecretText {
         return SecretText.of(`${scheme} `).thenSecret(this.#secret);
     }
