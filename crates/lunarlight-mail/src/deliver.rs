@@ -286,6 +286,16 @@ impl Wait {
         let why = format!("nothing came within {:?}", self.length);
         HttpError::new(UnansweredKind::TimedOut, place, why)
     }
+
+    /// What work on the connection to `place` answered within it, or that
+    /// it timed out where it answered nothing.
+    fn kept<T>(
+        self,
+        answered: Option<Result<T, HttpError>>,
+        place: &SecretText,
+    ) -> Result<T, HttpError> {
+        answered.unwrap_or_else(|| Err(self.over(place)))
+    }
 }
 
 impl<C: Clock + ?Sized, T: Timer + ?Sized> Time<'_, C, T> {
@@ -316,6 +326,15 @@ enum Ended {
     Closed(Error),
 }
 
+/// What a dialogue asks for once a reply is read whole: never to read
+/// more, which [`Line::heard`] goes on doing until it asks for something
+/// else.
+enum Asked {
+    Send(SecretText),
+    StartTls,
+    Quit(Result<Reply, Error>),
+}
+
 /// The connection a dialogue is carried over.
 struct Line<'a, C: ?Sized, T: ?Sized> {
     stream: Guarded<Box<dyn DynStream>>,
@@ -331,79 +350,64 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
     async fn converse(&mut self, dialogue: &mut Dialogue, waits: Waits, greeting: Wait) -> Ended {
         let mut wait = greeting;
         loop {
-            let mut step = match self.heard(dialogue, wait).await {
-                Ok(step) => step,
+            let text = match self.heard(dialogue, wait).await {
+                Ok(Asked::Send(text)) => text,
+                Ok(Asked::StartTls) => {
+                    if let Err(error) = self.secure(waits.command).await {
+                        return Ended::Closed(error);
+                    }
+                    dialogue.upgraded()
+                }
+                Ok(Asked::Quit(outcome)) => return Ended::Quit(outcome),
                 Err(error) => return Ended::Closed(error),
             };
-            loop {
-                match step {
-                    Step::Send(text) => {
-                        let stage = dialogue.awaiting().unwrap_or(Stage::Hello);
-                        let sent = if stage == Stage::Message {
-                            self.message(&text, waits).await
-                        } else {
-                            let waited = self.time.wait(waits.of(stage));
-                            self.write(text, waited, stage).await.map(|()| waited)
-                        };
-                        match sent {
-                            Ok(waited) => wait = waited,
-                            Err(error) => return Ended::Closed(error),
-                        }
-                        break;
-                    }
-                    Step::StartTls => {
-                        if let Err(error) = self.secure(waits.command).await {
-                            return Ended::Closed(error);
-                        }
-                        step = match dialogue.secured() {
-                            Ok(step) => step,
-                            Err(error) => return Ended::Closed(error),
-                        };
-                    }
-                    Step::Quit(outcome) => return Ended::Quit(outcome),
-                    // A dialogue asks to be read only from `receive`, which
-                    // `heard` keeps calling until it asks for more.
-                    Step::Receive => break,
-                }
+            let stage = dialogue.awaiting().unwrap_or(Stage::Hello);
+            let sent = if stage == Stage::Message {
+                self.message(&text, waits).await
+            } else {
+                let waited = self.time.wait(waits.of(stage));
+                self.write(text, waited, stage).await.map(|()| waited)
+            };
+            match sent {
+                Ok(waited) => wait = waited,
+                Err(error) => return Ended::Closed(error),
             }
         }
     }
 
     /// What the dialogue asks for once the server's next reply is read
     /// whole, within `wait`.
-    async fn heard(&mut self, dialogue: &mut Dialogue, wait: Wait) -> Result<Step, Error> {
+    async fn heard(&mut self, dialogue: &mut Dialogue, wait: Wait) -> Result<Asked, Error> {
         let stage = dialogue.awaiting();
         let mut buffer = vec![0; MOST_READ];
         loop {
-            let read = match self
+            let answered = self
                 .time
                 .within(wait.until, self.stream.read(&mut buffer))
-                .await
-            {
-                Some(Ok(0)) => {
-                    let why = "the server closed the connection before its reply";
-                    let error = HttpError::new(UnansweredKind::Broken, &self.place, why);
-                    return Err(self.unanswered(stage, error));
-                }
-                Some(Ok(read)) => read,
-                Some(Err(error)) => return Err(self.unanswered(stage, error)),
-                None => return Err(self.unanswered(stage, wait.over(&self.place))),
-            };
+                .await;
+            let read = wait
+                .kept(answered, &self.place)
+                .map_err(|error| self.unanswered(stage, error))?;
+            if read == 0 {
+                let why = "the server closed the connection before its reply";
+                let error = HttpError::new(UnansweredKind::Broken, &self.place, why);
+                return Err(self.unanswered(stage, error));
+            }
             let bytes = buffer.get(..read).unwrap_or_default();
             match dialogue.receive(bytes)? {
                 Step::Receive => {}
-                step => return Ok(step),
+                Step::Send(text) => return Ok(Asked::Send(text)),
+                Step::StartTls => return Ok(Asked::StartTls),
+                Step::Quit(outcome) => return Ok(Asked::Quit(outcome)),
             }
         }
     }
 
     /// `text`, written within `wait`, for `stage`.
     async fn write(&mut self, text: SecretText, wait: Wait, stage: Stage) -> Result<(), Error> {
-        match self.time.within(wait.until, self.stream.write(text)).await {
-            Some(Ok(())) => Ok(()),
-            Some(Err(error)) => Err(self.unanswered(Some(stage), error)),
-            None => Err(self.unanswered(Some(stage), wait.over(&self.place))),
-        }
+        let answered = self.time.within(wait.until, self.stream.write(text)).await;
+        wait.kept(answered, &self.place)
+            .map_err(|error| self.unanswered(Some(stage), error))
     }
 
     /// The message `data` as `DATA` carries it, written a block at a time,
@@ -422,11 +426,9 @@ impl<C: Clock + ?Sized, T: Timer + ?Sized> Line<'_, C, T> {
     /// TLS in place, within `wait`.
     async fn secure(&mut self, wait: Duration) -> Result<(), Error> {
         let wait = self.time.wait(wait);
-        match self.time.within(wait.until, self.stream.start_tls()).await {
-            Some(Ok(())) => Ok(()),
-            Some(Err(error)) => Err(self.unanswered(Some(Stage::StartTls), error)),
-            None => Err(self.unanswered(Some(Stage::StartTls), wait.over(&self.place))),
-        }
+        let answered = self.time.within(wait.until, self.stream.start_tls()).await;
+        wait.kept(answered, &self.place)
+            .map_err(|error| self.unanswered(Some(Stage::StartTls), error))
     }
 
     /// `QUIT`, its answer read and let go, and the connection closed, all

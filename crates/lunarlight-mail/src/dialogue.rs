@@ -248,8 +248,14 @@ impl Dialogue {
         if self.at != At::Upgrading {
             return Err(Error::new(Kind::Unasked));
         }
+        Ok(Step::Send(self.upgraded()))
+    }
+
+    /// Its `EHLO` over TLS, begun where it asked for it, as a delivery that
+    /// begins TLS on its [`Step::StartTls`] has.
+    pub(crate) fn upgraded(&mut self) -> SecretText {
         self.opening = Opening::Tls;
-        Ok(self.ehlo())
+        self.hello_line()
     }
 
     /// How the connection it is carried over opens.
@@ -320,9 +326,14 @@ impl Dialogue {
     }
 
     fn ehlo(&mut self) -> Step {
+        Step::Send(self.hello_line())
+    }
+
+    /// Its `EHLO`, after which it waits for the server's hello.
+    fn hello_line(&mut self) -> SecretText {
         self.at = At::Waiting(Awaiting::Hello);
         self.offered.clear();
-        Step::Send(SecretText::plain(format!("EHLO {}\r\n", self.hello)))
+        SecretText::plain(format!("EHLO {}\r\n", self.hello))
     }
 
     fn hello(&mut self, reply: &Reply) -> Step {
