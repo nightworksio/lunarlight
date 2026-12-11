@@ -1,0 +1,15 @@
+{
+  "component": "ci",
+  "case": "id-token/azure-pipelines/access-token-unwritable-with-a-line-break",
+  "input": {
+    "variables": {
+      "TF_BUILD": "True",
+      "SYSTEM_OIDCREQUESTURI": "https://dev.azure.example/acme/00000000/_apis/distributedtask/hubs/build/plans/1/jobs/2/oidctoken",
+      "SYSTEM_ACCESSTOKEN": "an-invented-access-token\r\nX-Other: 1",
+      "AZURESUBSCRIPTION_SERVICE_CONNECTION_ID": "11111111-2222-3333-4444-555555555555"
+    }
+  },
+  "expect": {
+    "error": "bad_token"
+  }
+}
