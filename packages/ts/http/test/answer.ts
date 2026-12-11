@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -60,6 +60,7 @@ import {
     unsent,
     cookieHeader,
     cookiesOf,
+    announcedLengthOf,
     rateLimitWait,
     rateLimited,
     resolve,
@@ -100,6 +101,15 @@ export function answer(input: Fields): unknown {
         }
         const response = { status, headers: headersOf(input), body: '' };
         return { limited: rateLimited(response), wait: millis(rateLimitWait(response)) };
+    }
+    if (path.startsWith('announced/')) {
+        fields(input, ['case', 'status', 'headers']);
+        const status = input['status'];
+        if (typeof status !== 'number') {
+            throw new TypeError(`${JSON.stringify(status)} is no status`);
+        }
+        const length = announcedLengthOf({ status, headers: headersOf(input), body: '' });
+        return length === undefined ? null : Number(length);
     }
     if (path.startsWith('media/')) {
         fields(input, ['case', 'text', 'reading']);

@@ -1,5 +1,5 @@
 // The cases `tools/workerd.ts` runs inside workerd: the vectors of `vectors/http/date/`,
-// `retry-after/`, `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`,
+// `retry-after/`, `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`,
 // `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/` and `target/`. The rest of the crate is Rust's
 // alone. A case of any of them but `date/`, `retry-after/`, `structured/dictionary/` and `resolve/`
 // carries its path in its input, which says what it asks.
@@ -14,6 +14,7 @@ const OURS = [
     'resolve/',
     'base/',
     'rate-limit/',
+    'announced/',
     'link/',
     'percent/',
     'media/',
@@ -31,6 +32,7 @@ const NAMED = [
     'host/',
     'base/',
     'rate-limit/',
+    'announced/',
     'link/',
     'percent/',
     'media/',

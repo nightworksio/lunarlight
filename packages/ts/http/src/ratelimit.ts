@@ -124,8 +124,11 @@ function decimal(text: string): string | undefined {
     return digits.length <= MOST && /^\d+(?:\.\d+)?$/.test(digits) ? digits : undefined;
 }
 
-/** The count `text` names, `0` or `4999`: digits alone, of at most what 64 bits hold. */
-function count(text: string | undefined): bigint | undefined {
+/**
+ * The count `text` names, `0` or `4999`: digits alone, between spaces and tabs, of at most what 64
+ * bits hold, as HTTP writes a count of requests or a length.
+ */
+export function count(text: string | undefined): bigint | undefined {
     const digits = trimmed(text ?? '', SPACE);
     if (!/^\d+$/.test(digits)) {
         return undefined;

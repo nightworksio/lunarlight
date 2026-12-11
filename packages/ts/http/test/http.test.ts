@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
     StructuredError,
+    announcedLengthOf,
     dictionary,
     header,
     headerOf,
@@ -33,6 +34,83 @@ describe('a response', () => {
             true,
             false,
         ]);
+    });
+});
+
+describe('an announced length', () => {
+    const announced = (status: number, headers: readonly (readonly [string, string])[]) =>
+        announcedLengthOf({ status, headers, body: null });
+    const length = (value: string) => announced(200, [['Content-Length', value]]);
+
+    test('is the Content-Length in decimal digits, up to the most Rust holds', () => {
+        expect(length('1048576')).toBe(1_048_576n);
+        expect(length(' \t12\t ')).toBe(12n);
+        expect(length('18446744073709551615')).toBe(18_446_744_073_709_551_615n);
+        for (const unread of [
+            '',
+            ' ',
+            '+1',
+            '-1',
+            '1e3',
+            '0x10',
+            '1.0',
+            '\uff11\uff12',
+            '18446744073709551616',
+        ]) {
+            expect(length(unread)).toBeUndefined();
+        }
+        expect(announced(200, [])).toBeUndefined();
+    });
+
+    test('may repeat the one length, and two lengths announce none', () => {
+        expect(announced(200, [['Content-Length', '6, 6']])).toBe(6n);
+        expect(
+            announced(200, [
+                ['content-length', '6'],
+                ['CONTENT-LENGTH', '6'],
+            ]),
+        ).toBe(6n);
+        expect(announced(200, [['Content-Length', '6, 7']])).toBeUndefined();
+        expect(
+            announced(200, [
+                ['Content-Length', '6'],
+                ['Content-Length', '7'],
+            ]),
+        ).toBeUndefined();
+        expect(
+            announced(200, [
+                ['Content-Length', '6'],
+                ['Content-Length', 'x'],
+            ]),
+        ).toBeUndefined();
+    });
+
+    test('is none for a status with no content or a coded body', () => {
+        const with12 = (status: number) => announced(status, [['Content-Length', '12']]);
+        expect([99, 100, 199, 200, 204, 205, 304, 404].map(with12)).toEqual([
+            12n,
+            undefined,
+            undefined,
+            12n,
+            undefined,
+            12n,
+            undefined,
+            12n,
+        ]);
+        for (const coding of ['Content-Encoding', 'Transfer-Encoding']) {
+            expect(
+                announced(200, [
+                    ['Content-Length', '12'],
+                    [coding, 'gzip'],
+                ]),
+            ).toBeUndefined();
+        }
+        expect(
+            announced(200, [
+                ['Content-Length', '12'],
+                ['Content-Language', 'en'],
+            ]),
+        ).toBe(12n);
     });
 });
 

@@ -7,7 +7,7 @@ import { led, originOf } from './base.ts';
 import { SetCookie } from './cookie.ts';
 import { type Link, type WrittenLink, linksAsWrittenIn, linksIn, linksLenientIn } from './link.ts';
 import { type MediaReading, MediaType } from './media.ts';
-import { noneLeft, rateLimitReset } from './ratelimit.ts';
+import { count, noneLeft, rateLimitReset } from './ratelimit.ts';
 import { resolve } from './reference.ts';
 import { type Headers, header, retryAfter } from './retry.ts';
 
@@ -26,6 +26,45 @@ export interface HttpResponse {
 /** Whether the status of `response` is a success, `2xx`. */
 export function succeeded(response: HttpResponse): boolean {
     return response.status >= 200 && response.status < 300;
+}
+
+/**
+ * The length the body of `response` is announced as, by its `Content-Length`, for a client that
+ * reads a stream: a body announced as longer than the request reads is not read at all, so the
+ * answer is a response with no body even where the body then breaks off or stalls.
+ *
+ * Nothing is announced by a status that carries no content (`1xx`, `204` and `304`, whose length
+ * is that of a body not sent), nor where a `Content-Encoding` is named, as a client that decodes the
+ * body, as `fetch` does, reads another length than the one announced, nor where a
+ * `Transfer-Encoding` is named, which RFC 9112 §6.3 puts above any length. The fields may repeat the
+ * one length, in one list or several (RFC 9110 §8.6); a value that is not decimal digits, a length
+ * past what 64 bits hold, or two lengths that differ announce nothing. Whatever is announced is the
+ * sender's word alone, so the body is measured as it is read all the same. The answer to a `HEAD`
+ * names the length of a body it does not send, which a client tells before it asks this.
+ */
+export function announcedLengthOf(response: HttpResponse): bigint | undefined {
+    const { status, headers } = response;
+    const content = !(status >= 100 && status <= 199) && status !== 204 && status !== 304;
+    const coded = ['content-encoding', 'transfer-encoding'].some(
+        (name) => header(headers, name) !== undefined,
+    );
+    if (!content || coded) {
+        return undefined;
+    }
+    let announced: bigint | undefined;
+    for (const [name, field] of headers) {
+        if (lower(name) !== 'content-length') {
+            continue;
+        }
+        for (const value of field.split(',')) {
+            const length = count(value);
+            if (length === undefined || (announced !== undefined && announced !== length)) {
+                return undefined;
+            }
+            announced = length;
+        }
+    }
+    return announced;
 }
 
 /** The first value of the header `name` of `response`, in any case of ASCII, where it was sent. */

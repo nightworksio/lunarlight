@@ -75,7 +75,11 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
 - `HttpResponse` is what a request came to, as the caller's client received
   it: the status, the headers in order, and the body, or `null` where it was
   longer than the client reads. `headerOf`, `retryAfterOf` and `succeeded`
-  read one.
+  read one. `announcedLengthOf` is the length its `Content-Length` announces
+  for the body, as a `bigint`, for a client that reads a stream and reads
+  none of a body announced as longer than it reads: nothing for `1xx`, `204`
+  and `304`, nor where a `Content-Encoding` or a `Transfer-Encoding` is
+  named, nor where the lengths differ or one is not decimal digits.
 - `rateLimited` says whether a response refuses for the service's rate
   limit: a `429`, or a `403` that asks to be retried after a while or says no
   request is left, as several services answer a rate limit with the status
