@@ -1,4 +1,4 @@
-// `trimmedEnd`, which every package takes a run of one character off the end of a text with, and
+// `trimmedEnd`, which every package takes a run of some characters off the end of a text with, and
 // the trims of white space as Rust's `str` has them.
 import { expect, test } from 'vitest';
 
@@ -11,11 +11,15 @@ import {
     trimmedWhiteStart,
 } from '../src/index.ts';
 
-test('trimmedEnd takes off a character from the end alone, in time that grows with the text', () => {
+test('trimmedEnd takes off the characters named from the end alone, in time that grows with the text', () => {
     expect(trimmedEnd('a..', '.')).toBe('a');
     expect(trimmedEnd('...', '.')).toBe('');
     expect(trimmedEnd('a.b', '.')).toBe('a.b');
     expect(trimmedEnd('', '.')).toBe('');
+    // Any of the characters named, in any order, and none that is not.
+    expect(trimmedEnd('a\r\n\n\r', '\r\n')).toBe('a');
+    expect(trimmedEnd('a\r\n.', '\r\n')).toBe('a\r\n.');
+    expect(trimmedEnd('a..', '')).toBe('a..');
     const long = `${'.'.repeat(200_000)}x`;
     const started = performance.now();
     expect(trimmedEnd(long, '.')).toBe(long);

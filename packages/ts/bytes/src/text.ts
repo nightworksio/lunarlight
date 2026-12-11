@@ -77,11 +77,15 @@ function startOf(text: string, taken: (unit: string) => boolean): number {
     return start;
 }
 
-/** `text` without the `character`s at its end, read one at a time from the end. */
-export function trimmedEnd(text: string, character: string): string {
+/**
+ * `text` without the run at its end of the code units `characters` holds, read one at a time from
+ * the end: `trimmedEnd(text, '0')` takes the zeros off, and `trimmedEnd(text, '\r\n')` every line
+ * end.
+ */
+export function trimmedEnd(text: string, characters: string): string {
     return text.slice(
         0,
-        endOf(text, (unit) => unit === character),
+        endOf(text, (unit) => characters.includes(unit)),
     );
 }
 
