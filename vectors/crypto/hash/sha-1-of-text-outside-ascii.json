@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "hash/sha-1-of-text-outside-ascii",
+  "input": {
+    "hash": "SHA-1",
+    "text": "grüße ☃"
+  },
+  "expect": {
+    "ok": "840fc314414078878c7b08cd816ee4a3dda5cd09"
+  }
+}

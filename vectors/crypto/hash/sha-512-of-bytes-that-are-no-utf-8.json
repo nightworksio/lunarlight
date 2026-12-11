@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "hash/sha-512-of-bytes-that-are-no-utf-8",
+  "input": {
+    "hash": "SHA-512",
+    "hex": "ff00fe80c0"
+  },
+  "expect": {
+    "ok": "19f587f4bb75a167908df3056b9bc80f7c337c1e1779bd2879bb00574b74b276f21a10b83e5900ee57018b2026911a8c0d616efdc4d4d366553d3a0207a46111"
+  }
+}

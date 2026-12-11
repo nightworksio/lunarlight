@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "hash/sha-1-of-two-blocks",
+  "input": {
+    "hash": "SHA-1",
+    "text": "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+  },
+  "expect": {
+    "ok": "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
+  }
+}

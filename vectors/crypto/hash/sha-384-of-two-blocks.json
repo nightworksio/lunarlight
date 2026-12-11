@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "hash/sha-384-of-two-blocks",
+  "input": {
+    "hash": "SHA-384",
+    "text": "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"
+  },
+  "expect": {
+    "ok": "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039"
+  }
+}
