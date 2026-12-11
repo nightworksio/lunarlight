@@ -206,6 +206,73 @@ fn no_wait_is_taken_that_ends_at_or_past_the_deadline() {
 }
 
 #[test]
+fn a_deadline_read_from_a_source_is_read_again_before_each_wait() {
+    use std::sync::{Arc, Mutex};
+
+    let start = Timestamp::from_second(1_700_000_000).unwrap();
+    let at = |seconds| {
+        start
+            .checked_add(SignedDuration::from_secs(seconds))
+            .unwrap()
+    };
+    // What the source answers from each moment on, as runs come and go.
+    let run = |from: Vec<(i64, Option<Timestamp>)>| {
+        let http = answering(&[503, 503, 503]);
+        let clock = FakeClock::at(start);
+        let timer = FakeTimer::new(&clock);
+        let reads = Arc::new(Mutex::new(0_u32));
+        let (read, counted) = (clock.clone(), Arc::clone(&reads));
+        let retrying =
+            Retrying::new(&http, &clock, &timer, Retry::STANDARD).until_read(move || {
+                *counted.lock().unwrap() += 1;
+                let passed = read.now().duration_since(start).as_secs();
+                from.iter()
+                    .rev()
+                    .find(|(since, _)| *since <= passed)
+                    .and_then(|(_, deadline)| *deadline)
+            });
+        assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+        let reads = *reads.lock().unwrap();
+        (http.sent().len(), timer.waits(), reads)
+    };
+    assert_eq!(run(vec![]), (3, vec![SECOND, SECOND * 2], 2));
+    // A run that must end soon starts after the first wait.
+    assert_eq!(run(vec![(0, None), (1, Some(at(2)))]), (2, vec![SECOND], 2));
+    // The run that bound the first wait ends after it.
+    assert_eq!(
+        run(vec![(0, Some(at(2))), (1, None)]),
+        (3, vec![SECOND, SECOND * 2], 2)
+    );
+    // An earlier one comes to bound the second.
+    assert_eq!(
+        run(vec![(0, Some(at(10))), (1, Some(at(3)))]),
+        (2, vec![SECOND], 2)
+    );
+    assert_eq!(run(vec![(0, Some(start))]), (1, vec![], 1));
+}
+
+#[test]
+fn the_last_deadline_set_is_the_one_read() {
+    let start = Timestamp::from_second(1_700_000_000).unwrap();
+    let clock = FakeClock::at(start);
+    let timer = FakeTimer::new(&clock);
+    let http = answering(&[503, 503, 503]);
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
+        .until(start)
+        .until_read(|| None);
+    assert_eq!(format!("{:?}", retrying.deadline), "Read(..)");
+    assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+    assert_eq!(http.sent().len(), 3);
+    let http = answering(&[503]);
+    let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
+        .until_read(|| None)
+        .until(start);
+    assert_eq!(format!("{:?}", retrying.deadline), format!("At({start:?})"));
+    assert_eq!(sent(&retrying, &timer, get()), Ok(503));
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
 fn a_wait_too_long_to_reach_the_deadline_by_is_not_taken() {
     let http = answering(&[503]);
     let (clock, timer) = time();

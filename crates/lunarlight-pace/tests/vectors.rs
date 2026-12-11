@@ -34,11 +34,17 @@
 //!   is `{ "ok": { "wait_ms": <n> | null } }`, how long to wait before it
 //!   is sent again, or `null` where it is not.
 //! - `send/…`: `input` is `{ "retry", "hints", "method", "repeatable",
-//!   "deadline_ms", "jitter", "answers" }`: a request, `GET` and not said to
-//!   be repeatable where absent, sent until it is not sent again, its
-//!   sendings answered with `answers` in turn. `deadline_ms`, where there is
-//!   one, is when the run must end, counted from when the first sending
-//!   starts, on a clock that only the waits move. `jitter`, where there is
+//!   "deadline_ms", "deadline_read", "jitter", "answers" }`: a request,
+//!   `GET` and not said to be repeatable where absent, sent until it is not
+//!   sent again, its sendings answered with `answers` in turn.
+//!   `deadline_ms`, where there is one, is when the run must end, counted
+//!   from when the first sending starts, on a clock that only the waits
+//!   move. `deadline_read`, where there is one, is a deadline a source the
+//!   caller shares answers, read again before each wait: a list of
+//!   `{ "from_ms", "deadline_ms" }`, each saying that from `from_ms` on, as
+//!   the same clock counts, the source answers `deadline_ms`, or no
+//!   deadline where it is `null`; before the first, it answers none. A case
+//!   has one or the other or neither. `jitter`, where there is
 //!   one, is `{ "percent", "draws" }`, each draw taken in turn for a wait
 //!   the sender chose, and none for a wait the answer named. A moved wait
 //!   is held to the longest. Once the draws run out, a draw cannot be
@@ -62,6 +68,7 @@ mod runner {
     use std::time::Duration;
 
     use jiff::{SignedDuration, Timestamp};
+    use lunarlight_clock::Clock;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_pace::{Hint, Jitter, Outcome, Retry, Retrying, outcome};
     use lunarlight_secret::SecretText;
@@ -128,8 +135,16 @@ mod runner {
         #[serde(default)]
         repeatable: bool,
         deadline_ms: Option<i64>,
+        deadline_read: Option<Vec<Read>>,
         jitter: Option<Draws>,
         answers: Vec<Answer>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Read {
+        from_ms: i64,
+        deadline_ms: Option<i64>,
     }
 
     fn retry(settings: Option<Settings>) -> Retry {
@@ -235,11 +250,25 @@ mod runner {
         for hint in hints(input.hints) {
             retrying = retrying.hinted(hint);
         }
-        if let Some(deadline) = input.deadline_ms {
-            let deadline = start
-                .checked_add(SignedDuration::from_millis(deadline))
-                .unwrap();
-            retrying = retrying.until(deadline);
+        let after = move |millis| {
+            start
+                .checked_add(SignedDuration::from_millis(millis))
+                .unwrap()
+        };
+        match (input.deadline_ms, input.deadline_read) {
+            (Some(deadline), None) => retrying = retrying.until(after(deadline)),
+            (None, Some(read)) => {
+                let now = clock.clone();
+                retrying = retrying.until_read(move || {
+                    let passed = now.now().duration_since(start).as_millis();
+                    read.iter()
+                        .rev()
+                        .find(|step| i128::from(step.from_ms) <= passed)
+                        .and_then(|step| step.deadline_ms.map(after))
+                });
+            }
+            (None, None) => {}
+            (Some(_), Some(_)) => panic!("a case has one deadline or the other"),
         }
         if let Some(draws) = input.jitter {
             let bytes: Vec<u8> = draws

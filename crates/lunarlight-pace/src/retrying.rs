@@ -23,10 +23,12 @@ use crate::retry::{Retry, Wait};
 /// asks.
 ///
 /// A wait is waited through a [`Timer`], and a deadline, where one is set
-/// with [`until`](Self::until), is read on a [`Clock`]: no wait is taken
-/// that would end at or past it, and the answer the request had is the
-/// answer. A run that must end by a time ends by it, and is told why the
-/// request failed rather than that it ran out of time.
+/// with [`until`](Self::until), or read again before each wait from a
+/// source the caller shares with [`until_read`](Self::until_read), is
+/// read on a [`Clock`]: no wait is taken that would end at or past it,
+/// and the answer the request had is the answer. A run that must end by a
+/// time ends by it, and is told why the request failed rather than that it
+/// ran out of time.
 ///
 /// A wait it chose itself, where the answer named none, is moved at random
 /// where it is [`jittered`](Self::jittered), so that clients that failed
@@ -48,7 +50,9 @@ use crate::retry::{Retry, Wait};
 /// again.
 ///
 /// A run under way that shares a client with others keeps a `Retrying` of
-/// its own around a borrowed client, with its own deadline.
+/// its own around a borrowed client, with its own deadline. Where the runs
+/// share one `Retrying` instead, it reads the earliest deadline of those
+/// under way through [`until_read`](Self::until_read).
 ///
 /// # Example
 ///
@@ -86,8 +90,40 @@ pub struct Retrying<H, C, T> {
     timer: T,
     retry: Retry,
     hints: Vec<Hint>,
-    deadline: Option<Timestamp>,
+    deadline: Deadline,
     jitter: Option<Jittering>,
+}
+
+/// When the run must end, where it must.
+enum Deadline {
+    /// It need not.
+    None,
+    /// At this moment.
+    At(Timestamp),
+    /// When the caller's source says, read again before each wait.
+    Read(Box<dyn Fn() -> Option<Timestamp> + Send + Sync>),
+}
+
+impl Deadline {
+    /// The moment the run must end by, as it stands now.
+    fn now(&self) -> Option<Timestamp> {
+        match self {
+            Self::None => None,
+            Self::At(deadline) => Some(*deadline),
+            Self::Read(source) => source(),
+        }
+    }
+}
+
+/// A source is shown as a source and nothing more.
+impl fmt::Debug for Deadline {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::None => f.write_str("None"),
+            Self::At(deadline) => f.debug_tuple("At").field(deadline).finish(),
+            Self::Read(_) => f.debug_tuple("Read").finish_non_exhaustive(),
+        }
+    }
 }
 
 /// A share to move waits by, and the source that draws each move.
@@ -116,7 +152,7 @@ impl<H, C, T> Retrying<H, C, T> {
             timer,
             retry,
             hints: Vec::new(),
-            deadline: None,
+            deadline: Deadline::None,
             jitter: None,
         }
     }
@@ -129,10 +165,67 @@ impl<H, C, T> Retrying<H, C, T> {
         self
     }
 
-    /// The same, taking no wait that ends at or past `deadline`.
+    /// The same, taking no wait that ends at or past `deadline`, in place
+    /// of any deadline it had.
     #[must_use]
-    pub const fn until(mut self, deadline: Timestamp) -> Self {
-        self.deadline = Some(deadline);
+    pub fn until(mut self, deadline: Timestamp) -> Self {
+        self.deadline = Deadline::At(deadline);
+        self
+    }
+
+    /// The same, taking no wait that ends at or past the moment `deadline`
+    /// answers, asked again before each wait, in place of any deadline it
+    /// had. Where it answers nothing, the wait is not bounded.
+    ///
+    /// A client that runs under way share, each with a deadline of its
+    /// own, is bounded by the earliest of them: the runs keep their
+    /// deadlines where `deadline` reads them, and it answers the earliest,
+    /// or nothing where no run under way must end. A run that starts or
+    /// ends while a request waits to be sent again moves the bound of the
+    /// next wait, and not of the one already taken.
+    ///
+    /// ```
+    /// use std::sync::{Arc, Mutex};
+    /// use std::time::Duration;
+    ///
+    /// use jiff::{SignedDuration, Timestamp};
+    /// use lunarlight_http::{Headers, Http, Method, Request, Response};
+    /// use lunarlight_pace::{Retry, Retrying};
+    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    ///
+    /// # let mut test = std::pin::pin!(async {
+    /// let notes = "https://api.example/notes";
+    /// let busy = || Response::new(503, Headers::new(), "");
+    /// let http = ScriptedHttp::default()
+    ///     .answering(Method::Get, notes, busy())
+    ///     .answering(Method::Get, notes, busy());
+    /// let clock = FakeClock::default();
+    /// let timer = FakeTimer::new(&clock);
+    /// // The deadlines of the runs under way, which they hold and let go.
+    /// let held: Arc<Mutex<Vec<Timestamp>>> = Arc::default();
+    /// let earliest = Arc::clone(&held);
+    /// let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD)
+    ///     .until_read(move || earliest.lock().ok()?.iter().min().copied());
+    ///
+    /// // A run that must end two seconds from now: the second wait, of
+    /// // two seconds, would end past it.
+    /// let soon = Timestamp::UNIX_EPOCH.checked_add(SignedDuration::from_secs(2)).unwrap();
+    /// held.lock().unwrap().push(soon);
+    /// let get = Request::new(Method::Get, notes.into());
+    /// let answer = timer.run(retrying.send(get)).await;
+    /// assert_eq!(answer.map(|response| response.status), Ok(503));
+    /// assert_eq!(timer.waits(), [Duration::from_secs(1)]);
+    /// assert!(http.finish().is_ok());
+    /// # });
+    /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    /// # while test.as_mut().poll(&mut context).is_pending() {}
+    /// ```
+    #[must_use]
+    pub fn until_read(
+        mut self,
+        deadline: impl Fn() -> Option<Timestamp> + Send + Sync + 'static,
+    ) -> Self {
+        self.deadline = Deadline::Read(Box::new(deadline));
         self
     }
 
@@ -172,7 +265,7 @@ impl<H, C: Clock, T> Retrying<H, C, T> {
     /// Whether a wait of `wait` from now ends before the deadline, where
     /// there is one. A wait too long to be added to now does not.
     fn in_time(&self, wait: Duration) -> bool {
-        let Some(deadline) = self.deadline else {
+        let Some(deadline) = self.deadline.now() else {
             return true;
         };
         SignedDuration::try_from(wait)
