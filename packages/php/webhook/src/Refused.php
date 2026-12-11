@@ -29,10 +29,15 @@ final class Refused extends RuntimeException
          * kept, what the store said, without the credentials in it.
          */
         public readonly ?string $what = null,
+        /**
+         * Which of the delivery's times is not accepted, where it is refused for one and the
+         * extension refused it: the package's own code does not tell them apart.
+         */
+        public readonly ?Timing $timing = null,
         #[SensitiveParameter]
         ?Throwable $previous = null,
     ) {
-        parent::__construct($reason->message($what ?? ''), previous: $previous);
+        parent::__construct($reason->message($what ?? '', $timing), previous: $previous);
     }
 
     /**
@@ -50,6 +55,6 @@ final class Refused extends RuntimeException
     {
         $said = Withholder::standard()->withheldText($failed::class . ': ' . $failed->getMessage());
 
-        return new self(Reason::Unkept, $said, new RuntimeException($said));
+        return new self(Reason::Unkept, $said, previous: new RuntimeException($said));
     }
 }

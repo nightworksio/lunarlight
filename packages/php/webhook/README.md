@@ -45,7 +45,8 @@ try {
   quoted, which may be the address it connects with.
 - A `Refused` says why in words an operator can act on, and never which
   byte differed or what was presented. Its `Reason` is the same word in
-  every language.
+  every language, and so is its `Timing`, which of a delivery's times is
+  not accepted, where the extension refused it.
 - `OpenId` verifies a delivery that carries a signed token, such as Google
   Pub/Sub push, against the issuer's keys, which are the caller's to fetch
   and keep, read as a `JwkSet` of `nightworksio/lunarlight-crypto`: a key

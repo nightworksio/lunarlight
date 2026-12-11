@@ -23,8 +23,9 @@ enum Reason: string
     case WrongSignature = 'wrong_signature';
 
     /**
-     * The delivery is authentic, and was signed too long ago or too far ahead. A clock that is
-     * wrong looks the same as a replay.
+     * The delivery is authentic, and its time is not accepted: signed too long ago or too far
+     * ahead, or a token's times that do not hold. {@see Refused::$timing} says which, where the
+     * extension refused it. A clock that is wrong looks the same as a replay.
      */
     case OutsideTolerance = 'outside_tolerance';
 
@@ -55,8 +56,23 @@ enum Reason: string
     /** The scheme signs the address the delivery was sent to, and no {@see Sent} was given. */
     case Unaddressed = 'unaddressed';
 
-    /** A token is signed with an algorithm that is not accepted, or that its key is not for. */
+    /**
+     * A token is signed with an algorithm that is not accepted. The package's own code names a
+     * critical header and an unfit key so too, which the extension tells apart.
+     */
     case Algorithm = 'algorithm';
+
+    /**
+     * A token's header marks a member as critical, with `crit`: it asks for an extension that is
+     * not understood here.
+     */
+    case Critical = 'critical';
+
+    /**
+     * The key a token names is not one for the algorithm it is signed with, by its kind, its `alg`
+     * or its `use`, or is an RSA key shorter than the rules take.
+     */
+    case UnfitKey = 'unfit_key';
 
     /** A token was issued by someone else. */
     case WrongIssuer = 'wrong_issuer';
@@ -76,16 +92,20 @@ enum Reason: string
     /** A claim of a token does not match the pattern it is held to. The claim is named, never its value. */
     case WrongClaim = 'wrong_claim';
 
-    /** @internal {@see Refused} says it. */
-    public function message(string $what): string
+    /**
+     * @internal {@see Refused} says it. A time that is not accepted is said as the Rust crate says
+     *           it where `timing` names which, and as the package's own code knows it where not.
+     */
+    public function message(string $what, ?Timing $timing = null): string
     {
         return match ($this) {
             self::Missing => "the delivery carries no {$what}",
             self::Repeated => "the delivery carries {$what} more than once",
             self::Malformed => "the delivery's {$what} is not in its form",
             self::WrongSignature => 'no key verifies the delivery',
-            self::OutsideTolerance
-                => 'the delivery was signed too long ago or too far ahead; check that this clock is right',
+            self::OutsideTolerance => $timing === null
+                ? 'the delivery was signed too long ago or too far ahead; check that this clock is right'
+                : "the delivery's time is not accepted: it {$timing->says()}",
             self::Replayed => 'the delivery was accepted before',
             self::Unidentified => 'nothing signed in the delivery says which delivery it is',
             self::Unkept => "whether the delivery was accepted before could not be kept: {$what}",
@@ -94,6 +114,10 @@ enum Reason: string
             self::UnknownKey => 'the delivery names a key that is not known here',
             self::Unaddressed => 'the vendor signs the address it sends to, which was not given',
             self::Algorithm => 'the token is signed with an algorithm that is not accepted',
+            self::Critical
+                => 'the token marks a member of its header as critical, an extension that is not understood',
+            self::UnfitKey => 'the key the token names is not one for its algorithm, or is shorter than the RSA '
+                . 'keys the rules take',
             self::WrongIssuer => 'the token was issued by someone else',
             self::WrongAudience => 'the token was issued for someone else',
             self::WrongAccount => 'the token was issued to another account',
