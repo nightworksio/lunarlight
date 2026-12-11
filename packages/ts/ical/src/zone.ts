@@ -2,13 +2,12 @@
 // caller's lookup answers for it, as the Rust crate reads it. Wall clocks are seconds from 1970 as
 // if they were UTC's, and instants seconds from 1970.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
 import { fromSeconds, instant, seconds, wallOf } from '@nightworksio/lunarlight-schedule';
 
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import type { Component, Property } from './tree.ts';
-import { Period, readValue, readWhen, wallSeconds } from './value.ts';
+import { Period, held, readValue, readWhen, wallSeconds } from './value.ts';
 import { DAY, walk } from './walk.ts';
 
 /** The name of a zone's component. */
@@ -19,14 +18,6 @@ interface Transition {
     readonly at: number;
     readonly from: number;
     readonly to: number;
-}
-
-/**
- * The instant `at`, or nothing where it is past the instants the Rust crate's `jiff` holds, as no
- * time there is one: the years -9999 to 9999 with room for any offset either way.
- */
-export function held(at: number): number | undefined {
-    return at >= EARLIEST_TIMESTAMP && at <= LATEST_TIMESTAMP ? at : undefined;
 }
 
 /** A zone a time is read in. */

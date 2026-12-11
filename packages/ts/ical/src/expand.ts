@@ -6,9 +6,9 @@ import { IcalError } from './error.ts';
 import { EVENT, Event, type Rdate } from './event.ts';
 import type { Rule } from './rule.ts';
 import type { Component } from './tree.ts';
-import { Duration, When, wallParts, wallSeconds } from './value.ts';
+import { Duration, When, held, wallParts, wallSeconds } from './value.ts';
 import { DAY, walk } from './walk.ts';
-import { UTC, type Zone, Zones, database, held } from './zone.ts';
+import { UTC, type Zone, Zones, database } from './zone.ts';
 
 /** The most occurrences one expansion answers; past them it is cut short. */
 export const MOST_OCCURRENCES = 10_000;
@@ -178,7 +178,7 @@ class Expanding {
     place(component: Component, when: When, frame: Frame): number | undefined {
         const name = when.zone();
         if (when.form === 'utc') {
-            return held(wallSeconds(when));
+            return wallSeconds(when);
         }
         if (when.form === 'zoned' && name !== undefined) {
             return this.#zone(component, name).instant(wallSeconds(when));

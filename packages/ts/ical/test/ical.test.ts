@@ -221,6 +221,17 @@ test('a time has its form, and only a moment in UTC is a moment', () => {
     expect(When.date(2026, 12, 24).zone()).toBeUndefined();
 });
 
+test('a moment in UTC is one of the instants the crate holds, to the second', () => {
+    const edges = ['-009999-01-02T01:59:59Z', '9999-12-30T22:00:00.999Z'];
+    expect(edges.map((each) => When.utc(new Date(each)).moment()?.toISOString())).toEqual([
+        '-009999-01-02T01:59:59.000Z',
+        '9999-12-30T22:00:00.000Z',
+    ]);
+    for (const past of ['-009999-01-02T01:59:58.999Z', '9999-12-30T22:00:01Z']) {
+        expect(() => When.utc(new Date(past))).toThrow(RangeError);
+    }
+});
+
 test('a length has its parts and one spelling', () => {
     const duration = Duration.parse('-P2DT3S');
     expect([duration?.negative, duration?.days, duration?.seconds]).toEqual([true, 2, 3]);

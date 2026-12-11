@@ -1,6 +1,17 @@
 // The values an event is placed by: a day or a time, and a length.
 
+import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+
 import { Property } from './tree.ts';
+
+/**
+ * The instant `at`, in seconds from 1970, or nothing where it is past the instants the Rust crate's
+ * `jiff` holds, as no time there is one: the years -9999 to 9999 with room for any offset either
+ * way.
+ */
+export function held(at: number): number | undefined {
+    return at >= EARLIEST_TIMESTAMP && at <= LATEST_TIMESTAMP ? at : undefined;
+}
 
 /** Which of the four forms RFC 5545 writes a time in, by the name the vectors give it. */
 export type Form = 'date' | 'floating' | 'utc' | 'zoned';
@@ -105,10 +116,12 @@ export class When {
     /**
      * The moment `moment` is, to the second it is in.
      *
-     * @throws {RangeError} where it is outside the years -9999 to 9999
+     * @throws {RangeError} where it is past the instants there are, from -009999-01-02T01:59:59Z to
+     *     9999-12-30T22:00:00Z
      */
     static utc(moment: Date): When {
-        const second = new Date(Math.floor(moment.getTime() / 1000) * 1000);
+        // One past the instants held is no date, whose parts name no time.
+        const second = new Date(Number(held(Math.floor(moment.getTime() / 1000))) * 1000);
         return new When('utc', [
             second.getUTCFullYear(),
             second.getUTCMonth() + 1,
