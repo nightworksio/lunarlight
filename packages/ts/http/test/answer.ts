@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `target/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -11,6 +11,8 @@ import {
     type Bare,
     Base,
     CallError,
+    Credential,
+    CredentialError,
     type Headers,
     HostName,
     HostNameError,
@@ -66,6 +68,11 @@ import {
  * with the `case` it is of, a `reference` and its `base`, a date's `text`, a response's `headers`, or a
  * `field`.
  */
+/** The places a refusal names beside its kind: the byte of a credential's fault. */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    return error instanceof CredentialError ? { at: error.at } : {};
+}
+
 export function answer(input: Fields): unknown {
     if (typeof input['case'] === 'string' && input['case'].startsWith('cookie/')) {
         return cookie(input, input['case']);
@@ -129,6 +136,19 @@ export function answer(input: Fields): unknown {
         return written === undefined
             ? null
             : { value: written.expose(), shown: written.redacted() };
+    }
+    if (path.startsWith('credential/')) {
+        const given = fields(input, ['case', 'credential', 'scheme', 'named']);
+        const credential = Credential.of(
+            given['named'] === undefined
+                ? Secret.of(text(given['credential']))
+                : Secret.named(text(given['named']), text(given['credential'])),
+        );
+        const value =
+            given['scheme'] === undefined
+                ? credential.value()
+                : credential.under(text(given['scheme']));
+        return { value: value.expose(), shown: value.redacted() };
     }
     if (path.startsWith('authorization/')) {
         fields(input, ['case', 'headers']);

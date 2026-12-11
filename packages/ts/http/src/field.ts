@@ -19,6 +19,17 @@ export function isToken(text: string): boolean {
 }
 
 /**
+ * The first byte of `value` at which a header cannot carry it as it is written, or nothing where it
+ * can: a byte that is not printable ASCII or a space, or a space at either end. A control character
+ * would end the header early and start another, a byte past ASCII is read differently by each
+ * stack, and a space at an end is trimmed by some and kept by others. Every character before the
+ * first that is refused is one byte, so its place is its byte.
+ */
+export function unwrittenAt(value: string): number | undefined {
+    return /^ |[^ -~]| $/.exec(value)?.index;
+}
+
+/**
  * The rest of a quoted string at `at` of `text`, after its opening quote, with each escaped
  * character taken as itself (section 5.6.4), and where its closing quote ends. Nothing where it is
  * not closed, or holds a control character other than a tab: what is not whole is not read. Its

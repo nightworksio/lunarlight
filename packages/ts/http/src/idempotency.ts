@@ -5,6 +5,7 @@
 import { longerThan, lower, RefusedAt, uuidText } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
+import { unwrittenAt } from './field.ts';
 import { type HttpRequest, replacing } from './flow.ts';
 import type { Headers } from './retry.ts';
 import { trimmed } from './trim.ts';
@@ -60,10 +61,11 @@ export class IdempotencyKey {
         if (longerThan(key, MOST_KEY_BYTES)) {
             throw new IdempotencyKeyError('too_long', MOST_KEY_BYTES);
         }
-        // Every character before the first that is refused is one byte, so its place is its byte.
-        const refused = /^[ "]|[^ -~]| $/.exec(key);
-        if (refused !== null) {
-            throw new IdempotencyKeyError('character', refused.index);
+        // A key written bare that starts with a quote is read as a quoted string; every other byte
+        // is held to what a header carries.
+        const refused = key.startsWith('"') ? 0 : unwrittenAt(key);
+        if (refused !== undefined) {
+            throw new IdempotencyKeyError('character', refused);
         }
         return new IdempotencyKey(key);
     }

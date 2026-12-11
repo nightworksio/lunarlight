@@ -1,0 +1,74 @@
+// A credential written into a header as it is, a bearer token, an API key or a server's token,
+// checked once when it is given, as the Rust crate's `Credential` is. A credential that ends in the
+// line end its file ended in, or holds a space it was pasted with, would be refused by one client,
+// cut short by another and trimmed by a third; one checked here is sent the same way by each.
+
+import { RefusedAt } from '@nightworksio/lunarlight-bytes';
+import { type Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
+import { unwrittenAt } from './field.ts';
+
+/** What makes a text no credential a header carries as it is, by its name in every language. */
+export type CredentialKind = 'empty' | 'character';
+
+const SAYS: Readonly<Record<CredentialKind, string>> = {
+    empty: 'a credential is not empty',
+    character: 'a credential is printable ASCII and spaces, with no space at an end',
+};
+
+/** Why a text is no credential a header carries, and the byte it is at; never the credential. */
+export class CredentialError extends RefusedAt<CredentialKind> {
+    override readonly name = 'CredentialError';
+
+    /** @internal */
+    constructor(kind: CredentialKind, at: number) {
+        super(kind, SAYS[kind], at);
+    }
+}
+
+/**
+ * A credential that a header carries as it is written: printable ASCII and spaces, with no space at
+ * either end, the one rule an {@link IdempotencyKey} is held to as well. A control character would
+ * end the header early and start another, a byte past ASCII is read differently by each stack, and
+ * a space at an end is trimmed by some and kept by others. It is held as a secret. A credential of
+ * HTTP Basic is encoded before it is written, and `Authorization.basicHeader` checks it by a rule of
+ * its own.
+ */
+export class Credential {
+    readonly #secret: Secret;
+
+    private constructor(secret: Secret) {
+        this.#secret = secret;
+    }
+
+    /**
+     * `credential`, checked, keeping its name: a {@link CredentialError} where it is empty or holds
+     * a byte a header cannot carry as it is, naming the byte it is at.
+     */
+    static of(credential: Secret): Credential {
+        const text = credential.expose();
+        if (text === '') {
+            throw new CredentialError('empty', 0);
+        }
+        const at = unwrittenAt(text);
+        if (at !== undefined) {
+            throw new CredentialError('character', at);
+        }
+        return new Credential(credential);
+    }
+
+    /** The header value that is the credential alone, such as an API key's. */
+    value(): SecretText {
+        return SecretText.of(this.#secret);
+    }
+
+    /** The header value of the credential under `scheme`, such as `Bearer`: the scheme, a space and it. */
+    under(scheme: string): SecretText {
+        return SecretText.of(`${scheme} `).thenSecret(this.#secret);
+    }
+
+    /** The credential, for the caller that sends it otherwise than in a header. */
+    secret(): Secret {
+        return this.#secret;
+    }
+}
