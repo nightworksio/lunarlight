@@ -1,0 +1,17 @@
+{
+  "component": "markdown",
+  "case": "chat/convert/link-target-shown-escapes-references-of-any-length",
+  "input": {
+    "text": "[a](https://x.example/?a=&amp;#1234567;&amp;b=&amp;#12345678;&amp;c=&amp;#X10ffff;&amp;d=&amp;#x010FFFF;&amp;e=&amp;CounterClockwiseContourIntegral;&amp;f=&amp;CounterClockwiseContourIntegrals;&amp;g=&amp;#000000000000000000000000000000000000000060;&amp;h=&amp;mystery;&amp;i=&amp;j)\n",
+    "profile": {
+      "escape": "backslash",
+      "links": "shown"
+    }
+  },
+  "expect": {
+    "ok": {
+      "body": "a ([https\\:\\/\\/x\\.example\\/\\?a\\=\\&\\#1234567\\;\\&b\\=\\&\\#12345678\\;\\&c\\=\\&\\#X10ffff\\;\\&d\\=\\&\\#x010FFFF\\;\\&e\\=\\&CounterClockwiseContourIntegral\\;\\&f\\=\\&CounterClockwiseContourIntegrals\\;\\&g\\=\\&\\#000000000000000000000000000000000000000060\\;\\&h\\=\\&mystery\\;\\&i\\=\\&j](https://x.example/?a=\\&#1234567;&b=\\&#12345678;&c=\\&#X10ffff;&d=\\&#x010FFFF;&e=\\&CounterClockwiseContourIntegral;&f=\\&CounterClockwiseContourIntegrals;&g=\\&#000000000000000000000000000000000000000060;&h=\\&mystery;&i=&j))",
+      "html": null
+    }
+  }
+}

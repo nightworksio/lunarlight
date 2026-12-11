@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-in-a-link-target-before-the-longest-references",
+  "input": {
+    "text": "<a href=\"https://e.example/?a=&amp;#1234567;&amp;#12345678;&amp;#x10FFFF;&amp;#x010FFFF;&amp;CounterClockwiseContourIntegral;&amp;CounterClockwiseContourIntegrals;\">x</a>"
+  },
+  "expect": {
+    "ok": "[x](https://e.example/?a=\\&#1234567;&#12345678;\\&#x10FFFF;&#x010FFFF;\\&CounterClockwiseContourIntegral;&CounterClockwiseContourIntegrals;)"
+  }
+}

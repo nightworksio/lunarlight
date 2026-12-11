@@ -1,0 +1,10 @@
+{
+  "component": "markdown",
+  "case": "html/markdown/ampersand-before-the-longest-name",
+  "input": {
+    "text": "<p>&amp;CounterClockwiseContourIntegral; &amp;CounterClockwiseContourIntegrals;</p>"
+  },
+  "expect": {
+    "ok": "\\&CounterClockwiseContourIntegral; &CounterClockwiseContourIntegrals;"
+  }
+}
