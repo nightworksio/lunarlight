@@ -6,7 +6,9 @@
 //! may quote a value. A caller that words an error for its own users needs
 //! more than that: the code, the statement, where in it, and what the
 //! database said. Those are kept here, each on its own, and what may quote a
-//! value is a [`Secret`], read only through its `expose`.
+//! value is a [`Secret`], read only through its `expose`. A column the store
+//! would not read for what it held is kept here too, though no driver calls
+//! that a failure.
 
 use lunarlight_secret::Secret;
 
@@ -18,6 +20,10 @@ use lunarlight_secret::Secret;
 /// [`Secret`]s, which neither `Debug` nor `Display` prints, and a caller that
 /// shows one to a person exposes it, knowing whom it shows it to. The rest is
 /// about the statement and the table, and is plain.
+///
+/// Where the driver answered and the store would not read a column of the
+/// answer, the message is the store's own and the [`Column`] says which one,
+/// and what it held.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Said {
     message: Secret<String>,
@@ -28,6 +34,46 @@ pub struct Said {
     constraint: Option<String>,
     statement: Option<String>,
     offset: Option<usize>,
+    column: Option<Column>,
+}
+
+/// A column of an answer that the store would not read, for what it held.
+///
+/// Its name is the statement's, as the database gives it back, and holds no
+/// value. What it held is told by its kind alone: the value is the
+/// application's.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Column {
+    /// Its place among the columns of the answer, the first being 0.
+    pub index: usize,
+    /// Its name, as the statement gives it: the expression's own where it
+    /// names none.
+    pub name: String,
+    /// What it held.
+    pub held: Unreadable,
+}
+
+/// What a column held that no [`Value`](crate::Value) holds.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Unreadable {
+    /// A fraction, which a [`Value`](crate::Value) does not hold: a statement
+    /// that answers one casts it to text.
+    Fraction,
+    /// Text that is not UTF-8.
+    TextNotUtf8,
+}
+
+impl Unreadable {
+    /// The kind's name, in `snake_case`: the same in every language,
+    /// whatever the message is worded as.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::Fraction => "fraction",
+            Self::TextNotUtf8 => "text_not_utf8",
+        }
+    }
 }
 
 impl Said {
@@ -43,6 +89,7 @@ impl Said {
             constraint: None,
             statement: None,
             offset: None,
+            column: None,
         }
     }
 
@@ -104,6 +151,15 @@ impl Said {
         }
     }
 
+    /// The same, with the column the store would not read, and what it held.
+    #[must_use]
+    pub fn with_column(self, column: Column) -> Self {
+        Self {
+            column: Some(column),
+            ..self
+        }
+    }
+
     /// The driver's message, as it wrote it.
     #[must_use]
     pub const fn message(&self) -> &Secret<String> {
@@ -152,6 +208,12 @@ impl Said {
     pub const fn offset(&self) -> Option<usize> {
         self.offset
     }
+
+    /// The column the store would not read, where that is what failed.
+    #[must_use]
+    pub const fn column(&self) -> Option<&Column> {
+        self.column.as_ref()
+    }
 }
 
 #[cfg(test)]
@@ -191,6 +253,24 @@ mod tests {
         assert_eq!(unread.sqlstate(), None);
         assert_eq!(unread.detail(), None);
         assert_eq!(unread.constraint(), None);
+        assert_eq!(unread.column(), None);
+    }
+
+    #[test]
+    fn a_column_is_told_by_its_place_its_name_and_what_it_held() {
+        let price = Column {
+            index: 1,
+            name: "price".to_owned(),
+            held: Unreadable::Fraction,
+        };
+        let said = Said::new("a column holds a fraction").with_column(price.clone());
+        assert_eq!(said.column(), Some(&price));
+        assert_eq!(said.statement(), None);
+        let printed = format!("{said:?}");
+        assert!(printed.contains("price"), "{printed}");
+        assert!(printed.contains("Fraction"), "{printed}");
+        assert_eq!(Unreadable::Fraction.name(), "fraction");
+        assert_eq!(Unreadable::TextNotUtf8.name(), "text_not_utf8");
     }
 
     #[test]

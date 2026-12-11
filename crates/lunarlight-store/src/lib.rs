@@ -20,8 +20,8 @@
 //!   however many copies of the program start together.
 //! - [`StoreError`], why either port did not do what it was asked, with
 //!   [`Said`], what the database's driver said of it, for a caller that words
-//!   the error itself, and [`RecordError`], why a record was not read or
-//!   changed.
+//!   the error itself, with the [`Column`] the store would not read for what
+//!   it held, and [`RecordError`], why a record was not read or changed.
 //! - [`sqlite`], which of SQLite's failures may work the next time, and
 //!   which say what they say about the table alone, by a code's number and
 //!   by its name, for every backend over SQLite to read alike.
@@ -81,7 +81,7 @@ pub use lease::{Held, Lease, NoLifetime, Taken};
 pub use lunarlight_port::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
 pub use records::{Attempts, Change, Listed, Record, RecordError, Records, Unfit};
-pub use said::Said;
+pub use said::{Column, Said, Unreadable};
 #[cfg(feature = "seal")]
 pub use seal::Sealed;
 pub use sql::{Answer, Answers, Dialect, DynSql, EXACT_INTEGER, Sql, Statement, Value};
