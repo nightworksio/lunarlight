@@ -75,6 +75,21 @@ impl<'a> Accepting<'a> {
             }),
         }
     }
+
+    /// What a proxy that `policy` reaches over TLS is accepted by: its
+    /// roots, beside Mozilla's, and nothing else of the host's.
+    ///
+    /// A pin is the certificate of the host a connection is for, which no
+    /// proxy shows, and the identity says who connects to that host, which
+    /// is not the proxy's to be told: a proxy that showed the host's pinned
+    /// certificate, or was shown the client's, would be taken for the host.
+    #[must_use]
+    pub fn proxy_of(policy: &'a lunarlight_egress::Policy) -> Self {
+        Self {
+            roots: Self::of(policy).roots,
+            ..Self::PUBLIC
+        }
+    }
 }
 
 /// Certificate authorities in PEM, for a service whose certificate its own

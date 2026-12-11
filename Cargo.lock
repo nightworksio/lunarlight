@@ -2292,12 +2292,17 @@ version = "0.0.0"
 dependencies = [
  "aws-lc-rs",
  "lunarlight-egress",
+ "lunarlight-http",
+ "lunarlight-ip",
+ "lunarlight-problem",
  "lunarlight-secret",
  "rcgen",
  "rustls",
  "tokio",
  "tokio-rustls",
+ "url",
  "webpki-roots",
+ "zeroize",
 ]
 
 [[package]]

@@ -14,15 +14,36 @@ publish.workspace = true
 # asks for, and the system resolver as its `Resolver`. Off by default, so
 # that an adapter that connects where no policy holds it brings in none of
 # it.
-policy = ["dep:lunarlight-egress", "tokio/net", "tokio/time"]
+policy = [
+  "dep:lunarlight-egress",
+  "dep:lunarlight-http",
+  "dep:lunarlight-ip",
+  "dep:url",
+  "dep:zeroize",
+  "tokio/net",
+  "tokio/time",
+]
+# `BuildError` converts into a `lunarlight_problem::Problem`. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["policy", "dep:lunarlight-problem"]
 
 [dependencies]
 aws-lc-rs.workspace = true
 lunarlight-egress = { workspace = true, optional = true }
+# A proxy's user written as HTTP Basic, and its URL's escapes read.
+lunarlight-http = { workspace = true, optional = true }
+# The addresses and ranges `NO_PROXY` lists, read as every component reads
+# them.
+lunarlight-ip = { workspace = true, optional = true }
+lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 rustls.workspace = true
 tokio = { workspace = true, optional = true }
+# A proxy's URL read as every client reads one.
+url = { workspace = true, optional = true }
 webpki-roots.workspace = true
+# What a proxy's password was decoded into is wiped.
+zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
 rcgen.workspace = true

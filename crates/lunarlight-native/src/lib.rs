@@ -17,10 +17,19 @@
 //!   service that asks who connects. It fails with a [`TlsError`].
 //! - Behind the `policy` feature, which is off by default, what an adapter
 //!   of the `lunarlight_egress` policy takes from it: `Accepting::of`, the
-//!   TLS a policy asks for, and `SystemResolver`, the resolver this machine
-//!   is configured with, as the policy's `Resolver`. An adapter that
-//!   connects where no policy holds it leaves the feature off, and so
-//!   brings in no part of the policy.
+//!   TLS a policy asks for, and `Accepting::proxy_of`, the TLS its proxy
+//!   is reached over, which trusts the policy's roots and neither checks
+//!   the host's pins nor shows the host's identity; `Proxies`, the proxies
+//!   the policy or the environment names and the hosts `NO_PROXY` reaches
+//!   directly, read one way for every adapter; `BuildError`, why an
+//!   adapter cannot be built for a policy, in the same words whichever it
+//!   is; and `SystemResolver`, the resolver this machine is configured
+//!   with, as the policy's `Resolver`. An adapter that connects where no
+//!   policy holds it leaves the feature off, and so brings in no part of
+//!   the policy.
+//! - Behind the `problem` feature, which is off by default and turns on
+//!   `policy`, a `BuildError` explains itself as a
+//!   `lunarlight_problem::Problem`.
 //!
 //! TLS is rustls over aws-lc, never OpenSSL, so a static musl build keeps
 //! working, and the Mozilla roots are built in, so no certificate of the
@@ -30,9 +39,19 @@
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "policy")]
+mod error;
+#[cfg(feature = "problem")]
+mod problem;
+#[cfg(feature = "policy")]
+mod proxy;
+#[cfg(feature = "policy")]
 mod resolver;
 mod tls;
 
+#[cfg(feature = "policy")]
+pub use error::BuildError;
+#[cfg(feature = "policy")]
+pub use proxy::{Carrying, Proxied, Proxies};
 #[cfg(feature = "policy")]
 pub use resolver::SystemResolver;
 pub use tls::{Accepting, Identity, PIN, Roots, TlsError, client, pin};

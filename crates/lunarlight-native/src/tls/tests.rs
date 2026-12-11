@@ -306,4 +306,8 @@ fn a_policy_is_accepted_as_it_says() {
         })
     );
     assert_eq!(Accepting::of(&Policy::STANDARD), Accepting::PUBLIC);
+    let proxy = Accepting::proxy_of(&policy);
+    assert_eq!(proxy.roots, accepting.roots);
+    assert_eq!((proxy.pins, proxy.identity), (None, None));
+    assert_eq!(Accepting::proxy_of(&Policy::STANDARD), Accepting::PUBLIC);
 }
