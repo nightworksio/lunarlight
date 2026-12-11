@@ -59,14 +59,22 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * The links read leniently, `link/lenient/`, and as they are written, `link/as-written/`, are
  * passed over: this package reads links strictly alone, and the extension carries no `http`, so no
  * PHP engine does. So is a URL's host and port read alone, `base/authority/`, which this package
- * does not read apart from a base.
+ * does not read apart from a base. So are the waits whose seconds only a reading exactly as they are
+ * written answers, which this package reads through a float.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'http';
 
     /** The cases passed over, by the start of their paths. */
-    protected const array PASSED_OVER = ['link/lenient/', 'link/as-written/', 'base/authority/'];
+    protected const array PASSED_OVER = [
+        'link/lenient/',
+        'link/as-written/',
+        'base/authority/',
+        'rate-limit/reset-fraction-as-written',
+        'retry-after/a-part-of-a-nanosecond-is-a-whole-one',
+        'retry-after/the-longest-a-millisecond-can-count',
+    ];
 
     /** The vector that is answered, which says what kind of answer a host name's or a base's case wants. */
     private string $case = '';
