@@ -35,9 +35,10 @@ What is here:
   set passes over a member it cannot use, as RFC 7517 allows, so one
   key of a kind not read here does not stop the others from being found.
 - `jws`, a JSON Web Signature in its compact form: what is signed, a
-  token read within bounds with its `alg` and `crit` checked and its
-  `kid` looked up in a `JwkSet`, and its signature checked through the
-  `Verifier` port.
+  JWT's header and its claims written in the order the caller gives
+  them, a token read within bounds with its `alg` and `crit` checked and
+  its `kid` looked up in a `JwkSet`, and its signature checked through
+  the `Verifier` port.
 - `Signer`, `Verifier` and `Sealer`, the ports, each with a
   `Dyn…` twin for a trait object, and `Sealing`, what a value is
   sealed for.

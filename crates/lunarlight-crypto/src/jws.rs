@@ -34,7 +34,10 @@
 //!   section 4.1.6 writes it, and there are at most [`MOST_CHAIN`].
 //!
 //! What the payload says is the caller's to read: a JWT's claims are JSON,
-//! and what a claim means is the caller's rule.
+//! and what a claim means is the caller's rule. A JWT a caller signs has
+//! its header written by [`jwt_header`] and its [`Claims`] in the order the
+//! caller adds them, so the bytes signed are the caller's, and the same in
+//! every language.
 
 use std::fmt;
 
@@ -50,6 +53,10 @@ use crate::port::{Signer, Verifier};
 use crate::private::{SigningKey, VerifyingKey};
 use crate::public::MOST_RSA_BITS;
 use crate::x509::{Certificate, ChainError, Check, MOST_CHAIN};
+
+mod claims;
+
+pub use claims::{Claims, jwt_header};
 
 /// The most bytes a token is read from, unless the caller says otherwise:
 /// room for a header, the claims of any token an issuer hands out, and the
