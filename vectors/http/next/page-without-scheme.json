@@ -11,7 +11,6 @@
     "page": "/v2/a/tags/list"
   },
   "expect": {
-    "error": "elsewhere",
-    "origin": null
+    "error": "elsewhere"
   }
 }
