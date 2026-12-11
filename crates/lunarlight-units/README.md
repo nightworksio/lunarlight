@@ -21,7 +21,9 @@ and one symbol, so a figure means one count whoever reads it:
 - `time`: lengths of time and rates, `30m`, `14d` and `120/m`, read
   and written by the same rules: one symbol a unit, a symbol in another
   case refused, since `M` is a month to some programs, and a slip of one
-  refused with the symbol it meant.
+  refused with the symbol it meant; and a number of a unit read as a
+  length of time exactly as it is written in decimal, `2500.5`
+  milliseconds, as a service names a wait (`time::decimal`).
 
 ```rust
 use lunarlight_units::{Bare, Error, Places, System, read, write};

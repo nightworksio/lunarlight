@@ -20,6 +20,12 @@
 //! - [`Rate`]: a whole count, a slash and a unit, `120/m`, read and written
 //!   as it is, and compared with another by what each allows over any
 //!   length of time.
+//! - [`decimal`]: a number of a unit, a fraction and an exponent among it,
+//!   read exactly as it is written in decimal, to the nanosecond, a part of
+//!   one taken as a whole one: a wait a service names, `1.5` seconds or
+//!   `2500.5` milliseconds. It is the only reading here past whole
+//!   milliseconds and past [`MOST_MILLISECONDS`], as long as a
+//!   [`Duration`] holds, since a service's wait is read to the nanosecond.
 //!
 //! ```
 //! use core::time::Duration;
@@ -50,8 +56,10 @@ use core::fmt;
 use core::num::NonZeroU32;
 use core::time::Duration;
 
+mod decimal;
 mod error;
 
+pub use decimal::decimal;
 pub use error::Error;
 
 use crate::MOST_TEXT_BYTES;
@@ -116,6 +124,19 @@ impl Unit {
             Self::Hour => 3_600_000,
             Self::Day => 86_400_000,
             Self::Week => 604_800_000,
+        }
+    }
+
+    /// One of it in nanoseconds, as a few digits and the power of ten they
+    /// are multiplied by: a minute is 6 × 10¹⁰.
+    const fn scale(self) -> (u32, i128) {
+        match self {
+            Self::Millisecond => (1, 6),
+            Self::Second => (1, 9),
+            Self::Minute => (6, 10),
+            Self::Hour => (36, 11),
+            Self::Day => (864, 11),
+            Self::Week => (6_048, 11),
         }
     }
 

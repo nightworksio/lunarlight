@@ -46,6 +46,12 @@
 //! - `duration/write/…`: `input` is `{ "milliseconds" }`. `expect` is
 //!   `{ "ok": { "written": <text> } }`, the length in the largest unit that
 //!   holds it whole, `0s` for none.
+//! - `duration/decimal/…`: `input` is `{ "text", "unit" }`, a number as
+//!   JSON writes one, zeros before its digits allowed, and the symbol of
+//!   the unit it counts. `expect` is `{ "ok": <nanoseconds> }`, the length
+//!   it counts read exactly, a part of a nanosecond a whole one, as a
+//!   decimal text, or `{ "ok": null }` for a text that is no such number,
+//!   one below nothing, or one past 2⁶⁴ seconds less a nanosecond.
 //! - `rate/read/…`: `input` is `{ "text" }`, a count, a slash and a unit.
 //!   `expect` is `{ "ok": { "count", "per", "written" } }`, the count, the
 //!   unit's symbol and the rate as it is written, or `{ "error": <kind> }`:
@@ -151,6 +157,20 @@ mod runner {
         json!({ "ok": { "written": time::write(Duration::from_millis(milliseconds)) } })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Counted {
+        text: String,
+        unit: String,
+    }
+
+    fn length_decimal(input: Json) -> Json {
+        let Counted { text, unit } = serde_json::from_value(input).unwrap();
+        let unit = time::Unit::read(&unit).unwrap();
+        let nanos = time::decimal(&text, unit).map(|length| length.as_nanos().to_string());
+        json!({ "ok": nanos })
+    }
+
     fn rate_read(input: Json) -> Json {
         let Text { text } = serde_json::from_value(input).unwrap();
         match Rate::read(&text) {
@@ -176,6 +196,7 @@ mod runner {
             (Some("read"), _) => read_back(input),
             (Some("duration"), Some("read")) => length_read(input),
             (Some("duration"), Some("write")) => length_written(input),
+            (Some("duration"), Some("decimal")) => length_decimal(input),
             (Some("rate"), Some("read")) => rate_read(input),
             (Some("rate"), Some("exceeds")) => exceeds(input),
             _ => panic!("{case}: no such kind of case"),
