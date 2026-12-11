@@ -1,0 +1,26 @@
+{
+  "component": "registry",
+  "case": "request/pypi-username-with-a-c1-control",
+  "input": {
+    "registry": "pypi",
+    "call": "versions",
+    "name": "dateutil",
+    "api": "https://pypi.example/simple/",
+    "account": {
+      "username": "c\u0085i",
+      "token": "t0k"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://pypi.example/simple/dateutil/",
+      "headers": [
+        "Accept: application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html;q=0.2, text/html;q=0.01",
+        "User-Agent: lunarlight-registry",
+        "Authorization: Basic Y8KFaTp0MGs="
+      ],
+      "body": null
+    }
+  }
+}
