@@ -105,7 +105,7 @@ pub use attestation::MOST_STATEMENTS;
 pub use auth_data::{Attested, AuthenticatorData, MOST_EXTENSION_BYTES};
 pub use ceremony::{
     Begun, CHALLENGE_LENGTH, Ceremony, FEWEST_CHALLENGE_BYTES, MOST_CEREMONY_BYTES,
-    MOST_CHALLENGE_BYTES, MOST_LISTED, User,
+    MOST_CHALLENGE_BYTES, MOST_LISTED, MOST_SKEW, User,
 };
 pub use check::{Authenticated, Registered};
 pub use client_data::MOST_CLIENT_DATA_BYTES;

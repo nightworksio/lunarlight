@@ -111,7 +111,7 @@ const fn refusal(kind: Kind) -> (&'static str, &'static str, &'static str) {
             "Send what PublicKeyCredential.toJSON() wrote, whole.",
         ),
         Kind::Expired => (
-            "The challenge is no longer good.",
+            "The challenge is not good at this time.",
             REFUSED,
             "Begin the ceremony again.",
         ),

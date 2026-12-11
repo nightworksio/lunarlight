@@ -59,7 +59,9 @@ pub enum Kind {
     Response,
     /// The pending ceremony cannot be read, or is of the other ceremony.
     Ceremony,
-    /// The challenge was issued longer ago than it stands for.
+    /// The challenge was issued longer ago than it stands for, or further
+    /// ahead of the moment it is checked at than
+    /// [`MOST_SKEW`](crate::MOST_SKEW).
     Expired,
     /// The passkey is not one the ceremony allowed, or not the one whose
     /// record is given.
@@ -260,7 +262,9 @@ impl Kind {
                 "the response is not the JSON of a passkey's response to this ceremony"
             }
             Self::Ceremony => "the pending ceremony cannot be read, or is of the other ceremony",
-            Self::Expired => "the challenge was issued longer ago than it stands for",
+            Self::Expired => {
+                "the challenge was issued longer ago than it stands for, or ahead of the time it is checked at"
+            }
             Self::NotAllowed => "the passkey is not one this ceremony allowed",
             Self::UserHandle => "the user handle is missing, or is not the passkey's user's",
             Self::ClientData => "the client data is not a JSON object with each member of its type",

@@ -2,6 +2,7 @@ use lunarlight_testkit::FakeRandom;
 use serde_json::json;
 
 use super::*;
+use crate::MOST_LIFETIME;
 use crate::testing::{NONE, SELF, hex, now, party};
 
 /// The options `begun` writes, read as JSON.
@@ -185,6 +186,10 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
             r#"{{"challenge":"{challenge}","issued":-5,"type":"registration","user":"dQ","more":1}}"#
         ),
         format!(
+            r#"{{"challenge":"{challenge}","issued":{},"type":"registration","user":"dQ"}}"#,
+            jiff::Timestamp::MIN.as_second()
+        ),
+        format!(
             r#"{{"allowed":["{id}"],"challenge":"{}","issued":0,"type":"authentication"}}"#,
             crate::encoding::encoded(&[1; 64])
         ),
@@ -206,6 +211,17 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
         ),
         format!(r#"{{"challenge":"{challenge}=","issued":0,"type":"registration","user":"dQ"}}"#),
         format!(r#"{{"challenge":"{challenge}","issued":0.5,"type":"registration","user":"dQ"}}"#),
+        format!(r#"{{"challenge":"{challenge}","issued":1.0,"type":"registration","user":"dQ"}}"#),
+        format!(r#"{{"challenge":"{challenge}","issued":1e3,"type":"registration","user":"dQ"}}"#),
+        format!(r#"{{"challenge":"{challenge}","issued":-0,"type":"registration","user":"dQ"}}"#),
+        format!(
+            r#"{{"challenge":"{challenge}","issued":{},"type":"registration","user":"dQ"}}"#,
+            jiff::Timestamp::MAX.as_second() + 1
+        ),
+        format!(
+            r#"{{"challenge":"{challenge}","issued":{},"type":"registration","user":"dQ"}}"#,
+            jiff::Timestamp::MIN.as_second() - 1
+        ),
         format!(r#"{{"challenge":"{challenge}","issued":0,"type":"signing","user":"dQ"}}"#),
         format!(r#"{{"challenge":"{challenge}","issued":0,"type":"registration","user":""}}"#),
         format!(r#"{{"challenge":"{challenge}","issued":0,"type":"registration"}}"#),
@@ -244,6 +260,29 @@ fn a_challenge_stands_for_its_lifetime_and_its_last_second() {
     assert_eq!(ceremony.stands(30, at(30)), Ok(()));
     assert_eq!(ceremony.stands(30, at(-30)), Ok(()));
     assert_eq!(ceremony.stands(30, at(31)), Err(Error::new(Kind::Expired)));
+}
+
+#[test]
+fn a_challenge_issued_ahead_of_now_stands_only_within_the_skew() {
+    let ceremony = SELF.registering();
+    let skew = i64::from(MOST_SKEW);
+    let at = |seconds: i64| jiff::Timestamp::from_second(now().as_second() + seconds).unwrap();
+    assert_eq!(ceremony.stands(30, at(-skew)), Ok(()));
+    assert_eq!(
+        ceremony.stands(30, at(-skew - 1)),
+        Err(Error::new(Kind::Expired))
+    );
+    assert_eq!(
+        ceremony.stands(MOST_LIFETIME, jiff::Timestamp::MIN),
+        Err(Error::new(Kind::Expired))
+    );
+    let latest = jiff::Timestamp::MAX.as_second();
+    let last = format!(
+        r#"{{"challenge":"{}","issued":{latest},"type":"registration","user":"dQ"}}"#,
+        crate::encoding::encoded(&[1; 16])
+    );
+    let last = Ceremony::from_json(last.as_bytes()).unwrap();
+    assert_eq!(last.stands(MOST_LIFETIME, jiff::Timestamp::MAX), Ok(()));
 }
 
 #[test]

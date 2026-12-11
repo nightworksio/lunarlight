@@ -31,6 +31,12 @@ pub const FEWEST_CHALLENGE_BYTES: usize = 16;
 /// have issued more.
 pub const MOST_CHALLENGE_BYTES: usize = 256;
 
+/// The most seconds a ceremony may have been issued ahead of the moment it
+/// is checked at: the clocks of a relying party's servers differ by a few,
+/// and a ceremony issued further ahead was issued by no clock it keeps, so
+/// it would stand for longer than its lifetime.
+pub const MOST_SKEW: u32 = 60;
+
 /// The most passkeys a ceremony names: a person has a few, and a list of
 /// more is a list nobody chose.
 pub const MOST_LISTED: usize = 64;
@@ -134,10 +140,13 @@ impl Ceremony {
         }
     }
 
-    /// Whether its challenge still stands at `now`, `lifetime` seconds
-    /// after it was issued, the last of them included.
+    /// Whether its challenge stands at `now`: up to `lifetime` seconds
+    /// after it was issued, the last of them included, and from
+    /// [`MOST_SKEW`] seconds before.
     pub(crate) fn stands(&self, lifetime: u32, now: Timestamp) -> Result<(), Error> {
-        if now.as_second() > self.issued.saturating_add(i64::from(lifetime)) {
+        let now = now.as_second();
+        let ahead = self.issued > now.saturating_add(i64::from(MOST_SKEW));
+        if ahead || now > self.issued.saturating_add(i64::from(lifetime)) {
             return Err(Kind::Expired.into());
         }
         Ok(())
@@ -172,7 +181,8 @@ impl Ceremony {
     ///
     /// [`Kind::Ceremony`] where the JSON is longer than
     /// [`MOST_CEREMONY_BYTES`], lacks a member or holds one that is not of
-    /// its type.
+    /// its type: `issued` is an integer, written with no fraction and no
+    /// exponent, of a second a timestamp holds.
     pub fn from_json(json: &[u8]) -> Result<Self, Error> {
         Self::read(json).ok_or_else(|| Kind::Ceremony.into())
     }
@@ -185,7 +195,10 @@ impl Ceremony {
         let value: Value = serde_json::from_slice(json).ok()?;
         let members = value.as_object()?;
         let challenge = decoded(members.get("challenge")?.as_str()?)?;
-        let issued = members.get("issued")?.as_i64()?;
+        let issued = members
+            .get("issued")?
+            .as_i64()
+            .filter(|issued| Timestamp::from_second(*issued).is_ok())?;
         let bytes = |value: &Value| value.as_str().and_then(decoded);
         let stage = match members.get("type")?.as_str()? {
             "registration" => Stage::Registration {
