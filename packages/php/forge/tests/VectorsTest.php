@@ -42,6 +42,7 @@ use Lunarlight\Forge\Which;
 use Lunarlight\Forge\WorkflowRun;
 use Lunarlight\Http\Done;
 use Lunarlight\Http\Flow;
+use Lunarlight\Http\HeaderError;
 use Lunarlight\Http\Request;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Send;
@@ -112,13 +113,17 @@ final class VectorsTest extends VectorsTestCase
                 'event' => self::event($input),
                 default => throw new RuntimeException("no kind of case {$this->case}"),
             }];
-        } catch (ForgeError $error) {
+        } catch (ForgeError|HeaderError $error) {
             // What a refusal before it was asked for leaves unread was known, as Rust reads it all.
             foreach (self::INPUTS as $name) {
                 $input->any($name);
             }
 
-            return ['error' => $error->kind()];
+            // A request whose agent cannot be written as one header is refused as http's vectors
+            // write one: by its kind and its byte.
+            return $error instanceof HeaderError
+                ? ['error' => $error->kind, 'at' => $error->at]
+                : ['error' => $error->kind()];
         }
     }
 
