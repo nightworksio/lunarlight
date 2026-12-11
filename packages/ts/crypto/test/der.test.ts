@@ -125,7 +125,12 @@ describe('a PEM block', () => {
     });
 
     test('of a private key is neither written nor read', () => {
-        for (const label of ['PRIVATE KEY', 'EC PRIVATE KEY', 'ENCRYPTED PRIVATE KEY']) {
+        for (const label of [
+            'PRIVATE KEY',
+            'EC PRIVATE KEY',
+            'ENCRYPTED PRIVATE KEY',
+            'PGP PRIVATE KEY BLOCK',
+        ]) {
             expect(() => pem.armour(label, bytes(1))).toThrow(
                 expect.objectContaining({ kind: 'private', name: 'PemError' }),
             );
@@ -158,6 +163,7 @@ describe('a PEM block', () => {
             );
         }
         expect(pem.unarmour(pem.armour('A-B C!', bytes(1))).label).toBe('A-B C!');
+        expect(pem.unarmour(pem.armour('PGP PUBLIC KEY BLOCK', bytes(1))).der).toEqual(bytes(1));
         const block = pem.armour('X509 CRL', bytes(1));
         for (const text of [`${block}${block}`, 'AQ==', `x${block}`]) {
             expect(() => pem.unarmour(text)).toThrow(expect.objectContaining({ kind: 'armour' }));

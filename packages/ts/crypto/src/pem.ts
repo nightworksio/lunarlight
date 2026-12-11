@@ -41,8 +41,12 @@ export interface Pem {
     readonly der: Bytes;
 }
 
-/** What every label that names a private key ends with. */
-const PRIVATE = 'PRIVATE KEY';
+/**
+ * What every label that names a private key ends with: PKCS#8's, PKCS#1's and SEC1's and an
+ * encrypted PKCS#8 key's, and the `PGP PRIVATE KEY BLOCK` a secret key of PGP is armoured in (RFC
+ * 9580, section 6.2).
+ */
+const PRIVATE = ['PRIVATE KEY', 'PRIVATE KEY BLOCK'];
 
 /**
  * The PEM block of `der` labelled `label`, such as `CERTIFICATE` or `PUBLIC KEY`, in lines of 64
@@ -99,7 +103,7 @@ function publicLabel(label: string): void {
     if (!/^[\x20-\x7e]*$/.test(label) || /^[ -]|[ -]$|[ -]{2}/.test(label)) {
         throw new PemError('label');
     }
-    if (label.endsWith(PRIVATE)) {
+    if (PRIVATE.some((end) => label.endsWith(end))) {
         throw new PemError('private');
     }
 }
