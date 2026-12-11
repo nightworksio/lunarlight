@@ -7,6 +7,8 @@ namespace Lunarlight\Webhook\Internal;
 use Lunarlight\Bytes\Form;
 use Lunarlight\Bytes\Json;
 use Lunarlight\Bytes\Lists;
+use Lunarlight\Bytes\Text as Unicode;
+use Lunarlight\Bytes\Utf8;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\Reason;
 use Lunarlight\Webhook\Refused;
@@ -191,10 +193,21 @@ final readonly class Delivery
         };
     }
 
-    /** @return list<string> */
-    private static function entries(#[SensitiveParameter] string $text): array
+    /**
+     * The entries of a list in a header, each without Unicode's white space around it, as the
+     * crate trims them. PHP's `trim()` takes NUL and leaves the form feed and everything past
+     * ASCII, and a header that one language reads as signed and another does not is a bug. A
+     * header that is not UTF-8 is read as the extension reads it, each piece that is none as
+     * U+FFFD.
+     *
+     * @return list<string>
+     */
+    public static function entries(#[SensitiveParameter] string $text): array
     {
-        return Lists::map(trim(...), explode(',', $text));
+        return Lists::map(
+            static fn(string $entry): string => Unicode::trimmed(Utf8::lossy($entry)),
+            explode(',', $text),
+        );
     }
 
     /**

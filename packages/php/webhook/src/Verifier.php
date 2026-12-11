@@ -179,8 +179,8 @@ final readonly class Verifier
         $written = Headers::maybe($headers, $settings);
         if ($written !== null) {
             $chosen = [];
-            foreach (explode(',', $written) as $entry) {
-                $setting = Text::cut(trim($entry), '=');
+            foreach (Delivery::entries($written) as $entry) {
+                $setting = Text::cut($entry, '=');
                 if ($setting !== null) {
                     $chosen[$setting[0]] ??= $setting[1];
                 }
