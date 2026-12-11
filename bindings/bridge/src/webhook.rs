@@ -40,9 +40,10 @@
 //! `webhook-sign`.
 //!
 //! A refusal that names what it is about, the header or the claim that is
-//! missing, repeated, malformed or wrong, carries it as `what` in its
-//! detail, from which a package builds its own error; one for a time that is
-//! not accepted carries which, as `timing`. A host whose issuer's
+//! missing, repeated, malformed or wrong, or what the store said where a
+//! delivery could not be kept, carries it as `what` in its detail, from
+//! which a package builds its own error; one for a time that is not
+//! accepted carries which, as `timing`. A host whose issuer's
 //! keys are a value of their own, read before they are used, checks them
 //! with [`check_jwks`] where they are read.
 //!
@@ -401,6 +402,7 @@ fn refusal(refused: &Refused) -> Failure {
         | Refused::Repeated { what }
         | Refused::Malformed { what }
         | Refused::WrongClaim { what } => failure.with("what", what.as_str()),
+        Refused::Unkept { reason } => failure.with("what", reason.to_string()),
         Refused::OutsideTolerance { timing } => failure.with("timing", timing.name()),
         _ => failure,
     }
@@ -644,6 +646,7 @@ mod tests {
                 "whether the delivery was accepted before could not be kept: the store did not answer"
             )
         );
+        assert_eq!(unkept.detail["what"], "the store did not answer");
         let task = asked(stripe().once(NOW));
         let unread = done(task.answer(r#"{ "ok": "yes" }"#)).unwrap_err();
         assert_eq!(unread.kind, "request");
