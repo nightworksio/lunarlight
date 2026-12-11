@@ -305,9 +305,12 @@ class Reading {
         }
     }
 
-    /** The code unit the character `index` starts at: the end of the text for one past it. */
+    /**
+     * The code unit the character `index` starts at: the end of the text for one past it, which is
+     * held after the last character's, so that every index a scalar is found at is one held.
+     */
     #unit(index: number): number {
-        return this.#units[index] ?? this.#units.at(-1) ?? 0;
+        return Number(this.#units[index]);
     }
 
     /** The byte the character `index` starts at: the end of the text for one past it. */
