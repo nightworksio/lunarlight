@@ -57,9 +57,13 @@ export function find(kind: string, locale: Tag): string | undefined {
     return undefined;
 }
 
-/** What the line of this `kind` about `und` says: what a locale on no line of it has. */
-export function undetermined(kind: string): string | undefined {
-    return lines(kind).find(([tags]) => has(tags, 'und'))?.[1];
+/**
+ * What the line of this `kind` about `und` says: what a locale on no line of it has. CLDR writes
+ * one of every kind.
+ */
+export function undetermined(kind: string): string {
+    const [[, rules]] = lines(kind).filter(([tags]) => has(tags, 'und')) as [[string, string]];
+    return rules;
 }
 
 interface Operands {
@@ -91,7 +95,7 @@ export class Plural {
 
     /** The rules of `locale`, or of `und`, which a language CLDR has no rules for has: `other` alone. */
     private static of(kind: string, locale: Tag): Plural {
-        return new Plural(find(kind, locale) ?? undetermined(kind) ?? 'other 0/');
+        return new Plural(find(kind, locale) ?? undetermined(kind));
     }
 
     /** The form that goes with `number`. How it is written matters: some languages have another one for 1.0 than for 1. */
@@ -122,7 +126,7 @@ export class Plural {
         return this.#rules.map(([category, samples]) => {
             const [integers = '', decimals = ''] = samples.split('/');
             const first = integers === '' ? decimals : integers;
-            return [category, first.split(/[,~\u2026]/)[0] ?? first];
+            return [category, String(first.split(/[,~\u2026]/)[0])];
         });
     }
 
