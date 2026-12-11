@@ -1,7 +1,8 @@
-import { CsvError } from '@nightworksio/lunarlight-csv';
-import { expect, test } from 'vitest';
+import { CsvError, Reading } from '@nightworksio/lunarlight-csv';
+import { expect, test, vi } from 'vitest';
 
 import { refused, rows } from '../src/own/csv/rows.ts';
+import { decode } from '../src/own/text.ts';
 import { DEFAULTS } from '../src/own/limit.ts';
 
 test('a file is cut as csv cuts it, within the statement limits', () => {
@@ -36,4 +37,24 @@ test('each refusal of csv is the kind this package names it', () => {
     // What a text already read cannot be refused for is named all the same.
     expect(refused(new CsvError('too_large', { most: 3 })).kind).toBe('too_large');
     expect(refused(new CsvError('not_text', { line: 1, at: 0 })).kind).toBe('not_text');
+});
+
+test('what goes wrong that is no refusal of csv is passed on as it is', () => {
+    const broken = new RangeError('out of memory');
+    const spies = [
+        vi.spyOn(Reading.prototype, 'text').mockImplementation(() => {
+            throw broken;
+        }),
+        vi.spyOn(Reading.prototype, 'windows1252').mockImplementation(() => {
+            throw broken;
+        }),
+    ];
+    try {
+        expect(() => rows('a,b', ',', DEFAULTS)).toThrow(broken);
+        expect(() => decode(Uint8Array.of(0x61))).toThrow(broken);
+    } finally {
+        for (const spy of spies) {
+            spy.mockRestore();
+        }
+    }
 });

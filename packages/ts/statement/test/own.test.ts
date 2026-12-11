@@ -160,6 +160,10 @@ describe('a camt.053 statement', () => {
     const bal = '<Amt Ccy="EUR">1000.00</Amt>\n        <CdtDbtInd>CRDT</CdtDbtInd>';
     const last = '<Amt Ccy="EUR">2.55</Amt>\n        <CdtDbtInd>DBIT</CdtDbtInd>';
 
+    test('that opens with a byte order mark is read as the one without', () => {
+        expect(statements('camt053', `\uFEFF${camt}`)).toEqual(statements('camt053', camt));
+    });
+
     test('of an account with only a currency is of no account', () => {
         const text = edited(camt, ['<Id><IBAN>NL45LUNA0000000001</IBAN></Id>', '']);
         expect(first('camt053', text).account).toBeNull();
