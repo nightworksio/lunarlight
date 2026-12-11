@@ -7,7 +7,7 @@ namespace Lunarlight\Webhook\Internal;
 use Lunarlight\Bytes\Form;
 use Lunarlight\Bytes\Json;
 use Lunarlight\Bytes\Lists;
-use Lunarlight\Bytes\Text as Unicode;
+use Lunarlight\Bytes\Text as BytesText;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Webhook\Key;
 use Lunarlight\Webhook\Reason;
@@ -188,7 +188,7 @@ final readonly class Delivery
                 : null,
             Carried::Several => ['', self::after($prefix, self::entries($text))],
             Carried::Labelled => ['', self::after($prefix, explode(' ', $text))],
-            Carried::Paired => self::paired(Text::cut($text, ';')),
+            Carried::Paired => self::paired(BytesText::cut($text, ';')),
             Carried::Stamped => self::stamped($text, $prefix),
         };
     }
@@ -205,7 +205,7 @@ final readonly class Delivery
     public static function entries(#[SensitiveParameter] string $text): array
     {
         return Lists::map(
-            static fn(string $entry): string => Unicode::trimmed(Utf8::lossy($entry)),
+            static fn(string $entry): string => BytesText::trimmed(Utf8::lossy($entry)),
             explode(',', $text),
         );
     }
@@ -279,7 +279,7 @@ final readonly class Delivery
 
     private function bodyHash(): ?string
     {
-        foreach (Form::fields(Text::cut($this->sent->expose(), '?')[1] ?? '') as [$name, $value]) {
+        foreach (Form::fields(BytesText::cut($this->sent->expose(), '?')[1] ?? '') as [$name, $value]) {
             if ($name === self::BODY_HASH) {
                 return $value;
             }

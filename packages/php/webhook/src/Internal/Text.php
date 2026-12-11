@@ -26,18 +26,6 @@ final class Text
         };
     }
 
-    /**
-     * What is before the first `separator` in `text` and what is after it, or nothing where it is not there.
-     *
-     * @return ?array{string, string}
-     */
-    public static function cut(#[SensitiveParameter] string $text, string $separator): ?array
-    {
-        $found = strpos($text, $separator);
-
-        return $found === false ? null : [substr($text, 0, $found), substr($text, $found + \strlen($separator))];
-    }
-
     private static function unbase64(#[SensitiveParameter] string $written): ?string
     {
         $bytes = base64_decode($written, true);

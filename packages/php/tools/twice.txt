@@ -12,10 +12,9 @@ packages/php/oauth/tests/SignerTest.php:SignerTest::b64
 packages/php/webhook/tests/IdTokenTest.php:IdTokenTest::part
 packages/php/webhook/tests/OpenIdTest.php:OpenIdTest::part
 
-# Q13.5: bytes holds `Text::cut`, which statement and webhook write again.
+# Q13.5: bytes holds `Text::cut`, which statement writes again.
 packages/php/bytes/src/Text.php:Text::cut
 packages/php/statement/src/Internal/Amount.php:Amount::cut
-packages/php/webhook/src/Internal/Text.php:Text::cut
 
 # Not in Q13: codeowners' Go and edge tests compile a pattern the same way.
 packages/php/codeowners/tests/EdgesTest.php:EdgesTest::anywhere

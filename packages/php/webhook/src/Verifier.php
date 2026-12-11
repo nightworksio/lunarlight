@@ -7,6 +7,7 @@ namespace Lunarlight\Webhook;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Lunarlight\Bytes\Extension;
+use Lunarlight\Bytes\Text;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Crypto\KeyError;
 use Lunarlight\Crypto\PublicKey;
@@ -19,7 +20,6 @@ use Lunarlight\Webhook\Internal\Algorithm;
 use Lunarlight\Webhook\Internal\Claim;
 use Lunarlight\Webhook\Internal\Delivery;
 use Lunarlight\Webhook\Internal\Headers;
-use Lunarlight\Webhook\Internal\Text;
 use SensitiveParameter;
 
 /**
