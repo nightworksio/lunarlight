@@ -364,3 +364,35 @@ Each item was run or read back against its code.
       and its `split_at_checked` reading of authenticator data. Change:
       one reader in `bytes` (TS) and the crate's own, shared where the
       layers let it.
+- [ ] **Q16.25 A header no language's `Request` should take.** (agent:
+      `lunarlight-extractor`, S; first, it is a hole) Rust's and TS's
+      `Request::header` take a name or a value with CR, LF or NUL, which
+      writes a second header or a second request on any adapter that
+      does not refuse it itself; PHP's `Request` refuses CR and LF.
+      Change: every language refuses CR, LF and NUL in a header's name
+      or value when it is given, with `call/request/` vectors.
+- [ ] **Q16.26 A wait is one type in TS.** (S) TS waits are a `number`
+      of seconds, so one past 2⁵³ ms is not held to the millisecond, and
+      a vector was taken out for it. Change: `bigint` nanoseconds across
+      every caller, as `readDecimalDuration` answers, before 0.1.0.
+- [ ] **Q16.27 json names a unit of time as units does.** (S) json's
+      `TimeUnit` (seconds, milliseconds) is a subset of units' `Unit`,
+      which `Node::duration` reads through. Change: `Node::duration`
+      takes `Unit`; json's vectors and twin follow.
+- [ ] **Q16.28 Every store names the column it would not read.** (S)
+      sqlite fills `Said::column`; postgres (a column of another type),
+      store-js, d1 and durable-object (a fraction) refuse columns too
+      and fill none. Change: they fill it, with `Unreadable::Type` for a
+      type the store names.
+- [ ] **Q16.29 A loop test a mutant hangs is bounded.** (agent:
+      `lunarlight-architect`, S) gateway's discord loop tests hang under
+      the mutants of `driven.rs:291:9` and `295:46`, fill every nextest
+      slot, and the mutants are counted as timed out, not caught; which
+      depends on the runner's slots. Change: those tests bound their own
+      wait, so a looping mutant fails them in time.
+- [ ] **Q16.30 workerd's TLS fails at the first read.** (S) workerd
+      answers a TLS that fails to begin at the first read or write, not
+      at the connect; the workers example excuses the testkit case.
+      Change: the testkit suite takes a late failure as what an adapter
+      may answer, and the example excuses nothing.
+
