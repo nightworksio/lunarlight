@@ -145,20 +145,14 @@ export function percentDecodeText(text: string): string {
 
 /**
  * Where in `written`, whose every `%` starts an escape, the decoded byte at `index` is written: each
- * run of bytes before a `%` is itself and each escape three bytes for one, walked a run at a time.
+ * byte decoded before it is one byte of `written`, or the three of the escape that names it.
  */
 function writtenAt(written: Uint8Array, index: number): number {
     let at = 0;
-    let left = index;
-    for (;;) {
-        const percent = written.indexOf(0x25, at);
-        const plain = (percent < 0 ? written.length : percent) - at;
-        if (plain >= left) {
-            return at + left;
-        }
-        at += plain + 3;
-        left -= plain + 1;
+    for (let left = index; left > 0; left -= 1) {
+        at += written[at] === 0x25 ? 3 : 1;
     }
+    return at;
 }
 
 /**
@@ -171,7 +165,7 @@ function decoded(written: Uint8Array, plus: boolean): { bytes: Bytes; broken: nu
     let length = 0;
     let broken: number | undefined;
     for (let at = 0; at < written.length; at += 1) {
-        const byte = written[at] ?? 0;
+        const byte = Number(written[at]);
         const high = digit(written[at + 1]);
         const low = digit(written[at + 2]);
         if (byte === 0x25 && high !== undefined && low !== undefined) {
