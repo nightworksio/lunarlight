@@ -674,7 +674,12 @@ the architecture table lands with the crate.
       Not taken: an oauth request that cannot fail for a grant written in
       constants. Its checks run when it is written, constants or not, so
       one that cannot fail would panic or skip them; the caller returns a
-      `Result`.
+      `Result` (the consumer withdrew it). Nor store-deno-kv taking a
+      host's own four-method wrapper: every host the consumer runs holds
+      Deno's `Kv` object (`Deno.openKv`, and `openKv` of npm's
+      `@deno/kv`), which the store takes, and a wrapper's check-and-set
+      is atomic only as the wrapper makes it. A host with no such object
+      would make it a port of its own.
 
 Not now, each with what would change that:
 
