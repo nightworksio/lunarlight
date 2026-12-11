@@ -3,9 +3,10 @@
 // dictionary, a host name, a base a credential may be sent below, a reference resolved against a
 // base, the links a response points onward with and an RFC 3339 timestamp; the `Authorization` a
 // request carries; its target held to its normal form; cookies read and written, and kept in a jar
-// by origin or by host; a JSON call sent and read; an idempotency key made, carried and read; how a
-// request went unanswered; a media type read; whether a text is a token of RFC 9110; percent-encoding written and read; and a
-// conversation with a service held as values, which sends nothing itself.
+// by origin or by host; a JSON call sent and read; an idempotency key made, carried and read, and
+// a UUID's text; how a request went unanswered; a media type read; whether a text is a token of
+// RFC 9110; percent-encoding written and read; and a conversation with a service held as values,
+// which sends nothing itself.
 
 export { Authorization } from './authorization.ts';
 export { Base, BaseError, type BaseFault, type Plain, led, originOf } from './base.ts';
@@ -51,6 +52,8 @@ export {
     type IdempotencyKeyKind,
     MOST_KEY_BYTES,
     idempotent,
+    uuidBytes,
+    uuidText,
 } from './idempotency.ts';
 export { JAR_PER_KEY, JAR_TOTAL, Jar, JarError, type JarKind, type Scope } from './jar.ts';
 export { Link, LinkError, type LinkFault } from './link.ts';

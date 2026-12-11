@@ -1,7 +1,14 @@
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { IdempotencyKey, IdempotencyKeyError, idempotent, repeats } from '../src/index.ts';
+import {
+    IdempotencyKey,
+    IdempotencyKeyError,
+    idempotent,
+    repeats,
+    uuidBytes,
+    uuidText,
+} from '../src/index.ts';
 
 test('a key is shown as written, and refused where it goes wrong', () => {
     const key = IdempotencyKey.new('order 17');
@@ -50,4 +57,21 @@ test('a quoted value of any length is read without running out of stack', () => 
     const long = `"${'a\\"'.repeat(4_000_000)}"`;
     expect(IdempotencyKey.read([['Idempotency-Key', long]])).toBeUndefined();
     expect(IdempotencyKey.read([['Idempotency-Key', '"ab\\']])).toBeUndefined();
+});
+
+test('a random key is a version 4 UUID of the bytes drawn, which are left as they were', () => {
+    const drawn = new Uint8Array(16).fill(0xff);
+    expect(IdempotencyKey.fromRandom(drawn).asStr()).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff');
+    expect(drawn).toEqual(new Uint8Array(16).fill(0xff));
+    expect(IdempotencyKey.fromRandom(new Uint8Array(16)).asStr()).toBe(
+        '00000000-0000-4000-8000-000000000000',
+    );
+    expect(() => IdempotencyKey.fromRandom(new Uint8Array(15))).toThrow(RangeError);
+});
+
+test('a UUID is written in lower case and read back in either, as the crate does', () => {
+    const bytes = uuidBytes('8E03978E-40D5-43E8-BC93-6894A57F9324');
+    expect(bytes === undefined ? undefined : uuidText(bytes)).toBe(
+        '8e03978e-40d5-43e8-bc93-6894a57f9324',
+    );
 });

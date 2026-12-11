@@ -2,12 +2,18 @@
 // once, made, carried and read as the Rust crate's `IdempotencyKey` is. A key is no credential, so
 // it is shown.
 
-import { longerThan, lower, RefusedAt } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, RefusedAt, uuidText } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { type HttpRequest, replacing } from './flow.ts';
 import type { Headers } from './retry.ts';
 import { trimmed } from './trim.ts';
+
+/**
+ * A UUID written as text in lower case, and read back to its bytes in either case, as the crate's
+ * `uuid_text` and `uuid_bytes` are.
+ */
+export { uuidBytes, uuidText } from '@nightworksio/lunarlight-bytes';
 
 /** The header a key travels in. */
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
@@ -62,14 +68,18 @@ export class IdempotencyKey {
         return new IdempotencyKey(key);
     }
 
-    /** A key made of sixteen `bytes` drawn at random, written as a version 4 UUID. */
+    /**
+     * A key made of sixteen `bytes` drawn at random, written as a version 4 UUID.
+     *
+     * @throws {RangeError} where there are not sixteen of them
+     */
     static fromRandom(bytes: Uint8Array): IdempotencyKey {
-        const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-        // The version is the nibble at 12, and the variant the two bits above the one at 16.
-        const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);
-        return new IdempotencyKey(
-            `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`,
-        );
+        const drawn = Uint8Array.from(bytes);
+        // The version is the high nibble of the byte at 6, and the variant the two high bits of
+        // the byte at 8.
+        drawn[6] = ((drawn[6] ?? 0) & 0x0f) | 0x40;
+        drawn[8] = ((drawn[8] ?? 0) & 0x3f) | 0x80;
+        return new IdempotencyKey(uuidText(drawn));
     }
 
     /**
