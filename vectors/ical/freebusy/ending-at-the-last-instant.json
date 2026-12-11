@@ -1,0 +1,21 @@
+{
+  "component": "ical",
+  "case": "freebusy/ending-at-the-last-instant",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nFREEBUSY:99991230T210000Z/PT1H\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "uid": "u",
+        "periods": [
+          {
+            "type": "busy",
+            "from": "9999-12-30T21:00:00Z",
+            "until": "9999-12-30T22:00:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}
