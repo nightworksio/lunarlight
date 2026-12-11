@@ -144,7 +144,9 @@ impl Api {
         }
         // `basic_header` is what carries it, so it is the one to ask: a
         // rule of this crate's own would refuse a name it carries, or take
-        // one it drops, and the request would go without its credential.
+        // one it cannot, which would then be refused as a bad token. The
+        // name is asked alone, with no password, so its own fault is named
+        // before the token's.
         let carried = !username.is_empty()
             && Authorization::basic_header(username, &Secret::new(String::new())).is_some();
         if !carried {
