@@ -35,20 +35,16 @@ export function lineBroken(text: string): string {
     return text.replace(CONTROLS, '').replace(BREAKS, '\n');
 }
 
-/** What each character a TEXT value escapes is written as. */
-const ESCAPES: Readonly<Record<string, string>> = {
-    '\\': '\\\\',
-    ';': '\\;',
-    ',': '\\,',
-    '\n': '\\n',
-};
-
 /**
  * `text` as a TEXT value is written: `\` as `\\`, `;` as `\;`, `,` as `\,`, each line break,
  * `\r\n`, `\r` or `\n`, as `\n`, and every other control character but the tab left out.
  */
 export function escaped(text: string): string {
-    return lineBroken(text).replace(/[\\;,\n]/gu, (character) => ESCAPES[character] ?? character);
+    // Each is a backslash before the character, a line break before an `n`.
+    return lineBroken(text).replace(
+        /[\\;,\n]/gu,
+        (character) => `\\${character === '\n' ? 'n' : character}`,
+    );
 }
 
 /**
@@ -57,7 +53,8 @@ export function escaped(text: string): string {
  * else, or at the end, is kept as it is written, as RFC 5545 gives it no other meaning.
  */
 export function unescaped(value: string): string {
-    return value.replace(/\\(.?)/gsu, (whole, next: string) => {
+    // A backslash at the end has nothing after it to match, and is left as it is.
+    return value.replace(/\\(.)/gsu, (whole, next: string) => {
         switch (next) {
             case '\\':
             case ';':
@@ -77,10 +74,14 @@ export function unescaped(value: string): string {
 export function unescapedList(value: string): string[] {
     const parts: string[] = [];
     let start = 0;
-    for (let at = 0; at < value.length; at += 1) {
-        if (value[at] === '\\') {
-            at += 1;
-        } else if (value[at] === ',') {
+    let escaping = false;
+    // By UTF-16 unit, as `slice` counts: a `\` and a `,` are each one.
+    for (const [at, unit] of value.split('').entries()) {
+        if (escaping) {
+            escaping = false;
+        } else if (unit === '\\') {
+            escaping = true;
+        } else if (unit === ',') {
             parts.push(value.slice(start, at));
             start = at + 1;
         }
@@ -98,7 +99,7 @@ export function fold(line: string): string {
     let folded = '';
     let held = 0;
     for (const character of line) {
-        const size = widthOf(character.codePointAt(0) ?? 0);
+        const size = widthOf(Number(character.codePointAt(0)));
         if (held + size > MOST_LINE_OCTETS) {
             folded += '\r\n ';
             held = 1;
@@ -109,21 +110,16 @@ export function fold(line: string): string {
     return folded;
 }
 
-/** What each character a parameter's value encodes is written as. */
-const CARETS: Readonly<Record<string, string>> = { '"': "^'", '^': '^^', '\n': '^n' };
-
-/** What each RFC 6868 encoding reads as. */
-const UNCARETED: Readonly<Record<string, string>> = { n: '\n', "'": '"', '^': '^' };
-
 /**
  * `value` as a parameter's value is written: each line break as `^n`, `"` as `^'` and `^` as `^^`,
  * as RFC 6868 writes them, every other control character but the tab left out, and the whole quoted
  * where it holds `;`, `:` or `,`.
  */
 export function paramWritten(value: string): string {
+    // Each is a caret before a mark: `n` for a line break, `'` for a quote, and the caret itself.
     const written = lineBroken(value).replace(
         /["^\n]/gu,
-        (character) => CARETS[character] ?? character,
+        (character) => `^${character === '\n' ? 'n' : character === '"' ? "'" : character}`,
     );
     return /[;:,]/u.test(written) ? `"${written}"` : written;
 }
@@ -133,5 +129,7 @@ export function paramWritten(value: string): string {
  * `"` and `^^` as `^`. A `^` before anything else is kept as it is written.
  */
 export function paramRead(value: string): string {
-    return value.replace(/\^([n'^])/gu, (whole, next: string) => UNCARETED[next] ?? whole);
+    return value.replace(/\^([n'^])/gu, (_, next: string) =>
+        next === 'n' ? '\n' : next === "'" ? '"' : next,
+    );
 }

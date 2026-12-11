@@ -45,6 +45,9 @@ function momentOf(
     return moment;
 }
 
+/** A time's year, month and day, and its hour, minute and second where it has a clock. */
+type Parts = readonly [number, number, number, number?, number?, number?];
+
 /**
  * When something starts or ends, in one of the four forms RFC 5545 writes.
  *
@@ -68,13 +71,13 @@ export class When {
     /** @throws {RangeError} where the parts name no time */
     private constructor(
         form: Form,
-        [year, month, day, hour = 0, minute = 0, second = 0]: readonly number[],
+        [year, month, day, hour = 0, minute = 0, second = 0]: Parts,
         zone?: string,
     ) {
         if (
-            !within(year ?? NaN, -9999, 9999) ||
-            !within(month ?? NaN, 1, 12) ||
-            !named(year ?? 0, month ?? 0, day ?? NaN) ||
+            !within(year, -9999, 9999) ||
+            !within(month, 1, 12) ||
+            !named(year, month, day) ||
             !within(hour, 0, 23) ||
             !within(minute, 0, 59) ||
             !within(second, 0, 59) ||
@@ -83,7 +86,7 @@ export class When {
             throw new RangeError('the parts name no time');
         }
         this.form = form;
-        [this.year, this.month, this.day] = [year ?? 0, month ?? 0, day ?? 0];
+        [this.year, this.month, this.day] = [year, month, day];
         [this.hour, this.minute, this.second] = [hour, minute, second];
         this.#zone = zone;
     }
@@ -348,14 +351,12 @@ export function whenProperty(when: When, name: string): Property | undefined {
         return undefined;
     }
     const property = Property.raw(name, value);
-    switch (when.form) {
-        case 'date':
-            return property.withParam('VALUE', ['DATE']);
-        case 'zoned':
-            return property.withParam('TZID', [when.zone() ?? '']);
-        default:
-            return property;
+    if (when.form === 'date') {
+        return property.withParam('VALUE', ['DATE']);
     }
+    // Only a zoned time has a zone.
+    const zone = when.zone();
+    return zone === undefined ? property : property.withParam('TZID', [zone]);
 }
 
 /** `moment` written in UTC to the second it is in, or nothing outside the years 0 to 9999. */

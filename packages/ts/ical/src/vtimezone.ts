@@ -8,22 +8,22 @@
 // the offset every six hours and halving the stretch it changed in down to the second.
 
 import { days, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
-import { seconds, wallOf } from '@nightworksio/lunarlight-schedule';
 
 import { IcalError } from './error.ts';
 import { Rule } from './rule.ts';
 import { Component, Property } from './tree.ts';
 import { readValue, wallSeconds, writtenBare, When, wallParts } from './value.ts';
 import { DAY } from './walk.ts';
-import { TIME_ZONE } from './zone.ts';
+import { Database, TIME_ZONE } from './zone.ts';
 
 /** How far apart the offsets are read: closer than any two changes of a zone. */
 const STEP = 6 * 3600;
 
 /** The offset of the zone `zone` names at the second `at`. */
 function offsetAt(zone: string, at: number): number {
-    const wall = wallOf(zone, new Date(at * 1000));
-    return wall === undefined ? 0 : seconds(wall) - at;
+    // Each second a zone is written for, in the years 0 to 9999, is on a wall clock of the years
+    // read in.
+    return Number(new Database(zone).wall(at)) - at;
 }
 
 /** An offset as a `VTIMEZONE` writes it: `+0100`, `-0330`, or `+002032` where it has seconds. */
@@ -73,7 +73,8 @@ export function timeZone(name: string, zone: string, first: number, last: number
     const begins = days(from, 1, 1) * DAY;
     const ends = to === 9999 ? LATEST_TIMESTAMP : days(to + 1, 1, 1) * DAY;
     const initial = offsetAt(zone, begins);
-    const changes = new Map<string, [number, number, number[]]>();
+    // Each change by the offsets it is from and to: those, its first onset and the rest.
+    const changes = new Map<string, [number, number, number, number[]]>();
     let [at, offset] = [begins, initial];
     while (at < ends) {
         const next = Math.min(at + STEP, ends);
@@ -89,15 +90,18 @@ export function timeZone(name: string, zone: string, first: number, last: number
         const after = offsetAt(zone, high);
         if (high < ends) {
             const key = `${String(offset)} ${String(after)}`;
-            const change = changes.get(key) ?? [offset, after, []];
-            change[2].push(high + offset);
-            changes.set(key, change);
+            const change = changes.get(key);
+            if (change === undefined) {
+                changes.set(key, [offset, after, high + offset, []]);
+            } else {
+                change[3].push(high + offset);
+            }
         }
         [at, offset] = [high, after];
     }
     const observances = [observance(begins, initial, initial, [])];
-    for (const [before, after, onsets] of changes.values()) {
-        observances.push(observance(onsets[0] ?? begins, before, after, onsets.slice(1)));
+    for (const [before, after, onset, again] of changes.values()) {
+        observances.push(observance(onset, before, after, again));
     }
     return new Component(TIME_ZONE, [Property.text('TZID', name)], observances);
 }
