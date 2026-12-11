@@ -3,15 +3,15 @@
 
 import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Document } from '@nightworksio/lunarlight-cbor';
-import { KeyError, PublicKey, type Verify } from '@nightworksio/lunarlight-crypto';
+import { COSE_KEY_LIMITS, type Verify } from '@nightworksio/lunarlight-crypto';
 
 import { type Signed, checked, holds, readAttestationObject } from './attestation.ts';
-import { AuthenticatorData, KEY_LIMITS } from './authData.ts';
+import { AuthenticatorData } from './authData.ts';
 import { MOST_ID_BYTES } from './bounds.ts';
 import type { Ceremony } from './ceremony.ts';
 import { CREATE, GET, checkClientData } from './clientData.ts';
-import { I64, coseAlgorithm, integer } from './encoding.ts';
-import { WebAuthnError, refuse } from './error.ts';
+import { I64, coseAlgorithm, coseKey, integer } from './encoding.ts';
+import { refuse } from './error.ts';
 import { CredentialRecord } from './record.ts';
 import type { AuthenticationResponse, RegistrationResponse } from './response.ts';
 import { FORMATS, type Settings, takes } from './settings.ts';
@@ -190,19 +190,10 @@ function checkFlags(
  */
 function namedAlgorithm(key: Uint8Array): bigint | undefined {
     try {
-        const named = Document.read(key, KEY_LIMITS).root().map()?.integer(3)?.integer();
+        const named = Document.read(key, COSE_KEY_LIMITS).root().map()?.integer(3)?.integer();
         return integer(named?.toBigInt(), I64);
     } catch {
         return undefined;
-    }
-}
-
-/** The passkey's key, read, or `public_key` thrown with the key's refusal. */
-function coseKey(bytes: Uint8Array<ArrayBuffer>): ReturnType<typeof PublicKey.fromCose> {
-    try {
-        return PublicKey.fromCose(bytes);
-    } catch (error) {
-        throw error instanceof KeyError ? new WebAuthnError('public_key', error) : error;
     }
 }
 

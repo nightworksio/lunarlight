@@ -19,7 +19,7 @@ import {
     WebAuthnError,
     says,
 } from '../src/index.ts';
-import { fromUuid, uuid } from '../src/encoding.ts';
+import { fromUuid } from '../src/encoding.ts';
 import { isDomain, isOrigin } from '../src/origin.ts';
 import { cases } from './cases.ts';
 import { thrown } from './thrown.ts';
@@ -363,7 +363,6 @@ test('a domain, an origin and an AAGUID are written one way', () => {
         expect(isOrigin(origin, true)).toBe(false);
     }
     const bytes = Uint8Array.from({ length: 16 }, (_, at) => at * 17);
-    expect(uuid(bytes)).toBe('00112233-4455-6677-8899-aabbccddeeff');
     expect(fromUuid('00112233-4455-6677-8899-aabbccddeeff')).toEqual(bytes);
     expect(fromUuid('00112233-4455-6677-8899-AABBCCDDEEFF')).toBeUndefined();
 });

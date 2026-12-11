@@ -1,6 +1,7 @@
 // The authenticator data: what the authenticator says of a ceremony, and signs.
 
 import { Document, Limits } from '@nightworksio/lunarlight-cbor';
+import { COSE_KEY_LIMITS } from '@nightworksio/lunarlight-crypto';
 
 import { MOST_EXTENSION_BYTES } from './bounds.ts';
 import { WebAuthnError } from './error.ts';
@@ -17,9 +18,6 @@ const ED = 0x80;
 
 /** How deep and how many items the extensions are read with. */
 const EXTENSION_LIMITS = new Limits(MOST_EXTENSION_BYTES, 3, 64);
-
-/** How deep and how many items a passkey's key is read with, as the crypto package reads a COSE key. */
-export const KEY_LIMITS: Limits = new Limits().depth(2).items(64);
 
 /** The passkey an authenticator made, as its data says, its key not yet read as a key. */
 export interface Attested {
@@ -96,7 +94,7 @@ export class AuthenticatorData {
                 if (length < 0 || keyAt > bytes.length) {
                     throw new WebAuthnError('authenticator_data');
                 }
-                const key = Document.readPrefix(bytes.subarray(keyAt), KEY_LIMITS).length();
+                const key = Document.readPrefix(bytes.subarray(keyAt), COSE_KEY_LIMITS).length();
                 attested = {
                     aaguid: bytes.slice(at, at + 16),
                     id: bytes.slice(at + 18, keyAt),

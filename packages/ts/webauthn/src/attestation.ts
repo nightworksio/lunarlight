@@ -10,7 +10,7 @@
 // whole, each statement's format read and allowed in turn, before any is checked, and the record
 // says what the most of them vouched for.
 
-import { sha256 } from '@nightworksio/lunarlight-bytes';
+import { joined, same, sha256 } from '@nightworksio/lunarlight-bytes';
 import { Document, type Entries, type Item } from '@nightworksio/lunarlight-cbor';
 import {
     type Algorithm,
@@ -115,10 +115,7 @@ export interface Signed {
 
 /** What every format but `fido-u2f` signs or names: the authenticator data, then the client data's hash. */
 export function message(signed: Signed): Uint8Array<ArrayBuffer> {
-    const joined = new Uint8Array(signed.authData.length + signed.clientHash.length);
-    joined.set(signed.authData);
-    joined.set(signed.clientHash, signed.authData.length);
-    return joined;
+    return joined([signed.authData, signed.clientHash]);
 }
 
 /**
@@ -341,7 +338,7 @@ export function sameModel(own: x509.Certificate, aaguid: Uint8Array<ArrayBuffer>
         return;
     }
     const named = der.whole(extension.value(), der.OCTET_STRING);
-    if (named?.length !== aaguid.length || !named.every((byte, at) => byte === aaguid[at])) {
+    if (named === undefined || !same(named, aaguid)) {
         refuse('aaguid');
     }
 }

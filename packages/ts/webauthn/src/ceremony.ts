@@ -15,7 +15,7 @@ import {
     secondsOf,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
-import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { base64url } from '@nightworksio/lunarlight-crypto';
 
 import {
     CHALLENGE_LENGTH,
@@ -28,7 +28,7 @@ import {
     MOST_SKEW,
     MOST_USER_BYTES,
 } from './bounds.ts';
-import { integer } from './encoding.ts';
+import { decoded, integer } from './encoding.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import type { CredentialRecord } from './record.ts';
 import { type Settings, wantsChains } from './settings.ts';
@@ -166,7 +166,7 @@ function seconds(now: Date): number {
 /** The ceremony `json` writes, where it is one. */
 function read(json: Uint8Array): Ceremony | undefined {
     const members = json.length > MOST_CEREMONY_BYTES ? undefined : jsonObject(json, true);
-    const challenge = bytes(members?.['challenge']);
+    const challenge = decoded(members?.['challenge']);
     const written = integer(members?.['issued'], TIMESTAMPS);
     if (
         members === undefined ||
@@ -180,7 +180,7 @@ function read(json: Uint8Array): Ceremony | undefined {
     const issued = Number(written);
     switch (members['type']) {
         case 'registration': {
-            const user = bytes(members['user']);
+            const user = decoded(members['user']);
             return user !== undefined && user.length > 0 && user.length <= MOST_USER_BYTES
                 ? new Ceremony(challenge, issued, { user })
                 : undefined;
@@ -190,7 +190,7 @@ function read(json: Uint8Array): Ceremony | undefined {
             if (!Array.isArray(listed) || listed.length > MOST_LISTED) {
                 return undefined;
             }
-            const allowed = (listed as readonly unknown[]).map(bytes);
+            const allowed = (listed as readonly unknown[]).map(decoded);
             return allowed.every(
                 (id) => id !== undefined && id.length > 0 && id.length <= MOST_ID_BYTES,
             )
@@ -200,11 +200,6 @@ function read(json: Uint8Array): Ceremony | undefined {
         default:
             return undefined;
     }
-}
-
-/** The bytes `value` writes in base64url, where it is a text that does. */
-function bytes(value: unknown): Uint8Array<ArrayBuffer> | undefined {
-    return typeof value === 'string' ? fromBase64url(value) : undefined;
 }
 
 /**

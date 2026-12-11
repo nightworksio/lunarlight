@@ -1,14 +1,7 @@
 // What a relying party keeps of a passkey once it is registered.
 
-import { jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
-import {
-    type CoseKey,
-    KeyError,
-    PublicKey,
-    base64url,
-    fromBase64url,
-    fromCose,
-} from '@nightworksio/lunarlight-crypto';
+import { jsonObject, utf8, uuidText } from '@nightworksio/lunarlight-bytes';
+import { type CoseKey, base64url, fromCose } from '@nightworksio/lunarlight-crypto';
 
 import {
     MOST_ID_BYTES,
@@ -17,7 +10,7 @@ import {
     MOST_TRANSPORTS,
     MOST_USER_BYTES,
 } from './bounds.ts';
-import { fromUuid, integer, uuid } from './encoding.ts';
+import { coseKey, decoded, fromUuid, integer } from './encoding.ts';
 import { WebAuthnError } from './error.ts';
 import { FORMATS, type Format } from './settings.ts';
 
@@ -149,17 +142,13 @@ export class CredentialRecord {
      * be read, which a record read whole never has.
      */
     publicKey(): CoseKey {
-        try {
-            return PublicKey.fromCose(this.key);
-        } catch (error) {
-            throw error instanceof KeyError ? new WebAuthnError('public_key', error) : error;
-        }
+        return coseKey(this.key);
     }
 
     /** The record as JSON: an object of its members by name, in the order of their names. */
     toJson(): string {
         return JSON.stringify({
-            aaguid: uuid(this.aaguid),
+            aaguid: uuidText(this.aaguid),
             algorithm: this.algorithm,
             attestation: this.attestation,
             backup_eligible: this.backupEligible,
@@ -200,9 +189,9 @@ function read(json: Uint8Array): CredentialRecord | undefined {
     if (discoverable !== undefined && discoverable !== null && typeof discoverable !== 'boolean') {
         return undefined;
     }
-    const id = bytes(members['id']);
-    const user = bytes(members['user']);
-    const key = bytes(members['key']);
+    const id = decoded(members['id']);
+    const user = decoded(members['user']);
+    const key = decoded(members['key']);
     // An algorithm past what a number holds exactly is no algorithm there is, and refused below
     // as one, as the crate refuses it.
     const algorithm = integer(members['algorithm'], SAFE);
@@ -267,11 +256,6 @@ const SAFE: readonly [bigint, bigint] = [
 
 /** The integers a `u32` holds, which a signature counter is. */
 const U32: readonly [bigint, bigint] = [0n, 0xffff_ffffn];
-
-/** The bytes `value` writes in base64url, where it is a text that does. */
-function bytes(value: unknown): Uint8Array<ArrayBuffer> | undefined {
-    return typeof value === 'string' ? fromBase64url(value) : undefined;
-}
 
 /**
  * The transports a record keeps: each a transport's name, none twice, at most

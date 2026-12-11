@@ -1,10 +1,10 @@
 // What a browser hands back: the JSON its `PublicKeyCredential.toJSON()` writes, or the same parts
 // given one by one.
 
-import { jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
-import { fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { jsonMembers, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { MOST_RESPONSE_BYTES, MOST_TRANSPORTS } from './bounds.ts';
+import { decoded } from './encoding.ts';
 import { WebAuthnError } from './error.ts';
 import { isTransport } from './record.ts';
 
@@ -17,13 +17,6 @@ interface Shared {
     readonly extensions: Members | undefined;
 }
 
-/** `value` as an object, where it is one. */
-function object(value: unknown): Members | undefined {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-        ? (value as Members)
-        : undefined;
-}
-
 /**
  * What every response holds: `type`, which is `public-key`, `id` and `rawId`, the same base64url,
  * and `response`, an object; and `clientExtensionResults`, where it is written, an object.
@@ -33,9 +26,9 @@ function shared(json: string | Uint8Array): Shared | undefined {
     const members = bytes.length > MOST_RESPONSE_BYTES ? undefined : jsonObject(bytes);
     const written = members?.['id'];
     const results = members?.['clientExtensionResults'];
-    const extensions = object(results);
-    const response = object(members?.['response']);
-    const id = typeof written === 'string' ? fromBase64url(written) : undefined;
+    const extensions = jsonMembers(results);
+    const response = jsonMembers(members?.['response']);
+    const id = decoded(written);
     return members?.['type'] === 'public-key' &&
         members['rawId'] === written &&
         id !== undefined &&
@@ -48,8 +41,7 @@ function shared(json: string | Uint8Array): Shared | undefined {
 
 /** The bytes of the base64url member `name`. */
 function bytes(members: Members, name: string): Uint8Array<ArrayBuffer> | undefined {
-    const value = members[name];
-    return typeof value === 'string' ? fromBase64url(value) : undefined;
+    return decoded(members[name]);
 }
 
 /**
@@ -103,13 +95,13 @@ export class RegistrationResponse {
         const listed = response?.['transports'];
         const transports = listed === undefined ? [] : kept(listed);
         const properties = read?.extensions?.['credProps'];
-        const rk = object(properties)?.['rk'];
+        const rk = jsonMembers(properties)?.['rk'];
         if (
             read === undefined ||
             clientData === undefined ||
             attestationObject === undefined ||
             transports === undefined ||
-            (properties !== undefined && object(properties) === undefined) ||
+            (properties !== undefined && jsonMembers(properties) === undefined) ||
             (rk !== undefined && typeof rk !== 'boolean')
         ) {
             throw new WebAuthnError('response');
@@ -187,12 +179,7 @@ export class AuthenticationResponse {
         const data = response === undefined ? undefined : bytes(response, 'authenticatorData');
         const signature = response === undefined ? undefined : bytes(response, 'signature');
         const handle = response?.['userHandle'] ?? null;
-        const userHandle =
-            handle === null
-                ? new Uint8Array()
-                : typeof handle === 'string'
-                  ? fromBase64url(handle)
-                  : undefined;
+        const userHandle = handle === null ? new Uint8Array() : decoded(handle);
         if (
             read === undefined ||
             clientData === undefined ||

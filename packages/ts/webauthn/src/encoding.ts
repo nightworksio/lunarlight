@@ -1,28 +1,40 @@
-// An AAGUID written as the text of a UUID, in lower case, and an integer and a COSE algorithm read
-// as the Rust crate reads them.
+// What the JSON and the CBOR a browser and an authenticator write hold, read as the Rust crate
+// reads it: bytes in base64url, an AAGUID as the text of a UUID in lower case, an integer, a COSE
+// algorithm and a passkey's key.
 
-import { hex } from '@nightworksio/lunarlight-bytes';
-import { type Algorithm, fromCose } from '@nightworksio/lunarlight-crypto';
+import { uuidBytes, uuidText } from '@nightworksio/lunarlight-bytes';
+import {
+    type Algorithm,
+    type CoseKey,
+    KeyError,
+    PublicKey,
+    fromBase64url,
+    fromCose,
+} from '@nightworksio/lunarlight-crypto';
 
-/** Where the text of a UUID has its hyphens. */
-const UUID = /^([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{4})-([0-9a-f]{12})$/u;
+import { WebAuthnError } from './error.ts';
 
-/** The AAGUID `bytes` as the text of a UUID, in lower case. */
-export function uuid(bytes: Uint8Array): string {
-    const digits = hex(bytes);
-    return `${digits.slice(0, 8)}-${digits.slice(8, 12)}-${digits.slice(12, 16)}-${digits.slice(16, 20)}-${digits.slice(20)}`;
+/**
+ * The AAGUID the text of a UUID in lower case writes: the one spelling `bytes`' `uuidText` writes
+ * it in, so that no AAGUID is kept as two texts.
+ */
+export function fromUuid(text: string): Uint8Array<ArrayBuffer> | undefined {
+    const bytes = uuidBytes(text);
+    return bytes !== undefined && uuidText(bytes) === text ? bytes : undefined;
 }
 
-/** The AAGUID the text of a UUID in lower case writes, or nothing where it is not one. */
-export function fromUuid(text: string): Uint8Array<ArrayBuffer> | undefined {
-    const parts = UUID.exec(text);
-    if (parts === null) {
-        return undefined;
+/** The bytes `value` writes in base64url without padding, where it is a text that does. */
+export function decoded(value: unknown): Uint8Array<ArrayBuffer> | undefined {
+    return typeof value === 'string' ? fromBase64url(value) : undefined;
+}
+
+/** The passkey's key `bytes` hold in its COSE form, read, or `public_key` thrown with the key's refusal. */
+export function coseKey(bytes: Uint8Array<ArrayBuffer>): CoseKey {
+    try {
+        return PublicKey.fromCose(bytes);
+    } catch (error) {
+        throw error instanceof KeyError ? new WebAuthnError('public_key', error) : error;
     }
-    const digits = parts.slice(1).join('');
-    return Uint8Array.from({ length: 16 }, (_, at) =>
-        Number.parseInt(digits.slice(at * 2, at * 2 + 2), 16),
-    );
 }
 
 /** The least and the most an `i64` holds, which the Rust crate reads a signed integer as. */
