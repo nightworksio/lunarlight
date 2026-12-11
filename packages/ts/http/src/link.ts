@@ -93,7 +93,7 @@ export class Link {
      *   parameters, or is not written as RFC 8288 says
      */
     static parse(text: string): Link[] {
-        return read(text, false);
+        return read(text, 'strict');
     }
 
     /**
@@ -104,16 +104,17 @@ export class Link {
      * parameter with no name, beside the links a caller wants, such as the next page of a listing.
      * A link not written as RFC 8288 says, or with more than {@link Link.MOST_PARAMETERS}
      * parameters, is passed over to the next comma outside a target and a quoted string, and the
-     * rest are read as {@link Link.parse} reads them. A target or a quoted string left open runs to
-     * the end of the text, and so is passed over with all that follows it: where it would have
-     * ended cannot be told.
+     * rest are read as {@link Link.parse} reads them. A target is one where a link starts, and a
+     * quoted string one where a parameter's value starts: a `<` or a `"` anywhere else is a
+     * character like any other. A target or a quoted string left open runs to the end of the text,
+     * and so is passed over with all that follows it: where it would have ended cannot be told.
      *
      * @throws {LinkError} where the text is longer than {@link Link.MOST_BYTES}, or holds more than
      *   {@link Link.MOST_LINKS} links that can be read: the bounds are the same as for a strict
      *   reading, and a field past them is refused whole
      */
     static parseLenient(text: string): Link[] {
-        return read(text, true);
+        return read(text, 'lenient');
     }
 
     /** Where the link leads, as it was written. */
@@ -167,7 +168,7 @@ export class Link {
  *   are not written as RFC 8288 says
  */
 export function linksIn(headers: Headers): Link[] {
-    return linksRead(headers, (text) => read(text, false));
+    return linksRead(headers, (text) => read(text, 'strict'));
 }
 
 /**
@@ -178,7 +179,7 @@ export function linksIn(headers: Headers): Link[] {
  *   are read: the bounds are the same as for {@link linksIn}
  */
 export function linksLenientIn(headers: Headers): Link[] {
-    return linksRead(headers, (text) => read(text, true));
+    return linksRead(headers, (text) => read(text, 'lenient'));
 }
 
 /**
@@ -204,42 +205,130 @@ function linksRead(headers: Headers, read: (text: string) => Link[]): Link[] {
     return links;
 }
 
-/** Every link in `text`, read strictly or, where `lenient`, with each link that cannot be read passed over. */
-function read(text: string, lenient: boolean): Link[] {
+/**
+ * How a field's links are read: as RFC 8288 writes them, the field refused at the first that is
+ * not or each that is not passed over.
+ */
+type Rule = 'strict' | 'lenient';
+
+/** Every link in `text`, read by `rule`. */
+function read(text: string, rule: Rule): Link[] {
     if (longerThan(text, Link.MOST_BYTES)) {
         throw new LinkError('too_long');
     }
-    return new Reader(text).links(lenient);
+    const links: Link[] = [];
+    for (const element of elements(text)) {
+        // An empty element of a list is read past (RFC 9110, section 5.6.1).
+        if (/^[ \t]*$/.test(element)) {
+            continue;
+        }
+        // Strictly, a field of more links than are read is refused before the one past the bound
+        // is looked at; leniently, only a link that can be read counts, so the bound is checked
+        // once one is.
+        if (rule === 'strict' && links.length === Link.MOST_LINKS) {
+            throw new LinkError('too_many');
+        }
+        let link: Link;
+        try {
+            link = new Reader(element).link();
+        } catch (refused) {
+            if (rule === 'strict' || !(refused instanceof LinkError)) {
+                throw refused;
+            }
+            continue;
+        }
+        if (links.length === Link.MOST_LINKS) {
+            throw new LinkError('too_many');
+        }
+        links.push(link);
+    }
+    return links;
 }
 
 /**
- * Where the element of a list that starts at `at` in `text` ends, past the comma that ends it:
- * at the first comma outside a `<target>` and a quoted string, whose own commas are a part of them.
+ * The elements of the list `text`, in order, each up to the comma that ends it, an empty one among
+ * them where two commas stand together.
+ *
+ * A comma ends an element where it stands outside a target and a quoted string, and each of those
+ * is read where the grammar has one: a target where an element starts, after any white space,
+ * running to its first `>`, and a quoted string where a parameter's value starts, after its name,
+ * `=` and any white space, running to its closing quote, each `\` in it escaping the character
+ * after it. A `<` or a `"` anywhere else is a character like any other, so a stray one in a link
+ * that cannot be read does not take the links after it with it. A target or a quoted string left
+ * open runs to the end of the text, and so takes all that follows it: where it would have ended
+ * cannot be told.
  */
-function pastElement(text: string, at: number): number {
+function elements(text: string): string[] {
+    const found: string[] = [];
+    let start = 0;
+    for (;;) {
+        const end = elementEnd(text, start);
+        found.push(text.slice(start, end));
+        if (end === text.length) {
+            return found;
+        }
+        start = end + 1;
+    }
+}
+
+/** Where the element that starts at `at` of `text` ends: at its comma, or at the end of the text. */
+function elementEnd(text: string, at: number): number {
+    at = pastSpace(text, at);
+    if (text[at] === '<') {
+        const close = text.indexOf('>', at + 1);
+        if (close < 0) {
+            return text.length;
+        }
+        at = close + 1;
+    }
     while (at < text.length) {
         const c = text[at++];
         if (c === ',') {
-            return at;
+            return at - 1;
         }
-        // A target and a quoted string each run to their end, or to the end of the text where
-        // they have none.
-        if (c === '<') {
-            const close = text.indexOf('>', at);
-            at = close < 0 ? text.length : close + 1;
-        } else if (c === '"') {
-            while (at < text.length) {
-                const quoted = text[at++];
-                if (quoted === '"') {
-                    break;
-                }
-                if (quoted === '\\') {
-                    at++;
-                }
-            }
+        if (c === ';') {
+            at = pastValue(text, at);
         }
     }
     return text.length;
+}
+
+/**
+ * Where a parameter's name and the start of its value end, from `at` after its `;`, or its whole
+ * value where it is a quoted string: the end of the text where that string is not closed.
+ */
+function pastValue(text: string, at: number): number {
+    const name = tokenAt(text, pastSpace(text, at));
+    if (name === undefined) {
+        return at;
+    }
+    at = pastSpace(text, name[1]);
+    if (text[at] !== '=') {
+        return at;
+    }
+    at = pastSpace(text, at + 1);
+    if (text[at] !== '"') {
+        return at;
+    }
+    at++;
+    while (at < text.length) {
+        const c = text[at++];
+        if (c === '"') {
+            return at;
+        }
+        if (c === '\\') {
+            at++;
+        }
+    }
+    return text.length;
+}
+
+/** Where the spaces and tabs from `at` of `text` end. */
+function pastSpace(text: string, at: number): number {
+    while (text[at] === ' ' || text[at] === '\t') {
+        at++;
+    }
+    return at;
 }
 
 /** `text` with the capitals of ASCII alone in lower case. */
@@ -247,7 +336,7 @@ function lowered(text: string): string {
     return text.replace(/[A-Z]+/g, (capitals) => capitals.toLowerCase());
 }
 
-/** One value of a `Link` field, read from its start. */
+/** One element of a `Link` field, read from its start. */
 class Reader {
     readonly #text: string;
     #at = 0;
@@ -256,60 +345,22 @@ class Reader {
         this.#text = text;
     }
 
-    /** Every link in it, where `lenient` each that cannot be read passed over. */
-    links(lenient: boolean): Link[] {
-        const links: Link[] = [];
-        for (;;) {
-            this.#space();
-            if (this.#at === this.#text.length) {
-                return links;
-            }
-            // An empty element of a list is read past (RFC 9110, section 5.6.1).
-            if (this.#text[this.#at] === ',') {
-                this.#at++;
-                continue;
-            }
-            // Strictly, a field of more links than are read is refused before the one past the
-            // bound is looked at; leniently, only a link that can be read counts, so the bound is
-            // checked once one is.
-            if (!lenient && links.length === Link.MOST_LINKS) {
-                throw new LinkError('too_many');
-            }
-            const element = this.#at;
-            let link: Link;
-            try {
-                link = this.#element();
-            } catch (refused) {
-                if (!lenient || !(refused instanceof LinkError)) {
-                    throw refused;
-                }
-                this.#at = pastElement(this.#text, element);
-                continue;
-            }
-            if (links.length === Link.MOST_LINKS) {
-                throw new LinkError('too_many');
-            }
-            links.push(link);
-        }
-    }
-
-    /** One element of the list: a link, and the comma after it or the end of the field. */
-    #element(): Link {
+    /**
+     * The element read whole as a link: `<target>` and its parameters, and nothing after them but
+     * white space.
+     */
+    link(): Link {
+        this.#space();
         const link = this.#link();
         this.#space();
         if (this.#at < this.#text.length) {
-            if (this.#text[this.#at] !== ',') {
-                throw new LinkError('malformed');
-            }
-            this.#at++;
+            throw new LinkError('malformed');
         }
         return link;
     }
 
     #space(): void {
-        while (this.#text[this.#at] === ' ' || this.#text[this.#at] === '\t') {
-            this.#at++;
-        }
+        this.#at = pastSpace(this.#text, this.#at);
     }
 
     /** `<target>` and its parameters. */

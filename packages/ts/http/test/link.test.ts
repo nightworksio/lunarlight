@@ -98,6 +98,16 @@ test('leniently a link that cannot be read is passed over and the rest are read'
         ['</a>, </b', ['/a']],
         // A stray `>` outside a target is no part of one.
         ['</a>>, </c>', ['/c']],
+        // A `<` opens a target only where a link starts, and a `"` a quoted string only where a
+        // named parameter's value starts.
+        ['</a>; rel=<x, </b>; rel=next', ['/b']],
+        ['</a>; rel=ne"xt, </b>; rel=next', ['/b']],
+        ['a<b, </c>; rel=next', ['/c']],
+        ['</a>; =", </b>; rel=next', ['/b']],
+        ['</a>; rel x=", </b>', ['/b']],
+        ['</a> =", </b>', ['/b']],
+        ['</a>; rel = \t"x, y" z, </b>', ['/b']],
+        [' \t<a b, c>, </d>', ['/d']],
         ['', []],
         [' , ,</a>,', ['/a']],
         [`</a>${';x'.repeat(Link.MOST_PARAMETERS + 1)}, </b>`, ['/b']],
