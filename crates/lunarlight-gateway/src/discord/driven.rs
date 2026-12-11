@@ -3,6 +3,7 @@
 
 use std::collections::VecDeque;
 use std::fmt;
+use std::mem;
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timer};
@@ -129,17 +130,13 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
     /// socket broke off as it was sent, which the session is told.
     pub async fn send(&mut self, op: u8, data: &str) -> Result<(), Error> {
         let now = self.clock.now();
+        // The session sends only over a connection open, which the driver
+        // holds until it is lost; and one lost as the frame went is gone.
         for effect in self.session.send(now, op, data)? {
-            if let Effect::Send(frame) = effect {
-                let sent = match self.link.first_mut() {
-                    Some(link) => link.socket.send(frame).await.is_ok(),
-                    None => false,
-                };
-                if !sent {
-                    self.lost().await;
-                    return Err(Error::new(Reason::NotReady));
-                }
-            }
+            self.carry(effect).await;
+        }
+        if self.link.is_empty() {
+            return Err(Error::new(Reason::NotReady));
         }
         Ok(())
     }
@@ -164,9 +161,7 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
     /// The closes of `effects` carried out.
     async fn closing(&mut self, effects: Vec<Effect>) {
         for effect in effects {
-            if let Effect::Close(code) = effect {
-                self.close(code).await;
-            }
+            self.carry(effect).await;
         }
     }
 
@@ -183,11 +178,9 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
                 }
             }
             Effect::Send(frame) => {
-                let sent = match self.link.first_mut() {
-                    Some(link) => link.socket.send(frame).await.is_ok(),
-                    None => true,
-                };
-                if !sent {
+                if let Some(link) = self.link.first_mut()
+                    && link.socket.send(frame).await.is_err()
+                {
                     self.lost().await;
                 }
             }
@@ -211,10 +204,10 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
             .deadline()
             .is_some_and(|deadline| deadline <= now)
         {
+            // A deadline come always has something to do: to connect, to
+            // beat, or to give up a connection not greeted or not answered.
             self.effects.extend(self.session.tick(now));
-            if !self.effects.is_empty() {
-                return Ok(None);
-            }
+            return Ok(None);
         }
         if let Some(link) = self.link.first_mut()
             && !link.alive(now, self.silence).await
@@ -266,7 +259,7 @@ impl<R: Random, W: WebSockets, C: Clock, T: Timer> Driven<R, W, C, T> {
 
     /// The socket closed with `code`, where there is one.
     async fn close(&mut self, code: u16) {
-        if let Some(mut link) = self.link.pop() {
+        for mut link in mem::take(&mut self.link) {
             link.socket.close(code).await;
         }
     }

@@ -147,17 +147,15 @@ where
     /// As [`Session::acknowledge`] refuses it, and [`Reason::NotReady`]
     /// where the socket broke off as it was sent, which the session is told.
     pub async fn acknowledge(&mut self, id: &str, payload: Option<&str>) -> Result<(), Error> {
+        // The session acknowledges only over a connection it holds, which
+        // the driver holds until it is lost; and one lost as the
+        // acknowledgement went is one fewer held.
+        let held = self.links.len();
         for effect in self.session.acknowledge(id, payload)? {
-            if let Effect::Send { link, frame } = effect {
-                let sent = match self.linked(link) {
-                    Some(linked) => linked.socket.send(frame).await.is_ok(),
-                    None => false,
-                };
-                if !sent {
-                    self.lost(link).await;
-                    return Err(Error::new(Reason::NotReady));
-                }
-            }
+            self.carry(effect).await;
+        }
+        if self.links.len() < held {
+            return Err(Error::new(Reason::NotReady));
         }
         Ok(())
     }
@@ -165,9 +163,7 @@ where
     /// Ends the session: closes every socket it holds.
     pub async fn stop(mut self) {
         for effect in self.session.stop() {
-            if let Effect::Close { link, code } = effect {
-                self.close(link, code).await;
-            }
+            self.carry(effect).await;
         }
     }
 
@@ -192,11 +188,9 @@ where
                 }
             }
             Effect::Send { link, frame } => {
-                let sent = match self.linked(link) {
-                    Some(linked) => linked.socket.send(frame).await.is_ok(),
-                    None => true,
-                };
-                if !sent {
+                if let Some(linked) = self.linked(link)
+                    && linked.socket.send(frame).await.is_err()
+                {
                     self.lost(link).await;
                 }
             }
@@ -221,10 +215,10 @@ where
             .deadline()
             .is_some_and(|deadline| deadline <= now)
         {
+            // A deadline come always has something to do: to ask for a
+            // connection, or to give up one not greeted.
             self.effects.extend(self.session.tick(now));
-            if !self.effects.is_empty() {
-                return Ok(None);
-            }
+            return Ok(None);
         }
         let mut silent = None;
         for linked in &mut self.links {
@@ -281,9 +275,11 @@ where
 
     /// The socket of `link` closed with `code`, where it is held.
     async fn close(&mut self, link: Link, code: u16) {
-        let held = self.links.iter().position(|linked| linked.key == link);
-        if let Some(at) = held {
-            let mut linked = self.links.remove(at);
+        let closed: Vec<_> = self
+            .links
+            .extract_if(.., |linked| linked.key == link)
+            .collect();
+        for mut linked in closed {
             linked.socket.close(code).await;
         }
     }
