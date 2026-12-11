@@ -122,7 +122,9 @@ HTTP fixtures, and `doctor` reports.
    that derives `Debug` or `Serialize`, and fails on a named field or a
    variant whose name has a credential's word in it (`password`, `token`,
    `cookie`, `bearer`, `api_key` and `ApiKey` alike, …), unless it holds a
-   `Secret` or a `SecretText`, or is a variant that holds nothing. It goes
+   `Secret`, a `SecretText` or a type built over one, such as `http`'s
+   `Credential`, each of whose fields the test holds to the same, or is a
+   variant that holds nothing. It goes
    by the name, so it is a net under the per-crate tests of P1.1, not a
    proof. A secret's bytes leave only through a method whose name starts
    with `expose`, in every language, so every place they do is found by
