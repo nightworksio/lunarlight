@@ -207,12 +207,35 @@ function bytes(value: unknown): Uint8Array<ArrayBuffer> | undefined {
     return typeof value === 'string' ? fromBase64url(value) : undefined;
 }
 
-/** A ceremony begun: the options to hand the browser, and the ceremony to keep until it answers. */
-export interface Begun {
+/**
+ * A ceremony begun: the options to hand the browser, and the ceremony to keep until it answers. It
+ * is shown by its ceremony alone, as the ceremony is shown: the options hold its challenge, and the
+ * user's names and handle.
+ */
+export class Begun {
+    readonly #options: string;
+    readonly #ceremony: Ceremony;
+
+    /** @internal */
+    constructor(options: string, ceremony: Ceremony) {
+        this.#options = options;
+        this.#ceremony = ceremony;
+    }
+
     /** The options as JSON, as `parseCreationOptionsFromJSON()` or `parseRequestOptionsFromJSON()` reads them. */
-    readonly options: string;
+    options(): string {
+        return this.#options;
+    }
+
     /** The ceremony to keep. */
-    readonly ceremony: Ceremony;
+    ceremony(): Ceremony {
+        return this.#ceremony;
+    }
+
+    /** It is shown by its ceremony alone. */
+    toString(): string {
+        return `Begun { ceremony: ${this.#ceremony.toString()}, .. }`;
+    }
 }
 
 /** Begins registering a passkey for `user`, as `RelyingParty.beginRegistration` says. @internal */
@@ -252,10 +275,10 @@ export function beginRegistration(
         timeout: settings.lifetime * 1000,
         user: { displayName: user.displayName, id: base64url(user.id), name: user.name },
     };
-    return {
-        options: JSON.stringify(options),
-        ceremony: new Ceremony(challenge, issued, { user: Uint8Array.from(user.id) }),
-    };
+    return new Begun(
+        JSON.stringify(options),
+        new Ceremony(challenge, issued, { user: Uint8Array.from(user.id) }),
+    );
 }
 
 /** Begins asking for a passkey, as `RelyingParty.beginAuthentication` says. @internal */
@@ -274,12 +297,12 @@ export function beginAuthentication(
         timeout: settings.lifetime * 1000,
         userVerification: settings.userVerification,
     };
-    return {
-        options: JSON.stringify(options),
-        ceremony: new Ceremony(challenge, issued, {
+    return new Begun(
+        JSON.stringify(options),
+        new Ceremony(challenge, issued, {
             allowed: allowed.map((record) => record.id),
         }),
-    };
+    );
 }
 
 /** A challenge drawn from `random`, for a ceremony that names `listed` passkeys. */

@@ -1,6 +1,8 @@
 // What the vectors do not reach: the API around them, the refusals of the verifier, and the
 // bounds each reader keeps.
-import { hex } from '@nightworksio/lunarlight-bytes';
+import { inspect } from 'node:util';
+
+import { hex, utf8 } from '@nightworksio/lunarlight-bytes';
 import { CryptoError, KeyError, base64url } from '@nightworksio/lunarlight-crypto';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { describe, expect, test } from 'vitest';
@@ -146,13 +148,35 @@ describe('a relying party', () => {
             name: 'a',
             displayName: '',
         });
-        expect(one.ceremony.isRegistration()).toBe(false);
-        expect(two.ceremony.isRegistration()).toBe(true);
-        expect(one.ceremony.issued()).toBe(1_800_000_000);
-        expect(one.options).not.toBe(two.options);
-        expect(String(two.ceremony)).toBe(
+        expect(one.ceremony().isRegistration()).toBe(false);
+        expect(two.ceremony().isRegistration()).toBe(true);
+        expect(one.ceremony().issued()).toBe(1_800_000_000);
+        expect(one.options()).not.toBe(two.options());
+        expect(String(two.ceremony())).toBe(
             'Ceremony { registration: true, issued: 1800000000, .. }',
         );
+    });
+
+    test('shows a ceremony begun by its ceremony alone, not by its challenge or its user', () => {
+        const begun = RelyingParty.of(PARTY).beginRegistration(
+            NOW,
+            { id: utf8('handle'), name: 'ada@example.org', displayName: 'Ada Lovelace' },
+            [],
+            (bytes) => bytes.fill(0xab),
+        );
+        const shown = [String(begun), JSON.stringify(begun), inspect(begun)].join('\n');
+        expect(String(begun)).toBe(
+            'Begun { ceremony: Ceremony { registration: true, issued: 1800000000, .. }, .. }',
+        );
+        for (const held of [
+            base64url(new Uint8Array(32).fill(0xab)),
+            'ada@example.org',
+            'Ada',
+            'aGFuZGxl',
+        ]) {
+            expect(begun.options()).toContain(held);
+            expect(shown).not.toContain(held);
+        }
     });
 });
 

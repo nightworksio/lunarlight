@@ -66,7 +66,7 @@ function registrationOptions(input: Fields): unknown {
         records(input['excluded']),
         drawing(text(input['drawn'])),
     );
-    return { options: JSON.parse(begun.options) as unknown, ceremony: begun.ceremony.toJson() };
+    return { options: JSON.parse(begun.options()) as unknown, ceremony: begun.ceremony().toJson() };
 }
 
 function authenticationOptions(input: Fields): unknown {
@@ -76,7 +76,7 @@ function authenticationOptions(input: Fields): unknown {
         records(input['allowed']),
         drawing(text(input['drawn'])),
     );
-    return { options: JSON.parse(begun.options) as unknown, ceremony: begun.ceremony.toJson() };
+    return { options: JSON.parse(begun.options()) as unknown, ceremony: begun.ceremony().toJson() };
 }
 
 async function registration(input: Fields): Promise<unknown> {

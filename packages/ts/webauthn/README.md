@@ -29,7 +29,7 @@ const begun = party.beginRegistration(new Date(), {
     name: 'alice@example.org',
     displayName: 'Alice',
 });
-session.ceremony = begun.ceremony.toJson();
+session.ceremony = begun.ceremony().toJson();
 // ... the browser answers with what credential.toJSON() wrote:
 const registered = await party.register(
     Ceremony.fromJson(session.ceremony),
