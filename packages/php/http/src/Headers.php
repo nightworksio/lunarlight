@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Http;
 
+use Lunarlight\Bytes\Text;
+use Lunarlight\Bytes\Utf8;
 use SensitiveParameter;
 
 /**
@@ -12,10 +14,6 @@ use SensitiveParameter;
  */
 final class Headers
 {
-    /** The characters Rust's `str::trim` takes from either end: Unicode's white space. */
-    private const string WHITE_SPACE = '[\x{9}-\x{d}\x{20}\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}'
-        . '\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}]';
-
     /** The longest count of seconds read: anything longer is no wait. */
     private const int MOST = 64;
 
@@ -55,19 +53,11 @@ final class Headers
     public static function retryAfter(#[SensitiveParameter] array $headers): ?float
     {
         $after = self::first($headers, 'retry-after');
-        if ($after === null) {
+        if ($after === null || !Utf8::is($after)) {
             return null;
         }
-        // The run at the end is tried only where a run starts: tried at every character, a long run
-        // inside the field is read again from each of its characters by PCRE without its JIT.
-        $after = preg_replace(
-            '/^' . self::WHITE_SPACE . '++|(?<!' . self::WHITE_SPACE . ')' . self::WHITE_SPACE . '++$/uD',
-            '',
-            $after,
-        );
-        if ($after === null) {
-            return null;
-        }
+        // Rust's `str::trim` takes Unicode's white space from either end.
+        $after = Text::trimmed($after);
         // White space is taken from either end, so no newline stands at the end of what is left.
         if (\strlen($after) <= self::MOST && preg_match('/\A[0-9]+(?:\.[0-9]+)?\z/', $after) === 1) {
             $seconds = (float) $after;
