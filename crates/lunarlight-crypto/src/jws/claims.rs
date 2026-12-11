@@ -55,12 +55,6 @@ impl Claims {
         self
     }
 
-    /// Whether it has a claim named `name`.
-    #[must_use]
-    pub fn has(&self, name: &str) -> bool {
-        self.0.iter().any(|(named, _)| named == name)
-    }
-
     /// The claims as a token's payload: a JSON object of each claim in the
     /// order it was added, with no space. `None` where a name is given
     /// twice.

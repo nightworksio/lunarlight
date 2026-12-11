@@ -11,8 +11,6 @@ fn the_claims_are_written_in_the_order_they_are_added() {
         claims.written().as_deref(),
         Some(r#"{"iat":1300819380,"iss":"joe","exp":-1,"aud":""}"#)
     );
-    assert!(claims.has("iss"));
-    assert!(!claims.has("sub"));
     assert_eq!(Claims::new().written().as_deref(), Some("{}"));
     assert_eq!(Claims::default(), Claims::new());
 }
