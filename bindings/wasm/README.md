@@ -22,8 +22,8 @@ carries follows from what each one is:
 | every other component | no | Rust only (ADR-0007). |
 
 So the features are `redact`, `webhook` and `statement`, and two parts of
-`webhook`: `webhook-id-token`, which is `webhook` with the check of an ID
-token against the rules a caller states, and `webhook-sign`, which is
+`webhook`: `webhook-id-token`, which is `webhook` with the check and the
+screen of an ID token against the rules a caller states, and `webhook-sign`, which is
 `webhook` with the signer of a delivery and the reader of a private key that
 it needs. A Worker that verifies vendors' deliveries builds `webhook` and
 carries neither; the TS package then checks an ID token and signs with its
@@ -111,7 +111,10 @@ as `what`.
   holds an OpenID Connect ID token to the rules the request states, and its
   `IdToken` answers `said()` (the issuer, the subject and what was proven), a
   `claim(name)` a pattern reads, and the `verified()` that `once` takes;
-  nothing it says is shown otherwise. `once(verified, seen, until)` accepts a
+  nothing it says is shown otherwise. `screenIdToken(request)` holds the
+  same request with no keys to the rules a token can be held to before its
+  issuer's keys are fetched, and answers, as JSON, its issuer and the key it
+  names, `{ "issuer", "key_id" }`; nothing is proven by it. `once(verified, seen, until)` accepts a
   verified delivery once, asking `seen.insert(id, until)` of the host's store, and leaves `verified`
   to its caller. A store's failure is never quoted: what it says may hold a
   credential. In a build with `webhook-sign`, `sign(request, body)` writes

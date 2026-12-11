@@ -10,8 +10,8 @@
 //! - `webhook`: verifying a delivery or a pushed token, and accepting either
 //!   once;
 //! - `webhook-id-token`: `webhook`, and checking an ID token against the
-//!   rules a caller states, which a Worker that verifies vendors' deliveries
-//!   leaves out;
+//!   rules a caller states, or screening it with no key, which a Worker that
+//!   verifies vendors' deliveries leaves out;
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would,
 //!   which a Worker that only verifies leaves out;
 //! - `statement`: detecting and reading a bank's export, and its self-check.

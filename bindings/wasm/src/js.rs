@@ -403,6 +403,19 @@ mod webhook {
             .map_err(thrown)
     }
 
+    /// The ID token `request` presents, as JSON with no keys, held to the
+    /// rules it states with no key: `{ "issuer", "key_id" }`, as JSON, which
+    /// says which keys check it. Nothing is proven by it.
+    ///
+    /// # Errors
+    ///
+    /// An `Error` of the kind of the refusal, or of kind `request`.
+    #[cfg(feature = "webhook-id-token")]
+    #[wasm_bindgen(js_name = screenIdToken)]
+    pub fn screen_id_token(request: &str) -> Result<String, JsValue> {
+        webhook::screen_id_token(request).map_err(thrown)
+    }
+
     /// An ID token that was checked. What it says is asked for, and never
     /// shown.
     #[cfg(feature = "webhook-id-token")]
