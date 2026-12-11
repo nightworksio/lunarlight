@@ -603,7 +603,10 @@ describe('a moment', () => {
             '2026-10-28 21:42:40 +02:00 UTC',
             ' UTC',
         ]) {
-            expect(kindOf(() => hookAt(written)), written).toBe('malformed');
+            expect(
+                kindOf(() => hookAt(written)),
+                written,
+            ).toBe('malformed');
         }
         expect(hookAtAny(undefined)).toBeUndefined();
         expect(hookAtAny('2026-01-01 00:00:00 UTC')?.toString()).toBe('2026-01-01T00:00:00Z');
