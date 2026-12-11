@@ -16,7 +16,7 @@ import {
 } from '@nightworksio/lunarlight-crypto';
 import type { Bytes } from '@nightworksio/lunarlight-bytes';
 import { sealPush, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
-import type { HttpRequest } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, withHeaders } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { MOST_ANSWER_BYTES, MOST_TTL } from './bounds.ts';
@@ -148,13 +148,14 @@ export class Sender {
             headers.push(['Content-Type', SecretText.of('application/octet-stream')]);
         }
         headers.push(['Authorization', SecretText.of(vapidAuthorization(token, this.#key))]);
-        return {
+        const bare: HttpRequest = {
             method: 'POST',
             url: to.endpoint.url(),
-            headers,
+            headers: [],
             body,
             mostBytes: MOST_ANSWER_BYTES,
         };
+        return withHeaders(bare, headers);
     }
 
     /** The key by its public half, the contact and the lifetime, and never the private half. */
