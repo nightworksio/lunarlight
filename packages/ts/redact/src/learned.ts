@@ -271,8 +271,8 @@ function counted(count: number, what: string): number {
 }
 
 /**
- * The time `by` milliseconds after `from`, or for as long as the process runs where that is past
- * the last time there is.
+ * The time `by` milliseconds after `from`, or for as long as the process runs where that is no time
+ * there is: before the first, past the last, or not a number.
  */
 function after(from: number, by: number): number {
     const at = from + by;
