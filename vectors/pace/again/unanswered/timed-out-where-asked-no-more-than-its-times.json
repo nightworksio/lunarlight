@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/unanswered/timed-out-where-asked-no-more-than-its-times",
+  "input": {
+    "retry": {
+      "attempts": 4,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "timed_out": true
+    },
+    "sent": 3,
+    "answer": {
+      "unanswered": "timed_out"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "pace",
+  "case": "send/timed-out/a-post-is-sent-once",
+  "input": {
+    "retry": {
+      "attempts": 4,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "timed_out": true
+    },
+    "method": "POST",
+    "answers": [
+      {
+        "unanswered": "timed_out"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 1,
+      "waits_ms": [],
+      "answer": {
+        "unanswered": "timed_out",
+        "attempts": 1
+      }
+    }
+  }
+}

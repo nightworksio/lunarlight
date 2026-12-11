@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/unanswered/refused-is-not-sent-again-where-timed-out-is",
+  "input": {
+    "retry": {
+      "attempts": 4,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "timed_out": true
+    },
+    "sent": 0,
+    "answer": {
+      "unanswered": "refused"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "pace",
+  "case": "again/unanswered/timed-out-where-asked-doubles",
+  "input": {
+    "retry": {
+      "attempts": 4,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "timed_out": true
+    },
+    "sent": 2,
+    "answer": {
+      "unanswered": "timed_out"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": 4000
+    }
+  }
+}

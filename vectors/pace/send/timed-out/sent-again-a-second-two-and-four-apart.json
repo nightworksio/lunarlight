@@ -1,0 +1,39 @@
+{
+  "component": "pace",
+  "case": "send/timed-out/sent-again-a-second-two-and-four-apart",
+  "input": {
+    "retry": {
+      "attempts": 4,
+      "wait_ms": 1000,
+      "longest_ms": 60000,
+      "timed_out": true
+    },
+    "answers": [
+      {
+        "unanswered": "timed_out"
+      },
+      {
+        "unanswered": "timed_out"
+      },
+      {
+        "unanswered": "timed_out"
+      },
+      {
+        "status": 200
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "sent": 4,
+      "waits_ms": [
+        1000,
+        2000,
+        4000
+      ],
+      "answer": {
+        "status": 200
+      }
+    }
+  }
+}
