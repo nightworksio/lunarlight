@@ -499,6 +499,28 @@ fn a_vendor_s_code_names_the_kind_whatever_the_status_says() {
 }
 
 #[test]
+fn a_wait_the_body_does_not_name_is_the_one_the_headers_give() {
+    let [_, _, _, discord, _, matrix, _] = targets();
+    for (target, body) in [
+        (&discord, r#"{"message":"You are being rate limited."}"#),
+        (&discord, r#"{"retry_after":"soon"}"#),
+        (&discord, "Too Many Requests"),
+        (&matrix, r#"{"errcode":"M_LIMIT_EXCEEDED"}"#),
+        (
+            &matrix,
+            r#"{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":"soon"}"#,
+        ),
+    ] {
+        let response = answer(429, &[("Retry-After", "7")], body);
+        assert_eq!(
+            refused(target, &response).2,
+            Some(Duration::from_secs(7)),
+            "{body}"
+        );
+    }
+}
+
+#[test]
 fn what_the_vendor_said_is_an_excerpt_withheld() {
     let [_, slack, ..] = targets();
     // A bot token's shape, put together here so that no scanner of this

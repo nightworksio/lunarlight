@@ -361,18 +361,19 @@ fn classified(target: &Target, status: u16, code: Option<&str>) -> Kind {
 /// `Retry-After`, else when its rate limit resets, as Mastodon's
 /// `X-RateLimit-Reset` names it.
 fn waited(vendor: Vendor, read: Option<&Document<'_>>, response: &Response) -> Option<Duration> {
+    // A body that is not read, or names no number, leaves the wait to the
+    // headers.
+    let number = |name: &str| match read.and_then(|read| member(read, name))?.value() {
+        Value::Number(written) => Some(written.to_owned()),
+        _ => None,
+    };
     let named = match vendor {
-        Vendor::Discord => match member(read?, "retry_after")?.value() {
-            Value::Number(seconds) => seconds
-                .parse::<f64>()
-                .ok()
-                .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok()),
-            _ => None,
-        },
-        Vendor::Matrix => match member(read?, "retry_after_ms")?.value() {
-            Value::Number(millis) => millis.parse::<u64>().ok().map(Duration::from_millis),
-            _ => None,
-        },
+        Vendor::Discord => number("retry_after")
+            .and_then(|seconds| seconds.parse::<f64>().ok())
+            .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok()),
+        Vendor::Matrix => number("retry_after_ms")
+            .and_then(|millis| millis.parse::<u64>().ok())
+            .map(Duration::from_millis),
         Vendor::Slack | Vendor::Teams | Vendor::Mastodon => None,
     };
     named
