@@ -12,6 +12,7 @@ import {
     MOST_LIFETIME,
     MOST_NAME_BYTES,
 } from './bounds.ts';
+import { I64, U64, integer } from './encoding.ts';
 import { refuse } from './error.ts';
 import { isDomain, isOrigin } from './origin.ts';
 
@@ -236,7 +237,7 @@ export function wantsChains(settings: Settings): boolean {
  */
 export function readConfiguration(json: string | Uint8Array): Settings {
     const bytes = typeof json === 'string' ? utf8(json) : json;
-    const members = bytes.length > MOST_CONFIGURATION_BYTES ? undefined : jsonObject(bytes);
+    const members = bytes.length > MOST_CONFIGURATION_BYTES ? undefined : jsonObject(bytes, true);
     if (members === undefined || Object.keys(members).some((name) => !inMembers(name))) {
         return refuse('configuration');
     }
@@ -273,7 +274,9 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
         case 'discoverable':
             return { discoverable: level(value) };
         case 'algorithms':
-            return { algorithms: list(value).map((number) => whole(number)) };
+            // An `i64` past what a number holds exactly names no algorithm there is, and stays
+            // one when it is rounded, to be refused as that once every member is read.
+            return { algorithms: list(value).map((number) => Number(whole(number, I64))) };
         case 'formats':
             return {
                 formats: texts(value).map((format) =>
@@ -292,7 +295,7 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
             return { backup: word(value, ['allowed', 'refused']) };
         default:
             // A lifetime past what 32 bits hold is past the most there is, and refused as that.
-            return { lifetime: Math.min(whole(value, 0), 2 ** 32 - 1) };
+            return { lifetime: Math.min(Number(whole(value, U64)), 2 ** 32 - 1) };
     }
 }
 
@@ -340,11 +343,9 @@ function texts(value: unknown): string[] {
     return list(value).map(text);
 }
 
-/** `value` as a whole number, at least `least` where one is given. */
-function whole(value: unknown, least: unknown = -Infinity): number {
-    return typeof value === 'number' && Number.isInteger(value) && value >= Number(least)
-        ? value
-        : refuse('configuration');
+/** `value` as an integer within `range`, written as one, as serde_json reads it. */
+function whole(value: unknown, range: readonly [bigint, bigint]): bigint {
+    return integer(value, range) ?? refuse('configuration');
 }
 
 /** `value` as one of `words`. */

@@ -3,13 +3,14 @@
 
 import { joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
 import { Document } from '@nightworksio/lunarlight-cbor';
-import { KeyError, PublicKey, type Verify, fromCose } from '@nightworksio/lunarlight-crypto';
+import { KeyError, PublicKey, type Verify } from '@nightworksio/lunarlight-crypto';
 
 import { type Signed, checked, holds, readAttestationObject } from './attestation.ts';
 import { AuthenticatorData, KEY_LIMITS } from './authData.ts';
 import { MOST_ID_BYTES } from './bounds.ts';
 import type { Ceremony } from './ceremony.ts';
 import { CREATE, GET, checkClientData } from './clientData.ts';
+import { I64, coseAlgorithm, integer } from './encoding.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import { CredentialRecord } from './record.ts';
 import type { AuthenticationResponse, RegistrationResponse } from './response.ts';
@@ -55,7 +56,7 @@ export async function register(
     }
     const algorithm = namedAlgorithm(attested.key);
     if (algorithm !== undefined) {
-        const named = fromCose(algorithm);
+        const named = coseAlgorithm(algorithm);
         if (named === undefined || !takes(settings, named)) {
             refuse('algorithm');
         }
@@ -75,8 +76,9 @@ export async function register(
         id: attested.id,
         aaguid: attested.aaguid,
         key,
-        // A key read names its algorithm, so this is never the 0 that stands in for none.
-        algorithm: algorithm ?? 0,
+        // A key read names its algorithm, one there is, so this is never the 0 that stands in
+        // for none.
+        algorithm: Number(algorithm ?? 0n),
     };
     const attestation = await checked(verify, format, object.statement, signed, settings, now);
     return {
@@ -181,13 +183,15 @@ function checkFlags(
 }
 
 /**
- * The COSE number a key's `alg` names, where the key is a CBOR map that names one as an integer:
- * read before the key itself, so that a key of an algorithm the relying party does not take is
- * refused for that.
+ * The COSE number a key's `alg` names, where the key is a CBOR map that names one as an integer an
+ * `i64` holds, as the Rust crate reads it: read before the key itself, so that a key of an
+ * algorithm the relying party does not take is refused for that, and read exact, so that a number
+ * past 2⁵³ is refused as one too.
  */
-function namedAlgorithm(key: Uint8Array): number | undefined {
+function namedAlgorithm(key: Uint8Array): bigint | undefined {
     try {
-        return Document.read(key, KEY_LIMITS).root().map()?.integer(3)?.integer()?.toNumber();
+        const named = Document.read(key, KEY_LIMITS).root().map()?.integer(3)?.integer();
+        return integer(named?.toBigInt(), I64);
     } catch {
         return undefined;
     }

@@ -17,7 +17,7 @@ import {
     MOST_TRANSPORTS,
     MOST_USER_BYTES,
 } from './bounds.ts';
-import { fromUuid, uuid } from './encoding.ts';
+import { fromUuid, integer, uuid } from './encoding.ts';
 import { WebAuthnError } from './error.ts';
 import { FORMATS, type Format } from './settings.ts';
 
@@ -192,7 +192,7 @@ export class CredentialRecord {
 
 /** The record `json` writes, where it is one. */
 function read(json: Uint8Array): CredentialRecord | undefined {
-    const members = json.length > MOST_RECORD_BYTES ? undefined : jsonObject(json);
+    const members = json.length > MOST_RECORD_BYTES ? undefined : jsonObject(json, true);
     if (members === undefined) {
         return undefined;
     }
@@ -203,8 +203,10 @@ function read(json: Uint8Array): CredentialRecord | undefined {
     const id = bytes(members['id']);
     const user = bytes(members['user']);
     const key = bytes(members['key']);
-    const algorithm = members['algorithm'];
-    const signCount = members['sign_count'];
+    // An algorithm past what a number holds exactly is no algorithm there is, and refused below
+    // as one, as the crate refuses it.
+    const algorithm = integer(members['algorithm'], SAFE);
+    const signCount = integer(members['sign_count'], U32);
     const uvInitialized = members['uv_initialized'];
     const backupEligible = members['backup_eligible'];
     const backupState = members['backup_state'];
@@ -220,11 +222,8 @@ function read(json: Uint8Array): CredentialRecord | undefined {
         user.length === 0 ||
         user.length > MOST_USER_BYTES ||
         key === undefined ||
-        !Number.isSafeInteger(algorithm) ||
-        typeof signCount !== 'number' ||
-        !Number.isInteger(signCount) ||
-        signCount < 0 ||
-        signCount > 0xffff_ffff ||
+        algorithm === undefined ||
+        signCount === undefined ||
         typeof uvInitialized !== 'boolean' ||
         typeof backupEligible !== 'boolean' ||
         typeof backupState !== 'boolean' ||
@@ -239,8 +238,8 @@ function read(json: Uint8Array): CredentialRecord | undefined {
         id,
         user,
         key,
-        algorithm: algorithm as number,
-        signCount,
+        algorithm: Number(algorithm),
+        signCount: Number(signCount),
         uvInitialized,
         backupEligible,
         backupState,
@@ -259,6 +258,15 @@ function read(json: Uint8Array): CredentialRecord | undefined {
         return undefined;
     }
 }
+
+/** The integers a number holds exactly. */
+const SAFE: readonly [bigint, bigint] = [
+    BigInt(Number.MIN_SAFE_INTEGER),
+    BigInt(Number.MAX_SAFE_INTEGER),
+];
+
+/** The integers a `u32` holds, which a signature counter is. */
+const U32: readonly [bigint, bigint] = [0n, 0xffff_ffffn];
 
 /** The bytes `value` writes in base64url, where it is a text that does. */
 function bytes(value: unknown): Uint8Array<ArrayBuffer> | undefined {

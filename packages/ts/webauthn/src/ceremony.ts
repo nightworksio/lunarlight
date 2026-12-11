@@ -6,7 +6,14 @@
 // whether it was taken or refused, so that one challenge is answered once. A ceremony kept where
 // the person can change it, such as in a cookie, is sealed first.
 
-import { HOST_RANDOM, jsonObject, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    EARLIEST_TIMESTAMP,
+    HOST_RANDOM,
+    LATEST_TIMESTAMP,
+    jsonObject,
+    type Random,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
 
 import {
@@ -19,6 +26,7 @@ import {
     MOST_NAME_BYTES,
     MOST_USER_BYTES,
 } from './bounds.ts';
+import { integer } from './encoding.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import type { CredentialRecord } from './record.ts';
 import { type Settings, wantsChains } from './settings.ts';
@@ -112,7 +120,8 @@ export class Ceremony {
     /**
      * The ceremony {@link Ceremony.toJson} wrote. A member it does not write is passed over. It
      * throws a `WebAuthnError` of `ceremony` where the JSON is longer than
-     * {@link MOST_CEREMONY_BYTES}, lacks a member or holds one that is not of its type.
+     * {@link MOST_CEREMONY_BYTES}, lacks a member or holds one that is not of its type: `issued` is
+     * an integer, written with no fraction and no exponent, of a second a timestamp holds.
      */
     static fromJson(json: string | Uint8Array): Ceremony {
         const ceremony = read(typeof json === 'string' ? utf8(json) : json);
@@ -128,6 +137,12 @@ export class Ceremony {
     }
 }
 
+/** The seconds a timestamp holds, which a ceremony is issued at. */
+const TIMESTAMPS: readonly [bigint, bigint] = [
+    BigInt(EARLIEST_TIMESTAMP),
+    BigInt(LATEST_TIMESTAMP),
+];
+
 /** `now` in whole seconds since 1970. */
 export function seconds(now: Date): number {
     return Math.trunc(now.getTime() / 1000);
@@ -135,19 +150,19 @@ export function seconds(now: Date): number {
 
 /** The ceremony `json` writes, where it is one. */
 function read(json: Uint8Array): Ceremony | undefined {
-    const members = json.length > MOST_CEREMONY_BYTES ? undefined : jsonObject(json);
+    const members = json.length > MOST_CEREMONY_BYTES ? undefined : jsonObject(json, true);
     const challenge = bytes(members?.['challenge']);
-    const issued = members?.['issued'];
+    const written = integer(members?.['issued'], TIMESTAMPS);
     if (
         members === undefined ||
         challenge === undefined ||
         challenge.length < FEWEST_CHALLENGE_BYTES ||
         challenge.length > MOST_CHALLENGE_BYTES ||
-        typeof issued !== 'number' ||
-        !Number.isSafeInteger(issued)
+        written === undefined
     ) {
         return undefined;
     }
+    const issued = Number(written);
     switch (members['type']) {
         case 'registration': {
             const user = bytes(members['user']);

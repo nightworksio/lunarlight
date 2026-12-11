@@ -21,7 +21,6 @@ import {
     curveOf,
     der,
     fits,
-    fromCose,
     signatureFromDer,
     x509,
 } from '@nightworksio/lunarlight-crypto';
@@ -29,6 +28,7 @@ import {
 import { checkedAndroid } from './android.ts';
 import { checkedApple } from './apple.ts';
 import { MOST_STATEMENTS } from './bounds.ts';
+import { coseAlgorithm } from './encoding.ts';
 import { WebAuthnError, refuse } from './error.ts';
 import { checkedPacked } from './packed.ts';
 import { type Attestation, STRENGTH } from './record.ts';
@@ -356,11 +356,7 @@ export function aaguidNotCritical(own: x509.Certificate): boolean {
  * SHA-1 only where `sha1` says a TPM's attestation may be signed with it.
  */
 export function signingAlgorithm(alg: bigint, key: PublicKey, sha1: boolean): Algorithm {
-    const number =
-        alg >= BigInt(Number.MIN_SAFE_INTEGER) && alg <= BigInt(Number.MAX_SAFE_INTEGER)
-            ? Number(alg)
-            : undefined;
-    const algorithm = number === undefined ? undefined : fromCose(number);
+    const algorithm = coseAlgorithm(alg);
     if (
         algorithm === undefined ||
         !fits(algorithm, key.kind()) ||
