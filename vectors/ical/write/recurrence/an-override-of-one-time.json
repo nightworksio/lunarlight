@@ -1,0 +1,22 @@
+{
+  "component": "ical",
+  "case": "write/recurrence/an-override-of-one-time",
+  "input": {
+    "product": "-//Example//Test//EN",
+    "events": [
+      {
+        "uid": "r@example.com",
+        "stamp": "2026-01-01T00:00:00Z",
+        "start": {
+          "utc": "2026-06-02T09:00:00Z"
+        },
+        "recurrence_id": {
+          "utc": "2026-06-01T09:00:00Z"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VEVENT\r\nUID:r@example.com\r\nDTSTAMP:20260101T000000Z\r\nRECURRENCE-ID:20260601T090000Z\r\nDTSTART:20260602T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

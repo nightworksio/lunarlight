@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/count-the-most-a-u32-holds",
+  "input": {
+    "text": "FREQ=DAILY;COUNT=4294967295"
+  },
+  "expect": {
+    "ok": "FREQ=DAILY;COUNT=4294967295"
+  }
+}

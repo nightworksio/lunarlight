@@ -1,0 +1,20 @@
+{
+  "component": "ical",
+  "case": "freebusy/a-time-that-is-no-stamp-kept",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:u\r\nX-AT:20261203T100000Z\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "expect": {
+    "ok": [
+      {
+        "extra": [
+          {
+            "name": "X-AT",
+            "value": "20261203T100000Z"
+          }
+        ],
+        "uid": "u"
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/count-with-a-sign",
+  "input": {
+    "text": "FREQ=DAILY;COUNT=+5"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

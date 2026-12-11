@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/count-in-exponent-form",
+  "input": {
+    "text": "FREQ=DAILY;COUNT=1e1"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "ical",
+  "case": "vtimezone/lisbon-to-the-change-at-the-end-of-1911",
+  "input": {
+    "zone": "Europe/Lisbon",
+    "years": [
+      1911,
+      1911
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Lisbon\r\nBEGIN:STANDARD\r\nDTSTART:19110101T000000\r\nTZOFFSETFROM:-003645\r\nTZOFFSETTO:-003645\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n"
+  }
+}

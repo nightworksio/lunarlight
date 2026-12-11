@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/weekday-with-a-long-s",
+  "input": {
+    "text": "FREQ=WEEKLY;BYDAY=ſU"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

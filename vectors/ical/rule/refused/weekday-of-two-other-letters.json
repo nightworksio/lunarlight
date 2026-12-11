@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/weekday-of-two-other-letters",
+  "input": {
+    "text": "FREQ=WEEKLY;BYDAY=XX"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

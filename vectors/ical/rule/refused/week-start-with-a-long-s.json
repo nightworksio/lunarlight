@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/week-start-with-a-long-s",
+  "input": {
+    "text": "FREQ=WEEKLY;WKST=ſU"
+  },
+  "expect": {
+    "error": "value"
+  }
+}

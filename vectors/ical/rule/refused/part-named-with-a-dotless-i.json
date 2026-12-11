@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "rule/refused/part-named-with-a-dotless-i",
+  "input": {
+    "text": "FREQ=DAILY;ıNTERVAL=2"
+  },
+  "expect": {
+    "error": "value"
+  }
+}
