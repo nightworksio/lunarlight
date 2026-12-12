@@ -78,7 +78,8 @@ export class Recorder {
 
     /**
      * The recorder, writing the name of each secret in a URL or a header: `[REDACTED:API_TOKEN]`.
-     * A replay can then tell one token from another, and so can whoever reads the file.
+     * Whoever reads the file can then tell one token from another. A replay matches a named marker
+     * as it does any other, to any text.
      */
     naming(): this {
         this.#naming = true;
