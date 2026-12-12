@@ -4,12 +4,6 @@
 # out, or why they stay apart. A copy that is taken out takes its line out
 # with it, and a new copy is never added here: call the one there is.
 
-# Q13.5: strict base64url is written once, in bytes; crypto and the tests
-# call it.
-packages/php/crypto/src/Base64Url.php:Base64Url::encoded
-packages/php/webhook/tests/IdTokenTest.php:IdTokenTest::part
-packages/php/webhook/tests/OpenIdTest.php:OpenIdTest::part
-
 # Not in Q13: crypto-rustcrypto's vector test is crypto's, written again.
 packages/php/crypto-rustcrypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
 packages/php/crypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered

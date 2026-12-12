@@ -130,10 +130,8 @@ the tests above. They run on tools of their own, which `tests/tools.sh`
 installs from `tests/composer.json`, with what they share in
 `tests/Support/`, and load no Composer package of this repository:
 `tests/NoPackageTest.php` fails where a class or a file of one is in reach.
-Webhook's package passes over the ID tokens and the cases that name which
-time is not accepted, a critical header or an unfit key, which its own code
-does not tell apart; the extension answers every one. Redact's runner passes
-over `learned/`, which the extension has no class for.
+Redact's runner passes over `learned/`, which the extension has no class
+for.
 
 `library.sh` builds the library `vectors.sh` loads where it is run by
 itself, and prints where it is. Where `LUNARLIGHT_PHP_EXTENSION` names one
