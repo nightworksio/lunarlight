@@ -94,8 +94,9 @@ final class PackagesTest extends TestCase
     }
 
     /**
-     * The packages that are no component and have no crate: what the packages share among
-     * themselves and promise nobody else. Each needs PHP alone, and any package may need it.
+     * The packages below every layer: what the packages share among themselves and promise nobody
+     * else. Each needs PHP alone, and any package may need it. None is a twin of a crate, so none
+     * runs vectors: `bytes` holds no reader of a structure, which its crate's vectors ask for.
      */
     private const array BELOW_EVERY_LAYER = ['bytes'];
 
@@ -111,7 +112,8 @@ final class PackagesTest extends TestCase
         }
         self::assertArrayNotHasKey('require-dev', $package->manifest, 'the tools are in packages/php/tools');
         $scripts = ['check' => "../tools/run.sh {$package->component} check"];
-        if (is_dir(Files::repository("vectors/{$package->component}"))) {
+        $twin = !\in_array($package->component, self::BELOW_EVERY_LAYER, true);
+        if ($twin && is_dir(Files::repository("vectors/{$package->component}"))) {
             $scripts['vectors'] = "../tools/run.sh {$package->component} vectors";
         }
         self::assertSame(
