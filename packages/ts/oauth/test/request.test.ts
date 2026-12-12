@@ -233,6 +233,12 @@ describe('a grant', () => {
         const acted = empty.actor(Secret.of('a'), tokenType.JWT);
         expect(kind(() => acted.form().with('sent'))).toBe('bad_setting');
         expect(kind(() => new Exchange(Secret.of('s'), '').form())).toBe('bad_setting');
+        // An exchange refused for its subject is refused for it whatever actor it is given.
+        expect(
+            kind(() =>
+                new Exchange(Secret.of('s'), '').actor(Secret.of('a'), tokenType.JWT).form(),
+            ),
+        ).toBe('bad_setting');
         expect(kind(() => Grant.tokenExchange(empty).request(endpoint, unnamed))).toBe(
             'bad_setting',
         );
