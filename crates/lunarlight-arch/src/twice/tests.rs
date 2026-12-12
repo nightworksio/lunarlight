@@ -527,6 +527,19 @@ fn a_function_s_name_as_a_field_a_path_or_a_macro_is_kept_as_written() {
 }
 
 #[test]
+fn a_module_that_leads_a_let_s_path_is_kept_as_written() {
+    // `let inner::Pair(b, c)` reaches an item through `inner`, which binds
+    // nothing, though a `let` before a name followed by one `:` binds it.
+    let file = |module: &str| {
+        format!(
+            "fn first(a: Pairs) -> usize {{ let {module}::Pair(b, c) = a.pair(); usize::from(b) + usize::from(c) + 1 }}"
+        )
+    };
+    assert_eq!(sets(&file("inner"), true, &file("inner"), true), 1);
+    assert_eq!(sets(&file("inner"), true, &file("outer"), true), 0);
+}
+
+#[test]
 fn a_pattern_of_the_parameters_binds_its_names_in_their_order() {
     let body = |one: &str, other: &str| {
         format!("{{ {other}.pow(2) + {one}.pow(3) + {other}.pow(4) + {one}.pow(5) }}")
@@ -551,7 +564,7 @@ fn a_pattern_of_the_parameters_binds_its_names_in_their_order() {
 
 #[test]
 fn each_pattern_hides_a_function_of_its_name() {
-    let forms: [fn(&str) -> String; 12] = [
+    let forms: [fn(&str) -> String; 13] = [
         |name| {
             format!(
                 "fn first(a: Wrapper) -> usize {{ let Wrapper::Of({name}) = a; {name}.saturating_add(1) }}"
@@ -580,6 +593,13 @@ fn each_pattern_hides_a_function_of_its_name() {
         |name| {
             format!(
                 "fn first(a: &[u8]) -> usize {{ match a.first() {{ Some({name}) => usize::from(*{name}), None => 0 }} }}"
+            )
+        },
+        // A bar that leads an arm after a comma opens no closure: no bar
+        // closes it.
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ match a.first() {{ None => 0, | Some({name}) => usize::from(*{name}) }} }}"
             )
         },
         |name| {
