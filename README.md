@@ -71,8 +71,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `units` | | package |
 | `cbor` | package | package |
 | `glob` | package | |
-| `webpush` | package | package |
-| `webauthn` · `ical` | | package |
+| `webauthn` · `ical` · `webpush` | | package |
 | `version` | | package |
 | `ci` | | package |
 

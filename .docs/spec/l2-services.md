@@ -369,7 +369,7 @@ whose work is another service's requests and answers; the others are in
   explain themselves through `problem` behind a feature. Vectors under
   `vectors/llm/`.
 
-## L2 `lunarlight-webpush` (Rust + PHP + TS)
+## L2 `lunarlight-webpush` (Rust + TS)
 
 - A Web Push message as the whole request a push service takes. A
   `Subscription` is the browser's `endpoint` with its keys `p256dh` and
@@ -394,11 +394,11 @@ whose work is another service's requests and answers; the others are in
   VAPID authorization was refused), or another status with its
   `Retry-After`. Errors explain themselves through `problem` behind a
   feature. Vectors under `vectors/webpush/`.
-- The PHP and TS packages write the same request and read the same
-  answer. The token is signed with `crypto-rustcrypto`'s ECDSA (OpenSSL in
-  PHP, WebCrypto in TS) and the payload sealed with its push sealer,
-  unless the caller hands in its own. Each answers its language's `http`
-  request, the sealed body as bytes, as the crate answers `Request`.
+- The TS package writes the same request and reads the same answer. The
+  token is signed with `crypto-rustcrypto`'s ECDSA, through WebCrypto,
+  and the payload sealed with its push sealer, unless the caller hands in
+  its own. It answers the `http` package's request, the sealed body as
+  bytes, as the crate answers `Request`.
 
 ## L2 `lunarlight-registry` (Rust only)
 
