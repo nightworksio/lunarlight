@@ -271,7 +271,10 @@ extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
         return;
     }
     let said = cases::this::<Timing>(call).and_then(|timing| {
-        bridge::timing(timing.into()).map_err(|failure| failure::failed(UNANSWERED, failure))
+        let kind: &str = timing.into();
+        // Made before it is known to be needed, as `words`' is.
+        let unanswered = failure::failed(UNANSWERED, kind);
+        bridge::timing(kind).or(Err(unanswered))
     });
     cases::answer(answered, said);
 }
@@ -314,13 +317,16 @@ extern "C" fn message(call: &mut ExecuteData, answered: &mut Zval) {
 ///
 /// # Errors
 ///
-/// An `Error` where the bridge knows no such refusal, which no case of the
-/// enum is.
+/// An `Error` that names the reason where the bridge knows no such
+/// refusal, which no case of the enum is. It is made before it is known to
+/// be needed, as a closure for it would be code no refusal runs.
 pub(crate) fn words(reason: Reason, what: &str, timing: Option<Timing>) -> PhpResult<String> {
+    let kind: &str = reason.into();
+    let unanswered = failure::failed(UNANSWERED, kind);
     let about = json!({ "what": what, "timing": timing.map(<&str>::from) });
-    bridge::refused(reason.into(), &about.to_string())
+    bridge::refused(kind, &about.to_string())
         .map(|refusal| refusal.message)
-        .map_err(|failure| failure::failed(UNANSWERED, failure))
+        .or(Err(unanswered))
 }
 
 #[cfg(feature = "webhook-sign")]
@@ -339,12 +345,15 @@ extern "C" fn unsigned_message(call: &mut ExecuteData, answered: &mut Zval) {
 ///
 /// # Errors
 ///
-/// An `Error` where the bridge knows no such refusal, which no case of the
-/// enum is.
+/// An `Error` that names the reason where the bridge knows no such
+/// refusal, which no case of the enum is, made before it is known to be
+/// needed, as `words`' is.
 pub(crate) fn unsigned_words(reason: UnsignedReason) -> PhpResult<String> {
-    bridge::refused_to_sign(reason.into())
+    let kind: &str = reason.into();
+    let unanswered = failure::failed(UNANSWERED, kind);
+    bridge::refused_to_sign(kind)
         .map(|refusal| refusal.message)
-        .map_err(|failure| failure::failed(UNANSWERED, failure))
+        .or(Err(unanswered))
 }
 
 /// Why the bridge did not know a case of the extension's own, which no

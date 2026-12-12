@@ -144,7 +144,9 @@ impl Signer {
 /// it could not read, which no caller can have caused: an `Error` that
 /// names its kind.
 fn unsigned(failure: &Failure) -> PhpException {
-    let unknown = || failure::failed("the engine would not sign for no reason PHP knows", failure);
+    // Made before it is known to be needed, as a refusal is rare and a
+    // closure for it would be code no refusal runs.
+    let unknown = failure::failed("the engine would not sign for no reason PHP knows", failure);
     let reason = UnsignedReason::try_from(failure.kind).ok();
-    reason.map_or_else(unknown, |reason| Unsigned::thrown(reason, &failure.message))
+    reason.map_or(unknown, |reason| Unsigned::thrown(reason, &failure.message))
 }

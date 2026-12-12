@@ -100,10 +100,12 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// asked, which no caller can have caused: an `Error` that names its kind.
 fn refusal(failure: &Failure) -> PhpException {
     let said = |name: &str| failure.detail.get(name).and_then(Value::as_str);
-    let unknown = || failure::failed("the engine refused for no reason PHP knows", failure);
+    // Made before it is known to be needed, as a refusal is rare and a
+    // closure for it would be code no refusal runs.
+    let unknown = failure::failed("the engine refused for no reason PHP knows", failure);
     let reason = Reason::try_from(failure.kind).ok();
     let timing = said("timing").map(Timing::try_from).transpose().ok();
-    reason.zip(timing).map_or_else(unknown, |(reason, timing)| {
+    reason.zip(timing).map_or(unknown, |(reason, timing)| {
         Refused::thrown(
             reason,
             said("what").map(str::to_owned),

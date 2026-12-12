@@ -84,11 +84,41 @@ final class FailuresTest extends TestCase
         } catch (Error $failed) {
             self::assertSame("the date cannot be read: format('u') answered no microseconds", $failed->getMessage());
         }
+        $timeless = new class ('2026-01-01T00:00:00Z') extends DateTimeImmutable {
+            #[\ReturnTypeWillChange]
+            public function getTimestamp(): mixed
+            {
+                return 'soon';
+            }
+        };
+        try {
+            $verifier->verify([], '', null, $timeless);
+            self::fail('the date was read');
+        } catch (Error $failed) {
+            self::assertSame('the date cannot be read: getTimestamp() answered no whole number', $failed->getMessage());
+        }
         try {
             $verifier->verify([], '', null, new DateTimeImmutable('2026-01-01T00:00:00.5Z'));
             self::fail('nothing was signed');
         } catch (Refused $refused) {
             self::assertSame('missing', $refused->reason->value, 'a date that says it is read');
+        }
+    }
+
+    public function testWhatIsNoDateOrADateBeyondTheEnginesYearsIsRefused(): void
+    {
+        $verifier = new Verifier('stripe', 'whsec_' . 'n0t-a-real-one');
+        foreach ([
+            ['2026-01-01T00:00:00Z', 'a DateTimeInterface was expected'],
+            [new DateTimeImmutable('@0')->setDate(10_000, 1, 1), 'the date is outside the years the engine reads'],
+            [new DateTimeImmutable('@0')->setDate(-10_000, 1, 1), 'the date is outside the years the engine reads'],
+        ] as [$now, $message]) {
+            try {
+                $verifier->verify([], '', null, $now);
+                self::fail('the date was read');
+            } catch (TypeError $refused) {
+                self::assertSame($message, $refused->getMessage());
+            }
         }
     }
 
