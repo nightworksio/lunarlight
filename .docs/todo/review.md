@@ -569,3 +569,10 @@ taken until they do.
       the PHP twins agreeing but are not holes, which P4.0 forbids.
       Change: none if the owner counts agreement as a fix; otherwise
       they are passed over by vector instead.
+- [ ] **Q18.11 A test that needs `Temporal` runs somewhere.** (agent:
+      `lunarlight-architect`, S) ical's test that no zone changes twice
+      within its 6-hour step walks the changes with `Temporal`, which
+      Node 24 lacks, so CI skips it. The packages promise Node 24, which
+      CI tests. Change: the pnpm action takes a Node version, and one TS
+      job on Node 26 (LTS) runs the tests that need it, failing where
+      one skips.
