@@ -134,6 +134,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extension: "true"
+          tools: bindings/php/tests
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/php-ext.sh
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
@@ -167,6 +168,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extension: "true"
+          tools: bindings/php/tests
       - run: .github/scripts/php-ext.sh vectors
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
@@ -199,6 +201,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extension: "true"
+          tools: bindings/php/tests
           thread-safe: "true"
       # A PHP that says it is not thread-safe would pass every step here
       # without proving anything of ZTS.
@@ -230,6 +233,7 @@ jobs:
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           extension: "true"
+          tools: ""
       - run: .github/scripts/install-tool.sh cargo-hack
       - run: .github/scripts/php-ext.sh features
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
@@ -258,7 +262,7 @@ jobs:
       tiers: coverage mutants
       working-directory: bindings/php
       cache: false
-      php-tools: packages/php/tools
+      php-tools: bindings/php/tests
       coverage-setup: php-ext
       coverage: ../../.github/scripts/php-ext.sh coverage
       mutants-setup: php-ext

@@ -53,17 +53,13 @@ for component in locale messageformat redact statement webhook; do
 done
 [[ "$failed" == 0 ]] || exit "$failed"
 
-tools="packages/php/tools"
-installed="${tools}/vendor/composer/installed.json"
-if [[ ! -f "$installed" || "${tools}/composer.lock" -nt "$installed" ]]; then
-  composer --working-dir="$tools" install --no-interaction --no-progress --quiet
-  touch "$installed"
-fi
-build="${tools}/build/ext-lunarlight"
+tests="${PWD}/bindings/php/tests"
+tools="$(bindings/php/tests/tools.sh)"
+build="${tests}/build"
 mkdir -p "$build"
 cat > "${build}/phpunit.xml" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
-<phpunit bootstrap="${PWD}/bindings/php/tests/bootstrap.php" cacheDirectory="${build}/phpunit"
+<phpunit bootstrap="${tests}/bootstrap.php" cacheDirectory="${build}/phpunit"
          beStrictAboutOutputDuringTests="true" failOnEmptyTestSuite="true" failOnRisky="true"
          failOnWarning="true" failOnDeprecation="true" failOnNotice="true" failOnSkipped="true">
   <php>
@@ -72,8 +68,12 @@ cat > "${build}/phpunit.xml" <<XML
     <ini name="zend.assertions" value="1"/>
   </php>
   <testsuites>
-    <testsuite name="ext-lunarlight"><directory>${PWD}/bindings/php/tests</directory></testsuite>
+    <testsuite name="ext-lunarlight">
+      <directory>${tests}</directory>
+      <exclude>${tests}/vendor</exclude>
+      <exclude>${build}</exclude>
+    </testsuite>
   </testsuites>
 </phpunit>
 XML
-php -d "extension=${library}" "${tools}/vendor/bin/phpunit" -c "${build}/phpunit.xml" "${picked[@]}"
+php -d "extension=${library}" "${tools}/phpunit" -c "${build}/phpunit.xml" "${picked[@]}"

@@ -7,8 +7,8 @@ namespace Lunarlight\Native\Tests;
 use Lunarlight\Native\Statement\Format;
 use Lunarlight\Native\Statement\Options;
 use Lunarlight\Native\Statement\Reader;
-use Lunarlight\Tools\Files;
-use Lunarlight\Tools\Vector;
+use Lunarlight\Tests\Support\Files;
+use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\TestCase;
 
 /**

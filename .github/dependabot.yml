@@ -71,6 +71,24 @@ updates:
       prefix: build
       include: scope
 
+  # The tools the extension's PHP tests are run, analysed and formatted with.
+  - package-ecosystem: composer
+    directory: /bindings/php/tests
+    target-branch: next
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      php-ext-tests:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: build
+      include: scope
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: next

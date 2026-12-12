@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-// The tests of the extension run on the tools every package shares, with the
-// classes of the packages beside them: the extension throws their exceptions.
+// The tests of the extension run on tools of their own, installed beside them from
+// `composer.json`, and load no package: every class they test is one the extension registers.
 
-require __DIR__ . '/../../../packages/php/tools/bootstrap.php';
-
-$loader = require __DIR__ . '/../../../packages/php/tools/vendor/autoload.php';
+$loader = require __DIR__ . '/vendor/autoload.php';
 assert($loader instanceof Composer\Autoload\ClassLoader);
 $loader->addPsr4('Lunarlight\\Native\\Tests\\', __DIR__);
+$loader->addPsr4('Lunarlight\\Tests\\Support\\', __DIR__ . '/Support');

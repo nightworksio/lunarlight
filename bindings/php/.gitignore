@@ -1,2 +1,5 @@
 /target/
 /mutants.out*/
+# What tests/tools.sh installs, and what the tests and their tools write.
+/tests/vendor/
+/tests/build/

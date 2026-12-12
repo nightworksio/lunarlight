@@ -188,6 +188,7 @@ jobs:
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           extension: "true"
+          tools: bindings/php/tests
       - run: .github/scripts/install-tool.sh cargo-mutants
       - working-directory: bindings/php
         env:

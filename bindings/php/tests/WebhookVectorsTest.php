@@ -14,11 +14,11 @@ use Lunarlight\Native\Webhook\Sent;
 use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verified;
 use Lunarlight\Native\Webhook\Verifier;
-use Lunarlight\Tools\Input;
-use Lunarlight\Tools\Vector;
-use Lunarlight\Tools\VectorsTestCase;
+use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\Remembered;
+use Lunarlight\Tests\Support\Vector;
+use Lunarlight\Tests\Support\VectorsTestCase;
 use Lunarlight\Webhook\Refused;
-use Lunarlight\Webhook\Tests\FakeSeen;
 use Lunarlight\Webhook\Unsigned;
 use RuntimeException;
 
@@ -58,7 +58,7 @@ final class WebhookVectorsTest extends VectorsTestCase
                 default => self::signed($input, $headers, $body, $now),
             };
             if ($input->has('seen')) {
-                $verified = $verified->once(new FakeSeen(...$input->texts('seen')), $now);
+                $verified = $verified->once(new Remembered(...$input->texts('seen')), $now);
             }
         } catch (Refused $refused) {
             $timing = $refused->timing === null ? [] : ['timing' => $refused->timing->value];

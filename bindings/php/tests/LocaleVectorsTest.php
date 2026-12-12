@@ -11,8 +11,8 @@ use Lunarlight\Native\Locale\AcceptLanguage;
 use Lunarlight\Native\Locale\Languages;
 use Lunarlight\Native\Locale\Range;
 use Lunarlight\Native\Locale\Tag;
-use Lunarlight\Tools\Input;
-use Lunarlight\Tools\VectorsTestCase;
+use Lunarlight\Tests\Support\Input;
+use Lunarlight\Tests\Support\VectorsTestCase;
 
 /**
  * Every vector under `vectors/locale/`, answered by the extension's classes as the crate's own

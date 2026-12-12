@@ -109,13 +109,16 @@ which a run for each mutant leaves out: a quick test holds what they hold.
 Each runs `vectors.sh` with that library, which checks that PHP loads it
 and that every component it carries registers the main workspace's version,
 which each component's manifest takes. It then runs the tests under `tests/`
-with the extension loaded, on the tools the PHP packages share in
-`packages/php/tools`: the vectors of every component it carries, answered by
-its native classes as the crates' own runners answer them, and the tests
-above. Webhook's package passes over the ID tokens and the cases that name
-which time is not accepted, a critical header or an unfit key, which its own
-code does not tell apart; the extension answers every one. Redact's runner
-passes over `learned/`, which the extension has no class for.
+with the extension loaded: the vectors of every component it carries,
+answered by its native classes as the crates' own runners answer them, and
+the tests above. They run on tools of their own, which `tests/tools.sh`
+installs from `tests/composer.json`, with what they share in
+`tests/Support/`, and load no Composer package of this repository:
+`tests/NoPackageTest.php` fails where a class or a file of one is in reach.
+Webhook's package passes over the ID tokens and the cases that name which
+time is not accepted, a critical header or an unfit key, which its own code
+does not tell apart; the extension answers every one. Redact's runner passes
+over `learned/`, which the extension has no class for.
 
 `library.sh` builds the library `vectors.sh` loads where it is run by
 itself, and prints where it is. Where `LUNARLIGHT_PHP_EXTENSION` names one

@@ -38,8 +38,11 @@ class Lockfiles(unittest.TestCase):
         for path in ["Cargo.lock", "bindings/php/Cargo.lock", "fuzz/Cargo.lock",
                      "standalone/lunarlight-store-fastly-kv/Cargo.lock",
                      "packages/ts/redact/test/rust/probe/Cargo.lock", "packages/ts/pnpm-lock.yaml",
-                     "packages/php/tools/composer.lock", ".github/workerd/package-lock.json"]:
+                     "packages/php/tools/composer.lock", "bindings/php/tests/composer.lock",
+                     ".github/workerd/package-lock.json"]:
             self.assertIn(path, read)
+        # What the extension's tests run on ships with no release.
+        self.assertEqual(purposes["bindings/php/tests/composer.lock"], "tooling")
         self.assertEqual(read["fuzz/Cargo.lock"], "cargo")
         self.assertEqual(read["packages/ts/pnpm-lock.yaml"], "pnpm")
         # The projects kit.yml holds the kit to are tooling, whatever their kind.

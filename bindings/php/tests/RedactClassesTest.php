@@ -13,7 +13,7 @@ use Lunarlight\Native\Redact\Keys;
 use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Redact\Report;
 use Lunarlight\Native\Redact\Shape;
-use Lunarlight\Tools\Tables;
+use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;

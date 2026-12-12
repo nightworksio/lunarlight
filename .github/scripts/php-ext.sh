@@ -50,10 +50,10 @@ step() {
   echo "php-ext: ${name}"
   case "$name" in
     # The extension's PHP, its stub and its tests, held to the length of a
-    # line the packages are held to (packages/php/tools/width.php).
+    # line SonarCloud holds PHP to (bindings/php/tests/width.php).
     fmt)
       cargo fmt --check "${manifest[@]}"
-      php packages/php/tools/width.php bindings/php
+      php bindings/php/tests/width.php bindings/php
       ;;
     # The default features, which are every component, and all of them, so a
     # feature the default leaves out is read too.
