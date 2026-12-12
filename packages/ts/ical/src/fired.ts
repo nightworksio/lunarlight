@@ -6,6 +6,7 @@ import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-b
 import type { Alarm } from './alarm.ts';
 import type { Event } from './event.ts';
 import { type Occurrence, Window, expand } from './expand.ts';
+import { nanosAt, wholeSecondOf } from './instant.ts';
 import type { Component } from './tree.ts';
 import { Duration, held } from './value.ts';
 import { DAY } from './walk.ts';
@@ -65,13 +66,11 @@ function shifted(zone: Zone, base: number, length: Duration, times: number): num
 
 /** The firings found so far, at most one past {@link MOST_FIRINGS}. */
 class Found {
-    readonly #from: number;
-    readonly #until: number;
+    readonly #window: Window;
     readonly fired: [number, Firing][] = [];
 
     constructor(window: Window) {
-        this.#from = window.from.getTime() / 1000;
-        this.#until = window.until.getTime() / 1000;
+        this.#window = window;
     }
 
     /**
@@ -87,8 +86,8 @@ class Found {
     ): void {
         const [count, every] = alarm.repeat() ?? ONCE;
         const step = secondsOf(every);
-        // The seconds from the first time it fires to the window.
-        const gap = this.#from - first;
+        // The whole seconds from the first time it fires to the window.
+        const gap = wholeSecondOf(this.#window.from) - first;
         let skipped = 0;
         if (step !== 0) {
             // Seconds are exact, so the first repeat in the window is known; days on a clock are a
@@ -101,10 +100,10 @@ class Found {
                 return;
             }
             const at = shifted(zone, first, every, repeat);
-            if (at === undefined || at >= this.#until) {
+            if (at === undefined || nanosAt(at) >= this.#window.until) {
                 return;
             }
-            if (at >= this.#from) {
+            if (nanosAt(at) >= this.#window.from) {
                 const moment = new Date(at * 1000);
                 this.fired.push([at, { at: moment, event, occurrence, alarm, index, repeat }]);
             } else if (step === 0) {
@@ -136,10 +135,11 @@ export function fired(
             ahead = Math.max(ahead, -offset);
         }
     }
-    const [from, until] = [window.from.getTime() / 1000, window.until.getTime() / 1000];
+    // Widened by whole seconds from the whole seconds of each bound, as the crate widens it.
+    const [from, until] = [wholeSecondOf(window.from), wholeSecondOf(window.until)];
     const widened = new Window(
-        new Date(Math.max(from - back - SLACK, EARLIEST_TIMESTAMP) * 1000),
-        new Date(Math.min(until + ahead + SLACK, LATEST_TIMESTAMP) * 1000),
+        nanosAt(Math.max(from - back - SLACK, EARLIEST_TIMESTAMP)),
+        nanosAt(Math.min(until + ahead + SLACK, LATEST_TIMESTAMP)),
         window.floating,
     );
     const expansion = expand(calendar, widened, lookup);

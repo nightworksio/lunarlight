@@ -91,9 +91,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
     // VTIMEZONE written from `Intl`'s offsets; alarms read and fired, free/busy answers read and
-    // written, and busy times merged. UTF-8 and a date's days from 1970 are `bytes`', the rest of
-    // the calendar's counts and the database's zones `schedule`'s.
-    ical: 15_700,
+    // written, and busy times merged, a window's bounds and busy times to the nanosecond. UTF-8 and
+    // a date's days from 1970 are `bytes`', the rest of the calendar's counts and the database's
+    // zones `schedule`'s.
+    ical: 15_900,
     // The whole reader, each value with its span and each key written twice, the limits it reads
     // within, JSON Pointer read, written and resolved, the compact writer, which keeps a stack of
     // its own, and a number read as a span of time in decimal; its bytes are read as text by

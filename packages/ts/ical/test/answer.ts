@@ -195,9 +195,31 @@ function present(parts: Record<string, unknown>): Fields {
     return Object.fromEntries(Object.entries(parts).filter(([, value]) => value !== undefined));
 }
 
-/** An instant as the vectors write one: to the second, in UTC, with `Z`. */
-function instantOf(at: Date): string {
-    return `${at.toISOString().slice(0, 19)}Z`;
+/**
+ * An instant as the vectors write one, as `jiff` writes a timestamp: in UTC, with `Z`, to the
+ * second and a part of one where it has one, its digits to the last that is not zero.
+ */
+function instantOf(at: Date | bigint): string {
+    if (typeof at !== 'bigint') {
+        return `${at.toISOString().slice(0, 19)}Z`;
+    }
+    const nanos = ((at % 1_000_000_000n) + 1_000_000_000n) % 1_000_000_000n;
+    const second = new Date(Number((at - nanos) / 1_000_000n)).toISOString().slice(0, 19);
+    const part = String(nanos).padStart(9, '0').replace(/0+$/u, '');
+    return `${second}${part === '' ? '' : `.${part}`}Z`;
+}
+
+/**
+ * The nanoseconds from 1970 to the instant `written` names, as the vectors write one: as RFC 3339
+ * writes it, its part of a second to the nanosecond, which a `Date` would cut to the millisecond.
+ */
+function nanosOf(written: string): bigint {
+    const found = /^(.*:\d{2})(?:\.(\d{1,9}))?([Zz]|[+-]\d{2}:\d{2})$/u.exec(written);
+    const millis = found === null ? Number.NaN : Date.parse(`${found[1] ?? ''}${found[3] ?? ''}`);
+    if (found === null || Number.isNaN(millis)) {
+        throw new TypeError(`${written} is no instant`);
+    }
+    return BigInt(millis) * 1_000_000n + BigInt((found[2] ?? '').padEnd(9, '0'));
 }
 
 /** `alarm` as the vectors write one, with the parts it has. */
@@ -471,8 +493,8 @@ function answered(value: unknown): FreeBusy {
         }
         answer = answer.withPeriod({
             kind,
-            from: new Date(text(stretch['from'])),
-            until: new Date(text(stretch['until'])),
+            from: nanosOf(text(stretch['from'])),
+            until: nanosOf(text(stretch['until'])),
         });
     }
     for (const property of list(input['extra'])) {
@@ -539,8 +561,8 @@ function occurrenceOf(occurrence: Occurrence): Fields {
 /** The window an `expand/`, `alarm/` or `busy/` case asks about. */
 function windowOf(input: Fields): Window {
     return new Window(
-        new Date(text(input['from'])),
-        new Date(text(input['until'])),
+        nanosOf(text(input['from'])),
+        nanosOf(text(input['until'])),
         optional(input['floating']),
     );
 }

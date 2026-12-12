@@ -4,6 +4,7 @@
 
 import { IcalError } from './error.ts';
 import { EVENT, Event, type Range, type Rdate } from './event.ts';
+import { epochNanos, nanosAt, secondBefore, wholeSecondOf } from './instant.ts';
 import type { Rule } from './rule.ts';
 import type { Component } from './tree.ts';
 import { Duration, When, held, wallParts, wallSeconds } from './value.ts';
@@ -16,22 +17,36 @@ export const MOST_OCCURRENCES = 10_000;
 /**
  * The stretch of time occurrences are asked for, from `from` up to but not including `until`, and
  * the zone a day and a time with none are read in, by its IANA name: UTC unless it is given.
+ *
+ * Its bounds are held to the nanosecond, as nanoseconds from 1970, as the Rust crate holds them: a
+ * bound a part of a millisecond past a second leaves out what is at that second, where a `Date`
+ * would cut the part off and keep it. Each is given as a `Date` or as those nanoseconds.
  */
 export class Window {
-    readonly from: Date;
-    readonly until: Date;
+    /** Where it starts, in nanoseconds from 1970. */
+    readonly from: bigint;
+    /** Where it ends, which is not in it, in nanoseconds from 1970. */
+    readonly until: bigint;
     readonly floating: string;
 
-    constructor(from: Date, until: Date, floating = 'UTC') {
-        this.from = from;
-        this.until = until;
+    /** @throws {RangeError} where a bound is an invalid `Date`, which is no instant */
+    constructor(from: Date | bigint, until: Date | bigint, floating = 'UTC') {
+        this.from = typeof from === 'bigint' ? from : epochNanos(from);
+        this.until = typeof until === 'bigint' ? until : epochNanos(until);
         this.floating = floating;
     }
 
-    /** Whether something from `start` to `end`, in seconds, is in it at all. */
+    /**
+     * Whether something from `start` to `end`, whole seconds, is in it at all: it starts before the
+     * window ends and ends after it starts, or, taking no time, is at the window's start or after.
+     *
+     * @internal
+     */
     holds(start: number, end: number): boolean {
-        const [from, until] = [this.from.getTime() / 1000, this.until.getTime() / 1000];
-        return start < until && (end > from || (end === start && start >= from));
+        const [starts, ends] = [nanosAt(start), nanosAt(end)];
+        return (
+            starts < this.until && (ends > this.from || (ends === starts && starts >= this.from))
+        );
     }
 }
 
@@ -324,8 +339,8 @@ class Expanding {
         // override moves one later, to the last whole second before the window's end less the
         // furthest one moves one earlier. On the wall clock it is walked on, that is from the
         // earliest with the least offset near it to the latest with the greatest.
-        const earliest = Math.trunc(this.#window.from.getTime() / 1000) - lasts - later;
-        const latest = Math.ceil(this.#window.until.getTime() / 1000) - 1 - earlier;
+        const earliest = wholeSecondOf(this.#window.from) - lasts - later;
+        const latest = secondBefore(this.#window.until) - earlier;
         const ends = {
             from: earliest + frame.zone.offsets(earliest)[0],
             last: latest + frame.zone.offsets(latest)[1],
@@ -423,7 +438,7 @@ export function expand(
         .components()
         .filter((component) => component.name() === EVENT)
         .map((component) => [component, Event.read(component)]);
-    const byDays = (at: Date): number => Math.floor(at.getTime() / 1000 / DAY);
+    const byDays = (at: bigint): number => Math.floor(wholeSecondOf(at) / DAY);
     const starts = events.flatMap(([, event]) => {
         const start = event.start();
         return start === undefined ? [] : [Math.floor(wallSeconds(start) / DAY)];

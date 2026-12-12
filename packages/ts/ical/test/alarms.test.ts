@@ -40,6 +40,11 @@ function window(from: string, until: string): Window {
     return new Window(new Date(from), new Date(until));
 }
 
+/** The nanoseconds from 1970 to the instant `at` names, to the millisecond. */
+function nanos(at: string): bigint {
+    return BigInt(Date.parse(at)) * 1_000_000n;
+}
+
 /** An `IcalError` of `kind`, on `line`. */
 function refusal(kind: string, line?: number): unknown {
     return expect.objectContaining({ name: 'IcalError', kind, line });
@@ -255,13 +260,13 @@ test('busy times are merged by type, cut to the window, and say where a bound cu
         periods: [
             {
                 kind: 'BUSY',
-                from: new Date('2026-12-24T00:00:00Z'),
-                until: new Date('2026-12-24T04:00:00Z'),
+                from: nanos('2026-12-24T00:00:00Z'),
+                until: nanos('2026-12-24T04:00:00Z'),
             },
             {
                 kind: 'BUSY-TENTATIVE',
-                from: new Date('2026-12-24T01:00:00Z'),
-                until: new Date('2026-12-24T03:00:00Z'),
+                from: nanos('2026-12-24T01:00:00Z'),
+                until: nanos('2026-12-24T03:00:00Z'),
             },
         ],
         cutShort: false,
@@ -274,18 +279,18 @@ test('a free/busy answer is read, written one line for each type, and read back'
         .withEnd(new Date('2026-12-25T00:00:00Z'))
         .withPeriod({
             kind: 'BUSY-TENTATIVE',
-            from: new Date('2026-12-24T12:00:00Z'),
-            until: new Date('2026-12-24T13:00:00Z'),
+            from: nanos('2026-12-24T12:00:00Z'),
+            until: nanos('2026-12-24T13:00:00Z'),
         })
         .withPeriod({
             kind: 'BUSY',
-            from: new Date('2026-12-24T10:00:00Z'),
-            until: new Date('2026-12-24T11:00:00Z'),
+            from: nanos('2026-12-24T10:00:00Z'),
+            until: nanos('2026-12-24T11:00:00Z'),
         })
         .withPeriod({
             kind: 'BUSY',
-            from: new Date('2026-12-24T09:00:00Z'),
-            until: new Date('2026-12-24T10:00:00Z'),
+            from: nanos('2026-12-24T09:00:00Z'),
+            until: nanos('2026-12-24T10:00:00Z'),
         })
         .withProperty(Property.raw('ORGANIZER', 'mailto:jane@example.com'))
         .withComponent(new Component('x-note'));
@@ -351,7 +356,11 @@ test('a time of a free/busy answer is a moment in UTC, and in four digits of yea
     for (const answer of [
         FreeBusy.new('u', ancient),
         FreeBusy.new('u', NOW).withEnd(ancient),
-        FreeBusy.new('u', NOW).withPeriod({ kind: 'BUSY', from: ancient, until: NOW }),
+        FreeBusy.new('u', NOW).withPeriod({
+            kind: 'BUSY',
+            from: BigInt(ancient.getTime()) * 1_000_000n,
+            until: nanos('2026-12-03T10:00:00Z'),
+        }),
     ]) {
         expect(() => answer.toComponent()).toThrow(refusal('year'));
     }

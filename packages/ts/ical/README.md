@@ -56,14 +56,18 @@ for (const read of Calendar.read(bytes, new Limits().properties(10_000)).events(
   one refused as `zone`. A rule names at most 10,000 times, none before the
   earliest that can reach the window, and examines at most a 400-year cycle
   of days; an expansion answers at most 10,000 occurrences, and says when a
-  bound cut it short. `withTimeZones(lookup)`
+  bound cut it short. A window's bounds are each a `Date` or nanoseconds
+  from 1970 in a `bigint`, and are held to the nanosecond, as the crate holds
+  them. `withTimeZones(lookup)`
   and `timeZone` write a `VTIMEZONE` for the years the events span.
 - `calendar.alarms(window, lookup)` lists the instants the alarms fire at
   within the window, a length's days on the clock of the event's times, for
   each time the event happens and with their repeats, none for a cancelled
   event, at most 10,000. `calendar.busy(window, lookup)` gives the stretches
   the events take: not a `TRANSPARENT` or `CANCELLED` one, `BUSY-TENTATIVE`
-  apart, cut to the window and merged where they overlap or touch.
+  apart, cut to the window and merged where they overlap or touch, each
+  `BusyPeriod` from and until nanoseconds from 1970, as a window's bounds
+  are; a free/busy answer writes them to the second.
 - `escaped`, `unescaped` and `fold` are what the writer uses: a text escaped
   as RFC 5545 asks, and a line folded at 75 octets of UTF-8, never inside a
   character. A parameter's value is written with RFC 6868's `^n`, `^'` and

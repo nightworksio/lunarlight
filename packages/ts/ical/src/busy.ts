@@ -4,6 +4,7 @@
 import { upper } from '@nightworksio/lunarlight-bytes';
 
 import type { Occurrence, Window } from './expand.ts';
+import { epochNanos } from './instant.ts';
 
 /** What a stretch of time is, as `FBTYPE` says, by the word RFC 5545 writes it as. */
 export type BusyType = 'FREE' | 'BUSY' | 'BUSY-UNAVAILABLE' | 'BUSY-TENTATIVE';
@@ -21,11 +22,20 @@ export function busyTypeOf(word: string): BusyType {
     return BUSY_TYPES.find((kind) => kind === upper(word)) ?? 'BUSY';
 }
 
-/** A stretch of time of one type, from an instant up to but not including another. */
+/**
+ * A stretch of time of one type, from an instant up to but not including another, each in
+ * nanoseconds from 1970: a stretch cut to a {@link Window} starts or ends where the window does,
+ * which may be a part of a millisecond past a second.
+ */
 export interface BusyPeriod {
     readonly kind: BusyType;
-    readonly from: Date;
-    readonly until: Date;
+    readonly from: bigint;
+    readonly until: bigint;
+}
+
+/** Which of `a` and `b` comes first, as a sort compares them. */
+function earlier(a: bigint, b: bigint): number {
+    return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** The stretches a calendar's events take within a window, and whether a bound cut it short. */
@@ -42,20 +52,20 @@ export interface Busy {
 export function merged(periods: readonly BusyPeriod[]): BusyPeriod[] {
     const rank = (period: BusyPeriod): number => BUSY_TYPES.indexOf(period.kind);
     const sorted = periods
-        .filter((period) => period.until.getTime() > period.from.getTime())
-        .sort((a, b) => rank(a) - rank(b) || a.from.getTime() - b.from.getTime());
+        .filter((period) => period.until > period.from)
+        .sort((a, b) => rank(a) - rank(b) || earlier(a.from, b.from));
     const out: BusyPeriod[] = [];
     for (const period of sorted) {
         const last = out.at(-1);
-        if (last?.kind === period.kind && period.from.getTime() <= last.until.getTime()) {
-            const until = Math.max(last.until.getTime(), period.until.getTime());
-            out[out.length - 1] = { kind: last.kind, from: last.from, until: new Date(until) };
+        if (last?.kind === period.kind && period.from <= last.until) {
+            const until = last.until > period.until ? last.until : period.until;
+            out[out.length - 1] = { kind: last.kind, from: last.from, until };
         } else {
             out.push(period);
         }
     }
     // The sort is stable, so periods that start together keep the order of their kinds.
-    return out.sort((a, b) => a.from.getTime() - b.from.getTime());
+    return out.sort((a, b) => earlier(a.from, b.from));
 }
 
 /**
@@ -68,10 +78,11 @@ export function busy(occurrences: readonly Occurrence[], window: Window): BusyPe
     for (const occurrence of occurrences) {
         const [status, transparency] = [occurrence.event.status(), occurrence.event.transparency()];
         if (transparency !== 'TRANSPARENT' && status !== 'CANCELLED') {
+            const [starts, ends] = [epochNanos(occurrence.starts), epochNanos(occurrence.ends)];
             periods.push({
                 kind: status === 'TENTATIVE' ? 'BUSY-TENTATIVE' : 'BUSY',
-                from: new Date(Math.max(occurrence.starts.getTime(), window.from.getTime())),
-                until: new Date(Math.min(occurrence.ends.getTime(), window.until.getTime())),
+                from: starts > window.from ? starts : window.from,
+                until: ends < window.until ? ends : window.until,
             });
         }
     }

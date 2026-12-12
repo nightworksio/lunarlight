@@ -5,6 +5,7 @@ import { LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
 
 import { type BusyPeriod, BUSY_TYPES, busyTypeOf, merged } from './busy.ts';
 import { IcalError } from './error.ts';
+import { dateAt, epochNanos, nanosAt } from './instant.ts';
 import { Component, Property } from './tree.ts';
 import { Period, readWhen, writtenUtc } from './value.ts';
 import { DAY } from './walk.ts';
@@ -39,16 +40,16 @@ function periodOf(kind: BusyPeriod['kind'], value: string): BusyPeriod | undefin
     if (period === undefined || from === undefined) {
         return undefined;
     }
-    let until = period.end?.moment()?.getTime();
+    const ending = period.end?.moment();
+    let until = ending === undefined ? undefined : epochNanos(ending);
     const length = period.duration;
     if (length !== undefined) {
         // A day is 24 hours in UTC, whose clock never changes.
         const seconds = from.getTime() / 1000 + length.days * DAY + length.seconds;
-        until = seconds > LATEST_TIMESTAMP ? undefined : seconds * 1000;
+        until = seconds > LATEST_TIMESTAMP ? undefined : nanosAt(seconds);
     }
-    return until === undefined || until < from.getTime()
-        ? undefined
-        : { kind, from, until: new Date(until) };
+    const starts = epochNanos(from);
+    return until === undefined || until < starts ? undefined : { kind, from: starts, until };
 }
 
 /**
@@ -185,7 +186,7 @@ export class FreeBusy {
         for (const kind of BUSY_TYPES) {
             const written = periods
                 .filter((period) => period.kind === kind)
-                .map((period) => `${moment(period.from)}/${moment(period.until)}`);
+                .map((period) => `${moment(dateAt(period.from))}/${moment(dateAt(period.until))}`);
             if (written.length > 0) {
                 properties.push(
                     Property.raw('FREEBUSY', written.join(',')).withParam('FBTYPE', [kind]),

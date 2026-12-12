@@ -83,8 +83,8 @@ test('an occurrence says when and of which event', () => {
     );
     const asked = window('2026-01-05T00:00:00Z', '2026-01-06T00:00:00Z', 'Asia/Tokyo');
     expect([asked.from, asked.until, asked.floating]).toEqual([
-        new Date('2026-01-05T00:00:00Z'),
-        new Date('2026-01-06T00:00:00Z'),
+        1_767_571_200_000_000_000n,
+        1_767_657_600_000_000_000n,
         'Asia/Tokyo',
     ]);
     const [occurrence, ...rest] = file.occurrences(asked, database).occurrences;
@@ -94,6 +94,35 @@ test('an occurrence says when and of which event', () => {
     expect(occurrence?.ends).toEqual(new Date('2026-01-05T09:00:00Z'));
     expect(occurrence?.recurrenceId).toEqual(occurrence?.start);
     expect(occurrence?.end.zone()).toBe('Europe/Amsterdam');
+});
+
+test('a window is held to the nanosecond, given as one or as a date', () => {
+    // An event taking no time is in a window from its very instant, and not in one from a
+    // nanosecond after it, which a date would cut back to that instant.
+    const instant = event('DTSTART:20261224T000000Z');
+    const at = 1_798_070_400_000_000_000n;
+    const found = (from: bigint): number =>
+        instant.occurrences(new Window(from, at + 86_400_000_000_000n), database).occurrences
+            .length;
+    expect([found(at), found(at + 1n), found(at + 500_000n)]).toEqual([1, 0, 0]);
+    expect(new Window(new Date('2026-12-24T00:00:00.001Z'), at).from).toBe(at + 1_000_000n);
+    // One until a nanosecond after its instant holds it.
+    expect(instant.occurrences(new Window(at - 1n, at + 1n), database).occurrences).toHaveLength(1);
+    expect(instant.occurrences(new Window(at - 1n, at), database).occurrences).toHaveLength(0);
+    expect(() => new Window(new Date(Number.NaN), at)).toThrow(RangeError);
+});
+
+test('a window before 1970 is held to the nanosecond as well', () => {
+    // Its whole seconds are cut toward 1970, as the crate's are, and the last whole second before
+    // its end is the one before the part of a second where it has one.
+    const instant = event('DTSTART:19691231T235959Z');
+    const at = -1_000_000_000n;
+    const found = (from: bigint, until: bigint): number =>
+        instant.occurrences(new Window(from, until), database).occurrences.length;
+    expect([found(at, at + 1n), found(at + 1n, 0n), found(at - 1n, at)]).toEqual([1, 0, 0]);
+    expect([found(at - 500_000_000n, at - 1n), found(at - 2_000_000_000n, at + 1n)]).toEqual([
+        0, 1,
+    ]);
 });
 
 test('a zone neither knows is refused on the line that names it', () => {
