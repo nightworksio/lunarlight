@@ -156,9 +156,9 @@ const ITEM_KEYWORDS: &[&str] = &[
 ///   on, so a type here cannot have a method of its own by either name;
 /// - a credential held in a field of a tuple struct, or in a field or a
 ///   variant whose name is none of the listed words, is not recognised;
-/// - a type of [`BUILT_OVER_SECRETS`] is known by its name, wherever it
-///   is imported from; its declaration is judged in the workspace alone,
-///   so one of that name from outside it passes unread.
+/// - a type built over a secret, such as `Credential`, is known by its
+///   name, wherever it is imported from; its declaration is judged in the
+///   workspace alone, so one of that name from outside it passes unread.
 #[must_use]
 pub fn scan(file: &str, text: &str, unsafe_allowed: bool) -> Scan {
     let mut scanner = Scanner {
