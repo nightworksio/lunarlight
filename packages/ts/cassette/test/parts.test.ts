@@ -19,7 +19,7 @@ import { carries, held, masked } from '../src/credentials.ts';
 import { Given, Ids } from '../src/ids.ts';
 import { Marked, alone, covers, outside } from '../src/marker.ts';
 import { parsed, trimmed } from '../src/parse.ts';
-import { bytesIn, sameName } from '../src/text.ts';
+import { sameName } from '../src/text.ts';
 import { answered, answeredWith, asked, askedWith, exchange } from './make.ts';
 
 /** The character at `point`, written so that no source file holds one nobody sees. */
@@ -77,12 +77,6 @@ test('a name ignores the case of ASCII alone', () => {
     expect(lower('AZ az@[`{')).toBe('az az@[`{');
     expect(sameName(`${at(0x212a)}ey`, 'key')).toBe(false);
     expect(sameName('X-Key', 'x-KEY')).toBe(true);
-    expect([bytesIn(''), bytesIn('a'), bytesIn('é'), bytesIn('€'), bytesIn(at(0x1f600))]).toEqual([
-        0, 1, 2, 3, 4,
-    ]);
-    expect(bytesIn(at(0x7f) + at(0x80) + at(0x7ff) + at(0x800) + at(0xffff))).toBe(
-        1 + 2 + 2 + 3 + 3,
-    );
     expect(trimmed(' \t\n\r{} \n')).toBe('{}');
     expect(trimmed(`${at(0xa0)}{}`)).toBe(`${at(0xa0)}{}`);
 });

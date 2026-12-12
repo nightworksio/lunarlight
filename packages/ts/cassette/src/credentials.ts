@@ -2,10 +2,9 @@
 //
 // A list of this package's own, beside the keys of the redactor: the leak gate asks it, and what is
 // to find a fault in the scrubbing cannot have the same one.
-import { lower, trimmedWhite } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower, trimmedWhite } from '@nightworksio/lunarlight-bytes';
 
 import { REDACTED, alone } from './marker.ts';
-import { bytesIn } from './text.ts';
 
 /** Headers whose value is a credential. */
 export const HEADERS: ReadonlySet<string> = new Set([
@@ -93,6 +92,6 @@ export function masked(name: string, value: string): string {
 /** The credentials in the value of the header `name` that are long enough to be told apart. */
 export function held(name: string, value: string): string[] {
     return pieces(name, value)
-        .filter(([piece, secret]) => secret && bytesIn(piece) >= TELLING && !alone(piece))
+        .filter(([piece, secret]) => secret && byteLength(piece) >= TELLING && !alone(piece))
         .map(([piece]) => piece);
 }
