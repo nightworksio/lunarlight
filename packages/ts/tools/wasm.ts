@@ -71,19 +71,23 @@ function held(engine: Engine): Vector[] {
  * The vectors of a part of the engine the build carries. A build may leave out a part, as one with
  * `webhook` and without `webhook-id-token` leaves out the check of an ID token, and the package
  * answers that part with its own code: its cases are passed over here, and the build with the part
- * answers them.
+ * answers them. The cases of signing are passed over by every build here: the webhook package's own
+ * vectors sign each through the build with `webhook-sign`.
  */
 function carried(all: Vector[]): Vector[] {
-    if (glue.checkIdToken !== undefined) {
-        return all;
-    }
-    const kept = all.filter((vector) => !('id_token' in vector.input));
-    if (kept.length < all.length) {
-        console.log(
-            `wasm ${name}: passes over ${all.length - kept.length} cases of webhook-id-token, which the build leaves out`,
-        );
-    }
-    return kept;
+    const apart: readonly (readonly [string, string])[] = [
+        ...(glue.checkIdToken === undefined
+            ? [['id_token', 'webhook-id-token, which the build leaves out'] as const]
+            : []),
+        ['sign', 'signing, which the webhook package signs through webhook-sign'],
+    ];
+    return apart.reduce((kept, [key, why]) => {
+        const left = kept.filter((vector) => !(key in vector.input));
+        if (left.length < kept.length) {
+            console.log(`wasm ${name}: passes over ${kept.length - left.length} cases of ${why}`);
+        }
+        return left;
+    }, all);
 }
 
 async function inWorkerd(from: string): Promise<string[]> {
