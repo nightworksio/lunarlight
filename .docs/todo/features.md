@@ -741,6 +741,10 @@ the architecture table lands with the crate.
       - How long an answer is waited for, set by the caller apart from the
         statement and connect timeouts, as long as the caller likes; past
         it the connection is given up as a silent one is.
+      A column of another type is refused as a row brings it, as the
+      consumer's own reader did, so a query that answers no rows passes;
+      the idle check stays within the connect timeout, being a probe and
+      no answer.
 
 Not now, each with what would change that:
 
