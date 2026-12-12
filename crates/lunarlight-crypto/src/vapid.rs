@@ -358,14 +358,16 @@ impl Claims {
     }
 
     /// The claims as the token's payload: `aud`, `exp` and `sub`, in that
-    /// order, with nothing to escape in either text.
+    /// order, written as [`jws::Claims`] writes any JWT's, with nothing to
+    /// escape in either text. The three names differ, so it is written
+    /// whole.
     fn payload(&self) -> String {
-        format!(
-            r#"{{"aud":"{}","exp":{},"sub":"{}"}}"#,
-            self.audience,
-            self.expires,
-            self.subject.as_str()
-        )
+        jws::Claims::new()
+            .text("aud", &self.audience)
+            .number("exp", self.expires)
+            .text("sub", self.subject.as_str())
+            .written()
+            .unwrap_or_default()
     }
 }
 
