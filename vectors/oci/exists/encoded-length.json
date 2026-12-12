@@ -1,0 +1,20 @@
+{
+  "component": "oci",
+  "case": "exists/encoded-length",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "Content-Length",
+        "2"
+      ],
+      [
+        "Content-Encoding",
+        "gzip"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
