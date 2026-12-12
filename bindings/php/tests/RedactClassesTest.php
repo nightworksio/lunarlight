@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use ArrayObject;
+use DateTimeImmutable;
+use JsonSerializable;
 use Lunarlight\Native\Redact\Alike;
 use Lunarlight\Native\Redact\Keys;
 use Lunarlight\Native\Redact\Redactor;
@@ -12,12 +15,14 @@ use Lunarlight\Native\Redact\Shape;
 use Lunarlight\Tools\Tables;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use stdClass;
 use TypeError;
 
 /**
  * The extension's redact classes beyond what the vectors ask: the sets of keys and shapes that
- * ship, a report as an application reads it, an exception and bytes that are no text among the
- * values, and values compared as PHP holds them.
+ * ship, a report as an application reads it, an object as JSON writes it, a date and a case kept
+ * as they are, what cannot be read, an exception and bytes that are no text among the values,
+ * and values compared as PHP holds them.
  */
 final class RedactClassesTest extends TestCase
 {
@@ -55,6 +60,56 @@ final class RedactClassesTest extends TestCase
         self::assertSame(array_sum($fired), \count($report));
         self::assertSame(2, $report->count('known:DB'));
         self::assertSame(0, $report->count('nobody'));
+    }
+
+    public function testAnObjectIsWhatJsonWritesOfIt(): void
+    {
+        $redactor = new Redactor();
+        $object = new class implements JsonSerializable {
+            public function jsonSerialize(): mixed
+            {
+                return ['token' => 1, 'empty' => new stdClass(), 'part' => 1.0, 'bytes' => "\xFF"];
+            }
+        };
+        self::assertEquals(
+            (object) ['token' => '[REDACTED]', 'empty' => new stdClass(), 'part' => 1.0, 'bytes' => "\u{FFFD}"],
+            $redactor->value($object),
+        );
+        self::assertSame('a [REDACTED]', new Redactor(known: ['b'])->value(new class implements JsonSerializable {
+            public function jsonSerialize(): string
+            {
+                return 'a b';
+            }
+        }));
+        $object = new ArrayObject(['password' => 'x']);
+        self::assertEquals((object) ['password' => '[REDACTED]'], $redactor->value($object));
+        self::assertSame(7, $redactor->value(new class implements JsonSerializable {
+            public function jsonSerialize(): int
+            {
+                return 7;
+            }
+        }));
+        $date = new DateTimeImmutable();
+        self::assertSame([$date, Suit::Hearts], $redactor->value([$date, Suit::Hearts]));
+    }
+
+    public function testWhatCannotBeReadIsRemoved(): void
+    {
+        $redactor = new Redactor();
+        $report = new Report();
+        $cycle = new stdClass();
+        $cycle->self = $cycle;
+        $broken = new class implements JsonSerializable {
+            public function jsonSerialize(): never
+            {
+                throw new RuntimeException('no');
+            }
+        };
+        self::assertSame(
+            ['[REDACTED]', '[REDACTED]', '[REDACTED]'],
+            $redactor->value([$cycle, $broken, STDERR], $report),
+        );
+        self::assertSame(['overlong' => 3], $report->toArray());
     }
 
     public function testAnExceptionKeepsWhatIsSafeOfIt(): void
@@ -108,4 +163,10 @@ final class RedactClassesTest extends TestCase
             );
         }
     }
+}
+
+/** A case of an enum, which a value keeps as it is. */
+enum Suit
+{
+    case Hearts;
 }
