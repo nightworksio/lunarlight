@@ -9,10 +9,16 @@ import {
     withoutCredentials,
 } from '@nightworksio/lunarlight-secret';
 
-/** How far a request got before it went unanswered, by the name it has in every language. */
-export type Unanswered = 'refused' | 'unconnected' | 'broken' | 'timed_out';
+/**
+ * How far a request got before it went unanswered, by the name it has in every language.
+ * `unsendable` is a request no client sends as it is written, a header that cannot be written as
+ * one header or no address it may connect to, which asking again is refused as again; `refused`
+ * one that may not reach the host its URL names.
+ */
+export type Unanswered = 'unsendable' | 'refused' | 'unconnected' | 'broken' | 'timed_out';
 
 const SAYS: Readonly<Record<Unanswered, string>> = {
+    unsendable: 'cannot be sent as it is written',
     refused: 'may not be reached',
     unconnected: 'could not be reached',
     broken: 'broke off before it answered',
@@ -29,7 +35,7 @@ export function unansweredSays(unanswered: Unanswered): string {
 
 /** Whether a request that went `unanswered` provably never left, so one that must not be made twice may be. */
 export function unsent(unanswered: Unanswered): boolean {
-    return unanswered === 'refused' || unanswered === 'unconnected';
+    return unanswered === 'unsendable' || unanswered === 'refused' || unanswered === 'unconnected';
 }
 
 /**
