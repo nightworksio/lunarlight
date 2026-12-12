@@ -280,6 +280,30 @@ fn a_set_position_is_taken_from_the_time_a_walk_starts_from() {
 }
 
 #[test]
+fn a_set_position_at_the_time_a_walk_starts_from_is_named() {
+    // The 1st of June 2026 at nine is the first Monday of its month, and
+    // the walk starts from that very time, so it is among the times; and
+    // counted, it is the 635th.
+    let from = Some(date(2026, 6, 1).at(9, 0, 0, 0));
+    let named = [
+        date(2026, 6, 1).at(9, 0, 0, 0),
+        date(2026, 6, 29).at(9, 0, 0, 0),
+    ];
+    let walked = walk(
+        &rule("FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1,-1"),
+        date(2000, 1, 3).at(9, 0, 0, 0),
+        &ends((2026, 6, 30), from),
+    );
+    assert_eq!(walked.times, named);
+    let counted = walk(
+        &rule("FREQ=MONTHLY;BYDAY=MO;BYSETPOS=1,-1;COUNT=635"),
+        date(2000, 1, 3).at(9, 0, 0, 0),
+        &ends((2026, 6, 30), from),
+    );
+    assert_eq!(counted.times, named[..1]);
+}
+
+#[test]
 fn a_period_s_times_before_the_start_are_not_offered() {
     // Every second of 2026 is a place of its period, and the start is its
     // last: the walk offers it and the next year's first, and no other.
