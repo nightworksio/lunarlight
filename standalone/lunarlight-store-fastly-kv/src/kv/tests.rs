@@ -384,10 +384,4 @@ fn a_store_of_generations_takes_no_layout_whose_stamps_are_drawn() {
     );
     // One with a generator takes it.
     assert!(over(&memory).laid_out(drawn).is_ok());
-    let error = Undrawn.fill(&mut [0]).unwrap_err();
-    assert_eq!(error.kind(), "unavailable");
-    assert_eq!(
-        Undrawn.bytes(0).err().map(|error| error.kind()),
-        Some("unavailable")
-    );
 }

@@ -59,5 +59,6 @@ mod layout;
 #[cfg(all(target_arch = "wasm32", target_os = "wasi"))]
 pub use crate::fastly::Fastly;
 pub use items::{Item, Items, Write};
-pub use kv::{FastlyKv, Undrawn};
+pub use kv::FastlyKv;
 pub use layout::{Layout, Names, Stamps};
+pub use lunarlight_rand::Undrawn;

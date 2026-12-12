@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::ready;
 use std::time::Duration;
 
-use lunarlight_rand::{Random, RandomError};
+use lunarlight_rand::{Random, Undrawn};
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::items::{Item, Items, Write};
@@ -20,22 +20,6 @@ pub struct FastlyKv<I, R> {
     draws: bool,
     remembered: Duration,
     layout: Layout,
-}
-
-/// The generator of a store whose versionstamps are the generations Fastly
-/// gives, made by [`FastlyKv::generations_overwrite_protection_unproven`]: a
-/// generation draws nothing, so it has nothing to draw from.
-///
-/// Such a store takes no layout whose versionstamps are drawn, so nothing asks
-/// it for a byte. Were it asked, it would refuse.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Undrawn;
-
-impl Random for Undrawn {
-    fn fill(&self, _: &mut [u8]) -> Result<(), RandomError> {
-        let detail = "a store whose versionstamps are generations draws nothing".to_owned();
-        Err(RandomError::Unavailable { detail })
-    }
 }
 
 impl<I: Items> FastlyKv<I, Undrawn> {
