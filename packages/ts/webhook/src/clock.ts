@@ -13,8 +13,10 @@ import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksi
  */
 export function instant(now: Date): number {
     const at = now.getTime();
-    return at >= EARLIEST_TIMESTAMP_MILLIS && at <= LATEST_TIMESTAMP_MILLIS
-        ? at
+    // One before the earliest is the earliest either way, so only one past the latest, or none, is
+    // told apart.
+    return at <= LATEST_TIMESTAMP_MILLIS
+        ? Math.max(at, EARLIEST_TIMESTAMP_MILLIS)
         : EARLIEST_TIMESTAMP_MILLIS;
 }
 
