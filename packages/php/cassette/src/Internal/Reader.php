@@ -166,9 +166,10 @@ final class Reader
     }
 
     /**
-     * A header, as `Name: value`, where it is one a request or a response can carry, as http's rule
-     * for every header says, and is not the `Transfer-Encoding` of a connection, which a cassette
-     * never keeps.
+     * A header, as `Name: value`, where it is one a request or a response can carry, as RFC 9110
+     * says ({@see Headers::malformed()}), and is not the `Transfer-Encoding` of a connection, which a
+     * cassette never keeps. A byte past ASCII is taken: a server may answer one, and a recording keep
+     * it.
      *
      * @return array{string, string}|null
      */
@@ -181,7 +182,7 @@ final class Reader
         $name = substr($line, 0, $at);
         $value = substr($line, $at + 2);
 
-        return Headers::unwritable($name, $value) === null && !Text::sameName($name, 'transfer-encoding')
+        return Headers::malformed($name, $value) === null && !Text::sameName($name, 'transfer-encoding')
             ? [$name, $value]
             : null;
     }

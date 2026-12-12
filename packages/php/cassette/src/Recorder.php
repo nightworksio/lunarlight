@@ -12,6 +12,7 @@ use Lunarlight\Cassette\Internal\Address;
 use Lunarlight\Cassette\Internal\Text;
 use Lunarlight\Clock\Clock;
 use Lunarlight\Clock\SystemClock;
+use Lunarlight\Http\Headers;
 use Lunarlight\Http\HttpError;
 use Lunarlight\Http\Response;
 use Lunarlight\Http\Unanswered;
@@ -219,7 +220,7 @@ final class Recorder implements Http
         return new Asked(
             $request->method,
             Address::of($this->marked(Utf8::lossy($request->url()))),
-            Lists::map(
+            self::recorded(Lists::map(
                 fn(
                     #[SensitiveParameter]
                     array $header,
@@ -228,7 +229,7 @@ final class Recorder implements Http
                     $this->marked(Utf8::lossy($header[1])),
                 ],
                 $request->headers(),
-            ),
+            )),
             Body::of($request->body()),
         );
     }
@@ -258,7 +259,7 @@ final class Recorder implements Http
 
         return new Answered(
             $received->status,
-            Lists::map(
+            self::recorded(Lists::map(
                 static fn(
                     #[SensitiveParameter]
                     array $header,
@@ -267,8 +268,33 @@ final class Recorder implements Http
                     Utf8::lossy($header[1]),
                 ],
                 $received->headers(),
-            ),
+            )),
             $body === null ? Body::omitted(Omission::TooLong) : Body::of($body),
         );
+    }
+
+    /**
+     * `headers` as a recording holds them: each value without the spaces and tabs at its ends, which
+     * RFC 9110 says are no part of it and a client trims as it reads it, and without a header that is
+     * still none, as one a host passed on with a control byte inside is not.
+     *
+     * A reader of a recording refuses such a header, so written as it is, it would make the whole
+     * recording one that cannot be read back, by the recorder itself among the rest.
+     *
+     * @param list<array{string, string}> $headers
+     *
+     * @return list<array{string, string}>
+     */
+    private static function recorded(#[SensitiveParameter] array $headers): array
+    {
+        $kept = [];
+        foreach ($headers as [$name, $value]) {
+            $value = trim($value, " \t");
+            if (Headers::malformed($name, $value) === null) {
+                $kept[] = [$name, $value];
+            }
+        }
+
+        return $kept;
     }
 }

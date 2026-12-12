@@ -292,6 +292,35 @@ final class PlayTest extends TestCase
         self::assertSame(Make::exposed(Body::omitted(Omission::TooLong)), Make::exposed($answer->body()));
     }
 
+    public function testAHeaderReceivedIsWrittenAsAFieldValueOrLeftOut(): void
+    {
+        $padded = new Response(200, [
+            ['X-Note', '7 '],
+            ['X-Padded', "\t a b \t"],
+            ['X-Name', "Zo\u{eb}"],
+            ['X-Control', "a\x01b"],
+            ['X Spaced', 'c'],
+            ['X-Blank', '  '],
+            ['Content-Type', 'a/b'],
+        ], '');
+        $scrub = new Scrub();
+        foreach (['X-Note', 'X-Padded', 'X-Name', 'X-Control', 'X Spaced', 'X-Blank'] as $name) {
+            $scrub = $scrub->keeping($name);
+        }
+        $recorder = new Recorder(Server::scripted($padded), self::stopped())->scrubbing($scrub);
+        $recorder->send(new Sent('GET', self::NOTES, [['Content-Type', 'a/b '], ['Date', "\0"]]));
+        $made = $recorder->cassette();
+        $exchange = $made->exchanges[0];
+        self::assertSame([['Content-Type', 'a/b']], $exchange->request->headers());
+        $answer = $exchange->answer;
+        self::assertNotInstanceOf(Unanswered::class, $answer);
+        self::assertSame(
+            [['X-Note', '7'], ['X-Padded', 'a b'], ['X-Name', "Zo\u{eb}"], ['X-Blank', ''], ['Content-Type', 'a/b']],
+            $answer->headers(),
+        );
+        self::assertEquals($made, Cassette::fromJson($made->toJson()));
+    }
+
     public function testALoginAndAFragmentAreNotRecorded(): void
     {
         $recorder = new Recorder(Server::scripted(self::answer('')), self::stopped());
