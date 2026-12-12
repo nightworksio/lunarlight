@@ -66,8 +66,20 @@ fn what_the_list_holds_beside_its_entries_is_passed_over() {
 }
 
 #[test]
+fn a_list_of_the_most_bytes_is_read_and_one_a_byte_longer_is_not() {
+    let json = listing(&format!(r#""{ROOT_SERIAL}":{{}}"#));
+    let mut longest = json.clone();
+    longest.resize(MOST_CONFIGURATION_BYTES, b' ');
+    assert!(StatusList::read(&longest).unwrap().revokes(&root()));
+    longest.push(b' ');
+    assert_eq!(
+        StatusList::read(&longest).map_err(|error| error.reason()),
+        Err(Kind::StatusList)
+    );
+}
+
+#[test]
 fn a_list_that_is_not_one_is_refused() {
-    let long = vec![b' '; MOST_CONFIGURATION_BYTES + 1];
     for json in [
         b"not json".to_vec(),
         b"[]".to_vec(),
@@ -78,7 +90,6 @@ fn a_list_that_is_not_one_is_refused() {
         listing(r#""-":{}"#),
         listing(r#""0x1f":{}"#),
         listing(r#""ed 7f":{}"#),
-        long,
     ] {
         assert_eq!(
             StatusList::read(&json).map_err(|error| error.reason()),
