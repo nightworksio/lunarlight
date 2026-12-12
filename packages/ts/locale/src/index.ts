@@ -20,7 +20,7 @@
  *   {@link isIso6391} whether a code is one of ISO 639-1's.
  *
  * The data is the IANA registry, and CLDR's likely subtags, scripts, aliases and names of
- * languages. The Rust and PHP implementations answer the same cases, in `vectors/locale/`.
+ * languages. The Rust crate and the PHP extension answer the same cases, in `vectors/locale/`.
  */
 
 export { type Kind, TagError } from './error.ts';
