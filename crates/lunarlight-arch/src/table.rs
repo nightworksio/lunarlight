@@ -44,7 +44,7 @@ pub enum Layer {
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
     /// the runtime adapters of `egress`, `store` and `files`, and `native`,
-    /// what the native adapters share. `activitypub` also exists in PHP and
+    /// what the native adapters share. `activitypub` also exists in
     /// TypeScript.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`. `cassette` and `doctor` also

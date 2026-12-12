@@ -6,7 +6,6 @@
 
 # Q13.5: strict base64url is written once, in bytes; crypto and the tests
 # call it.
-packages/php/activitypub/tests/KeysTest.php:KeysTest::url
 packages/php/crypto/src/Base64Url.php:Base64Url::encoded
 packages/php/oauth/tests/SignerTest.php:SignerTest::b64
 packages/php/webhook/tests/IdTokenTest.php:IdTokenTest::part
