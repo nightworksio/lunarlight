@@ -14,9 +14,10 @@ use lunarlight_secret::Secret;
 
 /// What a database's driver said of a failure.
 ///
-/// The message and the detail are what the database wrote, and once a
-/// statement runs it writes the value it could not take into them: Postgres's
-/// `Key (email)=(ada@example.com) already exists` is a detail. So both are
+/// The message, the detail and the hint are what the database wrote, and
+/// once a statement runs it writes the value it could not take into them:
+/// Postgres's `Key (email)=(ada@example.com) already exists` is a detail, and
+/// a hint may quote what the statement held as well. So all three are
 /// [`Secret`]s, which neither `Debug` nor `Display` prints, and a caller that
 /// shows one to a person exposes it, knowing whom it shows it to. The rest is
 /// about the statement and the table, and is plain.
@@ -31,6 +32,7 @@ pub struct Said {
     sqlstate: Option<String>,
     sqlite_code: Option<i32>,
     detail: Option<Secret<String>>,
+    hint: Option<Secret<String>>,
     constraint: Option<String>,
     statement: Option<String>,
     offset: Option<usize>,
@@ -99,6 +101,7 @@ impl Said {
             sqlstate: None,
             sqlite_code: None,
             detail: None,
+            hint: None,
             constraint: None,
             statement: None,
             offset: None,
@@ -140,6 +143,16 @@ impl Said {
     pub fn with_detail(self, detail: impl Into<String>) -> Self {
         Self {
             detail: Some(Secret::new(detail.into())),
+            ..self
+        }
+    }
+
+    /// The same, with the server's hint, which may quote a value as the
+    /// detail may.
+    #[must_use]
+    pub fn with_hint(self, hint: impl Into<String>) -> Self {
+        Self {
+            hint: Some(Secret::new(hint.into())),
             ..self
         }
     }
@@ -203,6 +216,13 @@ impl Said {
         self.detail.as_ref()
     }
 
+    /// The server's hint, where it gave one, as Postgres does: its advice
+    /// on what to do about the failure.
+    #[must_use]
+    pub const fn hint(&self) -> Option<&Secret<String>> {
+        self.hint.as_ref()
+    }
+
     /// The constraint that refused the statement, where the server named one.
     #[must_use]
     pub fn constraint(&self) -> Option<&str> {
@@ -240,6 +260,7 @@ mod tests {
             .with_severity("ERROR")
             .with_sqlstate("23505")
             .with_detail("Key (email)=(ada@example.com) already exists.")
+            .with_hint("Use another address.")
             .with_constraint("people_email_key");
         assert_eq!(
             said.message().expose(),
@@ -250,6 +271,10 @@ mod tests {
         assert_eq!(
             said.detail().map(|detail| detail.expose().as_str()),
             Some("Key (email)=(ada@example.com) already exists.")
+        );
+        assert_eq!(
+            said.hint().map(|hint| hint.expose().as_str()),
+            Some("Use another address.")
         );
         assert_eq!(said.constraint(), Some("people_email_key"));
         assert_eq!(said.sqlite_code(), None);
@@ -265,6 +290,7 @@ mod tests {
         assert_eq!(unread.severity(), None);
         assert_eq!(unread.sqlstate(), None);
         assert_eq!(unread.detail(), None);
+        assert_eq!(unread.hint(), None);
         assert_eq!(unread.constraint(), None);
         assert_eq!(unread.column(), None);
     }
@@ -304,6 +330,7 @@ mod tests {
         let login = a_credential();
         let said = Said::new(format!("invalid input syntax: \"{login}\""))
             .with_detail(format!("Key (token)=({login}) already exists."))
+            .with_hint(format!("Pick a token other than {login}."))
             .with_sqlstate("23505");
         let printed = format!("{said:?}");
         assert!(!printed.contains(&login), "{printed}");
