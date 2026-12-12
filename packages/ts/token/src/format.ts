@@ -143,14 +143,6 @@ function subjectOf(text: string): string {
     return read;
 }
 
-/**
- * The whole second `now` is in, rounded down: half a second before 1970 is in its last second, not
- * its first.
- */
-export function secondOf(now: Date): number {
-    return Math.floor(now.getTime() / 1000);
-}
-
 /** The instant `second` seconds after 1970. */
 export function at(second: number): Date {
     return new Date(second * 1000);

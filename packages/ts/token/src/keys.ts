@@ -1,5 +1,6 @@
 // Every key a token is read under, and the claims of a token that holds.
 
+import { secondInDate } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, PublicKey, SharedKey } from '@nightworksio/lunarlight-crypto';
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
@@ -7,7 +8,7 @@ import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { ED25519_BYTES, HMAC_BYTES, LEEWAY, MOST_LIFE } from './bounds.ts';
 import { TokenError } from './error.ts';
-import { at, name, read, secondOf, signed } from './format.ts';
+import { at, name, read, signed } from './format.ts';
 import { Hash } from './hash.ts';
 import { keyId, strong } from './signing.ts';
 
@@ -159,7 +160,7 @@ export class Keys {
         if (parts.purpose !== expect.purpose) {
             throw new TokenError('wrong_purpose');
         }
-        const now = secondOf(clock.now());
+        const now = secondInDate(clock.now());
         const leeway = leewayOf(expect.leeway ?? LEEWAY);
         if (now + leeway < parts.issued) {
             throw new TokenError('not_yet_valid');

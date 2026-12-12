@@ -3,7 +3,7 @@
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { type Algorithm, PrivateKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
 import { type Random, sign } from '@nightworksio/lunarlight-crypto-rustcrypto';
-import { longerThan, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { longerThan, secondInDate, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import {
     FEWEST_KEY_BYTES,
@@ -13,7 +13,7 @@ import {
     NONCE_BYTES,
 } from './bounds.ts';
 import { TokenError } from './error.ts';
-import { at, name, secondOf, signed, unsigned } from './format.ts';
+import { at, name, signed, unsigned } from './format.ts';
 import type { Hash } from './hash.ts';
 import { Token, drawn } from './token.ts';
 
@@ -140,7 +140,7 @@ export class Signing {
         ) {
             throw new TokenError('bad_subject');
         }
-        const issued = secondOf(clock.now());
+        const issued = secondInDate(clock.now());
         // Asked before the sum, which then stays exact. A clock that reads no time is no second.
         if (!(issued >= 0 && issued <= MOST_SECOND - lasts)) {
             throw new TokenError('bad_time');
