@@ -205,7 +205,7 @@ final readonly class Delivery
     public static function entries(#[SensitiveParameter] string $text): array
     {
         return Lists::map(
-            static fn(string $entry): string => BytesText::trimmed(Utf8::lossy($entry)),
+            static fn(#[SensitiveParameter] string $entry): string => BytesText::trimmed(Utf8::lossy($entry)),
             explode(',', $text),
         );
     }
