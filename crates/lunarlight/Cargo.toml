@@ -263,6 +263,7 @@ statement = ["dep:lunarlight-statement"]
 store = [
   "dep:lunarlight-store",
   "lunarlight-store/lease",
+  "lunarlight-store/pieces",
   "lunarlight-store/seal",
 ]
 store-d1 = ["dep:lunarlight-store-d1"]
