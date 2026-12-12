@@ -672,3 +672,14 @@ taken until they do.
       statement's `Unreadable` and gettext's `Unevaluable` each build their
       kind with `ZendStr::new`. Change: one helper for each in
       `failure.rs`, generic over the bridge component, that each calls.
+- [ ] **Q18.25 The readmes rule reads no PHP packages.** (S) `lunarlight-arch`'s
+      `readmes.rs` (lines 9 and 259) and its tests still look under
+      `packages/php`, which holds only the stubs package. Change: the rule
+      reads the crates and the TypeScript packages, and the stubs package
+      if it has a README to hold.
+- [ ] **Q18.26 Redact's patterns say why they are PCRE-safe.** (S) The
+      shapes' patterns in `shape.rs`, `shape/syntax.rs` and `block.rs` are
+      written so Rust, PCRE and JavaScript read them alike, and the reason
+      given was the PHP twins. They are published in `tables.json` as data
+      any language reads, so they stay PCRE-safe. Change: `shape.rs` says
+      that is the reason.
