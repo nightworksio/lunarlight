@@ -66,8 +66,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * into a header, `credential/`, which this package writes as it is given, held only to the rule
  * every header is, and the next page of a listing, `next/`, which this package does not read: the
  * PHP forge resolves its own next page. So is the way to go unanswered no client sends a request,
- * `unanswered/kind/unsendable` and `unanswered/error/unsendable`, which this package's
- * `Unanswered` does not name: the extension takes its place.
+ * `unanswered/error/unsendable`, which this package's `Unanswered` does not name: the extension
+ * takes its place. So is what each way to go unanswered says, `unanswered/kind/`, which asks
+ * whether a request was refused before it left, a question this package does not answer.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -86,7 +87,7 @@ final class VectorsTest extends VectorsTestCase
         'announced/',
         'credential/',
         'next/',
-        'unanswered/kind/unsendable',
+        'unanswered/kind/',
         'unanswered/error/unsendable',
     ];
 
