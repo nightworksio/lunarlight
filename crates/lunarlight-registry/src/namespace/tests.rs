@@ -52,7 +52,12 @@ fn an_npm_scope_lists_its_organization_s_scoped_packages_with_its_token() {
     assert_eq!(names(found), plain(&["@acme/a", "@ACME/b"]));
     let mut unscoped = api.namespace("@acme").unwrap().unscoped();
     unscoped.start();
-    let found = done(unscoped.answer(response(200, &[], org())).unwrap()).unwrap();
+    let modified = [("Last-Modified", "Wed, 21 Oct 2026 07:28:00 GMT")];
+    let found = done(unscoped.answer(response(200, &modified, org())).unwrap()).unwrap();
+    assert_eq!(
+        found.clone().found().unwrap().last_modified(),
+        Some("Wed, 21 Oct 2026 07:28:00 GMT")
+    );
     assert_eq!(names(found), plain(&["@acme/a", "@ACME/b", "plain"]));
     flow.start();
     assert_eq!(
