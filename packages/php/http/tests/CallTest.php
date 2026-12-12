@@ -44,6 +44,9 @@ final class CallTest extends TestCase
             [static fn() => $given('X-Token', 's3cr3t '), 'value', 6],
             [static fn() => $given('X-Token', "s3\x7Fcr3t"), 'value', 2],
             [static fn() => $given('X-Token', "s3\x01cr3t"), 'value', 2],
+            [static fn() => $given('X-Token', "caf\u{e9}"), 'value', 3],
+            [static fn() => $given('X-Token', "bot/\u{20ac}\n"), 'value', 4],
+            [static fn() => $given('X-Token', "\xE9"), 'value', 0],
             // A line feed at the end is a fault of its own, not the end of the text.
             [static fn() => $given('X-Token', "s3 \n"), 'value', 3],
         ];
@@ -56,9 +59,28 @@ final class CallTest extends TestCase
                 self::assertStringNotContainsString('s3cr3t', $refused->getMessage());
             }
         }
-        $kept = $given("!#$%&'*+-.^_`|~0aZ", "s3 cr3t \téé~");
-        self::assertSame("s3 cr3t \téé~", $kept->header('!#$%&\'*+-.^_`|~0az')?->expose());
+        $kept = $given("!#$%&'*+-.^_`|~0aZ", "s3 cr3t \tee~");
+        self::assertSame("s3 cr3t \tee~", $kept->header('!#$%&\'*+-.^_`|~0az')?->expose());
         self::assertNull(Headers::unwritable('X-Empty', ''));
+    }
+
+    public function testAHeaderReceivedIsMalformedOnlyWhereRfc9110RefusesIt(): void
+    {
+        foreach (["caf\u{e9}", "\u{e9}", "a\tb \u{20ac}", '', "\x80"] as $value) {
+            self::assertNull(Headers::malformed('X-Note', $value), $value);
+        }
+        $malformed = [
+            ['X-Note', "caf\u{e9} ", 'value', 5],
+            ['X-Note', " \u{e9}", 'value', 0],
+            ['X-Note', "\u{e9}\r\n", 'value', 2],
+            ['X-Note', "a\x7F", 'value', 1],
+            ["X-N\u{f6}te", 'a', 'name', 3],
+            ['', 'a', 'name', 0],
+        ];
+        foreach ($malformed as [$name, $value, $kind, $at]) {
+            $fault = Headers::malformed($name, $value);
+            self::assertSame([$kind, $at], [$fault?->kind, $fault?->at]);
+        }
     }
 
     public function testARefusalQuotesItsBodyWithheldAndWithWhatIsNotUtf8Replaced(): void

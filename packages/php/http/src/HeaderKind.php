@@ -13,8 +13,8 @@ enum HeaderKind: string
      */
     case Name = 'name';
     /**
-     * Its value is no field-value of RFC 9110: it holds a control byte other than a tab, or a space
-     * or a tab at either end.
+     * Its value is no field-value of RFC 9110 in ASCII: it holds a control byte other than a tab, a
+     * space or a tab at either end, or a byte past ASCII.
      */
     case Value = 'value';
 
@@ -23,7 +23,7 @@ enum HeaderKind: string
     {
         return match ($this) {
             self::Name => "a header's name is a token of RFC 9110",
-            self::Value => "a header's value holds no control byte but a tab, and no white space at either end",
+            self::Value => "a header's value is ASCII, with no control byte but a tab and no white space at either end",
         };
     }
 }
