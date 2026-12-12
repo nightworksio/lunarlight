@@ -59,8 +59,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 
 | Component | PHP | TypeScript |
 |---|---|---|
-| `redact` | package, extension | package, module |
-| `webhook` · `statement` | extension | package, module |
+| `redact` · `webhook` · `statement` | extension | package, module |
 | `locale` | package, extension | package |
 | `messageformat` | extension | package |
 | `secret` · `clock` · `shown` · `backoff` · `problem` · `json` · `http` · `crypto` (+ its adapter) · `yaml` | package | package |

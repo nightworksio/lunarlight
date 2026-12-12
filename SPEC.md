@@ -309,7 +309,7 @@ answer is asked through its question loop.
 
 | Component | PHP | TypeScript | `ext-lunarlight` | wasm module | Why |
 |-----------|-----|------------|------------------|-------------|-----|
-| `redact` | package | package | yes | yes | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
+| `redact` | no | package | yes | yes | An engine: what it misses is a leaked credential, so one implementation answers wherever it loads. |
 | `webhook` | no | package | yes, with `webhook-sign` | yes, with `webhook-id-token` and `webhook-sign` | An engine: what it accepts is a forged delivery. Signing is a part of its own, `webhook-sign`, so a build that only verifies carries no signer. In the module the check of an ID token is one too, `webhook-id-token`, so a Worker that verifies vendors' deliveries carries no rules of a token; the extension carries the check with `webhook`. |
 | `statement` | no | package | yes | yes | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | no | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |

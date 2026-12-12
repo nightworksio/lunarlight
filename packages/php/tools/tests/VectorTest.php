@@ -22,7 +22,7 @@ final class VectorTest extends TestCase
         $sorted = $paths;
         ksort($sorted);
         self::assertSame(array_keys($sorted), array_keys($paths));
-        self::assertRefused('holds no vector', static fn(): array => Vector::paths('../packages/php/redact/src'));
+        self::assertRefused('holds no vector', static fn(): array => Vector::paths('../packages/php/tools/src'));
     }
 
     public function testAVectorTheCrateAloneAnswersIsPassedOver(): void

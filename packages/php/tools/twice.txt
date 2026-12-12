@@ -16,10 +16,6 @@ packages/php/crypto/tests/KeyTest.php:KeyTest::refused
 packages/php/json/src/JsonError.php:JsonError::__construct
 packages/php/yaml/src/YamlError.php:YamlError::__construct
 
-# Not in Q13: redact's stream and redactor read their rules the same way.
-packages/php/redact/src/Redactor.php:Redactor::rules
-packages/php/redact/src/Stream.php:Stream::rules
-
 # Not in Q13: two tests of the tools list every package but the tools the
 # same way.
 packages/php/tools/tests/CredentialsTest.php:CredentialsTest::packages
