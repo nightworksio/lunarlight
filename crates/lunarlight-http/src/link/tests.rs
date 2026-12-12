@@ -111,6 +111,21 @@ fn links_are_separated_by_commas_that_stand_outside_a_target_and_a_quote() {
         assert_eq!(parsed(empty), Vec::new(), "{empty:?}");
     }
     assert_eq!(target(&parsed("<>")[0]), "");
+    // White space may stand on either side of a parameter's `=`, and a
+    // quoted string after it still holds its commas.
+    let spaced = parsed("</a>; title \t= \t\"x, y\", </b>");
+    let targets: Vec<String> = spaced.iter().map(target).collect();
+    assert_eq!(targets, ["/a", "/b"]);
+    assert_eq!(parameter(&spaced[0], "title").as_deref(), Some("x, y"));
+}
+
+/// Each element is the text up to its comma, and the last is the text left;
+/// the elements end there. Asked for more than there are, they give no more.
+#[test]
+fn a_field_is_split_into_its_elements_and_no_more() {
+    let split: Vec<&str> = elements("</a>, </b>;x=\",\"").take(4).collect();
+    assert_eq!(split, ["</a>", " </b>;x=\",\""]);
+    assert_eq!(elements("").take(2).collect::<Vec<_>>(), [""]);
 }
 
 #[test]
