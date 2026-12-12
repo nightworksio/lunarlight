@@ -42,7 +42,9 @@ pub(crate) mod error;
 mod json;
 mod raw;
 
-use lunarlight_http::{Authorization, Base, Credential, IdempotencyKey, Method, Plain, Request};
+use lunarlight_http::{
+    Authorization, Base, Credential, IdempotencyKey, Method, Plain, Request, is_segment_value,
+};
 use lunarlight_secret::{Secret, SecretText};
 
 pub use error::{Error, Kind};
@@ -410,7 +412,7 @@ impl Api {
     /// percent-encoded. [`Kind::BadCredentials`] where `token` is no
     /// [`Credential`] a header carries as it is written.
     pub fn graph(user: &str, token: Secret<String>) -> Result<Self, Error> {
-        if matches!(user, "" | "." | "..") {
+        if !is_segment_value(user) {
             return Err(Error::new(Kind::BadUser, Provider::Graph));
         }
         Ok(Self {
