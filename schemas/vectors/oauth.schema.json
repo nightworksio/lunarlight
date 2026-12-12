@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:request/|token/|refusal/|held/|assertion/|pkce/|authorization/|callback/|discovery/url/|discovery/read/|vendors/microsoft/endpoints/|vendors/microsoft/tenant/|vendors/microsoft/scope/|vendors/google/table/|vendors/google/audience/)"
+      "pattern": "^(?:request/|preview/|token/|refusal/|held/|assertion/|pkce/|authorization/|callback/|discovery/url/|discovery/read/|vendors/microsoft/endpoints/|vendors/microsoft/tenant/|vendors/microsoft/scope/|vendors/google/table/|vendors/google/audience/)"
     },
     "component": {
       "const": "oauth"
