@@ -44,9 +44,21 @@ export class Held {
         this.#longest = longest;
     }
 
-    /** The access token it holds at the clock's now, where it holds one still to be sent. */
+    /**
+     * The access token it holds at the clock's now, where it holds one still to be sent: as
+     * {@link Held.currentAt} answers at that instant.
+     */
     current(clock: Clock): Secret | undefined {
-        return clock.now().getTime() < this.#until ? this.#token : undefined;
+        return this.currentAt(clock.now());
+    }
+
+    /**
+     * The access token it holds at `now`, where it holds one still to be sent then: for a caller that
+     * read the time itself, and has no `Clock` to hand over. A token is sent until the instant it is
+     * let go at, and not at that instant; an invalid date is no instant, at which none is sent.
+     */
+    currentAt(now: Date): Secret | undefined {
+        return now.getTime() < this.#until ? this.#token : undefined;
     }
 
     /**

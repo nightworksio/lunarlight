@@ -231,6 +231,23 @@ describe('a held token', () => {
         expect(held.current(clock)).toBeUndefined();
     });
 
+    test('is current at an instant its caller gives as at a clock showing it', () => {
+        const start = new Date('2027-01-15T08:00:00Z');
+        const held = new Held();
+        expect(held.currentAt(start)).toBeUndefined();
+        expect(held.keep(token(3600), new StoppedClock(start))).toBe(true);
+        for (const after of [-1, 0, 3_299_999, 3_300_000, 3_300_001]) {
+            const at = new Date(start.getTime() + after);
+            expect(held.currentAt(at)).toBe(held.current(new StoppedClock(at)));
+        }
+        expect(held.currentAt(new Date(start.getTime() + 3_299_999))?.expose()).toBe('a');
+        expect(held.currentAt(new Date(start.getTime() + 3_300_000))).toBeUndefined();
+        held.keepUntil(Secret.of('read'), new Date('2027-01-15T08:01:00Z'));
+        expect(held.currentAt(new Date('2027-01-15T08:00:59.999Z'))?.expose()).toBe('read');
+        expect(held.currentAt(new Date('2027-01-15T08:01:00Z'))).toBeUndefined();
+        expect(held.currentAt(new Date(Number.NaN))).toBeUndefined();
+    });
+
     test('takes no negative time', () => {
         expect(() => new Held({ margin: -1 })).toThrow(RangeError);
         expect(() => new Held({ longest: Number.NaN })).toThrow(RangeError);

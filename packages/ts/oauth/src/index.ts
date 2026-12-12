@@ -21,7 +21,8 @@
  *   a {@link JwkSigner}, its claims in the order RFC 7523 lists them or in one the caller names.
  * - {@link Token}, an answer read, each token a `Secret`. {@link Held} holds the access token
  *   until a margin before its end, by the `Clock` it is handed, or a token the caller read until the
- *   instant it names.
+ *   instant it names, and answers whether it holds one at the clock's now or at an instant the
+ *   caller gives.
  * - {@link Authorization}, the URL a browser is sent to for a code, with its {@link State} and the
  *   challenge of its PKCE {@link Verifier}, and {@link callback}, the code it comes back with.
  * - {@link WellKnown} and {@link Metadata}: where a service publishes what it is, and that read for

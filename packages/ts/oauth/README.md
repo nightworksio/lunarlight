@@ -47,7 +47,8 @@ address: the caller hands over the endpoint, the clock and what sends.
 - `Token.read` reads an `HttpResponse`: each token a `Secret`, a refusal a
   `Failure` that names the service's code and not its words. `Held` holds the
   access token until a margin before its end, or with `keepUntil` a token the
-  caller read until the instant it names.
+  caller read until the instant it names; `current` answers whether it holds
+  one at a clock's now, and `currentAt` at an instant the caller gives.
 - `Authorization` is the URL a browser is sent to for a code, with its `State`
   and the challenge of its PKCE `Verifier`; `callback` reads the code it comes
   back with.
