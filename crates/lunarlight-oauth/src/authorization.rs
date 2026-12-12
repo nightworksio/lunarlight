@@ -3,9 +3,9 @@
 
 use lunarlight_http::Plain;
 use lunarlight_secret::Secret;
-use lunarlight_slack::is_code;
 
 use crate::address::{Tail, secure, with_query};
+use crate::answer::is_code;
 use crate::error::{Error, Reason};
 use crate::form::{Encoding, Form, Value};
 use crate::pkce::{State, Verifier};

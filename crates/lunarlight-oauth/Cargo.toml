@@ -39,10 +39,6 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # Every token, secret and assertion is held as one.
 lunarlight-secret.workspace = true
-# A refusal's code is quoted where it is written as OAuth's registry writes
-# one, in lower-case letters and `_`, which is the shape Slack's codes have:
-# the one check of it.
-lunarlight-slack.workspace = true
 # A PKCE challenge is the SHA-256 of its verifier.
 sha2.workspace = true
 # The body a token is answered in is wiped once it is read.

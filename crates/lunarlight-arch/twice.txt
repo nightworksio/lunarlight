@@ -120,6 +120,13 @@ crates/lunarlight-testkit/src/conformance/files/tests.rs:<Flat as Files>::remove
 crates/lunarlight-forge/tests/flows.rs:replay::Conversation::finish
 crates/lunarlight-oci/tests/flows.rs:replay::Conversation::finish
 
+# Two vocabularies that happen to share a shape: oauth's codes are the
+# ones OAuth's error registry writes, slack's those Slack's API answers,
+# and either may change without the other, so neither crate takes the
+# other's word for it.
+crates/lunarlight-oauth/src/answer.rs:is_code
+crates/lunarlight-slack/src/lib.rs:is_code
+
 # Q13.9: the fuzz harness copies glob's reference matcher.
 crates/lunarlight-glob/src/glob/tests.rs:reference
 fuzz/fuzz_targets/glob_match.rs:reference
