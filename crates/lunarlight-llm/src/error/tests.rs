@@ -86,6 +86,10 @@ fn what_is_known_is_shown_after_the_reason() {
         (None, None, None, None, None)
     );
     assert_eq!((bare.stop(), bare.usage()), (None, None));
+    let cut = Error::new(Kind::CutOff).stopped(Some("max_tokens".to_owned()), None);
+    assert_eq!((cut.stop(), cut.usage()), (Some("max_tokens"), None));
+    let counted = Error::new(Kind::CutOff).stopped(None, Some(usage));
+    assert_eq!((counted.stop(), counted.usage()), (None, Some(usage)));
 }
 
 #[test]

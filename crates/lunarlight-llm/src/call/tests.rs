@@ -189,6 +189,8 @@ fn an_ask_no_provider_takes_is_refused_before_anything_is_written() {
         let ask = Ask::new(model, schema(), 8).message(hi());
         assert_eq!(refused(&ask), Kind::BadModel, "{model:?}");
     }
+    let longest = Ask::new("m".repeat(crate::MOST_MODEL), schema(), 8).message(hi());
+    assert!(api.call(&longest).is_ok());
     assert_eq!(
         refused(&Ask::new("m", schema(), 0).message(hi())),
         Kind::BadSetting
@@ -257,6 +259,45 @@ fn an_answer_longer_than_is_read_or_not_utf8_is_refused() {
         .unwrap();
     let nested = Response::new(200, Headers::new(), r#"{"candidates":[{}]}"#);
     assert_eq!(deep.read(&nested).unwrap_err().reason(), Kind::TooDeep);
+}
+
+#[test]
+fn a_refusal_quotes_the_model_s_words_and_an_answer_cut_off_does_not() {
+    let quoted = |call: &Call, body: &str| {
+        let error = call
+            .read(&Response::new(200, Headers::new(), body.to_owned()))
+            .unwrap_err();
+        (
+            error.reason(),
+            error.said().map(|said| said.as_str().to_owned()),
+        )
+    };
+    let anthropic = Api::anthropic().call(&ask()).unwrap();
+    let stopped = |stop: &str| {
+        json!({
+            "model": "m", "content": [{ "type": "text", "text": "I won't." }], "stop_reason": stop
+        })
+        .to_string()
+    };
+    assert_eq!(
+        quoted(&anthropic, &stopped("refusal")),
+        (Kind::Refused, Some("I won't.".to_owned()))
+    );
+    assert_eq!(
+        quoted(&anthropic, &stopped("max_tokens")),
+        (Kind::CutOff, None)
+    );
+    // Bedrock's word is the answer, though what the model wrote reads as
+    // JSON that meets the schema.
+    let bedrock = Api::bedrock("https://bedrock-runtime.us-east-1.amazonaws.com")
+        .unwrap()
+        .call(&ask())
+        .unwrap();
+    let malformed = r#"{"output":{"message":{"content":[{"text":"{\"priority\":\"low\"}"}]}},"stopReason":"malformed_model_output"}"#;
+    assert_eq!(
+        quoted(&bedrock, malformed),
+        (Kind::NotJson, Some(r#"{"priority":"low"}"#.to_owned()))
+    );
 }
 
 /// A recorded answer of each provider, each of which reads as an answer.

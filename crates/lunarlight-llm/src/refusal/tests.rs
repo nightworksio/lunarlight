@@ -177,6 +177,9 @@ fn a_wait_is_read_from_the_headers_or_from_gemini_s_retry_info() {
     );
     let gemini = r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"q","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"1.5s"}]}}"#;
     assert_eq!(waited(&[], gemini), Some(Duration::from_millis(1500)));
+    // The delay is the first RetryInfo's: a detail of another kind says none.
+    let details = r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","retryDelay":"9s"},{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"2s"},{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"7s"}]}}"#;
+    assert_eq!(waited(&[], details), Some(Duration::from_secs(2)));
     assert_eq!(waited(&[], "{}"), None);
     let overloaded = refused(&response(529, &[("retry-after", "4")], ""), &limits);
     assert_eq!(overloaded.wait(), Some(Duration::from_secs(4)));
@@ -188,7 +191,17 @@ fn a_wait_is_read_from_the_headers_or_from_gemini_s_retry_info() {
 fn a_delay_is_read_as_protobuf_writes_a_duration() {
     assert_eq!(delay("34s"), Some(Duration::from_secs(34)));
     assert_eq!(delay("0.000000001s"), Some(Duration::new(0, 1)));
-    for written in ["34", "s", ".5s", "1.s5", "-1s", "1.0000000001s", "1e3s"] {
+    for written in [
+        "34",
+        "s",
+        ".5s",
+        "1.s5",
+        "-1s",
+        "+5s",
+        "1.+5s",
+        "1.0000000001s",
+        "1e3s",
+    ] {
         assert_eq!(delay(written), None, "{written}");
     }
 }

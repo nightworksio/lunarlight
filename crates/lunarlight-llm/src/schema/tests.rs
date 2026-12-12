@@ -319,6 +319,10 @@ fn too_many_unions_or_values_or_properties_are_refused() {
         refused_at(object(json!({ "a": { "type": "string", "enum": values } }))).1,
         "enum"
     );
+    let most: Map<String, Value> = (0..MOST_PROPERTIES)
+        .map(|index| (format!("p{index}"), json!({ "type": "boolean" })))
+        .collect();
+    assert!(Schema::new(object(Value::Object(most))).is_ok());
     let many: Map<String, Value> = (0..=MOST_PROPERTIES)
         .map(|index| (format!("p{index}"), json!({ "type": "boolean" })))
         .collect();
@@ -609,4 +613,25 @@ fn a_reference_that_fits_where_it_is_first_reached_is_refused_deeper_down() {
     schema["properties"]["b"] = object(json!({ "c": reference() }));
     schema["required"] = json!(["a", "b"]);
     assert!(Schema::new(schema).is_ok());
+}
+
+/// A reference counts the schemas of its definition below the place it is
+/// at: 29 arrays and a string, one property down, reach the bound and do
+/// not pass it, and one array deeper they do.
+#[test]
+fn a_reference_takes_as_many_schemas_as_the_bound_and_no_more() {
+    let mut deep = json!({ "type": "string" });
+    for _ in 0..MOST_SCHEMA_DEPTH - 3 {
+        deep = json!({ "type": "array", "items": deep });
+    }
+    let reference = || json!({ "$ref": "#/$defs/deep" });
+    let mut schema = object(json!({ "a": reference() }));
+    schema["$defs"] = json!({ "deep": deep });
+    assert!(Schema::new(schema.clone()).is_ok());
+    schema["properties"]["b"] = json!({ "type": "array", "items": reference() });
+    schema["required"] = json!(["a", "b"]);
+    assert_eq!(
+        refused_at(schema),
+        ("/properties/b/items".to_owned(), "$ref".to_owned())
+    );
 }
