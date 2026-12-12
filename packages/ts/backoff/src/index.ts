@@ -18,7 +18,7 @@
  *   {@link Trip}'s failures in a row, pauses for its `Backoff`'s waits, and lets one request at a
  *   time through as a trial once a pause is over, each answered with its {@link Outcome}. A failure
  *   about the {@link Target} counted last is not counted again, and a refusal for a rate limit
- *   opens it at once. It reads no clock, and is kept as the same JSON as in Rust and PHP.
+ *   opens it at once. It reads no clock, and is kept as the same JSON as in Rust.
  */
 
 export { Backoff, Jitter, MOST_FAILURES, MOST_WAIT, share } from './backoff.ts';

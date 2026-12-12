@@ -38,9 +38,8 @@ waits, and once a pause is over it lets one request at a time through as
 a trial. It is a value that never changes and reads no clock: each call is
 handed the time in milliseconds since 1970 and answers the breaker after
 it, and `toJSON()` and `Breaker.from()` keep it as the same JSON the Rust
-crate and the PHP package keep, so isolates that share no memory keep one
-breaker in a store, written back only where the store still holds what
-was read.
+crate keeps, so isolates that share no memory keep one breaker in a
+store, written back only where the store still holds what was read.
 
 ```ts
 import { Breaker, Target, Trip } from '@nightworksio/lunarlight-backoff';
