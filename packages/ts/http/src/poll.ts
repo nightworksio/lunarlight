@@ -145,6 +145,17 @@ export class Cursor {
  */
 export type After<T> = { readonly page: T } | 'unfollowed' | 'end';
 
+/**
+ * The later of the times `a` and `b`, found without asking which is later, so that two equal times
+ * take no branch of their own. Their difference shifted right past every bit it can have, as two
+ * timestamps differ by less than 2^70 nanoseconds, is `-1n` where `b` is later and `0n` where it is
+ * not, so the difference is taken back off `a` only where `b` is later.
+ */
+function later(a: bigint, b: bigint): bigint {
+    const ahead = a - b;
+    return a + (ahead >> 128n) * ahead;
+}
+
 /** What the first page of a read answered: not read yet, nothing changed, no success, or the listing. */
 type First = 'unread' | 'unchanged' | 'refused' | 'listed';
 
@@ -203,9 +214,8 @@ export class ReadBack {
             this.#validators = Validators.of(response);
         }
         for (const { id, at } of items) {
-            // Stryker disable next-line EqualityOperator: an item as new as the newest leaves the same time.
-            if (at !== undefined && (this.#newest === undefined || at > this.#newest)) {
-                this.#newest = at;
+            if (at !== undefined) {
+                this.#newest = later(this.#newest ?? at, at);
             }
             // An item that moved from one page to the next while they were read is listed twice,
             // and kept once.
