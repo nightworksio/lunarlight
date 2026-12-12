@@ -86,6 +86,8 @@ mod ml_dsa;
 mod push;
 #[cfg(feature = "rsa")]
 mod random;
+#[cfg(feature = "push")]
+mod reader;
 mod scheme;
 #[cfg(feature = "sealed-box")]
 mod sealed_box;

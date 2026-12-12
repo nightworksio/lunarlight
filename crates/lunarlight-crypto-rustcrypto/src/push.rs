@@ -37,6 +37,7 @@ use zeroize::Zeroizing;
 
 use crate::RustCrypto;
 use crate::agreement::{agreed, point, scalar, uncompressed};
+use crate::reader::Reader;
 
 /// The info the content key is derived with.
 const KEY_INFO: &[u8] = b"Content-Encoding: aes128gcm\0";
@@ -120,19 +121,18 @@ impl<'a> Header<'a> {
     /// The header `sealed` starts with, or nothing where it is cut short or
     /// names a record size below the least.
     fn read(sealed: &'a [u8]) -> Option<Self> {
-        let (salt, rest) = sealed.split_first_chunk::<SALT_LENGTH>()?;
-        let (record_size, rest) = rest.split_first_chunk::<4>()?;
-        let (length, rest) = rest.split_first()?;
-        let (key_id, body) = rest.split_at_checked(usize::from(*length))?;
-        let record_size = u32::from_be_bytes(*record_size);
+        let mut reader = Reader::new(sealed);
+        let salt = reader.array()?;
+        let record_size = reader.u32()?;
+        let key_id = reader.counted()?;
         if record_size < FEWEST_RECORD_BYTES {
             return None;
         }
         Some(Self {
-            salt: *salt,
+            salt,
             record_size: usize::try_from(record_size).ok()?,
             key_id,
-            body,
+            body: reader.left(),
         })
     }
 }
