@@ -14,6 +14,7 @@
 //! throwable before it in `Exception`'s scope, as `Exception::__construct`
 //! writes them. The extension makes its own refusals the same way.
 
+use std::convert::identity;
 use std::ptr;
 
 use ext_php_rs::boxed::ZBox;
@@ -102,16 +103,17 @@ impl<T: RegisteredClass> Made<T> {
         let object = self
             .object()
             .and_then(|object| object.into_zval(false).map_err(PhpException::from));
-        match object {
-            Ok(object) => PhpException::new(String::new(), 0, ce::exception()).with_object(object),
-            Err(failed) => failed,
-        }
+        object.map_or_else(identity, |object| {
+            PhpException::new(String::new(), 0, ce::exception()).with_object(object)
+        })
     }
 }
 
 /// Makes the object the constructor `call` was called on into what `made`
 /// holds, or throws why it is not one.
 pub(crate) fn construct<T: RegisteredClass>(call: &mut ExecuteData, made: PhpResult<Made<T>>) {
+    // PHP calls a constructor on an object of its class.
+    let no_object = || PhpException::new(NO_OBJECT.to_owned(), 0, ce::error());
     let constructed = made.and_then(|made| {
         let this = call.get_object::<T>().ok_or_else(no_object)?;
         this.initialize(made.fields).map_err(PhpException::from)?;
@@ -125,13 +127,7 @@ pub(crate) fn construct<T: RegisteredClass>(call: &mut ExecuteData, made: PhpRes
 
 /// That a constructor was called with no object of its class, which PHP
 /// never does.
-fn no_object() -> PhpException {
-    PhpException::new(
-        "the constructor was called on no object of its class".to_owned(),
-        0,
-        ce::error(),
-    )
-}
+const NO_OBJECT: &str = "the constructor was called on no object of its class";
 
 #[cfg(feature = "webhook")]
 /// The throwable `value` holds, as the one before an exception.
