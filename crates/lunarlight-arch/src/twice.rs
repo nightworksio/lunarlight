@@ -73,14 +73,14 @@ use crate::workspace::{Package, ReadError, Workspace, entries};
 /// The fewest tokens of a body, in its normal form, that are compared. On
 /// the workspace, a floor of 15 still pairs one-line constructors and
 /// builders of unrelated types, and from 20 every pair found is a copy. The
-/// PHP and the TypeScript checks hold the same floor.
+/// TypeScript check holds the same floor.
 pub const FLOOR: usize = 20;
 
 /// The fewest tokens of a helper's body that are compared: a function of a
 /// module in what a crate ships. A one-line helper, as the host's source of
 /// random bytes is, says what it does where a one-line method of a type
-/// says only what its type holds. The PHP and the TypeScript checks hold
-/// the same floor for their helpers.
+/// says only what its type holds. The TypeScript check holds the same floor
+/// for its helpers.
 pub const HELPER_FLOOR: usize = 8;
 
 /// One function of the workspace, as the rule compares it.

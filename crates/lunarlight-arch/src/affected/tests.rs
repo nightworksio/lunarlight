@@ -17,8 +17,8 @@ fn map(pairs: &[(&str, &[&str])]) -> BTreeMap<String, BTreeSet<String>> {
 }
 
 /// secret below http below webhook, and glob beside them, which the test
-/// kit uses, whose tests http and glob take; secret, webhook and glob have
-/// packages, and webhook's require secret's.
+/// kit uses, whose tests http and glob take; secret and webhook have
+/// packages, and webhook's requires secret's.
 fn small() -> Graph {
     Graph {
         crates: map(&[
@@ -37,16 +37,14 @@ fn small() -> Graph {
             ("lunarlight-glob", &["lunarlight-testkit"]),
             ("lunarlight-secret", &[]),
         ]),
-        php: map(&[("secret", &[]), ("webhook", &["secret"]), ("glob", &[])]),
         ts: map(&[("secret", &[]), ("webhook", &["secret"])]),
         vectors: set(&["webhook", "glob"]),
     }
 }
 
-fn some(crates: &[&str], php: &[&str], ts: &[&str], vectors: &[&str]) -> Reach {
+fn some(crates: &[&str], ts: &[&str], vectors: &[&str]) -> Reach {
     Reach::Some {
         crates: set(crates),
-        php: set(php),
         ts: set(ts),
         vectors: set(vectors),
     }
@@ -58,7 +56,6 @@ fn a_crate_reaches_what_depends_on_it_and_their_packages_and_vectors() {
         reached(&["crates/lunarlight-http/src/lib.rs"], &small()),
         some(
             &["lunarlight-arch", "lunarlight-http", "lunarlight-webhook"],
-            &["webhook"],
             &["webhook"],
             &["webhook"]
         )
@@ -72,7 +69,6 @@ fn a_crate_reaches_what_depends_on_it_and_their_packages_and_vectors() {
                 "lunarlight-secret",
                 "lunarlight-webhook"
             ],
-            &["secret", "webhook"],
             &["secret", "webhook"],
             &["webhook"]
         )
@@ -90,7 +86,6 @@ fn a_crate_reaches_the_tests_that_use_it_and_no_further() {
                 "lunarlight-http",
                 "lunarlight-testkit"
             ],
-            &["glob"],
             &[],
             &["glob"]
         )
@@ -104,7 +99,6 @@ fn a_component_s_vectors_reach_its_crate_and_packages_alone() {
         some(
             &["lunarlight-arch", "lunarlight-webhook"],
             &["webhook"],
-            &["webhook"],
             &["webhook"]
         )
     );
@@ -113,12 +107,12 @@ fn a_component_s_vectors_reach_its_crate_and_packages_alone() {
 #[test]
 fn a_package_reaches_the_packages_that_require_it() {
     assert_eq!(
-        reached(&["packages/php/secret/src/Secret.php"], &small()),
-        some(&["lunarlight-arch"], &["secret", "webhook"], &[], &[])
+        reached(&["packages/ts/secret/src/index.ts"], &small()),
+        some(&["lunarlight-arch"], &["secret", "webhook"], &[])
     );
     assert_eq!(
         reached(&["packages/ts/webhook/src/index.ts"], &small()),
-        some(&["lunarlight-arch"], &[], &["webhook"], &[])
+        some(&["lunarlight-arch"], &["webhook"], &[])
     );
 }
 
@@ -130,7 +124,7 @@ fn a_file_every_check_reads_or_one_not_known_reaches_everything() {
         "packages/ts/tools/sizes.ts",
         "vectors/README.md",
         "crates/lunarlight-new/src/lib.rs",
-        "packages/php/new/src/A.php",
+        "packages/ts/new/src/a.ts",
         "packages/ts/package.json",
         "vectors/new/a.json",
         "typos.toml",
@@ -149,13 +143,13 @@ fn the_specification_reaches_the_crate_of_the_rules_alone() {
     for path in ["SPEC.md", ".docs/spec/l0.md"] {
         assert_eq!(
             reached(&[path], &small()),
-            some(&["lunarlight-arch"], &[], &[], &[]),
+            some(&["lunarlight-arch"], &[], &[]),
             "{path}"
         );
     }
     let mut without = small();
     without.crates.remove("lunarlight-arch");
-    assert_eq!(reached(&["SPEC.md"], &without), some(&[], &[], &[], &[]));
+    assert_eq!(reached(&["SPEC.md"], &without), some(&[], &[], &[]));
 }
 
 #[test]
@@ -171,9 +165,9 @@ fn prose_reaches_nothing() {
             ],
             &small()
         ),
-        some(&[], &[], &[], &[])
+        some(&[], &[], &[])
     );
-    assert_eq!(reached(&[], &small()), some(&[], &[], &[], &[]));
+    assert_eq!(reached(&[], &small()), some(&[], &[], &[]));
 }
 
 #[test]
@@ -183,7 +177,7 @@ fn the_projects_the_kit_is_held_to_reach_nothing() {
             &["examples/ci/ts/src/add.ts", "examples/ci/rust/Cargo.lock"],
             &small()
         ),
-        some(&[], &[], &[], &[])
+        some(&[], &[], &[])
     );
 }
 
@@ -191,10 +185,10 @@ fn the_projects_the_kit_is_held_to_reach_nothing() {
 fn the_reach_is_written_a_line_to_each_thing() {
     assert_eq!(Reach::Everything.lines(), "everything\n");
     assert_eq!(
-        some(&["lunarlight-glob"], &["glob"], &["glob", "x"], &["glob"]).lines(),
-        "crate lunarlight-glob\nphp glob\nts glob\nts x\nvectors glob\n"
+        some(&["lunarlight-glob"], &["glob", "x"], &["glob"]).lines(),
+        "crate lunarlight-glob\nts glob\nts x\nvectors glob\n"
     );
-    assert_eq!(some(&[], &[], &[], &[]).lines(), "");
+    assert_eq!(some(&[], &[], &[]).lines(), "");
 }
 
 fn package(name: &str, needs: &[(&str, Kind)]) -> Package {
@@ -221,16 +215,12 @@ fn the_graph_is_read_from_the_workspace_and_the_packages_manifests() {
         std::fs::write(path, text).expect("a file");
     };
     write(
-        "packages/php/webhook/composer.json",
-        r#"{"require": {"php": ">=8.4", "nightworksio/lunarlight-secret": "*"}}"#,
-    );
-    write("packages/php/secret/composer.json", "{}");
-    write("packages/php/broken/composer.json", "not json");
-    write("packages/php/tools/README.md", "no manifest");
-    write(
         "packages/ts/webhook/package.json",
-        r#"{"dependencies": {"@nightworksio/lunarlight-secret": "1"}}"#,
+        r#"{"dependencies": {"hono": "4", "@nightworksio/lunarlight-secret": "1"}}"#,
     );
+    write("packages/ts/secret/package.json", "{}");
+    write("packages/ts/broken/package.json", "not json");
+    write("packages/ts/tools/README.md", "no manifest");
     write("vectors/webhook/a.json", "{}");
     write("vectors/README.md", "");
     let workspace = Workspace {
@@ -269,8 +259,7 @@ fn the_graph_is_read_from_the_workspace_and_the_packages_manifests() {
                 ("lunarlight-testkit", &[]),
                 ("lunarlight-webhook", &["lunarlight-testkit"]),
             ]),
-            php: map(&[("broken", &[]), ("secret", &[]), ("webhook", &["secret"])]),
-            ts: map(&[("webhook", &["secret"])]),
+            ts: map(&[("broken", &[]), ("secret", &[]), ("webhook", &["secret"])]),
             vectors: set(&["webhook"]),
         }
     );
@@ -283,11 +272,11 @@ fn a_tree_without_its_packages_cannot_be_read() {
 }
 
 #[test]
-fn a_tree_with_its_php_packages_and_without_its_typescript_ones_cannot_be_read() {
-    let root = Scratch::new("lunarlight-affected-php").expect("a directory");
-    std::fs::create_dir_all(root.join("packages/php")).expect("a directory");
+fn a_tree_with_its_packages_and_without_its_vectors_cannot_be_read() {
+    let root = Scratch::new("lunarlight-affected-no-vectors").expect("a directory");
+    std::fs::create_dir_all(root.join("packages/ts")).expect("a directory");
     let read = graph(&root, &Workspace::default());
-    assert!(read.is_err_and(|error| error.to_string().contains("packages/ts")));
+    assert!(read.is_err_and(|error| error.to_string().contains("vectors")));
 }
 
 #[test]
@@ -295,17 +284,15 @@ fn a_manifest_that_cannot_be_read_is_said_so() {
     use std::os::unix::fs::PermissionsExt;
 
     let root = Scratch::new("lunarlight-affected-shut").expect("a directory");
-    let manifest = root.join("packages/php/shut/composer.json");
+    let manifest = root.join("packages/ts/shut/package.json");
     std::fs::create_dir_all(manifest.parent().expect("a parent")).expect("a directory");
     std::fs::write(&manifest, "{}").expect("a file");
     std::fs::set_permissions(&manifest, std::fs::Permissions::from_mode(0o000)).expect("shut");
     let read = graph(&root, &Workspace::default());
     let _ = std::fs::set_permissions(&manifest, std::fs::Permissions::from_mode(0o644));
-    assert!(read.is_err_and(|error| {
-        error
-            .to_string()
-            .contains("composer.json could not be read")
-    }));
+    assert!(
+        read.is_err_and(|error| { error.to_string().contains("package.json could not be read") })
+    );
 }
 
 #[test]
@@ -316,6 +303,6 @@ fn a_crate_named_for_no_component_reaches_no_package() {
         .insert("bridge".to_owned(), set(&["lunarlight-secret"]));
     assert_eq!(
         reached(&["crates/bridge/src/lib.rs"], &graph),
-        some(&["bridge", "lunarlight-arch"], &[], &[], &[])
+        some(&["bridge", "lunarlight-arch"], &[], &[])
     );
 }

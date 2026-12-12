@@ -56,7 +56,7 @@
 //!   package, and holds each to the root manifest's.
 //!
 //! [`affected`] is no rule: it names what a change reaches, the crates, the
-//! packages in each other language and the vectors, so CI runs a push's
+//! TypeScript packages and the vectors, so CI runs a push's
 //! checks over what it can change and the nightly run over everything.
 //!
 //! A repository's other Cargo workspaces are read beside the root's, from

@@ -23,8 +23,8 @@ mod rows;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
-    /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`. `secret`, `clock`, `shown` and `backoff` also exist in
-    /// TypeScript.
+    /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`.
+    /// `secret`, `clock`, `shown` and `backoff` also exist in TypeScript.
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, `schedule`, `codegen`, `csv`, and the adapter of
@@ -39,9 +39,7 @@ pub enum Layer {
     /// `webpush`, `ical`, `webauthn`, `registry`. These are the engines, and
     /// they answer the shared vectors.
     /// `redact`, `webhook`, `statement`, `oauth`, `mail`, `gateway`, `forge`,
-    /// `config` and `messageformat` also exist in TypeScript, and all but
-    /// `redact`, `webhook`, `statement`, `oauth`, `mail`, `gateway`,
-    /// `forge`, `config` and `messageformat` in PHP.
+    /// `config` and `messageformat` also exist in TypeScript.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
     /// the runtime adapters of `egress`, `store` and `files`, and `native`,
@@ -392,8 +390,8 @@ pub const TABLE: Table<Layer> = Table {
 /// Where SPEC.md and the files of its layers name the components, and the
 /// words they say which have twins in. SPEC 2.2's diagram has a line for
 /// each layer, a file in `.docs/spec/` describes the components of each of
-/// the five, and SPEC 2.3's table says which have a package in PHP and in
-/// TypeScript and which the extension and the module carry.
+/// the five, and SPEC 2.3's table says which have a package in TypeScript
+/// and which the extension and the module carry.
 pub const SPEC: Spec<Layer> = Spec {
     file: "SPEC.md",
     diagram: "### 2.2 ",
@@ -445,25 +443,17 @@ pub const SPEC: Spec<Layer> = Spec {
             files: &[],
         },
     ],
-    languages: &[
-        Language {
-            word: "PHP",
-            column: "PHP",
-            directory: "packages/php",
-            manifest: "composer.json",
-        },
-        Language {
-            word: "TS",
-            column: "TypeScript",
-            directory: "packages/ts",
-            manifest: "package.json",
-        },
-    ],
+    languages: &[Language {
+        word: "TS",
+        column: "TypeScript",
+        directory: "packages/ts",
+        manifest: "package.json",
+    }],
     carriers: &[
         Binding {
             name: "lunarlight-php",
             word: "ext",
-            column: "`ext-lunarlight`",
+            column: "PHP (`ext-lunarlight`)",
         },
         Binding {
             name: "lunarlight-wasm",

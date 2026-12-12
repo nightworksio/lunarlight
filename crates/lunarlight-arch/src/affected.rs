@@ -1,13 +1,13 @@
-//! What a change reaches: the crates, the PHP and TypeScript packages and
-//! the vectors whose checks it can change the answer of.
+//! What a change reaches: the crates, the TypeScript packages and the
+//! vectors whose checks it can change the answer of.
 //!
 //! CI runs the checks of a push over what the push reaches, and the nightly
 //! run over everything. A crate reaches every crate whose code depends on it,
 //! and those that depend on them, and the crates whose tests depend on any of
 //! those, which a change reaches no further since a crate's tests are no part
 //! of what depends on it; a crate whose code changed, or its vectors,
-//! reaches the component's packages in the other languages; and a package
-//! reaches every package that requires it. Any of those, and the
+//! reaches the component's TypeScript package; and a package reaches every
+//! package that requires it. Any of those, and the
 //! specification, reaches the crate of the architecture rules, which read
 //! them all. A file that every check reads, such as the lockfile, the
 //! toolchain, CI itself or the vectors' format, reaches everything, and so
@@ -34,7 +34,7 @@ const SHARED_FILES: [&str; 9] = [
 
 /// The directories every check reads a file of, the bindings, which carry
 /// every component, and the workspaces of their own beside the root's.
-const SHARED_DIRECTORIES: [&str; 9] = [
+const SHARED_DIRECTORIES: [&str; 8] = [
     ".cargo/",
     ".config/",
     ".github/",
@@ -42,7 +42,6 @@ const SHARED_DIRECTORIES: [&str; 9] = [
     "bindings/",
     "fuzz/",
     "standalone/",
-    "packages/php/tools/",
     "packages/ts/tools/",
 ];
 
@@ -60,8 +59,8 @@ const RULES: &str = env!("CARGO_PKG_NAME");
 /// which that workflow checks whenever they change.
 const READ_BY_NONE: [&str; 4] = [".docs/", ".planning/", ".claude/", "examples/ci/"];
 
-/// What depends on what: the workspace's crates, and the packages in each
-/// other language by their component, each with what it requires.
+/// What depends on what: the workspace's crates, and the TypeScript packages
+/// by their component, each with what it requires.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Graph {
     /// Each crate of the workspace, with the crates of the workspace its
@@ -70,8 +69,6 @@ pub struct Graph {
     /// Each crate of the workspace, with the crates of the workspace its
     /// tests, examples and benchmarks depend on.
     pub tests: BTreeMap<String, BTreeSet<String>>,
-    /// Each PHP package by its component, with the components it requires.
-    pub php: BTreeMap<String, BTreeSet<String>>,
     /// Each TypeScript package by its component, with the components it
     /// requires.
     pub ts: BTreeMap<String, BTreeSet<String>>,
@@ -88,8 +85,6 @@ pub enum Reach {
     Some {
         /// The crates whose suites can answer otherwise.
         crates: BTreeSet<String>,
-        /// The PHP packages, by their component.
-        php: BTreeSet<String>,
         /// The TypeScript packages, by their component.
         ts: BTreeSet<String>,
         /// The components whose vectors can be answered otherwise.
@@ -98,27 +93,20 @@ pub enum Reach {
 }
 
 impl Reach {
-    /// The reach, a line to each thing, `everything` alone or `crate`,
-    /// `php`, `ts` and `vectors` each before its name, which a script reads
-    /// with `grep`.
+    /// The reach, a line to each thing, `everything` alone or `crate`, `ts`
+    /// and `vectors` each before its name, which a script reads with `grep`.
     #[must_use]
     pub fn lines(&self) -> String {
         match self {
             Self::Everything => "everything\n".to_owned(),
             Self::Some {
                 crates,
-                php,
                 ts,
                 vectors,
-            } => [
-                ("crate", crates),
-                ("php", php),
-                ("ts", ts),
-                ("vectors", vectors),
-            ]
-            .into_iter()
-            .flat_map(|(kind, names)| names.iter().map(move |name| format!("{kind} {name}\n")))
-            .collect(),
+            } => [("crate", crates), ("ts", ts), ("vectors", vectors)]
+                .into_iter()
+                .flat_map(|(kind, names)| names.iter().map(move |name| format!("{kind} {name}\n")))
+                .collect(),
         }
     }
 }
@@ -155,7 +143,6 @@ fn dependants(
 #[must_use]
 pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
     let mut crates = BTreeSet::new();
-    let mut php = BTreeSet::new();
     let mut ts = BTreeSet::new();
     let mut components = BTreeSet::new();
     let mut rules = false;
@@ -187,10 +174,6 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
         }
         if let Some(name) = named(path, "crates/").filter(|name| graph.crates.contains_key(*name)) {
             crates.insert(name.to_owned());
-        } else if let Some(name) =
-            named(path, "packages/php/").filter(|name| graph.php.contains_key(*name))
-        {
-            php.insert(name.to_owned());
         } else if let Some(name) =
             named(path, "packages/ts/").filter(|name| graph.ts.contains_key(*name))
         {
@@ -229,12 +212,6 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
                 .filter(|name| graph.crates.contains_key(name)),
         )
         .collect();
-    php.extend(
-        components
-            .iter()
-            .filter(|name| graph.php.contains_key(*name))
-            .cloned(),
-    );
     ts.extend(
         components
             .iter()
@@ -243,7 +220,6 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
     );
     Reach::Some {
         crates,
-        php: dependants(&graph.php, php),
         ts: dependants(&graph.ts, ts),
         vectors: components
             .into_iter()
@@ -253,7 +229,7 @@ pub fn reached(paths: &[&str], graph: &Graph) -> Reach {
 }
 
 /// The graph of the workspace in `root`, as `workspace` and the manifests of
-/// the packages under `packages/` and the directories of `vectors/` say.
+/// the packages under `packages/ts/` and the directories of `vectors/` say.
 ///
 /// # Errors
 ///
@@ -284,12 +260,6 @@ pub fn graph(root: &Path, workspace: &Workspace) -> Result<Graph, ReadError> {
     Ok(Graph {
         crates: needs(false),
         tests: needs(true),
-        php: requires(
-            &root.join("packages/php"),
-            "composer.json",
-            "require",
-            "nightworksio/lunarlight-",
-        )?,
         ts: requires(
             &root.join("packages/ts"),
             "package.json",

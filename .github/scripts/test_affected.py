@@ -15,15 +15,15 @@ def outputs(reach: str) -> dict[str, str]:
 
 class Outputs(unittest.TestCase):
     def test_a_reach_is_written_a_list_to_each_kind(self):
-        self.assertEqual(outputs("crate lunarlight-glob\nphp glob\nts glob\nts x\nvectors glob\n"), {
-            "v-everything": "false", "v-php": "glob", "v-ts": "glob x", "v-vectors": "glob"})
+        self.assertEqual(outputs("crate lunarlight-glob\nts glob\nts x\nvectors glob\n"), {
+            "v-everything": "false", "v-ts": "glob x", "v-vectors": "glob"})
 
     def test_everything_is_said_so_and_names_nothing(self):
         self.assertEqual(outputs("everything\n"), {
-            "v-everything": "true", "v-php": "", "v-ts": "", "v-vectors": ""})
+            "v-everything": "true", "v-ts": "", "v-vectors": ""})
 
     def test_a_change_that_reaches_nothing_names_nothing(self):
-        self.assertEqual(outputs(""), {"v-everything": "false", "v-php": "", "v-ts": "", "v-vectors": ""})
+        self.assertEqual(outputs(""), {"v-everything": "false", "v-ts": "", "v-vectors": ""})
 
     def test_with_no_base_everything_is_reached(self):
         run = subprocess.run(["bash", str(SCRIPT), "v"], capture_output=True, text=True, check=True,

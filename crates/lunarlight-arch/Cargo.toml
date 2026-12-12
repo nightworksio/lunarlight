@@ -15,8 +15,8 @@ proc-macro2.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-# The layers the PHP and TypeScript packages are held to, written for their
-# tests to read.
+# The layers the TypeScript packages are held to, written for their tests
+# to read.
 lunarlight-testkit = { workspace = true, features = ["tables"] }
 
 [lints]

@@ -104,9 +104,9 @@ pub struct Scan {
 /// The words that name a credential, a line each: a field or a variant whose
 /// name holds the words of one, in a row, may hold one, unless a word of a
 /// line that starts with `-` follows them, which makes the name say what a
-/// credential is called or of what kind. The file is read by the tests over
-/// the PHP and the TypeScript packages too, so a word added to it holds in
-/// all three languages alike.
+/// credential is called or of what kind. The file is read by the test over
+/// the TypeScript packages too, so a word added to it holds in both
+/// languages alike.
 const CREDENTIALS: &str = include_str!("../credentials.txt");
 
 /// The types whose `Debug` and `Display` redact, and that serialise only

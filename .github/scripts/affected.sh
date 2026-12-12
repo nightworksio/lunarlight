@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # What a push reaches since BASE, as step outputs for the jobs that follow
 # it: `lunarlight-arch affected` over the paths that changed, written as
-# <name>-everything (true or false) and <name>-php, <name>-ts and
-# <name>-vectors, each the components it names, space separated. With no
+# <name>-everything (true or false) and <name>-ts and <name>-vectors, each
+# the components it names, space separated. With no
 # base, as on a nightly run, everything is reached.
 #
 #   affected.sh <name> [<base>]
@@ -18,7 +18,7 @@ outputs() {
   else
     echo "${name}-everything=false"
   fi
-  for kind in php ts vectors; do
+  for kind in ts vectors; do
     echo "${name}-${kind}=$(sed -n "s/^${kind} //p" <<<"$reach" | tr '\n' ' ' | sed 's/ $//')"
   done
 }

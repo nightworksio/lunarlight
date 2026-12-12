@@ -6,10 +6,10 @@ use crate::workspace::Package;
 
 const LANGUAGES: &[Language] = &[
     Language {
-        word: "PHP",
-        column: "PHP",
-        directory: "php",
-        manifest: "composer.json",
+        word: "Go",
+        column: "Go",
+        directory: "go",
+        manifest: "go.mod",
     },
     Language {
         word: "TS",
@@ -51,12 +51,12 @@ fn placed(
 }
 
 /// Two layers and the bindings: `a` with every twin and binding, `b` with a
-/// PHP package, `c` Rust only with its adapter `c-x`, two backends of `c`
+/// Go package, `c` Rust only with its adapter `c-x`, two backends of `c`
 /// and the binding `ext`.
 fn crates() -> Vec<Crate> {
     vec![
-        placed("pre-a", 0, Role::Core, &["PHP", "TS"], &["ext", "wasm"]),
-        placed("pre-b", 0, Role::Core, &["PHP"], &[]),
+        placed("pre-a", 0, Role::Core, &["Go", "TS"], &["ext", "wasm"]),
+        placed("pre-b", 0, Role::Core, &["Go"], &[]),
         placed("pre-c", 1, Role::Core, &[], &[]),
         placed("pre-c-x", 1, Role::Adapter { of: "pre-c" }, &[], &[]),
         placed("pre-c-one", 1, Role::Adapter { of: "pre-c" }, &[], &[]),
@@ -85,7 +85,7 @@ fn numbered(text: &str) -> Vec<(usize, &str)> {
 const DIAGRAM: &str =
     "```\nL0 base   a · b\nL1 top    c (+ c-x, c-<backend>)\nbindings  ext (a gloss)\n```\n";
 
-const TABLE_TEXT: &str = "| Component | PHP | TypeScript | `ext` | wasm | Why |\n|---|---|---|---|---|---|\n| `a` | package | package | yes, with more | yes | It is. |\n| `b` | package | no | no | no | It is. |\n| every other component | no | no | no | no | Rust only. |\n";
+const TABLE_TEXT: &str = "| Component | Go | TypeScript | `ext` | wasm | Why |\n|---|---|---|---|---|---|\n| `a` | package | package | yes, with more | yes | It is. |\n| `b` | package | no | no | no | It is. |\n| every other component | no | no | no | no | Rust only. |\n";
 
 #[test]
 fn what_a_heading_says_of_a_crate_is_its_languages_and_its_bindings() {
@@ -94,8 +94,8 @@ fn what_a_heading_says_of_a_crate_is_its_languages_and_its_bindings() {
     assert_eq!(
         said,
         [
-            "Rust + PHP + TS, ext + wasm",
-            "Rust + PHP",
+            "Rust + Go + TS, ext + wasm",
+            "Rust + Go",
             "Rust only",
             "Rust only",
             "Rust only",
@@ -250,33 +250,33 @@ fn a_table_that_says_truly_what_each_component_has_is_kept() {
 #[test]
 fn a_table_is_refused_for_each_cell_that_says_otherwise() {
     let crates = crates();
-    let text = "| Component | PHP | TypeScript | `ext` | wasm |\n|:--|--:|\n| `a` | no | package | maybe | yes |\n| `b` | package | package | no | no |\n| `a`, `c`, `zz`, `ext` | no | no | no | no |\n| rest | package | no | no | no |\n";
+    let text = "| Component | Go | TypeScript | `ext` | wasm |\n|:--|--:|\n| `a` | no | package | maybe | yes |\n| `b` | package | package | no | no |\n| `a`, `c`, `zz`, `ext` | no | no | no | no |\n| rest | package | no | no | no |\n";
     assert_eq!(
         bindings(&known(&crates), "S", &numbered(text), "### 2.3 "),
         [
-            "S:3: the table says `no` under PHP for `a`, which is `package`",
+            "S:3: the table says `no` under Go for `a`, which is `package`",
             "S:3: the table says `maybe` under `ext` for `a`, which is `yes`",
             "S:4: the table says `package` under TypeScript for `b`, which is `no`",
-            "S:5: the table says `no` under PHP for `a`, which is `package`",
+            "S:5: the table says `no` under Go for `a`, which is `package`",
             "S:5: the table says `no` under TypeScript for `a`, which is `package`",
             "S:5: the table says `no` under `ext` for `a`, which is `yes`",
             "S:5: the table says `no` under wasm for `a`, which is `yes`",
             "S:5: the table names `a` twice",
             "S:5: the table names `zz`, which is no component of the table's",
             "S:5: the table names `ext`, which is no component of the table's",
-            "S:6: the row of no component says `package` under PHP",
+            "S:6: the row of no component says `package` under Go",
         ]
     );
-    let text = "| Component | PHP | wasm |\n| `b` | package | no |\n| `b` |\n";
+    let text = "| Component | Go | wasm |\n| `b` | package | no |\n| `b` |\n";
     assert_eq!(
         bindings(&known(&crates), "S", &numbered(text), "### 2.3 "),
         [
             "S: the table under `### 2.3` has no column TypeScript",
             "S: the table under `### 2.3` has no column `ext`",
-            "S:3: the table says `` under PHP for `b`, which is `package`",
+            "S:3: the table says `` under Go for `b`, which is `package`",
             "S:3: the table says `` under wasm for `b`, which is `no`",
             "S:3: the table names `b` twice",
-            "S: the table under `### 2.3` leaves out `a`, which is (Rust + PHP + TS, ext + wasm)",
+            "S: the table under `### 2.3` leaves out `a`, which is (Rust + Go + TS, ext + wasm)",
         ],
         "a short row says nothing"
     );
@@ -287,7 +287,7 @@ fn a_table_is_refused_for_each_cell_that_says_otherwise() {
 }
 
 const HEADINGS: &str =
-    "# Title\n\n## L0 `pre-a` (Rust + PHP + TS, ext + wasm)\n\ntext\n## L0 `pre-b`\n";
+    "# Title\n\n## L0 `pre-a` (Rust + Go + TS, ext + wasm)\n\ntext\n## L0 `pre-b`\n";
 
 #[test]
 fn headings_that_name_each_core_crate_once_and_say_truly_what_it_has_are_kept() {
@@ -306,17 +306,17 @@ fn headings_that_name_each_core_crate_once_and_say_truly_what_it_has_are_kept() 
 #[test]
 fn a_heading_is_refused_for_each_crate_it_names_wrongly_or_says_wrongly_of() {
     let crates = crates();
-    let text = "## L0 `pre-a` (Rust only)\n## L1 `pre-b`\n## L0 `pre-c`, `pre-a`\n## L0 nothing (an aside)\n## L0x `pre-b`\n## L0 `pre-b` (Rust + PHP + TS)\n";
+    let text = "## L0 `pre-a` (Rust only)\n## L1 `pre-b`\n## L0 `pre-c`, `pre-a`\n## L0 nothing (an aside)\n## L0x `pre-b`\n## L0 `pre-b` (Rust + Go + TS)\n";
     assert_eq!(
         headings(&known(&crates), 0, &[("l0", text)]),
         [
-            "l0:1: the heading says (Rust only) of `pre-a`, which is (Rust + PHP + TS, ext + wasm)",
+            "l0:1: the heading says (Rust only) of `pre-a`, which is (Rust + Go + TS, ext + wasm)",
             "l0:2: the heading is not of L0 base",
             "l0:3: the heading names `pre-c`, which the table does not place in L0 base",
             "l0:3: the heading names `pre-a`, which line 1 names",
             "l0:4: the heading names no crate of L0 base",
             "l0:5: the heading is not of L0 base",
-            "l0:6: the heading says (Rust + PHP + TS) of `pre-b`, which is (Rust + PHP)",
+            "l0:6: the heading says (Rust + Go + TS) of `pre-b`, which is (Rust + Go)",
         ]
     );
     let text = "## L1 `pre-c-x`\n## L1 `pre-c-one` (Rust only)\n";
@@ -329,7 +329,7 @@ fn a_heading_is_refused_for_each_crate_it_names_wrongly_or_says_wrongly_of() {
             "l1: no heading names `pre-c`, which the table places in L1 top",
         ]
     );
-    let mixed = "## L0 `pre-a`, `pre-z`\n## L0 `pre-b` (Rust + PHP) and more\n";
+    let mixed = "## L0 `pre-a`, `pre-z`\n## L0 `pre-b` (Rust + Go) and more\n";
     let mut crates = crates;
     crates.push(placed("pre-z", 0, Role::Core, &[], &[]));
     assert_eq!(
@@ -342,7 +342,7 @@ fn a_heading_is_refused_for_each_crate_it_names_wrongly_or_says_wrongly_of() {
 #[test]
 fn a_layer_s_headings_may_run_across_its_files() {
     let crates = crates();
-    let first = "## L0 `pre-a` (Rust + PHP + TS, ext + wasm)\n";
+    let first = "## L0 `pre-a` (Rust + Go + TS, ext + wasm)\n";
     let second = "## L0 `pre-b`\n## L0 `pre-a`\n";
     assert_eq!(
         headings(&known(&crates), 0, &[("l0", first), ("l0-more", second)]),
@@ -444,13 +444,13 @@ fn the_specification_is_read_from_the_tree_and_judged_whole() {
     let tree = Tree::new("whole");
     tree.write(
         "SPEC.md",
-        "## 2\n### 2.2 Layers\n```\nL0 base a · b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | PHP | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
+        "## 2\n### 2.2 Layers\n```\nL0 base a · b\nbindings ext · wasm\n```\n### 2.3 Bindings\n| Component | Go | TypeScript | `ext` |\n|-|-|-|-|\n| `a` | package | no | yes |\n",
     );
     tree.write(
         "l0.md",
-        "## L0 `pre-a` (Rust + PHP, ext)\n## L0 `pre-b` (Rust only)\n",
+        "## L0 `pre-a` (Rust + Go, ext)\n## L0 `pre-b` (Rust only)\n",
     );
-    tree.write("php/a/composer.json", "{}");
+    tree.write("go/a/go.mod", "{}");
     tree.write("ts/b/README.md", "not a package");
     let workspace = tree.workspace();
     assert_eq!(

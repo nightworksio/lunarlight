@@ -219,7 +219,7 @@ fn it_says_what_a_change_reaches() {
         named.contains(&"crate lunarlight-redact"),
         "its tests use the test kit, which uses files"
     );
-    assert!(!named.contains(&"php redact"));
+    assert!(!named.contains(&"ts redact"));
     assert!(!named.contains(&"vectors redact"));
     let output = asked_with(&["affected"], &root, "Cargo.lock\n");
     assert_eq!(lines(&output.stdout), ["everything"]);

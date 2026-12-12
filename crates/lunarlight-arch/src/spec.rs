@@ -17,7 +17,7 @@
 //!   one of them across its files, and an adapter only beside the crate it adapts. A heading
 //!   that ends in `(Rust only)` names crates no other language has a
 //!   package of, and one whose crates have none says so; one that ends in
-//!   `(Rust + PHP + TS, ext + wasm)` or a part of it says which languages
+//!   `(Rust + TS, ext + wasm)` or a part of it says which languages
 //!   have a package and which bindings carry each crate it names;
 //! - the table of [`Spec::bindings`] names a component where it has a
 //!   package in another language or a binding carries it, and says so in

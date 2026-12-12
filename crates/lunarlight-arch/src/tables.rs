@@ -1,5 +1,5 @@
-//! The layers the packages of the other languages are held to, written
-//! into `tables.json` for their tests to read: the layers in order, the
+//! The layers the TypeScript packages are held to, written into
+//! `tables.json` for their tests to read: the layers in order, the
 //! layer of each component, the component each runtime adapter carries
 //! out, and the components of its own layer each component may name. A
 //! package may need a component of a lower layer only, and those of its

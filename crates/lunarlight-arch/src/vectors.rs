@@ -1,7 +1,7 @@
 //! The rules over the shared test vectors.
 //!
-//! Five implementations read `vectors/<component>/`: the Rust crate, the PHP
-//! package, the PHP extension, the TypeScript package and the wasm build. A
+//! Four implementations read `vectors/<component>/`: the Rust crate, the PHP
+//! extension, the TypeScript package and the wasm build. A
 //! file only one of them can read is not a shared vector, so the format is
 //! held here, once, before any of them sees a file. `vectors/README.md` is
 //! the prose form of [`problems`], and the two change together.

@@ -32,8 +32,8 @@ a crate's doc gives, which is what its `README.md` is held to.
 schema of a component's vectors its row in `vectors/README.md` gives,
 which is what `schemas/vectors/<component>.schema.json` is held to.
 `git diff --name-only <base> | cargo run -p lunarlight-arch -- affected`
-prints what a change reaches, the crates, the PHP and TypeScript packages and
-the vectors, or `everything`, which CI's jobs follow.
+prints what a change reaches, the crates, the TypeScript packages and the
+vectors, or `everything`, which CI's jobs follow.
 
 ## In another workspace
 
