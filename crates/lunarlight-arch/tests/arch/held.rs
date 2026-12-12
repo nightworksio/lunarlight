@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use lunarlight_arch::table::{CARRIERS, SPEC, TABLE};
 use lunarlight_arch::{
-    Workspace, graph, manifests, readmes, runners, shape, source, spec, twice, umbrella, vectors,
-    versions, workspace,
+    Workspace, graph, manifests, readmes, runners, scratch, shape, source, spec, twice, umbrella,
+    vectors, versions, workspace,
 };
 
 /// The root workspace, with the crates of every workspace the table lists
@@ -252,6 +252,14 @@ fn no_function_is_written_twice() {
         "a function is written twice, or twice.txt knows of a copy that is gone",
         &broken,
     );
+}
+
+/// A test's scratch is drawn: a directory named by a process's id may
+/// hold what an earlier run with that id left.
+#[test]
+fn no_test_names_its_scratch_by_its_process_s_id() {
+    let broken = scratch::findings(&workspace()).expect("every source can be read");
+    held("a test names something by its process's id", &broken);
 }
 
 /// The lines of a `deny.toml` that say something, without the lists that

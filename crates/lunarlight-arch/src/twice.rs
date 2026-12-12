@@ -618,7 +618,7 @@ pub fn findings(workspace: &Workspace, list: &str) -> Result<Vec<String>, ReadEr
 
 /// Every `.rs` file of a package, sorted: what lies under its directory,
 /// and a crate root outside it.
-fn files(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
+pub(crate) fn files(package: &Package) -> Result<Vec<PathBuf>, ReadError> {
     let mut paths = Vec::new();
     collect(&package.directory, &mut paths)?;
     paths.extend(

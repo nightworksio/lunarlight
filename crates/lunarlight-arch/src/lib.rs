@@ -45,6 +45,8 @@
 //!   the layers, its table of twins and bindings, and the heading of each
 //!   component's section name exactly the crates the table places, and say
 //!   truly which have a package in another language.
+//! - [`scratch`] reads every test as tokens, so none names its scratch by
+//!   its process's id, which a fresh runner hands out again.
 //! - [`twice`] reads every function's body in every crate, its locals
 //!   renamed, so no function is written twice but those its list knows
 //!   of, each with why, and the list only shrinks.
@@ -77,6 +79,7 @@ pub mod manifests;
 pub mod readers;
 pub mod readmes;
 pub mod runners;
+pub mod scratch;
 pub mod shape;
 pub mod source;
 pub mod spec;
