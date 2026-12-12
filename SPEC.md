@@ -413,11 +413,15 @@ Each feature of the module has a size budget, gzipped, and
   without the extension, with it, and with one of another version, and
   fails a vector answered by another engine than the run is for.
 - Install: `pie install nightworksio/ext-lunarlight`, from the archives a
-  release builds for PHP 8.4 and 8.5 on Linux and macOS, each of the default
-  build. A variant is built with `just ext redact,webhook` or `just ext
-  engines`, which says where it wrote `lunarlight.so`. CI builds the
-  extension and runs its vectors and tests through it on Linux and on
-  macOS, for PHP 8.4 and 8.5.
+  release builds for PHP 8.4 and 8.5 on Linux and macOS, and for a
+  thread-safe (ZTS) PHP on Linux, each of the default build. A variant is
+  built with `just ext redact,webhook` or `just ext engines`, which says
+  where it wrote `lunarlight.so`. CI builds the extension and runs its
+  vectors and tests through it on Linux and on macOS, and on a thread-safe
+  PHP on Linux, for PHP 8.4 and 8.5.
+- The extension's suite is PHP's, and runs as a cargo test,
+  `tests/suite.rs`, with the default build cargo made for it. Its own code
+  is held to every line run and no surviving mutant, as a crate is (§4).
 - The guard run of each package that hands its work over also loads a
   variant built with every other component, and fails a vector that reached
   it: a package sees that its component is not built in.
@@ -549,6 +553,10 @@ lunarlight/
 - Line coverage: 100% of lines, over every crate, the architecture tooling
   included. Nothing is excluded; a crate that cannot run where the suite
   runs is excluded by name in `.github/scripts/coverage.sh`, with the reason.
+  `ext-lunarlight`'s own code is held to the same floor in `php.yml`, the
+  lines its PHP suite runs through the library `cargo llvm-cov` built
+  (`php-ext.sh coverage`); the crates it reaches are measured where they
+  are.
 - Mutation testing: `cargo-mutants` over every crate, the architecture
   tooling included, with no surviving mutant. CI mutates what a pull
   request changed against its base, and the whole workspace over a week
@@ -556,7 +564,11 @@ lunarlight/
   change and what earlier pushes left unproven, up to what the shards
   test, and a carried mutant keeps the tier red until a run proves it.
   It is the one gate `just ci` leaves out, because it is too heavy to run
-  before every push; `just mutants` runs it. Every skip is in `.cargo/mutants.toml`, with its reason. The PHP
+  before every push; `just mutants` runs it. Every skip is in `.cargo/mutants.toml`, with its reason.
+  `ext-lunarlight` is mutated the same way in `php.yml`, each mutant the
+  library built again and its PHP suite run with it, a push's through the
+  ledger `extension-mutants-ledger` and every one over a week of nights;
+  its skips are in `bindings/php/.cargo/mutants.toml`. The PHP
   polyfills are mutation-tested too, and held to every line run, each night
   in `whole.yml`. Until P4.0 makes PHP the extension alone, neither holds a
   promotion: the gate holds each PHP package to its format, its analysis,
