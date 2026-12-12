@@ -44,8 +44,10 @@ export function writeSeconds(nanos: bigint): string {
     }
     // The digits are one before a point and the rest after it, the exponent how far the point moves.
     const [lead, rest = ''] = digits.split('.') as [string, string?];
+    // JavaScript writes an exponent with its sign, and only below a millionth and from 10^21, so the
+    // sign alone says which way the point moves.
     const moved = Number(exponent);
-    return moved < 0
+    return exponent.startsWith('-')
         ? `0.${'0'.repeat(-moved - 1)}${lead}${rest}`
         : `${lead}${rest}${'0'.repeat(moved - rest.length)}`;
 }
