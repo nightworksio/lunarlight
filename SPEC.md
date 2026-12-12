@@ -318,8 +318,7 @@ answer is asked through its question loop.
 | `codegen` | no | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `oauth`, `mail`, `gateway`, `forge` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `activitypub` | no | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
-| `doctor` | package | package | no | no | Formats a test or a tool in any language writes and reads. |
-| `cassette` | no | package | no | no | Formats a test or a tool in any language writes and reads. |
+| `cassette`, `doctor` | no | package | no | no | Formats a test or a tool in any language writes and reads. |
 | `yaml`, `sse` | package | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `config` | no | package | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time, or an event stream, read a chunk at a time. Each package answers the vectors with its own code, and neither binding carries them. |
 | `glob` | package | no | no | no | A PHP application asks who owns the paths a change touches, as the forge asks it; a file is read once and is small, which crossing into a binding costs more than. No TypeScript application asks it. |
