@@ -3,8 +3,9 @@
 Server-Sent Events as the HTML standard defines them, read, written and
 resumed as the Rust crate `lunarlight-sse` does: a bounded parser fed in any
 chunks, a writer that cannot be made to inject a field, and the state a
-reconnection needs. It needs `@nightworksio/lunarlight-bytes` and nothing of
-Node's: it runs in a Worker as it does in Node.
+reconnection needs. It needs `@nightworksio/lunarlight-bytes` and
+`@nightworksio/lunarlight-http`, and nothing of Node's: it runs in a Worker
+as it does in Node.
 
 ```ts
 import { type Event, Frame, Limits, Parser, SseError } from '@nightworksio/lunarlight-sse';
@@ -46,12 +47,15 @@ const next = new Parser(new Limits(), parser.finish());
   end its line is refused: nothing a caller hands it can start a field of
   its own.
 - `Reconnect` is what outlives a connection: the last event id, sent back as
-  `Last-Event-ID`, and the wait the server asked for with `retry`, in
-  milliseconds, at most `LONGEST_RETRY`, 2^53 − 1. A parser made with it
-  carries both into the next connection.
+  `Last-Event-ID` where http's `unwritable` takes it, and the wait the
+  server asked for with `retry`, in milliseconds, at most `LONGEST_RETRY`,
+  2^53 − 1. An event keeps the id its stream set, and the reconnection the
+  last before it a header can carry. A parser made with it carries both
+  into the next connection.
 - An `SseError` names its reason, `kind`, by the word every language uses:
   `line_too_long`, `event_too_large` or `held_too_much` for a stream, with
-  the limit it passed, and `id_breaks_line`, `id_holds_null`,
+  the limit it passed, `id_breaks_line`, `id_holds_null` or `id_unsendable`
+  for an id to resume from, and `id_breaks_line`, `id_holds_null`,
   `name_breaks_line` or `retry_too_long` for a frame. It holds nothing of
   the stream.
 
