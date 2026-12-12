@@ -243,7 +243,13 @@ describe('a statement', () => {
 test('a chain that is not one passes its own refusal on', async () => {
     // Past the last day the root holds.
     const now = new Date(Date.UTC(3500, 0, 1));
-    const trust = { roots: [], unrooted: 'refused', keystore: 'hardware', now } as const;
+    const trust = {
+        roots: [],
+        unrooted: 'refused',
+        keystore: 'hardware',
+        statusList: undefined,
+        now,
+    } as const;
     const root = x509.Certificate.read(fromHex(ROOT));
     const refused = await rooted(() => Promise.resolve(true), trust, [root], true).catch(
         (error: unknown) => error,
