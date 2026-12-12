@@ -161,7 +161,9 @@ HTTP fixtures, and `doctor` reports.
    follows `#[cfg(test)]`, spelled exactly so, on an item. Every core
    crate's root denies `clippy::arithmetic_side_effects`, because an
    overflow panics in a debug build and wraps in a release one: a sum is
-   checked or saturating.
+   checked or saturating. No test names what it writes by its process's
+   id: a fresh runner hands the ids out again, so a test draws the name,
+   as testkit's `Scratch` does, and `lunarlight-arch` holds it.
 
 A bound a crate fixes is a constant named `MOST_<WHAT>`, and one a caller
 sets is a bound of a `Limits`, which has one shape in every crate and twin:
