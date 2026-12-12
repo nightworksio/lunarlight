@@ -98,7 +98,12 @@ mod golden {
 
     #[test]
     fn a_refresh_makes_the_golden_file_a_fixture_lacks() {
-        let case = format!("made-{}", std::process::id());
+        // A name no earlier run gave, as the target's scratch directory
+        // outlives a run where CI keeps the target, and a process's id comes
+        // again in a fresh runner.
+        let mut drawn = [0; 8];
+        lunarlight_rand::Random::fill(&lunarlight_rand::SystemRandom, &mut drawn).unwrap();
+        let case = format!("made-{:016x}", u64::from_le_bytes(drawn));
         let root = scratch(&case, &[("crlf.txt", b"one\r\n"), ("lf.txt", b"one\n")]);
         let refreshed = Golden::new(&root).refreshing(true).check(&unix()).unwrap();
         assert_eq!(
