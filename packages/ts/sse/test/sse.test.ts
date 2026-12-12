@@ -167,6 +167,7 @@ test('each reason says what it means with its limit', () => {
     ).toBe('the stream asks to hold more than 6 bytes');
     expect(said(() => new Frame().id('\n'))).toBe('the id holds a line break');
     expect(said(() => new Frame().id('\0'))).toBe('the id holds NUL');
+    expect(said(() => Reconnect.resuming('7 '))).toBe('the id cannot be sent back in a header');
     expect(said(() => new Frame().name('\r'))).toBe('the event name holds a line break');
     expect(said(() => new Frame().retry(2 ** 53))).toBe('the retry is longer than a reader takes');
 });
