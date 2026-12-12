@@ -28,14 +28,6 @@ packages/php/codeowners/tests/GoTest.php:GoTest::reads
 packages/php/crypto-rustcrypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
 packages/php/crypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
 
-# Not in Q13: crypto's two 32-byte secrets are read the same way.
-packages/php/crypto/src/AgreementPrivateKey.php:AgreementPrivateKey::of
-packages/php/crypto/src/AuthSecret.php:AuthSecret::of
-
-# Not in Q13: crypto's two 32-byte secrets are read the same way.
-packages/php/crypto/src/AgreementPrivateKey.php:AgreementPrivateKey::fromBase64url
-packages/php/crypto/src/AuthSecret.php:AuthSecret::fromBase64url
-
 # Not in Q13: crypto's tests catch a key's refusal the same way.
 packages/php/crypto/tests/EdgeTest.php:EdgeTest::refused
 packages/php/crypto/tests/KeyTest.php:KeyTest::refused
@@ -63,10 +55,6 @@ packages/php/yaml/src/YamlError.php:YamlError::__construct
 # bytes holds it.
 packages/php/mail/src/Internal/Characters.php:Characters::of
 packages/php/statement/src/Internal/Text.php:Text::characters
-
-# Not in Q13: messageformat's two mistakes are made the same way.
-packages/php/messageformat/src/Internal/FormsMistake.php:FormsMistake::__construct
-packages/php/messageformat/src/Internal/Mistake.php:Mistake::__construct
 
 # Not in Q13: oauth catches a failure the same way in three classes and two
 # tests.

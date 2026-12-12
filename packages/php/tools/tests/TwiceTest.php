@@ -32,21 +32,37 @@ use SplFileInfo;
  * variables are renamed is the same body. Every other name is kept, so is every literal, and
  * statements are read in their order. A call of a function or a method of the same file, through
  * its name, `self::`, `static::` or `$this->`, is written as the callee's body: a helper of one
- * class is often named as another's, `read` or `parse`, and does another thing.
+ * class is often named as another's, `read` or `parse`, and does another thing. A constant of the
+ * file, of a namespace or of a class, is written as its value where it is read by its name alone or
+ * through `self::`, `static::` or its class's name, so that two files that each read a table of
+ * their own the same way, `return self::WORDS[$reason]`, are not one body.
  *
- * A body below {@see self::FLOOR} tokens is passed over, since a one-line accessor is the same
- * wherever it is written and says nothing. Two functions of one file are passed over too: there
- * the second sits beside the first.
+ * A body below {@see self::FLOOR} tokens is passed over, since a one-line accessor, constructor or
+ * fixture of a test is the same wherever it is written and says nothing. A helper is compared from
+ * {@see self::HELPER_FLOOR}: one line of it is what another package would call, and a second copy
+ * of it is a second place to mend. A helper is what PHP writes where TypeScript writes a function of
+ * a file's own level: a function, or a static method that makes no instance of its class, under the
+ * tooling's `src/`. The pure-PHP packages take a security fix and nothing else, so a copy found among
+ * them could not be mended, and their helpers keep the floor of twenty. Two functions of one file
+ * are passed over too: there the second sits beside the first.
  *
  * `twice.txt` is a list of groups, each opened by comment lines that say why its copies are there,
  * and then one `file:name` a line; comment lines with no label after them say what the list is. A
  * pair of copies that no group holds fails, and so does a line whose function is no longer the copy
  * of another of its group, so the list only shrinks.
+ *
+ * @phpstan-type Compared array{label: string, file: string, name: string, line: int, body: list<string>, helper: bool}
  */
 final class TwiceTest extends TestCase
 {
     /** The fewest tokens of a body, in its normal form, that are compared. */
     public const int FLOOR = 20;
+
+    /** The fewest tokens of a helper's body that are compared. */
+    public const int HELPER_FLOOR = 8;
+
+    /** Where the helpers are that are compared from {@see self::HELPER_FLOOR}. */
+    private const string HELPED = 'packages/php/tools/src/';
 
     /** The groups of copies known, each with why it is there. */
     private const string KNOWN = 'packages/php/tools/twice.txt';
@@ -61,7 +77,7 @@ final class TwiceTest extends TestCase
 
         $functions = [];
         foreach (self::sources() as $label => $code) {
-            $functions = [...$functions, ...self::functions($label, $code)];
+            $functions = [...$functions, ...self::functions($label, $code, str_starts_with($label, self::HELPED))];
         }
 
         self::assertSame([], self::compare(self::copies($functions), $known['groups']));
@@ -147,6 +163,84 @@ final class TwiceTest extends TestCase
         );
 
         self::assertSame($found, $pairs);
+    }
+
+    /** @return iterable<string, array{string, bool, string, bool, bool}> */
+    public static function helpers(): iterable
+    {
+        $filled = static fn(string $class, string $kind): string => "final class {$class} { {$kind} function "
+            . 'fill(string $a): string { return random_bytes(\\strlen($a)); } }';
+        $says = static fn(string $class, string $word): string => "final class {$class} { "
+            . "private const array WORDS = ['a' => '{$word}']; "
+            . 'public static function says(string $reason): string { return self::WORDS[$reason] . "."; } }';
+        yield 'a helper of two packages, below the floor' => [
+            $filled('A', 'public static'),
+            true,
+            $filled('B', 'private static'),
+            true,
+            true,
+        ];
+        yield 'a function of a file, below the floor' => [
+            'function fill(string $a): string { return random_bytes(\\strlen($a)); }',
+            true,
+            $filled('B', 'public static'),
+            true,
+            true,
+        ];
+        yield 'a fixture of two tests, below the floor' => [
+            $filled('A', 'public static'),
+            false,
+            $filled('B', 'public static'),
+            false,
+            false,
+        ];
+        yield 'a helper and a fixture, below the floor' => [
+            $filled('A', 'public static'),
+            true,
+            $filled('B', 'public static'),
+            false,
+            false,
+        ];
+        yield 'a method of two classes, below the floor' => [
+            $filled('A', 'public'),
+            true,
+            $filled('B', 'public'),
+            true,
+            false,
+        ];
+        yield 'a named constructor of two classes, below the floor' => [
+            'final class A { public static function of(string $a): self { return new self(\\strlen($a)); } }',
+            true,
+            'final class B { public static function of(string $a): self { return new self(\\strlen($a)); } }',
+            true,
+            false,
+        ];
+        yield "each file's own table, read alike" => [$says('A', 'x'), true, $says('B', 'y'), true, false];
+        yield 'one table in two files, read alike' => [$says('A', 'x'), true, $says('B', 'x'), true, true];
+        yield "each file's own constant, read alike" => [
+            "const WORD = 'x';\nfunction says(): string { return WORD . \".\" . WORD; }",
+            true,
+            "const WORD = 'y';\nfunction says(): string { return WORD . \".\" . WORD; }",
+            true,
+            false,
+        ];
+    }
+
+    /** A short body is compared where it is a helper, and a constant of the file is read as its value. */
+    #[DataProvider('helpers')]
+    public function testAShortBodyIsComparedWhereItIsAHelper(
+        string $one,
+        bool $oneHelped,
+        string $other,
+        bool $otherHelped,
+        bool $paired,
+    ): void {
+        $functions = [
+            ...self::functions('one.php', "<?php\n{$one}\n", $oneHelped),
+            ...self::functions('other.php', "<?php\n{$other}\n", $otherHelped),
+        ];
+
+        self::assertCount($paired ? 1 : 0, self::copies($functions));
     }
 
     public function testTwoFunctionsOfOneFileAreNotAPair(): void
@@ -266,18 +360,19 @@ final class TwiceTest extends TestCase
     }
 
     /**
-     * Every function and method with a body that a file holds, each with its label, its line and
-     * its body in the normal form. A second function of one label in one file is `label#2`.
+     * Every function and method with a body that a file holds, each with its label, its line, its
+     * body in the normal form and whether it is a helper, which it is only where `$helped` says
+     * the file's helpers are compared. A second function of one label in one file is `label#2`.
      *
-     * @return list<array{label: string, file: string, name: string, line: int, body: list<string>}>
+     * @return list<Compared>
      */
-    public static function functions(string $file, string $code): array
+    public static function functions(string $file, string $code, bool $helped = false): array
     {
         $parser = (new ParserFactory())->createForNewestSupportedVersion();
         $statements = $parser->parse($code) ?? [];
         $tokens = $parser->getTokens();
         $found = [];
-        $places = ['free' => [], 'methods' => []];
+        $places = ['free' => [], 'methods' => [], 'members' => [], 'constants' => []];
         foreach ((new NodeFinder())->findInstanceOf($statements, Node\FunctionLike::class) as $node) {
             if (!($node instanceof Stmt\Function_ || $node instanceof Stmt\ClassMethod) || $node->stmts === null) {
                 continue;
@@ -289,13 +384,29 @@ final class TwiceTest extends TestCase
                 'name' => $method ? self::owner($statements, $node) . "::{$simple}" : $simple,
                 'line' => $node->getStartLine(),
                 'body' => self::normal(self::parametersOf($node), self::bodyOf($tokens, $node)),
+                'helper' => $helped && (!$method || self::isHelper($statements, $node)),
             ];
+        }
+        foreach ((new NodeFinder())->find($statements, self::declaresConstants(...)) as $declared) {
+            \assert($declared instanceof Stmt\ClassConst || $declared instanceof Stmt\Const_);
+            $kind = $declared instanceof Stmt\ClassConst ? 'members' : 'constants';
+            foreach ($declared->consts as $constant) {
+                $value = $constant->value;
+                $places[$kind][$constant->name->toString()][] = self::normal([], array_values(\array_slice(
+                    $tokens,
+                    $value->getStartTokenPos(),
+                    $value->getEndTokenPos() - $value->getStartTokenPos() + 1,
+                )));
+            }
         }
         $marks = [];
         foreach ($places as $kind => $byName) {
             $marks[$kind] = [];
             foreach ($byName as $name => $indices) {
-                $bodies = array_map(static fn(int $index): array => $found[$index]['body'], $indices);
+                $bodies = array_map(
+                    static fn(int|array $index): array => \is_int($index) ? $found[$index]['body'] : $index,
+                    $indices,
+                );
                 $marks[$kind][$name] = substr(md5(serialize($bodies)), 0, 16);
             }
         }
@@ -309,11 +420,54 @@ final class TwiceTest extends TestCase
                 'file' => $file,
                 'name' => $name,
                 'line' => $function['line'],
-                'body' => self::resolved($function['body'], $marks['free'], $marks['methods']),
+                'body' => self::resolved($function['body'], $marks, self::classes($statements)),
+                'helper' => $function['helper'],
             ];
         }
 
         return $read;
+    }
+
+    /** Whether a node declares constants, of a namespace or of a class. */
+    private static function declaresConstants(Node $node): bool
+    {
+        return $node instanceof Stmt\ClassConst || $node instanceof Stmt\Const_;
+    }
+
+    /**
+     * The names of the classes, interfaces, traits and enums a file declares, in lower case.
+     *
+     * @param array<Node> $statements
+     * @return list<string>
+     */
+    private static function classes(array $statements): array
+    {
+        $names = [];
+        foreach ((new NodeFinder())->findInstanceOf($statements, Stmt\ClassLike::class) as $class) {
+            if ($class->name !== null) {
+                $names[] = strtolower($class->name->toString());
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Whether a method is a helper: a static one that makes no instance of its own class, as a
+     * named constructor does.
+     *
+     * @param array<Node> $statements
+     */
+    private static function isHelper(array $statements, Stmt\ClassMethod $method): bool
+    {
+        if (!$method->isStatic() || $method->isMagic()) {
+            return false;
+        }
+        $returned = $method->returnType;
+        $type = $returned instanceof Node\NullableType ? $returned->type : $returned;
+        $name = $type instanceof Node\Name || $type instanceof Node\Identifier ? strtolower($type->toString()) : '';
+
+        return !\in_array($name, ['self', 'static', strtolower(self::owner($statements, $method))], true);
     }
 
     /**
@@ -408,28 +562,36 @@ final class TwiceTest extends TestCase
 
     /**
      * A body with each call of a function or a method of its own file written as the mark of the
-     * callee's body.
+     * callee's body, and each constant of the file read by its name, `self::`, `static::` or its
+     * class's name as the mark of its value.
      *
      * @param list<string> $body
-     * @param array<string, string> $free
-     * @param array<string, string> $methods
+     * @param array<string, array<string, string>> $marks the marks of each kind, by name
+     * @param list<string> $classes
      * @return list<string>
      */
-    private static function resolved(array $body, array $free, array $methods): array
+    private static function resolved(array $body, array $marks, array $classes): array
     {
         foreach ($body as $at => $token) {
-            if (($body[$at + 1] ?? '') !== '(') {
-                continue;
-            }
             $before = $body[$at - 1] ?? '';
-            $owner = $body[$at - 2] ?? '';
-            $name = strtolower($token);
-            $mark = match (true) {
-                $before === '::' && \in_array(strtolower($owner), ['self', 'static'], true),
-                $before === '->' && $owner === '$this' => $methods[$name] ?? null,
-                !\in_array($before, ['::', '->', '?->', 'function', 'new', 'fn'], true) => $free[$name] ?? null,
-                default => null,
-            };
+            $owner = strtolower($body[$at - 2] ?? '');
+            $own = $before === '::' && \in_array($owner, ['self', 'static', ...$classes], true);
+            if (($body[$at + 1] ?? '') !== '(') {
+                $mark = match (true) {
+                    $own => $marks['members'][$token] ?? null,
+                    !\in_array($before, ['::', '->', '?->'], true) => $marks['constants'][$token] ?? null,
+                    default => null,
+                };
+            } else {
+                $name = strtolower($token);
+                $mark = match (true) {
+                    $before === '::' && \in_array($owner, ['self', 'static'], true),
+                    $before === '->' && $owner === '$this' => $marks['methods'][$name] ?? null,
+                    !\in_array($before, ['::', '->', '?->', 'function', 'new', 'fn'], true)
+                        => $marks['free'][$name] ?? null,
+                    default => null,
+                };
+            }
             if ($mark !== null) {
                 $body[$at] = "{$token}@{$mark}";
             }
@@ -440,16 +602,17 @@ final class TwiceTest extends TestCase
 
     /**
      * Every set of functions in more than one file with one body of at least {@see self::FLOOR}
-     * tokens, each set in the order of its labels, and the sets in the order of their first.
+     * tokens, or {@see self::HELPER_FLOOR} of a helper, each set in the order of its labels, and the
+     * sets in the order of their first.
      *
-     * @param list<array{label: string, file: string, name: string, line: int, body: list<string>}> $functions
-     * @return list<list<array{label: string, file: string, name: string, line: int, body: list<string>}>>
+     * @param list<Compared> $functions
+     * @return list<list<Compared>>
      */
     public static function copies(array $functions): array
     {
         $byBody = [];
         foreach ($functions as $function) {
-            if (\count($function['body']) >= self::FLOOR) {
+            if (\count($function['body']) >= ($function['helper'] ? self::HELPER_FLOOR : self::FLOOR)) {
                 $byBody[implode("\0", $function['body'])][] = $function;
             }
         }
@@ -532,7 +695,7 @@ final class TwiceTest extends TestCase
      * two files that no group holds, and a label of a group whose function is the copy of no other
      * function of its group.
      *
-     * @param list<list<array{label: string, file: string, name: string, line: int, body: list<string>}>> $copies
+     * @param list<list<Compared>> $copies
      * @param list<array{reason: string, labels: list<string>}> $known
      * @return list<string>
      */
