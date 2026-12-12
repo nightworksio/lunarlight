@@ -25,7 +25,13 @@ import os
 import pathlib
 import sys
 
-PER_SHARD = 60
+# A shard spends about two minutes on its baseline and about six seconds
+# a mutant, so 150 end in about 17 minutes, under a quarter of the 75 its
+# command is given (kit-rust.yml's mutants-minutes). The rest is the
+# margin: for mutants that build slower than the average, as one low in
+# the layers rebuilds every crate above it, and for those that run to
+# their timeout. A shard's 150 names, two `--re` patterns, compile.
+PER_SHARD = 150
 MOST = 16
 
 

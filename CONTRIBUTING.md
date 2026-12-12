@@ -53,7 +53,7 @@ failure. Run it before you push. Each step is a recipe of its own:
 are part of CI, on every pull request and every push to `main` over what it
 changed and over the whole workspace in a week of nights, and too heavy to run before every push; `just mutants
 <crate>` runs one crate's. CI deals a push's mutants over a shard for about
-every 60, up to 16, so a push is kept under about 960 of them, which `just
+every 150, up to 16, so a push is kept under about 2400 of them, which `just
 mutants-count` counts before it, without building anything. Fuzzing needs the
 nightly toolchain and a target.
 

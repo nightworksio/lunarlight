@@ -213,7 +213,7 @@ jobs:
         .github/scripts/advisories.sh
       # A pull request mutates what its diff touches, and a push what changed
       # since the last push that kept a ledger, with what that push left
-      # unproven, up to 16 shards of about 60 each, carrying the rest to the
+      # unproven, up to 16 shards of about 150 each, carrying the rest to the
       # next push (kit-ledger.py). The bases job deals the names over the
       # shards, and each shard takes its own (shards.py). `just
       # mutants-count` says before a push how many it brings.

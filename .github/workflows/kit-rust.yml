@@ -256,7 +256,7 @@ jobs:
   # it reaches of it. Without a ledger, as on the first push, the change is
   # the one since the green base. A pull request takes its change whole.
   # They are listed without building, and dealt round-robin over a shard
-  # for about every 60, each shard's names to a file of its own
+  # for about every 150, each shard's names to a file of its own
   # (shards.py): cargo-mutants compiles every name a shard is handed into
   # one expression, which it fails to compile for a few thousand names.
   bases:

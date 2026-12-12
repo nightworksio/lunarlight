@@ -23,8 +23,8 @@ class Shards(unittest.TestCase):
     def test_a_shard_takes_about_its_share(self):
         self.assertEqual(shards.shards(0), [0])
         self.assertEqual(shards.shards(1), [0])
-        self.assertEqual(shards.shards(60), [0])
-        self.assertEqual(shards.shards(61), [0, 1])
+        self.assertEqual(shards.shards(150), [0])
+        self.assertEqual(shards.shards(151), [0, 1])
         self.assertEqual(len(shards.shards(411 * 8)), shards.MOST)
 
     def test_the_names_are_dealt_round_robin_as_cargo_mutants_deals(self):
@@ -36,6 +36,20 @@ class Shards(unittest.TestCase):
         self.assertEqual(dealt[2][-1], listed[-1])
         self.assertEqual(sorted(sum(dealt, []), key=listed.index), listed)
         self.assertEqual(shards.deal([]), [[]])
+
+    def test_a_shard_ends_well_within_its_minutes(self):
+        # A baseline of about two minutes and about six seconds a mutant, as
+        # CI's shards take, in a quarter of the minutes the command is given.
+        kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()
+        minutes = int(re.search(r"(?m)^      mutants-minutes:\n(?:        .*\n)*?        default: (\d+)$",
+                                kit).group(1))
+        self.assertLessEqual(2 + shards.PER_SHARD * 6 / 60, minutes / 4)
+        self.assertLess(minutes, int(re.search(r"(?m)^  mutants-shard:\n(?:    .*\n)*?    timeout-minutes: (\d+)$",
+                                               kit).group(1)))
+
+    def test_a_shard_s_names_are_fewer_than_cargo_mutants_is_known_to_compile(self):
+        # 960 names compile into cargo-mutants' one expression, and 2400 do not.
+        self.assertLessEqual(shards.PER_SHARD, 960)
 
     def test_a_push_s_cap_fills_every_shard_with_its_share(self):
         dealt = shards.deal([f"a:{line}:1: x" for line in range(ledger.CAP)])
@@ -86,12 +100,14 @@ class Main(unittest.TestCase):
                              text=True, check=False,
                              env={**os.environ, "MUTANTS_SELECTED": str(self.root / "out/shard-1.txt")})
         self.assertEqual(run.returncode, 0, run.stderr)
-        [flag, pattern] = run.stdout.splitlines()
-        self.assertEqual(flag, "--re")
-        self.assertTrue(re.fullmatch(pattern, "a:1:1: x"))
-        self.assertIsNone(re.fullmatch(pattern, "a:0:1: x"))
-        # A hundred names to a pattern, past which a shard is handed more than one.
-        self.assertEqual(len(run.stdout.splitlines()), 2 * -(-(count // 2) // ledger.PER_PATTERN))
+        handed = run.stdout.splitlines()
+        self.assertEqual(set(handed[::2]), {"--re"})
+        patterns = handed[1::2]
+        # A hundred names to a pattern.
+        self.assertEqual(len(patterns), -(-(count // 2) // ledger.PER_PATTERN))
+        for line in range(count):
+            taken = any(re.fullmatch(pattern, f"a:{line}:1: x") for pattern in patterns)
+            self.assertEqual(taken, line % 2 == 1, line)
 
 
 class Workflows(unittest.TestCase):
