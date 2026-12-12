@@ -3,6 +3,7 @@
 use std::fmt;
 use std::net::{IpAddr, Ipv6Addr};
 
+use lunarlight_http::base::bracketed;
 use lunarlight_http::{HostName, HostNameError};
 use lunarlight_secret::SecretText;
 
@@ -155,11 +156,7 @@ impl Dial {
 /// readers take for an address, are neither an address here nor a name:
 /// the name's grammar refuses a last label that is a number.
 fn read(text: &str) -> Result<Host, NotADial> {
-    let unbracketed = text
-        .strip_prefix('[')
-        .and_then(|inner| inner.strip_suffix(']'))
-        .map(str::parse::<Ipv6Addr>);
-    match unbracketed {
+    match bracketed(text).map(str::parse::<Ipv6Addr>) {
         Some(Ok(address)) => return Ok(Host::Address(IpAddr::V6(address))),
         Some(Err(_)) => return HostName::new(text).map(Host::Name).map_err(NotADial::Host),
         None => {}

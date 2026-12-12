@@ -7,7 +7,7 @@
 
 use std::fmt;
 
-use lunarlight_http::base::{AuthorityError, host_and_port};
+use lunarlight_http::base::{AuthorityError, host_and_port, unbracketed};
 use lunarlight_secret::{Secret, SecretText, Segment};
 use zeroize::Zeroizing;
 
@@ -69,10 +69,7 @@ impl Place {
             _ => NotASocket::Host,
         })?;
         // A dial takes an address without its brackets.
-        let host = host
-            .strip_prefix('[')
-            .and_then(|address| address.strip_suffix(']'))
-            .unwrap_or(host);
+        let host = unbracketed(host);
         let port = port.unwrap_or(if secured { 443 } else { 80 });
         let asked = after.split('#').next().unwrap_or_default();
         let mut target = Zeroizing::new(String::with_capacity(asked.len().saturating_add(1)));
