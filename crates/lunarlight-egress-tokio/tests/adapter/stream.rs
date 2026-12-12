@@ -3,7 +3,6 @@
 //! the other end can tell a close from a connection cut short.
 
 use std::io;
-use std::time::Duration;
 
 use lunarlight_egress_tokio::Native;
 use lunarlight_secret::SecretText;
@@ -12,11 +11,7 @@ use tokio::io::AsyncReadExt as _;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 
-use crate::peer::{listening, served};
-
-/// How long the other end waits to hear the connection end. A close that
-/// ends nothing is a failure within it, and no test that waits forever.
-const HEARD_WITHIN: Duration = Duration::from_secs(10);
+use crate::peer::{in_time, listening, served};
 
 /// What the other end read up to the connection's end, or why its reading
 /// ended otherwise: over TLS, a connection that ends without TLS's close is
@@ -51,10 +46,7 @@ async fn a_close_ends_the_connection_while_the_stream_is_held() {
         let mut stream = native.dial(dial).await.unwrap();
         stream.write(SecretText::plain("bye")).await.unwrap();
         stream.close().await;
-        let heard = tokio::time::timeout(HEARD_WITHIN, heard)
-            .await
-            .unwrap_or_else(|_| panic!("the close was not heard, over TLS: {tls}"))
-            .unwrap();
+        let heard = in_time(heard).await.unwrap();
         assert_eq!(
             heard.map_err(|error| error.to_string()).as_deref(),
             Ok(&b"bye"[..]),

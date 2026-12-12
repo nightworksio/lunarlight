@@ -14,22 +14,10 @@ use tokio::task::JoinHandle;
 use tokio_rustls::server::TlsStream;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
 
-use crate::peer::{HOST, listening, served};
+use crate::peer::{HOST, in_time, listening, served};
 
 /// What a server answers a handshake with, from its key.
 type Answer = Box<dyn FnOnce(&str) -> String + Send>;
-
-/// How long a step of a test waits. A frame that is never sent, or a close
-/// that is never heard, fails the test within it rather than holding it
-/// for ever.
-const WITHIN: Duration = Duration::from_secs(10);
-
-/// What `step` comes to, where it comes to it within [`WITHIN`].
-async fn in_time<T>(step: impl Future<Output = T>) -> T {
-    tokio::time::timeout(WITHIN, step)
-        .await
-        .expect("it did not end in time")
-}
 
 /// A frame the client sent, its mask taken off: its first byte and its
 /// payload.

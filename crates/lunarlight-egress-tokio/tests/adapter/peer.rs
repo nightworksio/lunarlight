@@ -30,6 +30,18 @@ pub(crate) const HOST: &str = "service.invalid";
 /// How long a pause is: long enough for a read begun before it to wait.
 const PAUSE: Duration = Duration::from_millis(100);
 
+/// How long a step of a test waits for the other end. A frame or a close
+/// that is never sent fails the test within it rather than holding it for
+/// ever.
+const WITHIN: Duration = Duration::from_secs(10);
+
+/// What `step` comes to, where it comes to it within [`WITHIN`].
+pub(crate) async fn in_time<T>(step: impl Future<Output = T>) -> T {
+    tokio::time::timeout(WITHIN, step)
+        .await
+        .expect("it did not end in time")
+}
+
 /// A certificate for [`HOST`], its key, and the policy that pins it.
 pub(crate) struct Served {
     pub(crate) acceptor: TlsAcceptor,
