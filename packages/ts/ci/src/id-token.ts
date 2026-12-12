@@ -12,9 +12,9 @@ import {
     type HttpResponse,
     JSON_TYPE,
     type Step,
+    httpRequest,
     jsonBodyOf,
     percentEncode,
-    withHeaders,
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -118,20 +118,18 @@ function github(variables: Variables, ask: Ask, ci: Ci): Asking {
 function askedOfGithub(url: Secret, token: Secret, ask: Ask, ci: Ci): Asking {
     const asked = endpoint(url, ci);
     const credential = carried(token, ci);
-    const bare: HttpRequest = {
+    const request = httpRequest({
         method: 'GET',
         url:
             ask.audience === undefined
                 ? textOf(asked)
                 : textOf(withParameter(asked, 'audience', ask.audience)),
-        headers: [],
-        body: undefined,
+        headers: [
+            ['Accept', SecretText.of(JSON_TYPE)],
+            ['Authorization', credential.under('Bearer')],
+        ],
         mostBytes: MOST_ID_TOKEN_ANSWER_BYTES,
-    };
-    const request = withHeaders(bare, [
-        ['Accept', SecretText.of(JSON_TYPE)],
-        ['Authorization', credential.under('Bearer')],
-    ]);
+    });
     return new Asking(request, 'value', ask.audience, ci);
 }
 
@@ -155,18 +153,16 @@ function azure(variables: Variables, ask: Ask): Asking {
     const credential = carried(Secret.named(AZURE_ACCESS_TOKEN, token), ci);
     const versioned = withParameter(named, 'api-version', AZURE_API_VERSION);
     const json = SecretText.of(JSON_TYPE);
-    const bare: HttpRequest = {
+    const request = httpRequest({
         method: 'POST',
         url: textOf(withParameter(versioned, 'serviceConnectionId', connection)),
-        headers: [],
-        body: undefined,
+        headers: [
+            ['Content-Type', json],
+            ['Accept', json],
+            ['Authorization', credential.under('Bearer')],
+        ],
         mostBytes: MOST_ID_TOKEN_ANSWER_BYTES,
-    };
-    const request = withHeaders(bare, [
-        ['Content-Type', json],
-        ['Accept', json],
-        ['Authorization', credential.under('Bearer')],
-    ]);
+    });
     return new Asking(request, 'oidcToken', ask.audience, ci);
 }
 
