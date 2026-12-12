@@ -3,9 +3,9 @@
 use std::fmt;
 use std::future::Future;
 
-use js_sys::{Array, Object, Reflect};
+use js_sys::{Array, Object};
 use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError, Value};
-use lunarlight_store_js::{bound, checked, failed, message, read};
+use lunarlight_store_js::{bound, checked, failed, member, message, read};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -118,9 +118,4 @@ fn row_of(row: &Object) -> Result<Vec<Value>, StoreError> {
     columns
         .map(|(index, (name, value))| read(&value, index, name))
         .collect()
-}
-
-/// What `object` has under `name`, or `undefined`.
-fn member(object: &JsValue, name: &str) -> JsValue {
-    Reflect::get(object, &name.into()).unwrap_or_default()
 }
