@@ -43,21 +43,56 @@ impl ToSql for Bound<'_> {
     to_sql_checked!();
 }
 
-/// The values of `row`, which the statement at `place` returned.
-pub(crate) fn values(row: &Row, place: usize) -> Result<Vec<Value>, StoreError> {
-    let columns = row.columns().iter().enumerate();
-    columns
-        .map(|(index, column)| match *column.type_() {
-            Type::INT2 => held(row, index, place, |integer: i16| i64::from(integer).into()),
-            Type::INT4 => held(row, index, place, |integer: i32| i64::from(integer).into()),
-            Type::INT8 => held(row, index, place, Value::Integer),
-            Type::TEXT | Type::VARCHAR | Type::BPCHAR | Type::NAME => {
-                held(row, index, place, Value::Text)
+/// Which columns of an answer are read.
+///
+/// Every type that is read is one a [`Value`] holds whole. A column of
+/// another is refused as its rows are read, inside the transaction, so the
+/// transaction is not committed and nothing it wrote is kept. The refusal
+/// names no column; what was said of it names the column and its type, as
+/// [`Unreadable::Type`], for a caller that words it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Columns {
+    /// Every type a [`Value`] holds whole: `int2`, `int4` and `int8` as
+    /// integers, `text`, `varchar`, `bpchar` and `name` as text, and `bytea`
+    /// as bytes.
+    #[default]
+    Every,
+    /// `int4` and `int8` as integers and `text` and `varchar` as text, and
+    /// nothing else: for an application that holds its tables to those, and
+    /// would rather a column of another type, `int2`, `bpchar`, `name` and
+    /// `bytea` among them, were refused than read.
+    IntegersAndText,
+}
+
+impl Columns {
+    /// Whether a column of the type `kind` is read.
+    fn read(self, kind: &Type) -> bool {
+        match self {
+            Self::Every => true,
+            Self::IntegersAndText => {
+                [Type::INT4, Type::INT8, Type::TEXT, Type::VARCHAR].contains(kind)
             }
-            Type::BYTEA => held(row, index, place, Value::Bytes),
-            ref other => Err(typed(index, column.name(), other, place)),
-        })
-        .collect()
+        }
+    }
+}
+
+/// The values of `row`, which the statement at `place` returned, of the
+/// columns `columns` reads.
+pub(crate) fn values(row: &Row, place: usize, columns: Columns) -> Result<Vec<Value>, StoreError> {
+    let each = row.columns().iter().enumerate();
+    each.map(|(index, column)| match *column.type_() {
+        ref kind if !columns.read(kind) => Err(typed(index, column.name(), kind, place)),
+        Type::INT2 => held(row, index, place, |integer: i16| i64::from(integer).into()),
+        Type::INT4 => held(row, index, place, |integer: i32| i64::from(integer).into()),
+        Type::INT8 => held(row, index, place, Value::Integer),
+        Type::TEXT | Type::VARCHAR | Type::BPCHAR | Type::NAME => {
+            held(row, index, place, Value::Text)
+        }
+        Type::BYTEA => held(row, index, place, Value::Bytes),
+        ref other => Err(typed(index, column.name(), other, place)),
+    })
+    .collect()
 }
 
 /// Why the column at `index`, called `name`, is not read: it is of the type

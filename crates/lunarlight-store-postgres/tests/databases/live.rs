@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use lunarlight_secret::Secret;
 use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, StoreError, Unreadable, Value};
-use lunarlight_store_postgres::{Options, Postgres};
+use lunarlight_store_postgres::{Columns, Options, Postgres};
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
 /// The address of the server.
@@ -223,6 +223,47 @@ async fn a_statement_runs_no_longer_than_it_was_given() {
     let error = slow.await.unwrap_err();
     assert_eq!(error.failed(), FailedKind::Unavailable);
     assert_eq!(error.reason(), "statement 1: error 57014");
+}
+
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
+async fn a_store_held_to_integers_and_text_refuses_the_rest_and_keeps_nothing() {
+    let sql = fresh("narrow").await;
+    let made = change(
+        "CREATE TABLE notes (a INTEGER, b BIGINT, c TEXT, d VARCHAR(9), \
+         e SMALLINT, f CHAR(2), g NAME, h BYTEA)",
+    );
+    sql.transaction(vec![made]).await.unwrap();
+    let options = Options {
+        columns: Columns::IntegersAndText,
+        ..Options::default()
+    };
+    let narrow = connected("narrow", &options).await;
+    let insert = || change("INSERT INTO notes VALUES (1, 2, 'c', 'd', 5, 'f', 'g', '\\x07')");
+    let read = query("SELECT a, b, c, d FROM notes");
+    let answers = narrow.transaction(vec![insert(), read]).await.unwrap();
+    let row = vec![1.into(), 2.into(), "c".into(), "d".into()];
+    assert_eq!(answers, [Answer::changed(1), Answer::rows(vec![row])]);
+    for (column, kind) in [
+        ("e", "int2"),
+        ("f", "bpchar"),
+        ("g", "name"),
+        ("h", "bytea"),
+    ] {
+        let read = query(&format!("SELECT a, {column} FROM notes"));
+        let error = narrow.transaction(vec![insert(), read]).await.unwrap_err();
+        assert_eq!(error.failed(), FailedKind::Refused);
+        let column = Column {
+            index: 1,
+            name: column.to_owned(),
+            held: Unreadable::Type(kind.to_owned()),
+        };
+        assert_eq!(error.said().and_then(|said| said.column()), Some(&column));
+    }
+    // Each refusal came before its transaction was committed, so of the
+    // five inserts only the first is kept.
+    let count = narrow.transaction(vec![query("SELECT count(*) FROM notes")]);
+    assert_eq!(count.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
 }
 
 /// A role that may log in once and is then refused, so that a connection it

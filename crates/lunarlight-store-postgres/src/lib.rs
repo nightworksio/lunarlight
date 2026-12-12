@@ -27,6 +27,8 @@ use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
 
+pub use crate::value::Columns;
+
 /// How a database is reached.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
@@ -44,6 +46,9 @@ pub struct Options {
     /// [`Silent`](lunarlight_store::Closing::Silent) with that time: as it is
     /// for an idle connection whose check goes unanswered within `connect`.
     pub statement: Duration,
+    /// Which columns of an answer are read. [`Columns::Every`] unless it is
+    /// set.
+    pub columns: Columns,
     /// Certificate authorities in PEM that are trusted beside Mozilla's, for a
     /// database whose certificate its own company signed.
     pub roots: Option<String>,
@@ -54,6 +59,7 @@ impl Default for Options {
         Self {
             connect: Duration::from_secs(10),
             statement: Duration::from_secs(30),
+            columns: Columns::Every,
             roots: None,
         }
     }
@@ -75,6 +81,8 @@ pub struct Postgres {
     connect: Duration,
     /// How long an answer of the database is waited for.
     answer: Duration,
+    /// Which columns of an answer are read.
+    columns: Columns,
     connection: Mutex<Connection>,
 }
 
@@ -106,6 +114,7 @@ impl Postgres {
             tls,
             connect: options.connect,
             answer: options.statement.saturating_add(options.connect),
+            columns: options.columns,
             connection: Mutex::new(connection),
         })
     }
@@ -138,7 +147,9 @@ impl Sql for Postgres {
         let transaction = begun.map_err(|error| unconnected(closing.heard_from(error)))?;
         let mut answers = Vec::with_capacity(statements.len());
         for (place, statement) in (1..).zip(&statements) {
-            let answer = answered(&transaction, statement, place, self.answer, closing).await?;
+            let (limit, columns) = (self.answer, self.columns);
+            let answer = answered(&transaction, statement, place, limit, columns, closing);
+            let answer = answer.await?;
             answers.push(answer);
         }
         let committed = closing.answered(self.answer, transaction.commit()).await?;
@@ -147,13 +158,15 @@ impl Sql for Postgres {
     }
 }
 
-/// What `statement`, the one at `place`, answers. An error the database
-/// answers with is heard by `closing`, for the one that ends the connection.
+/// What `statement` answers: the one at `place`, waited for as long as
+/// `limit`, with the columns `columns` reads. An error the database answers
+/// with is heard by `closing`, for the one that ends the connection.
 async fn answered(
     transaction: &Transaction<'_>,
     statement: &Statement,
     place: usize,
     limit: Duration,
+    columns: Columns,
     closing: &mut Closing,
 ) -> Result<Answer, StoreError> {
     let prepared = closing
@@ -180,7 +193,7 @@ async fn answered(
             let rows = closing.answered(limit, transaction.query(&prepared, &bound));
             let rows = rows.await?;
             let rows = rows.map_err(|error| unrun(place, closing.heard_from(error)))?;
-            let rows = rows.iter().map(|row| values(row, place));
+            let rows = rows.iter().map(|row| values(row, place, columns));
             rows.collect::<Result<_, _>>().map(Answer::rows)
         }
     }

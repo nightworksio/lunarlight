@@ -7,7 +7,7 @@ use lunarlight_store::{
     Answer, Closing, Column, Dialect, FailedKind, Sql as _, Statement, StoreError, Unreadable,
     Value,
 };
-use lunarlight_store_postgres::{Options, Postgres};
+use lunarlight_store_postgres::{Columns, Options, Postgres};
 
 use crate::server::{Door, Reply, Sent, When, certified, serve, serving};
 
@@ -36,7 +36,7 @@ fn brief() -> Options {
     Options {
         connect: Duration::from_millis(300),
         statement: Duration::from_millis(200),
-        roots: None,
+        ..Options::default()
     }
 }
 
@@ -605,4 +605,107 @@ async fn a_connection_whose_check_goes_unanswered_says_so_when_none_can_be_made_
     assert_eq!(error.closed(), None);
     let waited = Duration::from_millis(300);
     assert_eq!(error.closing(), Some(&Closing::Silent { waited }));
+}
+
+/// A connection held to integers and text, to a server that answers with
+/// `replies`.
+async fn narrow(replies: Vec<(&'static str, Reply)>) -> (Postgres, Sent) {
+    let (port, sent) = serve(Door::Plain, replies).await;
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
+    let options = Options {
+        columns: Columns::IntegersAndText,
+        ..Options::default()
+    };
+    (connected_with(&at, &options).await.unwrap(), sent)
+}
+
+/// A reply of one row of one column of the type `kind`, holding `held`.
+fn one(kind: i32, held: &[u8]) -> Reply {
+    Reply {
+        columns: vec![kind],
+        row: vec![Some(held.to_vec())],
+        tag: "SELECT 1",
+        ..Reply::default()
+    }
+}
+
+#[tokio::test]
+async fn a_store_held_to_integers_and_text_reads_those_alone() {
+    let read = Reply {
+        columns: vec![23, 20, 25, 1043],
+        row: vec![
+            Some(vec![0, 0, 0, 2]),
+            Some(vec![0, 0, 0, 0, 0, 0, 0, 3]),
+            Some(b"a".to_vec()),
+            None,
+        ],
+        tag: "SELECT 1",
+        ..Reply::default()
+    };
+    let replies = vec![
+        ("READ", read),
+        ("INT2", one(21, &[0, 1])),
+        ("BPCHAR", one(1042, b"c")),
+        ("NAME", one(19, b"d")),
+        ("BYTEA", one(17, &[0xff])),
+        ("BOOL", one(16, &[1])),
+    ];
+    let (sql, _) = narrow(replies).await;
+    let query = |sql: &str| vec![Statement::query(sql, vec![])];
+    let row = vec![2.into(), 3.into(), "a".into(), Value::Null];
+    let answers = sql.transaction(query("READ")).await;
+    assert_eq!(answers.unwrap(), [Answer::rows(vec![row])]);
+    for (statement, kind) in [
+        ("INT2", "int2"),
+        ("BPCHAR", "bpchar"),
+        ("NAME", "name"),
+        ("BYTEA", "bytea"),
+        ("BOOL", "bool"),
+    ] {
+        let error = sql.transaction(query(statement)).await.unwrap_err();
+        let typed = format!("a column is of the type {kind}; cast it to text in the statement");
+        assert_eq!(
+            (error.failed(), error.reason()),
+            (FailedKind::Refused, &*format!("statement 1: {typed}"))
+        );
+        let said = error.said().unwrap();
+        assert_eq!(said.message().expose(), &typed);
+        let column = Column {
+            index: 0,
+            name: "c".to_owned(),
+            held: Unreadable::Type(kind.to_owned()),
+        };
+        assert_eq!(said.column(), Some(&column));
+    }
+}
+
+/// The refusal is made as the rows are read, inside the transaction, so it
+/// is not committed, and a write before it is not kept.
+#[tokio::test]
+async fn a_column_a_narrow_store_refuses_keeps_nothing_its_transaction_wrote() {
+    let insert = Reply {
+        tag: "INSERT 0 1",
+        ..Reply::default()
+    };
+    let (sql, sent) = narrow(vec![("INSERT", insert), ("INT2", one(21, &[0, 1]))]).await;
+    let statements = vec![
+        Statement::change("INSERT", vec![]),
+        Statement::query("INT2", vec![]),
+    ];
+    let error = sql.transaction(statements).await.unwrap_err();
+    assert_eq!(error.failed(), FailedKind::Refused);
+    // The transaction is rolled back as it is dropped, which is sent after
+    // the error is answered.
+    let end = loop {
+        tokio::task::yield_now().await;
+        let sent = sent.lock().unwrap();
+        if sent.len() > 4 {
+            break sent[1..].to_vec();
+        }
+    };
+    assert_eq!(end, ["START TRANSACTION", "INSERT", "INT2", "ROLLBACK"]);
+    // The same answer is read by a store that reads every column.
+    let (every, _) = driven(vec![("INT2", one(21, &[0, 1]))]).await;
+    let read = every.transaction(vec![Statement::query("INT2", vec![])]);
+    assert_eq!(read.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
 }
