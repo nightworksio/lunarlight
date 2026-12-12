@@ -104,14 +104,11 @@ impl Evidence {
     #[must_use]
     pub fn is_withheld(&self) -> bool {
         self.value.as_ref().is_none_or(|value| {
-            let segments = value.segments();
-            let secret = segments
-                .iter()
-                .any(|segment| matches!(segment, Segment::Secret(_)));
-            let plain = segments
+            let plain = value
+                .segments()
                 .iter()
                 .any(|segment| matches!(segment, Segment::Plain(text) if !text.is_empty()));
-            secret && !plain
+            value.holds_secret() && !plain
         })
     }
 
