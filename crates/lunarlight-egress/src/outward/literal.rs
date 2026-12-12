@@ -2,6 +2,8 @@
 
 use std::net::{IpAddr, Ipv4Addr};
 
+use lunarlight_http::base::unbracketed;
+
 /// The address `host` is, however it is written, or nothing where it is a
 /// name.
 ///
@@ -13,10 +15,7 @@ use std::net::{IpAddr, Ipv4Addr};
 #[must_use]
 pub fn literal(host: &str) -> Option<IpAddr> {
     let host = host.strip_suffix('.').unwrap_or(host);
-    let bare = host
-        .strip_prefix('[')
-        .and_then(|inner| inner.strip_suffix(']'))
-        .unwrap_or(host);
+    let bare = unbracketed(host);
     // A zone says which of this machine's networks a link-local address is
     // on. It changes nothing about what the address is.
     let unzoned = bare.split_once('%').map_or(bare, |(address, _)| address);

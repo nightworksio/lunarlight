@@ -28,6 +28,7 @@ use std::fmt;
 use std::net::{IpAddr, Ipv6Addr};
 
 use lunarlight_http::HostName;
+use lunarlight_http::base::bracketed;
 use lunarlight_http::host::Fault;
 use url::Host;
 
@@ -170,13 +171,8 @@ pub(crate) fn host(host: &str) -> Result<String, Misread> {
 /// spellings `lunarlight_ip::read` reads, and nothing else: no fewer parts,
 /// no octal or hexadecimal, no digits of another script, no zone.
 fn address(host: &str) -> Option<Host> {
-    let bracketed = host
-        .strip_prefix('[')
-        .and_then(|inner| inner.strip_suffix(']'));
-    match (
-        lunarlight_ip::read(bracketed.unwrap_or(host)).ok()?,
-        bracketed,
-    ) {
+    let inner = bracketed(host);
+    match (lunarlight_ip::read(inner.unwrap_or(host)).ok()?, inner) {
         (IpAddr::V4(address), None) => Some(Host::Ipv4(address)),
         (IpAddr::V6(address), _) => Some(Host::Ipv6(address)),
         (IpAddr::V4(_), Some(_)) => None,
