@@ -7,7 +7,9 @@
 # them. With `extension`, what ext-lunarlight builds with too:
 # php-config, and libclang, through which ext-php-rs reads PHP's headers and
 # which the Linux runner image does not carry. On macOS, Xcode carries it,
-# and bindings/php/toolchain.sh points the build at it.
+# and bindings/php/toolchain.sh points the build at it. With `thread-safe`,
+# a PHP built with ZTS, as a server that runs PHP in threads has, which an
+# extension is built against apart; setup-php offers one on Linux.
 name: php
 description: PHP, Composer and the packages' tools, and what ext-lunarlight builds with
 inputs:
@@ -23,10 +25,15 @@ inputs:
   tools:
     description: The directory whose composer.lock names the tools kept between runs, or empty for none
     default: packages/php/tools
+  thread-safe:
+    description: Whether the PHP is built thread-safe (ZTS) rather than not (NTS)
+    default: "false"
 runs:
   using: composite
   steps:
     - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      env:
+        phpts: ${{ inputs.thread-safe == 'true' && 'ts' || 'nts' }}
       with:
         php-version: ${{ inputs.php-version }}
         extensions: simplexml, sodium, openssl, intl
