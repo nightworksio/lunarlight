@@ -41,7 +41,8 @@ pub enum Layer {
     /// `webpush`, `ical`, `webauthn`, `registry`. These are the engines, and
     /// they answer the shared vectors.
     /// `redact`, `webhook`, `statement`, `oauth`, `mail`, `gateway`, `forge`,
-    /// `config` and `messageformat` also exist in PHP and TypeScript.
+    /// `config` and `messageformat` also exist in TypeScript, and all but
+    /// `config` in PHP.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
     /// the runtime adapters of `egress`, `store` and `files`, and `native`,
