@@ -28,22 +28,23 @@ The engines (redaction, webhook verification, statement parsing, message
 formatting) are written once in Rust and reach the other languages NightWorks writes in:
 
 - **PHP**: one extension, `ext-lunarlight`, built with every component it
-  carries or with the ones you pick, and a Composer package per component with
-  the same API. The package runs its own PHP, and hands nothing to the
-  extension.
+  carries or with the ones you pick, whose classes are the API. One
+  Composer package, `nightworksio/lunarlight`, requires it at its own
+  version and declares its classes, for an analysis and an editor.
 - **TypeScript / Workers**: one WebAssembly build, `@nightworksio/lunarlight-wasm`,
   with every engine it carries or the ones you pick, and an npm package per component with the same API, which hands its work to
   the module when it is given one, and runs its own TS only when it is not.
 
-Where the module carries a component, the Rust crate is its engine: the TS
-code is the fallback for a host that cannot load it, it gives the same
-answers, and a test proves that the package does hand its work to Rust where
-Rust is there. Where the extension carries one, its classes are the Rust
-crate's and answer the vectors themselves, beside the PHP package, which
-answers them with its own code. Which components each binding carries, and
-why the rest stay in PHP and TS alone, is in 2.3.
+In PHP the Rust crate is the one implementation: the extension's classes
+are the crate's, and answer the vectors themselves, and a host that cannot
+load the extension is not served (1.4). In TypeScript, where the module
+carries a component, the Rust crate is its engine: the TS code is the
+fallback for a host that cannot load it, it gives the same answers, and a
+test proves that the package does hand its work to Rust where Rust is
+there. Which components each binding carries, and why the module leaves
+the rest to TypeScript alone, is in 2.3.
 
-All three implementations answer the same JSON test vectors, so "the same
+Every implementation answers the same JSON test vectors, so "the same
 input gives the same answer in Rust, PHP and TS" is tested, not hoped for.
 
 ### 1.2 Who it is for
@@ -69,6 +70,9 @@ HTTP fixtures, and `doctor` reports.
   not replace them.
 - Not a bank connection or PSD2 aggregator. `statement` reads files a bank
   exported, and does not log in anywhere.
+- Not for a PHP host that cannot load an extension. Shared hosting, and
+  the PHP that NativePHP ships for a desktop or a phone, are not served
+  ([.docs/nativephp.md](.docs/nativephp.md)).
 
 ### 1.5 Licence and publishing
 
@@ -77,7 +81,7 @@ HTTP fixtures, and `doctor` reports.
   source-available, not OSI open source, and the README says so, with a
   `NOTICE.md` that explains the choice.
 - Crates: `publish = false` until 0.1.0. At 0.1.0, publish to crates.io,
-  Packagist (polyfills) and npm (TS + wasm). The extension is installed with
+  Packagist (`nightworksio/lunarlight`) and npm (TS + wasm). The extension is installed with
   PIE, from the archives a release builds. A release builds and attaches the
   default of the extension and of the module, which is every component each
   carries; a variant is one command (2.3).
@@ -90,8 +94,8 @@ HTTP fixtures, and `doctor` reports.
 
 ### 2.1 Principles (each enforced, not just written down)
 
-1. **Independence.** Each component is one crate (plus its PHP and TS
-   twins). A component may depend only on components in a lower layer (2.2),
+1. **Independence.** Each component is one crate (plus the extension's
+   classes and a TS twin, where 2.3 says so). A component may depend only on components in a lower layer (2.2),
    with the eight exceptions 2.2 lists. An architecture test reads
    `cargo metadata` and fails on an upward or sideways edge, and on a core
    crate that names an adapter as more than a dev-dependency where its row
@@ -176,8 +180,9 @@ setter named after each bound and a `most_<bound>()` that answers it;
 of its own: a reader of bytes checks its length bound before it decodes,
 while a reader of a header never refuses for its bytes but skips the entry.
 7. **One answer, three languages.** Every engine component has
-   `vectors/<component>/*.json`. The Rust tests, the PHP polyfill, the PHP
-   extension, the TS package and the wasm build all run the same files. A
+   `vectors/<component>/*.json`. The Rust tests, the PHP extension, the TS
+   package and the wasm build all run the same files, each for the
+   components it has. A
    vector that one implementation fails fails CI. A project outside the
    repository is held to the same vectors by a runner of its own, written
    to the contract in `vectors/README.md`, which `lunarlight-check` runs.
@@ -303,8 +308,8 @@ A binding carries a component where Rust is its engine in that language.
 Where the module does, the component's TypeScript package hands its work
 over whenever the module loads at the package's own version, and answers
 with its own code otherwise. Where the extension does, its classes answer
-for the component, and the PHP package answers with its own code and hands
-nothing over. Every binding is glue over `bridge`; a port only the host can
+for the component, and a component it does not carry has no PHP of its
+own. Every binding is glue over `bridge`; a port only the host can
 answer is asked through its question loop.
 
 | Component | TypeScript | PHP (`ext-lunarlight`) | wasm module | Why |
@@ -324,27 +329,23 @@ answer is asked through its question loop.
 | `bytes` | package | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
 | `units` | package | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into a binding costs more than. |
 | `csv` | package | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
-| `token` | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; each package signs and checks with its own language's `crypto`. |
-| `webpush` | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; each package signs and seals with its own language's `crypto-rustcrypto`, as the crate does through its ports. |
+| `token` | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; the package signs and checks with its `crypto`, as the crate does. |
+| `webpush` | package | no | no | A push is one request, written once for each message, which crossing into a binding costs more than; the package signs and seals with its `crypto-rustcrypto`, as the crate does through its ports. |
 | `ical` | package | no | no | A calendar file is read once or written once for each feed or invitation, from a few hundred bytes to a few megabytes, which crossing into a binding costs more than. |
-| `version` | package | no | no | What a dependency bot's pull request proposes, read from its title (`Bump`) and its commit message (`Bumps`), a few hundred bytes or a few hundred kilobytes read once for each pull request, which crossing into a binding costs more than; the package carries the titles and the messages (`bump/` and `message/`), and reading, ordering and stepping versions are the crate's. PHP has no package of it. |
-| `webauthn` | package | no | no | A registration or a sign-in is a few kilobytes read once, which crossing into a binding costs more than; the TypeScript package checks its signatures with its `crypto-rustcrypto`, as the crate does through its port. PHP has no package of it. |
+| `version` | package | no | no | What a dependency bot's pull request proposes, read from its title (`Bump`) and its commit message (`Bumps`), a few hundred bytes or a few hundred kilobytes read once for each pull request, which crossing into a binding costs more than; the package carries the titles and the messages (`bump/` and `message/`), and reading, ordering and stepping versions are the crate's. |
+| `webauthn` | package | no | no | A registration or a sign-in is a few kilobytes read once, which crossing into a binding costs more than; the TypeScript package checks its signatures with its `crypto-rustcrypto`, as the crate does through its port. |
 | `ci` | package | no | no | Its parts are carried apart. The run's ID token (`id_token`): the TypeScript package, as a job in any language asks for it in one request. What a job's variables say of its run, what it writes to its log and summary, a workflow or an action's `action.yml` read (`workflow`), and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and the package answers the vectors of the part it carries (`id-token/`) and passes over the rest. |
 | every other component | no | no | no | Rust only (ADR-0007). |
 
-A PHP package, and a TypeScript package with no module to hand its work
-to, is pure PHP or TypeScript, and answers the same vectors as the crate. A package that signs or checks
-with a key reads that key with the `crypto` twin of its language, so a key
-is refused for the same reason in every language. The `crypto` packages
-read keys and name algorithms and are pure code; Ed25519 is signed and
-checked in the `crypto-rustcrypto` package of each language, signing and
-checking with RSA, ECDSA and HMAC stay with OpenSSL in PHP, in TypeScript
-every signature is made and checked in the `crypto-rustcrypto` package,
-the one place that asks WebCrypto, sealing and the sealed box are Rust's
-alone,
-and keys are agreed and push messages sealed in each language's
-`crypto-rustcrypto` package, with OpenSSL in PHP and WebCrypto in
-TypeScript (L1 `crypto`).
+A TypeScript package with no module to hand its work to is pure
+TypeScript, and answers the same vectors as the crate. A package that
+signs or checks with a key reads that key with the `crypto` package, as
+the crate reads it with `crypto`, so a key is refused for the same reason
+in both languages. The `crypto` package reads keys and names algorithms
+and is pure code; every signature is made and checked in the
+`crypto-rustcrypto` package, the one place that asks WebCrypto, which
+agrees keys and seals push messages too, and sealing and the sealed box
+are Rust's alone (L1 `crypto`).
 
 Each feature of the module has a size budget, gzipped, and
 `bindings/wasm/vectors.sh` fails a build that is over its own.
@@ -361,13 +362,11 @@ Each feature of the module has a size budget, gzipped, and
   crates the main `deny.toml` refuses, which its own `deny.toml` names. So
   no command of the main workspace needs PHP. `lunarlight-arch` reads it
   beside the main workspace and holds it to the same rules.
-- The extension's classes are under `Lunarlight\Native\…`, and take and give
-  what the package classes under `Lunarlight\…` do. Every enum, exception
+- The extension's classes are under `Lunarlight\Native\…`, and take and
+  give what the crate's API does, in PHP's values. Every enum, exception
   and interface a host application names is declared under
-  `Lunarlight\<Component>\`, the same whichever build runs: where the
-  extension is loaded it declares them, and a package's autoloader does
-  not load its own. A package hands nothing to the extension: each answers
-  with its own code, and both are held to the same vectors.
+  `Lunarlight\<Component>\`, as it catches and implements them, whichever
+  build runs.
 - A refusal a caller constructs in PHP says what the engine says of it:
   the extension asks the bridge for the words, and holds no copy of them.
 - A failure of the bridge's own, a request the extension wrote or a kind
@@ -376,32 +375,8 @@ Each feature of the module has a size budget, gzipped, and
 - The extension's `messageformat` classes include `PluralForms`, gettext's
   `Plural-Forms` header, beside the messages. Its counts are decimal
   strings in PHP, held in the 64 bits of a PHP int.
-- A package requires no PHP extension beyond `json`, `openssl` and
-  `sodium`. Where it needs Unicode's data it ships the part it needs as a
-  data file, with the script that writes it: `messageformat` its NFC
-  table, `statement` its lowercasing. `-http` suggests `intl`, which maps
-  a URL's host beyond ASCII by UTS 46 as the WHATWG parser does; without
-  it such a host is refused.
 - A limit or an option a binding refuses is named as Rust's `{:?}`
   writes it, and every language quotes it the same way.
-- Composer packages, one per component of the table:
-  `nightworksio/lunarlight-redact` (with a Monolog processor and a Laravel
-  service provider, both optional), `-webhook` (with a PSR-15 middleware,
-  optional), `-statement`, `-cassette` (reader, recorder and replayer, with
-  adapters for PSR-18 and Symfony HttpClient as Composer suggestions, held
-  by the same vectors), `-doctor` (report writer), `-problem`
-  (problem+json + a registry loader that reads the Rust registry's JSON
-  index), `-locale`, `-messageformat`, `-secret`, `-clock`, `-shown`,
-  `-backoff`, `-json`, `-http`, `-crypto`, `-crypto-rustcrypto`, `-oauth`,
-  `-mail`, `-gateway`, `-forge`, `-activitypub`, `-yaml`, `-sse`, `-glob`,
-  `-codeowners`, `-codegen`, `-schedule`, `-config`, `-webpush`, `-ip`,
-  `-ci`, `-csv`, `-named`, `-cbor` and `-units`.
-  `-bytes` holds what the packages share, and is no API of its own.
-- `-secret` holds the `Secret` no printer, dump or serialiser shows, the
-  withholder that takes credentials out of another service's words, and
-  `HoldsSecret`, the trait every key uses to be shown as its secret.
-  Every package that takes a key or a credential takes it as that `Secret`,
-  and `-problem` re-exports the withholder, as the crates do.
 - A statement that does not balance is a value, as Rust's `check()` answers
   it, and not an exception.
 - Install: `pie install nightworksio/ext-lunarlight`, from the archives a
@@ -432,12 +407,10 @@ Each feature of the module has a size budget, gzipped, and
   class, what it extends and implements, an enum's cases, its public
   properties, and each method's parameters, which may be left out and
   which are a `SensitiveParameter`.
-- **NativePHP mobile cannot be assumed to load a custom extension.** The
-  polyfill alone has to be correct, because there it is the engine.
-  A NativePHP application uses the polyfill everywhere. The extension is for
-  servers, and for the macOS desktop build once an `ext-php-rs` extension is shown to load
-  there: the PHP that NativePHP ships for Linux and Windows desktops loads no
-  shared extension. [.docs/nativephp.md](.docs/nativephp.md) has the evidence.
+- **NativePHP is not served.** The PHP that NativePHP ships for Linux and
+  Windows desktops loads no shared extension, its macOS desktop is not
+  supported either, and a phone cannot be assumed to load a custom
+  extension. [.docs/nativephp.md](.docs/nativephp.md) has the evidence.
 
 #### TypeScript / Workers: `bindings/wasm` + `packages/ts`
 
@@ -464,7 +437,7 @@ Each feature of the module has a size budget, gzipped, and
   a case that does not reach the module fails, and so does a case that
   reaches a module of another version.
 - `@nightworksio/lunarlight-secret` is the TS `Secret`, `SecretBytes` and
-  withholder, as `-secret` is in PHP. Every package that takes a key takes
+  withholder, as `lunarlight-secret` is in Rust. Every package that takes a key takes
   it as a `Secret`, or a `SecretBytes` where the key is bytes, and every
   key extends `HoldsSecret`. `-bytes` and `-handoff` are internal to the packages: text and
   bytes read as the crates read them, and how a package takes the module
@@ -505,7 +478,7 @@ lunarlight/
   standalone/
     lunarlight-store-fastly-kv/   a workspace of its own (ADR-0006)
   packages/
-    php/<component>/      composer polyfills
+    php/lunarlight/       nightworksio/lunarlight: the extension's stubs
     ts/<component>/       npm packages (pnpm workspace)
   vectors/<component>/    shared JSON test vectors
   vectors/README.md run.sh  the vector format, each component's kinds, and a
@@ -541,7 +514,7 @@ lunarlight/
   cargo audit, typos, lychee, markdownlint, the line cap, gitleaks, the
   sign-offs, actionlint + zizmor + shellcheck over the workflows and
   scripts, the scripts' own tests, and vectors in every implementation that
-  exists (five, once P4 is done). CI runs the same, and the mutants.
+  exists: the crate, the extension, the TS package and the module. CI runs the same, and the mutants.
 - The gate is the kit's reusable workflows, which any project calls
   pinned by commit; `kit.yml` holds each to `examples/ci` and to twins
   that each break one tier at the step that checks it. The tools' pins,
@@ -574,18 +547,15 @@ lunarlight/
   `ext-lunarlight` is mutated the same way in `php.yml`, each mutant the
   library built again and its PHP suite run with it, a push's through the
   ledger `extension-mutants-ledger` and every one over a week of nights;
-  its skips are in `bindings/php/.cargo/mutants.toml`. The PHP
-  polyfills are mutation-tested too, and held to every line run, each night
-  in `whole.yml`. Until P4.0 makes PHP the extension alone, neither holds a
-  promotion: the gate holds each PHP package to its format, its analysis
-  and its suite (its vectors and the tools' rule tests among them).
+  its skips are in `bindings/php/.cargo/mutants.toml`.
 - Code behind an optional feature is held to every gate: the suite, clippy,
   coverage and the mutants run with all features.
 - The arch tests hold every workspace to 2.1, its manifests, the vector
   format and schema, the README's table of each component's kinds of case
   and the schema written from each row, the numbers and names every
   language's reader reads alike, and every version written by hand (in a
-  manifest, a `package.json`, a `composer.json`) to the root manifest's.
+  manifest, a `package.json`, a `composer.json` and its requirement of the
+  extension) to the root manifest's.
 - A vector runner reads its whole directory, files added later included, so no
   vector can be skipped by being left off a list.
 - No tracked file is longer than 1000 lines.
