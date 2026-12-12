@@ -12,7 +12,7 @@ import json
 import os
 import sys
 
-PER_SHARD = 60
+PER_SHARD = 150
 MOST = 16
 
 

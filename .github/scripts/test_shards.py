@@ -12,8 +12,8 @@ class Shards(unittest.TestCase):
     def test_a_shard_takes_about_its_share(self):
         self.assertEqual(shards.shards(0), [0])
         self.assertEqual(shards.shards(1), [0])
-        self.assertEqual(shards.shards(60), [0])
-        self.assertEqual(shards.shards(61), [0, 1])
+        self.assertEqual(shards.shards(150), [0])
+        self.assertEqual(shards.shards(151), [0, 1])
         self.assertEqual(len(shards.shards(411 * 8)), shards.MOST)
 
     def test_the_matrix_takes_the_count_the_bases_job_works_out(self):
