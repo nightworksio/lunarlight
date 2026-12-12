@@ -5,6 +5,7 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { HeaderError, type HttpRequest } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { floatSeconds } from '@nightworksio/lunarlight-units';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
@@ -34,14 +35,9 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
     return error instanceof HeaderError ? { at: error.at } : {};
 }
 
-/**
- * A wait of `nanos` in seconds, as the Rust runner writes it with `Duration::as_secs_f64`: its whole
- * seconds and its nanoseconds each made a float, and added.
- */
+/** A wait of `nanos` in seconds, as the Rust runner writes it with `Duration::as_secs_f64`. */
 function secondsOf(nanos: bigint | undefined): number | null {
-    return nanos === undefined
-        ? null
-        : Number(nanos / 1_000_000_000n) + Number(nanos % 1_000_000_000n) / 1e9;
+    return nanos === undefined ? null : floatSeconds(nanos);
 }
 
 /** What this package answers for `input`, a case of the kind `kind`, and of `sort` within it. */
