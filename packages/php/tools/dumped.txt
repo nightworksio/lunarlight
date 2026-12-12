@@ -2,4 +2,3 @@
 # show, which tests/DumpedTest.php knows of. Each holds nothing a caller handed in as a secret,
 # and says why after its name. A property that is held in a SensitiveParameterValue takes its line
 # out, and no line is added for one that holds a secret: hold it out of reach instead.
-packages/php/secret/src/SecretText.php:SecretText::$segments its plain pieces, which __debugInfo shows, and secrets that hold their values out of reach
