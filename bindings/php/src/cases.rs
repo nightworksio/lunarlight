@@ -52,10 +52,13 @@ pub(crate) fn register<T: RegisteredEnum + RegisteredClass>(
 /// An `Error` where `$this` is no case of `T`, which PHP never calls a
 /// method of a case with.
 pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> PhpResult<T> {
+    // Made before it is known to be needed, as PHP calls a method of a case
+    // on a case, and a closure for it would be code no call runs.
+    let none = failure::failed("a method of a case", "it was called on none");
     let case = call
         .get_self()
         .and_then(|case| T::from_zend_object(case).ok());
-    case.ok_or_else(|| failure::failed("a method of a case", "it was called on none"))
+    case.ok_or(none)
 }
 
 /// What `argument`, the parameter `name`, was given, as `T`.
