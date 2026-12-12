@@ -9,7 +9,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_aws::{Credentials, Endpoint, REGION, Signer, configured};
 use lunarlight_clock::Clock;
-use lunarlight_http::{Http, Method, Request, UnansweredKind};
+use lunarlight_http::{Http, Method, Request};
 use lunarlight_rand::{Random, Undrawn};
 use lunarlight_secret::SecretText;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
@@ -203,12 +203,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
             Ok(response) => answered(&response),
             // Neither a request the policy refused nor one no client sends
             // is answered by asking again.
-            Err(error)
-                if matches!(
-                    error.unanswered(),
-                    UnansweredKind::Refused | UnansweredKind::Unsendable
-                ) =>
-            {
+            Err(error) if error.unanswered().refused_before_sending() => {
                 Err(StoreError::refused(error))
             }
             Err(error) => Err(StoreError::unavailable(error)),

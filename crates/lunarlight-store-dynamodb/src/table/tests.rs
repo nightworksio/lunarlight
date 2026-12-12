@@ -1,4 +1,4 @@
-use lunarlight_http::{Headers, Response};
+use lunarlight_http::{Headers, Response, UnansweredKind};
 use lunarlight_secret::Secret;
 use lunarlight_store::FailedKind;
 use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp};
