@@ -269,10 +269,12 @@ pub(super) fn scalar(value: &Zval) -> Option<Value> {
 /// engine having answered another question, and is an `Error`.
 ///
 /// The `Error` is made before it is known to be needed, as a closure for it
-/// would be code no value runs.
+/// would be code no value runs. A list and a map are one pattern rather than
+/// two checks: no answer of the engine is either, so none could tell two
+/// checks of them apart.
 fn php_of(value: &Value) -> Result<Zval, PhpException> {
     let other = failure::failed("a value cannot be redacted", ANOTHER);
-    let scalar = Some(value).filter(|value| !(value.is_array() || value.is_object()));
+    let scalar = Some(value).filter(|value| !matches!(value, Value::Array(_) | Value::Object(_)));
     scalar.ok_or(other).and_then(json::php)
 }
 
