@@ -28,6 +28,9 @@ the Rust crates do:
   from a `Date` or a whole second and cut to its seconds or to a `Date` as
   the Rust crates' timestamps cut it; `LATEST_INSTANT` is the last one a
   timestamp holds.
+- `ByteReader`: the bytes of a binary structure read from the front,
+  big-endian, each read refused through the caller's own refusal where too
+  few are left, as the Rust crates read one with `split_at_checked`.
 - `Random`: a source of random bytes, which fills the bytes it is given or
   throws where it has none to give: what a package that draws bytes takes in
   place of the host's own.
