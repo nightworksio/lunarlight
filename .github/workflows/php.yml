@@ -1,6 +1,6 @@
 # The PHP packages on the oldest PHP they promise and the newest: format,
 # analysis and the suite (run.sh), and the ext-lunarlight workspace's own
-# gates, with its build and vectors on macOS too. Until P4.0 makes PHP the extension alone, every line run and no
+# gates, with its build and vectors on macOS too, and its coverage. Until P4.0 makes PHP the extension alone, every line run and no
 # mutant surviving are no part of this gate (php-shard.sh): whole.yml
 # checks each package whole each night, and reports what it finds. `just php` and `just php-ext` run the
 # same, but for the extension's clippy with each feature alone, which is a
@@ -266,3 +266,23 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-hack
       - run: .github/scripts/php-ext.sh features
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+
+  # ext-lunarlight measured as the main workspace's crates are, by the kit's
+  # tiers (kit-rust.yml) on its workspace, `extension / <tier>` in a run:
+  # every line of its own code run by its suite (php-ext.sh coverage), on
+  # the oldest PHP. Its jobs build the extension with what kit-setup's
+  # `php-ext` installs, and keep no cache, since the kit's caches are those
+  # of the main workspace's lockfile. `just php-ext coverage` runs the same.
+  extension:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+    with:
+      caller: extension
+      tiers: coverage
+      working-directory: bindings/php
+      cache: false
+      php-tools: packages/php/tools
+      coverage-setup: php-ext
+      coverage: ../../.github/scripts/php-ext.sh coverage
