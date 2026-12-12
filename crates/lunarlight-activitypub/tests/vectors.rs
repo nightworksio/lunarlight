@@ -97,7 +97,7 @@ mod runner {
     };
     use lunarlight_crypto::Jwk;
     use lunarlight_crypto_rustcrypto::RustCrypto;
-    use lunarlight_http::{HeaderError, Headers, MediaReading, Method, Request, Response};
+    use lunarlight_http::{Headers, MediaReading, Method, Request, Response};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -246,41 +246,15 @@ mod runner {
 
     /// Why a case is refused: by the crate, or for a header of a request it
     /// made that no client sends.
-    enum Refused {
-        Crate(lunarlight_activitypub::Error),
-        Header(HeaderError),
-    }
-
-    impl From<lunarlight_activitypub::Error> for Refused {
-        fn from(error: lunarlight_activitypub::Error) -> Self {
-            Self::Crate(error)
-        }
-    }
-
-    impl From<lunarlight_activitypub::Kind> for Refused {
-        fn from(kind: lunarlight_activitypub::Kind) -> Self {
-            Self::Crate(kind.into())
-        }
-    }
+    type Refused = lunarlight_testkit::vectors::Refused<lunarlight_activitypub::Error>;
 
     type Answer = Result<Json, Refused>;
 
-    /// `request`, where every header it was given is one a client sends.
-    fn sendable(request: Request) -> Result<Request, Refused> {
-        match request.headers.unsendable() {
-            Some(fault) => Err(Refused::Header(fault)),
-            None => Ok(request),
-        }
-    }
-
     fn id(input: Json) -> Answer {
         let input: Identified = serde_json::from_value(input).unwrap();
-        let origin = input
-            .rules
-            .rules()
-            .ids
-            .origin(&input.id)
-            .ok_or(lunarlight_activitypub::Kind::BadId)?;
+        let origin = input.rules.rules().ids.origin(&input.id).ok_or(
+            lunarlight_activitypub::Error::from(lunarlight_activitypub::Kind::BadId),
+        )?;
         Ok(json!({ "origin": origin, "document": document_of(&input.id) }))
     }
 
@@ -405,7 +379,7 @@ mod runner {
                 let resource = Resource::parse(&input.resource)?;
                 let rels: Vec<&str> = input.rels.iter().map(String::as_str).collect();
                 let agent = input.agent.as_deref().unwrap_or("vectors");
-                let request = sendable(webfinger::request(
+                let request = Refused::sendable(webfinger::request(
                     &resource,
                     &rels,
                     agent,
@@ -547,7 +521,12 @@ mod runner {
             Some("fetch") => fetch(input.id.as_deref().unwrap(), &rules, &input.agent)?,
             _ => panic!("{case}: no such kind of case"),
         };
-        signed(sendable(request)?, &input.key_id, &input.key, &input.now)
+        signed(
+            Refused::sendable(request)?,
+            &input.key_id,
+            &input.key,
+            &input.now,
+        )
     }
 
     fn answer(case: &str, input: Json) -> Json {
@@ -565,8 +544,7 @@ mod runner {
         };
         match answer {
             Ok(answer) => json!({ "ok": answer }),
-            Err(Refused::Crate(error)) => json!({ "error": error.kind() }),
-            Err(Refused::Header(fault)) => json!({ "error": fault.kind(), "at": fault.at() }),
+            Err(refused) => refused.answer(|error| json!({ "error": error.kind() })),
         }
     }
 
