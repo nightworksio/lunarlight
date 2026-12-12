@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
-use lunarlight_secret::{Secret, SecretError, SecretText, Secrets, Segment};
+use lunarlight_secret::{Secret, SecretError, SecretText, Secrets};
 
 use crate::error::RuleError;
 use crate::gate::Gate;
@@ -303,10 +303,8 @@ impl Learned {
             Some(now) => Held::after(now, held.retained),
             None => Until::Ever,
         };
-        for segment in text.segments() {
-            if let Segment::Secret(secret) = segment {
-                held.hold(secret, until);
-            }
+        for secret in text.secrets() {
+            held.hold(secret, until);
         }
     }
 
