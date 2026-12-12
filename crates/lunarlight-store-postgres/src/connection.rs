@@ -13,7 +13,7 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use lunarlight_store::{Said, StoreError};
+use lunarlight_store::StoreError;
 use tokio::task::AbortHandle;
 use tokio_postgres::error::{DbError, Severity};
 use tokio_postgres::{Client, Config, Error};
@@ -41,7 +41,9 @@ pub(crate) struct Connection {
 /// answer is not heard within the statement timeout and the connect timeout
 /// together, the longest any answer is waited for, has a connection that is
 /// gone, or a network that lost what was said, so the connection is closed
-/// there, and why is that nothing was said for that long.
+/// there, and why is that nothing was said for that long: in its words, and
+/// as a [`Silent`](lunarlight_store::Closing::Silent) closing, so a caller
+/// words it without reading them.
 pub(crate) struct Closing {
     /// The fatal error the database answered something with, the error it
     /// answered the check of the connection with, or why the connection was
@@ -58,12 +60,12 @@ pub(crate) struct Closing {
 }
 
 /// Why a connection closed: in words that quote nothing, for the reason of
-/// an error, and all that the server or the driver said of it, where either
-/// said anything, for a caller that words it.
+/// an error, and for a caller that words it, all that the server or the
+/// driver said of it, or that nothing was said for how long.
 #[derive(Clone)]
 pub(crate) struct Why {
     named: String,
-    said: Option<Said>,
+    closing: lunarlight_store::Closing,
 }
 
 impl Why {
@@ -71,7 +73,16 @@ impl Why {
     fn of(error: &Error) -> Self {
         Self {
             named: named(error),
-            said: Some(said(error)),
+            closing: said(error).into(),
+        }
+    }
+
+    /// The connection was given up on, for `named`, after nothing was said
+    /// for `waited`.
+    fn silent(named: String, waited: Duration) -> Self {
+        Self {
+            named,
+            closing: lunarlight_store::Closing::Silent { waited },
         }
     }
 }
@@ -102,14 +113,12 @@ impl Closing {
             Err(unanswered) => unanswered,
         };
         self.reading.abort();
-        let waited = answer.as_millis();
-        self.first(Why {
-            named: format!(
-                "the database said nothing within {waited} ms, \
-                 the statement and connect timeouts together"
-            ),
-            said: None,
-        });
+        let named = format!(
+            "the database said nothing within {} ms, \
+             the statement and connect timeouts together",
+            answer.as_millis()
+        );
+        self.first(Why::silent(named, answer));
         Err(unanswered)
     }
 
@@ -172,9 +181,10 @@ impl Connection {
     /// Where it cannot be made, the error says why the one before closed as
     /// well as why this one could not be made: the first is what an operator
     /// looks into, and what the server or the driver said of it is kept in
-    /// the error's [`closed`](StoreError::closed). The one before is kept by
-    /// the caller, and so is why it closed, so every attempt until one
-    /// succeeds says the same.
+    /// the error's [`closed`](StoreError::closed). Where nothing was said,
+    /// the error's [`closing`](StoreError::closing) is silent, with how long
+    /// was waited. The one before is kept by the caller, and so is why it
+    /// closed, so every attempt until one succeeds says the same.
     pub(crate) async fn again(
         why: Why,
         config: &Config,
@@ -187,11 +197,7 @@ impl Connection {
                 why.named,
                 error.reason()
             );
-            let error = error.with_reason(said);
-            match why.said {
-                Some(closed) => error.with_closed(closed),
-                None => error,
-            }
+            error.with_reason(said).with_closed(why.closing)
         })
     }
 
@@ -216,10 +222,7 @@ impl Connection {
                 }
                 checked
             }
-            Err(silent) => Why {
-                named: silent.reason().to_owned(),
-                said: None,
-            },
+            Err(silent) => Why::silent(silent.reason().to_owned(), limit),
         };
         self.closing.reading.abort();
         Some(self.closing.given_up(checked))

@@ -39,7 +39,10 @@ pub struct Options {
     /// A database that has not answered by then has gone, or the network
     /// between lost what it said, so the connection is closed, and made
     /// again before the next transaction. Where it cannot be made again, the
-    /// error says that the one before closed with nothing said for so long.
+    /// error says that the one before closed with nothing said for so long,
+    /// and its [`closing`](StoreError::closing) is
+    /// [`Silent`](lunarlight_store::Closing::Silent) with that time: as it is
+    /// for an idle connection whose check goes unanswered within `connect`.
     pub statement: Duration,
     /// Certificate authorities in PEM that are trusted beside Mozilla's, for a
     /// database whose certificate its own company signed.

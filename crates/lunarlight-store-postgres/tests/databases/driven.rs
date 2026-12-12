@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 use lunarlight_secret::Secret;
 use lunarlight_store::{
-    Answer, Column, Dialect, FailedKind, Sql as _, Statement, StoreError, Unreadable, Value,
+    Answer, Closing, Column, Dialect, FailedKind, Sql as _, Statement, StoreError, Unreadable,
+    Value,
 };
 use lunarlight_store_postgres::{Options, Postgres};
 
@@ -459,6 +460,7 @@ fn unmade(why: &str, code: &str) -> String {
 /// the login after said.
 fn kept_why_the_connection_ended(error: &StoreError, login: &str) {
     let closed = error.closed().unwrap();
+    assert_eq!(error.closing(), Some(&Closing::from(closed.clone())));
     assert_eq!(
         closed.message().expose(),
         "terminating connection due to administrator command"
@@ -529,8 +531,10 @@ async fn a_connection_that_closed_without_a_word_says_so() {
     *refusing.lock().unwrap() = Some("28000");
     let error = sql.transaction(vec![]).await.unwrap_err();
     assert_eq!(error.reason(), unmade("connection closed", "28000"));
-    // The driver's own words, which have no code of the server's.
+    // The driver's own words, which have no code of the server's, and no
+    // silence: something was said.
     let closed = error.closed().unwrap();
+    assert!(matches!(error.closing(), Some(Closing::Said(_))));
     assert_eq!(closed.message().expose(), "connection closed");
     assert_eq!((closed.severity(), closed.sqlstate()), (None, None));
 }
@@ -577,8 +581,12 @@ async fn a_database_that_stopped_answering_says_so_when_none_can_be_made_again()
         let silent = "the database said nothing within 500 ms, \
                       the statement and connect timeouts together";
         assert_eq!(error.reason(), unmade(silent, "28000"));
-        // Nothing was said, so nothing is kept: the reason says it.
+        // Nothing was said, so nothing is kept: the reason says it, and the
+        // closing says it was silent for both timeouts together.
         assert_eq!(error.closed(), None);
+        let waited = Duration::from_millis(500);
+        assert_eq!(error.closing(), Some(&Closing::Silent { waited }));
+        assert_eq!(error.failed(), FailedKind::Refused);
     }
 }
 
@@ -595,4 +603,6 @@ async fn a_connection_whose_check_goes_unanswered_says_so_when_none_can_be_made_
     let unanswered = "the database did not answer within 300 ms";
     assert_eq!(error.reason(), unmade(unanswered, "28000"));
     assert_eq!(error.closed(), None);
+    let waited = Duration::from_millis(300);
+    assert_eq!(error.closing(), Some(&Closing::Silent { waited }));
 }
