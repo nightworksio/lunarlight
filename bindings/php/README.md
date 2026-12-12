@@ -119,7 +119,8 @@ the ID tokens and the cases that name which time is not accepted, a critical
 header or an unfit key, which its own code does not tell apart; the
 extension answers every one.
 
-`library.sh` builds the library every test loads, and prints where it is.
+`library.sh` builds the library the packages' tests load, and `vectors.sh`
+where it is run by itself, and prints where it is.
 Where `LUNARLIGHT_PHP_EXTENSION` names one already built, it builds nothing.
 `library.sh --without <component>` builds the guard build of every other
 component the extension carries.

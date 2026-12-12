@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Builds ext-lunarlight against the PHP on the PATH and prints where the
 # library is that PHP loads, and nothing else: what cargo writes goes to
-# stderr. `vectors.sh` and the PHP packages' `run.sh` both load it.
+# stderr. The PHP packages' `run.sh` loads it, and `vectors.sh` where it is
+# run by itself; the extension's own suite, tests/suite.rs, hands
+# `vectors.sh` the default build cargo made for it instead.
 #
-# It is the guard build (README.md): the one library every test loads, so
-# that a package's suite and its proof of the hand-off run against the same
-# code, and a release is built without it. Where LUNARLIGHT_PHP_EXTENSION
+# It is the guard build (README.md): the one library the packages' tests
+# load, so that a package's suite and its proof of the hand-off run against
+# the same code, and a release is built without it. Where LUNARLIGHT_PHP_EXTENSION
 # names a library already built, that one is printed and nothing is built,
 # and a variant is the one beside it, where this script would have copied
 # it: CI builds them once for every package's job.
