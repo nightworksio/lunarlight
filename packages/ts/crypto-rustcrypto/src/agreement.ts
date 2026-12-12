@@ -71,8 +71,7 @@ export async function agree(key: CryptoKey, other: CryptoKey): Promise<Bytes> {
 
 /**
  * The secret `key` agrees with `other`, as a shared key that is named after no secret, as Rust's
- * and PHP's agreed secret is not: refused where `other` is not on the curve or `key` is not a
- * scalar of it.
+ * agreed secret is not: refused where `other` is not on the curve or `key` is not a scalar of it.
  */
 export async function agreed(
     key: AgreementPrivateKey,

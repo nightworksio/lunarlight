@@ -94,7 +94,7 @@ test('a scalar of the curve is not zero and below its order', async () => {
     expect([error.kind, error.secretName]).toEqual(['refused', 'ZERO']);
 });
 
-test('an agreed secret is named after no secret, as Rust’s and PHP’s is not', async () => {
+test('an agreed secret is named after no secret, as Rust’s is not', async () => {
     const secret = await agreed(receiver(), await agreementPublic(receiver()));
     expect([secret.name(), String(secret)]).toEqual([undefined, '[REDACTED]']);
 });
