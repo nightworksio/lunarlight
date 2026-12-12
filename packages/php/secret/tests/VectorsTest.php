@@ -12,10 +12,17 @@ use RuntimeException;
 /**
  * Every vector of `vectors/secret/`, whose shapes are written at the head of
  * `crates/lunarlight-secret/tests/vectors.rs`. A case's kind is told by its first directory.
+ *
+ * The cases of `without-secrets/`, known secrets taken out of a text, are passed over: this
+ * package has no `withoutSecrets`, and no new pure PHP is written while the extension takes the
+ * packages' place.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'secret';
+
+    /** The cases passed over, by the start of their paths. */
+    protected const array PASSED_OVER = ['without-secrets/'];
 
     protected function answer(Input $input): array
     {
