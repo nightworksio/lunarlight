@@ -6,7 +6,8 @@
 # where they are missing, and its platform is PHP 8.4, so every PHP shares
 # them. With `extension`, what ext-lunarlight builds with too:
 # php-config, and libclang, through which ext-php-rs reads PHP's headers and
-# which the runner image does not carry.
+# which the Linux runner image does not carry. On macOS, Xcode carries it,
+# and bindings/php/toolchain.sh points the build at it.
 name: php
 description: PHP, Composer and the packages' tools, and what ext-lunarlight builds with
 inputs:
@@ -32,7 +33,7 @@ runs:
         coverage: ${{ inputs.coverage }}
         tools: ${{ inputs.extension == 'true' && 'composer:v2, php-config' || 'composer:v2' }}
         ini-values: zend.assertions=1
-    - if: inputs.extension == 'true'
+    - if: inputs.extension == 'true' && runner.os == 'Linux'
       shell: bash
       run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libclang-dev
     - if: inputs.tools != ''

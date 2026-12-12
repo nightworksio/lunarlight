@@ -1,6 +1,6 @@
 # The PHP packages on the oldest PHP they promise and the newest: format,
 # analysis and the suite (run.sh), and the ext-lunarlight workspace's own
-# gates. Until P4.0 makes PHP the extension alone, every line run and no
+# gates, with its build and vectors on macOS too. Until P4.0 makes PHP the extension alone, every line run and no
 # mutant surviving are no part of this gate (php-shard.sh): whole.yml
 # checks each package whole each night, and reports what it finds. `just php` and `just php-ext` run the
 # same, but for the extension's clippy with each feature alone, which is a
@@ -209,6 +209,38 @@ jobs:
           extension: "true"
       - run: .github/scripts/install-tool.sh cargo-deny
       - run: .github/scripts/php-ext.sh
+      - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+
+  # The extension built on macOS for each PHP, as a release builds it there,
+  # and its vectors and tests run through it (php-ext.sh's vectors step):
+  # on macOS the library is told to leave PHP's own functions to the loader
+  # (build.rs), and the build finds Xcode's libclang (toolchain.sh).
+  # Formatting, clippy and the bans read the same sources on any machine, so
+  # the job on Linux alone runs them. Its cache is a kind of its own, so no
+  # Linux job restores what macOS built.
+  php-ext-macos:
+    name: php-ext ${{ matrix.php }} macos
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: php-ext-macos-${{ matrix.php }}
+          target: bindings/php/target
+          lock: bindings/php/Cargo.lock
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          php-version: ${{ matrix.php }}
+          extension: "true"
+      - run: .github/scripts/php-ext.sh vectors
       - uses: ./.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
   # ext-lunarlight's clippy without its features and with each alone
