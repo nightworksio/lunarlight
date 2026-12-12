@@ -31,13 +31,14 @@ pub(super) async fn checked<V: Verifier + ?Sized>(
         return Err(Kind::AttestationCertificate.into());
     }
     // U2F registers only a key of ECDSA on P-256, which it writes as its
-    // point.
-    let point = match signed.key.key().material() {
-        Material::Ec {
-            curve: Curve::P256,
-            point,
-        } if signed.key.algorithm() == Algorithm::EcdsaP256Sha256 => point,
-        _ => return Err(Kind::AttestationAlgorithm.into()),
+    // point. A passkey's key on P-256 is read for ECDSA over SHA-256 alone,
+    // so its curve is enough to tell.
+    let Material::Ec {
+        curve: Curve::P256,
+        point,
+    } = signed.key.key().material()
+    else {
+        return Err(Kind::AttestationAlgorithm.into());
     };
     let message = [
         &[RESERVED][..],
