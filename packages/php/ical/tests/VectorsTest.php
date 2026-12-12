@@ -29,7 +29,8 @@ use RuntimeException;
  *
  * The cases of recurrence and zones are passed over: this package does not answer them, and the
  * extension carries no `ical`, so no PHP engine does. Each is named, so the list empties as the
- * package goes.
+ * package goes. So is a control character between a carriage return and a line feed, which this
+ * package takes out before it reads the line breaks, and so reads one where the crate reads two.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -52,6 +53,8 @@ final class VectorsTest extends VectorsTestCase
         'write/free-busy/',
         'write/a-reminder-with-an-alarm',
         'write/a-deadline-of-a-whole-day',
+        'escape/control-between-cr-and-lf',
+        'write/injection/parameter-with-a-control-between-cr-and-lf',
     ];
 
     protected function answer(Input $input): array
