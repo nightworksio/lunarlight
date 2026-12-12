@@ -114,6 +114,7 @@ fn a_signed_and_an_encrypted_token_are_found_whole() {
         "aeyJhbGciOiIifQ.eyJ4.c2ln",
         "\\xeyJhbGciOiIifQ.eyJ4.c2ln",
         "%0eyJhbGciOiIifQ.eyJ4.c2ln",
+        "%0zeyJhbGciOiIifQ.eyJ4.c2ln",
     ] {
         assert_eq!(scanned(kept), Vec::<Range<usize>>::new(), "{kept}");
     }
