@@ -7,14 +7,11 @@ namespace Lunarlight\Webhook;
 use DateTimeImmutable;
 use DateTimeInterface;
 use InvalidArgumentException;
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Json;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\JwkSet;
-use Lunarlight\Native\Webhook\IdTokenRules as NativeIdTokenRules;
-use Lunarlight\Native\Webhook\Jwks as NativeJwks;
 use Lunarlight\Webhook\Internal\Claims;
 use Lunarlight\Webhook\Internal\Time;
 use Lunarlight\Webhook\Internal\Token;
@@ -59,9 +56,6 @@ final readonly class IdTokenRules
 
     /** @var array<string, string> each claim's pattern, by the claim's name, in the order of their bytes */
     private array $claims;
-
-    /** The extension's own, where it answers and every rule is text, as the engine's are. */
-    private ?NativeIdTokenRules $native;
 
     /**
      * @param list<string> $issuers the names the issuer is known by, one or more. Each is compared as
@@ -129,19 +123,6 @@ final readonly class IdTokenRules
         }
         ksort($claims, SORT_STRING);
         $this->claims = $claims;
-        // The claims' names and patterns are text, as was checked above, so only the rest is asked.
-        $texts = [...$this->issuers, ...$this->audiences, $party ?? '', $nonce ?? ''];
-        $this->native = Extension::answers('webhook') && Utf8::is(implode('', $texts))
-            ? new NativeIdTokenRules(
-                $this->issuers,
-                $this->audiences,
-                $party,
-                $nonce,
-                array_map(static fn(Algorithm $algorithm): string => $algorithm->name(), $this->algorithms),
-                ['leeway' => $leeway, 'maxAge' => $maxAge, 'lifetime' => $lifetime],
-                $claims,
-            )
-            : null;
     }
 
     /**
@@ -157,18 +138,6 @@ final readonly class IdTokenRules
      *                 algorithm, its key, its signature, and then what it says
      */
     public function check(#[SensitiveParameter] string $token, JwkSet $keys, ?DateTimeInterface $now = null): IdToken
-    {
-        return $this->native === null
-            ? $this->own($token, $keys, $now)
-            : IdToken::handed($this->native->check($token, NativeJwks::read($keys->exposeJson()), $now));
-    }
-
-    /**
-     * What {@see IdTokenRules::check()} answers, where the package checks the token itself.
-     *
-     * @throws Refused
-     */
-    private function own(#[SensitiveParameter] string $token, JwkSet $keys, ?DateTimeInterface $now): IdToken
     {
         $read = Token::read($token, self::WHAT);
         $claims = Json::object($read->payload()) ?? throw new Refused(Reason::Malformed, self::WHAT);

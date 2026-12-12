@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook\Tests;
 
 use DateTimeImmutable;
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\Compact;
 use Lunarlight\Crypto\JwkSet;
@@ -45,20 +44,17 @@ final class OpenIdTest extends TestCase
         self::$numbers = ['n' => $n, 'e' => $e];
     }
 
-    public function testEitherEngineBelievesTheToken(): void
+    public function testTheTokenIsBelieved(): void
     {
-        $verify = static fn(): Verified => self::verify(self::CLAIMS['iat']);
-        foreach ([$verify(), Extension::without($verify)] as $verified) {
-            self::assertSame(Proof::Presented, $verified->proof);
-            self::assertNull($verified->id);
-            self::assertNull($verified->until);
-        }
+        $verified = self::verify(self::CLAIMS['iat']);
+        self::assertSame(Proof::Presented, $verified->proof);
+        self::assertNull($verified->id);
+        self::assertNull($verified->until);
         $wrong = static fn(): Verified => self::verify(self::CLAIMS['iat'], ['aud' => 'them'] + self::CLAIMS);
         VerifierTest::assertRefused(Reason::WrongAudience, $wrong);
-        VerifierTest::assertRefused(Reason::WrongAudience, static fn(): Verified => Extension::without($wrong));
     }
 
-    /** The engine's issuers and audiences are text. What is none is still held against the token. */
+    /** An issuer or an audience that is not UTF-8 is held against the token as much as one that is. */
     public function testWhatIsNotTextIsExpectedAllTheSame(): void
     {
         $expected = new OpenId(["\xFF"], 'us', 'a@b');
@@ -197,8 +193,8 @@ final class OpenIdTest extends TestCase
         self::assertSame('a', $read->only()?->id());
     }
 
-    /** An issuer's name the engine cannot take, as it takes text alone, is matched by the package. */
-    public function testAnIssuerThatIsNoTextIsMatchedByThePackage(): void
+    /** An issuer's name that is not UTF-8 is matched as it is written. */
+    public function testAnIssuerThatIsNoTextIsMatchedAsItIsWritten(): void
     {
         $verified = new OpenId(['https://issuer.example', "issuer ÿ"], 'us', 'a@b')->verify(
             ['Authorization' => 'Bearer ' . self::token()],

@@ -30,8 +30,8 @@ final class Refused extends RuntimeException
          */
         public readonly ?string $what = null,
         /**
-         * Which of the delivery's times is not accepted, where it is refused for one and the
-         * extension refused it: the package's own code does not tell them apart.
+         * Which of the delivery's times is not accepted, where it is refused for one and that is
+         * told: the package's own code does not tell them apart, and leaves it null.
          */
         public readonly ?Timing $timing = null,
         #[SensitiveParameter]

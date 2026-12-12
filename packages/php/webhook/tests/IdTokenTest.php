@@ -7,7 +7,6 @@ namespace Lunarlight\Webhook\Tests;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Crypto\Algorithm;
 use Lunarlight\Crypto\JwkSet;
 use Lunarlight\Webhook\IdToken;
@@ -98,41 +97,36 @@ final class IdTokenTest extends TestCase
         self::assertSame(self::ISSUER, self::check($rsa)->issuer);
     }
 
-    public function testEitherEngineChecksATokenTheSame(): void
+    public function testATokenThatHoldsIsTakenWithWhatItSays(): void
     {
         $token = self::signed();
-        $made = static fn(): array => [self::rules(['claims' => ['repository' => 'org/*']]), self::jwks()];
-        $parts = [$made(), Extension::without($made)];
-        foreach ($parts as [$rules]) {
-            foreach ($parts as [, $keys]) {
-                $taken = $rules->check($token, $keys, new DateTimeImmutable('@' . self::NOW));
-                self::assertSame(self::ISSUER, $taken->issuer);
-                self::assertSame(self::CLAIMS['sub'], $taken->subject());
-                self::assertSame('org/plugin', $taken->claim('repository'));
-                self::assertSame('42', $taken->claim('repository_id'));
-                self::assertSame('true', $taken->claim('ref_protected'));
-                self::assertNull($taken->claim('steps'));
-                self::assertNull($taken->claim("\xFF"));
-                self::assertSame(Proof::Presented, $taken->verified->proof);
-                self::assertSame(
-                    'openid:' . hash('sha256', substr($token, 0, (int) strrpos($token, '.'))),
-                    $taken->verified->id,
-                );
-                self::assertEquals(new DateTimeImmutable('@' . (self::NOW + 360)), $taken->verified->until);
-                $seen = new FakeSeen();
-                self::assertSame(
-                    $taken->verified,
-                    $taken->verified->once($seen, new DateTimeImmutable('@' . self::NOW)),
-                );
-                self::assertEquals(
-                    [$taken->verified->id => new DateTimeImmutable('@' . (self::NOW + 360))],
-                    $seen->until,
-                );
-            }
-        }
+        [$rules, $keys] = [self::rules(['claims' => ['repository' => 'org/*']]), self::jwks()];
+        $taken = $rules->check($token, $keys, new DateTimeImmutable('@' . self::NOW));
+        self::assertSame(self::ISSUER, $taken->issuer);
+        self::assertSame(self::CLAIMS['sub'], $taken->subject());
+        self::assertSame('org/plugin', $taken->claim('repository'));
+        self::assertSame('42', $taken->claim('repository_id'));
+        self::assertSame('true', $taken->claim('ref_protected'));
+        self::assertNull($taken->claim('steps'));
+        self::assertNull($taken->claim("\xFF"));
+        self::assertSame(Proof::Presented, $taken->verified->proof);
+        self::assertSame(
+            'openid:' . hash('sha256', substr($token, 0, (int) strrpos($token, '.'))),
+            $taken->verified->id,
+        );
+        self::assertEquals(new DateTimeImmutable('@' . (self::NOW + 360)), $taken->verified->until);
+        $seen = new FakeSeen();
+        self::assertSame(
+            $taken->verified,
+            $taken->verified->once($seen, new DateTimeImmutable('@' . self::NOW)),
+        );
+        self::assertEquals(
+            [$taken->verified->id => new DateTimeImmutable('@' . (self::NOW + 360))],
+            $seen->until,
+        );
     }
 
-    /** The engine's rules are text. A rule that is none is still one the token is held to. */
+    /** A rule that is not UTF-8 is one the token is held to as much as one that is. */
     public function testARuleThatIsNotTextIsHeldAllTheSame(): void
     {
         $token = self::signed();
@@ -213,9 +207,10 @@ final class IdTokenTest extends TestCase
         ] as $head) {
             self::assertRefusedAs(Reason::Algorithm, self::signed(head: $head));
         }
+        // A critical header is refused as an algorithm that is not accepted, as Reason::Algorithm says.
         foreach ([['exp'], null] as $critical) {
             $head = ['alg' => 'EdDSA', 'kid' => 'ed', 'crit' => $critical];
-            self::assertRefusedAs(self::told(Reason::Critical), self::signed(head: $head));
+            self::assertRefusedAs(Reason::Algorithm, self::signed(head: $head));
         }
         self::assertRefusedAs(Reason::Algorithm, self::signed(), ['algorithms' => [Algorithm::RsaPkcs1Sha256]]);
         self::assertSame(self::ISSUER, self::check(self::signed(), ['algorithms' => [Algorithm::Ed25519]])->issuer);
@@ -231,7 +226,7 @@ final class IdTokenTest extends TestCase
         self::assertRefusedAs(Reason::UnknownKey, $unnamed);
         self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], []);
         self::assertRefusedAs(Reason::UnknownKey, self::signed(head: ['alg' => 'EdDSA', 'kid' => 'other']));
-        self::assertRefusedAs(self::told(Reason::UnfitKey), $unnamed, [], [self::$rsaKey]);
+        self::assertRefusedAs(Reason::Algorithm, $unnamed, [], [self::$rsaKey]);
         // A member that is no key is passed over, and leaves no key to take.
         self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], [null]);
         self::assertRefusedAs(Reason::UnknownKey, $unnamed, [], ['key']);
@@ -249,8 +244,8 @@ final class IdTokenTest extends TestCase
         yield 'of an elliptic curve' => [['kty' => 'EC'], Reason::UnusableKey];
         yield 'on another curve' => [['crv' => 'X25519'], Reason::UnusableKey];
         yield 'on no curve' => [['crv' => null], Reason::UnusableKey];
-        yield 'for another algorithm' => [['alg' => 'RS256'], self::told(Reason::UnfitKey)];
-        yield 'for encryption' => [['use' => 'enc'], self::told(Reason::UnfitKey)];
+        yield 'for another algorithm' => [['alg' => 'RS256'], Reason::Algorithm];
+        yield 'for encryption' => [['use' => 'enc'], Reason::Algorithm];
         yield 'too short' => [['x' => 'AAAA'], Reason::UnusableKey];
         yield 'not base64' => [['x' => '!!'], Reason::UnusableKey];
         yield 'a number' => [['x' => 1], Reason::UnusableKey];
@@ -273,7 +268,7 @@ final class IdTokenTest extends TestCase
         $rsa = self::signed(head: ['alg' => 'RS256', 'kid' => 'rsa'], by: 'rsa');
         self::assertRefusedAs(Reason::UnusableKey, $rsa, [], [[...self::$rsaKey, 'n' => 'AQAB']]);
         self::assertRefusedAs(
-            self::told(Reason::UnfitKey),
+            Reason::Algorithm,
             self::signed(head: ['alg' => 'RS256', 'kid' => 'ed'], by: 'rsa'),
         );
     }
@@ -633,15 +628,6 @@ final class IdTokenTest extends TestCase
             return $refused;
         }
         throw new LogicException('it was accepted');
-    }
-
-    /**
-     * `reason`, where the extension checks the token: the package's own code names a critical
-     * header and an unfit key as an algorithm that is not accepted.
-     */
-    private static function told(Reason $reason): Reason
-    {
-        return Extension::answers('webhook') ? $reason : Reason::Algorithm;
     }
 
     /**

@@ -197,7 +197,7 @@ final readonly class Delivery
      * The entries of a list in a header, each without Unicode's white space around it, as the
      * crate trims them. PHP's `trim()` takes NUL and leaves the form feed and everything past
      * ASCII, and a header that one language reads as signed and another does not is a bug. A
-     * header that is not UTF-8 is read as the extension reads it, each piece that is none as
+     * header that is not UTF-8 is read as the crate reads it, each piece that is none as
      * U+FFFD.
      *
      * @return list<string>

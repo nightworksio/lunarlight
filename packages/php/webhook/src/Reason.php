@@ -24,8 +24,8 @@ enum Reason: string
 
     /**
      * The delivery is authentic, and its time is not accepted: signed too long ago or too far
-     * ahead, or a token's times that do not hold. {@see Refused::$timing} says which, where the
-     * extension refused it. A clock that is wrong looks the same as a replay.
+     * ahead, or a token's times that do not hold. {@see Refused::$timing} says which, where that
+     * is told. A clock that is wrong looks the same as a replay.
      */
     case OutsideTolerance = 'outside_tolerance';
 
@@ -58,7 +58,7 @@ enum Reason: string
 
     /**
      * A token is signed with an algorithm that is not accepted. The package's own code names a
-     * critical header and an unfit key so too, which the extension tells apart.
+     * critical header and an unfit key so too, which the crate tells apart.
      */
     case Algorithm = 'algorithm';
 

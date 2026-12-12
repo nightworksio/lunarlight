@@ -443,6 +443,93 @@ final class VerifierTest extends TestCase
         );
     }
 
+    public function testEachSchemeProvesTheDeliveryItSigns(): void
+    {
+        $body = '{"event":"paid"}';
+        $now = 1_800_000_000;
+        $stamp = "{$now}.{$body}";
+        $url = 'https://example.com/hook';
+        $deliveries = [
+            'body:' . hash('sha256', $body) => [
+                Scheme::body('body'),
+                ['body' => hash_hmac('sha256', $body, self::SECRET)],
+                null,
+            ],
+            'sha1:' . hash('sha256', $body) => [
+                Scheme::body('sha1', 'sha1=', Hash::Sha1, Encoding::Base64),
+                ['sha1' => 'sha1=' . base64_encode(hash_hmac('sha1', $body, self::SECRET, true))],
+                null,
+            ],
+            'stamped:' . hash('sha256', $stamp) => [
+                Scheme::stamped('stamped'),
+                ['stamped' => "t={$now},v1=" . hash_hmac('sha256', $stamp, self::SECRET)],
+                null,
+            ],
+            'labelled:' . hash('sha256', $stamp) => [
+                Scheme::stamped('labelled', 'sha256'),
+                ['labelled' => "t={$now},sha256=" . hash_hmac('sha256', $stamp, self::SECRET)],
+                null,
+            ],
+            '' => [Scheme::token('token'), ['token' => self::SECRET], null],
+            'twilio:' . hash('sha256', $url) => [
+                Vendor::Twilio,
+                ['X-Twilio-Signature' => base64_encode(hash_hmac('sha1', $url, self::SECRET, true))],
+                new Sent('POST', $url),
+            ],
+            // A scheme made of its parts, which no constructor of a scheme names.
+            'another:' . hash('sha256', $body) => [
+                new Scheme('another', 'body'),
+                ['body' => hash_hmac('sha256', $body, self::SECRET)],
+                null,
+            ],
+        ];
+        foreach ($deliveries as $id => [$scheme, $headers, $sent]) {
+            $sentBody = $sent === null ? $body : '';
+            $at = new DateTimeImmutable("@{$now}");
+            $verified = new Verifier($scheme, self::secret())->verify($headers, $sentBody, $sent, $at);
+            self::assertSame($id === '' ? null : $id, $verified->id);
+            self::assertSame($id === '' ? Proof::Presented : Proof::Signed, $verified->proof);
+            $wrong = new Verifier($scheme, Secret::of('another key'));
+            self::assertRefused(
+                Reason::WrongSignature,
+                static fn(): Verified => $wrong->verify($headers, $sentBody, $sent, $at),
+            );
+        }
+    }
+
+    /** Keys, names and addresses that are not UTF-8 are what a vendor signed with as much as text is. */
+    public function testWhatIsNotTextIsCheckedAllTheSame(): void
+    {
+        $body = '{"event":"paid"}';
+        $key = "\xFF\xFE the key";
+        $verified = new Verifier(Scheme::body('body'), Secret::of($key))
+            ->verify(['body' => hash_hmac('sha256', $body, $key)], $body);
+        self::assertSame('body:' . hash('sha256', $body), $verified->id);
+
+        $known = new Verifier(Scheme::body('body'), new Key(self::secret(), "\xFF"))
+            ->verify(['body' => hash_hmac('sha256', $body, self::SECRET)], $body);
+        self::assertSame(Proof::Signed, $known->proof);
+
+        $header = "x-\xFF";
+        $named = new Verifier(Scheme::body($header), self::secret())
+            ->verify([$header => hash_hmac('sha256', $body, self::SECRET)], $body);
+        self::assertSame("{$header}:" . hash('sha256', $body), $named->id);
+
+        $url = "https://example.com/hook?a=\xFF";
+        $sent = new Verifier(Vendor::Twilio, self::secret())->verify(
+            ['X-Twilio-Signature' => base64_encode(hash_hmac('sha1', $url, self::SECRET, true))],
+            '',
+            new Sent('POST', $url),
+        );
+        self::assertSame(Proof::Signed, $sent->proof);
+    }
+
+    public function testNoKeyIsRefused(): void
+    {
+        $verifier = new Verifier(Vendor::Stripe);
+        self::assertRefused(Reason::NoKey, static fn(): Verified => $verifier->verify([], ''));
+    }
+
     /** @return array<string, string> */
     private static function stamped(string $time): array
     {
@@ -481,7 +568,7 @@ final class VerifierTest extends TestCase
         } catch (Refused $refused) {
             self::assertSame($reason, $refused->reason);
             self::assertSame($what, $refused->what);
-            // Which time is not accepted is said where the extension refused it.
+            // Which time is not accepted is said where that is told.
             self::assertSame($reason->message($what ?? '', $refused->timing), $refused->getMessage());
 
             return $refused;

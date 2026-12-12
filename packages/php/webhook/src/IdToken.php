@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Lunarlight\Webhook;
 
 use LogicException;
-use Lunarlight\Bytes\Utf8;
-use Lunarlight\Native\Webhook\IdToken as NativeIdToken;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Internal\Claims;
 use SensitiveParameter;
@@ -40,19 +38,11 @@ final readonly class IdToken
          * accepted. {@see Verified::once()} refuses it a second time.
          */
         public Verified $verified,
-        /** The extension's own, where it checked the token: it is asked for the claims. */
-        private ?NativeIdToken $native = null,
     ) {
         $this->said = new SensitiveParameterValue([$subject, $claims]);
     }
 
     /** Whom it is about: its `sub`, unique within its issuer. */
-    /** @internal What the extension checked, as the package answers it. */
-    public static function handed(NativeIdToken $native): self
-    {
-        return new self($native->issuer, $native->subject(), [], Verified::handed($native->verified), $native);
-    }
-
     public function subject(): string
     {
         return $this->said()[0];
@@ -64,11 +54,6 @@ final readonly class IdToken
      */
     public function claim(string $name): ?string
     {
-        if ($this->native !== null) {
-            // A claim is named in JSON, which is UTF-8: no token has one of another name.
-            return Utf8::is($name) ? $this->native->claim($name) : null;
-        }
-
         return Claims::text($this->said()[1], $name);
     }
 

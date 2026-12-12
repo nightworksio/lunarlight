@@ -6,14 +6,8 @@ namespace Lunarlight\Webhook;
 
 use DateTimeImmutable;
 use DateTimeInterface;
-use Lunarlight\Bytes\Extension;
-use Lunarlight\Bytes\Utf8;
 use Lunarlight\CryptoRustCrypto\Ed25519;
 use Lunarlight\Http\Headers;
-use Lunarlight\Native\Webhook\Key as NativeKey;
-use Lunarlight\Native\Webhook\PrivateKey as NativePrivateKey;
-use Lunarlight\Native\Webhook\Sent as NativeSent;
-use Lunarlight\Native\Webhook\Signer as NativeSigner;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Webhook\Internal\Algorithm;
 use Lunarlight\Webhook\Internal\Carried;
@@ -40,12 +34,6 @@ final readonly class Signer
     private Key|PrivateKey $key;
 
     /**
-     * The extension's own, where it signs at this package's version, under this scheme with this
-     * key. An extension built without signing is passed over as one without the component is.
-     */
-    private ?NativeSigner $native;
-
-    /**
      * @param Key|PrivateKey|Secret $key a secret both sides hold, as the receiver is handed it, a
      *                                   {@see Key} where the vendor names its keys, or a private key
      */
@@ -53,31 +41,6 @@ final readonly class Signer
     {
         $this->scheme = $vendor instanceof Vendor ? $vendor->scheme() : $vendor;
         $this->key = $key instanceof Secret ? new Key($key) : $key;
-        // The part of the extension that signs, which a build may leave out while it carries
-        // the verifier, as `LUNARLIGHT_WEBHOOK_SIGN_VERSION` names it.
-        $this->native = Extension::answers('webhook_sign') ? $this->native() : null;
-    }
-
-    /**
-     * The extension's signer of the same scheme and key. There is none for a scheme made of other
-     * parts than the engine's, nor for a key that is not UTF-8: the engine's keys are text, and such
-     * a key is signed with here.
-     */
-    private function native(): ?NativeSigner
-    {
-        $scheme = $this->scheme->native();
-        $key = $this->key;
-        $text = $key->expose() . $key->id;
-        if ($scheme === null || !Utf8::is($text)) {
-            return null;
-        }
-
-        return new NativeSigner(
-            $scheme,
-            $key instanceof PrivateKey
-                ? new NativePrivateKey($key->expose(), $key->id)
-                : new NativeKey($key->expose(), $key->id),
-        );
     }
 
     /**
@@ -108,14 +71,6 @@ final readonly class Signer
         ?string $id = null,
         ?Sent $sent = null,
     ): array {
-        if ($this->native !== null && ($sent === null || Utf8::is($sent->method . $sent->expose()))) {
-            return $this->native->sign(
-                $body,
-                $at,
-                $id,
-                $sent === null ? null : new NativeSent($sent->method, $sent->expose()),
-            );
-        }
         $scheme = $this->scheme;
         if ($scheme->algorithm === Algorithm::Token) {
             throw new Unsigned(UnsignedReason::Presented);

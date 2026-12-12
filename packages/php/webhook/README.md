@@ -46,15 +46,15 @@ try {
 - A `Refused` says why in words an operator can act on, and never which
   byte differed or what was presented. Its `Reason` is the same word in
   every language, and so is its `Timing`, which of a delivery's times is
-  not accepted, where the extension refused it.
+  not accepted, which this package's own code does not tell apart: it
+  leaves it null.
 - `OpenId` verifies a delivery that carries a signed token, such as Google
   Pub/Sub push, against the issuer's keys, which are the caller's to fetch
   and keep, read as a `JwkSet` of `nightworksio/lunarlight-crypto`: a key
   it cannot read is passed over, and a token that names one is refused as
   `unusable_key`. The token is read by that package's `Compact`.
-  `OpenId::keys` reads such a set from its text, through the extension
-  first where it is loaded, and refuses one that cannot be read as
-  `unusable_key`.
+  `OpenId::keys` reads such a set from its text, and refuses one that
+  cannot be read as `unusable_key`.
 - `IdTokenRules::check` checks an OpenID Connect ID token against the
   rules its caller states: its signature first (`Algorithm::RsaPkcs1Sha256`
   or `Algorithm::Ed25519` of the crypto package), then its
@@ -78,24 +78,6 @@ try {
 Nothing shows a key, a token or an address: every parameter that may carry
 one is a `SensitiveParameter`, and no object that holds one can be dumped
 or serialised with it.
-
-## With `ext-lunarlight`
-
-The extension is the Rust engine compiled, and is only faster. Where it is
-loaded and says it is of this package's version, `Verifier`, `Signer`,
-`OpenId` and `IdTokenRules` hand their work to it, and they answer as they do
-without it: nothing in the code that uses them changes, and the vectors are
-run both ways. What the engine has no word for is checked by the code here:
-a `Scheme` made of other parts than a vendor's, `Scheme::body`,
-`Scheme::stamped` or `Scheme::token`, and a key, an address or a rule that
-is not UTF-8.
-
-Signing is a part of the extension that a build may leave out, as
-`webhook-sign`, and it says so with a version of its own,
-`LUNARLIGHT_WEBHOOK_SIGN_VERSION`. A `Signer` hands its work over only
-where that is this package's version too; with a build that verifies and
-does not sign, the `Verifier` uses the extension and the `Signer` signs
-with the code here, to the same headers.
 
 ## Lunarlight
 
