@@ -1,0 +1,11 @@
+{
+  "component": "units",
+  "case": "duration/decimal/one-short-of-a-carry-from-the-seventy-fourth-place",
+  "input": {
+    "text": "0.000000000016666666666666666666666666666666666666666666666666666666666666",
+    "unit": "m"
+  },
+  "expect": {
+    "ok": "1"
+  }
+}
