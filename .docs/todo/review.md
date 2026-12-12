@@ -664,7 +664,11 @@ taken until they do.
       `.github/actions/mutants`, which runs the root workspace's
       `mutants.sh` alone. Change: the action takes a working directory
       and a command, and both whole-run jobs call it.
-- [ ] **Q18.24 One way to ask the bridge for a refusal's words.** (S,
-      with P4.0) `words()` is written in the extension's webhook, locale
-      and redact modules alike. Change: one helper, generic over the
-      bridge component, that each calls.
+- [ ] **Q18.24 One way to read a refusal from the bridge.** (S, with
+      P4.0) `words()`, which asks the bridge for a refusal's message, is
+      written in the extension's webhook, locale and redact modules alike;
+      `locale::refusal`, `webhook::refusal` and `webhook::sign::unsigned`
+      each map a kind to an enum case or to an `Error` naming the failure;
+      statement's `Unreadable` and gettext's `Unevaluable` each build their
+      kind with `ZendStr::new`. Change: one helper for each in
+      `failure.rs`, generic over the bridge component, that each calls.
