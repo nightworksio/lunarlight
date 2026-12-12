@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
@@ -57,4 +59,20 @@ test('a credential is written alone or under its scheme and shown redacted', () 
     expect(credential.value().redacted()).toBe('[REDACTED:TOKEN]');
     expect(credential.under('Bearer').expose()).toBe('Bearer hunter2');
     expect(credential.under('Bearer').redacted()).toBe('Bearer [REDACTED:TOKEN]');
+});
+
+test('a credential never prints', () => {
+    const credential = Credential.of(Secret.named('TOKEN', 'hunter2'));
+    expect(credential.redacted()).toBe('[REDACTED:TOKEN]');
+    for (const shown of [
+        String(credential),
+        JSON.stringify(credential),
+        inspect(credential),
+        inspect({ credential }),
+    ]) {
+        expect(shown).not.toContain('hunter2');
+        expect(shown).toContain('[REDACTED:TOKEN]');
+    }
+    expect(JSON.stringify({ credential })).toBe('{"credential":"[REDACTED:TOKEN]"}');
+    expect(String(Credential.of(Secret.of('hunter2')))).toBe('[REDACTED]');
 });

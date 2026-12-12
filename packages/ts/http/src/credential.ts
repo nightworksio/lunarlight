@@ -4,7 +4,7 @@
 // cut short by another and trimmed by a third; one checked here is sent the same way by each.
 
 import { RefusedAt } from '@nightworksio/lunarlight-bytes';
-import { type Secret, SecretText } from '@nightworksio/lunarlight-secret';
+import { type Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
 import { unwrittenAt } from './field.ts';
 
@@ -30,9 +30,9 @@ export class CredentialError extends RefusedAt<CredentialKind> {
  * A credential that a header carries as it is written: printable ASCII and spaces, with no space at
  * either end, the one rule an {@link IdempotencyKey} is held to as well. A control character would
  * end the header early and start another, a byte past ASCII is read differently by each stack, and
- * a space at an end is trimmed by some and kept by others. It is held as a secret. A credential of
- * HTTP Basic is encoded before it is written, and `Authorization.basicHeader` checks it by a rule
- * of its own.
+ * a space at an end is trimmed by some and kept by others. It is held as a secret, so its string,
+ * its JSON and what Node's inspector prints are its redaction. A credential of HTTP Basic is
+ * encoded before it is written, and `Authorization.basicHeader` checks it by a rule of its own.
  */
 export class Credential {
     readonly #secret: Secret;
@@ -71,4 +71,21 @@ export class Credential {
     secret(): Secret {
         return this.#secret;
     }
+
+    /** The redaction, by the credential's name where it has one. */
+    redacted(): string {
+        return this.#secret.redacted();
+    }
+
+    /** The redaction. */
+    toString(): string {
+        return this.redacted();
+    }
+
+    /** The redaction. */
+    toJSON(): string {
+        return this.redacted();
+    }
 }
+
+inspectedAsRedacted(Credential);
