@@ -46,14 +46,15 @@ TypeScript and Workers get one WebAssembly module,
 default. Beside them is a Composer package and an npm package per component,
 with the same API.
 
-A package hands its work to the extension or the module wherever one is
-loaded that carries its component at the package's own version. Where none
-is, as on NativePHP mobile or in a Worker that cannot afford the module's
-size, the package answers with its own PHP or TypeScript. Both give the
-same answers: every implementation runs the same test vectors, and the
-vectors run a second time through the binding, inside a count of the calls
-into it, so a package that does not hand its work over fails. Code of your
-own, in any language, can be held to the same answers without taking a
+A TypeScript package hands its work to the module wherever one is loaded
+that carries its component at the package's own version. Where none is, as
+in a Worker that cannot afford the module's size, the package answers with
+its own TypeScript, and its vectors run a second time through the module,
+inside a count of the calls into it, so a package that does not hand its
+work over fails. A PHP package answers with its own PHP, and the
+extension's classes answer the same vectors themselves. Every
+implementation runs the same test vectors and gives the same answers. Code
+of your own, in any language, can be held to the same answers without taking a
 package: [vectors/README.md](vectors/README.md) is the contract.
 
 | Component | PHP | TypeScript |
@@ -101,8 +102,8 @@ just ext redact,webhook
 just wasm redact
 ```
 
-A PHP or TypeScript package whose component is not in the binary it finds
-answers with its own code.
+A TypeScript package whose component is not in the module it finds answers
+with its own code.
 
 > **Status: before 0.1.** Nothing is published. [SPEC.md](SPEC.md) is the
 > design, and [TODO.md](TODO.md) says what is built and what is being built.
