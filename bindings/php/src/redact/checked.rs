@@ -8,8 +8,8 @@
 use ext_php_rs::binary::Binary;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::zend::ClassEntry;
 
+use super::json_serializable;
 use super::refused::made_by_factories;
 
 /// A text the gate found no secret in.
@@ -47,21 +47,4 @@ impl Checked {
     pub(crate) fn of(text: Vec<u8>) -> Self {
         Self { text }
     }
-}
-
-/// PHP's `JsonSerializable`, which `json_encode` asks a `Checked` for its
-/// text through.
-fn json_serializable() -> &'static ClassEntry {
-    // SAFETY: ext/json is part of every PHP since 8.0, and starts before
-    // any extension php.ini loads, so this has been written before the
-    // extension reads it.
-    let entry = unsafe { php_json_serializable_ce };
-    // SAFETY: ext/json points it at the interface it registered, which
-    // lives until PHP shuts down, and nothing writes it again.
-    unsafe { &*entry }
-}
-
-// The interface ext/json exports, as PHP's own extensions read it.
-unsafe extern "C" {
-    static php_json_serializable_ce: *mut ClassEntry;
 }

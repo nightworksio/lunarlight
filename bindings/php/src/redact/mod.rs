@@ -37,6 +37,7 @@ use serde_json::{Map, Value, json};
 
 use crate::failure::refused;
 use crate::json;
+use crate::thrown::registered;
 
 pub(crate) use alike::Alike;
 pub(crate) use checked::Checked;
@@ -285,11 +286,11 @@ unsafe extern "C" {
 }
 
 /// `JsonSerializable`, which ext/json registers before any extension that is
-/// loaded with `extension=` starts.
-fn json_serializable() -> &'static ClassEntry {
-    // SAFETY: a static that ext/json sets when it starts, and never after.
+/// loaded with `extension=` starts, and which `json_encode` asks a value for
+/// what to write through.
+pub(crate) fn json_serializable() -> &'static ClassEntry {
+    // SAFETY: a static that ext/json sets when it starts, before this
+    // extension starts, and never after.
     let entry = unsafe { php_json_serializable_ce };
-    // SAFETY: ext/json is started before this extension, so the class entry
-    // is set, and it lives as long as PHP does.
-    unsafe { &*entry }
+    registered(entry)
 }

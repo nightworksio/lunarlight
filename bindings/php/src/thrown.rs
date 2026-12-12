@@ -31,9 +31,7 @@ pub(crate) fn runtime_exception() -> &'static ClassEntry {
     // SAFETY: SPL is part of every PHP, and starts before any extension
     // php.ini loads, so this has been written before the extension reads it.
     let entry = unsafe { spl_ce_RuntimeException };
-    // SAFETY: SPL points it at the class it registered, which lives until
-    // PHP shuts down, and nothing writes it again.
-    unsafe { &*entry }
+    registered(entry)
 }
 
 #[cfg(any(feature = "locale", feature = "redact"))]
@@ -43,9 +41,7 @@ pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
     // SAFETY: as `runtime_exception`'s: SPL wrote it before any extension
     // php.ini loads starts.
     let entry = unsafe { spl_ce_InvalidArgumentException };
-    // SAFETY: as `runtime_exception`'s: the class lives until PHP shuts
-    // down, and nothing writes the pointer again.
-    unsafe { &*entry }
+    registered(entry)
 }
 
 #[cfg(feature = "redact")]
@@ -54,8 +50,16 @@ pub(crate) fn overflow_exception() -> &'static ClassEntry {
     // SAFETY: as `runtime_exception`'s: SPL wrote it before any extension
     // php.ini loads starts.
     let entry = unsafe { spl_ce_OverflowException };
-    // SAFETY: as `runtime_exception`'s: the class lives until PHP shuts
-    // down, and nothing writes the pointer again.
+    registered(entry)
+}
+
+/// The class `entry` points at, which an extension PHP starts before this
+/// one registered and exports. Each caller reads its pointer from that
+/// extension's static, once the extension has written it.
+pub(crate) fn registered(entry: *mut ClassEntry) -> &'static ClassEntry {
+    // SAFETY: the extension that wrote `entry` points it at the class it
+    // registered, which lives until PHP shuts down, and nothing writes the
+    // pointer again.
     unsafe { &*entry }
 }
 
