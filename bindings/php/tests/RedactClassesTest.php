@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Lunarlight\Native\Redact\Alike;
+use Lunarlight\Native\Redact\Keys;
+use Lunarlight\Native\Redact\Redactor;
+use Lunarlight\Native\Redact\Report;
+use Lunarlight\Native\Redact\Shape;
+use Lunarlight\Tools\Tables;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use TypeError;
+
+/**
+ * The extension's redact classes beyond what the vectors ask: the sets of keys and shapes that
+ * ship, a report as an application reads it, an exception and bytes that are no text among the
+ * values, and values compared as PHP holds them.
+ */
+final class RedactClassesTest extends TestCase
+{
+    public function testTheKeysOfPrivateContentRemoveTheirValuesAndNoOthers(): void
+    {
+        $redactor = new Redactor('[X]', Keys::privateContent());
+        $private = Tables::of('redact')['PRIVATE_CONTENT'];
+        self::assertIsArray($private);
+        foreach ($private as $key) {
+            self::assertIsString($key);
+            self::assertSame([$key => '[X]', 'kept' => 'a'], $redactor->value([$key => 'cv.pdf', 'kept' => 'a']), $key);
+        }
+    }
+
+    public function testTheStandardShapesAreTheCratesByTheirNamesAndRedactAsTheDefault(): void
+    {
+        $shapes = Tables::of('redact')['SHAPES'];
+        self::assertIsArray($shapes);
+        $standard = Shape::standard();
+        $names = array_map(static fn(Shape $shape): string => $shape->name, $standard);
+        self::assertSame(array_column($shapes, 0), $names);
+        $text = "-----BEGIN PRIVATE KEY-----\nAuthorization: Bearer abcdefgh12345678";
+        self::assertSame(new Redactor('[X]')->text($text), new Redactor('[X]', null, $standard)->text($text));
+    }
+
+    public function testAReportCountsEachRuleAndAllOfThem(): void
+    {
+        $report = new Report();
+        self::assertSame([0, 0, []], [$report->count(), \count($report), $report->toArray()]);
+        $redactor = new Redactor('[X]', known: ['DB' => 'hunter2']);
+        $redactor->value(['said' => 'hunter2 hunter2', 'password' => 'x'], $report);
+        $fired = $report->toArray();
+        self::assertSame(['key:password' => 1, 'known:DB' => 2], $fired);
+        self::assertSame(array_sum($fired), $report->count());
+        self::assertSame(array_sum($fired), \count($report));
+        self::assertSame(2, $report->count('known:DB'));
+        self::assertSame(0, $report->count('nobody'));
+    }
+
+    public function testAnExceptionKeepsWhatIsSafeOfIt(): void
+    {
+        $thrown = (static fn(string $argument): RuntimeException => new RuntimeException(
+            'login failed, password=hunter2',
+            previous: new RuntimeException('first'),
+        ))('hunter3');
+        $line = $thrown->getLine();
+        $described = new Redactor()->value(['exception' => $thrown]);
+        self::assertIsArray($described);
+        $described = $described['exception'];
+        self::assertIsArray($described);
+        self::assertSame(['class', 'message', 'at', 'trace', 'previous'], array_keys($described));
+        self::assertSame(RuntimeException::class, $described['class']);
+        self::assertSame('login failed, password=[REDACTED]', $described['message']);
+        self::assertSame(__FILE__ . ":{$line}", $described['at']);
+        self::assertIsArray($described['trace']);
+        self::assertCount(\count($thrown->getTrace()), $described['trace']);
+        self::assertContains(__FILE__ . ':' . ($thrown->getTrace()[0]['line'] ?? ''), $described['trace']);
+        self::assertStringNotContainsString('hunter', print_r($described, true));
+        self::assertIsArray($described['previous']);
+        self::assertSame(['class', 'message', 'at', 'trace'], array_keys($described['previous']));
+    }
+
+    public function testBytesThatAreNoTextAreRedactedAsBytesAndCounted(): void
+    {
+        $report = new Report();
+        $redacted = new Redactor('[X]', known: ['hunter2'])->value(['said' => "\xFF hunter2"], $report);
+        self::assertSame(['said' => "\xFF [X]"], $redacted);
+        self::assertSame(1, $report->count('known'));
+    }
+
+    public function testValuesAreComparedAsPhpHoldsThemAndNoDeeperThanTheEngineReads(): void
+    {
+        $alike = new Alike(false, [], false);
+        self::assertNull($alike->difference(['a' => [1, 2]], ['a' => [1, 2]]));
+        self::assertSame(['/a'], $alike->difference(['a' => 1], ['a' => 2]));
+        $deepest = 1;
+        for ($level = 0; $level < 127; $level++) {
+            $deepest = [$deepest];
+        }
+        self::assertNull($alike->difference($deepest, $deepest));
+        try {
+            $alike->difference([$deepest], [$deepest]);
+            self::fail('a value deeper than the engine reads was compared');
+        } catch (TypeError $refused) {
+            self::assertSame(
+                'the value is no JSON the engine reads; the package compares it with its own code',
+                $refused->getMessage(),
+            );
+        }
+    }
+}
