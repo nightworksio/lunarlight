@@ -606,24 +606,24 @@ fn closure(tokens: &[TokenTree], at: usize) -> Option<Vec<Range<usize>>> {
         return None;
     }
     let mut patterns = Vec::new();
-    let mut start = at + 1;
+    let mut start = None;
     let mut typed = false;
     let mut depth = 0_usize;
-    for (offset, tree) in tokens.get(at + 1..)?.iter().enumerate() {
-        let here = at + 1 + offset;
-        let previous = tokens.get(here - 1);
+    let mut previous = tokens.get(at);
+    for (here, tree) in tokens.iter().enumerate().skip(at + 1) {
+        let first = *start.get_or_insert(here);
         if depth == 0 && (is_punct(Some(tree), '|') || is_punct(Some(tree), ',')) {
             if !typed {
-                patterns.push(start..here);
+                patterns.push(first..here);
             }
             if is_punct(Some(tree), '|') {
                 return Some(patterns);
             }
-            start = here + 1;
+            start = None;
             typed = false;
         } else if is_punct(Some(tree), ':') && !joint(Some(tree), ':') && !joint(previous, ':') {
             if !typed {
-                patterns.push(start..here);
+                patterns.push(first..here);
             }
             typed = true;
         } else if is_punct(Some(tree), '<') {
@@ -631,27 +631,26 @@ fn closure(tokens: &[TokenTree], at: usize) -> Option<Vec<Range<usize>>> {
         } else if is_punct(Some(tree), '>') && !is_punct(previous, '-') {
             depth = depth.saturating_sub(1);
         }
+        previous = Some(tree);
     }
     None
 }
 
 /// Writes one nesting level of a body. A name in a closure's parameter is
-/// read in its pattern alone, so `|name: Type|` binds `name` as `let
-/// name: Type` does, where `Self { name: value }` names a field.
+/// read in the tokens up to its pattern's end, so `|name: Type|` binds
+/// `name` as `let name: Type` does, where `Self { name: value }` names a
+/// field.
 fn write(tokens: &[TokenTree], names: &mut Names<'_>, written: &mut Vec<String>) {
     let mut patterns = Vec::new();
     for at in 0..tokens.len() {
         patterns.extend(closure(tokens, at).unwrap_or_default());
     }
     for (at, tree) in tokens.iter().enumerate() {
-        let (pattern, place) = patterns
+        let read = patterns
             .iter()
             .find(|pattern| pattern.contains(&at))
-            .map_or((tokens, at), |pattern| {
-                (
-                    tokens.get(pattern.clone()).unwrap_or_default(),
-                    at - pattern.start,
-                )
+            .map_or(tokens, |pattern| {
+                tokens.get(..pattern.end).unwrap_or_default()
             });
         match tree {
             TokenTree::Group(inner) => {
@@ -666,7 +665,7 @@ fn write(tokens: &[TokenTree], names: &mut Names<'_>, written: &mut Vec<String>)
                 written.push(close.to_owned());
             }
             TokenTree::Ident(ident)
-                if binds(ident, pattern, place) && names.placed(&ident.to_string()) =>
+                if binds(ident, read, at) && names.placed(&ident.to_string()) =>
             {
                 written.push(names.place(&ident.to_string()));
             }
@@ -702,8 +701,8 @@ fn binds(ident: &Ident, tokens: &[TokenTree], at: usize) -> bool {
     let leads =
         joint(after, ':') || is_punct(after, '!') || group(after, Delimiter::Parenthesis).is_some();
     // `Self { name: value }` names a field, where `let name: Type` binds a
-    // local. A closure's parameter is read in its pattern alone, which ends
-    // before its type's `:`.
+    // local. A closure's parameter is read up to its pattern's end, before
+    // its type's `:`.
     let field = is_punct(after, ':')
         && !["let", "mut", "ref"]
             .iter()

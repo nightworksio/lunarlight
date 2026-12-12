@@ -551,7 +551,7 @@ fn a_pattern_of_the_parameters_binds_its_names_in_their_order() {
 
 #[test]
 fn each_pattern_hides_a_function_of_its_name() {
-    let forms: [fn(&str) -> String; 11] = [
+    let forms: [fn(&str) -> String; 12] = [
         |name| {
             format!(
                 "fn first(a: Wrapper) -> usize {{ let Wrapper::Of({name}) = a; {name}.saturating_add(1) }}"
@@ -607,6 +607,11 @@ fn each_pattern_hides_a_function_of_its_name() {
                 "fn first(a: &[(u8, u8)]) -> usize {{ a.iter().map(|&(b, {name}): &(u8, u8)| usize::from(b) + usize::from({name})).sum() }}"
             )
         },
+        |name| {
+            format!(
+                "fn first(a: &[inner::Pair]) -> usize {{ a.iter().map(|&inner::Pair(b, {name}): &inner::Pair| usize::from(b) + usize::from({name})).sum() }}"
+            )
+        },
     ];
     for form in forms {
         let shadowed = format!(
@@ -633,6 +638,18 @@ fn a_typed_closure_parameter_is_a_name_it_binds() {
         pairs(&folded("b", "c"), &folded("total", "byte")),
         ["one.rs:first ~ other.rs:first"]
     );
+}
+
+#[test]
+fn a_name_after_a_closure_s_parameters_is_read_as_it_is_written() {
+    // `count` and `total` are called, so each is written as itself and
+    // the two bodies differ, as they would without the closure.
+    let file = |called: &str| {
+        format!(
+            "fn first(a: &[u8]) -> usize {{ a.iter().map(|b| {called}(*b)).sum::<usize>() + 1 }}"
+        )
+    };
+    assert_eq!(sets(&file("count"), true, &file("total"), true), 0);
 }
 
 #[test]
