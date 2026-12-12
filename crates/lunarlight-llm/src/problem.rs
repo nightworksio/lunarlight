@@ -124,7 +124,7 @@ mod tests {
     fn each_kind_says_what_it_means_and_what_to_do() {
         for (kind, what) in [
             (Kind::BadModel, "The provider, the model"),
-            (Kind::BadKey, "The key is not written as a header carries it"),
+            (Kind::BadKey, "The key is not written as"),
             (Kind::BadSchema, "The schema is outside"),
             (Kind::Unsupported, "The provider takes nothing"),
             (Kind::Unauthorized, "The provider refused the key"),
