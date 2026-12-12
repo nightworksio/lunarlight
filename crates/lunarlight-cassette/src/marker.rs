@@ -1,6 +1,6 @@
 //! What stands where scrubbing took something out.
 
-use lunarlight_secret::{REDACTED, SecretText, Segment};
+use lunarlight_secret::{REDACTED, SecretText};
 
 /// A text with markers in it, taken apart.
 #[derive(Debug, PartialEq, Eq)]
@@ -101,14 +101,11 @@ pub(crate) fn covers(recorded: &str, asked: &str) -> bool {
 /// `text` with a marker for each of its secrets, by name where `naming` asks
 /// for that.
 pub(crate) fn marked(text: &SecretText, naming: bool) -> String {
-    text.segments()
-        .iter()
-        .map(|segment| match segment {
-            Segment::Plain(text) => text.clone(),
-            Segment::Secret(secret) if naming => secret.to_string(),
-            Segment::Secret(_) => REDACTED.to_owned(),
-        })
-        .collect()
+    if naming {
+        text.redacted()
+    } else {
+        text.redacted_with(|_| REDACTED)
+    }
 }
 
 #[cfg(test)]
