@@ -135,7 +135,10 @@ impl std::error::Error for NoRoom {}
 /// it, none of them holding more than a piece's bytes.
 ///
 /// It is a `Kv` itself, so whatever is written over a `Kv` is written over
-/// this one unchanged. The [module's documentation](self) says how.
+/// this one unchanged. A value's head, at its key with the part `0` after
+/// it, is the value itself or names the pieces written before it, and a
+/// write swaps the head last, so a reader never joins the pieces of two
+/// values.
 pub struct Pieced<K, R> {
     kv: K,
     random: R,
