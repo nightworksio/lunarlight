@@ -3,7 +3,7 @@
 use std::fmt;
 
 use lunarlight_secret::withheld::{self, Quoted};
-use lunarlight_secret::{REDACTED, SecretText, Segment};
+use lunarlight_secret::{REDACTED, SecretText, without_secrets};
 
 /// How far a request got before it went unanswered.
 ///
@@ -108,7 +108,9 @@ impl HttpError {
         Self {
             unanswered,
             url: withheld::without_credentials(&shown(url)),
-            reason: Quoted::new(without_secrets(url, &reason.to_string())),
+            reason: Quoted::new(without_secrets(&reason.to_string(), url.secrets(), |_| {
+                REDACTED
+            })),
             attempts: 1,
         }
     }
@@ -168,26 +170,6 @@ impl HttpError {
 /// after it, and that would be withheld too.
 fn shown(url: &SecretText) -> String {
     url.redacted_with(|_| REDACTED)
-}
-
-/// `text` with every secret `url` holds redacted.
-///
-/// The longest first: a secret that holds another is taken out whole, and
-/// not left in pieces around the shorter one.
-fn without_secrets(url: &SecretText, text: &str) -> String {
-    let mut values: Vec<&str> = url
-        .segments()
-        .iter()
-        .filter_map(|segment| match segment {
-            Segment::Secret(secret) => Some(secret.expose().as_str()),
-            Segment::Plain(_) => None,
-        })
-        .filter(|value| !value.is_empty())
-        .collect();
-    values.sort_by_key(|value| std::cmp::Reverse(value.len()));
-    values
-        .into_iter()
-        .fold(text.to_owned(), |text, value| text.replace(value, REDACTED))
 }
 
 impl fmt::Display for HttpError {
