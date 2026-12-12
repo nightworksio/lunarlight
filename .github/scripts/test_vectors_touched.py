@@ -75,7 +75,7 @@ class Answering(unittest.TestCase):
             "crates/lunarlight-redact/src/fields/tests/fields.rs",
             "crates/lunarlight-gateway/tests/vectors.rs",
             "vectors/gateway/discord/a.json",
-            "packages/php/gateway/src/Discord.php",
+            "packages/ts/gateway/src/discord.ts",
         ]
         self.assertEqual(answering(sources + tests), sources)
 
