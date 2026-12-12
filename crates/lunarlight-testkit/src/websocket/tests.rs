@@ -50,6 +50,14 @@ fn a_socket_speaks_as_it_was_scripted_and_is_kept() {
     assert_eq!(sockets.opened(), [Handshake::new(GATEWAY)]);
     let shown = ScriptedWebSocket::default().expects("{\"token\":\"tok\"}");
     assert!(!format!("{sockets:?} {shown:?}").contains("tok\""));
+    // A socket shows the place it opened, and nothing it holds.
+    assert_eq!(
+        format!("{shown:?}"),
+        format!(
+            "ScriptedWebSocket {{ place: {:?}, .. }}",
+            SecretText::plain("a scripted socket")
+        )
+    );
 }
 
 #[test]
