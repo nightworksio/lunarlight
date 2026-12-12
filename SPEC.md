@@ -418,6 +418,19 @@ Each feature of the module has a size budget, gzipped, and
   vectors that take minutes are a test of their own, which a run for each
   mutant leaves out. Its own code is held to every line run and no
   surviving mutant, as a crate is (§4).
+- The extension's tests run on tools of their own, under
+  `bindings/php/tests`, and load no Composer package of this repository:
+  a test fails where a class or a file of one is in reach. Every class the
+  extension registers, but its enums and interfaces, is made holding a
+  credential wherever it can hold one, and no printer, cast, JSON, trace
+  or serialisation of it shows the credential; a class without its row
+  fails that test. A plain value is a read-only property, served by a
+  getter, and what may hold a credential is behind a method.
+- `bindings/php/lunarlight.stub.php` declares what the extension registers,
+  for an analysis and an editor, and a test holds it to the extension:
+  each class, what it extends and implements, an enum's cases, its public
+  properties, and each method's parameters, which may be left out and
+  which are a `SensitiveParameter`.
 - **NativePHP mobile cannot be assumed to load a custom extension.** The
   polyfill alone has to be correct, because there it is the engine.
   A NativePHP application uses the polyfill everywhere. The extension is for

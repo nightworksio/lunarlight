@@ -1,8 +1,11 @@
 <?php
 
 // The classes ext-lunarlight registers, as PHP declares them, for an analysis and for an
-// editor. It is never loaded: the extension defines these classes. `tests/StubTest.php`
-// holds each method here to the extension's own.
+// editor: the enums, exceptions and interface of webhook, locale and redact under their final
+// names, `Lunarlight\<Component>\`, and the other classes under `Lunarlight\Native\<Component>\`. A
+// plain value is a `readonly` property, which the extension serves by a getter; what may hold a
+// credential is behind a method. It is never loaded: the extension defines these classes.
+// `tests/StubTest.php` holds each class, property and method here to the extension's own.
 
 declare(strict_types=1);
 

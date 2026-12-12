@@ -11,9 +11,9 @@ use ReflectionExtension;
 /**
  * `lunarlight.stub.php`, which an analysis reads, declares what the extension registers: each
  * class, enum and interface, and of each the class it extends, the interfaces it implements,
- * an enum's cases by their values, and each method's name, whether it is static, and its
- * parameters by name, in order, whether each may be left out, and whether each is a
- * `SensitiveParameter`, which no trace shows.
+ * an enum's cases by their values, the names of its public properties, and each method's name,
+ * whether it is static, and its parameters by name, in order, whether each may be left out, and
+ * whether each is a `SensitiveParameter`, which no trace shows.
  */
 final class StubTest extends TestCase
 {

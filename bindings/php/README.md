@@ -2,8 +2,8 @@
 
 The engines of Lunarlight as one PHP extension, built from Rust with
 [ext-php-rs](https://github.com/davidcole1340/ext-php-rs). PHP loads it as
-`lunarlight`. Each Composer package of the same component answers on its
-own, with its own code, and hands nothing to the extension (SPEC 2.3).
+`lunarlight`, and no Composer package of this repository is loaded
+beside it (SPEC 2.3).
 
 It is glue over `lunarlight-bridge`, the surface of JSON and bytes every
 binding is a layer over: each class turns PHP's values into what the bridge
@@ -17,40 +17,48 @@ to the callable or the object it was handed.
 
 Each component is a Cargo feature of its own name, all five by default, and
 each layer is one that turns on the components of that layer it carries:
-`values` is `locale`, and `engines` the other four. Its
-classes are under `Lunarlight\Native\<Component>\`, and it registers its
-version as `LUNARLIGHT_<COMPONENT>_VERSION`.
+`values` is `locale`, and `engines` the other four. It registers each
+component's version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
-| Component | Native classes | Composer package |
-|-----------|----------------|------------------|
-| `redact` | `Keys`, `Shape`, `Redactor`, `Stream`, `Report`, `Gate`, `Alike`, `Spelling` | `nightworksio/lunarlight-redact` |
-| `webhook` | `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`, `IdTokenRules`, `Screened`, `IdToken` | `nightworksio/lunarlight-webhook` |
-| `locale` | `Tag`, `Range`, `Languages`, `AcceptLanguage`, `Spelling` | `nightworksio/lunarlight-locale` |
-| `statement` | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` | `nightworksio/lunarlight-statement` |
-| `messageformat` | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable`, `Unevaluable` | `nightworksio/lunarlight-messageformat` |
+The enums and exceptions of `redact`, `webhook` and `locale`, and the
+interface an application implements, are under their final names,
+`Lunarlight\<Component>\`, and are the extension's own: no package is
+loaded beside it. The other classes are under
+`Lunarlight\Native\<Component>\`. A plain value an object holds
+is a read-only property, written `$name` below, which a getter of the
+extension serves; what may hold a credential is behind a method.
 
-Where a component has a package, its native classes take and give what the
-package's classes of the same names do. The enums and exceptions are the
-package's own, made by the package's own constructors and factories, so a
-refusal has the same class, message and code whichever code made it, and the
-package is loaded beside the extension. Where a method of the package lives
-on an enum, as `Spelling::read` and `Vendor::scheme` do, the native class has
-a static method that takes the case, or its value, first.
+| Component | Under its final name | Under `Native\` |
+|-----------|----------------------|------------------|
+| `redact` | `TooMany`, `InvalidRule` (`$kind`), `Leak`, `Checked` (`$text`), the enum `Checksum` | `Keys`, `Shape` (`$name`), `Redactor`, `Stream` (`$report`), `Report`, `Gate`, `Alike`, `Spelling` |
+| `webhook` | the enums `Vendor`, `Hash`, `Encoding`, `Proof`, `Timing`, `Reason` and `UnsignedReason`; `Refused` (`$reason`, `$what`, `$timing`), `Unsigned` (`$reason`), the interface `Seen` | `Key` (`$id`), `Sent` (`$method`), `Scheme` (`$name`), `Verifier`, `Verified` (`$proof`, `$id`, `$until`), `OpenId`, `Jwks`, `IdTokenRules`, `Screened` (`$issuer`, `$keyId`), `IdToken` (`$issuer`, `$verified`), and with `webhook-sign`, `PrivateKey` (`$id`) and `Signer` |
+| `locale` | the enums `Fault` and `Spelling`, `TagError` (`$fault`, `$subtag`) | `Tag`, `Range`, `Languages`, `AcceptLanguage` |
+| `statement` | | `Format`, `Options`, `Reader`, `Statement`, `Unreadable` (`$kind`) |
+| `messageformat` | | `Message`, `Formatter`, `Formatted`, `Number`, `PluralRules`, `PluralForms`, `Unreadable` (`$errors`), `Unevaluable` (`$kind`) |
 
-The classes of `statement` and `messageformat` take and give nothing of a
-package: they follow the crate's API in the style of the other packages.
-What the engine answers in a struct is an array with the names of its
-fields, and their exceptions are classes of the extension's own with public
-properties: `kind`, and for a message that cannot be read its `errors`. A
-statement that does not add up is no exception: `Statement::check()` answers `['unbalanced' => ['difference' =>
-…]]` beside its other verdicts, as the crate and the TypeScript package do. A `Formatter` takes an application's functions as one callable,
-given the function's name and what it is called with, which answers `null`
-for a function it does not have, the name of an error, or what the function
-resolved to; a number is a `Number`, so that `1.0` stays `1.0`.
+An enum's methods are methods of its cases, as `Vendor::Stripe->scheme()`
+and `Spelling::Posix->read('pt_BR')`. A refusal has the same class, message
+and code whichever call made it, and an application makes one with the
+same constructor and factories the extension does, in the engine's words.
+
+The classes of `statement` and `messageformat` follow the crate's API in
+the style of the others. What the engine answers in a struct is an array
+with the names of its fields, and their exceptions are classes PHP makes
+as it makes every exception, with public properties: `kind`, and for a
+message that cannot be read its `errors`. A statement that does not add up
+is no exception: `Statement::check()` answers `['unbalanced' =>
+['difference' => …]]` beside its other verdicts, as the crate and the
+TypeScript package do. A `Formatter` takes an application's functions as
+one callable, given the function's name and what it is called with, which
+answers `null` for a function it does not have, the name of an error, or
+what the function resolved to; a number is a `Number`, so that `1.0` stays
+`1.0`.
 
 `lunarlight.stub.php` declares the extension's classes, for an analysis and
-for an editor, and `tests/StubTest.php` holds each method it declares to the
-one the extension registers.
+for an editor, and `tests/StubTest.php` holds what it declares to what the
+extension registers: each class, what it extends and implements, an enum's
+cases, the names of the public properties, which the stub declares
+`readonly`, and each method with its parameters.
 
 ## Nothing can be printed
 
