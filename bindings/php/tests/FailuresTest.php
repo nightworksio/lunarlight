@@ -141,11 +141,12 @@ final class FailuresTest extends TestCase
     {
         $redactor = new Redactor('[X]');
         $most = array_fill(0, 999_999, 1);
-        self::assertSame($most, $redactor->value($most), 'the list and each of its items is as many as are read');
+        self::assertAnswered($most, $redactor->value($most), 'the list and each of its items is as many as are read');
         $held = array_fill(0, 999_998, 1);
-        self::assertSame(
+        self::assertAnswered(
             ['password' => '[X]', 'kept' => $held],
             $redactor->value(['password' => [1, 2, 3], 'kept' => $held]),
+            'what a key removes is not read',
         );
         foreach ([[...$most, 1], ['kept' => $held, 'one' => 1], ['kept' => $held, 'one' => '[X]']] as $more) {
             try {
@@ -158,11 +159,22 @@ final class FailuresTest extends TestCase
                 );
             }
         }
-        self::assertSame(
+        self::assertAnswered(
             ['kept' => $held, 'password' => '[X]', 'token' => '[X]'],
             $redactor->value(['kept' => $held, 'password' => '[X]', 'token' => 'abc']),
             'what a key removes is not read, the marker no more than another',
         );
+    }
+
+    /**
+     * That `answer` is `expected`, a value of a million values, compared whole and at once. A
+     * failed `assertSame` writes both sides out and compares them line by line, which for a
+     * million values takes minutes: a wrong answer would hold the suite past any bound rather
+     * than fail it.
+     */
+    private static function assertAnswered(mixed $expected, mixed $answer, string $message): void
+    {
+        self::assertTrue($answer === $expected, $message);
     }
 
     public function testTheRulesOfATokenAreNotMadeOfWhatIsNoRule(): void

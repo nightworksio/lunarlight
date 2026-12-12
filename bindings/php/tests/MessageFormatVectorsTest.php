@@ -115,9 +115,9 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 $input->any('plural_samples'),
                 static fn(string $kind, array $locales): object => self::texts(
                     $locales,
-                    static fn(string $locale): object => (object) ($kind === 'cardinal'
+                    static fn(string $locale): object => self::samples($kind === 'cardinal'
                         ? PluralRules::cardinal($locale)
-                        : PluralRules::ordinal($locale))->samples(),
+                        : PluralRules::ordinal($locale)),
                 ),
             )];
         }
@@ -327,6 +327,19 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         }
 
         return (object) $answers;
+    }
+
+    /**
+     * The samples of each of `rules`' categories, each an array of them checked as it is read:
+     * a wrong answer for every locale is a diff of thousands of lines, which PHPUnit takes
+     * longer to write than a run for each mutant is given, and such a run is to fail, not stop.
+     */
+    private static function samples(PluralRules $rules): object
+    {
+        $samples = $rules->samples();
+        self::assertContainsOnlyArray($samples);
+
+        return (object) $samples;
     }
 
     /** @param list<array{kind: string, start: int, end: int}> $errors */
