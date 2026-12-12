@@ -5,6 +5,7 @@ import {
     fromBase64,
     joined,
     jsonTree,
+    LATEST_TIMESTAMP_MILLIS,
     trimmedWhite,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
@@ -13,7 +14,6 @@ import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { cut, hex, unhex } from './bytes.ts';
 import type { Carried, KeyForm, Row } from './catalogue.ts';
-import { LAST } from './clock.ts';
 import { Refused } from './refused.ts';
 
 /** The headers of a delivery, such as a `Headers`. Names may be in any case. */
@@ -213,7 +213,7 @@ function signedTime(
     const written = String(time.header === undefined ? stamp : one(headers, time.header));
     const at = Number(written) * (time.unit === 'seconds' ? 1000 : 1);
     // Digits alone: a sign or a space is read by some parsers and not by others.
-    return /^\d+$/.test(written) && at <= LAST
+    return /^\d+$/.test(written) && at <= LATEST_TIMESTAMP_MILLIS
         ? { time: written, at }
         : malformed(time.header ?? carried.header);
 }

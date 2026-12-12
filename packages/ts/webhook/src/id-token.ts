@@ -6,12 +6,12 @@
 // and times with no key, for a caller that fetches keys for each token, and tells whoever presents
 // a forged token which of those it passes, so it is asked for and never done by `checkIdToken`.
 
-import { bytewise, jsonTree, utf8 } from '@nightworksio/lunarlight-bytes';
+import { bytewise, jsonTree, LATEST_TIMESTAMP_MILLIS, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Algorithm, type Compact } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';
-import { LAST, secondsOf } from './clock.ts';
+import { secondsOf } from './clock.ts';
 import { field, held } from './delivery.ts';
 import { FEWEST_RSA_BITS, asked, instant, read, setOf, signed, time } from './openid.ts';
 import { Refused, outside } from './refused.ts';
@@ -249,7 +249,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     const input = utf8(token.signingInput());
     const until = await believed(claims, rules, secondsOf(check.now));
     // Past the last instant there is, it is accepted for as long as there is time.
-    const at = Math.min(until * 1000, LAST);
+    const at = Math.min(until * 1000, LATEST_TIMESTAMP_MILLIS);
     return new IdToken(
         String(field(claims, 'iss')),
         field(claims, 'sub'),

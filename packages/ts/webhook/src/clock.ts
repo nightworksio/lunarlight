@@ -1,18 +1,11 @@
 // The time as every implementation reads it, which is as the Rust crate's clock names it.
+//
+// The earliest and the latest instant there is are those the Rust crate's clock names, about the
+// years -9999 and 9999, which bytes holds once for every package. A time outside them cannot be
+// handed to the wasm module, so the package's own code reads one the way the module is handed it,
+// and the two answer the same.
 
-/**
- * The earliest and the latest instant there is: those the Rust crate's clock names, about the years
- * -9999 and 9999. A time outside them cannot be handed to the wasm module, so the package's own code
- * reads one the way the module is handed it, and the two answer the same.
- */
-export const EARLIEST = '-009999-01-02T01:59:59Z';
-export const LATEST = '9999-12-30T22:00:00.999Z';
-
-/** {@link EARLIEST}, in milliseconds. */
-export const FIRST: number = Date.parse(EARLIEST);
-
-/** {@link LATEST}, in milliseconds. */
-export const LAST: number = Date.parse(LATEST);
+import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
 
 /**
  * `now` in milliseconds. One that cannot be named, or that is no time, is the earliest there is,
@@ -20,7 +13,9 @@ export const LAST: number = Date.parse(LATEST);
  */
 export function instant(now: Date): number {
     const at = now.getTime();
-    return at >= FIRST && at <= LAST ? at : FIRST;
+    return at >= EARLIEST_TIMESTAMP_MILLIS && at <= LATEST_TIMESTAMP_MILLIS
+        ? at
+        : EARLIEST_TIMESTAMP_MILLIS;
 }
 
 /**
@@ -33,5 +28,5 @@ export function secondsOf(now: Date): number {
 
 /** The instant nearest to `at`, in milliseconds, that can be named. */
 export function nearest(at: number): number {
-    return Math.min(Math.max(at, FIRST), LAST);
+    return Math.min(Math.max(at, EARLIEST_TIMESTAMP_MILLIS), LATEST_TIMESTAMP_MILLIS);
 }
