@@ -1,0 +1,418 @@
+//! A listing read back by a poll, a page at a time, to where the poll
+//! before stopped.
+//!
+//! A poll that reads only the first page of a listing misses whatever was
+//! made or changed past it since the poll before: a busy repository's runs,
+//! a dependency update that opened forty pull requests, a release train
+//! that pushed many tags. Nothing would say so. So a poll keeps a
+//! [`Cursor`] of each listing it reads: the validators the server last
+//! answered with, when the newest item it listed was made or last changed
+//! (its mark), and the ids it has seen. The next poll asks for the first
+//! page with the validators, and an answer that nothing changed ends it.
+//! Otherwise it reads the next page while the last it read holds nothing
+//! the poll before had read, up to the most pages it reads.
+//!
+//! An item is one the poll before had read where it was made or last
+//! changed no later than the mark. Its id alone does not say so, since an
+//! item keeps its id when it changes, so the id decides only where the
+//! item or the cursor has no time to compare: a listing that writes no
+//! time, as a forge's tags have none. Every item a page lists is weighed,
+//! not only those the caller keeps: an item the caller filters out is
+//! never seen, and a page of them would read as one the poll before had
+//! not reached.
+//!
+//! The read stops at the most pages it reads, so a cursor left untouched
+//! for weeks does not page through a whole history in one poll; a read
+//! that stops there, or at a next page the caller does not follow, before
+//! it reached what the poll before had read, is cut, and says so. What it
+//! read is sound all the same, so the cursor still moves. A cursor that
+//! has read nothing yet reads the first page alone: with nothing to reach,
+//! a first poll would otherwise read every page it may.
+//!
+//! [`ReadBack`] is the read of one poll, held as values: the caller asks
+//! for each page, hands it each answer with the items it lists, and names
+//! the page after it where the read goes on; it sends nothing itself, so it
+//! fits inside any [`Flow`](crate::Flow).
+//!
+//! ```
+//! use lunarlight_http::{After, Cursor, Headers, ReadBack, Response, Stamped};
+//!
+//! let cursor = Cursor::new(Default::default(), "2026-01-02T00:00:00Z".parse().ok(), Vec::new());
+//! let mut read = ReadBack::new(cursor, 4);
+//! let page = |items: &str| Response::new(200, Headers::new(), items);
+//! // The first page lists only what is newer than the mark, so the next is read.
+//! let first = [Stamped::written("b", "2026-01-04T00:00:00Z")];
+//! assert!(read.page(&page("…"), &first));
+//! assert_eq!(read.onward(After::Page("?page=2")), Some("?page=2"));
+//! // The second holds an item the poll before had read, so the read stops there.
+//! let second = [Stamped::written("a", "2026-01-01T00:00:00Z")];
+//! assert!(!read.page(&page("…"), &second));
+//! assert!(!read.cut());
+//! let next = read.cursor(500);
+//! assert_eq!(next.seen(), ["b", "a"]);
+//! assert_eq!(next.mark(), "2026-01-04T00:00:00Z".parse().ok());
+//! ```
+
+use std::collections::BTreeSet;
+
+use jiff::Timestamp;
+
+use crate::headers::Headers;
+use crate::request::Request;
+use crate::response::Response;
+use crate::status;
+
+/// What a request asks only for a change since, and what an answer gives
+/// to ask that with: its `ETag` and its `Last-Modified`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Validators {
+    etag: Option<String>,
+    last_modified: Option<String>,
+}
+
+impl Validators {
+    /// None: a request asked with them asks for its answer whatever it is.
+    #[must_use]
+    pub const fn none() -> Self {
+        Self {
+            etag: None,
+            last_modified: None,
+        }
+    }
+
+    /// `etag` and `last_modified`, each where an earlier answer gave it, as
+    /// the caller kept them.
+    #[must_use]
+    pub fn given(etag: Option<&str>, last_modified: Option<&str>) -> Self {
+        Self {
+            etag: etag.map(ToOwned::to_owned),
+            last_modified: last_modified.map(ToOwned::to_owned),
+        }
+    }
+
+    /// The validators `response` carries, each where a request can carry it
+    /// back: a server that answers an `ETag` past ASCII, as RFC 9110's
+    /// grammar of one lets it, would otherwise make every request asked
+    /// with it one that no client sends, where without it the request asks
+    /// for the answer whatever it is.
+    #[must_use]
+    pub fn of(response: &Response) -> Self {
+        let header = |name| {
+            let value = response.headers.get(name)?.expose().to_string();
+            Headers::unwritable(name, &value).is_none().then_some(value)
+        };
+        Self {
+            etag: header("etag"),
+            last_modified: header("last-modified"),
+        }
+    }
+
+    /// The `ETag`, where there is one.
+    #[must_use]
+    pub fn etag(&self) -> Option<&str> {
+        self.etag.as_deref()
+    }
+
+    /// The `Last-Modified`, where there is one.
+    #[must_use]
+    pub fn last_modified(&self) -> Option<&str> {
+        self.last_modified.as_deref()
+    }
+
+    /// `request`, asking only for what changed since these.
+    #[must_use]
+    pub fn asked(&self, request: Request) -> Request {
+        request.conditional(self.etag(), self.last_modified())
+    }
+}
+
+/// One item a page of a listing lists, as a poll weighs it: its id, and
+/// when it was made or last changed, where the page says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stamped {
+    id: String,
+    at: Option<Timestamp>,
+}
+
+impl Stamped {
+    /// The item `id`, made or last changed `at`, where the page says.
+    #[must_use]
+    pub fn new(id: impl Into<String>, at: Option<Timestamp>) -> Self {
+        Self { id: id.into(), at }
+    }
+
+    /// The item `id`, made or last changed when `at` says, read as an RFC
+    /// 3339 timestamp, as an API writes one: no time where it names none,
+    /// so an item whose time cannot be read is weighed by its id.
+    #[must_use]
+    pub fn written(id: impl Into<String>, at: &str) -> Self {
+        Self::new(id, at.parse().ok())
+    }
+
+    /// Its id.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// When it was made or last changed, where the page says.
+    #[must_use]
+    pub const fn at(&self) -> Option<Timestamp> {
+        self.at
+    }
+}
+
+/// How far a poll read a listing: the validators the server last answered
+/// with, when the newest item it listed was made or last changed, and the
+/// ids it has seen, the newest first.
+///
+/// The default has read nothing. A caller keeps one for each listing it
+/// polls, by the parts it is made of, and makes it again with
+/// [`new`](Self::new).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Cursor {
+    validators: Validators,
+    mark: Option<Timestamp>,
+    seen: Vec<String>,
+}
+
+impl Cursor {
+    /// The cursor of `validators`, `mark`, when the newest item read was
+    /// made or last changed, and `seen`, the ids seen, newest first.
+    #[must_use]
+    pub const fn new(validators: Validators, mark: Option<Timestamp>, seen: Vec<String>) -> Self {
+        Self {
+            validators,
+            mark,
+            seen,
+        }
+    }
+
+    /// The validators the server last answered with.
+    #[must_use]
+    pub const fn validators(&self) -> &Validators {
+        &self.validators
+    }
+
+    /// When the newest item the poll read was made or last changed, where
+    /// an item said.
+    #[must_use]
+    pub const fn mark(&self) -> Option<Timestamp> {
+        self.mark
+    }
+
+    /// The ids seen, the newest first.
+    #[must_use]
+    pub fn seen(&self) -> &[String] {
+        &self.seen
+    }
+
+    /// `request` for the first page, asking only for what changed since the
+    /// poll before.
+    #[must_use]
+    pub fn asked(&self, request: Request) -> Request {
+        self.validators.asked(request)
+    }
+
+    /// Whether the poll before had read `item`: it was made or last changed
+    /// no later than the mark, or, where the item or the cursor has no time
+    /// to compare, its id is one seen.
+    #[must_use]
+    pub fn knows(&self, item: &Stamped) -> bool {
+        match (item.at, self.mark) {
+            (Some(at), Some(mark)) => at <= mark,
+            _ => self.seen.contains(&item.id),
+        }
+    }
+
+    /// Whether a poll reads past the first page: not where the cursor has
+    /// read nothing to reach.
+    #[must_use]
+    pub const fn reads_back(&self) -> bool {
+        self.mark.is_some() || !self.seen.is_empty()
+    }
+}
+
+/// The page after one a listing read, as that page names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum After<T> {
+    /// There is one, which the caller asks for by this.
+    Page(T),
+    /// There is one, which the caller does not follow, as it leads
+    /// somewhere the caller does not ask.
+    Unfollowed,
+    /// There is none: the listing ends.
+    End,
+}
+
+/// What the first page of a read answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum First {
+    /// It is not read yet.
+    Unread,
+    /// Nothing changed since the poll before.
+    Unchanged,
+    /// No success, so it lists nothing.
+    Refused,
+    /// The listing.
+    Listed,
+}
+
+/// The read of a listing by one poll, a page at a time, held as values.
+///
+/// The caller asks for the first page as [`asked`](Self::asked) writes it,
+/// and hands each answer to [`page`](Self::page) with every item it lists.
+/// Where that says to read on, the caller names the page after it to
+/// [`onward`](Self::onward), which hands back what to ask for next or
+/// nothing where the read stops. Once it stops, [`cursor`](Self::cursor)
+/// is the cursor the next poll reads with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadBack {
+    before: Cursor,
+    most: usize,
+    pages: usize,
+    first: First,
+    validators: Validators,
+    newest: Option<Timestamp>,
+    ids: Vec<String>,
+    held: BTreeSet<String>,
+    onward: bool,
+    cut: bool,
+}
+
+impl ReadBack {
+    /// The read of a listing after the poll that left `before`, reading at
+    /// most `most_pages`, the first among them: one where it is none.
+    #[must_use]
+    pub fn new(before: Cursor, most_pages: usize) -> Self {
+        Self {
+            before,
+            most: most_pages.max(1),
+            pages: 0,
+            first: First::Unread,
+            validators: Validators::none(),
+            newest: None,
+            ids: Vec::new(),
+            held: BTreeSet::new(),
+            onward: false,
+            cut: false,
+        }
+    }
+
+    /// `request` for the first page, asking only for what changed since the
+    /// poll before.
+    #[must_use]
+    pub fn asked(&self, request: Request) -> Request {
+        self.before.asked(request)
+    }
+
+    /// Weighs the page `response` answered, which lists `items`, and says
+    /// whether to read the page after it: where the poll before read
+    /// something, while no item the page lists is one it had read.
+    ///
+    /// A first page that answers that nothing changed ends the read, the
+    /// cursor kept as it was. A page that is no success ends it too, its
+    /// items passed over, for the caller to read as it reads any refusal.
+    pub fn page(&mut self, response: &Response, items: &[Stamped]) -> bool {
+        let first = self.first == First::Unread;
+        self.pages = self.pages.saturating_add(1);
+        self.onward = false;
+        if first && response.status == status::NOT_MODIFIED {
+            self.first = First::Unchanged;
+            return false;
+        }
+        if !response.succeeded() {
+            if first {
+                self.first = First::Refused;
+            }
+            return false;
+        }
+        if first {
+            self.first = First::Listed;
+            self.validators = Validators::of(response);
+        }
+        for item in items {
+            self.newest = self.newest.max(item.at);
+            // An item that moved from one page to the next while they were
+            // read is listed twice, and kept once.
+            if self.held.insert(item.id.clone()) {
+                self.ids.push(item.id.clone());
+            }
+        }
+        let reached = items.iter().any(|item| self.before.knows(item));
+        self.onward = self.before.reads_back() && !reached;
+        self.onward
+    }
+
+    /// What to ask for after the page last weighed, where the read goes on:
+    /// `after`'s page while fewer than the most pages are read. Nothing
+    /// where the last page said not to read on, where the listing ends, or
+    /// where the read is cut, at the most pages or at a page the caller
+    /// does not follow.
+    pub fn onward<T>(&mut self, after: After<T>) -> Option<T> {
+        if !std::mem::take(&mut self.onward) {
+            return None;
+        }
+        match after {
+            After::End => None,
+            After::Page(page) if self.pages < self.most => Some(page),
+            After::Page(_) | After::Unfollowed => {
+                self.cut = true;
+                None
+            }
+        }
+    }
+
+    /// How many pages were weighed.
+    #[must_use]
+    pub const fn pages(&self) -> usize {
+        self.pages
+    }
+
+    /// Whether the listing changed since the poll before: its first page
+    /// is no answer that nothing did.
+    #[must_use]
+    pub const fn changed(&self) -> bool {
+        !matches!(self.first, First::Unchanged)
+    }
+
+    /// Whether it stopped at the most pages it reads, or at a next page the
+    /// caller does not follow, while the last page it read held nothing the
+    /// poll before had read.
+    #[must_use]
+    pub const fn cut(&self) -> bool {
+        self.cut
+    }
+
+    /// When the newest item the pages read list was made or last changed,
+    /// where one says.
+    #[must_use]
+    pub const fn newest(&self) -> Option<Timestamp> {
+        self.newest
+    }
+
+    /// The cursor the next poll reads with, remembering the newest
+    /// `remembered` ids, enough to cover any one poll: the validators of
+    /// the first page, the newest item's time, or the mark before where no
+    /// item said one, and each id listed, in the order the pages listed
+    /// them, before those seen before. Where the listing did not change,
+    /// or its first page was no listing, the cursor as it was.
+    #[must_use]
+    pub fn cursor(&self, remembered: usize) -> Cursor {
+        if self.first != First::Listed {
+            return self.before.clone();
+        }
+        let earlier = self.before.seen.iter();
+        let mut seen: Vec<String> = self.ids.clone();
+        seen.extend(earlier.filter(|id| !self.held.contains(*id)).cloned());
+        seen.truncate(remembered);
+        Cursor {
+            validators: self.validators.clone(),
+            mark: self.newest.or(self.before.mark),
+            seen,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

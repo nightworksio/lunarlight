@@ -238,12 +238,39 @@
 //! `expect` is `{ "ok": { "kind", "at" } }`, the first rule it breaks, in
 //! the order `TargetKind` lists them, and the byte that breaks it.
 //!
+//! A case of `poll/read/` is a listing read back by one poll. `input` has
+//! `cursor`, what the poll before left: `{ "etag", "last_modified",
+//! "mark", "seen" }`, each validator `null` where there is none, the mark
+//! an RFC 3339 timestamp or `null`, and the ids seen, newest first. It has
+//! `most_pages`, the most pages the poll reads, `remembered`, the most ids
+//! the cursor keeps, and `pages`, each page the listing answers in turn:
+//! `{ "status", "headers", "items", "after" }`, its items each an id and
+//! the time it was made or last changed as the page writes it, `null`
+//! where it writes none, and `after`, the page after it: `page`, the next
+//! in the list, `unfollowed`, one the caller does not follow, or `end`.
+//! The first page is weighed; while one says to read on, the page after
+//! it is named, and the read goes on to the page asked for, if any.
+//! `expect` is `{ "ok": { "asked", "pages", "changed", "cut", "newest",
+//! "cursor" } }`: the headers the first page is asked with, in order, how
+//! many pages were weighed, whether the listing changed, whether the read
+//! was cut, the newest time an item read says, and the cursor the next
+//! poll reads with, as `cursor` writes one; a time in `expect` is its
+//! nanoseconds since 1970 in decimal, or `null`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
 //! `missing`, `unknown`, `repeated`, `empty`, `dot` or `base`. A host name
 //! is refused as `empty`, `too_long`, `empty_label`, `label_too_long`,
 //! `character`, `hyphen` or `numeric`.
+
+#[cfg(test)]
+#[path = "vectors/poll.rs"]
+mod poll;
+
+#[cfg(test)]
+#[path = "vectors/cookie.rs"]
+mod cookie;
 
 #[cfg(test)]
 mod runner {
@@ -259,14 +286,10 @@ mod runner {
         Base, Headers, HostName, Link, MediaReading, MediaType, NextPage, NextPageError,
         PathTemplate, Plain, Response, Untaken, WrittenLink, http_date,
     };
-    use lunarlight_http::{
-        CookieError, Credential, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
-    };
-    use lunarlight_http::{Jar, Scope};
+    use lunarlight_http::{Credential, IdempotencyKey};
     use lunarlight_http::{host, percent};
     use lunarlight_secret::withheld::Quoted;
     use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_testkit::FakeClock;
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Map, Value as Json, json};
@@ -274,61 +297,56 @@ mod runner {
     /// What a vector reads: the fields each kind of case uses.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Input {
-        template: Option<String>,
-        name: Option<String>,
-        other: Option<String>,
-        paths: Option<Vec<String>>,
-        values: Option<BTreeMap<String, String>>,
-        base: Option<String>,
-        reference: Option<String>,
-        text: Option<String>,
-        field: Option<String>,
-        headers: Option<Vec<(String, String)>>,
-        plain: Option<String>,
-        endpoint: Option<bool>,
-        url: Option<String>,
-        status: Option<u16>,
-        kept: Option<String>,
-        form: Option<bool>,
-        reading: Option<String>,
-        value: Option<String>,
-        expires: Option<i64>,
-        max_age: Option<u32>,
-        domain: Option<String>,
-        path: Option<String>,
-        secure: Option<bool>,
-        http_only: Option<bool>,
-        same_site: Option<String>,
-        pairs: Option<Vec<(String, String)>>,
-        key: Option<String>,
-        hex: Option<String>,
-        kind: Option<String>,
-        reason: Option<String>,
-        attempts: Option<u32>,
-        body: Option<String>,
-        target: Option<String>,
-        scope: Option<String>,
-        per_key: Option<std::num::NonZeroUsize>,
-        total: Option<std::num::NonZeroUsize>,
-        public_suffixes: Option<Vec<String>>,
-        steps: Option<Vec<JarStep>>,
-        user: Option<String>,
-        password: Option<String>,
-        named: Option<String>,
-        credential: Option<String>,
-        scheme: Option<String>,
-        authority: Option<String>,
-        page: Option<String>,
-    }
-
-    /// What a jar is asked to do at one moment.
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct JarStep {
-        at: i64,
-        url: String,
-        set: Option<Vec<String>>,
+    pub(crate) struct Input {
+        pub(crate) template: Option<String>,
+        pub(crate) name: Option<String>,
+        pub(crate) other: Option<String>,
+        pub(crate) paths: Option<Vec<String>>,
+        pub(crate) values: Option<BTreeMap<String, String>>,
+        pub(crate) base: Option<String>,
+        pub(crate) reference: Option<String>,
+        pub(crate) text: Option<String>,
+        pub(crate) field: Option<String>,
+        pub(crate) headers: Option<Vec<(String, String)>>,
+        pub(crate) plain: Option<String>,
+        pub(crate) endpoint: Option<bool>,
+        pub(crate) url: Option<String>,
+        pub(crate) status: Option<u16>,
+        pub(crate) kept: Option<String>,
+        pub(crate) form: Option<bool>,
+        pub(crate) reading: Option<String>,
+        pub(crate) value: Option<String>,
+        pub(crate) expires: Option<i64>,
+        pub(crate) max_age: Option<u32>,
+        pub(crate) domain: Option<String>,
+        pub(crate) path: Option<String>,
+        pub(crate) secure: Option<bool>,
+        pub(crate) http_only: Option<bool>,
+        pub(crate) same_site: Option<String>,
+        pub(crate) pairs: Option<Vec<(String, String)>>,
+        pub(crate) key: Option<String>,
+        pub(crate) hex: Option<String>,
+        pub(crate) kind: Option<String>,
+        pub(crate) reason: Option<String>,
+        pub(crate) attempts: Option<u32>,
+        pub(crate) body: Option<String>,
+        pub(crate) target: Option<String>,
+        pub(crate) scope: Option<String>,
+        pub(crate) per_key: Option<std::num::NonZeroUsize>,
+        pub(crate) total: Option<std::num::NonZeroUsize>,
+        pub(crate) public_suffixes: Option<Vec<String>>,
+        pub(crate) steps: Option<Vec<crate::cookie::JarStep>>,
+        pub(crate) user: Option<String>,
+        pub(crate) password: Option<String>,
+        pub(crate) named: Option<String>,
+        pub(crate) credential: Option<String>,
+        pub(crate) scheme: Option<String>,
+        pub(crate) authority: Option<String>,
+        pub(crate) page: Option<String>,
+        pub(crate) cursor: Option<crate::poll::Before>,
+        pub(crate) most_pages: Option<usize>,
+        pub(crate) remembered: Option<usize>,
+        pub(crate) pages: Option<Vec<crate::poll::Page>>,
     }
 
     /// The answer to a vector of `case`, as a vector holds it.
@@ -589,9 +607,12 @@ mod runner {
             "credential" => credential(input),
             "target" => target(input),
             "idempotency" => idempotency(case, input),
-            "cookie" => cookie(case, input),
+            "cookie" if case.starts_with("cookie/jar/") => crate::cookie::jar(input),
+            "cookie" if case.starts_with("cookie/set/") => crate::cookie::set(input),
+            "cookie" => crate::cookie::answer(case, input),
             "media" => media(input),
             "percent" => percent(case, input),
+            "poll" => crate::poll::answer(input),
             "token" => {
                 let text = input.text.as_deref().expect("the vector names a text");
                 json!({ "ok": lunarlight_http::is_token(text) })
@@ -768,128 +789,6 @@ mod runner {
             Ok(key) => json!({ "ok": key.as_str() }),
             Err(refused) => json!({ "ok": { "kind": refused.kind(), "at": refused.at() } }),
         }
-    }
-
-    /// The answer to a vector of `case` below `cookie/`.
-    fn cookie(case: &str, input: &Input) -> Json {
-        if case.starts_with("cookie/jar/") {
-            return jar(input);
-        }
-        if case.starts_with("cookie/set/") {
-            let text = input.text.as_deref().expect("the vector names a text");
-            let read = SetCookie::parse(text).map(|cookie| {
-                json!({
-                    "name": cookie.name(),
-                    "value": cookie.value().expose(),
-                    "expires": cookie.expires_at().map(jiff::Timestamp::as_second),
-                    "max_age": cookie.max_age_seconds(),
-                    "domain": cookie.domain_named(),
-                    "path": cookie.path_named(),
-                    "secure": cookie.is_secure(),
-                    "http_only": cookie.is_http_only(),
-                    "same_site": cookie.same_site_named().map(SameSite::written),
-                })
-            });
-            return json!({ "ok": read });
-        }
-        if case.starts_with("cookie/header/") {
-            let text = input.text.as_deref().expect("the vector names a text");
-            let pairs = cookies(text);
-            let pairs = pairs
-                .iter()
-                .map(|(name, value)| json!([name, value.expose()]));
-            return json!({ "ok": pairs.collect::<Vec<_>>() });
-        }
-        let written = if case.starts_with("cookie/pairs/") {
-            let pairs = input.pairs.as_ref().expect("the vector names pairs");
-            let held: Vec<(&str, Secret<String>)> = pairs
-                .iter()
-                .map(|(name, value)| (name.as_str(), Secret::new(value.clone())))
-                .collect();
-            cookie_header(held.iter().map(|(name, value)| (*name, value)))
-                .map(|header| header.expose().to_string())
-        } else {
-            assert!(
-                case.starts_with("cookie/write/"),
-                "{case} is no kind of case this runner knows"
-            );
-            written_cookie(input).map(|cookie| cookie.header().expose().to_string())
-        };
-        match written {
-            Ok(text) => json!({ "ok": text }),
-            Err(refused) => json!({ "error": refused.kind() }),
-        }
-    }
-
-    /// The answer to a case of `cookie/jar/`: what each step came to.
-    fn jar(input: &Input) -> Json {
-        let clock = FakeClock::default();
-        let scope = match input.scope.as_deref() {
-            None | Some("origin") => Scope::Origin,
-            Some("host") => Scope::Host,
-            Some(other) => panic!("no such scope: {other}"),
-        };
-        let mut jar = Jar::new(clock.clone()).scope(scope);
-        if input.per_key.is_some() || input.total.is_some() {
-            jar = jar.limits(
-                input.per_key.unwrap_or(lunarlight_http::jar::PER_KEY),
-                input.total.unwrap_or(lunarlight_http::jar::TOTAL),
-            );
-        }
-        if let Some(suffixes) = &input.public_suffixes {
-            jar = jar.public_suffixes(suffixes);
-        }
-        let steps = input.steps.as_deref().expect("the vector names steps");
-        let answers = steps.iter().map(|step| {
-            clock.set(jiff::Timestamp::from_second(step.at).expect("a moment"));
-            match &step.set {
-                Some(texts) => {
-                    let kept = texts.iter().map(|text| {
-                        let cookie = SetCookie::parse(text).expect("each reads as a cookie");
-                        jar.set(&step.url, &cookie)
-                            .map_or_else(|refused| refused.kind(), |()| "kept")
-                    });
-                    json!(kept.collect::<Vec<_>>())
-                }
-                None => json!(
-                    jar.header(&step.url)
-                        .map(|header| header.expose().to_string())
-                ),
-            }
-        });
-        json!({ "ok": answers.collect::<Vec<_>>() })
-    }
-
-    /// The cookie a case of `cookie/write/` names.
-    fn written_cookie(input: &Input) -> Result<SetCookie, CookieError> {
-        let name = input.name.as_deref().expect("the vector names a name");
-        let value = input.value.clone().expect("the vector names a value");
-        let mut cookie = SetCookie::new(name, Secret::new(value))?;
-        if let Some(at) = input.expires {
-            cookie = cookie.expires(jiff::Timestamp::from_second(at).expect("a moment"));
-        }
-        if let Some(seconds) = input.max_age {
-            cookie = cookie.max_age(seconds);
-        }
-        if let Some(domain) = &input.domain {
-            cookie = cookie.domain(domain)?;
-        }
-        if let Some(path) = &input.path {
-            cookie = cookie.path(path)?;
-        }
-        if input.secure == Some(true) {
-            cookie = cookie.secure();
-        }
-        if input.http_only == Some(true) {
-            cookie = cookie.http_only();
-        }
-        Ok(match input.same_site.as_deref() {
-            Some("Strict") => cookie.same_site(SameSite::Strict),
-            Some("Lax") => cookie.same_site(SameSite::Lax),
-            Some("None") => cookie.same_site(SameSite::None),
-            Some(other) => panic!("no such SameSite: {other}"),
-            None => cookie,
-        })
     }
 
     /// How the vector says a media type is read: strictly where it says

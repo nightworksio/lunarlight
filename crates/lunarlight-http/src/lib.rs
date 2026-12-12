@@ -89,6 +89,12 @@
 //!   writes one way for every URL, and a URL's host and port, which
 //!   [`host_and_port`](base::host_and_port) reads one way for every
 //!   component that dials or matches a host.
+//! - A listing read back by a [`poll`], a page at a time, to where the
+//!   poll before stopped: a [`Cursor`] keeps the [`Validators`] the
+//!   server last answered with, when the newest item it listed was made
+//!   or last changed and the ids it has seen, and a [`ReadBack`] weighs
+//!   each page by the [`Stamped`] items it lists, stops at the most pages
+//!   a poll reads, and says whether it was cut short there.
 //! - A [`Flow`], a conversation with a service of several requests held as
 //!   values, which [`run`] sends through any client and a caller may
 //!   drive by hand.
@@ -128,6 +134,7 @@ pub mod link;
 pub mod media;
 mod method;
 pub mod percent;
+pub mod poll;
 mod port;
 #[cfg(feature = "problem")]
 mod problem;
@@ -162,6 +169,7 @@ pub use link::{Link, LinkError, NextPage, NextPageError, Untaken, WrittenLink};
 pub use media::{MediaReading, MediaType};
 pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};
+pub use poll::{After, Cursor, ReadBack, Stamped, Validators};
 pub use port::{Boxed, DynHttp, Http};
 pub use request::{Request, WithBody};
 pub use response::Response;
