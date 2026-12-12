@@ -1,4 +1,4 @@
-use lunarlight_http::Headers;
+use lunarlight_http::{Headers, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::FakeRandom;
 

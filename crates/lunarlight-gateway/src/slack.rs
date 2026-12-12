@@ -19,9 +19,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_backoff::Backoff;
-use lunarlight_http::{
-    Credential, HostName, HttpError, Method, Request, Response, UnansweredKind, status,
-};
+use lunarlight_http::{Credential, HostName, HttpError, Method, Request, Response, status};
 use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse};
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
@@ -693,12 +691,7 @@ impl<R: Random> Session<R> {
             Ok(response) => response,
             // Neither a request the policy refused nor one no client sends
             // is answered by asking again.
-            Err(error)
-                if matches!(
-                    error.unanswered(),
-                    UnansweredKind::Refused | UnansweredKind::Unsendable
-                ) =>
-            {
+            Err(error) if error.unanswered().refused_before_sending() => {
                 return Opened::Stop(Error::new(Reason::Unreachable));
             }
             Err(_) => return Opened::Again(None),
