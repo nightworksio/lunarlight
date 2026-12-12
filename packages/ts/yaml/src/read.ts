@@ -52,8 +52,7 @@ export class Limits extends BytesLimits {
  *
  * The values are every scalar, sequence, mapping and key, each alias counted as the value it
  * names. By default the default limits and a hundred thousand values. The count is held to be one
- * when the options are made, as the PHP package's are, so options that hold none are never handed
- * on; and they cannot be changed once made, so one set of them is safely shared.
+ * when the options are made, so options that hold none are never handed on; and they cannot be changed once made, so one set of them is safely shared.
  */
 export class Options {
     readonly #limits: Limits;
