@@ -137,17 +137,14 @@ impl Signer {
 }
 
 /// The `Unsigned` for what the bridge would not sign, of its reason, in the
-/// engine's words. A failure of the bridge's own, which no caller can have
-/// caused, is an `Error`.
+/// engine's words.
+///
+/// The reasons are the enum the extension declares from the engine's own,
+/// so a failure of a reason PHP knows none of is the bridge's own, a request
+/// it could not read, which no caller can have caused: an `Error` that
+/// names its kind.
 fn unsigned(failure: &Failure) -> PhpException {
-    if [Failure::REQUEST, Failure::UNANSWERED].contains(&failure.kind) {
-        return failure::failed("the engine did not answer", &failure.message);
-    }
-    match UnsignedReason::try_from(failure.kind) {
-        Ok(reason) => Unsigned::thrown(reason, &failure.message),
-        Err(_) => failure::failed(
-            "the engine would not sign for no reason PHP knows",
-            failure.kind,
-        ),
-    }
+    let unknown = || failure::failed("the engine would not sign for no reason PHP knows", failure);
+    let reason = UnsignedReason::try_from(failure.kind).ok();
+    reason.map_or_else(unknown, |reason| Unsigned::thrown(reason, &failure.message))
 }
