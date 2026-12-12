@@ -1,10 +1,9 @@
 // Busy times: the stretches a calendar's events take within a window, and the stretches of a
 // free/busy answer, as the Rust crate merges and reads them.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { epochNanos, upper } from '@nightworksio/lunarlight-bytes';
 
 import type { Occurrence, Window } from './expand.ts';
-import { epochNanos } from './instant.ts';
 
 /** What a stretch of time is, as `FBTYPE` says, by the word RFC 5545 writes it as. */
 export type BusyType = 'FREE' | 'BUSY' | 'BUSY-UNAVAILABLE' | 'BUSY-TENTATIVE';

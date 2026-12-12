@@ -2,9 +2,10 @@
 // recurrence on the wall clock of its start, its exceptions and overrides applied, within a bound
 // of work. Instants are seconds from 1970 here, and wall clocks the same as if they were UTC's.
 
+import { asSecond, epochNanos, nanosAt, secondBefore } from '@nightworksio/lunarlight-bytes';
+
 import { IcalError } from './error.ts';
 import { EVENT, Event, type Range, type Rdate } from './event.ts';
-import { epochNanos, nanosAt, secondBefore, wholeSecondOf } from './instant.ts';
 import type { Rule } from './rule.ts';
 import type { Component } from './tree.ts';
 import { Duration, When, held, wallParts, wallSeconds } from './value.ts';
@@ -339,7 +340,7 @@ class Expanding {
         // override moves one later, to the last whole second before the window's end less the
         // furthest one moves one earlier. On the wall clock it is walked on, that is from the
         // earliest with the least offset near it to the latest with the greatest.
-        const earliest = wholeSecondOf(this.#window.from) - lasts - later;
+        const earliest = asSecond(this.#window.from) - lasts - later;
         const latest = secondBefore(this.#window.until) - earlier;
         const ends = {
             from: earliest + frame.zone.offsets(earliest)[0],
@@ -438,7 +439,7 @@ export function expand(
         .components()
         .filter((component) => component.name() === EVENT)
         .map((component) => [component, Event.read(component)]);
-    const byDays = (at: bigint): number => Math.floor(wholeSecondOf(at) / DAY);
+    const byDays = (at: bigint): number => Math.floor(asSecond(at) / DAY);
     const starts = events.flatMap(([, event]) => {
         const start = event.start();
         return start === undefined ? [] : [Math.floor(wallSeconds(start) / DAY)];

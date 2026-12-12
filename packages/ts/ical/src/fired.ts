@@ -1,12 +1,16 @@
 // The instants a calendar's alarms fire at within a window, as the Rust crate fires them. Instants
 // are seconds from 1970 here, and wall clocks the same as if they were UTC's.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import {
+    asSecond,
+    EARLIEST_TIMESTAMP,
+    LATEST_TIMESTAMP,
+    nanosAt,
+} from '@nightworksio/lunarlight-bytes';
 
 import type { Alarm } from './alarm.ts';
 import type { Event } from './event.ts';
 import { type Occurrence, Window, expand } from './expand.ts';
-import { nanosAt, wholeSecondOf } from './instant.ts';
 import type { Component } from './tree.ts';
 import { Duration, held } from './value.ts';
 import { DAY } from './walk.ts';
@@ -87,7 +91,7 @@ class Found {
         const [count, every] = alarm.repeat() ?? ONCE;
         const step = secondsOf(every);
         // The whole seconds from the first time it fires to the window.
-        const gap = wholeSecondOf(this.#window.from) - first;
+        const gap = asSecond(this.#window.from) - first;
         let skipped = 0;
         if (step !== 0) {
             // Seconds are exact, so the first repeat in the window is known; days on a clock are a
@@ -136,7 +140,7 @@ export function fired(
         }
     }
     // Widened by whole seconds from the whole seconds of each bound, as the crate widens it.
-    const [from, until] = [wholeSecondOf(window.from), wholeSecondOf(window.until)];
+    const [from, until] = [asSecond(window.from), asSecond(window.until)];
     const widened = new Window(
         nanosAt(Math.max(from - back - SLACK, EARLIEST_TIMESTAMP)),
         nanosAt(Math.min(until + ahead + SLACK, LATEST_TIMESTAMP)),
