@@ -730,6 +730,18 @@ the architecture table lands with the crate.
       typed marker of that, so a caller words the closing itself rather
       than reading the reason's text.
 
+- [ ] **P9.52 A Postgres store held to a narrower reading.** (agent:
+      `lunarlight-extractor`, S) Asked 2026-12-12, each opt-in on
+      store-postgres's `Options` with the defaults unchanged:
+      - Integers and text alone: `int4` and `int8` read as `i64`, `text`
+        and `varchar` as text, and every other column (`int2`, `bpchar`,
+        `name` and `bytea` among them) refused as `Unreadable::Type` with
+        `Said::column`, as rows are read, so before the commit and the
+        transaction rolls back.
+      - How long an answer is waited for, set by the caller apart from the
+        statement and connect timeouts, as long as the caller likes; past
+        it the connection is given up as a silent one is.
+
 Not now, each with what would change that:
 
 - **An answer too large to read is not retried.** Asked 2026-12-12. A
@@ -743,6 +755,10 @@ Not now, each with what would change that:
   beside the token, as oauth's `Held` does, and tells its own scrubber
   then. Taken if a second caller needs the time carried through a
   `Request`, and then on http's `Credential`, not on `Secret`.
+- **A Postgres answer waited for without end.** Asked 2026-12-12. A
+  wait with no bound ends only when the host declares the socket dead,
+  which may be hours and is no answer a library should promise; a caller
+  that wants the old feel sets P9.52's answer bound as long as it likes.
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each
   is taken when the owner asks for it.
 - **A private key armoured under another label.** `pem::armour_private`
