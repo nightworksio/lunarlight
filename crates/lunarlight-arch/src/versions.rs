@@ -4,12 +4,16 @@
 //! `[workspace.package]`, and an engine answers it when a package of
 //! another language asks which engine it has reached. What cargo cannot
 //! hand on is written by hand: the manifests of the other workspaces, the
-//! `package.json` and `composer.json` files, and the constant a PHP or
-//! TypeScript package holds the engine's answer against. A release that
-//! misses one of them turns that package's hand-off off, and nothing fails.
+//! `package.json` and `composer.json` files, the constant a TypeScript
+//! package holds the engine's answer against, and the version of the PHP
+//! extension a Composer package requires, whose stubs describe that
+//! release of it. A release that misses one of them turns that package's
+//! hand-off off, or has the stubs describe another extension than the one
+//! loaded, and nothing fails.
 //! [`stated`] finds every such place, and [`check`] names each that says
 //! another version than the root's.
 
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -86,17 +90,56 @@ fn in_json(text: &str) -> Option<(usize, String)> {
     Some((line, version))
 }
 
-/// Every engine version a PHP or TypeScript source holds: a constant named
-/// `VERSION` whose value is a string, as `const VERSION = '1.2.3'` or
-/// `const string VERSION = '1.2.3'` writes it. A constant whose value is a
-/// number is the version of a file format, and is not one of these.
+/// The name PHP loads an extension under, as a `composer.json` of type
+/// `php-ext` gives it in `php-ext.extension-name`: an extension this
+/// repository builds. Any other file names none.
+fn extension_built(text: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    if value.get("type")?.as_str()? != "php-ext" {
+        return None;
+    }
+    let name = value.get("php-ext")?.get("extension-name")?.as_str()?;
+    Some(name.to_owned())
+}
+
+/// Every version a `composer.json` requires of an extension in `built`, as
+/// `"ext-<name>": "1.2.3"` in its `require`, with the line each is on. A
+/// requirement of any other extension, as `ext-json`, is not ours to hold.
+fn of_extensions(text: &str, built: &BTreeSet<String>) -> Vec<(usize, String)> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Vec::new();
+    };
+    let Some(required) = value.get("require").and_then(serde_json::Value::as_object) else {
+        return Vec::new();
+    };
+    required
+        .iter()
+        .filter(|(key, _)| {
+            key.strip_prefix("ext-")
+                .is_some_and(|name| built.contains(name))
+        })
+        .filter_map(|(key, version)| {
+            let version = version.as_str()?.to_owned();
+            let named = format!("\"{key}\"");
+            let line = text
+                .lines()
+                .position(|line| line.trim_start().starts_with(&named))
+                .map_or(1, |index| index + 1);
+            Some((line, version))
+        })
+        .collect()
+}
+
+/// Every engine version a TypeScript source holds: a constant named
+/// `VERSION` whose value is a string, as `const VERSION = '1.2.3'` writes
+/// it. A constant whose value is a number is the version of a file format,
+/// and is not one of these.
 fn in_source(text: &str) -> Vec<(usize, &str)> {
     text.lines()
         .enumerate()
         .filter_map(|(index, line)| {
             let (before, after) = line.split_once("VERSION")?;
-            let before = before.trim_end();
-            let declared = before.ends_with("const") || before.ends_with("const string");
+            let declared = before.trim_end().ends_with("const");
             let version = quoted(after.trim_start().strip_prefix('=')?)?;
             declared.then_some((index + 1, version))
         })
@@ -104,8 +147,9 @@ fn in_source(text: &str) -> Vec<(usize, &str)> {
 }
 
 /// Every place under `root` a version is written by hand, in the order of
-/// their paths: in a `Cargo.toml`, a `package.json`, a `composer.json`, and
-/// a `.php` or `.ts` source. A directory whose name starts with a dot is not
+/// their paths: in a `Cargo.toml`, a `package.json`, a `composer.json`, its
+/// requirement of an extension a `composer.json` of type `php-ext` builds,
+/// and a `.ts` source. A directory whose name starts with a dot is not
 /// looked in, nor is one a build writes or a package manager fills.
 ///
 /// # Errors
@@ -116,20 +160,30 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
     for path in entries(root)? {
         walk(&path, &mut files)?;
     }
-    let mut found = Vec::new();
+    let mut read = Vec::new();
     for path in files {
         let name = path.file_name().and_then(OsStr::to_str);
         let extension = path.extension().and_then(OsStr::to_str);
         let kind = match (name, extension) {
             (Some("Cargo.toml"), _) => Kind::Manifest,
-            (Some("package.json" | "composer.json"), _) => Kind::Json,
-            (_, Some("php" | "ts")) => Kind::Source,
+            (Some("package.json"), _) => Kind::Json,
+            (Some("composer.json"), _) => Kind::Composer,
+            (_, Some("ts")) => Kind::Source,
             _ => continue,
         };
         let text = std::fs::read_to_string(&path).map_err(|source| ReadError::Io {
             path: path.clone(),
             source,
         })?;
+        read.push((path, kind, text));
+    }
+    let built: BTreeSet<String> = read
+        .iter()
+        .filter(|(_, kind, _)| matches!(kind, Kind::Composer))
+        .filter_map(|(_, _, text)| extension_built(text))
+        .collect();
+    let mut found = Vec::new();
+    for (path, kind, text) in read {
         let file = path
             .strip_prefix(root)
             .unwrap_or(&path)
@@ -147,6 +201,12 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
                     .map(|(line, _, version)| at(line, version)),
             ),
             Kind::Json => found.extend(in_json(&text).map(|(line, version)| at(line, &version))),
+            Kind::Composer => {
+                let mut stated: Vec<(usize, String)> = in_json(&text).into_iter().collect();
+                stated.extend(of_extensions(&text, &built));
+                stated.sort();
+                found.extend(stated.iter().map(|(line, version)| at(*line, version)));
+            }
             Kind::Source => found.extend(
                 in_source(&text)
                     .into_iter()
@@ -161,9 +221,11 @@ pub fn stated(root: &Path) -> Result<Vec<Stated>, ReadError> {
 enum Kind {
     /// A `Cargo.toml`.
     Manifest,
-    /// A `package.json` or a `composer.json`.
+    /// A `package.json`.
     Json,
-    /// A PHP or TypeScript source.
+    /// A `composer.json`, which may require an extension built here too.
+    Composer,
+    /// A TypeScript source.
     Source,
 }
 
@@ -244,12 +306,49 @@ mod tests {
     }
 
     #[test]
+    fn a_composer_package_of_type_php_ext_names_the_extension_built() {
+        let ext = r#"{ "type": "php-ext", "php-ext": { "extension-name": "a" } }"#;
+        assert_eq!(extension_built(ext), Some("a".to_owned()));
+        for other in [
+            r#"{ "type": "library", "php-ext": { "extension-name": "a" } }"#,
+            r#"{ "php-ext": { "extension-name": "a" } }"#,
+            r#"{ "type": "php-ext" }"#,
+            r#"{ "type": "php-ext", "php-ext": {} }"#,
+            r#"{ "type": "php-ext", "php-ext": { "extension-name": 1 } }"#,
+            r#"{ "type": 1 }"#,
+            "not json",
+        ] {
+            assert_eq!(extension_built(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_composer_package_states_the_version_it_requires_of_an_extension_built_here() {
+        let built: BTreeSet<String> = ["a".to_owned()].into();
+        let json = "{\n  \"name\": \"x/ext-a\",\n  \"require\": {\n    \"php\": \"^8.4\",\n    \"ext-json\": \"*\",\n    \"ext-a\": \"1.2.3\"\n  }\n}\n";
+        assert_eq!(of_extensions(json, &built), [(6, "1.2.3".to_owned())]);
+        assert_eq!(
+            of_extensions("{\"require\":{\"ext-a\":\"2\"}}", &built),
+            [(1, "2".to_owned())]
+        );
+        assert_eq!(of_extensions(json, &BTreeSet::new()), []);
+        for nothing in [
+            "{ \"require\": { \"ext-a\": 1 } }",
+            "{ \"require-dev\": { \"ext-a\": \"1\" } }",
+            "{ \"require\": [] }",
+            "{ \"require\": { \"a\": \"1\" } }",
+            "not json",
+        ] {
+            assert_eq!(of_extensions(nothing, &built), [], "{nothing}");
+        }
+    }
+
+    #[test]
     fn a_source_states_the_version_its_string_constant_holds() {
-        let php = "final class Extension\n{\n    public const string VERSION = '1.2.3';\n    public const int VERSION = 1;\n}\n";
-        assert_eq!(in_source(php), [(3, "1.2.3")]);
         let ts = "export const VERSION = \"0.4.0\";\nexport const VERSION = 1;\nconst only = `version ${VERSION} only`;\nif (version !== VERSION) {}\nconst MY_VERSION_NAME = 'x';\nlet VERSION = '9';\nconst VERSION: string;\n";
         assert_eq!(in_source(ts), [(1, "0.4.0")]);
-        assert_eq!(in_source("const string  VERSION='2';"), [(1, "2")]);
+        assert_eq!(in_source("const  VERSION='2';"), [(1, "2")]);
+        assert_eq!(in_source("public const string VERSION = '2';"), []);
     }
 
     #[test]

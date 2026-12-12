@@ -446,6 +446,10 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         "export const VERSION = '1.2.3';\nexport const FORMAT = 1;\n",
     );
     scratch.write("packages/php/a/composer.json", "{ \"name\": \"a/a\" }\n");
+    scratch.write(
+        "bindings/php/composer.json",
+        "{\n  \"type\": \"php-ext\",\n  \"php-ext\": { \"extension-name\": \"a\" }\n}\n",
+    );
     scratch.write("packages/ts/a/README.md", "const VERSION = '9.9.9';\n");
     for built in ["dist", "node_modules/dep", ".cache", "vendor/dep"] {
         scratch.write(
@@ -478,19 +482,19 @@ fn every_version_written_by_hand_is_held_to_the_root_manifest_s() {
         "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.package]\nversion = \"1.3.0\"\n",
     );
     scratch.write(
-        "packages/php/a/src/Internal/Extension.php",
+        "packages/php/a/src/Extension.php",
         "<?php\nfinal class Extension\n{\n    public const string VERSION = '1.2.3';\n}\n",
     );
     scratch.write(
         "packages/php/a/composer.json",
-        "{\n  \"name\": \"a/a\",\n  \"version\": \"1.2.3\"\n}\n",
+        "{\n  \"name\": \"a/a\",\n  \"version\": \"1.2.3\",\n  \"require\": {\n    \"ext-json\": \"*\",\n    \"ext-a\": \"1.2.3\"\n  }\n}\n",
     );
     assert_eq!(
         versions::check(&scratch.0).expect("the tree is read"),
         [
             "bindings/php/Cargo.toml:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/php/a/composer.json:3: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
-            "packages/php/a/src/Internal/Extension.php:4: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
+            "packages/php/a/composer.json:6: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/ts/a/package.json:2: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
             "packages/ts/a/src/wasm.ts:1: says version 1.2.3, and [workspace.package] of the root Cargo.toml says 1.3.0; write 1.3.0",
         ]

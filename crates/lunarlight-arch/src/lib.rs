@@ -52,8 +52,9 @@
 //!   renamed, so no function is written twice but those its list knows
 //!   of, each with why, and the list only shrinks.
 //! - [`versions`] reads every version written by hand, in a manifest, a
-//!   `package.json`, a `composer.json` or a constant of a PHP or TypeScript
-//!   package, and holds each to the root manifest's.
+//!   `package.json`, a `composer.json`, its requirement of the extension
+//!   built here, or a constant of a TypeScript package, and holds each to
+//!   the root manifest's.
 //!
 //! [`affected`] is no rule: it names what a change reaches, the crates, the
 //! TypeScript packages and the vectors, so CI runs a push's
