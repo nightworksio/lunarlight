@@ -23,6 +23,10 @@ test('a wait is held to the nanosecond, where a number of seconds would come out
     expect(exactly([['Retry-After', '8389202.894']])).toBe(8_389_202_894_000_000n);
     expect(exactly([['X-RateLimit-Reset-After', '0.000000001']])).toBe(1n);
     expect(exactly([SENT, ['RateLimit-Reset', '1794175500.000000001']])).toBe(300_000_000_001n);
+    // The last moment there is is still a moment.
+    expect(exactly([SENT, ['RateLimit-Reset', '253402207200.999999999']])).toBe(
+        251_608_032_000_999_999_999n,
+    );
 });
 
 test('a rate limit is told from a refused credential', () => {
