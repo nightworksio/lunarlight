@@ -4,6 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_http::Credential;
 use lunarlight_secret::withheld::Quoted;
 
 use crate::vendor::Vendor;
@@ -125,9 +126,7 @@ impl fmt::Display for Kind {
                 "the URL is not https, or plain http to this machine, or has a login or a fragment"
             }
             Self::BadPlace => "the channel or the room is not one the vendor names",
-            Self::BadToken => {
-                "the token holds a character its header cannot carry as it is written"
-            }
+            Self::BadToken => Credential::REFUSED,
             Self::BadLanguage => "the language is not two or three lower-case letters",
             Self::BadId => "the id of an earlier message is not one the vendor gives",
             Self::Unsupported => "the target cannot do what is asked of it",
