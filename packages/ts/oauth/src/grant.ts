@@ -8,8 +8,9 @@ import { secure } from './address.ts';
 import { MOST_ANSWER_BYTES } from './answer.ts';
 import type { Client } from './client.ts';
 import { Failure } from './failure.ts';
-import { type Encoding, Form, type Value, order } from './form.ts';
+import { type Encoding, Form, type Secrets, type Value, order } from './form.ts';
 import type { Verifier } from './pkce.ts';
+import { type Preview, previewOf } from './preview.ts';
 
 /** The grant a JWT is presented as (RFC 7523, section 2.1). */
 export const JWT_BEARER = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
@@ -311,6 +312,28 @@ export class Grant {
      * together, the order names one twice, or the agent cannot be sent.
      */
     request(endpoint: string, client: Client): HttpRequest {
+        return this.#written(endpoint, client, 'sent');
+    }
+
+    /**
+     * The request {@link Grant.request} writes, with every credential it carries left empty, as a
+     * {@link Preview}: for a caller that shows what it would send, as a dry run does, holding no
+     * credential or not showing one. A preview is no `HttpRequest`, so no client sends it.
+     *
+     * A credential is written as an empty value whatever it holds, and one that is empty is taken:
+     * the grant's own, a token exchanged, and the client's secret or assertion. Everything else is
+     * held as the request holds it, so a preview throws what the request throws but for an empty
+     * credential.
+     */
+    preview(endpoint: string, client: Client): Preview {
+        return previewOf(this.#written(endpoint, client, 'emptied'));
+    }
+
+    /**
+     * The request that presents it at `endpoint` as `client`, with its credentials as `secrets`
+     * says. One with its credentials emptied is for a preview alone, and never leaves the package.
+     */
+    #written(endpoint: string, client: Client, secrets: Secrets): HttpRequest {
         const { form, added, exchange, anywhere, order, encoding, most, agent, refused } =
             this.#parts;
         const url = secure(endpoint, false, anywhere);
@@ -321,8 +344,8 @@ export class Grant {
         if (exchange !== undefined) {
             written = written.followedBy(exchange.form());
         }
-        written = written.followedBy(client.form());
-        const authorization = client.authorization(encoding);
+        written = written.followedBy(client.form()).with(secrets);
+        const authorization = client.authorization(encoding, secrets);
         const bare: HttpRequest = {
             method: 'POST',
             url: SecretText.of(url),

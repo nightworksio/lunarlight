@@ -35,6 +35,9 @@ address: the caller hands over the endpoint, the clock and what sends.
   in and as the URL Standard writes a form, unless the caller names an
   `order` or the `encoding` `unreserved`, RFC 3986's; `within` narrows the
   bound its answer is read within, and `identified` names its `User-Agent`.
+  `preview` writes the same request with every credential left empty, as a
+  `Preview` of plain text that is no `HttpRequest`, so no client sends it:
+  for a caller that shows what it would send, holding no credential.
 - `Client` is the client it is asked for by, and how it proves it: its secret
   in Basic or in the body, or a JWT in its place.
 - `Assertion` is a JWT a client or a service account signs through a `Signer`,

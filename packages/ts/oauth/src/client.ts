@@ -4,7 +4,7 @@ import { Authorization } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { Failure } from './failure.ts';
-import { type Encoding, Form, encoded } from './form.ts';
+import { type Encoding, Form, type Secrets, encoded } from './form.ts';
 
 /** What a client assertion is, to the token endpoint (RFC 7523, section 2.2). */
 export const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
@@ -85,25 +85,26 @@ export class Client {
 
     /**
      * The `Authorization` header it sends, where it sends one, its id and its secret each written
-     * in `encoding`, as the body is: `bad_setting` where its id or its
-     * secret is empty, or where HTTP Basic cannot carry them, so that a client that proves itself so
-     * never asks without its proof.
+     * in `encoding`, as the body is, and its secret left empty where `secrets` says: `bad_setting`
+     * where its id is empty, its secret is empty and sent, or HTTP Basic cannot carry them, so that
+     * a client that proves itself so never asks without its proof.
      */
-    authorization(encoding: Encoding): SecretText | undefined {
+    authorization(encoding: Encoding, secrets: Secrets): SecretText | undefined {
         const proof = this.#proof;
         if (this.id === undefined || proof.kind !== 'basic') {
             return undefined;
         }
+        const password = secrets === 'sent' ? proof.secret.expose() : '';
         // Each is form-encoded first (RFC 6749, section 2.3.1), so neither holds a `:` or a control
         // character by the time HTTP Basic carries them, and the writer writes them. Were the writer
         // to refuse them all the same, the request is refused here rather than sent without the
         // client's proof.
         const header =
-            this.id === '' || proof.secret.expose() === ''
+            this.id === '' || (secrets === 'sent' && password === '')
                 ? undefined
                 : Authorization.basicHeader(
                       encoded(this.id, encoding),
-                      Secret.of(encoded(proof.secret.expose(), encoding)),
+                      Secret.of(encoded(password, encoding)),
                   );
         if (header === undefined) {
             throw new Failure('bad_setting');

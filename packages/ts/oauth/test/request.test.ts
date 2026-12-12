@@ -1,4 +1,4 @@
-import { exposedBody } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
 
@@ -97,7 +97,9 @@ describe('a form', () => {
         expect(form.written('form')).toBe('a=1&b=2');
         expect(kind(() => form.add('a', '3'))).toBe('bad_setting');
         expect(kind(() => form.add('', '3'))).toBe('bad_setting');
-        expect(kind(() => form.add('c', Secret.of('')))).toBe('bad_setting');
+        expect(kind(() => form.add('c', Secret.of('')).with('sent'))).toBe('bad_setting');
+        expect(form.add('c', Secret.of('')).with('emptied').written('form')).toBe('a=1&b=&c=');
+        expect(form.with('sent').written('form')).toBe('a=1&b=2');
         expect(form.again('a', '3').written('form')).toBe('a=1&b=2&a=3');
         expect(kind(() => form.again('a', ''))).toBe('bad_setting');
         expect(form.followedBy(new Form().add('c', '3')).written('form')).toBe('a=1&b=2&c=3');
@@ -111,22 +113,22 @@ describe('a client', () => {
     test('proves itself as it was made to', () => {
         expect(Client.public('app').form().written('form')).toBe('client_id=app');
         expect(Client.unnamed().form().written('form')).toBe('');
-        expect(Client.unnamed().authorization('form')).toBeUndefined();
+        expect(Client.unnamed().authorization('form', 'sent')).toBeUndefined();
         expect(Client.post('app', secret).form().written('form')).toBe(
             'client_id=app&client_secret=s',
         );
         expect(Client.basic('app', secret).form().written('form')).toBe('');
-        expect(Client.basic('a:p p', Secret.of('s é')).authorization('form')?.expose()).toBe(
-            `Basic ${btoa('a%3Ap+p:s+%C3%A9')}`,
-        );
+        expect(
+            Client.basic('a:p p', Secret.of('s é')).authorization('form', 'sent')?.expose(),
+        ).toBe(`Basic ${btoa('a%3Ap+p:s+%C3%A9')}`);
         // A control character is carried too, encoded: none is dropped.
         expect(
-            Client.basic('a\tb', Secret.of('c\r\nd\u007f')).authorization('form')?.expose(),
+            Client.basic('a\tb', Secret.of('c\r\nd\u007f')).authorization('form', 'sent')?.expose(),
         ).toBe(`Basic ${btoa('a%09b:c%0D%0Ad%7F')}`);
-        expect(Client.basic('a b', Secret.of('c~d*')).authorization('unreserved')?.expose()).toBe(
-            `Basic ${btoa('a%20b:c~d%2A')}`,
-        );
-        expect(Client.basic('app', secret).authorization('form')?.toString()).not.toContain(
+        expect(
+            Client.basic('a b', Secret.of('c~d*')).authorization('unreserved', 'sent')?.expose(),
+        ).toBe(`Basic ${btoa('a%20b:c~d%2A')}`);
+        expect(Client.basic('app', secret).authorization('form', 'sent')?.toString()).not.toContain(
             btoa('app:s'),
         );
         expect(Client.assertion(undefined, Secret.of('jwt')).form().written('form')).toBe(
@@ -139,8 +141,10 @@ describe('a client', () => {
     });
 
     test('is refused where Basic would carry nothing', () => {
-        expect(kind(() => Client.basic('', secret).authorization('form'))).toBe('bad_setting');
-        expect(kind(() => Client.basic('app', Secret.of('')).authorization('form'))).toBe(
+        expect(kind(() => Client.basic('', secret).authorization('form', 'sent'))).toBe(
+            'bad_setting',
+        );
+        expect(kind(() => Client.basic('app', Secret.of('')).authorization('form', 'sent'))).toBe(
             'bad_setting',
         );
     });
@@ -224,8 +228,11 @@ describe('a grant', () => {
             ),
         ).toBe('bad_setting');
         const empty = new Exchange(Secret.of(''), tokenType.JWT);
-        expect(kind(() => empty.form())).toBe('bad_setting');
-        expect(kind(() => empty.actor(Secret.of('a'), tokenType.JWT).form())).toBe('bad_setting');
+        // An empty credential is refused where it is written to be sent.
+        expect(kind(() => empty.form().with('sent'))).toBe('bad_setting');
+        const acted = empty.actor(Secret.of('a'), tokenType.JWT);
+        expect(kind(() => acted.form().with('sent'))).toBe('bad_setting');
+        expect(kind(() => new Exchange(Secret.of('s'), '').form())).toBe('bad_setting');
         expect(kind(() => Grant.tokenExchange(empty).request(endpoint, unnamed))).toBe(
             'bad_setting',
         );
@@ -354,5 +361,125 @@ describe('a grant', () => {
         const anything = Grant.prototype as unknown as { identified(agent: unknown): Grant };
         const named = anything.identified.call(Grant.clientCredentials(), 1);
         expect(kind(() => named.request(endpoint, Client.public('a')))).toBe('bad_setting');
+    });
+});
+
+describe("a grant's preview", () => {
+    const endpoint = 'https://oauth2.example.com/token';
+    const exposed = (request: HttpRequest): (readonly [string, string])[] =>
+        request.headers.map(([name, value]) => [name, value.expose()] as const);
+
+    test('writes the refreshing request with its token and secret left empty', () => {
+        const grant = Grant.refresh(Secret.of('the-refresh-token')).identified('agent/1');
+        const posted = Client.post('client.apps', Secret.of('the-secret'));
+        const preview = grant.preview(endpoint, posted);
+        expect(preview).toEqual({
+            method: 'POST',
+            url: endpoint,
+            headers: [
+                ['User-Agent', 'agent/1'],
+                ['Content-Type', 'application/x-www-form-urlencoded'],
+                ['Accept', 'application/json'],
+            ],
+            body: 'grant_type=refresh_token&refresh_token=&client_id=client.apps&client_secret=',
+        });
+        expect([preview, preview.headers, preview.headers[0]].map(Object.isFrozen)).toEqual([
+            true,
+            true,
+            true,
+        ]);
+        // The request with its credentials holds the same, header by header, but for them.
+        const sent = grant.request(endpoint, posted);
+        expect(preview.headers).toEqual(exposed(sent));
+        expect(preview.body).toBe(
+            String(exposedBody(sent))
+                .replace('=the-refresh-token', '=')
+                .replace('=the-secret', '='),
+        );
+        // Sent in HTTP Basic, the secret is left empty beside the client's id.
+        const basic = grant.preview(endpoint, Client.basic('s6BhdRkqt3', Secret.of('gX1fBat3bV')));
+        expect(basic.headers.at(-1)).toEqual(['Authorization', `Basic ${btoa('s6BhdRkqt3:')}`]);
+        expect(basic.body).toBe('grant_type=refresh_token&refresh_token=');
+        // @ts-expect-error A preview is no request, so no client takes it.
+        const request: HttpRequest = preview;
+        expect(request).toBe(preview);
+    });
+
+    test('writes the asserting request with its assertion left empty', () => {
+        const grant = Grant.jwtBearer(Secret.of('eyJ.e.s'));
+        const preview = grant.preview(endpoint, Client.unnamed());
+        expect(preview.body).toBe(`grant_type=${encodeURIComponent(JWT_BEARER)}&assertion=`);
+        expect(preview.body).toBe(
+            String(exposedBody(grant.request(endpoint, Client.unnamed()))).replace('=eyJ.e.s', '='),
+        );
+        expect(Grant.jwtBearer(Secret.of('')).preview(endpoint, Client.unnamed())).toEqual(preview);
+        const proof = Client.assertion('app', Secret.of('eyJ.e.s'));
+        expect(Grant.clientCredentials().preview(endpoint, proof).body).toBe(
+            `grant_type=client_credentials&client_id=app&client_assertion_type=${encodeURIComponent(CLIENT_ASSERTION_TYPE)}&client_assertion=`,
+        );
+    });
+
+    test('leaves every credential of every grant empty', () => {
+        const exchange = new Exchange(Secret.of('s'), tokenType.JWT).actor(
+            Secret.of('a'),
+            tokenType.JWT,
+        );
+        const jwt = encodeURIComponent(tokenType.JWT);
+        expect(
+            Grant.tokenExchange(exchange)
+                .audience('x')
+                .withSecret('extra', Secret.of('e'))
+                .preview(endpoint, Client.public('app')).body,
+        ).toBe(
+            `grant_type=${encodeURIComponent(TOKEN_EXCHANGE)}&audience=x&extra=&subject_token=&subject_token_type=${jwt}&actor_token=&actor_token_type=${jwt}&client_id=app`,
+        );
+        expect(
+            Grant.refresh(Secret.of('r'))
+                .order(['client_id', 'refresh_token'])
+                .encoding('unreserved')
+                .scope('a b')
+                .preview(endpoint, Client.public('app')).body,
+        ).toBe('client_id=app&refresh_token=&grant_type=refresh_token&scope=a%20b');
+    });
+
+    test('throws what its request throws but for an empty credential', () => {
+        const client = Client.public('app');
+        for (const grant of [
+            Grant.refresh(Secret.of('')),
+            Grant.tokenExchange(
+                new Exchange(Secret.of(''), tokenType.JWT).actor(Secret.of(''), tokenType.JWT),
+            ),
+            Grant.clientCredentials().withSecret('extra', Secret.of('')),
+        ]) {
+            expect(kind(() => grant.request(endpoint, client))).toBe('bad_setting');
+            expect(kind(() => grant.preview(endpoint, client))).toBeUndefined();
+        }
+        for (const empty of [
+            Client.post('app', Secret.of('')),
+            Client.basic('app', Secret.of('')),
+            Client.assertion(undefined, Secret.of('')),
+        ]) {
+            expect(kind(() => Grant.clientCredentials().request(endpoint, empty))).toBe(
+                'bad_setting',
+            );
+            expect(kind(() => Grant.clientCredentials().preview(endpoint, empty))).toBeUndefined();
+        }
+        for (const grant of [
+            Grant.extension(''),
+            Grant.clientCredentials().scope(''),
+            Grant.clientCredentials().with('client_id', 'other'),
+            Grant.clientCredentials().order(['a', 'a']),
+            Grant.clientCredentials().identified(''),
+        ]) {
+            expect(kind(() => grant.preview(endpoint, client))).toBe('bad_setting');
+        }
+        expect(
+            kind(() =>
+                Grant.clientCredentials().preview(endpoint, Client.basic('', Secret.of('s'))),
+            ),
+        ).toBe('bad_setting');
+        expect(
+            kind(() => Grant.clientCredentials().preview('http://login.example/token', client)),
+        ).toBe('bad_url');
     });
 });

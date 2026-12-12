@@ -15,7 +15,9 @@
  *   (RFC 8693). {@link Grant.request} writes it as an {@link HttpRequest} for the endpoint the
  *   caller names: its body in the order RFC 6749 lists the parameters in and the URL Standard's
  *   {@link Encoding}, or in an order and an encoding the caller names, read within a bound the
- *   caller may narrow, and with the `User-Agent` it names.
+ *   caller may narrow, and with the `User-Agent` it names. {@link Grant.preview} writes the same
+ *   request with every credential left empty, as a {@link Preview} that is no `HttpRequest` and that
+ *   no client sends, for a caller that shows what it would send.
  * - {@link Client}, the client it is asked for by, and how it proves it.
  * - {@link Assertion}, a JWT a client or a service account signs through a {@link Signer}, such as
  *   a {@link JwkSigner}, its claims in the order RFC 7523 lists them or in one the caller names.
@@ -43,6 +45,7 @@ export { ENDPOINTS, LISTS, Metadata, WellKnown } from './discovery.ts';
 export { type Details, Failure, type Reason } from './failure.ts';
 export type { Encoding } from './form.ts';
 export { Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, tokenType } from './grant.ts';
+export type { Preview } from './preview.ts';
 export { Held, LONGEST, MARGIN } from './held.ts';
 export type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
 export type { Random } from '@nightworksio/lunarlight-bytes';

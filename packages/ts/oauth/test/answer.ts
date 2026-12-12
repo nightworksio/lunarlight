@@ -38,6 +38,7 @@ export function withCases(vectors: readonly Vector[]): Vector[] {
 /** The kinds of case, by the directories a case is in. */
 const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['request/', request],
+    ['preview/', preview],
     ['token/', token],
     ['refusal/', refusal],
     ['held/', held],
@@ -133,7 +134,8 @@ function grant(value: unknown): Grant {
     }
 }
 
-function request(input: Fields): unknown {
+/** The grant `input` gives, with its parameters and its settings. */
+function given(input: Fields): Grant {
     fields(input, [
         'endpoint',
         'client',
@@ -166,7 +168,11 @@ function request(input: Fields): unknown {
     if (input['again'] !== undefined) {
         made = settings(made, fields(input['again'], ['order', 'encoding', 'within', 'agent']));
     }
-    const sent = made.request(text(input['endpoint']), client(input['client']));
+    return made;
+}
+
+function request(input: Fields): unknown {
+    const sent = given(input).request(text(input['endpoint']), client(input['client']));
     return {
         method: sent.method,
         url: sent.url.expose(),
@@ -174,6 +180,10 @@ function request(input: Fields): unknown {
         body: exposedBody(sent),
         ...(input['within'] === undefined ? {} : { most: sent.mostBytes }),
     };
+}
+
+function preview(input: Fields): unknown {
+    return given(input).preview(text(input['endpoint']), client(input['client']));
 }
 
 /** `made` with the order, the encoding, the bound and the agent `input` gives, each where it gives one. */

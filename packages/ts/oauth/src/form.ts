@@ -24,6 +24,12 @@ export function encoded(text: string, encoding: Encoding): string {
     return encoding === 'form' ? percentForm(text) : percentEncode(text);
 }
 
+/**
+ * Whether a request is written with the credentials it carries, to be sent, which refuses one that
+ * is empty, or with each left empty, to be shown in a preview no client sends.
+ */
+export type Secrets = 'sent' | 'emptied';
+
 /** A parameter's value: plain, or a credential, which is shown as its redaction. */
 export type Value = string | Secret;
 
@@ -41,12 +47,14 @@ export class Form {
     }
 
     /**
-     * The form with `name` set to `value`. A `bad_setting` where the name or the value is empty, or
-     * the form has a parameter of that name already: OAuth refuses a request that names one twice
-     * (RFC 6749, section 3.2).
+     * The form with `name` set to `value`. A `bad_setting` where the name or a plain value is empty,
+     * or the form has a parameter of that name already: OAuth refuses a request that names one twice
+     * (RFC 6749, section 3.2). A credential that is empty is taken here, and refused where the form
+     * is written to be sent, as {@link Form.with} says: a preview leaves every credential empty, so it
+     * is written whatever one holds.
      */
     add(name: string, value: Value): Form {
-        if (name === '' || sent(value) === '' || this.has(name)) {
+        if (name === '' || value === '' || this.has(name)) {
             throw new Failure('bad_setting');
         }
         return new Form([...this.#pairs, [name, value]]);
@@ -78,6 +86,28 @@ export class Form {
             throw new Failure('bad_setting');
         }
         return new Form([...this.#pairs, ...other.#pairs]);
+    }
+
+    /**
+     * The form as it is written with `secrets`: as it is, to be sent, or with each credential left
+     * empty, to be shown. A `bad_setting` where it is to be sent and a credential is empty: a
+     * parameter with no value is no credential at all.
+     */
+    with(secrets: Secrets): Form {
+        return new Form(
+            this.#pairs.map(([name, value]) => {
+                if (!(value instanceof Secret)) {
+                    return [name, value];
+                }
+                if (secrets === 'emptied') {
+                    return [name, Secret.of('')];
+                }
+                if (value.expose() === '') {
+                    throw new Failure('bad_setting');
+                }
+                return [name, value];
+            }),
+        );
     }
 
     /** The form with the parameters `order` names first, in its order, and the rest after them, as {@link ordered} puts them. */
