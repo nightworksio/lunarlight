@@ -1,0 +1,20 @@
+{
+  "component": "oauth",
+  "case": "request/agent/past-ascii",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "password"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "agent": "app/é"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}
