@@ -219,7 +219,7 @@ whose work is another service's requests and answers; the others are in
   neither makes faster, and the TypeScript package stays within 9 kB
   gzipped where a wasm module would add its encoders to the shared budget.
 
-## L2 `lunarlight-gateway` (Rust + PHP + TS)
+## L2 `lunarlight-gateway` (Rust + TS)
 
 - Discord's Gateway and Slack's Socket Mode as sessions that do no I/O.
   A session is told the time with each call and answers with the effects
@@ -263,11 +263,10 @@ whose work is another service's requests and answers; the others are in
   length alone. A frame is one JSON object read within `Limits`, with a
   member written twice refused, and an `Error` names the byte, never the
   frame; behind the `problem` feature it explains itself as a `Problem`.
-- The PHP and TypeScript packages are pure, and drive the same sessions to
-  the same effects, with JSON, URLs and the wait read and written by the
-  `json`, `http` and `backoff` packages of their language. The PHP package
-  maps a host beyond ASCII by UTS 46 where `intl` is loaded, and refuses
-  it where it is not. Vectors under `vectors/gateway/`.
+- The TypeScript package is pure, and drives the same sessions to the
+  same effects, with JSON, URLs and the wait read and written by the
+  `json`, `http` and `backoff` packages. Vectors under
+  `vectors/gateway/`.
 
 ## L2 `lunarlight-forge` (Rust + TS)
 

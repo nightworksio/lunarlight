@@ -5,11 +5,6 @@
 packages/php/crypto/src/JwkSet.php:JwkSet::$keys keys that each hold their private or shared half out of reach
 packages/php/crypto/src/JwkSet.php:JwkSet::$skipped the published ids of the keys passed over
 packages/php/crypto/src/PublicKey.php:PublicKey::$numbers a public key's numbers, which are published to be read
-packages/php/gateway/src/Discord/Dispatch.php:Dispatch::$name the event's name, which __debugInfo shows through jsonSerialize
-packages/php/gateway/src/Discord/Session.php:Session::$sent the moments frames were sent, as numbers alone
-packages/php/gateway/src/Slack/Envelope.php:Envelope::$id the id an acknowledgement names, which __debugInfo shows through jsonSerialize
-packages/php/gateway/src/Slack/Envelope.php:Envelope::$kind the kind of delivery, which __debugInfo shows through jsonSerialize
-packages/php/gateway/src/Slack/Envelope.php:Envelope::$reason why Slack delivered again, which __debugInfo shows through jsonSerialize
 packages/php/http/src/Reference.php:Reference::$scheme the scheme, which __debugInfo shows through its method
 packages/php/http/src/Request.php:Request::$headers each name with a SecretText value, which shows what __debugInfo shows
 packages/php/ical/src/Component.php:Component::$components components that each hold their properties' values out of reach
