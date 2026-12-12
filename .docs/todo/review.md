@@ -1,4 +1,4 @@
-# Lunarlight — TODO, Q15 to Q17: the reviews of 2026-12-11 and 12 (agent: per item)
+# Lunarlight — TODO, Q15 to Q18: the reviews of 2026-12-11 and 12 (agent: per item)
 
 Part of [TODO.md](../../TODO.md), where the open phases are. Q0 to Q14
 are in [quality.md](quality.md), Q11 in [follow-ups.md](follow-ups.md).
@@ -507,5 +507,65 @@ holds what a fixer needs.
       the reason given.
 
 Q17.3's stricter reading of a cassette's header values stays in format
-v1: no recorder writes such a value and no client could send one (the
-owner was asked on 2026-12-12 and may yet decide otherwise).
+v1: no recorder writes such a value and no client could send one, and
+the recorder trims a received value to one (Q18.3). The owner was asked
+twice on 2026-12-12 and has not answered; the recommended answer is
+taken until they do.
+
+## Q18 The review of 2026-12-12, of `2ce4436a..c2969210`
+
+- [ ] **Q18.1 A header refused is refused alike in every language.**
+      (agent: `lunarlight-extractor`, S; first) Rust's `Headers::set`
+      clears the refusal of the name it sets (Q17.5), where TS and PHP
+      throw when the header is given: a request given `Accept:
+      "text/html\r\nX-Admin: 1"` and then `json` is `ok` in Rust and
+      `{error: value, at: 9}` in the twins. The vector that asked it was
+      taken out. Change: the first refusal stays (rule 4), the vector
+      comes back, and the head of the Rust runner says the rule as it is.
+- [ ] **Q18.2 A header value is ASCII.** (S) `Headers::unwritable` keeps
+      bytes from 0x80, which reqwest sends as UTF-8 and fetch sends as
+      one byte or refuses; the doubles answer both. Change: a value past
+      ASCII is refused in every language, as `Credential` refuses it
+      (taken as recommended; the owner was asked on 2026-12-12 and has
+      not answered); `call/request/` vectors and l1 follow.
+- [ ] **Q18.3 The recorder writes what it can read back.** (S) It writes
+      a received header as it arrived and reads its own output with the
+      stricter reader, so `X-Note: a ` fails a recording. Change: a
+      received value is written trimmed to a field-value; test.
+- [ ] **Q18.4 sse's event id is held to http's rule.** (S; a server can
+      stop a client reconnecting) `reconnect` refuses only CR, LF and
+      NUL, so `id: 7 ` is taken by sse and refused by http, in every
+      language. Change: the id is held to `Headers::unwritable` (or a
+      rule below both); vectors.
+- [ ] **Q18.5 Two stores counting from one nonce meet.** (S) Two
+      `DynamoDb::with_nonce` stores given the same nonce both count from
+      0, so one's conditional write can land over the other's. Change:
+      one counter per nonce in the process; the doc says a nonce per
+      store or process.
+- [ ] **Q18.6 A named AWS signature and a cassette's match.** (S) Every
+      AWS `Authorization` now holds a named secret, so a test matching on
+      it against a recording made with named credentials no longer
+      matches. Change: cassette matches a named secret it does not hold
+      by name alone, or the doc says how a test matches AWS.
+- [ ] **Q18.7 What the Q17 work left untested.** (S) activitypub's padded
+      Host test lost its padding (`inbox.rs:203`'s trim is unasked: build
+      it with `Headers::received`); `fuzz_targets/forge_read.rs` and
+      `llm_read.rs` build response headers with `Headers::add`, which
+      drops inputs (use `received`); TS ical samples a zone every 6 hours
+      with nothing checking that no zone changes twice in that time (a
+      test over tzdata); no forge vector asks a next page with a login
+      (`pages/link-with-a-login`).
+- [ ] **Q18.8 Small answers that differ.** (S) TS mail writes a wait of
+      `0.0000001` s as `1e-7 s`; PHP ical passes over two escape vectors
+      it answers wrongly and should name them as such.
+- [ ] **Q18.9 Copies the twins hold.** (S) Nine TS request literals with
+      `headers: []` then `withHeaders` (one http constructor);
+      nanoseconds turned to milliseconds or seconds by hand in nine
+      places (units helpers); `Credential.of` in try/catch for a yes or
+      no (`refusal()`); a `HeaderError`'s places written three times in
+      TS runners and twice in PHP.
+- [ ] **Q18.10 Two pure-PHP commits that are not security fixes.**
+      8fbb0e27 (activitypub's account port) and c4d586ec (cassette) keep
+      the PHP twins agreeing but are not holes, which P4.0 forbids.
+      Change: none if the owner counts agreement as a fix; otherwise
+      they are passed over by vector instead.
