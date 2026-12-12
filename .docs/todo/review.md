@@ -620,17 +620,17 @@ taken until they do.
       `preview::emptied` each write a `SecretText` with every secret in it
       swapped for a stand-in. Change: one `SecretText` method that takes
       what to write for each secret, and the three call it.
-- [ ] **Q18.19 Copies the Q18.18 work saw.** (S) Whether a text holds a
-      secret (`segments().iter().any(…Segment::Secret…)`) is asked by hand
-      in doctor `evidence.rs`, egress `destination.rs`, socket `guard.rs`
-      and aws `lambda.rs`; each secret's value taken out of a text, longest
-      first, is written in Rust http `without_secrets`, TS http
-      `withoutSecrets` and TS cassette's `Recorder`; webauthn and
-      crypto-rustcrypto each keep a big-endian reader, and
-      crypto-rustcrypto's `sealed_box.rs` splits its key and tag by hand;
-      bytes' README names 6 of the packages that use it. Change: a
-      `SecretText` question and one taking-out in `secret`, one reader in
-      an L0 crate, and the README listing every user.
+- [ ] **Q18.19 One big-endian reader, in a crate of its own.** (S, owner)
+      webauthn's `reader.rs` and crypto-rustcrypto's crate-private
+      `reader.rs` each read bytes big-endian, and socket's `frame.rs`
+      reads its close code so by hand. No L0 crate fits a reader (`cbor`
+      reads CBOR with errors of its own), so the proposal is a new L0
+      `lunarlight-bytes` with no dependencies and one `Reader` (`take`,
+      `array`, `byte`, `u16`, `u32`, a field counted by one or two bytes,
+      `left`, `end`), the twin of TS bytes' `ByteReader`. Asked 2026-12-12
+      with no answer; until then each crate keeps its own. Beside it,
+      crypto's `jws`, `vapid`, `agreement` and `public` and webauthn's
+      `origin` encode base64url inline with the engine.
 - [ ] **Q18.20 Copies the Q18.15 work saw.** (S) crypto's `agreement`,
       `jwk`, `jws`, `push` and `vapid` decode base64url inline beside
       `decode_base64url`; token and webauthn each keep an `encoded`
