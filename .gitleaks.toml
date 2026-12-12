@@ -59,9 +59,11 @@ regexes = ['''^0123456789abcdef0123456789abcdef$''']
 
 # The webhook signer's tests in the bindings: the first key of RFC 8032
 # (section 7.1), published as a test vector, as the PEM of its PKCS#8. The
-# tests are the bridge's vectors test; gitleaks reads every commit, and in
-# others they are in the wasm binding's sign/tests.rs, sign.rs or webhook.rs. The armour's dashes are counted, so
-# that this file holds no PEM block for another scanner to find.
+# tests are the bridge's vectors test and the extension's webhook classes
+# test, which writes the PEM as two strings joined; gitleaks reads every
+# commit, and in others they are in the wasm binding's sign/tests.rs,
+# sign.rs or webhook.rs. The armour's dashes are counted, so that this file
+# holds no PEM block for another scanner to find.
 [[allowlists]]
 description = "RFC 8032's first test key in the bindings' webhook tests"
 condition = "AND"
@@ -69,8 +71,12 @@ targetRules = ["private-key"]
 paths = [
     '''^bindings/wasm/src/webhook(/sign(/tests)?)?\.rs$''',
     '''^bindings/bridge/tests/vectors/webhook\.rs$''',
+    '''^bindings/php/tests/WebhookClassesTest\.php$''',
 ]
-regexes = ['''^-{5}BEGIN PRIVATE KEY-{5}\\nMC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\\n-{5}END PRIVATE KEY-{5}$''']
+regexes = [
+    '''^-{5}BEGIN PRIVATE KEY-{5}\\nMC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\\n-{5}END PRIVATE KEY-{5}$''',
+    '''^-{5}BEGIN PRIVATE KEY-{5}\\n"\s*\.\s*"MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\\n-{5}END PRIVATE KEY-{5}$''',
+]
 
 # A PEM block's first line written in code or as a fuzzer's token. What
 # follows it is a quote, a backtick or an escape, never the line break a
