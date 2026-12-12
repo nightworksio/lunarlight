@@ -163,7 +163,7 @@ whose work is another service's requests and answers; the others are in
   bounded by `Limits`. Vectors under `vectors/oci/`, and its flows are
   replayed from cassettes in the order they were recorded.
 
-## L2 `lunarlight-mail` (Rust + PHP + TS)
+## L2 `lunarlight-mail` (Rust + TS)
 
 - A message written as RFC 5322 writes one: its date, sender, recipients
   and `Reply-To` as `Mailbox`es read from what a person types, a subject
@@ -214,10 +214,10 @@ whose work is another service's requests and answers; the others are in
   (`bad_credentials`), never sent without. Every bound is a public
   `MOST_*`. The
   TypeScript package carries it as its `vendors` entry.
-- The PHP and TypeScript packages are pure, with no extension and no wasm:
-  mail is string work and a session that waits on its network, which
-  neither makes faster, and the TypeScript package stays within 9 kB
-  gzipped where a wasm module would add its encoders to the shared budget.
+- The TypeScript package is pure, with no wasm: mail is string work and a
+  session that waits on its network, which the module would not make
+  faster, and the package stays within 9 kB gzipped where a wasm module
+  would add its encoders to the shared budget.
 
 ## L2 `lunarlight-gateway` (Rust + TS)
 

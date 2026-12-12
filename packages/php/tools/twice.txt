@@ -27,11 +27,6 @@ packages/php/crypto/tests/KeyTest.php:KeyTest::refused
 packages/php/json/src/JsonError.php:JsonError::__construct
 packages/php/yaml/src/YamlError.php:YamlError::__construct
 
-# Not in Q13 (with Q13.5): a text's characters are cut out the same way;
-# bytes holds it.
-packages/php/mail/src/Internal/Characters.php:Characters::of
-packages/php/statement/src/Internal/Text.php:Text::characters
-
 # Not in Q13: oauth catches a failure the same way in three classes and two
 # tests.
 packages/php/oauth/src/Authorization.php:Authorization::tried
