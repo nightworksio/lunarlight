@@ -223,9 +223,9 @@ pub(crate) async fn checked<V: Verifier + ?Sized>(
     for (format, statement) in compound(&root, party)? {
         let trust = party.trust(format, now);
         let attested = single(verifier, format, &statement, signed, &trust).await?;
-        if attested.strength() > vouched.strength() {
-            vouched = attested;
-        }
+        // Each strength is one attestation's, so of two that are as strong
+        // either is the answer.
+        vouched = std::cmp::max_by_key(vouched, attested, |attestation| attestation.strength());
     }
     Ok(vouched)
 }
