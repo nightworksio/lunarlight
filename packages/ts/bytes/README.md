@@ -1,9 +1,14 @@
 # @nightworksio/lunarlight-bytes
 
 **Internal.** This package is a part of the Lunarlight packages that read
-bytes, `@nightworksio/lunarlight-cassette`, `-doctor`, `-oauth`, `-redact`,
-`-statement` and `-webhook`. It is published because they depend on it, and it promises
-nothing to anyone else: its exports change with them, without notice.
+bytes, which are `@nightworksio/lunarlight-activitypub`, `-backoff`,
+`-cassette`, `-cbor`, `-ci`, `-config`, `-crypto`, `-crypto-rustcrypto`,
+`-csv`, `-doctor`, `-forge`, `-gateway`, `-http`, `-ical`, `-ip`, `-json`,
+`-locale`, `-mail`, `-messageformat`, `-named`, `-oauth`, `-problem`,
+`-redact`, `-schedule`, `-secret`, `-sse`, `-statement`, `-token`, `-units`,
+`-version`, `-webauthn`, `-webhook`, `-webpush` and `-yaml`. It is published
+because they depend on it, and it promises nothing to anyone else: its exports
+change with them, without notice.
 
 It holds the one copy of the helpers those packages share, each answering as
 the Rust crates do:
