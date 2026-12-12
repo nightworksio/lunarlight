@@ -53,11 +53,14 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name || github.sha }}
           persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      # PHP with php-config, and on Linux libclang, which ext-php-rs reads
+      # PHP's headers through and the runner image does not carry; no
+      # Composer tools, so nothing is restored from a cache.
+      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           php-version: ${{ matrix.php }}
-          coverage: none
-          tools: php-config
+          extension: "true"
+          tools: ""
       - id: built
         run: .github/scripts/release.sh ext
         env:
