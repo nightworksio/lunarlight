@@ -61,12 +61,12 @@ fn refusal(failure: &Failure) -> PhpException {
 
 /// The texts of a JSON list the bridge answered.
 fn texts(answer: &str) -> PhpResult<Vec<String>> {
-    serde_json::from_str(answer).map_err(json::unreadable)
+    json::typed(answer)
 }
 
 /// The position the bridge answered, or nothing.
 fn position(answer: &str) -> PhpResult<Option<usize>> {
-    serde_json::from_str(answer).map_err(json::unreadable)
+    json::typed(answer)
 }
 
 /// A well-formed language tag (RFC 5646), such as `nl-BE` or `zh-Hant-TW`.
@@ -346,7 +346,7 @@ impl Languages {
         let ranges = self::ranges(ranges)?;
         let (available, given) = tags(available)?;
         let chosen = bridge::filter(&ranges, &available).map_err(|failure| refusal(&failure))?;
-        let chosen: Vec<usize> = serde_json::from_str(&chosen).map_err(json::unreadable)?;
+        let chosen: Vec<usize> = json::typed(chosen)?;
         Ok(chosen
             .into_iter()
             .filter_map(|chosen| handed(chosen, &given))

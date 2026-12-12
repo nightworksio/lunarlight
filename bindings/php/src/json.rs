@@ -8,7 +8,10 @@ use ext_php_rs::{
     convert::IntoZval,
     types::{ZendHashTable, Zval},
 };
+use serde::de::DeserializeOwned;
 use serde_json::Value;
+
+use crate::failure;
 
 /// The JSON the bridge answered, read.
 ///
@@ -16,13 +19,28 @@ use serde_json::Value;
 ///
 /// An `Error` where it is not JSON, which the bridge never answers.
 pub(crate) fn read(answer: &str) -> Result<Value, PhpException> {
-    serde_json::from_str(answer).map_err(unreadable)
+    typed(answer)
 }
 
+/// The JSON the bridge answered, or that it checked, read as the shape it
+/// writes.
+///
+/// # Errors
+///
+/// An `Error` where it is not JSON of that shape, which the bridge never
+/// answers.
+pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, PhpException> {
+    serde_json::from_slice(answer.as_ref()).map_err(|error| failure::failed(UNREAD, error))
+}
+
+/// What an answer of the bridge that cannot be read is refused with.
+const UNREAD: &str = "the bridge's answer cannot be read";
+
+#[cfg(feature = "redact")]
 /// That what the bridge answered cannot be read as JSON of the shape it
 /// writes, which it never answers: an `Error`.
 pub(crate) fn unreadable(error: serde_json::Error) -> PhpException {
-    crate::failure::failed("the bridge's answer cannot be read", error)
+    failure::failed(UNREAD, error)
 }
 
 #[cfg(feature = "messageformat")]

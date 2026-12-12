@@ -273,8 +273,7 @@ const STAMP_LABEL: &str = "v1";
 /// case's value.
 fn vendor_of(vendor: &Zval) -> PhpResult<Made> {
     let name = php::backed(vendor, Vendor::CLASS_NAME)?;
-    let vendors: Vec<String> =
-        serde_json::from_str(&bridge::vendors()).map_err(json::unreadable)?;
+    let vendors: Vec<String> = json::typed(bridge::vendors())?;
     if vendors.contains(&name) {
         Ok(Made::Vendor(name))
     } else {
@@ -556,9 +555,7 @@ impl Jwks {
     pub fn read(json: BinarySlice<u8>) -> PhpResult<Self> {
         let json: &[u8] = json.into();
         bridge::check_jwks(json).map_err(|failure| refusal(&failure))?;
-        serde_json::from_slice(json)
-            .map(|keys| Self(keys, json.to_vec()))
-            .map_err(json::unreadable)
+        json::typed(json).map(|keys| Self(keys, json.to_vec()))
     }
 
     /// The text the keys were read from. A set may hold private keys, so

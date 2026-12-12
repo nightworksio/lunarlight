@@ -53,7 +53,7 @@ impl Alike {
         let held = self::json(held, 0)?.to_string();
         let taken = self::json(taken, 0)?.to_string();
         let pointers = self.0.difference(&held, &taken).map_err(|_| unread())?;
-        serde_json::from_str(&pointers).map_err(json::unreadable)
+        json::typed(pointers)
     }
 }
 

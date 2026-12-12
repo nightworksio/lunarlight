@@ -54,7 +54,7 @@ impl Format {
     ///
     /// None in practice: the bridge answers a list of names.
     pub fn names() -> PhpResult<Vec<String>> {
-        serde_json::from_str(&bridge::formats()).map_err(json::unreadable)
+        json::typed(bridge::formats())
     }
 
     /// The format `name` names, as its name, for a caller that is handed a

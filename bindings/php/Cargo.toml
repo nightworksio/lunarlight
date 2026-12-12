@@ -28,6 +28,8 @@ lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 # declares the components' enums as PHP's own backed enums.
 ext-php-rs = { version = "0.17.1", default-features = false, features = ["enum"] }
 jiff = { version = "1", default-features = false, features = ["std"] }
+# What reads the bridge's answers into the shapes it writes them in.
+serde = { version = "1", default-features = false }
 # An object keeps the order of its fields, as a PHP array does: what an
 # engine writes reaches PHP in the order every other language writes it.
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -66,7 +68,7 @@ doctest = false
 default = ["engines", "values", "webhook-sign"]
 values = ["locale"]
 engines = ["messageformat", "redact", "statement", "webhook"]
-locale = ["lunarlight-bridge/locale", "dep:serde_json"]
+locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
 # How every locale writes numbers, lists and dates, so that no message the
 # vectors write is passed over: an extension is installed once, and its size
 # costs no request.
@@ -75,10 +77,11 @@ messageformat = [
   "lunarlight-bridge/messageformat-dates",
   "lunarlight-bridge/messageformat-lists",
   "lunarlight-bridge/messageformat-numbers",
+  "dep:serde",
   "dep:serde_json",
 ]
-redact = ["lunarlight-bridge/redact", "dep:serde_json"]
-statement = ["lunarlight-bridge/statement", "dep:serde_json"]
+redact = ["lunarlight-bridge/redact", "dep:serde", "dep:serde_json"]
+statement = ["lunarlight-bridge/statement", "dep:serde", "dep:serde_json"]
 webhook = [
   # A date of PHP's, read as an instant the bridge reads.
   "dep:jiff",
@@ -88,6 +91,7 @@ webhook = [
   "lunarlight-bridge/webhook-id-token",
   # What holds a key, a URL and an email address, which nothing shows.
   "dep:lunarlight-secret",
+  "dep:serde",
   "dep:serde_json",
 ]
 # The sending side of webhook, its `Signer`. A build without it carries no
@@ -101,6 +105,7 @@ jiff = { workspace = true, optional = true }
 # feature turns on.
 lunarlight-bridge.workspace = true
 lunarlight-secret = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 # The workspace's lints, but for `unsafe`: this is the one crate that may hold

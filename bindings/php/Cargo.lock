@@ -1236,6 +1236,7 @@ dependencies = [
  "jiff",
  "lunarlight-bridge",
  "lunarlight-secret",
+ "serde",
  "serde_json",
 ]
 

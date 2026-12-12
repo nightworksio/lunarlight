@@ -35,6 +35,6 @@ impl Spelling {
     /// None in practice: the bridge answers a list of texts.
     #[php(sensitive(value))]
     pub fn spellings(value: &str, either_case: bool) -> PhpResult<Vec<String>> {
-        serde_json::from_str(&bridge::spellings(value, either_case)).map_err(json::unreadable)
+        json::typed(bridge::spellings(value, either_case))
     }
 }

@@ -127,8 +127,7 @@ impl Signer {
         }
         let signed = bridge::sign(&Value::Object(request).to_string(), body.into())
             .map_err(|failure| unsigned(&failure))?;
-        let signed: Vec<(String, String)> =
-            serde_json::from_str(&signed).map_err(json::unreadable)?;
+        let signed: Vec<(String, String)> = json::typed(signed)?;
         let mut headers = ZendHashTable::new();
         for (name, value) in signed {
             headers.insert(name.as_str(), value.as_str())?;
