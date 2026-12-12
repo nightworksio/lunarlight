@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use DateTimeImmutable;
+use Error;
+use Lunarlight\Native\Webhook\IdTokenRules;
+use Lunarlight\Native\Webhook\Jwks;
+use Lunarlight\Native\Webhook\Key;
+use Lunarlight\Native\Webhook\OpenId;
+use Lunarlight\Native\Webhook\PrivateKey;
+use Lunarlight\Native\Webhook\Scheme;
+use Lunarlight\Native\Webhook\Sent;
+use Lunarlight\Native\Webhook\Signer;
+use Lunarlight\Native\Webhook\Verifier;
+use Lunarlight\Tools\Files;
+use Lunarlight\Tools\Input;
+use Lunarlight\Tools\Vector;
+use Lunarlight\Webhook\Encoding;
+use Lunarlight\Webhook\Hash;
+use Lunarlight\Webhook\Proof;
+use Lunarlight\Webhook\Refused;
+use Lunarlight\Webhook\Vendor;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+use TypeError;
+use ValueError;
+
+/**
+ * The extension's webhook classes as an application holds them, beyond what the vectors ask: what
+ * each shows and keeps back, the enums' cases where their values are taken, and a delivery signed
+ * and verified back under each kind of key.
+ */
+final class WebhookClassesTest extends TestCase
+{
+    /** RFC 8032's first key, as PKCS#8, and its public half. */
+    private const string PEM = "-----BEGIN PRIVATE KEY-----\n"
+        . "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g\n-----END PRIVATE KEY-----\n";
+
+    private const string PUBLIC = 'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';
+
+    private const string AT = '2026-01-01T00:00:00Z';
+
+    public function testAKeyAndWhereADeliveryWasSentAreGivenOnlyByExpose(): void
+    {
+        $key = new Key('whsec_' . 'n0t-a-real-one', 'k1');
+        self::assertSame('k1', $key->id);
+        self::assertSame('whsec_n0t-a-real-one', $key->expose());
+        self::assertNull(new Key('k')->id);
+        $sent = new Sent('POST', 'https://hooks.example/a?token=t');
+        self::assertSame('POST', $sent->method);
+        self::assertSame('https://hooks.example/a?token=t', $sent->expose());
+    }
+
+    public function testASchemeIsNamedByItsVendorOrItsHeader(): void
+    {
+        self::assertSame('stripe', Scheme::vendor(Vendor::Stripe)->name);
+        self::assertSame('stripe', Scheme::vendor('stripe')->name);
+        self::assertSame('X-Sig', Scheme::body('X-Sig', 'sha1=', Hash::Sha1, Encoding::Base64)->name);
+        self::assertSame('X-Stamp', Scheme::stamped('X-Stamp')->name);
+        self::assertSame('X-Token', Scheme::token('X-Token')->name);
+    }
+
+    public function testAHashOrAnEncodingThatIsNullOrLeftOutIsTheDefault(): void
+    {
+        $at = new DateTimeImmutable(self::AT);
+        $sha256 = ['X-Sig' => hash_hmac('sha256', 'a', 'key')];
+        foreach ([
+            Scheme::body('X-Sig'),
+            Scheme::body('X-Sig', '', null, null),
+            Scheme::body('X-Sig', encoding: 'hex'),
+            Scheme::body('X-Sig', '', Hash::Sha256, null),
+        ] as $scheme) {
+            self::assertSame($sha256, new Signer($scheme, 'key')->sign('a', $at));
+        }
+        self::assertSame(
+            ['X-Sig' => base64_encode(hash_hmac('sha256', 'a', 'key', true))],
+            new Signer(Scheme::body('X-Sig', '', null, Encoding::Base64), 'key')->sign('a', $at),
+        );
+    }
+
+    public function testASchemeOfWhatIsNoCaseOrNoneOfItsKindIsRefused(): void
+    {
+        foreach ([
+            '"md5" is no hash' => static fn(): Scheme => Scheme::body('X-Sig', '', 'md5'),
+            '"text" is no encoding of a signature' => static fn(): Scheme => Scheme::body(
+                'X-Sig',
+                encoding: Encoding::Text,
+            ),
+            '"nobody" is not a vendor of the catalogue' => static fn(): Scheme => Scheme::vendor('nobody'),
+        ] as $message => $made) {
+            try {
+                $made();
+                self::fail("{$message}, and it was taken");
+            } catch (ValueError $refused) {
+                self::assertSame($message, $refused->getMessage());
+            }
+        }
+        foreach ([
+            'Vendor' => static fn(): Scheme => Scheme::vendor(Hash::Sha1),
+            'Hash' => static fn(): Scheme => Scheme::body('X', '', new stdClass()),
+            'Encoding' => static fn(): Scheme => Scheme::body('X', '', null, 1),
+        ] as $enum => $made) {
+            $message = "a case of Lunarlight\\Webhook\\{$enum} or its value was expected";
+            try {
+                $made();
+                self::fail("{$message}, and it was taken");
+            } catch (TypeError $refused) {
+                self::assertSame($message, $refused->getMessage());
+            }
+        }
+    }
+
+    public function testADeliverySignedWithAKeysTextIsVerifiedWithIt(): void
+    {
+        $scheme = Scheme::body('X-Sig', 'sha1=', Hash::Sha1, Encoding::Base64);
+        $at = new DateTimeImmutable(self::AT);
+        $headers = new Signer($scheme, 'key')->sign('a', $at);
+        self::assertSame(['X-Sig' => 'sha1=' . base64_encode(hash_hmac('sha1', 'a', 'key', true))], $headers);
+        self::assertSame(Proof::Signed, new Verifier($scheme, 'key')->verify($headers, 'a', null, $at)->proof);
+    }
+
+    public function testADeliverySignedWithAPrivateKeyIsVerifiedWithItsPublicHalf(): void
+    {
+        $key = new PrivateKey(self::PEM, 'k1');
+        self::assertSame('k1', $key->id);
+        self::assertNull(new PrivateKey(self::PEM)->id);
+        $at = new DateTimeImmutable(self::AT);
+        $headers = new Signer(Vendor::Discord, $key)->sign('a', $at);
+        self::assertSame(['x-signature-ed25519', 'x-signature-timestamp'], array_keys($headers));
+        self::assertSame('1767225600', $headers['x-signature-timestamp']);
+        $verified = new Verifier('discord', self::PUBLIC)->verify($headers, 'a', null, $at);
+        self::assertSame(Proof::Signed, $verified->proof);
+        try {
+            new Signer('discord', 42);
+            self::fail('a number was taken as a key');
+        } catch (TypeError $refused) {
+            self::assertSame('a key is a Key, its text or a PrivateKey', $refused->getMessage());
+        }
+    }
+
+    public function testAHeaderThatIsNoTextIsReadAsPhpWritesItAndOneWithoutTextIsNot(): void
+    {
+        $verifier = new Verifier(Scheme::token('X-Token'), '42');
+        $at = new DateTimeImmutable(self::AT);
+        self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => 42], '', null, $at)->proof);
+        self::assertSame(Proof::Presented, $verifier->verify(['X-Token' => [42]], '', null, $at)->proof);
+        try {
+            $verifier->verify(['X-Token' => new stdClass()], '', null, $at);
+            self::fail('an object with no text was read');
+        } catch (Error $refused) {
+            self::assertSame('Object of class stdClass could not be converted to string', $refused->getMessage());
+        }
+    }
+
+    public function testAPushIsHeldToTheIssuersGivenOrToGooglesWhereNoneAreGiven(): void
+    {
+        $input = self::vector('google-pubsub/accepted');
+        $headers = [];
+        foreach ($input->list('headers') as $header) {
+            self::assertIsArray($header);
+            [$name, $value] = $header;
+            self::assertIsString($name);
+            $headers[$name] = $value;
+        }
+        $now = new DateTimeImmutable($input->text('now'));
+        $given = $input->object('openid');
+        $keys = Jwks::read(Vector::json($given->any('jwks')));
+        [$audience, $email] = [$given->text('audience'), $given->text('email')];
+        $google = new OpenId(['https://accounts.google.com'], $audience, $email);
+        foreach ([OpenId::google($audience, $email), $google] as $expected) {
+            self::assertSame(Proof::Presented, $expected->verify($headers, $keys, $now)->proof);
+        }
+        try {
+            new OpenId(['https://issuer.example'], $audience, $email)->verify($headers, $keys, $now);
+            self::fail('a token of another issuer was taken');
+        } catch (Refused $refused) {
+            self::assertSame('wrong_issuer', $refused->reason->value);
+        }
+    }
+
+    public function testAKeySetGivesItsTextOnlyByExposeJson(): void
+    {
+        $json = '{"keys":[{"kty":"OKP","crv":"Ed25519","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}]}';
+        self::assertSame($json, Jwks::read($json)->exposeJson());
+    }
+
+    public function testAnIdTokenSaysWhoIssuedItWhoItIsAboutAndItsClaims(): void
+    {
+        $input = self::vector('id-token/accepted');
+        $token = $input->object('id_token');
+        $now = new DateTimeImmutable($input->text('now'));
+        $rules = new IdTokenRules(
+            $token->texts('issuers'),
+            $token->texts('audiences'),
+            null,
+            null,
+            ['RS256'],
+            [],
+            [],
+        );
+        $screened = $rules->screen($token->text('token'), $now);
+        self::assertSame('https://token.actions.example', $screened->issuer);
+        self::assertSame('rsa-one', $screened->keyId);
+        $checked = $rules->check($token->text('token'), Jwks::read(Vector::json($token->any('jwks'))), $now);
+        self::assertSame('https://token.actions.example', $checked->issuer);
+        self::assertSame('repo:org/plugin:ref:refs/heads/main', $checked->subject());
+        self::assertSame('org/plugin', $checked->claim('repository'));
+        self::assertSame('42', $checked->claim('repository_id'));
+        self::assertSame('true', $checked->claim('ref_protected'));
+        self::assertNull($checked->claim('environment'));
+        self::assertSame(Proof::Presented, $checked->verified->proof);
+        // Its expiry, and the minute of leeway the rules allow where they name none.
+        self::assertEquals(new DateTimeImmutable('@1800000360'), $checked->verified->until);
+    }
+
+    /** The input of the webhook vector `case`. */
+    private static function vector(string $case): Input
+    {
+        return Vector::read(Files::repository("vectors/webhook/{$case}.json"))->input;
+    }
+}
