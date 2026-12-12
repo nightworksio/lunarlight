@@ -5,8 +5,11 @@
 //! None of them carries a known value or a secret: a rule's marker, its
 //! name or its pattern's fault, and nothing at all of a value or a text.
 
+use std::convert::identity;
+
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::{ClassBuilder, FunctionBuilder};
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::{ClassFlags, MethodFlags};
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, Zval};
@@ -30,6 +33,16 @@ fn words(kind: &str, about: &Value) -> PhpResult<String> {
         .map_err(|failure| failure::failed("the engine did not answer", &failure.message))
 }
 
+/// The refusal `fields` of `kind`, which is about nothing, in the engine's
+/// words.
+///
+/// # Errors
+///
+/// An `Error` where the bridge knows no such refusal, as `words`.
+fn said<T: RegisteredClass>(fields: T, kind: &str) -> PhpResult<Made<T>> {
+    words(kind, &json!({})).map(|message| Made::new(fields, message))
+}
+
 /// Why a value was not redacted: it holds more values than a redactor
 /// reads. It carries nothing of the value.
 #[php_class]
@@ -50,10 +63,7 @@ impl TooMany {
 impl TooMany {
     /// The refusal, to be thrown.
     pub(crate) fn thrown() -> PhpException {
-        match words(Self::KIND, &json!({})) {
-            Ok(message) => Made::new(Self, message).thrown(),
-            Err(failed) => failed,
-        }
+        said(Self, Self::KIND).map_or_else(identity, Made::thrown)
     }
 }
 
@@ -70,8 +80,7 @@ extern "C" fn construct_too_many(call: &mut ExecuteData, _: &mut Zval) {
     if call.parser().parse().is_err() {
         return;
     }
-    let made = words(TooMany::KIND, &json!({})).map(|message| Made::new(TooMany, message));
-    thrown::construct(call, made);
+    thrown::construct(call, said(TooMany, TooMany::KIND));
 }
 
 /// Why a redactor could not be made from the rules it was given. Rules are
@@ -126,6 +135,10 @@ impl InvalidRule {
 }
 
 impl InvalidRule {
+    /// The kinds of the error, which the engine names its refusals of rules
+    /// by.
+    const KINDS: [&'static str; 3] = ["marker", "pattern", "known"];
+
     /// The refusal of `kind` about `about`, in the engine's words.
     fn made(kind: &str, about: &Value) -> PhpResult<ZBox<ZendClassObject<Self>>> {
         let message = words(kind, about)?;
@@ -134,14 +147,19 @@ impl InvalidRule {
     }
 
     /// The refusal for what the bridge refused, in its words, to be thrown.
-    /// A failure of the bridge's own, which no caller can have caused, is an
-    /// `Error`.
+    ///
+    /// The rules the bridge reads are what the extension wrote, so a failure
+    /// of a kind no `InvalidRule` has is the bridge's own, which no caller
+    /// can have caused: an `Error` that names it.
     pub(crate) fn thrown(failure: &Failure) -> PhpException {
-        if !["marker", "pattern", "known"].contains(&failure.kind) {
-            return failure::failed("the redaction rules cannot be made", &failure.message);
-        }
-        let kind = failure.kind.to_owned();
-        Made::new(Self { kind }, failure.message.clone()).thrown()
+        // Made before it is known to be needed, as a refusal is rare and a
+        // closure for it would be code no refusal runs.
+        let unknown = failure::failed("the redaction rules cannot be made", failure);
+        let kind = Self::KINDS.into_iter().find(|kind| *kind == failure.kind);
+        let message = failure.message.clone();
+        kind.map_or(unknown, |kind| {
+            Made::new(Self { kind: kind.into() }, message).thrown()
+        })
     }
 }
 
@@ -166,10 +184,7 @@ impl Leak {
 impl Leak {
     /// The refusal, to be thrown.
     pub(crate) fn thrown() -> PhpException {
-        match words(Self::KIND, &json!({})) {
-            Ok(message) => Made::new(Self, message).thrown(),
-            Err(failed) => failed,
-        }
+        said(Self, Self::KIND).map_or_else(identity, Made::thrown)
     }
 }
 
@@ -186,8 +201,7 @@ extern "C" fn construct_leak(call: &mut ExecuteData, _: &mut Zval) {
     if call.parser().parse().is_err() {
         return;
     }
-    let made = words(Leak::KIND, &json!({})).map(|message| Made::new(Leak, message));
-    thrown::construct(call, made);
+    thrown::construct(call, said(Leak, Leak::KIND));
 }
 
 /// Adds the constructor of a class only the extension makes: a private one,
