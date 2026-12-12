@@ -314,7 +314,8 @@ answer is asked through its question loop.
 | `statement` | package | package | yes | yes | An engine: every reader of every bank's dialect, written once. |
 | `messageformat` | package | package | yes | no | An engine: two syntaxes, one validator and CLDR's plural rules. In TypeScript the package is the engine on its own, and the module carries no glue for it. The `placeholder` module is Rust alone, so its vectors (`placeholder/`) are the crate's only. |
 | `locale` | package | package | yes | no | The registry's and CLDR's data, read one way. In TypeScript it is small and fast on its own, and crossing into the module would cost more than the work. |
-| `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `codegen`, `schedule`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `secret`, `clock`, `shown`, `backoff`, `problem`, `json`, `http`, `schedule`, `crypto` (+ `crypto-rustcrypto`) | package | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
+| `codegen` | no | package | no | no | Values, small in every language: crossing into a binding costs more than the work. |
 | `oauth`, `mail`, `gateway`, `forge` | package | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `activitypub` | no | package | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
 | `doctor` | package | package | no | no | Formats a test or a tool in any language writes and reads. |
