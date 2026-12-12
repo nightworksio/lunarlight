@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "reference/registry-port-with-zeros-first",
+  "input": {
+    "text": "registry.example:000443/team/app:1"
+  },
+  "expect": {
+    "ok": {
+      "registry": "registry.example:000443",
+      "repository": "team/app",
+      "tag": "1",
+      "digest": null,
+      "target": "1",
+      "written": "registry.example:000443/team/app:1"
+    }
+  }
+}

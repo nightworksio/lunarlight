@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/registry-port-empty",
+  "input": {
+    "text": "registry.example:/team/app"
+  },
+  "expect": {
+    "error": "bad_registry"
+  }
+}

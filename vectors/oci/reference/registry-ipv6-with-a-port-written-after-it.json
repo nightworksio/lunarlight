@@ -1,0 +1,10 @@
+{
+  "component": "oci",
+  "case": "reference/registry-ipv6-with-a-port-written-after-it",
+  "input": {
+    "text": "[::1]x/app"
+  },
+  "expect": {
+    "error": "bad_registry"
+  }
+}
