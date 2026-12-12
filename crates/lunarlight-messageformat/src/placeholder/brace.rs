@@ -60,12 +60,13 @@ impl<'t> Reading<'t> {
                 Some(b'{') => {
                     return refused(PlaceholderErrorKind::BadName, start..after(at, 1));
                 }
+                // Past the `]` that closes the key, or to the end of the
+                // field's text where none does.
                 Some(b'[') => {
-                    let close = text
+                    at = text
                         .get(at..to)
                         .and_then(|rest| rest.find(']'))
-                        .map_or(to, |offset| after(at, offset));
-                    at = if close < to { after(close, 1) } else { to };
+                        .map_or(to, |offset| after(at, after(offset, 1)));
                 }
                 Some(stop @ (b'}' | b':' | b'!')) => break stop,
                 Some(_) => at = char_end(text, at),
