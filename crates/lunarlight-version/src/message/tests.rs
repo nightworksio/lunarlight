@@ -176,6 +176,12 @@ fn a_list_of_packages_is_a_subject_when_the_body_names_them() {
     assert_eq!(read(message).updates.len(), 2);
     let message = "Bump serde, tokio and syn in /web\n\nUpdates `serde` from 1 to 2\nUpdates `tokio` from 3 to 4\n";
     assert!(Bumps::read(message).is_none());
+    // Every package the subject names is one the body names.
+    let message = "Bump a, b and c\n\n---\nupdated-dependencies:\n- dependency-name: a\n  dependency-version: 2\n- dependency-name: c\n  dependency-version: 4\n";
+    assert!(Bumps::read(message).is_none());
+    // One package is no list.
+    let message = "Bump serde\n\nUpdates `serde` from 1 to 2\n";
+    assert!(Bumps::read(message).is_none());
 }
 
 #[test]
@@ -197,6 +203,7 @@ fn a_message_that_is_no_bot_s_is_none() {
         "Bump a and b\n\nUpdates `a` from 1 to 2\n",
         "Bump version\n\nUpdates `a` from 1 to 2\n",
         "Bump the x group\n\nUpdates `` from 1 to 2\nUpdates `a b` from 1 to 2\nUpdates `a` 1 to 2\n",
+        "Bump the x group with 1 update\n\nMoves a from 1 to 2.\n",
     ] {
         assert_eq!(Bumps::read(message), None, "{message:?}");
     }
@@ -228,6 +235,15 @@ fn the_block_is_read_within_its_lines() {
     let message =
         "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n  dependency-name: a\n";
     assert_eq!(Bumps::read(message), None);
+    // A value of the most bytes is read.
+    let name = "x".repeat(MOST_FIELD_BYTES);
+    let message = format!(
+        "Bump the x group with 1 update\n\n---\nupdated-dependencies:\n- dependency-name: {name}\n  dependency-version: 2\n"
+    );
+    assert_eq!(
+        packages(&read(&message)),
+        [(name.as_str(), None, "2", "metadata")]
+    );
 }
 
 #[test]
@@ -253,6 +269,10 @@ fn a_message_and_its_updates_are_bounded() {
     assert_eq!(read(&message).updates.len(), MOST_UPDATES);
     let message = format!("Bump a from 1 to 2\n\n{}", "x".repeat(MOST_MESSAGE_BYTES));
     assert_eq!(Bumps::read(&message), None);
+    // One of the most bytes is read.
+    let head = "Bump a from 1 to 2\n\n";
+    let message = format!("{head}{}", "x".repeat(MOST_MESSAGE_BYTES - head.len()));
+    assert_eq!(packages(&read(&message)), [("a", Some("1"), "2", "text")]);
 }
 
 #[test]
@@ -260,6 +280,13 @@ fn a_long_name_or_line_is_not_read() {
     let name = "n".repeat(MOST_FIELD_BYTES + 1);
     let message = format!("Bump the x group with 1 update\n\nUpdates `{name}` from 1 to 2\n");
     assert_eq!(Bumps::read(&message), None);
+    // A name of the most bytes is read.
+    let name = "n".repeat(MOST_FIELD_BYTES);
+    let message = format!("Bump the x group with 1 update\n\nUpdates `{name}` from 1 to 2\n");
+    assert_eq!(
+        packages(&read(&message)),
+        [(name.as_str(), Some("1"), "2", "text")]
+    );
     let versions = "1".repeat(MOST_FIELD_BYTES * 2 + 1);
     let message = format!("Bump the x group with 1 update\n\nUpdates `a` from {versions} to 2\n");
     assert_eq!(Bumps::read(&message), None);
