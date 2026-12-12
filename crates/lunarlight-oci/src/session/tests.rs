@@ -228,6 +228,17 @@ fn a_basic_challenge_is_answered_with_the_credentials() {
         flow.answer(response(401, &[], "")).unwrap_err().reason(),
         Kind::Unauthorized
     );
+    // Credentials are sent only where a `Basic` challenge asks for them.
+    let mut session = Session::pull(&registry, "acme/app").unwrap();
+    for refusal in [
+        challenged(r#"Digest realm="registry""#),
+        response(401, &[], ""),
+    ] {
+        assert_eq!(
+            failed(&mut session, vec![refusal]),
+            (Kind::Unauthorized, Some(401), None)
+        );
+    }
 }
 
 #[test]
