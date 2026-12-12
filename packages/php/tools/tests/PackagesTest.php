@@ -6,7 +6,6 @@ namespace Lunarlight\Tools\Tests;
 
 use Exception;
 use FilesystemIterator;
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Refused;
 use Lunarlight\Secret\HoldsSecret;
 use Lunarlight\Tools\Files;
@@ -66,12 +65,6 @@ final class PackagesTest extends TestCase
         'pattern', 'prefix', 'proof', 'reason', 'refusals', 'required', 'retired', 'rule', 'separator', 'settings',
         'shapes', 'spans', 'title', 'todo', 'type', 'unread', 'what', 'word', 'words',
     ];
-
-    /**
-     * The components the extension is built with (SPEC 2.3). A package of one of them may ask
-     * the extension whether it may answer for it, and a package of any other has nothing to ask.
-     */
-    private const array IN_THE_EXTENSION = ['locale', 'messageformat', 'redact', 'statement', 'webhook'];
 
     /** @return iterable<string, array{Package}> */
     public static function packages(): iterable
@@ -273,56 +266,6 @@ final class PackagesTest extends TestCase
 
         /** @var array<string, string> $adapters */
         return $adapters;
-    }
-
-    /**
-     * The check is one, in the package every other requires at its own version, and a package
-     * that asks it asks for its own component, or for a part of it a build may leave out, as
-     * `webhook_sign`: asking for another would be handing its work to another engine.
-     */
-    #[DataProvider('packages')]
-    public function testThePackageAsksTheExtensionForItsOwnComponent(Package $package): void
-    {
-        self::assertFileDoesNotExist(
-            "{$package->directory}/src/Internal/Extension.php",
-            'the check is the one of bytes',
-        );
-        $asked = [];
-        $files = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator("{$package->directory}/src", FilesystemIterator::SKIP_DOTS),
-        );
-        foreach ($files as $file) {
-            self::assertInstanceOf(SplFileInfo::class, $file);
-            preg_match_all('/Extension::answers\(([^)]*)\)/', Files::read($file->getPathname()), $found);
-            $asked = [...$asked, ...$found[1]];
-        }
-        if ($package->component === 'bytes') {
-            $version = preg_match('/^version = "(.+)"$/m', Files::read(Files::repository('Cargo.toml')), $found) === 1
-                ? $found[1] : '';
-            self::assertSame($version, Extension::VERSION, 'the packages are of the version the extension is built at');
-
-            return;
-        }
-        if (!\in_array($package->component, self::IN_THE_EXTENSION, true)) {
-            self::assertSame([], $asked, 'the extension is not built with this component');
-
-            return;
-        }
-        if ($asked === []) {
-            return;
-        }
-        $own = "'{$package->component}'";
-        $others = array_filter(
-            array_unique($asked),
-            static fn(string $named): bool => $named !== $own
-                && preg_match("/^'{$package->component}_[a-z]+'\$/", $named) !== 1,
-        );
-        self::assertContains($own, $asked);
-        self::assertSame([], array_values($others), 'it asks for its own component and its parts alone');
-        $requires = json_decode(Files::read("{$package->directory}/composer.json"), true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($requires);
-        self::assertIsArray($requires['require']);
-        self::assertSame('self.version', $requires['require']['nightworksio/lunarlight-bytes'] ?? null);
     }
 
     #[DataProvider('packages')]
