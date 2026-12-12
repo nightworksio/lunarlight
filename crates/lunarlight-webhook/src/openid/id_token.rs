@@ -36,7 +36,7 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_clock::{Clock, whole_second};
+use lunarlight_clock::{Clock, whole_second, whole_seconds};
 use lunarlight_crypto::jws::Compact;
 use lunarlight_crypto::{Algorithm, JwkSet, Verifier};
 use lunarlight_secret::{REDACTED, Secret};
@@ -377,8 +377,8 @@ impl Rules {
         if let Some(max_age) = self.max_age {
             let signed_in = claims.get("auth_time").and_then(instant);
             let latest = signed_in.map(|at| {
-                at.saturating_add(seconds(max_age))
-                    .saturating_add(seconds(self.leeway))
+                at.saturating_add(whole_seconds(max_age))
+                    .saturating_add(whole_seconds(self.leeway))
             });
             if latest.is_none_or(|latest| whole_second(now) > latest) {
                 return Err(Refused::StaleSignIn);
@@ -436,7 +436,7 @@ impl Rules {
     /// asked in that order, and the first that fails is the timing.
     fn timely(&self, claims: &Map<String, Value>, now: Timestamp) -> Result<Timestamp, Refused> {
         let outside = |timing| Refused::OutsideTolerance { timing };
-        let leeway = seconds(self.leeway);
+        let leeway = whole_seconds(self.leeway);
         let now = whole_second(now);
         let expires = time(claims.get("exp"), Timing::NoExpiry).map_err(outside)?;
         let issued = match claims.get("iat") {
@@ -459,7 +459,7 @@ impl Rules {
             Some(Timing::Backward)
         } else if issued
             .zip(self.lifetime)
-            .is_some_and(|(issued, lifetime)| expires.saturating_sub(issued) > seconds(lifetime))
+            .is_some_and(|(issued, lifetime)| expires.saturating_sub(issued) > whole_seconds(lifetime))
         {
             Some(Timing::TooLong)
         } else {
@@ -607,10 +607,6 @@ fn text<'v>(object: &'v Map<String, Value>, name: &str) -> Option<&'v str> {
     object.get(name).and_then(Value::as_str)
 }
 
-/// The whole seconds of `duration`, as far as a time can be counted.
-fn seconds(duration: Duration) -> i64 {
-    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
-}
 
 #[cfg(test)]
 mod tests;
