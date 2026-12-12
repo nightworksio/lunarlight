@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use serde_json::json;
 
 use super::*;
@@ -260,16 +258,14 @@ fn a_case_told_by_a_field_holds_one_of_its_texts() {
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
-struct Scratch(PathBuf);
+struct Scratch(lunarlight_testkit::Scratch);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "lunarlight-arch-kinds-{}-{name}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&root).expect("the directory is made");
-        Self(root)
+        Self(
+            lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-kinds-{name}"))
+                .expect("the directory is made"),
+        )
     }
 
     fn write(&self, path: &str, contents: &str) {
@@ -289,13 +285,6 @@ impl Scratch {
 
     fn check(&self) -> Result<Vec<String>, String> {
         check(&crate::table::TABLE, &self.0).map_err(|error| error.to_string())
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        // A directory that is left behind is the system's to clear.
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 

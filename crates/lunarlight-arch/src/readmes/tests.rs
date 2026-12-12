@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use super::*;
 use crate::table::TABLE;
 use crate::workspace::Package;
@@ -176,16 +174,14 @@ fn links_are_kept_between_fences_wherever_the_marks_are() {
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
-struct Scratch(PathBuf);
+struct Scratch(lunarlight_testkit::Scratch);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "lunarlight-arch-readmes-{}-{name}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&root).expect("the directory is made");
-        Self(root)
+        Self(
+            lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-readmes-{name}"))
+                .expect("the directory is made"),
+        )
     }
 
     fn write(&self, path: &str, contents: &str) {
@@ -213,17 +209,10 @@ impl Scratch {
 
     fn findings(&self, packages: Vec<Package>) -> Vec<String> {
         let workspace = Workspace {
-            root: self.0.clone(),
+            root: self.0.to_path_buf(),
             packages,
         };
         findings(&TABLE, &workspace).expect("every file is read")
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        // A directory that is left behind is the system's to clear.
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
@@ -271,7 +260,7 @@ fn a_file_that_cannot_be_read_is_an_error_naming_it() {
     let mut package = scratch.member("http", "lunarlight-http", Some(""));
     package.library = Some(scratch.0.join("crates/http/src/gone.rs"));
     let workspace = Workspace {
-        root: scratch.0.clone(),
+        root: scratch.0.to_path_buf(),
         packages: vec![package],
     };
     let error = findings(&TABLE, &workspace).expect_err("there is no source to read");

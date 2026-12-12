@@ -61,28 +61,20 @@ const LIBRARY: &str = "//! Everything.\n#![forbid(unsafe_code)]\n\
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
-struct Scratch(PathBuf);
+struct Scratch(lunarlight_testkit::Scratch);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "lunarlight-arch-umbrella-{}-{name}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(root.join("x/src")).expect("the directory is made");
-        Self(root)
+        let scratch = lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-umbrella-{name}"))
+            .expect("the directory is made");
+        std::fs::create_dir_all(scratch.join("x/src")).expect("the directory is made");
+        Self(scratch)
     }
 
     fn library(&self, text: &str) -> PathBuf {
         let path = self.0.join("x/src/lib.rs");
         std::fs::write(&path, text).expect("the file is written");
         path
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 

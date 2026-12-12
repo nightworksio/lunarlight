@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use super::*;
 use crate::table::TABLE;
 
@@ -343,16 +341,14 @@ fn a_list_is_repeated_when_it_holds_every_item_and_may_hold_more() {
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
-struct Scratch(PathBuf);
+struct Scratch(lunarlight_testkit::Scratch);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "lunarlight-arch-manifests-{}-{name}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&root).expect("the directory is made");
-        Self(root)
+        Self(
+            lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-manifests-{name}"))
+                .expect("the directory is made"),
+        )
     }
 
     /// A member with a manifest, and with `config` as its own `clippy.toml`
@@ -375,19 +371,12 @@ impl Scratch {
     fn findings(&self, packages: Vec<Package>) -> Result<Vec<String>, String> {
         std::fs::write(self.0.join("clippy.toml"), SHARED).expect("the file is written");
         let workspace = Workspace {
-            root: self.0.clone(),
+            root: self.0.to_path_buf(),
             packages,
         };
         findings(&TABLE, &workspace)
             .map(|found| found.iter().map(ToString::to_string).collect())
             .map_err(|error| error.to_string())
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        // A directory that is left behind is the system's to clear.
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 

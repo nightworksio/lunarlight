@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use lunarlight_testkit::Scratch;
+
 use super::{Graph, Reach, graph, reached};
 use crate::workspace::{Dependency, Kind, Package, Workspace};
 
@@ -212,7 +214,7 @@ fn package(name: &str, needs: &[(&str, Kind)]) -> Package {
 
 #[test]
 fn the_graph_is_read_from_the_workspace_and_the_packages_manifests() {
-    let root = std::env::temp_dir().join(format!("lunarlight-affected-{}", std::process::id()));
+    let root = Scratch::new("lunarlight-affected").expect("a directory");
     let write = |path: &str, text: &str| {
         let path = root.join(path);
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("a directory");
@@ -232,7 +234,7 @@ fn the_graph_is_read_from_the_workspace_and_the_packages_manifests() {
     write("vectors/webhook/a.json", "{}");
     write("vectors/README.md", "");
     let workspace = Workspace {
-        root: root.clone(),
+        root: root.to_path_buf(),
         packages: vec![
             package(
                 "lunarlight-webhook",
@@ -249,7 +251,6 @@ fn the_graph_is_read_from_the_workspace_and_the_packages_manifests() {
         ],
     };
     let read = graph(&root, &workspace).expect("the graph");
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(
         read,
         Graph {
@@ -277,16 +278,15 @@ fn the_graph_is_read_from_the_workspace_and_the_packages_manifests() {
 
 #[test]
 fn a_tree_without_its_packages_cannot_be_read() {
-    let root = std::env::temp_dir().join("lunarlight-affected-nothing-here");
+    let root = Scratch::new("lunarlight-affected-nothing-here").expect("a directory");
     assert!(graph(&root, &Workspace::default()).is_err());
 }
 
 #[test]
 fn a_tree_with_its_php_packages_and_without_its_typescript_ones_cannot_be_read() {
-    let root = std::env::temp_dir().join(format!("lunarlight-affected-php-{}", std::process::id()));
+    let root = Scratch::new("lunarlight-affected-php").expect("a directory");
     std::fs::create_dir_all(root.join("packages/php")).expect("a directory");
     let read = graph(&root, &Workspace::default());
-    let _ = std::fs::remove_dir_all(&root);
     assert!(read.is_err_and(|error| error.to_string().contains("packages/ts")));
 }
 
@@ -294,15 +294,13 @@ fn a_tree_with_its_php_packages_and_without_its_typescript_ones_cannot_be_read()
 fn a_manifest_that_cannot_be_read_is_said_so() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root =
-        std::env::temp_dir().join(format!("lunarlight-affected-shut-{}", std::process::id()));
+    let root = Scratch::new("lunarlight-affected-shut").expect("a directory");
     let manifest = root.join("packages/php/shut/composer.json");
     std::fs::create_dir_all(manifest.parent().expect("a parent")).expect("a directory");
     std::fs::write(&manifest, "{}").expect("a file");
     std::fs::set_permissions(&manifest, std::fs::Permissions::from_mode(0o000)).expect("shut");
     let read = graph(&root, &Workspace::default());
     let _ = std::fs::set_permissions(&manifest, std::fs::Permissions::from_mode(0o644));
-    let _ = std::fs::remove_dir_all(&root);
     assert!(read.is_err_and(|error| {
         error
             .to_string()

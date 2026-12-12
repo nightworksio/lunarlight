@@ -199,7 +199,6 @@ fn collect(
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
 
     use super::*;
 
@@ -321,16 +320,14 @@ mod tests {
 
     /// A directory of this test's own, removed when the test ends however it
     /// ends.
-    struct Scratch(PathBuf);
+    struct Scratch(lunarlight_testkit::Scratch);
 
     impl Scratch {
         fn new(name: &str) -> Self {
-            let root = std::env::temp_dir().join(format!(
-                "lunarlight-arch-readers-{}-{name}",
-                std::process::id()
-            ));
-            std::fs::create_dir_all(&root).expect("the directory is made");
-            Self(root)
+            Self(
+                lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-readers-{name}"))
+                    .expect("the directory is made"),
+            )
         }
 
         fn write(&self, path: &str, contents: &[u8]) {
@@ -338,13 +335,6 @@ mod tests {
             std::fs::create_dir_all(path.parent().expect("a file is in a directory"))
                 .expect("the directory is made");
             std::fs::write(path, contents).expect("the file is written");
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            // A directory that is left behind is the system's to clear.
-            let _ = std::fs::remove_dir_all(&self.0);
         }
     }
 

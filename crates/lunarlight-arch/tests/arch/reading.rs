@@ -3,7 +3,7 @@
 //! about it, and the directory is removed.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use lunarlight_arch::table::TABLE;
 use lunarlight_arch::workspace::Kind;
@@ -13,14 +13,14 @@ use lunarlight_arch::{
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
-struct Scratch(PathBuf);
+struct Scratch(lunarlight_testkit::Scratch);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let root =
-            std::env::temp_dir().join(format!("lunarlight-arch-{}-{name}", std::process::id()));
-        fs::create_dir_all(&root).expect("the directory is made");
-        Self(root.canonicalize().expect("the directory exists"))
+        Self(
+            lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-{name}"))
+                .expect("the directory is made"),
+        )
     }
 
     fn write(&self, path: &str, contents: &str) {
@@ -46,13 +46,6 @@ impl Scratch {
             .other_options(vec!["--offline".to_owned()])
             .exec()
             .expect("cargo resolves a workspace of paths without the network");
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        // A directory that is left behind is the system's to clear.
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -96,7 +89,7 @@ fn a_workspace_is_read_with_each_kind_of_dependency_and_what_it_reaches() {
     scratch.lock();
 
     let workspace = Workspace::read(&scratch.0).expect("the workspace is read");
-    assert_eq!(workspace.root, scratch.0);
+    assert_eq!(workspace.root, scratch.0.path());
     let app = package(&workspace, "app");
     let declared: Vec<(&str, Kind, bool)> = app
         .dependencies
@@ -260,7 +253,7 @@ fn the_crates_of_every_listed_workspace_are_read_beside_the_root_s() {
         .map(|package| package.name.as_str())
         .collect();
     assert_eq!(names, ["lib", "locked", "unlocked", "tabled"]);
-    assert_eq!(package(&workspace, "lib").workspace, scratch.0);
+    assert_eq!(package(&workspace, "lib").workspace, scratch.0.path());
     let locked = package(&workspace, "locked");
     assert_eq!(locked.workspace, scratch.0.join("apart/locked"));
     assert_eq!(workspace.label(&locked.directory), "apart/locked");

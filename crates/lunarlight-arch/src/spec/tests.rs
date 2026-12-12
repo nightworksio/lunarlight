@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 use super::*;
 use crate::layout::Row;
@@ -357,17 +356,13 @@ fn a_layer_s_headings_may_run_across_its_files() {
 
 /// A tree on disk with a specification, its layer files and packages.
 struct Tree {
-    root: PathBuf,
+    root: lunarlight_testkit::Scratch,
 }
 
 impl Tree {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "lunarlight-arch-spec-{name}-{}",
-            std::process::id()
-        ));
-        drop(std::fs::remove_dir_all(&root));
-        std::fs::create_dir_all(&root).expect("a directory for the tree");
+        let root = lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-spec-{name}"))
+            .expect("a directory for the tree");
         Self { root }
     }
 
@@ -383,7 +378,7 @@ impl Tree {
             dependencies: Vec::new(),
             reaches: BTreeMap::new(),
             directory: self.root.join(name),
-            workspace: self.root.clone(),
+            workspace: self.root.to_path_buf(),
             roots: Vec::new(),
             library: None,
             own_clippy_config: false,
@@ -394,15 +389,9 @@ impl Tree {
             publishable: false,
         };
         Workspace {
-            root: self.root.clone(),
+            root: self.root.to_path_buf(),
             packages: vec![package("pre-a", &[]), package("pre-ext", &["a", "default"])],
         }
-    }
-}
-
-impl Drop for Tree {
-    fn drop(&mut self) {
-        drop(std::fs::remove_dir_all(&self.root));
     }
 }
 

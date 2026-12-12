@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use super::*;
 
 const RUNNER: &str = "\
@@ -79,16 +77,14 @@ fn a_runner_reads_its_own_directory_through_the_testkit() {
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends.
-struct Scratch(PathBuf);
+struct Scratch(lunarlight_testkit::Scratch);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "lunarlight-arch-runners-{}-{name}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&root).expect("the directory is made");
-        Self(root)
+        Self(
+            lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-runners-{name}"))
+                .expect("the directory is made"),
+        )
     }
 
     fn write(&self, path: &str, contents: &[u8]) {
@@ -106,13 +102,6 @@ impl Scratch {
     /// vectors of `crate_only`.
     fn allowing(&self, crate_only: &[&str]) -> Result<Vec<String>, String> {
         check_by(crate::table::TABLE.prefix, crate_only, &self.0).map_err(|error| error.to_string())
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        // A directory that is left behind is the system's to clear.
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 

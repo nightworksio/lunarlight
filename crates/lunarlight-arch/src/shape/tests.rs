@@ -32,16 +32,14 @@ fn a_root_denies_arithmetic_only_with_the_inner_attribute() {
 
 /// A directory of this test's own, removed when the test ends however it
 /// ends. The tests of the module's rules below it make theirs here too.
-pub(super) struct Scratch(PathBuf);
+pub(super) struct Scratch(lunarlight_testkit::Scratch);
 
 impl Scratch {
     pub(super) fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "lunarlight-arch-shape-{}-{name}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&root).expect("the directory is made");
-        Self(root)
+        Self(
+            lunarlight_testkit::Scratch::new(&format!("lunarlight-arch-shape-{name}"))
+                .expect("the directory is made"),
+        )
     }
 
     pub(super) fn write(&self, path: &str, contents: &str) -> PathBuf {
@@ -66,16 +64,9 @@ impl Scratch {
 
     pub(super) fn workspace(&self, packages: Vec<Package>) -> Workspace {
         Workspace {
-            root: self.0.clone(),
+            root: self.0.to_path_buf(),
             packages,
         }
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        // A directory that is left behind is the system's to clear.
-        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
