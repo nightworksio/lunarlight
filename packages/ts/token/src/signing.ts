@@ -130,8 +130,8 @@ export class Signing {
         if (!(lasts >= 1 && lasts <= MOST_LIFE)) {
             throw new TokenError('bad_lasts');
         }
-        // A subject is text as Rust holds it: half a character, which its UTF-8 would write as
-        // U+FFFD, is refused, as the PHP package refuses bytes that are no UTF-8.
+        // A subject is text as Rust holds it, and Rust holds no half of a character: one, which
+        // its UTF-8 would write as U+FFFD, is refused.
         if (
             subject !== undefined &&
             (subject === '' ||
