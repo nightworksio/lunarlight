@@ -128,6 +128,10 @@ fn the_other_bots_titles_are_read() {
             Some(bump("django", Some("3.2"), "3.2.19")),
         ),
         (
+            "chore(deps): [Snyk] Upgrade axios from 0.21.1 to 0.21.4",
+            Some(bump("axios", Some("0.21.1"), "0.21.4")),
+        ),
+        (
             "Update django from 1.11.2 to 1.11.3",
             Some(bump("django", Some("1.11.2"), "1.11.3")),
         ),
@@ -194,6 +198,7 @@ fn a_title_that_is_no_bot_s_is_none() {
         "Bump serde from latest to 2",
         "[WIP Bump serde from 1 to 2",
         "chore(deps: bump serde from 1 to 2",
+        "(deps): bump serde from 1 to 2",
     ] {
         assert_eq!(Bump::read(title), None, "{title}");
     }
