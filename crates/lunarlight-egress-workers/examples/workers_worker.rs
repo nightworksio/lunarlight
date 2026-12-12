@@ -15,8 +15,7 @@ mod worker {
     use js_sys::{Function, Object, Promise, Reflect};
     use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
     use lunarlight_egress_workers::{Workers, client};
-    use lunarlight_secret::{Secret, SecretText};
-    use lunarlight_socket::{Boxed, Dial, Dialer as _, Handshake, Received, Stream as _};
+    use lunarlight_socket::{Boxed, Dial, Dialer as _, Handshake, Received};
     use lunarlight_testkit::conformance::{
         Acts, Failure, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance,
     };
@@ -31,12 +30,6 @@ mod worker {
     /// The one case of the WebSocket suite a Worker cannot keep: the
     /// platform answers a ping itself and shows neither it nor the pong.
     const UNSEEN: &str = "a ping is heard and answered";
-
-    /// The one case of the stream suite a Worker cannot keep: the platform
-    /// agrees TLS at the first read or write over it, so `start_tls` is
-    /// answered before a handshake that fails has failed. What a Worker
-    /// keeps of it instead, `tls_that_fails_fails_what_waits_on_it` holds.
-    const LATE: &str = "tls that fails to begin secures nothing";
 
     #[wasm_bindgen]
     extern "C" {
@@ -200,44 +193,6 @@ mod worker {
         }
     }
 
-    /// A server that answers TLS with text: whatever `start_tls` answers,
-    /// a secret written after it fails, as the handshake it waits on
-    /// failed, and nothing more is read. Nothing goes out but over TLS.
-    async fn tls_that_fails_fails_what_waits_on_it(peer: &Peer) -> Result<(), Failure> {
-        let script = vec![
-            Said::Sends(b"ready\r\n".to_vec()),
-            Said::Pauses,
-            Said::Sends(b"this is no TLS\r\n".to_vec()),
-            Said::Closes,
-        ];
-        let (dial, served) = StreamPeer::serve(peer, script, false);
-        let mut stream = peer.workers.dial(dial).await?;
-        let mut buffer = [0u8; 16];
-        let mut greeted = 0;
-        while greeted < b"ready\r\n".len() {
-            let read = stream.read(&mut buffer).await?;
-            if read == 0 {
-                return Err(Failure::new("the server's greeting was cut short"));
-            }
-            greeted = greeted.saturating_add(read);
-        }
-        let _ = stream.start_tls().await;
-        let secret = SecretText::secret(Secret::new("hunter2")).then("\r\n");
-        if stream.write(secret).await.is_ok() {
-            return Err(Failure::new(
-                "a secret was written over a connection whose TLS failed",
-            ));
-        }
-        if matches!(stream.read(&mut buffer).await, Ok(read) if read > 0) {
-            return Err(Failure::new("a connection whose TLS failed read on"));
-        }
-        stream.close().await;
-        // The server heard the client's hello where it scripted nothing:
-        // what it says is no part of this case.
-        drop(served);
-        Ok(())
-    }
-
     /// What a Worker's client refuses to be made for, and what it refuses to
     /// connect to, a line for each that is not as it should be.
     async fn refusals(connect: &Function, port: u16, failures: &mut Vec<String>) {
@@ -298,13 +253,8 @@ mod worker {
             spare,
             next: AtomicUsize::new(0),
         };
-        if let Err(failed) = stream_conformance().run(&peer).await
-            && !failed.cases().eq([LATE])
-        {
+        if let Err(failed) = stream_conformance().run(&peer).await {
             failures.push(failed.to_string());
-        }
-        if let Err(failed) = tls_that_fails_fails_what_waits_on_it(&peer).await {
-            failures.push(format!("{LATE}, as a Worker keeps it: {failed}"));
         }
         if let Err(failed) = websocket_conformance().run(&peer).await
             && !failed.cases().eq([UNSEEN])
