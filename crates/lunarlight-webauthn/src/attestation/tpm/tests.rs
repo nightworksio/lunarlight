@@ -263,17 +263,3 @@ fn a_name_s_attributes_are_each_a_type_and_a_value() {
     assert!(attributes(&name(&hex("310b30090601020c01780500"))).is_none());
     assert!(attributes(&name(&hex("3103310100"))).is_none());
 }
-
-#[test]
-fn a_reader_refuses_to_read_past_the_end() {
-    let mut reader = Reader { rest: &[1] };
-    assert_eq!(reader.u16(), None);
-    let mut reader = Reader { rest: &[1, 2, 3] };
-    assert_eq!(reader.u32(), None);
-    assert_eq!(reader.u16(), Some(0x0102));
-    assert_eq!(reader.end(), None);
-    let mut reader = Reader {
-        rest: &[0, 3, 1, 2],
-    };
-    assert_eq!(reader.sized(), None);
-}

@@ -17,6 +17,7 @@ use super::{
     signing_algorithm,
 };
 use crate::error::{Error, Kind};
+use crate::reader::Reader;
 use crate::record::Attestation;
 
 /// What a statement's `ver` names: the TPM specification it is signed
@@ -203,52 +204,15 @@ const fn signed_over(algorithm: Algorithm) -> Option<Hash> {
     }
 }
 
-/// The bytes of a TPM structure, read from the front, each read refused
-/// where too few are left.
-struct Reader<'a> {
-    rest: &'a [u8],
-}
-
-impl<'a> Reader<'a> {
-    /// The next `length` bytes.
-    fn take(&mut self, length: usize) -> Option<&'a [u8]> {
-        let (taken, rest) = self.rest.split_at_checked(length)?;
-        self.rest = rest;
-        Some(taken)
-    }
-
-    /// The next two bytes, as a number.
-    fn u16(&mut self) -> Option<u16> {
-        self.take(2)?.first_chunk().copied().map(u16::from_be_bytes)
-    }
-
-    /// The next four bytes, as a number.
-    fn u32(&mut self) -> Option<u32> {
-        let bytes: [u8; 4] = self.take(4)?.try_into().ok()?;
-        Some(u32::from_be_bytes(bytes))
-    }
-
-    /// The bytes of a sized buffer (`TPM2B_`): two bytes of length, then
-    /// that many.
-    fn sized(&mut self) -> Option<&'a [u8]> {
-        let length = self.u16()?;
-        self.take(usize::from(length))
-    }
-
-    /// A scheme: none, or one of `signing` with the hash it signs over.
-    fn scheme(&mut self, signing: u16) -> Option<()> {
-        match self.u16()? {
-            NULL => Some(()),
-            scheme if scheme == signing || (signing == RSASSA && scheme == RSAPSS) => {
-                numbered(self.u16()?).map(|_| ())
-            }
-            _ => None,
+/// A scheme `reader` reads next: none, or one of `signing` with the hash
+/// it signs over.
+fn scheme(reader: &mut Reader<'_>, signing: u16) -> Option<()> {
+    match reader.u16()? {
+        NULL => Some(()),
+        scheme if scheme == signing || (signing == RSASSA && scheme == RSAPSS) => {
+            numbered(reader.u16()?).map(|_| ())
         }
-    }
-
-    /// Nothing, where every byte was read.
-    fn end(&self) -> Option<()> {
-        self.rest.is_empty().then_some(())
+        _ => None,
     }
 }
 
@@ -265,7 +229,7 @@ impl Public {
     /// key on P-256 or P-384, with no symmetric algorithm, and nothing
     /// after it.
     fn read(area: &[u8]) -> Option<Self> {
-        let mut reader = Reader { rest: area };
+        let mut reader = Reader::new(area);
         let kind = reader.u16()?;
         let name_alg = reader.u16()?;
         let name = numbered(name_alg)?;
@@ -277,7 +241,7 @@ impl Public {
         }
         let key = match kind {
             RSA => {
-                reader.scheme(RSASSA)?;
+                scheme(&mut reader, RSASSA)?;
                 let bits = reader.u16()?;
                 let exponent = reader.u32()?.to_be_bytes();
                 let modulus = reader.sized()?;
@@ -292,7 +256,7 @@ impl Public {
                 PublicKey::rsa(modulus, exponent).ok()?
             }
             ECC => {
-                reader.scheme(ECDSA)?;
+                scheme(&mut reader, ECDSA)?;
                 let curve = match reader.u16()? {
                     NIST_P256 => Curve::P256,
                     NIST_P384 => Curve::P384,
@@ -334,7 +298,7 @@ impl<'a> Attest<'a> {
     /// What a `TPMS_ATTEST` of a key the TPM holds says, where it is one
     /// the TPM generated, and nothing follows it.
     fn read(info: &'a [u8]) -> Option<Self> {
-        let mut reader = Reader { rest: info };
+        let mut reader = Reader::new(info);
         if reader.u32()? != GENERATED || reader.u16()? != CERTIFY {
             return None;
         }

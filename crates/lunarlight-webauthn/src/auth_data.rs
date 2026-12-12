@@ -5,10 +5,7 @@ use lunarlight_cbor::{Document, Limits};
 use lunarlight_crypto::COSE_KEY_LIMITS;
 
 use crate::error::{Error, Kind};
-
-/// The bytes before the flags say what follows: the SHA-256 of the
-/// relying party's id, the flags and the signature counter.
-const FIXED: usize = 37;
+use crate::reader::Reader;
 
 /// The flag of a user who was present.
 const UP: u8 = 0x01;
@@ -74,24 +71,26 @@ impl<'a> AuthenticatorData<'a> {
 
     /// The authenticator data `bytes` hold, where they hold one.
     fn reading(bytes: &'a [u8]) -> Option<Self> {
-        let (fixed, rest) = bytes.split_at_checked(FIXED)?;
-        let (rp_id_hash, rest_of_fixed) = fixed.split_at_checked(32)?;
-        let (&flags, counter) = rest_of_fixed.split_first()?;
-        let sign_count = u32::from_be_bytes(counter.try_into().ok()?);
-        let (attested, rest) = if flags & AT == 0 {
-            (None, rest)
+        // The SHA-256 of the relying party's id, the flags and the
+        // signature counter say what follows.
+        let mut reader = Reader::new(bytes);
+        let rp_id_hash = reader.take(32)?;
+        let flags = reader.byte()?;
+        let sign_count = reader.u32()?;
+        let attested = if flags & AT == 0 {
+            None
         } else {
-            let (aaguid, rest) = rest.split_at_checked(16)?;
-            let (length, rest) = rest.split_at_checked(2)?;
-            let length = usize::from(u16::from_be_bytes(length.try_into().ok()?));
-            let (id, rest) = rest.split_at_checked(length)?;
+            let aaguid = reader.array()?;
+            let id = reader.sized()?;
             // Where the key ends is found within the bounds `lunarlight-crypto`
             // reads it within, so that a key found here is one it reads whole.
-            let key = Document::read_prefix(rest, COSE_KEY_LIMITS).ok()?.length();
-            let (key, rest) = rest.split_at_checked(key)?;
-            let aaguid = aaguid.try_into().ok()?;
-            (Some(Attested { aaguid, id, key }), rest)
+            let key = Document::read_prefix(reader.left(), COSE_KEY_LIMITS)
+                .ok()?
+                .length();
+            let key = reader.take(key)?;
+            Some(Attested { aaguid, id, key })
         };
+        let rest = reader.left();
         let extensions = if flags & ED == 0 {
             None
         } else {
