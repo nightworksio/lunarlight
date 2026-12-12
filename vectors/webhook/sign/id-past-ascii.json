@@ -13,19 +13,6 @@
     }
   },
   "expect": {
-    "ok": [
-      [
-        "webhook-signature",
-        "v1,wiMZ97wpw5Y9mlcqwxB3JnH2v15A41Z/AuzzgINC67w="
-      ],
-      [
-        "webhook-timestamp",
-        "1800000000"
-      ],
-      [
-        "webhook-id",
-        "msg_é"
-      ]
-    ]
+    "error": "unwritable"
   }
 }
