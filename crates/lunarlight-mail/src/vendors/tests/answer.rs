@@ -165,6 +165,7 @@ fn resend_names_its_refusal_by_its_name() {
     for (status, name, kind) in [
         (401, "missing_api_key", Kind::AuthFailed),
         (403, "invalid_api_key", Kind::AuthFailed),
+        (401, "validation_error", Kind::AuthFailed),
         (403, "validation_error", Kind::Refused),
         (422, "validation_error", Kind::Refused),
         (422, "invalid_attachment", Kind::Refused),
