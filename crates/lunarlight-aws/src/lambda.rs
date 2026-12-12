@@ -24,6 +24,7 @@
 //! header's value, every cookie and the body as a secret of a
 //! [`SecretText`], so the event is shown without them.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::net::IpAddr;
 
@@ -141,13 +142,16 @@ impl RequestPayload {
         let (cookie, others): (Vec<_>, Vec<_>) = pairs(&root, "headers")?
             .into_iter()
             .partition(|(name, _)| name.eq_ignore_ascii_case("cookie"));
-        let mut headers = Headers::received(others);
         let mut cookies: Vec<&str> = cookie.into_iter().map(|(_, value)| value).collect();
         cookies.extend(texts(&root, "cookies")?);
-        if !cookies.is_empty() {
-            let joined = Secret::new(cookies.join("; "));
-            headers.add("cookie", SecretText::secret(joined));
-        }
+        // The cookies are received as the rest are, as they arrived, and held
+        // as a secret: they are read, not sent, and a cookie no header could
+        // carry is the sender's to answer for, not one to drop unsaid.
+        let joined = (!cookies.is_empty()).then(|| ("cookie", Cow::Owned(cookies.join("; "))));
+        let others = others
+            .into_iter()
+            .map(|(name, value)| (name, Cow::Borrowed(value)));
+        let headers = Headers::received(others.chain(joined));
         let body = text(&root, "body")?.unwrap_or_default();
         let body = match member(&root, "isBase64Encoded").map(|node| node.value()) {
             None | Some(Value::Bool(false)) => body.as_bytes().to_vec(),
