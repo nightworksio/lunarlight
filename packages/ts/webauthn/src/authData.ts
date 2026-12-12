@@ -1,11 +1,11 @@
 // The authenticator data: what the authenticator says of a ceremony, and signs.
 
+import { ByteReader } from '@nightworksio/lunarlight-bytes';
 import { Document, Limits } from '@nightworksio/lunarlight-cbor';
 import { COSE_KEY_LIMITS } from '@nightworksio/lunarlight-crypto';
 
 import { MOST_EXTENSION_BYTES } from './bounds.ts';
-import { readOr } from './error.ts';
-import { Reader } from './reader.ts';
+import { readOr, refuse } from './error.ts';
 
 const UP = 0x01;
 const UV = 0x04;
@@ -76,7 +76,7 @@ export class AuthenticatorData {
      * written as their flags say, or something follows them.
      */
     static read(given: Uint8Array): AuthenticatorData {
-        const reader = new Reader(Uint8Array.from(given), 'authenticator_data');
+        const reader = new ByteReader(Uint8Array.from(given), () => refuse('authenticator_data'));
         const rpIdHash = reader.take(32);
         const flags = reader.byte();
         const signCount = reader.u32();
@@ -88,9 +88,9 @@ export class AuthenticatorData {
 }
 
 /** The passkey the attested data `reader` is at describes: its model, its id and its key. */
-function readAttested(reader: Reader): Attested {
+function readAttested(reader: ByteReader): Attested {
     const aaguid = reader.take(16);
-    const id = reader.take(reader.u16());
+    const id = reader.sized();
     // Where the key ends is found within the bounds the crypto package reads it within, so that a
     // key found here is one it reads whole.
     const length = readOr('authenticator_data', () =>
@@ -100,7 +100,7 @@ function readAttested(reader: Reader): Attested {
 }
 
 /** The extensions that are the rest of what `reader` reads: a CBOR map of them, each named by text. */
-function readExtensions(reader: Reader): Uint8Array<ArrayBuffer> {
+function readExtensions(reader: ByteReader): Uint8Array<ArrayBuffer> {
     const extensions = reader.take(reader.left().length);
     const root = readOr('authenticator_data', () =>
         Document.read(extensions, EXTENSION_LIMITS).root(),

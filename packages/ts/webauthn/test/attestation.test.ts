@@ -26,7 +26,6 @@ import {
 import { MOST_STATEMENTS, RelyingParty, WebAuthnError } from '../src/index.ts';
 import { STRENGTH } from '../src/record.ts';
 import { type Configuration, built as settingsOf } from '../src/settings.ts';
-import { Reader } from '../src/reader.ts';
 import {
     TPM_ATTRIBUTES,
     attributes,
@@ -451,41 +450,6 @@ describe('a TPM', () => {
         expect(attributes(name('3105300306012a'))).toBeUndefined();
         expect(attributes(name('310b30090601020c01780500'))).toBeUndefined();
         expect(attributes(name('3103310100'))).toBeUndefined();
-    });
-
-    test('reads no further than its bytes, and refuses each read that runs out', () => {
-        const reader = new Reader(Uint8Array.of(9, 1, 2, 3, 4, 5, 6, 7, 0, 1, 8, 7), 'pub_area');
-        expect([reader.byte(), reader.u16(), reader.u32()]).toEqual([9, 0x0102, 0x03040506]);
-        expect([reader.take(0), reader.left()]).toEqual([
-            new Uint8Array(),
-            Uint8Array.of(7, 0, 1, 8, 7),
-        ]);
-        expect(reader.take(1)).toEqual(Uint8Array.of(7));
-        expect(reader.sized()).toEqual(Uint8Array.of(8));
-        expect(
-            thrown(() => {
-                reader.end();
-            }),
-        ).toBe('pub_area');
-        expect(reader.take(1)).toEqual(Uint8Array.of(7));
-        expect(
-            thrown(() => {
-                reader.end();
-            }),
-        ).toBe('taken');
-        // A read past the end is refused, whatever the buffer holds beyond the bytes read.
-        const within = Uint8Array.of(0xff, 1, 2, 3, 0xff).subarray(1, 4);
-        for (const read of [
-            (from: Reader) => from.take(4),
-            (from: Reader) => from.u32(),
-            (from: Reader) => [from.u16(), from.u16()],
-            (from: Reader) => [from.take(3), from.byte()],
-            (from: Reader) => from.sized(),
-        ]) {
-            expect(thrown(() => read(new Reader(within, 'cert_info')))).toBe('cert_info');
-        }
-        expect(new Reader(within, 'cert_info').take(3)).toEqual(Uint8Array.of(1, 2, 3));
-        expect(new Reader(Uint8Array.of(0, 1, 2), 'cert_info').sized()).toEqual(Uint8Array.of(2));
     });
 });
 

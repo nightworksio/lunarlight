@@ -6,7 +6,7 @@
 // and nothing may follow either. A key that a TPM signs with carries no symmetric algorithm, and its
 // scheme, where it names one, is a signing scheme with its hash.
 
-import { joined, same } from '@nightworksio/lunarlight-bytes';
+import { ByteReader, joined, same } from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     type Curve,
@@ -31,7 +31,6 @@ import {
     signingAlgorithm,
 } from './attestation.ts';
 import { readOr, refuse } from './error.ts';
-import { Reader } from './reader.ts';
 import type { Attestation } from './record.ts';
 
 /** What a statement's `ver` names: the TPM specification it is signed under, 2.0. */
@@ -229,7 +228,7 @@ export function attributes(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuff
 }
 
 /** Reads a scheme from `reader`: none, or one of `signing` with the hash it signs over. */
-function scheme(reader: Reader, signing: number): void {
+function scheme(reader: ByteReader, signing: number): void {
     const named = reader.u16();
     if (named === NULL) {
         return;
@@ -255,7 +254,7 @@ export interface Public {
  * describes none. @internal
  */
 export function readPublic(area: Uint8Array<ArrayBuffer>): Public {
-    const reader = new Reader(area, 'pub_area');
+    const reader = new ByteReader(area, () => refuse('pub_area'));
     const kind = reader.u16();
     const nameAlg = reader.u16();
     const name = numbered(nameAlg) ?? reader.refuse();
@@ -278,7 +277,7 @@ export function readPublic(area: Uint8Array<ArrayBuffer>): Public {
 }
 
 /** The RSA key the rest of a `TPMT_PUBLIC` describes. */
-function rsa(reader: Reader): PublicKey {
+function rsa(reader: ByteReader): PublicKey {
     scheme(reader, RSASSA);
     const bits = reader.u16();
     const exponent = reader.take(4);
@@ -291,7 +290,7 @@ function rsa(reader: Reader): PublicKey {
 }
 
 /** The elliptic curve key the rest of a `TPMT_PUBLIC` describes. */
-function ecc(reader: Reader): PublicKey {
+function ecc(reader: ByteReader): PublicKey {
     scheme(reader, ECDSA);
     const curve = CURVES[reader.u16()] ?? reader.refuse();
     if (reader.u16() !== NULL) {
@@ -327,7 +326,7 @@ export interface Attest {
  * follows it. It throws a `WebAuthnError` of `cert_info` where it is not. @internal
  */
 export function readAttest(info: Uint8Array<ArrayBuffer>): Attest {
-    const reader = new Reader(info, 'cert_info');
+    const reader = new ByteReader(info, () => refuse('cert_info'));
     if (reader.u32() !== GENERATED || reader.u16() !== CERTIFY) {
         reader.refuse();
     }
