@@ -296,7 +296,21 @@ fn a_listing_outside_its_namespace_or_its_api_or_past_its_bound_is_refused() {
     flow.start();
     let two = repositories(&[("acme/a", false), ("acme/b", false)], None);
     assert_eq!(
-        flow.answer(response(200, &[], two)).unwrap_err().reason(),
+        flow.answer(response(200, &[], two.clone()))
+            .unwrap_err()
+            .reason(),
         Kind::TooMany
+    );
+    // As many as are read are taken.
+    let within = api(Registry::DockerHub).limits(Limits::new().listed(2));
+    let mut flow = within.namespace("acme").unwrap();
+    flow.start();
+    let found = done(flow.answer(response(200, &[], two)).unwrap()).unwrap();
+    assert_eq!(
+        names(found),
+        [
+            ("acme/a".to_owned(), Some(false)),
+            ("acme/b".to_owned(), Some(false)),
+        ]
     );
 }
