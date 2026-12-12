@@ -284,9 +284,10 @@ export class Grant {
      * It, saying who sends it by its `User-Agent`, `agent`: many services refuse a request that does
      * not say, and the rest can only complain to a sender they can name. {@link Grant.request}
      * throws `bad_setting` for an agent that http's `unwritable` refuses, one with a control
-     * character but a tab, which would end the header or start another, or with white space at an
-     * end; and for one that is empty, though a header may be, since a `User-Agent` names at least
-     * one product (RFC 9110, section 10.1.5); though another is given after it.
+     * character but a tab, which would end the header or start another, with white space at an end,
+     * or with a character past ASCII, which each client sends otherwise; and for one that is empty,
+     * though a header may be, since a `User-Agent` names at least one product (RFC 9110, section
+     * 10.1.5); though another is given after it.
      */
     identified(agent: string): Grant {
         const sent =
