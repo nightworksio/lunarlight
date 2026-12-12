@@ -1,0 +1,68 @@
+{
+  "component": "gateway",
+  "case": "slack/rate-limit-waits-to-the-millisecond-slack-names",
+  "input": {
+    "settings": {
+      "backoff": {
+        "first_ms": 100,
+        "longest_ms": 1000,
+        "jitter": false
+      }
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 0,
+        "answer": {
+          "status": 429,
+          "headers": [
+            [
+              "Retry-After",
+              "1.005"
+            ]
+          ]
+        }
+      },
+      {
+        "at_ms": 1004,
+        "tick": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "deadline_ms": null,
+        "out": [
+          {
+            "open": {
+              "headers": [
+                [
+                  "Content-Type",
+                  "application/x-www-form-urlencoded"
+                ],
+                [
+                  "Authorization",
+                  "Bearer slack-app-token"
+                ]
+              ],
+              "method": "POST",
+              "url": "https://slack.com/api/apps.connections.open"
+            }
+          }
+        ]
+      },
+      {
+        "deadline_ms": 1005,
+        "out": []
+      },
+      {
+        "deadline_ms": 1005,
+        "out": []
+      }
+    ]
+  }
+}
