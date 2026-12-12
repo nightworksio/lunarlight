@@ -48,7 +48,7 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
 A number, a list and a date are written as no locale's data says:
 `Formatter.localizes()` is `false`. A number has plain digits, a list has
 commas between its items, and a date cannot be written
-(`unsupported_operation`), as the PHP package answers without its extension.
+(`unsupported_operation`).
 Text is put in NFC by the runtime's own `String.prototype.normalize`.
 
 What is wrong with a message is a `MessageError`, and a message or a header

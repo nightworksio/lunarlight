@@ -14,8 +14,8 @@
  * - {@link PluralForms} reads the `Plural-Forms` of a PO header within bounds, evaluates it as
  *   gettext does, and holds it against CLDR's categories for a locale.
  *
- * Every error explains itself as a problem of `@nightworksio/lunarlight-problem`. The Rust and PHP
- * implementations answer the same cases, in `vectors/messageformat/`.
+ * Every error explains itself as a problem of `@nightworksio/lunarlight-problem`. The Rust crate
+ * and the PHP extension answer the same cases, in `vectors/messageformat/`.
  */
 
 export { type Finding, type FindingKind } from './checker.ts';
