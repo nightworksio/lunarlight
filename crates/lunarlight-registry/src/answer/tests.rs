@@ -117,4 +117,18 @@ fn an_answer_s_validators_are_its_etag_and_its_last_modified() {
     );
     assert_eq!(Validators::of(&response(200, &[], "")), Validators::none());
     assert_eq!(Validators::none(), Validators::default());
+    // One a request cannot carry back is not kept, and the request asks
+    // for the answer whatever it is.
+    let unsent = response(
+        200,
+        &[("ETag", "\"caf\u{e9}\""), ("Last-Modified", "Tue \u{1}")],
+        "",
+    );
+    let read = Validators::of(&unsent);
+    assert_eq!(read, Validators::none());
+    let asked = read.asked(Request::new(
+        Method::Get,
+        "https://registry.example/".into(),
+    ));
+    assert_eq!(asked.unsendable(), None);
 }

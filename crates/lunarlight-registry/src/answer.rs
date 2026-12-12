@@ -1,7 +1,7 @@
 //! What a registry answered: a body to read, or a refusal told by its kind.
 
 use jiff::Timestamp;
-use lunarlight_http::{Request, Response, status};
+use lunarlight_http::{Headers, Request, Response, status};
 use lunarlight_json::strict;
 use lunarlight_secret::withheld::Quoted;
 use serde::de::{DeserializeOwned, Error as _};
@@ -142,13 +142,15 @@ impl Validators {
         }
     }
 
-    /// The validators `response` carries.
+    /// The validators `response` carries, each where a request can carry it
+    /// back: a registry that answers an `ETag` past ASCII, as RFC 9110's
+    /// grammar of one lets it, would otherwise make every request asked
+    /// with it one that no client sends, where without it the request asks
+    /// for the answer whatever it is.
     pub(crate) fn of(response: &Response) -> Self {
         let header = |name| {
-            response
-                .headers
-                .get(name)
-                .map(|value| value.expose().to_string())
+            let value = response.headers.get(name)?.expose().to_string();
+            Headers::unwritable(name, &value).is_none().then_some(value)
         };
         Self {
             etag: header("etag"),
