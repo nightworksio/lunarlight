@@ -177,10 +177,9 @@
 //! A case of `unanswered/` is a way to go unanswered, by its `kind`:
 //! `unsendable`, `refused`, `unconnected`, `broken` or `timed_out`.
 //!
-//! - `unanswered/kind/…`: `expect` is
-//!   `{ "ok": { "unsent", "refused_before_sending", "connected" } }`,
-//!   whether the request provably never left, whether it was refused before
-//!   it left, and whether a connection was made.
+//! - `unanswered/kind/…`: `expect` is `{ "ok": { "unsent",
+//!   "refused_before_sending", "connected" } }`, whether the request never
+//!   left, was refused before it left, and made a connection.
 //! - `unanswered/error/…`: `input` adds `url`, the URL as plain text,
 //!   `reason`, the client's words, and `attempts`. `expect` is
 //!   `{ "ok": { "kind", "url", "reason", "attempts", "connected" } }`: the
@@ -718,14 +717,8 @@ mod runner {
 
     /// The answer to a vector of `case` below `unanswered/`.
     fn unanswered(case: &str, input: &Input) -> Json {
-        let kind = match input.kind.as_deref() {
-            Some("unsendable") => UnansweredKind::Unsendable,
-            Some("refused") => UnansweredKind::Refused,
-            Some("unconnected") => UnansweredKind::Unconnected,
-            Some("broken") => UnansweredKind::Broken,
-            Some("timed_out") => UnansweredKind::TimedOut,
-            other => panic!("no such way to go unanswered: {other:?}"),
-        };
+        let named = input.kind.as_deref().and_then(UnansweredKind::named);
+        let kind = named.unwrap_or_else(|| panic!("no way to go unanswered: {:?}", input.kind));
         if case.starts_with("unanswered/kind/") {
             return json!({ "ok": {
                 "unsent": kind.unsent(),
