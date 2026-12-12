@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/agent-past-ascii",
+  "input": {
+    "forge": "github",
+    "agent": "app/1.0 (café)",
+    "call": {
+      "pulls": {
+        "which": "open"
+      }
+    }
+  },
+  "expect": {
+    "error": "value",
+    "at": 12
+  }
+}
