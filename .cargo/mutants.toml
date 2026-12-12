@@ -80,6 +80,15 @@ exclude_re = [
     'lunarlight-crypto/src/der\.rs:\d+:\d+: replace \| with \^ in (Tag::identifier|tag|header|Reader<.a>::any)$',
     'lunarlight-crypto/src/x509\.rs:\d+:\d+: replace \| with \^ in (basic_constraints|dotted)$',
     'lunarlight-ip/src/carried\.rs:\d+:\d+: replace \| with \^ in Carried::of$',
+    # A time of a recurrence is moved by the latest override of it and
+    # those after it that starts before it. One that starts at it is an
+    # override of that time itself, which is passed over before: `<=`
+    # finds the same override as `<` for every time it is asked of.
+    'lunarlight-ical/src/expand\.rs:\d+:71: replace < with <= in Expanding<._>::recurring$',
+    # A wall clock at the end of a gap, the change's instant on its new
+    # offset, is that instant: the offsets near it read it first, so the
+    # search for the gap a wall clock is in is never asked of it.
+    'lunarlight-ical/src/zone\.rs:\d+:38: replace < with <= in Zone::instant$',
     # A frame's first byte is FIN with an opcode of four bits, and its second
     # the mask bit with a length code below 128: `^` gives the same bytes.
     'lunarlight-socket/src/frame\.rs:\d+:\d+: replace \| with \^ in frame$',
