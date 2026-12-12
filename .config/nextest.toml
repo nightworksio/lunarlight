@@ -13,3 +13,12 @@ fail-fast = false
 # profile.
 [profile.mutants]
 fail-fast = { max-fail = 1, terminate = "immediate" }
+
+# The tests of the gateway's driver that ask one wait at a time run first.
+# A mutant that makes the driver turn for ever without waiting holds every
+# test that drives a whole session, and those come first by name: with
+# them in every thread, the driver's own tests, which catch it at once,
+# would never start, and the mutant would time out.
+[[profile.mutants.overrides]]
+filter = 'package(lunarlight-gateway) & test(/^driven::tests::/)'
+priority = 100
