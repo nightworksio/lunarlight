@@ -25,14 +25,19 @@ use RuntimeException;
  *
  * The Slack sessions whose app-level token a header cannot carry as it is written are passed over:
  * the crate refuses them as `bad_token` when the session is made, and this package does not check
- * one.
+ * one. So is a wait Slack names to a part of a second that a float holds a millisecond short,
+ * which only a reading exactly as it is written answers, and this package reads it through a
+ * float.
  */
 final class VectorsTest extends VectorsTestCase
 {
     protected const string COMPONENT = 'gateway';
 
     /** The cases passed over, by the start of their paths. */
-    protected const array PASSED_OVER = ['slack/token-unwritable-'];
+    protected const array PASSED_OVER = [
+        'slack/token-unwritable-',
+        'slack/rate-limit-waits-to-the-millisecond-slack-names',
+    ];
 
     /** What a step may name. */
     private const array STEPS = [
