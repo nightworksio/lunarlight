@@ -33,6 +33,24 @@ use crate::field;
 pub struct Credential(Secret<String>);
 
 impl Credential {
+    /// What a component's own error says where a credential it was given
+    /// is no `Credential`. Each component names such a refusal by a kind of
+    /// its own, and every one of them says it in this one sentence, which
+    /// names nothing of the credential.
+    pub const REFUSED: &'static str =
+        "the credential is empty, or holds a character its header cannot carry as it is written";
+
+    /// What happened, what it means and what to do, where a credential is
+    /// no `Credential`: the problem [`CredentialError`] explains itself
+    /// with, and the one a component's own kind of that refusal explains
+    /// itself with, so that each says it alike.
+    pub const EXPLAINED: (&'static str, &'static str, &'static str) = (
+        "A credential could not be carried in a header as it is.",
+        "No request carries it, so it is sent nowhere.",
+        "Give it as it was issued, of printable ASCII and spaces with no space or line end at \
+         either end, as the detail says.",
+    );
+
     /// `credential`, checked. Its name, where it has one, stays with it, so
     /// a header made from it is redacted by that name.
     ///
@@ -42,14 +60,23 @@ impl Credential {
     /// printable ASCII or a space, or a space at an end, naming the byte
     /// it is at and never the credential.
     pub fn new(credential: Secret<String>) -> Result<Self, CredentialError> {
-        let text = credential.expose();
-        if text.is_empty() {
-            return Err(CredentialError::new(CredentialKind::Empty, 0));
-        }
-        match field::unwritten(text) {
-            Some(at) => Err(CredentialError::new(CredentialKind::Character, at)),
+        match Self::refusal(credential.expose()) {
+            Some(refused) => Err(refused),
             None => Ok(Self(credential)),
         }
+    }
+
+    /// Why `text` is no credential a header carries as it is, or `None`
+    /// where it is one: what [`new`](Self::new) refuses, for a caller that
+    /// asks only whether a text would do, as
+    /// [`Headers::unwritable`](crate::Headers::unwritable) answers for a
+    /// header.
+    #[must_use]
+    pub fn refusal(text: &str) -> Option<CredentialError> {
+        if text.is_empty() {
+            return Some(CredentialError::new(CredentialKind::Empty, 0));
+        }
+        field::unwritten(text).map(|at| CredentialError::new(CredentialKind::Character, at))
     }
 
     /// The header value that is the credential alone, such as an API

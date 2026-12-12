@@ -12,7 +12,7 @@ use crate::base::AuthorityError;
 use crate::call::{CallError, CallKind};
 use crate::capped::TooLong;
 use crate::cookie::CookieError;
-use crate::credential::CredentialError;
+use crate::credential::{Credential, CredentialError};
 use crate::headers::HeaderError;
 use crate::idempotency::IdempotencyKeyError;
 use crate::jar::JarError;
@@ -104,14 +104,8 @@ impl Explain for JarError {
 /// with, so the fault is one to take out where it is kept.
 impl Explain for CredentialError {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
-            code,
-            "A credential could not be carried in a header as it is.",
-            "No request carries it, so it is sent nowhere.",
-            "Give it as it was issued, of printable ASCII and spaces with no space or line \
-             end at either end, as the detail says.",
-        )
-        .with_detail(&self.to_string())
+        let (what, means, todo) = Credential::EXPLAINED;
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
 }
 

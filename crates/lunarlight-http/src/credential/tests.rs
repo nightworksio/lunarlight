@@ -66,3 +66,28 @@ fn a_credential_is_written_alone_or_under_its_scheme_and_shown_redacted() {
     assert_eq!(under.redacted(), "Bearer [REDACTED:TOKEN]");
     assert!(!format!("{credential:?}").contains("hunter2"));
 }
+
+#[test]
+fn a_refusal_is_asked_of_a_text_as_new_would_refuse_it() {
+    for text in ["a", "two words", "hunter2"] {
+        assert_eq!(Credential::refusal(text), None, "{text:?}");
+    }
+    for text in ["", "hunter2\n", " a", "caf\u{e9}"] {
+        assert_eq!(Credential::refusal(text), checked(text).err(), "{text:?}");
+    }
+}
+
+#[test]
+fn a_component_s_refusal_is_said_in_one_sentence_naming_nothing_of_it() {
+    assert_eq!(
+        Credential::REFUSED,
+        "the credential is empty, or holds a character its header cannot carry as it is written"
+    );
+    let (what, means, todo) = Credential::EXPLAINED;
+    assert_eq!(
+        what,
+        "A credential could not be carried in a header as it is."
+    );
+    assert_eq!(means, "No request carries it, so it is sent nowhere.");
+    assert!(todo.starts_with("Give it as it was issued"), "{todo}");
+}
