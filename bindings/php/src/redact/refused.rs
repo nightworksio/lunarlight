@@ -25,12 +25,14 @@ use crate::thrown::{self, Made};
 ///
 /// # Errors
 ///
-/// An `Error` where the bridge knows no such refusal, which none of these
-/// classes asks of it.
+/// An `Error` that names the kind where the bridge knows no such refusal,
+/// which none of these classes asks of it. It is made before it is known
+/// to be needed, as a closure for it would be code no refusal runs.
 fn words(kind: &str, about: &Value) -> PhpResult<String> {
+    let unanswered = failure::failed("the engine did not answer", kind);
     bridge::refused(kind, &about.to_string())
         .map(|refusal| refusal.message)
-        .map_err(|failure| failure::failed("the engine did not answer", &failure.message))
+        .or(Err(unanswered))
 }
 
 /// The refusal `fields` of `kind`, which is about nothing, in the engine's
@@ -151,12 +153,12 @@ impl InvalidRule {
     /// The rules the bridge reads are what the extension wrote, so a failure
     /// of a kind no `InvalidRule` has is the bridge's own, which no caller
     /// can have caused: an `Error` that names it.
-    pub(crate) fn thrown(failure: &Failure) -> PhpException {
+    pub(crate) fn thrown(failure: Failure) -> PhpException {
         // Made before it is known to be needed, as a refusal is rare and a
         // closure for it would be code no refusal runs.
-        let unknown = failure::failed("the redaction rules cannot be made", failure);
+        let unknown = failure::failed("the redaction rules cannot be made", &failure);
         let kind = Self::KINDS.into_iter().find(|kind| *kind == failure.kind);
-        let message = failure.message.clone();
+        let message = failure.message;
         kind.map_or(unknown, |kind| {
             Made::new(Self { kind: kind.into() }, message).thrown()
         })

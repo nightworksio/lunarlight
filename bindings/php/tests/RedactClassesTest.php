@@ -8,6 +8,7 @@ use ArrayObject;
 use DateTimeImmutable;
 use JsonSerializable;
 use Lunarlight\Native\Redact\Alike;
+use Lunarlight\Native\Redact\Gate;
 use Lunarlight\Native\Redact\Keys;
 use Lunarlight\Native\Redact\Redactor;
 use Lunarlight\Native\Redact\Report;
@@ -22,7 +23,7 @@ use TypeError;
  * The extension's redact classes beyond what the vectors ask: the sets of keys and shapes that
  * ship, a report as an application reads it, an object as JSON writes it, a date and a case kept
  * as they are, what cannot be read, an exception and bytes that are no text among the values,
- * and values compared as PHP holds them.
+ * values compared as PHP holds them, and a secret or a shape of another type refused by name.
  */
 final class RedactClassesTest extends TestCase
 {
@@ -153,14 +154,35 @@ final class RedactClassesTest extends TestCase
             $deepest = [$deepest];
         }
         self::assertNull($alike->difference($deepest, $deepest));
-        try {
-            $alike->difference([$deepest], [$deepest]);
-            self::fail('a value deeper than the engine reads was compared');
-        } catch (TypeError $refused) {
-            self::assertSame(
-                'the value is no JSON the engine reads; the package compares it with its own code',
-                $refused->getMessage(),
-            );
+        foreach ([
+            'a value deeper than the engine reads' => [$deepest],
+            'a name that is not UTF-8' => ["\xFF" => 1],
+        ] as $what => $unread) {
+            try {
+                $alike->difference($unread, $unread);
+                self::fail("{$what} was compared");
+            } catch (TypeError $refused) {
+                self::assertSame(
+                    'the value is no JSON the engine reads; the package compares it with its own code',
+                    $refused->getMessage(),
+                    $what,
+                );
+            }
+        }
+    }
+
+    public function testASecretOrAShapeOfAnotherTypeIsRefusedByName(): void
+    {
+        foreach ([
+            'a secret is not UTF-8; the package looks for it with its own code' => static fn(): Gate => new Gate([1]),
+            'a shape was expected' => static fn(): Redactor => new Redactor(shapes: [Keys::none()]),
+        ] as $message => $refused) {
+            try {
+                $refused();
+                self::fail("{$message}, and it was taken");
+            } catch (TypeError $error) {
+                self::assertSame($message, $error->getMessage());
+            }
         }
     }
 }

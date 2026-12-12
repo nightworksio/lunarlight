@@ -108,7 +108,7 @@ impl<'a> Walk<'a> {
         let decoded;
         let value = match value.object() {
             Some(thrown) if is_throwable(thrown) => {
-                described = describe(value)?;
+                described = describe(thrown)?;
                 &described
             }
             None if value.array().is_some() => value,
@@ -222,13 +222,13 @@ impl<'a> Walk<'a> {
     ///
     /// # Errors
     ///
-    /// A `TooMany` where the engine refuses it, which it does
-    /// for no value of one field.
+    /// An `Error` where the engine refuses it, which it does for no value
+    /// of one field: the failure is the bridge's own. It is made before it
+    /// is known to be needed, as a closure for it would be code no field
+    /// runs.
     fn asked(&self, field: &Value) -> Result<(Value, Fired), PhpException> {
-        let answer = self
-            .engine
-            .value(&field.to_string())
-            .map_err(|_| too_many())?;
+        let refused = failure::failed("a value cannot be redacted", REFUSED);
+        let answer = self.engine.value(&field.to_string()).or(Err(refused))?;
         // The engine answers an object of one field for one.
         let Valued { value, report } = json::typed(answer)?;
         Ok((value.into_values().next().unwrap_or_default(), report))
@@ -267,14 +267,21 @@ pub(super) fn scalar(value: &Zval) -> Option<Value> {
 /// The PHP value of a scalar the engine answered, as `json::php` writes one.
 /// The engine answers a scalar for a scalar, so a list or a map here is the
 /// engine having answered another question, and is an `Error`.
+///
+/// The `Error` is made before it is known to be needed, as a closure for it
+/// would be code no value runs.
 fn php_of(value: &Value) -> Result<Zval, PhpException> {
-    let other = || failure::failed("a value cannot be redacted", ANOTHER);
+    let other = failure::failed("a value cannot be redacted", ANOTHER);
     let scalar = Some(value).filter(|value| !(value.is_array() || value.is_object()));
-    scalar.ok_or_else(other).and_then(json::php)
+    scalar.ok_or(other).and_then(json::php)
 }
 
 /// Why a scalar is not redacted where the engine answers a list or a map.
 const ANOTHER: &str = "the engine answered a scalar with a list or a map";
+
+/// Why a value of one field was not redacted: the engine refused it, which
+/// it does only for a value of more values than it reads.
+const REFUSED: &str = "the engine refused a value of one field";
 
 /// The bytes of an array's key, as PHP's `(string)` writes it. A key of
 /// PHP's own holds bytes, which may be no text; any other is written as
@@ -322,10 +329,7 @@ fn json(value: &Zval) -> Option<Zval> {
 
 /// An exception as its class, its message and where it was thrown, without
 /// the arguments of its trace, and the one before it.
-fn describe(thrown: &Zval) -> Result<Zval, PhpException> {
-    let object = thrown
-        .object()
-        .ok_or_else(|| failure::type_error("an exception was expected"))?;
+fn describe(object: &ZendObject) -> Result<Zval, PhpException> {
     let call = |method: &str| {
         object
             .try_call_method(method, vec![])

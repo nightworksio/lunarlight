@@ -66,7 +66,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 
 /// The `InvalidRule` for a rule that cannot be made, in the engine's
 /// words.
-fn invalid(failure: &Failure) -> PhpException {
+fn invalid(failure: Failure) -> PhpException {
     InvalidRule::thrown(failure)
 }
 
@@ -169,7 +169,7 @@ impl Shape {
         // a request it refuses names a checksum there is none of.
         bridge::check_shape(&rule.to_string()).map_err(|failure| match failure.kind {
             Failure::REQUEST => refused(&failure),
-            _ => invalid(&failure),
+            _ => invalid(failure),
         })?;
         Ok(Self {
             rule,
@@ -183,7 +183,7 @@ impl Shape {
     ///
     /// An `InvalidRule`, which none of them is.
     pub fn standard() -> PhpResult<Vec<Self>> {
-        let names = bridge::standard().map_err(|failure| invalid(&failure))?;
+        let names = bridge::standard().map_err(invalid)?;
         let names: Vec<String> = json::typed(names)?;
         Ok(names
             .into_iter()

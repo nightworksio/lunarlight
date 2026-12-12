@@ -52,7 +52,11 @@ impl Alike {
     pub fn difference(&self, held: &Zval, taken: &Zval) -> PhpResult<Option<Vec<String>>> {
         let held = self::json(held, 0)?.to_string();
         let taken = self::json(taken, 0)?.to_string();
-        let pointers = self.0.difference(&held, &taken).map_err(|_| unread())?;
+        // What is compared is JSON no deeper than the bridge reads, so it
+        // refuses none: the refusal is made before it is known to be needed,
+        // as a closure for it would be code no comparison runs.
+        let refused = unread();
+        let pointers = self.0.difference(&held, &taken).or(Err(refused))?;
         json::typed(pointers)
     }
 }

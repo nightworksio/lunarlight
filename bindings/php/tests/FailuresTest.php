@@ -53,6 +53,7 @@ final class FailuresTest extends TestCase
         foreach ([
             [["\xFF secret"], 'a known value'],
             [["\xFF" => 'secret'], 'the name of a known value'],
+            [["\xFF" => ['secret']], 'the name of a known value'],
         ] as [$known, $what]) {
             try {
                 new Redactor(known: $known);

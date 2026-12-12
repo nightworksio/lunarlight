@@ -44,7 +44,7 @@ impl Gate {
         }
         bridge::Gate::new(&Value::Array(given).to_string())
             .map(Self)
-            .map_err(|failure| invalid(&failure))
+            .map_err(invalid)
     }
 
     /// Whether `text` holds a secret, however it is written in it.

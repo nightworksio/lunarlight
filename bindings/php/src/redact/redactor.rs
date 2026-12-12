@@ -99,8 +99,7 @@ impl Redactor {
             }
         }
         rules.insert("known".to_owned(), Value::Array(secrets));
-        let engine = bridge::Redactor::new(&Value::Object(rules).to_string())
-            .map_err(|failure| invalid(&failure))?;
+        let engine = bridge::Redactor::new(&Value::Object(rules).to_string()).map_err(invalid)?;
         Ok(Self { engine, marker })
     }
 
