@@ -480,8 +480,9 @@ impl Flow for Exists<'_> {
     /// [`Kind::Redirected`] where the client handed back a redirect, as
     /// [`Blob`] is refused; [`Kind::WrongDigest`] where the registry names
     /// the blob by another digest; [`Kind::Malformed`] where it holds the
-    /// blob and says no length; and [`Kind::Answered`] where it answers a
-    /// status that says neither.
+    /// blob and announces no one length of it, as
+    /// [`Response::announced_length`] reads one; and [`Kind::Answered`]
+    /// where it answers a status that says neither.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let response = match self.asking.answer(self.session, response)? {
             Answer::Send(request) => return Ok(Step::Send(request)),
@@ -508,20 +509,13 @@ impl Flow for Exists<'_> {
         {
             return Err(Error::new(Kind::WrongDigest));
         }
+        // The length a `GET` of the blob would carry, which the answer to a
+        // `HEAD` names, read as every answer's is.
         let length = response
-            .headers
-            .get("content-length")
-            .and_then(|length| digits(&length.expose()))
+            .announced_length()
             .ok_or_else(|| Error::new(Kind::Malformed))?;
         Ok(Step::Done(Some(length)))
     }
-}
-
-/// `text` read as a length: decimal digits alone, as HTTP writes one.
-fn digits(text: &str) -> Option<u64> {
-    let text = text.trim();
-    let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    digits.then(|| text.parse().ok()).flatten()
 }
 
 #[cfg(test)]

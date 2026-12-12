@@ -495,6 +495,18 @@ fn a_blob_is_asked_after_with_a_head_and_found_by_its_length() {
     let stored = response(200, &[("Content-Length", "2")], b"");
     let (found, _) = driven(session.exists(&digest), vec![stored]);
     assert_eq!(found, Ok(Some(2)));
+    // One length, named more than once, is that length.
+    for repeated in [
+        response(200, &[("Content-Length", "2, 2")], b""),
+        response(
+            200,
+            &[("Content-Length", "2"), ("Content-Length", "2")],
+            b"",
+        ),
+    ] {
+        let (found, _) = driven(session.exists(&digest), vec![repeated]);
+        assert_eq!(found, Ok(Some(2)));
+    }
     let (found, _) = driven(session.exists(&digest), vec![response(404, &[], b"")]);
     assert_eq!(found, Ok(None));
 }
@@ -528,6 +540,19 @@ fn a_blob_that_is_not_as_asked_or_has_no_length_is_refused() {
         ),
         (
             response(200, &[("Content-Length", "99999999999999999999")], b""),
+            Kind::Malformed,
+        ),
+        (
+            response(200, &[("Content-Length", "2, 3")], b""),
+            Kind::Malformed,
+        ),
+        // The length of a body that a client decodes is not the blob's.
+        (
+            response(
+                200,
+                &[("Content-Length", "2"), ("Content-Encoding", "gzip")],
+                b"",
+            ),
             Kind::Malformed,
         ),
         (response(500, &[], b""), Kind::Answered),
