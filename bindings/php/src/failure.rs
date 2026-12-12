@@ -43,7 +43,10 @@ use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 ///
 /// An `Error` where the class is not loaded, and whatever the method throws.
 pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
-    let callable = ZendCallable::try_from_name(method).map_err(|_| failed(MISSING, method))?;
+    // Made before it is known to be needed, as every PHP has what the
+    // extension calls, and a closure for it would be code no call runs.
+    let missing = failed(MISSING, method);
+    let callable = ZendCallable::try_from_name(method).or(Err(missing))?;
     callable.try_call(arguments).map_err(|_| thrown())
 }
 
@@ -55,7 +58,8 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
 /// An `Error` where the class is not loaded, and whatever its constructor
 /// throws.
 pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
-    let entry = ClassEntry::try_find(class).ok_or_else(|| failed(MISSING, class))?;
+    // Made before it is known to be needed, as `call`'s.
+    let entry = ClassEntry::try_find(class).ok_or(failed(MISSING, class))?;
     let object = ZendObject::new(entry);
     // The classes made here are PHP's own and the extension's, whose
     // constructors throw for none of the arguments they are given.
