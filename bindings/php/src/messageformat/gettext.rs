@@ -6,7 +6,7 @@
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendStr, Zval};
+use ext_php_rs::types::Zval;
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::messageformat as bridge;
 
@@ -32,9 +32,7 @@ fn unevaluable(failure: &Failure) -> PhpException {
     if failure.kind == NOT_A_COUNT {
         return refused(failure);
     }
-    let mut kind = Zval::new();
-    kind.set_zend_string(ZendStr::new(failure.kind, false));
-    UNEVALUABLE.thrown(&failure.message, vec![kind])
+    UNEVALUABLE.of_kind(failure)
 }
 
 /// What a `Plural-Forms` field says: how many forms a language has, and

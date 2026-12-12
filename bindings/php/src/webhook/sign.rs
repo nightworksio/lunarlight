@@ -1,6 +1,8 @@
 //! `Lunarlight\Native\Webhook\PrivateKey` and `Signer`: the sending side of
 //! the component, over the bridge's `sign`.
 
+use std::convert::identity;
+
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
@@ -139,14 +141,13 @@ impl Signer {
 /// The `Unsigned` for what the bridge would not sign, of its reason, in the
 /// engine's words.
 ///
-/// The reasons are the enum the extension declares from the engine's own,
-/// so a failure of a reason PHP knows none of is the bridge's own, a request
-/// it could not read, which no caller can have caused: an `Error` that
-/// names its kind.
+/// A failure of a reason PHP knows none of is an `Error` that names its
+/// kind, as `failure::case` says.
 fn unsigned(failure: &Failure) -> PhpException {
-    // Made before it is known to be needed, as a refusal is rare and a
-    // closure for it would be code no refusal runs.
-    let unknown = failure::failed("the engine would not sign for no reason PHP knows", failure);
     let reason = UnsignedReason::try_from(failure.kind).ok();
-    reason.map_or(unknown, |reason| Unsigned::thrown(reason, &failure.message))
+    let why = "the engine would not sign for no reason PHP knows";
+    let reason = failure::case(failure, why, reason);
+    reason.map_or_else(identity, |reason| {
+        Unsigned::thrown(reason, &failure.message)
+    })
 }

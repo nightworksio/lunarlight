@@ -21,7 +21,7 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendHashTable, ZendStr, Zval};
+use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::statement as bridge;
 use serde_json::{Map, Value, json};
@@ -222,7 +222,5 @@ fn unreadable(failure: &Failure) -> PhpException {
     if failure.kind == Failure::REQUEST {
         return refused(failure);
     }
-    let mut kind = Zval::new();
-    kind.set_zend_string(ZendStr::new(failure.kind, false));
-    UNREADABLE.thrown(&failure.message, vec![kind])
+    UNREADABLE.of_kind(failure)
 }

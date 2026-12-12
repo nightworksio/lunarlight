@@ -18,12 +18,16 @@ use ext_php_rs::convert::IntoZval;
 ))]
 use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
+#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+use ext_php_rs::exception::PhpResult;
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::flags::{ClassFlags, PropertyFlags};
 #[cfg(any(feature = "redact", feature = "webhook"))]
 use ext_php_rs::types::ZendCallable;
 #[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
 use ext_php_rs::types::ZendObject;
+#[cfg(any(feature = "messageformat", feature = "statement"))]
+use ext_php_rs::types::ZendStr;
 #[cfg(any(
     feature = "messageformat",
     feature = "redact",
@@ -34,6 +38,14 @@ use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ce;
 #[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+use lunarlight_bridge::Failure;
 
 #[cfg(any(feature = "redact", feature = "webhook"))]
 /// What `method`, a static method written as `Class::method`, answers for
@@ -143,8 +155,62 @@ pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
 /// handed is not what it takes, in the bridge's words: a tag that is no
 /// tag, a syntax, a spelling, a format or a count there is not, options no
 /// reader takes.
-pub(crate) fn refused(failure: &lunarlight_bridge::Failure) -> PhpException {
+pub(crate) fn refused(failure: &Failure) -> PhpException {
     value_error(failure.message.clone())
+}
+
+#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+/// What the bridge answers when asked what the engine says of a kind: the
+/// refusal it made, or the words alone.
+pub(crate) trait Said {
+    /// The words.
+    fn said(self) -> String;
+}
+
+#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+impl Said for Failure {
+    fn said(self) -> String {
+        self.message
+    }
+}
+
+#[cfg(feature = "webhook")]
+impl Said for String {
+    fn said(self) -> String {
+        self
+    }
+}
+
+#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+/// What the engine says of `kind`, from what a component of the bridge
+/// `answered` when asked it: a refusal, or a time a refusal names.
+///
+/// # Errors
+///
+/// An `Error` that names `kind` where the bridge knows no such kind, which
+/// no case or class of the extension's own asks it of. It is made before it
+/// is known to be needed, as a closure for it would be code no refusal
+/// runs.
+pub(crate) fn words(kind: &str, answered: Result<impl Said, Failure>) -> PhpResult<String> {
+    let unanswered = failed("the engine did not answer", kind);
+    answered.map(Said::said).or(Err(unanswered))
+}
+
+#[cfg(any(feature = "locale", feature = "webhook"))]
+/// `case`, what the extension's own enums call the kind of `failure`, or,
+/// where they call it nothing, an `Error` that says `why` and names the
+/// failure.
+///
+/// # Errors
+///
+/// That `Error`. The extension's enums are declared from the engine's own,
+/// so a failure of a kind no case is is the bridge's own, a request it
+/// could not read or a question no host was asked, which no caller can have
+/// caused. It is made before it is known to be needed, as a refusal is rare
+/// and a closure for it would be code no refusal runs.
+pub(crate) fn case<C>(failure: &Failure, why: &str, case: Option<C>) -> PhpResult<C> {
+    let unknown = failed(why, failure);
+    case.ok_or(unknown)
 }
 
 #[cfg(any(feature = "messageformat", feature = "statement"))]
@@ -189,6 +255,15 @@ impl Exception {
             });
         }
         class.register()
+    }
+
+    /// One of `failure`, with its message, and its kind, such as
+    /// `malformed`, for its one field: a text of the bridge's own, which PHP
+    /// takes as it is.
+    pub(crate) fn of_kind(&self, failure: &Failure) -> PhpException {
+        let mut kind = Zval::new();
+        kind.set_zend_string(ZendStr::new(failure.kind, false));
+        self.thrown(&failure.message, vec![kind])
     }
 
     /// One, with `message`, and `values` for its fields in their order.

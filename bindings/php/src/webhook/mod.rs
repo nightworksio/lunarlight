@@ -30,6 +30,8 @@ mod time;
 mod unsigned;
 mod verified;
 
+use std::convert::identity;
+
 use ext_php_rs::binary::Binary;
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
@@ -94,18 +96,15 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 /// The `Refused` for what the bridge refused, of its reason, with what it
 /// is about and which time is not accepted, in the engine's words.
 ///
-/// The reasons and the times are the enums the extension declares from the
-/// engine's own, so a failure of a reason or a time PHP knows none of is the
-/// bridge's own, a request it could not read or a question no host was
-/// asked, which no caller can have caused: an `Error` that names its kind.
+/// A failure of a reason or a time PHP knows none of is an `Error` that names
+/// its kind, as `failure::case` says.
 fn refusal(failure: &Failure) -> PhpException {
     let said = |name: &str| failure.detail.get(name).and_then(Value::as_str);
-    // Made before it is known to be needed, as a refusal is rare and a
-    // closure for it would be code no refusal runs.
-    let unknown = failure::failed("the engine refused for no reason PHP knows", failure);
     let reason = Reason::try_from(failure.kind).ok();
     let timing = said("timing").map(Timing::try_from).transpose().ok();
-    reason.zip(timing).map_or(unknown, |(reason, timing)| {
+    let why = "the engine refused for no reason PHP knows";
+    let case = failure::case(failure, why, reason.zip(timing));
+    case.map_or_else(identity, |(reason, timing)| {
         Refused::thrown(
             reason,
             said("what").map(str::to_owned),

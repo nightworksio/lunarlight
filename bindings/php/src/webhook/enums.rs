@@ -272,9 +272,7 @@ extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
     }
     let said = cases::this::<Timing>(call).and_then(|timing| {
         let kind: &str = timing.into();
-        // Made before it is known to be needed, as `words`' is.
-        let unanswered = failure::failed(UNANSWERED, kind);
-        bridge::timing(kind).or(Err(unanswered))
+        failure::words(kind, bridge::timing(kind))
     });
     cases::answer(answered, said);
 }
@@ -318,15 +316,11 @@ extern "C" fn message(call: &mut ExecuteData, answered: &mut Zval) {
 /// # Errors
 ///
 /// An `Error` that names the reason where the bridge knows no such
-/// refusal, which no case of the enum is. It is made before it is known to
-/// be needed, as a closure for it would be code no refusal runs.
+/// refusal, which no case of the enum is.
 pub(crate) fn words(reason: Reason, what: &str, timing: Option<Timing>) -> PhpResult<String> {
     let kind: &str = reason.into();
-    let unanswered = failure::failed(UNANSWERED, kind);
     let about = json!({ "what": what, "timing": timing.map(<&str>::from) });
-    bridge::refused(kind, &about.to_string())
-        .map(|refusal| refusal.message)
-        .or(Err(unanswered))
+    failure::words(kind, bridge::refused(kind, &about.to_string()))
 }
 
 #[cfg(feature = "webhook-sign")]
@@ -346,16 +340,8 @@ extern "C" fn unsigned_message(call: &mut ExecuteData, answered: &mut Zval) {
 /// # Errors
 ///
 /// An `Error` that names the reason where the bridge knows no such
-/// refusal, which no case of the enum is, made before it is known to be
-/// needed, as `words`' is.
+/// refusal, which no case of the enum is.
 pub(crate) fn unsigned_words(reason: UnsignedReason) -> PhpResult<String> {
     let kind: &str = reason.into();
-    let unanswered = failure::failed(UNANSWERED, kind);
-    bridge::refused_to_sign(kind)
-        .map(|refusal| refusal.message)
-        .or(Err(unanswered))
+    failure::words(kind, bridge::refused_to_sign(kind))
 }
-
-/// Why the bridge did not know a case of the extension's own, which no
-/// caller can have caused.
-const UNANSWERED: &str = "the engine did not answer";

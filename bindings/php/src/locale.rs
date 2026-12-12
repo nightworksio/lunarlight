@@ -13,6 +13,8 @@ mod fault;
 mod spelling;
 mod tag_error;
 
+use std::convert::identity;
+
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
@@ -43,20 +45,17 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 /// it names one, in the engine's words.
 ///
 /// What the bridge reads of a tag is what the extension wrote, a list of
-/// texts or a case of `Spelling`, and its faults are the enum the extension
-/// declares from the engine's own. So a failure of a kind PHP knows no
-/// fault of is the bridge's own, which no caller can have caused: an
-/// `Error` that names it.
+/// texts or a case of `Spelling`, so a failure of a kind PHP knows no fault
+/// of is an `Error` that names it, as `failure::case` says.
 fn refusal(failure: Failure) -> PhpException {
-    // Made before it is known to be needed, as a refusal is rare and a
-    // closure for it would be code no refusal runs.
-    let unknown = failure::failed("the engine refused a tag for no fault PHP knows", &failure);
     // A fault that names no part of the tag, as a tag that is too long, has
     // no subtag to give.
     let subtag = failure.detail.get("subtag").and_then(Json::as_str);
     let subtag = subtag.map(str::to_owned);
     let fault = Fault::try_from(failure.kind).ok();
-    fault.map_or(unknown, |fault| {
+    let why = "the engine refused a tag for no fault PHP knows";
+    let fault = failure::case(&failure, why, fault);
+    fault.map_or_else(identity, |fault| {
         TagError::thrown(fault, subtag, failure.message)
     })
 }

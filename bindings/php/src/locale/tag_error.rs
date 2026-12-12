@@ -62,15 +62,11 @@ impl TagError {
 /// # Errors
 ///
 /// An `Error` that names the fault where the bridge knows no such refusal,
-/// which no case of `Fault` is. It is made before it is known to be
-/// needed, as a closure for it would be code no refusal runs.
+/// which no case of `Fault` is.
 fn words(fault: Fault, subtag: Option<&str>) -> PhpResult<String> {
     let kind: &str = fault.into();
-    let unanswered = failure::failed("the engine did not answer", kind);
     let about = json!({ "subtag": subtag.unwrap_or_default() });
-    bridge::refused(kind, &about.to_string())
-        .map(|refusal| refusal.message)
-        .or(Err(unanswered))
+    failure::words(kind, bridge::refused(kind, &about.to_string()))
 }
 
 /// Adds `TagError`'s constructor to its class.

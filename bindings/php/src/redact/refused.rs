@@ -26,13 +26,9 @@ use crate::thrown::{self, Made};
 /// # Errors
 ///
 /// An `Error` that names the kind where the bridge knows no such refusal,
-/// which none of these classes asks of it. It is made before it is known
-/// to be needed, as a closure for it would be code no refusal runs.
+/// which none of these classes asks of it.
 fn words(kind: &str, about: &Value) -> PhpResult<String> {
-    let unanswered = failure::failed("the engine did not answer", kind);
-    bridge::refused(kind, &about.to_string())
-        .map(|refusal| refusal.message)
-        .or(Err(unanswered))
+    failure::words(kind, bridge::refused(kind, &about.to_string()))
 }
 
 /// The refusal `fields` of `kind`, which is about nothing, in the engine's
