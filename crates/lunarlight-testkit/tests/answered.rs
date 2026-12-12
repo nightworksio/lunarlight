@@ -11,7 +11,7 @@ mod answered {
     use serde_json::json;
 
     use lunarlight_testkit::vectors::{
-        SEAM, Vector, answer_vectors, answer_vectors_with, without_seams,
+        Bounds, SEAM, Vector, answer_vectors, answer_vectors_with, without_seams,
     };
 
     /// A directory of `files` for the test `case`, written afresh each run.
@@ -167,5 +167,30 @@ mod answered {
             (vector.expect, vector.input)
         });
         assert_eq!(none.unwrap_err().to_string(), "there was no case to answer");
+    }
+
+    /// A reader's limits: the most bytes, then the deepest, each its own
+    /// where it is not set.
+    #[derive(Debug, PartialEq)]
+    struct Limits(usize, usize);
+
+    impl Default for Limits {
+        fn default() -> Self {
+            Self(1024, 16)
+        }
+    }
+
+    #[test]
+    fn the_bounds_a_vector_sets_are_set_on_the_reader_s_own_limits() {
+        let set = |given| {
+            Bounds::set(
+                given,
+                |limits: Limits, bytes| Limits(bytes, limits.1),
+                |limits: Limits, depth| Limits(limits.0, depth),
+            )
+        };
+        let given: Bounds = serde_json::from_value(json!({ "bytes": 64, "depth": 2 })).unwrap();
+        assert_eq!(set(Some(given)), Limits(64, 2));
+        assert_eq!(set(None), Limits(1024, 16));
     }
 }

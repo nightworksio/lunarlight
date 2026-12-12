@@ -35,6 +35,8 @@ enum Flaw {
     SignsPrivateShort,
     /// It signs one message another way each time.
     SignsAtRandom,
+    /// It signs over SHA-1, which is only ever checked.
+    SignsOverSha1,
     /// It opens a value for whatever purpose and data it is asked.
     IgnoresTheSealing,
     /// It seals with the nonce it sealed with before.
@@ -144,6 +146,9 @@ impl Signer for Flawed {
                 algorithm: Algorithm::EcdsaP256Sha256,
                 ..
             }) if self.is(Flaw::SignsUnderEcdsaWithAnyKey) => vec![0; 64],
+            Err(CryptoError::Unsupported {
+                algorithm: Algorithm::RsaPkcs1Sha1,
+            }) if self.is(Flaw::SignsOverSha1) => vec![0; 256],
             signed => signed?,
         };
         if self.is(Flaw::SignsShort)
@@ -510,6 +515,10 @@ const EXPECTED: &[(Flaw, &[&str])] = &[
     (
         Flaw::HoldsUnreadable,
         &["a signature that cannot be read does not hold"],
+    ),
+    (
+        Flaw::SignsOverSha1,
+        &["an algorithm that is checked and never made is not signed with"],
     ),
     (
         Flaw::SignsShort,
