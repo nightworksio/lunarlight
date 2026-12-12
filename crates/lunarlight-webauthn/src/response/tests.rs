@@ -136,6 +136,17 @@ fn a_registration_that_is_not_a_response_is_refused() {
             "response"
         );
     }
+    // A response of the most bytes is read, and one a byte longer is not.
+    let mut longest = registration(&json!({}), &json!({}));
+    longest.resize(MOST_RESPONSE_BYTES, b' ');
+    assert!(RegistrationResponse::from_json(&longest).is_ok());
+    longest.push(b' ');
+    assert_eq!(
+        RegistrationResponse::from_json(&longest)
+            .unwrap_err()
+            .kind(),
+        "response"
+    );
 }
 
 #[test]

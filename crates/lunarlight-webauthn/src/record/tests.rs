@@ -35,10 +35,13 @@ fn a_record_is_written_as_json_in_the_order_of_its_names_and_read_back() {
     let mut found = record;
     found.transports = vec!["hybrid".to_owned(), "internal".to_owned()];
     found.discoverable = Some(true);
-    assert_eq!(
-        CredentialRecord::from_json(found.to_json().as_bytes()),
-        Ok(found)
-    );
+    found.backup_eligible = false;
+    found.backup_state = false;
+    let read = CredentialRecord::from_json(found.to_json().as_bytes()).unwrap();
+    assert_eq!(read, found);
+    assert_eq!(read.transports(), ["hybrid", "internal"]);
+    assert_eq!(read.discoverable(), Some(true));
+    assert!(!read.backup_eligible() && !read.backup_state());
 }
 
 #[test]
@@ -103,6 +106,17 @@ fn a_member_a_record_does_not_write_is_passed_over_and_one_it_needs_is_not() {
             "record"
         );
     }
+    // A record of the most bytes is read, and one a byte longer is not.
+    let record = SELF.record(&party(""));
+    let json = record.to_json();
+    let longest = format!("{json}{}", " ".repeat(MOST_RECORD_BYTES - json.len()));
+    assert_eq!(CredentialRecord::from_json(longest.as_bytes()), Ok(record));
+    assert_eq!(
+        CredentialRecord::from_json(format!("{longest} ").as_bytes())
+            .unwrap_err()
+            .kind(),
+        "record"
+    );
 }
 
 /// The key of `SELF`'s record.

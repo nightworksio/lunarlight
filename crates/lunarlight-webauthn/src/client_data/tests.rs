@@ -1,14 +1,18 @@
 use super::*;
 use crate::testing::party;
 
-/// What `party` answers for client data that writes `more` after its
-/// type, a challenge of `[1; 16]` and its origin.
-fn checked(party: &RelyingParty, more: &str) -> Result<(), &'static str> {
-    let json = format!(
+/// Client data that writes `more` after its type, a challenge of
+/// `[1; 16]` and its origin.
+fn client_data(more: &str) -> String {
+    format!(
         r#"{{"type":"webauthn.get","challenge":"AQEBAQEBAQEBAQEBAQEBAQ","origin":"https://example.org"{more}}}"#
-    );
+    )
+}
+
+/// What `party` answers for [`client_data`] that writes `more`.
+fn checked(party: &RelyingParty, more: &str) -> Result<(), &'static str> {
     party
-        .check_client_data(json.as_bytes(), GET, &[1; 16])
+        .check_client_data(client_data(more).as_bytes(), GET, &[1; 16])
         .map_err(|error| error.kind())
 }
 
@@ -58,6 +62,10 @@ fn client_data_is_checked_for_its_type_challenge_origin_and_frame() {
         ),
         Err("top_origin")
     );
+    // Client data of the most bytes is read, and a byte more is not.
+    let room = MOST_CLIENT_DATA_BYTES - client_data("").len();
+    assert_eq!(checked(&party, &" ".repeat(room)), Ok(()));
+    assert_eq!(checked(&party, &" ".repeat(room + 1)), Err("client_data"));
 }
 
 #[test]

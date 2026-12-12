@@ -194,7 +194,18 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
             crate::encoding::encoded(&[1; 64])
         ),
     ];
-    for json in good {
+    // As many passkeys as are listed, and a ceremony of the most bytes,
+    // are read.
+    let most = vec![format!("\"{id}\""); MOST_LISTED].join(",");
+    let listed = format!(
+        r#"{{"allowed":[{most}],"challenge":"{challenge}","issued":0,"type":"authentication"}}"#
+    );
+    let longest = format!(
+        "{}{}",
+        good[0],
+        " ".repeat(MOST_CEREMONY_BYTES - good[0].len())
+    );
+    for json in good.iter().chain([&listed, &longest]) {
         Ceremony::from_json(json.as_bytes()).unwrap();
     }
     let ids = vec![format!("\"{id}\""); MOST_LISTED + 1].join(",");
@@ -242,6 +253,7 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
         ),
         format!(r#"{{"allowed":"","challenge":"{challenge}","issued":0,"type":"authentication"}}"#),
         " ".repeat(MOST_CEREMONY_BYTES + 1),
+        format!("{longest} "),
     ];
     for json in wrong {
         assert_eq!(
