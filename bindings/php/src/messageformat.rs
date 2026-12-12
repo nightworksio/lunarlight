@@ -19,6 +19,8 @@
 
 mod gettext;
 
+use std::convert::identity;
+
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::convert::IntoZval;
@@ -47,6 +49,12 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 
 /// The syntax a message is read in unless another is named.
 const MF2: &str = "mf2";
+
+/// What a message the bridge does not write is refused with.
+const UNWRITTEN: &str = "the message cannot be written";
+
+/// Why: a function was asked for where none was given.
+const UNASKED: &str = "a function was asked for where none was given";
 
 /// A number as MF2 writes it, without the rounding of a float.
 #[php_class]
@@ -81,44 +89,62 @@ fn float(number: f64) -> PhpResult<String> {
         .map_err(|_| value_error(format!("{number} is not a number a message is given")))
 }
 
-/// `value` as a message is given it, as the bridge reads one: an `int`, a
-/// `float` or a `Number` is a number, a string is text, and a list of
-/// strings is a list.
-fn given(value: &Zval) -> PhpResult<Json> {
-    if let Some(number) = value.long() {
-        return Ok(json!({ "number": number.to_string() }));
-    }
-    if let Some(number) = value.double() {
-        return Ok(json!({ "number": float(number)? }));
-    }
-    if let Some(text) = value.str() {
-        return Ok(json!(text));
-    }
-    if let Some(number) = value.extract::<ClassRef<Number>>() {
-        return Ok(json!({ "number": number.0 }));
-    }
-    if let Some(list) = value.array() {
-        return texts(list).map(|texts| json!(texts));
-    }
-    Err(failure::type_error(
-        "a value of a message is an int, a float, a string, a Number or a list of strings",
-    ))
+/// A value as a message is given it.
+enum Given {
+    /// A number, as MF2 writes it.
+    Number(String),
+    Text(String),
+    List(Vec<String>),
 }
 
-/// A value the bridge handed out, in PHP: text is a string, a number a
-/// `Number` and a list a list.
+impl Given {
+    /// `value` as a message is given it: an `int`, a `float` or a `Number`
+    /// is a number, a string is text, and a list of strings is a list.
+    fn of(value: &Zval) -> PhpResult<Self> {
+        if let Some(number) = value.long() {
+            return Ok(Self::Number(number.to_string()));
+        }
+        if let Some(number) = value.double() {
+            return float(number).map(Self::Number);
+        }
+        if let Some(text) = value.str() {
+            return Ok(Self::Text(text.to_owned()));
+        }
+        if let Some(number) = value.extract::<ClassRef<Number>>() {
+            return Ok(Self::Number(number.0.clone()));
+        }
+        if let Some(list) = value.array() {
+            return texts(list).map(Self::List);
+        }
+        Err(failure::type_error(
+            "a value of a message is an int, a float, a string, a Number or a list of strings",
+        ))
+    }
+
+    /// The value as the bridge reads one.
+    fn json(self) -> Json {
+        match self {
+            Self::Number(number) => json!({ "number": number }),
+            Self::Text(text) => json!(text),
+            Self::List(texts) => json!(texts),
+        }
+    }
+}
+
+/// `value` as the bridge reads a value a message is given.
+fn given(value: &Zval) -> PhpResult<Json> {
+    Given::of(value).map(Given::json)
+}
+
+/// A value the bridge handed out, in PHP: a number, which it hands out as
+/// `{ "number" }`, is a `Number`, and text and a list are as JSON reads
+/// them.
 fn written(value: &Json) -> PhpResult<Zval> {
-    match value {
-        Json::Object(number) => match number.get("number").and_then(Json::as_str) {
-            Some(number) => ZendClassObject::new(Number(number.to_owned()))
-                .into_zval(false)
-                .map_err(PhpException::from),
-            None => Err(failure::failed(
-                "a value cannot be given to PHP",
-                "it is no number",
-            )),
-        },
-        other => json::php(other),
+    match value.get("number").and_then(Json::as_str) {
+        Some(number) => ZendClassObject::new(Number(number.to_owned()))
+            .into_zval(false)
+            .map_err(PhpException::from),
+        None => json::php(value),
     }
 }
 
@@ -186,10 +212,9 @@ fn unreadable(failure: &Failure) -> PhpException {
     let Some(errors) = failure.detail.get("errors") else {
         return refused(failure);
     };
-    match json::php(errors) {
-        Ok(errors) => UNREADABLE.thrown(&failure.message, vec![errors]),
-        Err(failed) => failed,
-    }
+    json::php(errors).map_or_else(identity, |errors| {
+        UNREADABLE.thrown(&failure.message, vec![errors])
+    })
 }
 
 /// Writes messages for a locale.
@@ -258,9 +283,11 @@ impl Formatter {
         let mut step = message.0.format(&request.to_string());
         loop {
             match step {
-                Step::Done(Ok(answer)) => return Formatted::read(&answer),
-                Step::Done(Err(failure)) => {
-                    return Err(failure::failed("the message cannot be written", failure));
+                // A request the extension wrote, of a locale it read and of
+                // values it checked, is one the bridge writes.
+                Step::Done(done) => {
+                    let answer = done.map_err(|failure| failure::failed(UNWRITTEN, failure))?;
+                    return Formatted::read(&answer);
                 }
                 Step::Asks(task) => {
                     let answer = self.answer(task.question())?;
@@ -280,12 +307,11 @@ impl Formatter {
     /// Whatever the callable throws, and a `TypeError` or a `ValueError`
     /// where what it answers is none of what a function answers.
     fn answer(&self, question: &str) -> PhpResult<String> {
-        let callable = self.functions.as_ref().ok_or_else(|| {
-            failure::failed(
-                "the message cannot be written",
-                "a function was asked for where none was given",
-            )
-        })?;
+        // The bridge asks only where the request says there are functions.
+        let callable = self
+            .functions
+            .as_ref()
+            .ok_or_else(|| failure::failed(UNWRITTEN, UNASKED))?;
         let question = json::read(question)?;
         let name = question.get("name").and_then(Json::as_str).unwrap_or("");
         let mut asked = ZendHashTable::new();
@@ -498,13 +524,9 @@ impl PluralRules {
     ///
     /// A `ValueError` where `number` is none.
     pub fn category(&self, number: &Zval) -> PhpResult<&'static str> {
-        let text = match given(number)? {
-            Json::String(text) => text,
-            Json::Object(mut number) => match number.remove("number") {
-                Some(Json::String(text)) => text,
-                _ => return Err(failure::type_error("a number was expected")),
-            },
-            _ => return Err(failure::type_error("a number was expected")),
+        let text = match Given::of(number)? {
+            Given::Number(text) | Given::Text(text) => text,
+            Given::List(_) => return Err(failure::type_error("a number was expected")),
         };
         self.0
             .category(&text)
