@@ -11,7 +11,9 @@
 //! signed is signed again through the bridge, with each of its keys at the
 //! time it carries, and verified back to the same answer; the two schemes
 //! signed with Ed25519, whose vectors hold public keys alone, are signed
-//! with the key of the first example of RFC 8032.
+//! with the key of the first example of RFC 8032. The vectors under `sign/`
+//! are signed through the bridge and answer its headers, or the kind of its
+//! refusal; a build without `webhook-sign` passes over them.
 
 #![cfg(feature = "webhook")]
 
@@ -117,15 +119,15 @@ fn proven(verified: &Verified) -> Value {
 }
 
 /// Every vector the build answers: without `webhook-id-token`, none of an
-/// ID token.
+/// ID token, and without `webhook-sign`, none of signing.
 fn held() -> Vec<(String, String)> {
-    let every = lunarlight_testkit::vectors::read(VECTORS).unwrap();
-    if cfg!(feature = "webhook-id-token") {
-        return every;
-    }
-    every
+    lunarlight_testkit::vectors::read(VECTORS)
+        .unwrap()
         .into_iter()
-        .filter(|(case, _)| !case.starts_with("id-token/"))
+        .filter(|(case, _)| {
+            (cfg!(feature = "webhook-id-token") || !case.starts_with("id-token/"))
+                && (cfg!(feature = "webhook-sign") || !case.starts_with("sign/"))
+        })
         .collect()
 }
 
@@ -133,6 +135,14 @@ fn held() -> Vec<(String, String)> {
 fn every_webhook_vector_is_answered_through_the_bridge() {
     let ran = answer_every(held(), |text| {
         let mut vector = vector(&text);
+        #[cfg(feature = "webhook-sign")]
+        if let Some(given) = vector["input"].get("sign") {
+            let answer = match signed::signing(given) {
+                Ok(written) => json!({ "ok": signed::json(&written) }),
+                Err(failure) => json!({ "error": failure.kind }),
+            };
+            return (vector["expect"].take(), answer);
+        }
         let answer = match answer(&vector["input"]) {
             Ok(verified) => json!({ "ok": proven(&verified) }),
             Err(failure) => match failure.detail.get("timing") {
@@ -243,7 +253,18 @@ mod signed {
             .collect()
     }
 
-    fn json(text: &str) -> Value {
+    /// The headers the bridge signs the delivery a vector of `sign/`
+    /// describes with, as it writes them, or its refusal.
+    pub(super) fn signing(given: &Value) -> Result<String, Failure> {
+        let body = described::bytes(given, "body").unwrap();
+        let mut request = given.clone();
+        let fields = request.as_object_mut().unwrap();
+        fields.remove("body");
+        fields.remove("body_base64");
+        sign(&request.to_string(), &body)
+    }
+
+    pub(super) fn json(text: &str) -> Value {
         serde_json::from_str(text).unwrap()
     }
 
