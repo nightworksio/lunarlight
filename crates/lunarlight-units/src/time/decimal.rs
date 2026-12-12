@@ -120,7 +120,7 @@ pub fn decimal(number: &str, unit: Unit) -> Option<Duration> {
 /// worked digit by digit: the digits a number is written with may be more
 /// than any integer holds, and each of them may count.
 fn times(digits: &str, factor: u64) -> Option<String> {
-    let mut product = Vec::with_capacity(digits.len().saturating_add(9));
+    let mut product = Vec::with_capacity(digits.len());
     let mut carry = 0_u64;
     for digit in digits.bytes().rev() {
         // At most 9 × 604,800,000 and a carry below the factor: far within
@@ -131,12 +131,17 @@ fn times(digits: &str, factor: u64) -> Option<String> {
         product.push(written(value)?);
         carry = value / 10;
     }
-    while carry > 0 {
-        product.push(written(carry)?);
-        carry /= 10;
-    }
     product.reverse();
-    String::from_utf8(product).ok()
+    // What is carried past the first digit is below the factor, and is
+    // written before the rest as it stands; nothing is, where nothing is
+    // carried, so that no zero comes first.
+    let mut whole = if carry == 0 {
+        String::new()
+    } else {
+        carry.to_string()
+    };
+    whole.push_str(core::str::from_utf8(&product).ok()?);
+    Some(whole)
 }
 
 /// The last digit of `value`, as it is written.
