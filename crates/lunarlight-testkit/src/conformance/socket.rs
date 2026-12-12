@@ -14,7 +14,7 @@
 //! itself refuses every connection held to addresses, so its peer gives a
 //! name that leads to the server, held to nothing.
 
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{Credential, UnansweredKind};
 use lunarlight_port::{Boxed, poll_once};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{Dial, Dialer, Handshake, Received, Stream, WebSocket, WebSockets};
@@ -491,7 +491,7 @@ async fn the_handshake_s_headers_are_sent<P: SocketPeer>(peer: &P) -> Result<(),
         Acts::Closes(1000),
     ];
     let (handshake, served) = peer.serve(script);
-    let token = SecretText::plain("Bot ").then_secret(Secret::new("t-1"));
+    let token = Credential::new(Secret::new("t-1".to_owned()))?.under("Bot");
     let mut socket = peer
         .sockets()
         .open(handshake.header("authorization", token))
