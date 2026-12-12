@@ -1,6 +1,11 @@
 // The values an event is placed by: a day or a time, and a length.
 
-import { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, upper } from '@nightworksio/lunarlight-bytes';
+import {
+    EARLIEST_TIMESTAMP,
+    LATEST_TIMESTAMP,
+    secondInDate,
+    upper,
+} from '@nightworksio/lunarlight-bytes';
 
 import { Property } from './tree.ts';
 
@@ -124,7 +129,7 @@ export class When {
      */
     static utc(moment: Date): When {
         // One past the instants held is no date, whose parts name no time.
-        const second = new Date(Number(held(Math.floor(moment.getTime() / 1000))) * 1000);
+        const second = new Date(Number(held(secondInDate(moment))) * 1000);
         return new When('utc', [
             second.getUTCFullYear(),
             second.getUTCMonth() + 1,
