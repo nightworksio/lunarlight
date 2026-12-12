@@ -446,6 +446,7 @@ fn android_refuses_what_the_resource_compiler_or_java_does() {
         ("%t", "unterminated", 0..2),
         ("%", "unterminated", 0..1),
         ("%1$", "unterminated", 0..3),
+        ("%$s", "unknown_conversion", 0..2),
         ("\\u00", "bad_escape", 0..4),
         ("\\u00zz", "bad_escape", 0..5),
         ("\\uD800", "bad_escape", 0..6),
@@ -817,8 +818,10 @@ fn mf2_answers_its_expressions_and_its_markup() {
 
 #[test]
 fn a_message_past_the_bounds_is_refused() {
-    let long = "a".repeat(MOST_BYTES + 1);
+    let longest = "a".repeat(MOST_BYTES);
+    let long = format!("{longest}a");
     for style in Style::ALL {
+        assert!(style.find(&longest).is_ok(), "{style:?}");
         assert_eq!(
             refused(style, &long),
             ("too_long", 0..MOST_BYTES + 1),
