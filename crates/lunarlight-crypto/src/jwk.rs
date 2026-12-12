@@ -1,12 +1,11 @@
 //! JSON Web Keys (RFC 7517), one at a time and as a set.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_secret::Secret;
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
+use crate::base64url::decode_base64url;
 use crate::error::{KeyError, Reason};
 use crate::private::{
     ED25519_SEED_LENGTH, PrivateKey, SharedKey, SigningKey, VerifyingKey, secret,
@@ -466,10 +465,9 @@ fn bytes(
 ) -> Result<Option<Zeroizing<Vec<u8>>>, KeyError> {
     text(object, name)?
         .map(|text| {
-            URL_SAFE_NO_PAD
-                .decode(text.as_bytes())
+            decode_base64url(&text)
                 .map(Zeroizing::new)
-                .map_err(|_| Reason::Encoding.into())
+                .ok_or_else(|| Reason::Encoding.into())
         })
         .transpose()
 }

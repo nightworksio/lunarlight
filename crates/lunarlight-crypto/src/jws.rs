@@ -47,6 +47,7 @@ use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
 use crate::algorithm::Algorithm;
+use crate::base64url::decode_base64url;
 use crate::error::CryptoError;
 use crate::jwk::{Jwk, JwkSet};
 use crate::port::{Signer, Verifier};
@@ -230,11 +231,7 @@ impl<'a> Compact<'a> {
         else {
             return Err(JwsError::Malformed);
         };
-        let decoded = |part: &str| {
-            URL_SAFE_NO_PAD
-                .decode(part)
-                .map_err(|_| JwsError::Malformed)
-        };
+        let decoded = |part: &str| decode_base64url(part).ok_or(JwsError::Malformed);
         let Ok(Value::Object(header)) = serde_json::from_slice(&decoded(head)?) else {
             return Err(JwsError::Malformed);
         };

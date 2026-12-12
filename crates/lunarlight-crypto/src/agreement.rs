@@ -21,6 +21,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
+use crate::base64url::decode_base64url;
 use crate::error::{KeyError, Reason};
 
 /// The bytes of a public point on P-256 with both of its coordinates:
@@ -68,9 +69,7 @@ impl AgreementPublicKey {
     /// [`Reason::Encoding`] where it is not base64url, and the errors of
     /// [`AgreementPublicKey::new`].
     pub fn from_base64url(text: &str) -> Result<Self, KeyError> {
-        let bytes = URL_SAFE_NO_PAD
-            .decode(text)
-            .map_err(|_| KeyError::new(Reason::Encoding))?;
+        let bytes = decode_base64url(text).ok_or_else(|| KeyError::new(Reason::Encoding))?;
         Self::new(&bytes)
     }
 
@@ -131,9 +130,8 @@ impl AgreementPrivateKey {
     /// [`AgreementPrivateKey::new`], each naming the secret.
     pub fn from_base64url(secret: &Secret<String>) -> Result<Self, KeyError> {
         let bytes = Zeroizing::new(
-            URL_SAFE_NO_PAD
-                .decode(secret.expose())
-                .map_err(|_| KeyError::new(Reason::Encoding).named(secret.name()))?,
+            decode_base64url(secret.expose())
+                .ok_or_else(|| KeyError::new(Reason::Encoding).named(secret.name()))?,
         );
         let bytes: [u8; AGREEMENT_PRIVATE_LENGTH] = bytes
             .as_slice()

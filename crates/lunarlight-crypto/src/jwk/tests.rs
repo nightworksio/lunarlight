@@ -1,5 +1,8 @@
 use std::fmt;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
 use super::*;
 use crate::testing::{
     EC_PKCS8, EC_SPKI, ED_PKCS8, ED_SPKI, RFC7515_A1, RFC7515_A2, RFC7515_A3, RFC7517_A1,

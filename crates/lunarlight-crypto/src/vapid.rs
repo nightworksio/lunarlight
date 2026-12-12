@@ -41,6 +41,7 @@ use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
+use crate::base64url::decode_base64url;
 use crate::error::{CryptoError, KeyError, Reason};
 use crate::jws;
 use crate::port::Signer;
@@ -193,15 +194,12 @@ impl VapidKey {
     /// one on P-256, and [`Reason::Unsupported`] where the point is
     /// compressed. An error about the scalar names the secret.
     pub fn from_base64url(public: &str, private: &Secret<String>) -> Result<Self, KeyError> {
-        let point = URL_SAFE_NO_PAD
-            .decode(public)
-            .map_err(|_| KeyError::new(Reason::Encoding))?;
+        let point = decode_base64url(public).ok_or_else(|| KeyError::new(Reason::Encoding))?;
         let public = PublicKey::ec(Curve::P256, &point)?;
         let name = private.name();
         let scalar = Zeroizing::new(
-            URL_SAFE_NO_PAD
-                .decode(private.expose())
-                .map_err(|_| KeyError::new(Reason::Encoding).named(name))?,
+            decode_base64url(private.expose())
+                .ok_or_else(|| KeyError::new(Reason::Encoding).named(name))?,
         );
         if scalar.len() != Curve::P256.length() {
             return Err(KeyError::new(Reason::Invalid).named(name));

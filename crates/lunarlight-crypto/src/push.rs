@@ -12,12 +12,11 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
 use crate::agreement::{AgreementPublicKey, named};
+use crate::base64url::decode_base64url;
 use crate::error::{KeyError, Reason};
 
 /// The bytes of a Web Push authentication secret (RFC 8291, section 3.2).
@@ -75,9 +74,8 @@ impl AuthSecret {
     /// [`AuthSecret::new`], each naming the secret.
     pub fn from_base64url(secret: &Secret<String>) -> Result<Self, KeyError> {
         let bytes = Zeroizing::new(
-            URL_SAFE_NO_PAD
-                .decode(secret.expose())
-                .map_err(|_| KeyError::new(Reason::Encoding).named(secret.name()))?,
+            decode_base64url(secret.expose())
+                .ok_or_else(|| KeyError::new(Reason::Encoding).named(secret.name()))?,
         );
         let bytes: [u8; AUTH_LENGTH] = bytes
             .as_slice()
