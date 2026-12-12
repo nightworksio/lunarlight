@@ -43,7 +43,7 @@ use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 ///
 /// An `Error` where the class is not loaded, and whatever the method throws.
 pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
-    let callable = ZendCallable::try_from_name(method).map_err(|_| missing(method))?;
+    let callable = ZendCallable::try_from_name(method).map_err(|_| failed(MISSING, method))?;
     callable.try_call(arguments).map_err(|_| thrown())
 }
 
@@ -55,12 +55,14 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
 /// An `Error` where the class is not loaded, and whatever its constructor
 /// throws.
 pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval, PhpException> {
-    let entry = ClassEntry::try_find(class).ok_or_else(|| missing(class))?;
+    let entry = ClassEntry::try_find(class).ok_or_else(|| failed(MISSING, class))?;
     let object = ZendObject::new(entry);
-    let constructed = object.try_call_method("__construct", arguments);
-    if constructed.is_err() || ExecutorGlobals::has_exception() {
-        return Err(thrown());
-    }
+    // The classes made here are PHP's own and the extension's, whose
+    // constructors throw for none of the arguments they are given.
+    let constructed = object.try_call_method("__construct", arguments).ok();
+    constructed
+        .filter(|_| !ExecutorGlobals::has_exception())
+        .ok_or_else(thrown)?;
     object.into_zval(false).map_err(PhpException::from)
 }
 
@@ -105,11 +107,9 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "statement",
     feature = "webhook"
 ))]
-/// That a class or a function of PHP's own is not there where the extension
+/// Why a class or a function of PHP's own is not there where the extension
 /// needs it, which no PHP the extension builds against lacks.
-fn missing(name: &str) -> PhpException {
-    failed("PHP has no such class or function", name)
-}
+const MISSING: &str = "PHP has no such class or function";
 
 #[cfg(any(
     feature = "locale",
@@ -196,12 +196,12 @@ impl Exception {
     /// One, with `message`, and `values` for its fields in their order.
     pub(crate) fn thrown(&self, message: &str, values: Vec<Zval>) -> PhpException {
         let made = new(self.name, vec![&message]).and_then(|mut exception| {
-            if let Some(object) = exception.object_mut() {
-                for (field, value) in self.fields.iter().zip(values) {
-                    object.set_property(field, value)?;
-                }
-            }
-            Ok(exception)
+            // What `new` made is an object, so its fields are set on it.
+            let mut fields = self.fields.iter().zip(values);
+            let set = exception.object_mut().map_or(Ok(()), |object| {
+                fields.try_for_each(|(field, value)| object.set_property(field, value))
+            });
+            set.map(|()| exception).map_err(PhpException::from)
         });
         thrown_or(made)
     }
