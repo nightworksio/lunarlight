@@ -109,7 +109,10 @@ keep the doc-comment style (every item says *why*), and add tests.
       runs beside the P9 boxes: the packages stop handing work to the
       extension, the extension carries their enums, exceptions and `Seen`,
       and then all the packages are deleted at once, not each as its
-      component goes native; the extension's suite runs as a cargo test,
+      component goes native; `Learned` (P8.5) is declared once `Secret`
+      and `Clock` are native, and `Difference` with `Alike`, so each API
+      is built once in its final shape; the extension's suite runs as a
+      cargo test,
       and its coverage and mutants hold it as every engine's do, blocking
       promotion from the first run. Its native components (B6 on) start
       once the P9 boxes are built; until then no new pure-PHP code is written, a part
