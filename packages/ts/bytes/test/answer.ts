@@ -37,8 +37,11 @@ function exact(json: string): unknown {
 
 /** A read of a structure refused, by the kind of refusal the vectors of `vectors/bytes/` name. */
 class Refused extends Error {
-    constructor(readonly kind: 'short' | 'trailing') {
+    readonly kind: 'short' | 'trailing';
+
+    constructor(kind: 'short' | 'trailing') {
         super(kind);
+        this.kind = kind;
     }
 }
 

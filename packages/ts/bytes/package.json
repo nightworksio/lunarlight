@@ -22,6 +22,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p ."
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. bytes/test/vectors.test.ts"
   }
 }
