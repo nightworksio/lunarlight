@@ -1,6 +1,6 @@
 // A JWT a client signs to assert who it is, or for whom it acts (RFC 7523).
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     type Algorithm,
     JwtClaims,
@@ -65,7 +65,7 @@ export class Assertion {
         lasts: number,
     ): Assertion {
         // The whole second `at` is in, counted from 1970 and rounded down, before 1970 too.
-        const issued = Math.floor(at.getTime() / 1000);
+        const issued = secondInDate(at);
         return new Assertion({
             issuer,
             subject,
