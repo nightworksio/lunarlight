@@ -70,7 +70,6 @@ pub(crate) fn given<'a, T: FromZval<'a>>(argument: &'a mut Arg<'_>, name: &str) 
         .ok_or_else(|| invalid(name))
 }
 
-#[cfg(feature = "webhook")]
 /// What `argument`, the parameter `name`, was given, as `T`, or nothing
 /// where it was left out or given `null`.
 ///

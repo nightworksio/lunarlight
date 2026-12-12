@@ -6,19 +6,21 @@ namespace Lunarlight\Native\Tests;
 
 use ArgumentCountError;
 use Closure;
+use InvalidArgumentException;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\Spelling;
 use Lunarlight\Locale\TagError;
 use Lunarlight\Native\Locale\Tag;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use stdClass;
 use Throwable;
 use TypeError;
 
 /**
- * `Fault` and `Spelling` of `Lunarlight\Locale\`, which the extension declares: a case of
- * `Spelling` reads and writes as the engine does.
+ * `Fault`, `TagError` and `Spelling` of `Lunarlight\Locale\`, which the extension declares: a
+ * refusal says what the engine says of it, whether the engine or a caller makes it.
  */
 final class LocaleClassesTest extends TestCase
 {
@@ -28,6 +30,67 @@ final class LocaleClassesTest extends TestCase
             ['too_long', 'malformed', 'repeated', 'unregistered', 'unspellable', 'no_likely_subtags', 'not_utf8'],
             array_column(Fault::cases(), 'value'),
         );
+    }
+
+    /** @return iterable<string, array{Closure(): mixed}> each refusal of the engine, by its fault */
+    public static function refused(): iterable
+    {
+        yield 'too_long' => [static fn(): Tag => Tag::parse(str_repeat('a', 129))];
+        yield 'malformed' => [static fn(): Tag => Tag::parse('en--US')];
+        yield 'repeated' => [static fn(): Tag => Tag::parse('de-1996-1996')];
+        yield 'unregistered' => [static fn(): mixed => Tag::parse('zzz')->validate()];
+        yield 'unspellable' => [static fn(): string => Spelling::Posix->write(Tag::parse('zh-Hant-TW-x-a'))];
+        yield 'no_likely_subtags' => [static fn(): Tag => Tag::parse('qaa')->maximize()];
+        yield 'not_utf8' => [static fn(): Tag => Tag::parse("\xff")];
+    }
+
+    /** @param Closure(): mixed $refused */
+    #[DataProvider('refused')]
+    public function testARefusalOfTheEngineIsOneACallerCanMake(Closure $refused): void
+    {
+        try {
+            $refused();
+            self::fail('it was taken');
+        } catch (TagError $error) {
+            self::assertInstanceOf(InvalidArgumentException::class, $error);
+            $made = new TagError($error->fault, $error->subtag);
+            self::assertSame($error->getMessage(), $made->getMessage());
+            self::assertSame($error->subtag, $made->subtag);
+            self::assertSame($this->dataName(), $error->fault->value);
+        }
+    }
+
+    public function testATagErrorQuotesItsSubtagAsRustDoes(): void
+    {
+        $error = new TagError(Fault::Malformed, "a\"b\n");
+        self::assertSame('"a\\"b\\n" cannot be where it is in a language tag', $error->getMessage());
+        self::assertSame(Fault::Malformed, $error->fault);
+        self::assertSame("a\"b\n", $error->subtag);
+        self::assertSame('"" cannot be where it is in a language tag', (new TagError(Fault::Malformed))->getMessage());
+        self::assertNull((new TagError(Fault::TooLong))->subtag);
+        self::assertTrue((new ReflectionClass(TagError::class))->isFinal());
+    }
+
+    public function testWhatATagErrorHoldsIsReadAndNeverWritten(): void
+    {
+        $error = new TagError(Fault::Repeated, 'x');
+        self::assertTrue(isset($error->fault, $error->subtag));
+        foreach ([
+            'a write' => static fn() => $error->fault = null,
+            'a property of its own' => static function () use ($error): void {
+                $error->more = 1;
+            },
+            'serialize' => static fn(): string => serialize($error),
+            'clone' => static fn(): object => clone $error,
+        ] as $at => $write) {
+            try {
+                $write();
+                self::fail("{$at} was taken");
+            } catch (Throwable $refused) {
+                self::assertNotInstanceOf(TypeError::class, $refused, $refused->getMessage());
+            }
+        }
+        self::assertSame(Fault::Repeated, $error->fault);
     }
 
     public function testACaseOfSpellingReadsAndWritesItsSystemsSpelling(): void
@@ -51,6 +114,16 @@ final class LocaleClassesTest extends TestCase
     /** @return iterable<string, array{Closure(): mixed, class-string<Throwable>}> */
     public static function misused(): iterable
     {
+        yield 'a fault by its name' => [static fn(): TagError => new TagError('malformed'), TypeError::class];
+        yield 'a subtag that is no text' => [
+            static fn(): TagError => new TagError(Fault::Malformed, 1),
+            TypeError::class,
+        ];
+        yield 'no fault' => [static fn(): TagError => new TagError(), ArgumentCountError::class];
+        yield 'more' => [
+            static fn(): TagError => new TagError(Fault::Malformed, 'x', 1),
+            ArgumentCountError::class,
+        ];
         yield 'a text that is none' => [static fn(): Tag => Spelling::Posix->read(1), TypeError::class];
         yield 'nothing to read' => [static fn(): Tag => Spelling::Posix->read(), ArgumentCountError::class];
         yield 'a tag that is none' => [static fn(): string => Spelling::Posix->write(new stdClass()), TypeError::class];

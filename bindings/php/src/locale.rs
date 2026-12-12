@@ -1,23 +1,20 @@
-//! `Lunarlight\Native\Locale\…`: the classes of
-//! `nightworksio/lunarlight-locale`, over the bridge's `locale`.
+//! `Lunarlight\Native\Locale\…` and `Lunarlight\Locale\…`: the
+//! component, over the bridge's `locale`.
 //!
-//! `Tag`, `Range`, `Languages` and `AcceptLanguage` take and give what the
-//! package's classes of the same names do, and a choice among tags answers
-//! with the very objects it was handed. A case of `Spelling` reads and
-//! writes a tag in its system's spelling. An error is the package's
-//! `TagError`, of the same `Fault`.
+//! `Tag`, `Range`, `Languages` and `AcceptLanguage` are its classes, and a
+//! choice among tags answers with the very objects it was handed. A case of
+//! `Spelling` reads and writes a tag in its system's spelling. An error is a
+//! `TagError`, of the same `Fault` in every language.
 //!
-//! `Fault` and `Spelling` are the extension's own, named
-//! `Lunarlight\Locale\…` as an application names them whichever build it
-//! runs.
+//! `Fault`, `TagError` and `Spelling` are named `Lunarlight\Locale\…`, as
+//! an application catches and names them whichever build it runs.
 
 mod fault;
 mod spelling;
+mod tag_error;
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
-use ext_php_rs::class::RegisteredClass;
-use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
@@ -27,6 +24,7 @@ use serde_json::Value as Json;
 
 pub(crate) use fault::Fault;
 pub(crate) use spelling::startup;
+pub(crate) use tag_error::TagError;
 
 use crate::failure::refused;
 use crate::{failure, json};
@@ -35,30 +33,30 @@ use crate::{failure, json};
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Fault>()
+        .class::<TagError>()
         .class::<Tag>()
         .class::<Range>()
         .class::<Languages>()
         .class::<AcceptLanguage>()
 }
 
-/// The package's `TagError` for `failure`, with the part of the tag it
-/// names where it names one, and a `ValueError` where what was handed over
-/// is not what the bridge takes: a spelling there is not.
+/// The `TagError` for `failure`, with the part of the tag it names where
+/// it names one, in the engine's words, and a `ValueError` where what was
+/// handed over is not what the bridge takes.
 fn refusal(failure: &Failure) -> PhpException {
     if failure.kind == Failure::REQUEST {
         return refused(failure);
     }
+    let Ok(fault) = Fault::try_from(failure.kind) else {
+        return failure::failed(
+            "the engine refused a tag for no fault PHP knows",
+            failure.kind,
+        );
+    };
     // A fault that names no part of the tag, as a tag that is too long, has
     // no subtag to give.
-    let subtag = match failure.detail.get("subtag").and_then(Json::as_str) {
-        Some(subtag) => subtag.into_zval(false),
-        None => Ok(Zval::new()),
-    };
-    let made = subtag.map_err(PhpException::from).and_then(|subtag| {
-        let fault = failure::case(Fault::CLASS_NAME, failure.kind)?;
-        failure::new("Lunarlight\\Locale\\TagError", vec![&fault, &subtag])
-    });
-    failure::thrown_or(made)
+    let subtag = failure.detail.get("subtag").and_then(Json::as_str);
+    TagError::thrown(fault, subtag.map(str::to_owned), &failure.message)
 }
 
 /// The texts of a JSON list the bridge answered.
@@ -102,7 +100,7 @@ impl Tag {
     ///
     /// # Errors
     ///
-    /// The package's `TagError` where `text` is not a language tag.
+    /// A `TagError` where `text` is not a language tag.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
         bridge::Tag::parse(text.into())
@@ -162,7 +160,7 @@ impl Tag {
     ///
     /// # Errors
     ///
-    /// The package's `TagError` of `Fault::Unregistered`, with the first
+    /// A `TagError` of `Fault::Unregistered`, with the first
     /// subtag that does not exist.
     pub fn validate(&self) -> PhpResult<()> {
         self.0.validate().map_err(|failure| refusal(&failure))
@@ -173,7 +171,8 @@ impl Tag {
     ///
     /// # Errors
     ///
-    /// The package's `TagError`, as the package's `Tag::maximize` throws it.
+    /// A `TagError` where CLDR knows no likely script or region for the
+    /// language.
     pub fn maximize(&self) -> PhpResult<Self> {
         self.0
             .maximize()
@@ -247,7 +246,7 @@ impl Range {
     ///
     /// # Errors
     ///
-    /// The package's `TagError` where `text` is no range.
+    /// A `TagError` where `text` is no range.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
         bridge::Range::parse(text.into())

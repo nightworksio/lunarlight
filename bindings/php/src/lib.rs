@@ -29,10 +29,9 @@
 //! are named `Lunarlight\<Component>\…`, as an application catches and
 //! implements them whichever build it runs: a refusal is a
 //! `Lunarlight\Webhook\Refused`, of the reason and in the words the engine
-//! gives it. The extension declares the webhook component's enums,
-//! exceptions and `Seen`, and locale's `Fault` and `Spelling`, itself; the
-//! others are their packages' own, which are loaded where their native
-//! classes are used.
+//! gives it. The extension declares the locale and webhook components'
+//! enums, exceptions and `Seen` itself; redact's are its package's own,
+//! which is loaded where its native classes are used.
 //!
 //! Nothing the extension holds can be printed. Its objects have no
 //! properties but the ones the packages show too, none of them can be
@@ -72,7 +71,7 @@ mod php;
 mod redact;
 #[cfg(feature = "statement")]
 mod statement;
-#[cfg(feature = "webhook")]
+#[cfg(any(feature = "locale", feature = "webhook"))]
 mod thrown;
 mod version;
 #[cfg(feature = "webhook")]

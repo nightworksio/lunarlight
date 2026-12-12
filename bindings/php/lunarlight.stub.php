@@ -19,6 +19,17 @@ namespace Lunarlight\Locale {
         case NotUtf8 = 'not_utf8';
     }
 
+    /** Why a text is not a language tag, or not one that can be used. */
+    final class TagError extends \InvalidArgumentException
+    {
+        public readonly Fault $fault;
+
+        /** The subtag it is about, which is empty where two hyphens meet, or null for a tag too long. */
+        public readonly ?string $subtag;
+
+        public function __construct(Fault $fault, #[\SensitiveParameter] ?string $subtag = null) {}
+    }
+
     /** A system that writes a language its own way: `pt_BR` for `pt-BR` in a POSIX locale. */
     enum Spelling: string
     {

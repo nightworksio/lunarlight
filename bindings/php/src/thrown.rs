@@ -1,4 +1,5 @@
-//! Exceptions with fields of their own, as `Lunarlight\Webhook\Refused`.
+//! Exceptions with fields of their own, as `Lunarlight\Webhook\Refused`
+//! and `Lunarlight\Locale\TagError`.
 //!
 //! Each is a `#[php_class]` that extends the SPL exception its refusal
 //! extends in every language, so a `catch` of that class catches it, and
@@ -23,8 +24,7 @@ use ext_php_rs::ffi::zend_std_write_property;
 use ext_php_rs::types::{ZendClassObject, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecuteData, ExecutorGlobals, ce};
 
-use crate::cases;
-
+#[cfg(feature = "webhook")]
 /// SPL's `RuntimeException`, for a refusal of what happened at run time.
 pub(crate) fn runtime_exception() -> &'static ClassEntry {
     // SAFETY: SPL is part of every PHP, and starts before any extension
@@ -35,10 +35,25 @@ pub(crate) fn runtime_exception() -> &'static ClassEntry {
     unsafe { &*entry }
 }
 
+#[cfg(feature = "locale")]
+/// SPL's `InvalidArgumentException`, for a refusal of what a caller handed
+/// over.
+pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
+    // SAFETY: as `runtime_exception`'s: SPL wrote it before any extension
+    // php.ini loads starts.
+    let entry = unsafe { spl_ce_InvalidArgumentException };
+    // SAFETY: as `runtime_exception`'s: the class lives until PHP shuts
+    // down, and nothing writes the pointer again.
+    unsafe { &*entry }
+}
+
 // The class entries SPL exports, as PHP's own extensions read them. A loaded
 // extension's undefined symbols are PHP's, found when it is loaded.
 unsafe extern "C" {
+    #[cfg(feature = "webhook")]
     static spl_ce_RuntimeException: *mut ClassEntry;
+    #[cfg(feature = "locale")]
+    static spl_ce_InvalidArgumentException: *mut ClassEntry;
 }
 
 /// An exception: its fields, its message, and the throwable before it.
@@ -105,6 +120,7 @@ fn no_object() -> PhpException {
     )
 }
 
+#[cfg(feature = "webhook")]
 /// The throwable `value` holds, as the one before an exception.
 ///
 /// # Errors
@@ -115,7 +131,7 @@ pub(crate) fn throwable(value: &Zval, name: &str) -> PhpResult<Zval> {
         .object()
         .filter(|object| object.instance_of(ce::throwable()))
         .map(|_| value.shallow_clone())
-        .ok_or_else(|| cases::invalid(name))
+        .ok_or_else(|| crate::cases::invalid(name))
 }
 
 /// Writes `message` and `previous` into `exception`, as

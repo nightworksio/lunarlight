@@ -6,16 +6,35 @@
 
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::builders::{ClassBuilder, ClassProperty};
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 use ext_php_rs::convert::{IntoZval, IntoZvalDyn};
 use ext_php_rs::exception::PhpException;
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::flags::{ClassFlags, PropertyFlags};
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "redact", feature = "webhook"))]
 use ext_php_rs::types::ZendCallable;
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 use ext_php_rs::types::{ZendObject, Zval};
-use ext_php_rs::zend::{ClassEntry, ExecutorGlobals, ce};
+use ext_php_rs::zend::ce;
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "redact", feature = "webhook"))]
 /// What `method`, a static method written as `Class::method`, answers for
 /// `arguments`.
 ///
@@ -27,6 +46,12 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
     callable.try_call(arguments).map_err(|_| thrown())
 }
 
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// `new class(...arguments)`.
 ///
 /// # Errors
@@ -43,34 +68,13 @@ pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval,
     object.into_zval(false).map_err(PhpException::from)
 }
 
-#[cfg(feature = "locale")]
-/// The case of the backed enum `class` whose value is `value`.
-///
-/// # Errors
-///
-/// An `Error` where the enum is not loaded, and a `ValueError` where it has
-/// no such case.
-pub(crate) fn case(class: &str, value: &str) -> Result<Zval, PhpException> {
-    call(&format!("{class}::from"), vec![&value])
-}
-
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement"
-))]
+#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
 /// `object`, which is an exception, to be thrown as it is.
 fn throw(object: Zval) -> PhpException {
     PhpException::new(String::new(), 0, ce::exception()).with_object(object)
 }
 
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement"
-))]
+#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
 /// The exception `made` holds, to be thrown as it is, or what failed as it
 /// was being made: a package's exception is made by the package's own code,
 /// which can itself throw, and then what it threw is the answer.
@@ -78,6 +82,12 @@ pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
     made.map_or_else(|failed| failed, throw)
 }
 
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// What a call left pending. The engine throws it as it is, so this one,
 /// which is thrown only where nothing is, says that something failed
 /// without saying what.
@@ -93,7 +103,13 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     PhpException::new(format!("{what}: {why}"), 0, ce::error())
 }
 
-/// That a package's class is not loaded where the extension needs it.
+#[cfg(any(
+    feature = "messageformat",
+    feature = "redact",
+    feature = "statement",
+    feature = "webhook"
+))]
+/// That a class is not loaded where the extension needs it.
 fn missing(name: &str) -> PhpException {
     PhpException::new(
         format!(
