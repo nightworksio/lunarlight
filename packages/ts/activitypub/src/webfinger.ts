@@ -12,6 +12,7 @@ import {
     type HttpRequest,
     type MediaReading,
     formFields,
+    hostAndPort,
     percentForm,
 } from '@nightworksio/lunarlight-http';
 
@@ -73,12 +74,17 @@ export class Account {
     }
 }
 
-/** Whether `host` is a host name, with any port of digits. */
+/**
+ * Whether `host` is a host name, with any port, read as http's `hostAndPort` reads every authority,
+ * so an account names a host at the port its request is sent to: digits up to 65535, zeros before
+ * them among them.
+ */
 function writtenHost(host: string): boolean {
-    const colon = host.lastIndexOf(':');
-    const name = colon < 0 ? host : host.slice(0, colon);
-    const port = colon < 0 ? undefined : host.slice(colon + 1);
-    return (port === undefined || /^\d{1,5}$/.test(port)) && HostName.is(name);
+    try {
+        return HostName.is(hostAndPort(host)[0]);
+    } catch {
+        return false;
+    }
 }
 
 /** What WebFinger is asked about: an account, or a URL such as an actor's id, and its host. */
