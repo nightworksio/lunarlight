@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/as-written/none",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; rel=prev"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/as-written/too-many-links",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>,</a>"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

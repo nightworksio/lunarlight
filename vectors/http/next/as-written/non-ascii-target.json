@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/as-written/non-ascii-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</café>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": "https://r.example/café"
+  }
+}

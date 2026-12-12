@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "next/as-written/other-port",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<https://r.example:8443/x>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "untaken": "elsewhere",
+      "target": "https://r.example:8443/x",
+      "origin": "https://r.example:8443"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/as-written/a-part-that-is-no-link-passed-over",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "nowhere, </a>; =x, </c>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": "https://r.example/c"
+  }
+}

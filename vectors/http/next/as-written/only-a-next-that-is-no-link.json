@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/as-written/only-a-next-that-is-no-link",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; rel=next; =x"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": null
+  }
+}

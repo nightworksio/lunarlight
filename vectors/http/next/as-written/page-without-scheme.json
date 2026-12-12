@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "next/as-written/page-without-scheme",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</x>; rel=next"
+      ]
+    ],
+    "page": "/v2/a/tags/list",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "untaken": "elsewhere",
+      "target": "/x",
+      "origin": null
+    }
+  }
+}

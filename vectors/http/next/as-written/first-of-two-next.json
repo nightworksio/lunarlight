@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "next/as-written/first-of-two-next",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>; rel=next, </c>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "untaken": "unreadable",
+      "target": "/a b",
+      "origin": null
+    }
+  }
+}

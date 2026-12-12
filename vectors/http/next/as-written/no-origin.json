@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "next/as-written/no-origin",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<ftp://r.example/x>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "untaken": "elsewhere",
+      "target": "ftp://r.example/x",
+      "origin": null
+    }
+  }
+}

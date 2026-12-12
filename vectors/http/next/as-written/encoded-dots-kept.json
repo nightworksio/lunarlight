@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/as-written/encoded-dots-kept",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</v2/a/%2e%2e/b>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": "https://r.example/v2/a/%2e%2e/b"
+  }
+}

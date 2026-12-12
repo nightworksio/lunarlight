@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/as-written/query-alone",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<?n=2&last=b>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": "https://r.example/v2/a/tags/list?n=2&last=b"
+  }
+}

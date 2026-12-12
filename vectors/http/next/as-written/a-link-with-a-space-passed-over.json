@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "next/as-written/a-link-with-a-space-passed-over",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a b>; rel=prev, </c>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": "https://r.example/c"
+  }
+}

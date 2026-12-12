@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "next/as-written/control-in-target",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a\u0001b>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "untaken": "unreadable",
+      "target": "/a\u0001b",
+      "origin": null
+    }
+  }
+}

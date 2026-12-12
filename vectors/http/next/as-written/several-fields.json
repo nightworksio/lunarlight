@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "next/as-written/several-fields",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; rel=prev"
+      ],
+      [
+        "Link",
+        "</c>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": "https://r.example/c"
+  }
+}

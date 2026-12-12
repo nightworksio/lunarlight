@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "next/as-written/other-host",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "<https://elsewhere.example/x>; rel=next"
+      ]
+    ],
+    "page": "https://r.example/v2/a/tags/list?n=2",
+    "reading": "as_written"
+  },
+  "expect": {
+    "ok": {
+      "untaken": "elsewhere",
+      "target": "https://elsewhere.example/x",
+      "origin": "https://elsewhere.example"
+    }
+  }
+}
