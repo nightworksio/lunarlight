@@ -11,7 +11,7 @@
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_clock::whole_second;
+use lunarlight_clock::{whole_second, whole_seconds};
 use lunarlight_crypto::{Algorithm, Signer, SigningKey, jws};
 use lunarlight_http::{Credential, Flow, Method, Request, Response, Step, media, status};
 use lunarlight_json::New;
@@ -153,8 +153,8 @@ impl App {
                 .filter(|second| Timestamp::from_second(*second).is_ok())
                 .ok_or_else(|| Error::new(Kind::Unsigned))
         };
-        let issued = within(second.checked_sub(seconds(APP_JWT_BACKDATED)))?;
-        let ends = within(second.checked_add(seconds(self.lasts)))?;
+        let issued = within(second.checked_sub(whole_seconds(APP_JWT_BACKDATED)))?;
+        let ends = within(second.checked_add(whole_seconds(self.lasts)))?;
         // RS256 has its JWS name, and three claims each named once are
         // written: neither is ever `None`, and is answered as unsigned were
         // it to be.
@@ -166,12 +166,6 @@ impl App {
             .written();
         header.zip(claims).ok_or_else(|| Error::new(Kind::Unsigned))
     }
-}
-
-/// `duration` in whole seconds, as a number of them that is signed: each
-/// duration here is minutes long.
-fn seconds(duration: Duration) -> i64 {
-    i64::try_from(duration.as_secs()).unwrap_or(i64::MAX)
 }
 
 /// Where an app's installation is looked up.
