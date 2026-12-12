@@ -171,10 +171,11 @@ export async function verify(scheme: Vendor | Scheme, delivery: Delivery): Promi
  * It is the other side of {@link verify}: whatever this signs, that accepts with the same key, at
  * the same time. Where a vendor sends a signature in two headers, both are written: Forgejo writes
  * Gitea's beside its own. A Twilio key with an id is a shared key, which Twilio signs with
- * HMAC-SHA256 and names in a header of settings.
+ * HMAC-SHA256 and names in a header of settings. Every header it writes is held to `http`'s rule
+ * of a header, so an id, a key's id or a scheme of one's own with a line break is refused.
  *
- * @throws {@link Unsigned}, where the scheme signs nothing, the key does not fit it, or the
- * delivery lacks what it signs.
+ * @throws {@link Unsigned}, where the scheme signs nothing, the key does not fit it, the delivery
+ * lacks what it signs, or a header it would write cannot be written as one header.
  */
 export async function sign(
     scheme: Vendor | Scheme,

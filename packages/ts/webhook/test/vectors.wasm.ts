@@ -1,5 +1,6 @@
 // Every vector, answered through the wasm module, and each of them reaching it, through a module
-// without the check of an ID token too, and every signed delivery signed again through it. The package's own verifiers and signer are replaced by ones
+// without the check of an ID token too, and every signed delivery signed again through it. The
+// vectors of signing are answered by the module that signs. The package's own verifiers and signer are replaced by ones
 // that throw, so no case can be answered by them.
 import { expect, test, vi } from 'vitest';
 
@@ -32,18 +33,33 @@ vi.mock('../src/verified.ts', () => ({
     once: () => Promise.reject(new Error("the package's own once answered")),
 }));
 
+/** Whether a vector is of signing, which only a module that signs answers. */
+const signing = ({ path }: { readonly path: string }) => path.startsWith('sign/');
+
 test('every vector is answered through the module, and each reaches it', async () => {
     const count = counted(await built('webhook-id-token'));
     expect(await useWasm(count.module)).toBe(true);
     expect(whyNotCheckingIdTokens()).toBeUndefined();
-    expect(await failures(vectorsOf('webhook'), reaching(count, answer), places)).toEqual([]);
+    const checked = vectorsOf('webhook').filter((vector) => !signing(vector));
+    expect(await failures(checked, reaching(count, answer), places)).toEqual([]);
 });
 
 test('every vector of a delivery reaches a module built without webhook-id-token', async () => {
     const count = counted(await built('webhook'));
     expect(await useWasm(count.module)).toBe(true);
-    const deliveries = vectorsOf('webhook').filter(({ path }) => !path.startsWith('id-token/'));
+    const deliveries = vectorsOf('webhook').filter(
+        (vector) => !vector.path.startsWith('id-token/') && !signing(vector),
+    );
     expect(await failures(deliveries, reaching(count, answer), places)).toEqual([]);
+});
+
+test('every vector of signing is signed through the module, and each reaches it', async () => {
+    const count = counted(await built('webhook-sign'));
+    expect(await useWasm(count.module)).toBe(true);
+    expect(whyNotSigning()).toBeUndefined();
+    const signed = vectorsOf('webhook').filter(signing);
+    expect(signed).not.toHaveLength(0);
+    expect(await failures(signed, reaching(count, answer), places)).toEqual([]);
 });
 
 test('every delivery a vector accepts as signed is signed again through the module', async () => {

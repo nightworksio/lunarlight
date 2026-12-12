@@ -9,6 +9,7 @@ import {
     checkIdToken,
     once,
     screenIdToken,
+    sign,
     vendors,
     verify,
     verifyToken,
@@ -34,7 +35,10 @@ export function places(error: unknown): Record<string, unknown> {
 
 /** What this package answers for the `input` of a vector. */
 export async function answer(input: Fields): Promise<unknown> {
-    fields(input, [...KNOWN, 'seen', 'openid', 'id_token']);
+    fields(input, [...KNOWN, 'seen', 'openid', 'id_token', 'sign']);
+    if (input['sign'] !== undefined) {
+        return signed(input['sign']);
+    }
     const answered =
         input['id_token'] !== undefined
             ? presented(input)
@@ -43,6 +47,33 @@ export async function answer(input: Fields): Promise<unknown> {
               : pushed(input);
     const { proof, id } = await answered;
     return { proof, id };
+}
+
+/** The headers that sign the delivery a vector of `sign/` describes. */
+function signed(given: unknown): Promise<unknown> {
+    const delivery = fields(given, [
+        'vendor',
+        'scheme',
+        'key',
+        'body',
+        'body_base64',
+        'at',
+        'id',
+        'method',
+        'url',
+    ]);
+    const { secret, id } = fields(delivery['key'], ['secret', 'id']);
+    const [method, url] = [optional(delivery['method']), optional(delivery['url'])];
+    return sign(
+        scheme(delivery),
+        { secret: Secret.of(text(secret)), id: optional(id) },
+        {
+            body: body(delivery),
+            at: new Date(text(delivery['at'])),
+            id: optional(delivery['id']),
+            sent: method === undefined || url === undefined ? undefined : { method, url },
+        },
+    );
 }
 
 /** The ID token an input presents, held to the rules it states. */

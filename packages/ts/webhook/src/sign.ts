@@ -3,6 +3,7 @@
 import { type Bytes, base64 } from '@nightworksio/lunarlight-bytes';
 import { PrivateKey as Read } from '@nightworksio/lunarlight-crypto';
 import { ed25519Signed, mac } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { unwritable } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';
@@ -91,6 +92,7 @@ const MESSAGES = {
     time: 'the time is before 1970',
     encoding: 'the scheme writes its signature as text',
     label: 'the scheme names its signatures by a label no delivery can carry',
+    unwritable: 'a header it would write cannot be written as one header',
 } as const;
 
 /** The kind of a refusal to sign: the name it has in every language. */
@@ -125,8 +127,12 @@ const NAMED_KEY = 'HMAC_SHA256';
  * Gitea's beside its own. A Twilio key with an id is a shared key, which Twilio signs with
  * HMAC-SHA256 and names in a header of settings.
  *
- * @throws {@link Unsigned}, where the scheme signs nothing, the key does not fit it, or the
- * delivery lacks what it signs.
+ * Every header it writes is held to `http`'s rule of a header, `unwritable`: the id, the key's id
+ * and a scheme of one's own are the caller's words, written as they are, and one with a line break
+ * would write a second header.
+ *
+ * @throws {@link Unsigned}, where the scheme signs nothing, the key does not fit it, the delivery
+ * lacks what it signs, or a header it would write cannot be written as one header.
  */
 export async function sign(
     scheme: Vendor | Scheme,
@@ -158,6 +164,9 @@ export async function sign(
     }
     if (settings !== undefined) {
         headers.push(settings);
+    }
+    if (headers.some(([name, value]) => unwritable(name, value) !== undefined)) {
+        throw new Unsigned('unwritable');
     }
     return headers;
 }

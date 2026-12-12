@@ -1,6 +1,6 @@
 // A module that does not match the package is refused, and the package's own code answers every
 // vector without calling into it. A module that verifies and does not check an ID token or sign is
-// used for the one, and the package's own code answers every vector of an ID token.
+// used for the one, and the package's own code answers every vector of an ID token and of signing.
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
@@ -40,11 +40,15 @@ test('a module built without webhook-id-token verifies, and the package checks a
 });
 
 test('a module built without webhook-sign verifies, and the package signs', async () => {
-    expect(await useWasm(module)).toBe(true);
+    const count = counted(module);
+    expect(await useWasm(count.module)).toBe(true);
     expect(whyNot()).toBeUndefined();
     expect(whyNotSigning()).toBe(
         'the module exports no sign: it is not started, or was built without webhook-sign',
     );
+    const signing = vectorsOf('webhook').filter(({ path }) => path.startsWith('sign/'));
+    expect(signing).not.toEqual([]);
+    expect(await failures(signing, passing(count, answer), places)).toEqual([]);
     expect(await useWasm(await built('webhook-sign'))).toBe(true);
     expect(whyNotSigning()).toBeUndefined();
 });

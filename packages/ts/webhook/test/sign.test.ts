@@ -69,6 +69,50 @@ test('a label no delivery can carry is not signed under', async () => {
     );
 });
 
+test('an id, a key id or a scheme no header can hold is refused, and one it can is written', async () => {
+    const standard = { secret: Secret.of('whsec_c2VjcmV0') };
+    for (const id of [
+        'msg_1\r\nx-injected: 1',
+        'msg_1\n',
+        '\rmsg_1',
+        'msg\u00001',
+        ' msg_1',
+        'msg_1\t',
+    ]) {
+        expect(await refused(sign('standard_webhooks', standard, outgoing({ id }))), id).toBe(
+            'unwritable',
+        );
+    }
+    expect(await refused(sign('standard_webhooks', standard, outgoing({ id: 'a.b\n' })))).toBe(
+        'no_id',
+    );
+    for (const id of ['msg 1', 'msg\t1', 'msg_é']) {
+        const written = await sign('standard_webhooks', standard, outgoing({ id }));
+        expect(written[2]).toEqual(['webhook-id', id]);
+    }
+    await expect(sign('github', shared, outgoing({ id: 'a\nb' }))).resolves.toHaveLength(1);
+    const sent = { method: 'POST', url: 'https://hooks.example/sms' };
+    const named = { ...shared, id: 'k1\r\nx-injected: 1' };
+    expect(await refused(sign('twilio', named, outgoing({ sent })))).toBe('unwritable');
+    const body = (header: string, prefix: string) =>
+        ({ kind: 'body', header, prefix, hash: 'sha256', encoding: 'hex' }) as const;
+    for (const scheme of [
+        body('x-signature\r\nx-injected', ''),
+        body('x signature', ''),
+        body('', ''),
+        body('x-signature', 'sha256=\n'),
+        body('x-signature', ' sha256='),
+        { kind: 'stamped', header: 'x-signature\n' } as const,
+        { kind: 'stamped', header: 'x-signature', label: 'v1\r\nx-injected: 1' } as const,
+    ]) {
+        expect(await refused(sign(scheme, shared, outgoing()))).toBe('unwritable');
+    }
+    await expect(sign(body('x-signature', 'sha256 '), shared, outgoing())).resolves.toHaveLength(1);
+    expect(new Unsigned('unwritable').message).toBe(
+        'a header it would write cannot be written as one header',
+    );
+});
+
 test('forgejo writes gitea’s header beside its own', async () => {
     const written = await sign('forgejo_gitea', shared, outgoing());
     expect(written.map(([name]) => name)).toEqual(['x-forgejo-signature', 'x-gitea-signature']);
@@ -204,7 +248,7 @@ test('a time before 1970 is written by no scheme', async () => {
 });
 
 test('each refusal to sign has a kind and a sentence', () => {
-    expect(new Set(UNSIGNED_KINDS).size).toBe(9);
+    expect(new Set(UNSIGNED_KINDS).size).toBe(10);
     for (const kind of UNSIGNED_KINDS) {
         const unsigned = new Unsigned(kind);
         expect(unsigned.kind).toBe(kind);
