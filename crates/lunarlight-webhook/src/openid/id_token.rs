@@ -271,8 +271,12 @@ impl Rules {
         let floor = (algorithm, self.fewest_rsa_bits);
         signed(verifier, &token, keys, floor, WHAT).await?;
         let until = self.believed(&claims, clock.now())?;
-        let issuer = text(&claims, "iss").unwrap_or_default().to_owned();
-        let subject = text(&claims, "sub").map(str::to_owned);
+        let issuer = claims
+            .get("iss")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let subject = claims.get("sub").and_then(Value::as_str).map(str::to_owned);
         let digest = lunarlight_crypto::Digest::of(token.signing_input()).hex();
         Ok(IdToken {
             issuer,
@@ -315,7 +319,11 @@ impl Rules {
         Ok(Screened {
             rules: self,
             token,
-            issuer: text(&claims, "iss").unwrap_or_default().to_owned(),
+            issuer: claims
+                .get("iss")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
             key_id: read.key_id().map(str::to_owned),
         })
     }
@@ -348,7 +356,10 @@ impl Rules {
 
     /// Whether one of the issuers named here issued the token.
     fn issued_by(&self, claims: &Map<String, Value>) -> Result<(), Refused> {
-        if text(claims, "iss").is_some_and(|issuer| self.issuers.iter().any(|ours| ours == issuer))
+        if claims
+            .get("iss")
+            .and_then(Value::as_str)
+            .is_some_and(|issuer| self.issuers.iter().any(|ours| ours == issuer))
         {
             Ok(())
         } else {
@@ -385,7 +396,10 @@ impl Rules {
             }
         }
         if let Some(nonce) = &self.nonce {
-            let presented = text(claims, "nonce").map(|nonce| Secret::new(nonce.to_owned()));
+            let presented = claims
+                .get("nonce")
+                .and_then(Value::as_str)
+                .map(|nonce| Secret::new(nonce.to_owned()));
             if presented.as_ref() != Some(nonce) {
                 return Err(Refused::WrongNonce);
             }
@@ -457,10 +471,9 @@ impl Rules {
             Some(Timing::IssuedAhead)
         } else if issued.is_some_and(|issued| expires < issued) {
             Some(Timing::Backward)
-        } else if issued
-            .zip(self.lifetime)
-            .is_some_and(|(issued, lifetime)| expires.saturating_sub(issued) > whole_seconds(lifetime))
-        {
+        } else if issued.zip(self.lifetime).is_some_and(|(issued, lifetime)| {
+            expires.saturating_sub(issued) > whole_seconds(lifetime)
+        }) {
             Some(Timing::TooLong)
         } else {
             None
@@ -601,12 +614,6 @@ fn claim(claims: &Map<String, Value>, name: &str) -> Option<String> {
         number => whole(number).map(|number| number.to_string()),
     }
 }
-
-/// The text `name` holds in `object`.
-fn text<'v>(object: &'v Map<String, Value>, name: &str) -> Option<&'v str> {
-    object.get(name).and_then(Value::as_str)
-}
-
 
 #[cfg(test)]
 mod tests;

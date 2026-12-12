@@ -209,13 +209,17 @@ async fn pushed(
 
 /// Whether what the token says is what was expected.
 fn believed(claims: &Value, expected: &Expected<'_>, now: Timestamp) -> Result<(), Refused> {
-    if !text(claims, "iss").is_some_and(|issuer| expected.issuers.contains(&issuer)) {
+    if !claims
+        .get("iss")
+        .and_then(Value::as_str)
+        .is_some_and(|issuer| expected.issuers.contains(&issuer))
+    {
         return Err(Refused::WrongIssuer);
     }
-    if text(claims, "aud") != Some(expected.audience) {
+    if claims.get("aud").and_then(Value::as_str) != Some(expected.audience) {
         return Err(Refused::WrongAudience);
     }
-    if text(claims, "email") != Some(expected.email)
+    if claims.get("email").and_then(Value::as_str) != Some(expected.email)
         || claims.get("email_verified") != Some(&Value::Bool(true))
     {
         return Err(Refused::WrongAccount);
@@ -257,8 +261,4 @@ fn whole(value: &Value) -> Option<i64> {
         .parse::<i64>()
         .ok()
         .filter(|seconds| seconds.unsigned_abs() <= EXACT)
-}
-
-fn text<'v>(object: &'v Value, name: &str) -> Option<&'v str> {
-    object.get(name).and_then(Value::as_str)
 }
