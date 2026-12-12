@@ -754,9 +754,7 @@ impl fmt::Display for ResultsError {
                 f,
                 "{RESULTS_URL} or {RUNTIME_TOKEN} is not set; the runner hands them to an action, and a step passes them on"
             ),
-            ResultsKind::BadToken => f.write_str(
-                "the runtime token holds a character its header cannot carry as it is written",
-            ),
+            ResultsKind::BadToken => f.write_str(Credential::REFUSED),
             ResultsKind::Address => f.write_str(
                 "the results service, or an address it answered, is not https, nor plain http to this machine",
             ),

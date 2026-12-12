@@ -1,5 +1,6 @@
 //! Each error of the crate, explained.
 
+use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::command::OutputError;
@@ -28,17 +29,16 @@ impl Explain for OutputError {
 }
 
 /// What the CI said of a refusal is in the detail, withheld; no token, no
-/// request token and no URL is in any part of it.
+/// request token and no URL is in any part of it. A request token is
+/// refused as every component refuses a credential.
 impl Explain for IdTokenError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
+            IdTokenKind::BadToken => return refused(code, self),
             IdTokenKind::NoCi | IdTokenKind::Unsupported => {
                 "Run the job on a CI that issues ID tokens, or name the variable that holds one."
             }
-            IdTokenKind::Unnamed
-            | IdTokenKind::NotSet
-            | IdTokenKind::NotGranted
-            | IdTokenKind::BadToken => {
+            IdTokenKind::Unnamed | IdTokenKind::NotSet | IdTokenKind::NotGranted => {
                 "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job."
             }
             IdTokenKind::Address => "Run the job where the CI's address for ID tokens is https.",
@@ -88,10 +88,12 @@ impl Explain for WorkflowError {
 }
 
 /// What the service said of a refusal is in the detail, withheld; no
-/// token and no signed address is in any part of it.
+/// token and no signed address is in any part of it. A runtime token is
+/// refused as every component refuses a credential.
 impl Explain for ResultsError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
+            ResultsKind::BadToken => return refused(code, self),
             ResultsKind::NotSet | ResultsKind::NoRun => {
                 "Pass on the ACTIONS_RESULTS_URL and ACTIONS_RUNTIME_TOKEN the runner hands an action."
             }
@@ -108,6 +110,12 @@ impl Explain for ResultsError {
         )
         .with_detail(&self.to_string())
     }
+}
+
+/// The problem of a credential `error` refused, as `http` explains one.
+fn refused(code: Code, error: &impl std::fmt::Display) -> Problem {
+    let (what, means, todo) = Credential::EXPLAINED;
+    Problem::new(code, what, means, todo).with_detail(&error.to_string())
 }
 
 #[cfg(test)]
@@ -229,5 +237,44 @@ mod tests {
         let problem = refused.explain(NO_OUTPUT);
         assert!(problem.todo().starts_with("Ask again"));
         assert_eq!(problem.what(), "The results service could not be asked.");
+    }
+
+    #[test]
+    fn a_refused_token_is_explained_as_every_refused_credential_is() {
+        let (what, means, todo) = Credential::EXPLAINED;
+        let variables: crate::job::Variables = [
+            ("GITHUB_ACTIONS", "true"),
+            ("ACTIONS_ID_TOKEN_REQUEST_URL", "https://t.example"),
+            ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "t\n"),
+        ]
+        .into_iter()
+        .collect();
+        let id_token = crate::id_token(&variables, &crate::Ask::new()).unwrap_err();
+        assert_eq!(id_token.reason(), IdTokenKind::BadToken);
+        let results = crate::results::Results::new(
+            "https://r.example",
+            lunarlight_secret::Secret::new("t\n".to_owned()),
+        )
+        .unwrap_err();
+        assert_eq!(results.reason(), ResultsKind::BadToken);
+        for (problem, detail) in [
+            (id_token.explain(NO_OUTPUT), id_token.to_string()),
+            (results.explain(NO_OUTPUT), results.to_string()),
+        ] {
+            assert_eq!(problem.code(), NO_OUTPUT);
+            assert_eq!(
+                [problem.what(), problem.means(), problem.todo()],
+                [what, means, todo]
+            );
+            assert_eq!(problem.detail(), Some(detail.as_str()));
+        }
+        assert_eq!(
+            id_token.to_string(),
+            format!(
+                "{}, so no ID token is asked of GitHub Actions",
+                Credential::REFUSED
+            )
+        );
+        assert_eq!(results.to_string(), Credential::REFUSED);
     }
 }
