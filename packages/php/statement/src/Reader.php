@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Lists;
-use Lunarlight\Native\Statement\Options as NativeOptions;
-use Lunarlight\Native\Statement\Reader as NativeReader;
-use Lunarlight\Native\Statement\Statement as NativeStatement;
-use Lunarlight\Native\Statement\Unreadable as NativeUnreadable;
 use Lunarlight\Statement\Internal\Formats;
 use Lunarlight\Statement\Internal\Limits;
 use Lunarlight\Statement\Internal\Open;
@@ -36,27 +31,11 @@ final class Reader
      */
     public static function read(#[SensitiveParameter] string $bytes, Options $options, ?Format $format = null): array
     {
-        if (Extension::answers('statement')) {
-            try {
-                $read = NativeReader::read(
-                    $bytes,
-                    new NativeOptions($options->year, $options->limits),
-                    $format?->value,
-                );
-            } catch (NativeUnreadable $unreadable) {
-                throw new Unreadable($unreadable->getMessage(), \is_string($unreadable->kind) ? $unreadable->kind : '');
-            }
-
-            return array_map(
-                static fn(NativeStatement $statement): Statement => new Statement(null, $statement),
-                $read,
-            );
-        }
         $named = ($format === null ? Formats::detect($bytes) : $format->value) ?? throw Refused::notThisFormat();
         $limits = new Limits(...$options->limits);
 
         return Lists::map(
-            static fn(Open $statement): Statement => new Statement($statement, null),
+            static fn(Open $statement): Statement => new Statement($statement),
             Formats::read($named, $bytes, $limits, $options->year),
         );
     }

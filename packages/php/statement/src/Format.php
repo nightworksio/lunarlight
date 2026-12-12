@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Text;
 use Lunarlight\Named\Nearest;
-use Lunarlight\Native\Statement\Format as NativeFormat;
 use Lunarlight\Statement\Internal\Formats;
 use SensitiveParameter;
 use ValueError;
@@ -53,10 +51,6 @@ enum Format: string
      */
     public static function named(string $name): self
     {
-        if (Extension::answers('statement')) {
-            return self::from(NativeFormat::named($name));
-        }
-
         return self::tryFrom($name) ?? throw new ValueError(self::refusal($name));
     }
 
@@ -80,7 +74,7 @@ enum Format: string
      */
     public static function detect(#[SensitiveParameter] string $bytes): ?self
     {
-        $name = Extension::answers('statement') ? NativeFormat::detect($bytes) : Formats::detect($bytes);
+        $name = Formats::detect($bytes);
 
         return $name === null ? null : self::from($name);
     }

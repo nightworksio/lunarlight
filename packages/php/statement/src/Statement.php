@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement;
 
-use Lunarlight\Native\Statement\Statement as NativeStatement;
 use Lunarlight\Statement\Internal\Check;
 use Lunarlight\Statement\Internal\Open;
 
@@ -16,7 +15,7 @@ use Lunarlight\Statement\Internal\Open;
 final readonly class Statement
 {
     /** @internal */
-    public function __construct(private ?Open $own, private ?NativeStatement $native) {}
+    public function __construct(private Open $own) {}
 
     /**
      * The statement with every key present, `null` where the file states nothing.
@@ -25,11 +24,7 @@ final readonly class Statement
      */
     public function toArray(): array
     {
-        if ($this->own !== null) {
-            return $this->own->written();
-        }
-        /** @var array<string, mixed> */
-        return $this->native()->toArray();
+        return $this->own->written();
     }
 
     /**
@@ -38,9 +33,6 @@ final readonly class Statement
      */
     public function toJson(): string
     {
-        if ($this->own === null) {
-            return $this->native()->toJson();
-        }
         return json_encode(
             $this->own->written(true),
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS,
@@ -64,22 +56,6 @@ final readonly class Statement
      */
     public function check(): string|array
     {
-        if ($this->own !== null) {
-            return Check::of($this->own);
-        }
-        /**
-         * @var 'balanced'|array{unchecked: string}|array{
-         *     unbalanced: array{difference: array{minor: int, currency: string}},
-         * }
-         */
-        return $this->native()->check();
-    }
-
-    /** The extension's statement, which it is where the package read none. */
-    private function native(): NativeStatement
-    {
-        \assert($this->native !== null, 'a statement is read by the package or by the extension');
-
-        return $this->native;
+        return Check::of($this->own);
     }
 }

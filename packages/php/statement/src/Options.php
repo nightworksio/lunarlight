@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Statement;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Text;
-use Lunarlight\Native\Statement\Options as NativeOptions;
 use Lunarlight\Statement\Internal\Limits;
 use SensitiveParameter;
 use ValueError;
@@ -43,11 +41,6 @@ final readonly class Options
      */
     public function __construct(public int $year, #[SensitiveParameter] array $limits = [])
     {
-        if (Extension::answers('statement')) {
-            // The extension refuses what it cannot take in the words the checks below refuse
-            // it in, and what it takes they take too.
-            new NativeOptions($year, $limits);
-        }
         if ($year < self::EARLIEST_YEAR || $year > self::LATEST_YEAR) {
             throw new ValueError('the year is outside what a reader reads');
         }

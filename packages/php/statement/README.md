@@ -47,13 +47,6 @@ A CSV names its columns in any case, so a header is put in small letters as
 Unicode does it, from `data/lower.txt`, whose [README](data/README.md) says
 where it comes from.
 
-## With `ext-lunarlight`
-
-The extension is the Rust engine compiled, and is only faster. Where it is
-loaded and says it is of this package's version, every class hands its work to
-it, and answers as it does without it: nothing in the code that uses them
-changes, and the vectors are run both ways.
-
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components: take it
