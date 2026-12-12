@@ -32,8 +32,8 @@ const BLANKS = new Set([0x20, 0x09]);
 
 /**
  * `text` as bytes of UTF-8, each half of a character, which no UTF-8 holds, written as a byte that
- * is no UTF-8 either, so that the line it is on is refused as `not_text` as Rust and PHP refuse a
- * byte that is none.
+ * is no UTF-8 either, so that the line it is on is refused as `not_text` as Rust refuses a byte
+ * that is none.
  */
 export function bytesOf(text: string): Uint8Array {
     const pieces = text.split(/([\uD800-\uDFFF])/u);
