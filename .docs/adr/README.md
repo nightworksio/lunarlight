@@ -25,7 +25,7 @@ shaped that way.
 | [0004](0004-the-hippocratic-license.md) | Lunarlight is source-available under the Hippocratic License 3.0 | Accepted |
 | [0005](0005-parsers-for-source-code-facts.md) | `php-rs-parser` reads PHP, `syn` reads Rust and oxc reads TypeScript | Accepted |
 | [0006](0006-workspaces-of-their-own.md) | A crate that asks more of a machine than the others gets a Cargo workspace of its own | Accepted |
-| [0007](0007-rust-only-components-and-twins.md) | A component has PHP and TypeScript twins only where an application in that language needs its answer | Accepted |
+| [0007](0007-rust-only-components-and-twins.md) | A component reaches PHP and TypeScript only where an application in that language needs its answer | Accepted |
 | [0008](0008-a-readers-error-is-a-kind-and-a-place.md) | A reader's error is a kind and a place, and never a part of what it read | Accepted |
 | [0009](0009-the-cassette-format-is-frozen.md) | Version 1 of the cassette format is frozen, and gains only optional fields | Accepted |
 | [0010](0010-the-architecture-rules-read-a-table.md) | The architecture rules are functions of a table the caller hands them | Accepted |

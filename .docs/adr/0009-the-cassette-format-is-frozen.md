@@ -7,9 +7,8 @@
 
 A cassette is one JSON file with the HTTP exchanges a test made, its
 secrets taken out. The files are committed to the repositories of the
-projects that record them, and are read there by the Rust crate, the PHP
-package and the TypeScript package, each at whatever version that project
-has installed. Other tools store the format too.
+projects that record them, and are read there by the Rust crate and the
+TypeScript package, each at whatever version that project has installed. Other tools store the format too.
 
 So a cassette outlives the reader that wrote it, and a change to the
 format reaches files and readers this repository never sees. A reader that

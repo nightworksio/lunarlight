@@ -74,8 +74,9 @@ what it names and nothing else.
    component, as `webhook-sign` beside `webhook`, and a variant without it
    leaves that part alone to the package's code: the verifier uses the
    module and the signer does not. A test builds such a variant and shows
-   the package refusing it. A PHP package hands nothing to the extension,
-   so no variant of it changes what a package does.
+   the package refusing it. In PHP the extension is the component, so a
+   variant without one registers none of its classes, and an application
+   that needs them loads a build that carries it.
 
 7. **The architecture tests hold all of it.** `lunarlight-arch` fails a
    component that the `lunarlight` crate does not name, re-export and turn
