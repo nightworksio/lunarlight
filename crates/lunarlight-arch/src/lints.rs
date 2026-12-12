@@ -141,8 +141,10 @@ pub struct Laxer {
 }
 
 /// Every lint of `shared` that `own` leaves out or sets to a lower level,
-/// in the order of their names. A lint named in `aside` is not asked for.
-/// `own` may set more lints than `shared` does, and any of them higher.
+/// in the order of their names. A lint named in `aside` is not asked for,
+/// and neither is one `shared` allows: no level is lower, and a lint left
+/// out is held at its default, which is at least `allow`. `own` may set
+/// more lints than `shared` does, and any of them higher.
 #[must_use]
 pub fn laxer(
     shared: &BTreeMap<String, Set>,
@@ -151,7 +153,7 @@ pub fn laxer(
 ) -> Vec<Laxer> {
     shared
         .iter()
-        .filter(|(name, _)| !aside.contains(&name.as_str()))
+        .filter(|(name, held)| held.level > Level::Allow && !aside.contains(&name.as_str()))
         .filter_map(|(name, held)| match own.get(name) {
             None => Some(Laxer {
                 line: 1,
@@ -298,5 +300,21 @@ mod tests {
         let allowed = COPY.replace("unsafe_code = \"forbid\"", "unsafe_code = \"deny\"");
         assert_eq!(said(&allowed, &[]).len(), 1);
         assert_eq!(said(&allowed, &["unsafe_code"]), []);
+    }
+
+    #[test]
+    fn a_lint_the_root_allows_asks_nothing_of_a_copy() {
+        let root = ROOT.replace("unwrap_used = \"deny\"", "unwrap_used = \"allow\"");
+        let without = COPY.replace("unwrap_used = \"deny\"\n", "");
+        let laxer_than = |root: &str| {
+            laxer(
+                &declared(root, Tables::Workspace),
+                &declared(&without, Tables::Package),
+                &[],
+            )
+            .len()
+        };
+        assert_eq!(laxer_than(&root), 0);
+        assert_eq!(laxer_than(ROOT), 1, "the lint the root denies");
     }
 }
