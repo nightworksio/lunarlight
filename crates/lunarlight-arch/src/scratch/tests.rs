@@ -1,7 +1,16 @@
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
 use lunarlight_testkit::Scratch;
 
 use super::*;
 use crate::workspace::Package;
+
+/// How long reading a test's source may take. It takes milliseconds: a
+/// reading that stops moving forward fails the test here rather than hold
+/// its thread until the run is cut off.
+const IN_TIME: Duration = Duration::from_secs(10);
 
 #[test]
 fn a_test_file_names_a_process_s_id_however_it_is_written() {
@@ -19,6 +28,19 @@ fn again() -> u32 {
 ";
     assert_eq!(lines(text, true), [1, 5, 9]);
     assert_eq!(lines(text, false), [] as [usize; 0]);
+}
+
+#[test]
+fn a_source_is_read_to_its_end_in_time() {
+    let text = "fn named() -> u32 {\n    std::process::id()\n}\n#[cfg(test)]\nfn after() {}\n";
+    let (answer, answered) = mpsc::channel();
+    thread::Builder::new()
+        .spawn(move || answer.send(lines(text, true)))
+        .unwrap();
+    let found = answered
+        .recv_timeout(IN_TIME)
+        .expect("the source is read to its end in time");
+    assert_eq!(found, [2]);
 }
 
 #[test]
