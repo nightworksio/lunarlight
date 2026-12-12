@@ -7,8 +7,9 @@ use lunarlight_secret::{Secret, SecretText};
 use crate::address::{Tail, secure};
 use crate::client::Client;
 use crate::error::{Error, Reason};
-use crate::form::{Encoding, Form, Value, order};
+use crate::form::{Encoding, Form, Secrets, Value, order};
 use crate::pkce::Verifier;
+use crate::preview::Preview;
 use crate::token::MOST_ANSWER_BYTES;
 
 /// The grant a JWT is presented as (RFC 7523, section 2.1).
@@ -334,6 +335,32 @@ impl Grant {
     /// a parameter is named twice, its own and the client's together, the
     /// order names one twice, or the agent cannot be sent.
     pub fn request(&self, endpoint: &str, client: &Client) -> Result<Request, Error> {
+        self.written(endpoint, client, Secrets::Sent)
+    }
+
+    /// The request [`request`](Self::request) writes, with every credential
+    /// it carries left empty, as a [`Preview`]: for a caller that shows what
+    /// it would send, as a dry run does, holding no credential or not
+    /// showing one. A preview is no [`Request`], so no client sends it.
+    ///
+    /// A credential is written as an empty value whatever it holds, and one
+    /// that is empty is taken: the grant's own, a token exchanged, and the
+    /// client's secret or assertion. Everything else is held as the request
+    /// holds it, so a preview is refused where the request is refused for
+    /// anything but an empty credential.
+    ///
+    /// # Errors
+    ///
+    /// As [`request`](Self::request), but for an empty credential.
+    pub fn preview(&self, endpoint: &str, client: &Client) -> Result<Preview, Error> {
+        let written = self.written(endpoint, client, Secrets::Emptied)?;
+        Ok(Preview::of(&written))
+    }
+
+    /// The request that presents it at `endpoint` as `client`, with its
+    /// credentials as `secrets` says. One with its credentials emptied is
+    /// for a preview alone, and never leaves the crate.
+    fn written(&self, endpoint: &str, client: &Client, secrets: Secrets) -> Result<Request, Error> {
         let endpoint = secure(endpoint, Tail::Query, self.http)?;
         self.result.clone()?;
         let mut form = self.form.clone();
@@ -342,6 +369,7 @@ impl Grant {
             form.then(&exchange.form()?)?;
         }
         form.then(&client.form()?)?;
+        let form = form.with(secrets)?;
         let body = form.ordered(&self.order).written(self.encoding);
         let mut request = Request::new(Method::Post, SecretText::plain(endpoint));
         if let Some(agent) = &self.agent {
@@ -355,7 +383,7 @@ impl Grant {
             .accepting(media::JSON)
             .at_most(self.most)
             .sealed_body(body);
-        if let Some(authorization) = client.authorization(self.encoding)? {
+        if let Some(authorization) = client.authorization(self.encoding, secrets)? {
             request = request.header("Authorization", authorization);
         }
         Ok(request)

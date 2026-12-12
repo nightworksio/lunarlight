@@ -47,6 +47,16 @@ impl Encoding {
     }
 }
 
+/// Whether a request is written with the credentials it carries, to be sent,
+/// or with each left empty, to be shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Secrets {
+    /// Each as it is: a request, which refuses one that is empty.
+    Sent,
+    /// Each left empty: a preview, which no client sends.
+    Emptied,
+}
+
 /// A parameter's value: plain, or a credential that is shown nowhere.
 #[derive(Clone)]
 pub(crate) enum Value {
@@ -83,13 +93,18 @@ pub(crate) struct Form(Vec<(String, Value)>);
 impl Form {
     /// The form with `name` set to `value`.
     ///
+    /// A credential that is empty is taken here, and refused where the form
+    /// is written to be sent, as [`with`](Self::with) says: a preview leaves
+    /// every credential empty, so it is written whatever one holds.
+    ///
     /// # Errors
     ///
-    /// [`Reason::Setting`] where the name is empty, the value is empty, or
-    /// the form has a parameter of that name already: OAuth refuses a
+    /// [`Reason::Setting`] where the name is empty, a plain value is empty,
+    /// or the form has a parameter of that name already: OAuth refuses a
     /// request that names one twice (RFC 6749, section 3.2).
     pub(crate) fn add(&mut self, name: &str, value: Value) -> Result<(), Error> {
-        if name.is_empty() || value.sent().is_empty() || self.has(name) {
+        let empty = matches!(&value, Value::Plain(text) if text.is_empty());
+        if name.is_empty() || empty || self.has(name) {
             return Err(Error::new(Reason::Setting));
         }
         self.0.push((name.to_owned(), value));
@@ -131,6 +146,26 @@ impl Form {
         }
         self.0.extend(other.0.iter().cloned());
         Ok(())
+    }
+
+    /// The form as it is written with `secrets`: as it is, to be sent, or
+    /// with each credential left empty, to be shown.
+    ///
+    /// # Errors
+    ///
+    /// [`Reason::Setting`] where it is to be sent and a credential is empty:
+    /// a parameter with no value is no credential at all.
+    pub(crate) fn with(&self, secrets: Secrets) -> Result<Self, Error> {
+        let parameters = self.0.iter().map(|(name, value)| match (value, secrets) {
+            (Value::Secret(secret), Secrets::Sent) if secret.expose().is_empty() => {
+                Err(Error::new(Reason::Setting))
+            }
+            (Value::Secret(_), Secrets::Emptied) => {
+                Ok((name.clone(), Value::Secret(Secret::new(String::new()))))
+            }
+            _ => Ok((name.clone(), value.clone())),
+        });
+        parameters.collect::<Result<_, _>>().map(Self)
     }
 
     /// The form with the parameters `order` names first, in its order, and
@@ -254,6 +289,29 @@ mod tests {
         more.again("f", "h").unwrap();
         form.then(&more).unwrap();
         assert_eq!(form.written(Encoding::Form), "a=b&a=c&f=g&f=h");
+    }
+
+    #[test]
+    fn an_empty_credential_is_refused_where_it_is_sent_and_every_one_emptied_for_a_preview() {
+        let mut form = Form::default();
+        form.plain("a", "b").unwrap();
+        form.secret("s", &Secret::new("x".to_owned())).unwrap();
+        form.secret("t", &Secret::new(String::new())).unwrap();
+        assert_eq!(
+            form.with(Secrets::Sent).err(),
+            Some(Error::new(Reason::Setting))
+        );
+        let shown = form.with(Secrets::Emptied).unwrap();
+        assert_eq!(shown.written(Encoding::Form), "a=b&s=&t=");
+        let mut full = Form::default();
+        full.secret("s", &Secret::new("x y".to_owned())).unwrap();
+        let sent = full.with(Secrets::Sent).unwrap();
+        assert_eq!(sent.written(Encoding::Form), "s=x+y");
+        // A plain value is never emptied, and is refused where it is empty.
+        assert_eq!(
+            Form::default().plain("a", ""),
+            Err(Error::new(Reason::Setting))
+        );
     }
 
     #[test]

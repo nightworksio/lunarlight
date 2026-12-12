@@ -71,6 +71,14 @@ whose work is another service's requests and answers; the others are in
   (`Encoding::Unreserved`). The caller may narrow the bound its answer is
   read within (`Grant::within`) and name its `User-Agent`
   (`Grant::identified`).
+- `Grant::preview` writes a grant's request with every credential it
+  carries left empty, whatever each holds: the refreshing request, the
+  asserting one and every other, as a `Preview` of its method, URL,
+  headers and body that is no `Request`, so no `Http` sends it. It is
+  refused what the request is refused but an empty credential, which the
+  request refuses. What an `Assertion` signs is its `signing_input`,
+  written with no key, and the assertion it signs is a credential, left
+  empty in the asserting request's preview.
 - A `Token` is read with each token a `Secret` and the body wiped once
   read; a refusal is named by its code alone, and nothing else the
   service said is repeated. `Held` holds an access token until a margin

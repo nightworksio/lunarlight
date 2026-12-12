@@ -458,3 +458,166 @@ fn an_agent_that_cannot_be_sent_is_refused() {
         .request("https://server.example.com/token", &rfc_client());
     assert!(tabbed.is_ok());
 }
+
+/// `grant`'s request at `endpoint` as `client`, as the request writes it
+/// with every credential set to empty, and its preview: the two are held
+/// to each other header by header, and body byte for byte.
+fn previewed(grant: &Grant, endpoint: &str, client: &Client) -> Preview {
+    let preview = grant.preview(endpoint, client).unwrap();
+    let emptied = grant.written(endpoint, client, Secrets::Emptied).unwrap();
+    assert_eq!(preview.method(), emptied.method);
+    assert_eq!(preview.url(), emptied.url.expose().as_str());
+    assert_eq!(preview.headers().len(), emptied.headers.iter().count());
+    for ((name, value), (written, held)) in preview.headers().iter().zip(&emptied.headers) {
+        assert_eq!(name, written);
+        assert_eq!(value, held.expose().as_str(), "{name}");
+    }
+    assert_eq!(preview.body().as_bytes(), emptied.body.as_slice());
+    preview
+}
+
+#[test]
+fn a_refreshing_request_is_previewed_with_its_token_and_secret_left_empty() {
+    let endpoint = "https://oauth2.example.com/token";
+    let grant = Grant::refresh(secret("the-refresh-token")).identified("agent/1");
+    let posted = Client::post("client.apps", secret("the-secret"));
+    let preview = previewed(&grant, endpoint, &posted);
+    assert_eq!(
+        preview.body(),
+        "grant_type=refresh_token&refresh_token=&client_id=client.apps&client_secret="
+    );
+    let headers = [
+        ("User-Agent", "agent/1"),
+        ("Content-Type", "application/x-www-form-urlencoded"),
+        ("Accept", "application/json"),
+    ];
+    let headers = headers.map(|(name, value)| (name.to_owned(), value.to_owned()));
+    assert_eq!(preview.headers(), headers);
+    assert_eq!(preview.method(), Method::Post);
+    assert_eq!(preview.url(), endpoint);
+    // The request with its credentials holds the same, but for them.
+    let sent = grant.request(endpoint, &posted).unwrap();
+    let held = body(&sent)
+        .replace("=the-refresh-token", "=")
+        .replace("=the-secret", "=");
+    assert_eq!(preview.body(), held);
+    let sent: Vec<(String, String)> = sent
+        .headers
+        .iter()
+        .map(|(name, value)| (name.clone(), value.expose().to_string()))
+        .collect();
+    assert_eq!(preview.headers(), sent);
+    // Sent in HTTP Basic, the secret is left empty beside the client's id.
+    let basic = previewed(&grant, endpoint, &rfc_client());
+    let password = format!("Basic {}", STANDARD.encode("s6BhdRkqt3:"));
+    let last = basic.headers().last().cloned();
+    assert_eq!(last, Some(("Authorization".to_owned(), password)));
+    assert_eq!(basic.body(), "grant_type=refresh_token&refresh_token=");
+}
+
+#[test]
+fn an_asserting_request_is_previewed_with_its_assertion_left_empty() {
+    let endpoint = "https://oauth2.example.com/token";
+    let signed = secret("eyJ.e.s");
+    let grant = Grant::jwt_bearer(signed.clone());
+    let preview = previewed(&grant, endpoint, &Client::unnamed());
+    assert_eq!(
+        preview.body(),
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion="
+    );
+    let sent = grant.request(endpoint, &Client::unnamed()).unwrap();
+    assert_eq!(preview.body(), body(&sent).replace("=eyJ.e.s", "="));
+    // A client's assertion, and a grant held with no credential yet, alike.
+    let proof = Client::assertion(Some("app"), signed);
+    let preview = previewed(&Grant::client_credentials(), endpoint, &proof);
+    assert_eq!(
+        preview.body(),
+        "grant_type=client_credentials&client_id=app&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer&client_assertion="
+    );
+    let unsigned = previewed(&Grant::jwt_bearer(secret("")), endpoint, &Client::unnamed());
+    assert_eq!(unsigned, previewed(&grant, endpoint, &Client::unnamed()));
+}
+
+#[test]
+fn every_credential_of_every_grant_is_left_empty_in_its_preview() {
+    let endpoint = "https://server.example.com/token?x=1";
+    let verifier = Verifier::new(secret(&"v".repeat(43))).unwrap();
+    for (grant, written) in [
+        (
+            Grant::authorization_code(secret("c"), Some("https://app/cb"), Some(&verifier)),
+            "grant_type=authorization_code&code=&redirect_uri=https%3A%2F%2Fapp%2Fcb&code_verifier=&client_id=app",
+        ),
+        (
+            Grant::token_exchange(
+                Exchange::new(secret("s"), token_type::JWT).actor(secret("a"), token_type::JWT),
+            )
+            .audience("x")
+            .with_secret("extra", secret("e")),
+            "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&audience=x&extra=\
+             &subject_token=&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt\
+             &actor_token=&actor_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt&client_id=app",
+        ),
+        (
+            Grant::refresh(secret("r"))
+                .order(&["client_id", "refresh_token"])
+                .encoding(Encoding::Unreserved)
+                .scope("a b"),
+            "client_id=app&refresh_token=&grant_type=refresh_token&scope=a%20b",
+        ),
+    ] {
+        let preview = previewed(&grant, endpoint, &Client::public("app"));
+        assert_eq!(preview.body(), written);
+        assert_eq!(preview.url(), endpoint);
+    }
+}
+
+#[test]
+fn a_preview_is_refused_what_its_request_is_refused_but_an_empty_credential() {
+    let endpoint = "https://server.example.com/token";
+    let client = Client::public("app");
+    let taken = [
+        Grant::refresh(secret("")),
+        Grant::jwt_bearer(secret("")),
+        Grant::token_exchange(
+            Exchange::new(secret(""), token_type::JWT).actor(secret(""), token_type::JWT),
+        ),
+        Grant::client_credentials().with_secret("extra", secret("")),
+    ];
+    for grant in taken {
+        assert_eq!(
+            grant.request(endpoint, &client).map(|_| ()),
+            Err(Error::new(Reason::Setting)),
+            "{grant:?}"
+        );
+        assert!(grant.preview(endpoint, &client).is_ok(), "{grant:?}");
+    }
+    for client in [
+        Client::post("app", secret("")),
+        Client::basic("app", secret("")),
+        Client::assertion(None, secret("")),
+    ] {
+        let grant = Grant::client_credentials();
+        assert!(grant.request(endpoint, &client).is_err(), "{client:?}");
+        assert!(grant.preview(endpoint, &client).is_ok(), "{client:?}");
+    }
+    let refused = [
+        Grant::extension(""),
+        Grant::client_credentials().scope(""),
+        Grant::client_credentials().with("client_id", "other"),
+        Grant::token_exchange(Exchange::new(secret("s"), "")),
+        Grant::client_credentials().order(&["a", "a"]),
+        Grant::client_credentials().identified(""),
+    ];
+    for grant in refused {
+        assert_eq!(
+            grant.preview(endpoint, &client),
+            Err(Error::new(Reason::Setting)),
+            "{grant:?}"
+        );
+    }
+    let basic = Client::basic("", secret("s"));
+    let unnamed = Grant::client_credentials().preview(endpoint, &basic);
+    assert_eq!(unnamed, Err(Error::new(Reason::Setting)));
+    let plain = Grant::client_credentials().preview("http://server.example.com/token", &client);
+    assert_eq!(plain.map(|_| ()), Err(Error::new(Reason::Url)));
+}

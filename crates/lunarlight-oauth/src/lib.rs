@@ -21,7 +21,9 @@
 //!   names: its body in the order RFC 6749 lists the parameters in and the
 //!   URL Standard's [`Encoding`], or in an order and an encoding the caller
 //!   names, read within a bound the caller may narrow, and with the
-//!   `User-Agent` it names.
+//!   `User-Agent` it names. [`Grant::preview`] writes the same request with
+//!   every credential left empty, as a [`Preview`] that is no request and
+//!   that no client sends, for a caller that shows what it would send.
 //! - [`Client`], the client it is asked for by, and how it proves it: its
 //!   secret in Basic or in the body, or a JWT, such as one a CI job is
 //!   given, that a federated credential trusts in place of a secret.
@@ -75,6 +77,7 @@ mod form;
 mod grant;
 mod held;
 mod pkce;
+mod preview;
 #[cfg(feature = "problem")]
 mod problem;
 mod token;
@@ -90,4 +93,5 @@ pub use form::Encoding;
 pub use grant::{Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, token_type};
 pub use held::Held;
 pub use pkce::{DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier};
+pub use preview::Preview;
 pub use token::{MOST_ANSWER_BYTES, Token};

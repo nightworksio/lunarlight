@@ -4,7 +4,7 @@ use lunarlight_http::Authorization;
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::error::{Error, Reason};
-use crate::form::{Encoding, Form};
+use crate::form::{Encoding, Form, Secrets};
 
 /// What a client assertion is, to the token endpoint (RFC 7523, section
 /// 2.2).
@@ -115,18 +115,27 @@ impl Client {
     }
 
     /// The `Authorization` header it sends, where it sends one, its id and
-    /// its secret each written in `encoding`, as the body is.
+    /// its secret each written in `encoding`, as the body is, and its secret
+    /// left empty where `secrets` says.
     ///
     /// # Errors
     ///
-    /// [`Reason::Setting`] where its id or its secret is empty, or where
-    /// HTTP Basic cannot carry them: a client that proves itself so never
-    /// asks without its proof.
-    pub(crate) fn authorization(&self, encoding: Encoding) -> Result<Option<SecretText>, Error> {
+    /// [`Reason::Setting`] where its id is empty, its secret is empty and
+    /// sent, or HTTP Basic cannot carry them: a client that proves itself so
+    /// never asks without its proof.
+    pub(crate) fn authorization(
+        &self,
+        encoding: Encoding,
+        secrets: Secrets,
+    ) -> Result<Option<SecretText>, Error> {
         let (Some(id), Proof::Basic(secret)) = (&self.id, &self.proof) else {
             return Ok(None);
         };
-        if id.is_empty() || secret.expose().is_empty() {
+        let secret = match secrets {
+            Secrets::Sent => secret.expose().as_str(),
+            Secrets::Emptied => "",
+        };
+        if id.is_empty() || (secrets == Secrets::Sent && secret.is_empty()) {
             return Err(Error::new(Reason::Setting));
         }
         // RFC 6749, section 2.3.1: the id and the secret are each
@@ -134,7 +143,7 @@ impl Client {
         // by the time HTTP Basic carries them, and the writer writes them.
         // Were the writer to refuse them all the same, the request is
         // refused here rather than sent without the client's proof.
-        let password = Secret::new(encoding.encoded(secret.expose()));
+        let password = Secret::new(encoding.encoded(secret));
         Authorization::basic_header(&encoding.encoded(id), &password)
             .map(Some)
             .ok_or(Error::new(Reason::Setting))
@@ -158,7 +167,7 @@ mod tests {
         let client = Client::basic("s6BhdRkqt3", secret("gX1fBat3bV"));
         assert_eq!(
             client
-                .authorization(Encoding::Form)
+                .authorization(Encoding::Form, Secrets::Sent)
                 .unwrap()
                 .unwrap()
                 .expose()
@@ -169,7 +178,7 @@ mod tests {
         let encoded = Client::basic("a:b", secret("c d"));
         assert_eq!(
             encoded
-                .authorization(Encoding::Form)
+                .authorization(Encoding::Form, Secrets::Sent)
                 .unwrap()
                 .unwrap()
                 .expose()
@@ -179,7 +188,7 @@ mod tests {
         // Written with RFC 3986's unreserved characters where the body is.
         assert_eq!(
             encoded
-                .authorization(Encoding::Unreserved)
+                .authorization(Encoding::Unreserved, Secrets::Sent)
                 .unwrap()
                 .unwrap()
                 .expose()
@@ -190,7 +199,7 @@ mod tests {
         let controlled = Client::basic("a\tb", secret("c\r\nd\u{7f}"));
         assert_eq!(
             controlled
-                .authorization(Encoding::Form)
+                .authorization(Encoding::Form, Secrets::Sent)
                 .unwrap()
                 .unwrap()
                 .expose()
@@ -238,7 +247,10 @@ mod tests {
             Client::unnamed(),
             Client::post("app", secret("s")),
         ] {
-            assert_eq!(client.authorization(Encoding::Form), Ok(None));
+            assert_eq!(
+                client.authorization(Encoding::Form, Secrets::Sent),
+                Ok(None)
+            );
         }
     }
 
@@ -253,16 +265,45 @@ mod tests {
     #[test]
     fn an_empty_id_or_secret_cannot_be_sent() {
         assert!(Client::public("").form().is_err());
-        assert!(Client::post("app", secret("")).form().is_err());
-        assert!(Client::assertion(None, secret("")).form().is_err());
+        for client in [
+            Client::post("app", secret("")),
+            Client::assertion(None, secret("")),
+        ] {
+            let form = client.form().unwrap();
+            assert_eq!(
+                form.with(Secrets::Sent).err(),
+                Some(Error::new(Reason::Setting))
+            );
+        }
         for client in [
             Client::basic("", secret("s")),
             Client::basic("app", secret("")),
         ] {
             assert_eq!(
-                client.authorization(Encoding::Form),
+                client.authorization(Encoding::Form, Secrets::Sent),
                 Err(Error::new(Reason::Setting))
             );
         }
+    }
+
+    #[test]
+    fn a_secret_left_empty_for_a_preview_is_written_so_and_an_id_is_never() {
+        let shown = |client: &Client| {
+            client
+                .authorization(Encoding::Form, Secrets::Emptied)
+                .map(|header| header.map(|value| value.expose().to_string()))
+        };
+        let written = format!("Basic {}", STANDARD.encode("a%3Ab:"));
+        for given in ["s", ""] {
+            assert_eq!(
+                shown(&Client::basic("a:b", secret(given))),
+                Ok(Some(written.clone()))
+            );
+        }
+        assert_eq!(
+            shown(&Client::basic("", secret("s"))),
+            Err(Error::new(Reason::Setting))
+        );
+        assert_eq!(shown(&Client::post("app", secret("s"))), Ok(None));
     }
 }

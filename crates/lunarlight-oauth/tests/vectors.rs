@@ -25,6 +25,11 @@
 //!   `{ "ok": { "method", "url", "headers", "body" } }`, the headers as
 //!   `[name, value]` pairs in order, and `most`, the bytes of the answer
 //!   that are read, where `within` is given.
+//! - `preview/…`: `input` as in `request/`, with any token, secret and
+//!   assertion empty or not. `expect` is `{ "ok": { "method", "url",
+//!   "headers", "body" } }` as in `request/`, the request written with
+//!   every credential left empty, or the error it is refused with, which is
+//!   never one for an empty credential.
 //! - `token/…`: `input` is `{ "status", "headers", "body" }`, the body as
 //!   text or `null` where it was dropped for its length. `expect` is
 //!   `{ "ok": { "access_token", "token_type", "expires_in",
@@ -86,9 +91,9 @@
 //! every JWT, has a seam in it, `<>`, which is removed from every string
 //! before the case is run.
 //!
-//! In `request/`, `authorization/` and `discovery/`, `allowing_http`, where
-//! it is `true`, allows an endpoint or an issuer that is plain `http` to
-//! any host, and not to this machine's alone.
+//! In `request/`, `preview/`, `authorization/` and `discovery/`,
+//! `allowing_http`, where it is `true`, allows an endpoint or an issuer
+//! that is plain `http` to any host, and not to this machine's alone.
 //!
 //! A time is RFC 3339. An error is its kind's name. The keys are those of
 //! RFC 7515's appendices A.1 and A.2 and of RFC 8037's appendix A.1; each
@@ -196,7 +201,8 @@ mod runner {
             .is_some_and(|allowing| allowing.as_bool().unwrap())
     }
 
-    fn request(input: &Value) -> Result<Value, &'static str> {
+    /// The grant `input` gives, with its parameters and its settings.
+    fn given(input: &Value) -> Grant {
         let mut grant = grant(&input["grant"]);
         if allowing_http(input) {
             grant = grant.allowing_http();
@@ -216,7 +222,11 @@ mod runner {
         if let Some(again) = input.get("again") {
             grant = settings(grant, again);
         }
-        let request = grant
+        grant
+    }
+
+    fn request(input: &Value) -> Result<Value, &'static str> {
+        let request = given(input)
             .request(text(&input["endpoint"]), &client(&input["client"]))
             .map_err(|error| error.kind())?;
         let headers: Vec<Value> = request
@@ -234,6 +244,18 @@ mod runner {
             answer["most"] = json!(request.most);
         }
         Ok(answer)
+    }
+
+    fn preview(input: &Value) -> Result<Value, &'static str> {
+        let preview = given(input)
+            .preview(text(&input["endpoint"]), &client(&input["client"]))
+            .map_err(|error| error.kind())?;
+        Ok(json!({
+            "method": preview.method().to_string(),
+            "url": preview.url(),
+            "headers": preview.headers(),
+            "body": preview.body(),
+        }))
     }
 
     /// `grant` with the order, the encoding, the bound and the agent
@@ -535,6 +557,7 @@ mod runner {
         let kind = case.split('/').next().unwrap();
         match kind {
             "request" => request(input),
+            "preview" => preview(input),
             "token" => token(input),
             "refusal" => Ok(refusal(input)),
             "held" => Ok(held(input)),
