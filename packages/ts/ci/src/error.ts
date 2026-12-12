@@ -1,6 +1,6 @@
 // Why the run's ID token was not had, by the same kinds as in Rust.
 
-import type { CallError, HttpError } from '@nightworksio/lunarlight-http';
+import { type CallError, Credential, type HttpError } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
 import {
@@ -74,6 +74,11 @@ export class IdTokenError extends Error implements Explain {
     }
 
     explain(code: Code): Problem {
+        if (this.kind === 'bad_token') {
+            // A request token is refused as every package refuses a credential.
+            const [what, means, todo] = Credential.EXPLAINED;
+            return new Problem(code, what, means, todo, this.message);
+        }
         return new Problem(
             code,
             "The run's ID token could not be had.",
@@ -93,7 +98,6 @@ function todo(kind: IdTokenKind): string {
         case 'unnamed':
         case 'not_set':
         case 'not_granted':
-        case 'bad_token':
             return "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job.";
         case 'address':
             return "Run the job where the CI's address for ID tokens is https.";
@@ -130,7 +134,7 @@ function says(
                 ? `${named} hands this step no ${AZURE_REQUEST_URL} and ${AZURE_ACCESS_TOKEN}; map System.AccessToken into the step's environment`
                 : `${named} hands this job no ${GITHUB_REQUEST_URL} and ${GITHUB_REQUEST_TOKEN}; give the job write access to id-token in its permissions`;
         case 'bad_token':
-            return `the token the request to ${named} for an ID token is made with holds a character its header cannot carry as it is written`;
+            return `${Credential.REFUSED}, so no ID token is asked of ${named}`;
         case 'address':
             return `${named} names an address for ID tokens that is not https, nor plain http to this machine`;
         case 'refused':

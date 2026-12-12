@@ -3,7 +3,7 @@
 import { inspect } from 'node:util';
 
 import { base64url } from '@nightworksio/lunarlight-crypto';
-import { HttpError } from '@nightworksio/lunarlight-http';
+import { Credential, HttpError } from '@nightworksio/lunarlight-http';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
@@ -177,8 +177,8 @@ test('each refusal is said and explained as the crate says it', () => {
         [
             'bad_token',
             'azure_pipelines',
-            'the token the request to Azure Pipelines for an ID token is made with holds a character its header cannot carry as it is written',
-            'Give the job',
+            'the credential is empty, or holds a character its header cannot carry as it is written, so no ID token is asked of Azure Pipelines',
+            'Give it as it was issued',
         ],
         [
             'address',
@@ -218,8 +218,16 @@ test('each refusal is said and explained as the crate says it', () => {
         const error = new IdTokenError(kind, ci);
         expect([error.kind, error.name, error.message]).toEqual([kind, 'IdTokenError', says]);
         const problem = error.explain(code);
-        expect(problem.what).toBe("The run's ID token could not be had.");
-        expect(problem.means).toBe('Nothing that takes the token is reached without it.');
+        // A request token is refused as every package refuses a credential.
+        const [what, means] =
+            kind === 'bad_token'
+                ? Credential.EXPLAINED
+                : [
+                      "The run's ID token could not be had.",
+                      'Nothing that takes the token is reached without it.',
+                  ];
+        expect(problem.what).toBe(what);
+        expect(problem.means).toBe(means);
         expect(problem.todo.startsWith(todo)).toBe(true);
         expect(problem.detail).toBe(says);
     }
