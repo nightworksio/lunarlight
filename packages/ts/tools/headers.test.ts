@@ -3,11 +3,13 @@
 // and PHP's `Request` refuses it as it is made).
 //
 // A request is an object with a `mostBytes`, the bound only `HttpRequest` has. Every such object
-// literal under a package's `src/` is read with the TypeScript compiler, and its `headers` must
-// be written as `[]`: each header is then given through http's `withHeader` or `withHeaders`,
-// which refuse a name that is no token and a value a client would read as more than one header.
-// A header written into the list itself, a caller's agent with a line break in it among them,
-// would reach the caller's client unread.
+// literal under a package's `src/` is read with the TypeScript compiler. A package above http
+// writes one only as what it hands to http's `httpRequest`, which gives every header through
+// `withHeaders`, and that refuses a name that is no token and a value a client would read as more
+// than one header. In http itself, where `httpRequest` and the functions that add a header are
+// written, a request's `headers` must be written as `[]`, each header then given through
+// `withHeader` or `withHeaders`. A header written into the list itself, a caller's agent with a
+// line break in it among them, would reach the caller's client unread.
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -19,18 +21,35 @@ const here = join(import.meta.dirname, '..');
 /** The name of the property only a request has. */
 const BOUND = 'mostBytes';
 
-/** The place of each request written with headers of its own in `text`, the source of `file`. */
+/** The package that makes a request and holds its headers to the rule. */
+const MAKER = 'http';
+
+/** What a package above {@link MAKER} makes a request with. */
+const MADE_WITH = 'httpRequest';
+
+/**
+ * The place of each request written with headers of its own in `text`, the source of `file`, or,
+ * where `file` is not in the package {@link MAKER}, of any request written as a value but what is
+ * handed to {@link MADE_WITH}.
+ */
 export function unchecked(file: string, text: string): string[] {
     const found: string[] = [];
+    const maker = file.startsWith(`${MAKER}/`);
     const root = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const named = (property: ts.ObjectLiteralElementLike, name: string): boolean =>
         property.name !== undefined &&
         ts.isIdentifier(property.name) &&
         property.name.text === name;
+    // A literal whose parent is the call is one of its arguments, as the callee is a name.
+    const handed = (node: ts.Node): boolean =>
+        ts.isCallExpression(node.parent) &&
+        ts.isIdentifier(node.parent.expression) &&
+        node.parent.expression.text === MADE_WITH;
     const visit = (node: ts.Node): void => {
         if (
             ts.isObjectLiteralExpression(node) &&
-            node.properties.some((one) => named(one, BOUND))
+            node.properties.some((one) => named(one, BOUND)) &&
+            (maker || !handed(node))
         ) {
             const headers = node.properties.find((one) => named(one, 'headers'));
             const empty =
@@ -38,7 +57,7 @@ export function unchecked(file: string, text: string): string[] {
                 ts.isPropertyAssignment(headers) &&
                 ts.isArrayLiteralExpression(headers.initializer) &&
                 headers.initializer.elements.length === 0;
-            if (!empty) {
+            if (!maker || !empty) {
                 const { line } = root.getLineAndCharacterOfPosition(node.getStart());
                 found.push(`${file}:${String(line + 1)}`);
             }
@@ -49,14 +68,14 @@ export function unchecked(file: string, text: string): string[] {
     return found;
 }
 
-test('every request a package makes is given its headers through withHeader', () => {
+test('every request a package makes is made through http, its headers each given there', () => {
     const files = globSync('*/src/**/*.ts', { cwd: here });
     expect(files.length).toBeGreaterThan(100);
     const found = files.flatMap((file) => unchecked(file, readFileSync(join(here, file), 'utf8')));
     expect(found).toEqual([]);
 });
 
-test('a request with headers written into it is found, and one written as none is not', () => {
+test('a request with headers written into it is found, and one written as none only in http', () => {
     const made = [
         "const a = { method: 'GET', headers: [], mostBytes: 1 };",
         "const b = { method: 'GET', headers: [['User-Agent', agent]], mostBytes: 1 };",
@@ -64,6 +83,21 @@ test('a request with headers written into it is found, and one written as none i
         "const d = { method: 'GET', mostBytes: 1 };",
         "const e = { method: 'GET', headers: [['Accept', json]] };",
         'const f = { ...request, headers: [...request.headers, pair] };',
+        "const g = httpRequest({ method: 'GET', headers: [['Accept', json]], mostBytes: 1 });",
+        "const h = other({ method: 'GET', headers: [], mostBytes: 1 });",
+        "const i = httpRequest(parts, { method: 'GET', mostBytes: 1 }.method);",
     ].join('\n');
-    expect(unchecked('made.ts', made)).toEqual(['made.ts:2', 'made.ts:3', 'made.ts:4']);
+    // In http, what is handed to `httpRequest` is held to the rule too.
+    expect(unchecked('http/src/made.ts', made)).toEqual([
+        'http/src/made.ts:2',
+        'http/src/made.ts:3',
+        'http/src/made.ts:4',
+        'http/src/made.ts:7',
+        'http/src/made.ts:9',
+    ]);
+    // Above http, a request written as a value is found whatever its headers are, but where it is
+    // what `httpRequest` is handed.
+    const above = ['made.ts:1', 'made.ts:2', 'made.ts:3', 'made.ts:4', 'made.ts:8', 'made.ts:9'];
+    expect(unchecked('mail/src/made.ts', made)).toEqual(above.map((at) => `mail/src/${at}`));
+    expect(unchecked('httpx/src/made.ts', made)).toEqual(above.map((at) => `httpx/src/${at}`));
 });
