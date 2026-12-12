@@ -146,13 +146,5 @@ function lasts(root: JsonObject): number | undefined {
  * read one with a space as a token and something after it.
  */
 function sendable(token: string): boolean {
-    if (token.includes(' ')) {
-        return false;
-    }
-    try {
-        Credential.of(Secret.of(token));
-        return true;
-    } catch {
-        return false;
-    }
+    return !token.includes(' ') && Credential.refusal(token) === undefined;
 }
