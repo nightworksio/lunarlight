@@ -38,7 +38,13 @@ fn each_kind_has_a_name_of_its_own_and_says_whether_anything_was_sent_or_connect
     let kinds = [
         (UnansweredKind::Unsendable, "unsendable", true, true, false),
         (UnansweredKind::Refused, "refused", true, true, false),
-        (UnansweredKind::Unconnected, "unconnected", true, false, false),
+        (
+            UnansweredKind::Unconnected,
+            "unconnected",
+            true,
+            false,
+            false,
+        ),
         (UnansweredKind::Broken, "broken", false, false, true),
         (UnansweredKind::TimedOut, "timed_out", false, false, true),
     ];
