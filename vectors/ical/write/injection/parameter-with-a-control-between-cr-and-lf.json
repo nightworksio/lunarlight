@@ -1,0 +1,30 @@
+{
+  "component": "ical",
+  "case": "write/injection/parameter-with-a-control-between-cr-and-lf",
+  "input": {
+    "product": "p",
+    "events": [
+      {
+        "uid": "u",
+        "stamp": "2026-12-03T10:00:00Z",
+        "extra": [
+          {
+            "name": "ORGANIZER",
+            "params": [
+              {
+                "name": "CN",
+                "values": [
+                  "a\r\u0000\nb"
+                ]
+              }
+            ],
+            "raw": "mailto:o@example.com"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:p\r\nBEGIN:VEVENT\r\nUID:u\r\nDTSTAMP:20261203T100000Z\r\nORGANIZER;CN=a^n^nb:mailto:o@example.com\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+  }
+}

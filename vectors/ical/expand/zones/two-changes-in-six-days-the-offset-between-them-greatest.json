@@ -1,0 +1,31 @@
+{
+  "component": "ical",
+  "case": "expand/zones/two-changes-in-six-days-the-offset-between-them-greatest",
+  "input": {
+    "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Here\r\nBEGIN:STANDARD\r\nDTSTART:20250101T000000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0100\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:20260302T010000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0300\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nDTSTART:20260302T100000\r\nTZOFFSETFROM:+0300\r\nTZOFFSETTO:+0100\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:1@example.com\r\nDTSTAMP:20260101T000000Z\r\nDTSTART;TZID=Here:20260301T090000\r\nDURATION:PT30M\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "zones": [],
+    "from": "2026-03-02T05:00:00Z",
+    "until": "2026-03-02T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "occurrences": [
+        {
+          "start": {
+            "zoned": "2026-03-02T09:00:00",
+            "zone": "Here"
+          },
+          "end": {
+            "zoned": "2026-03-02T09:30:00",
+            "zone": "Here"
+          },
+          "recurrence_id": {
+            "zoned": "2026-03-02T09:00:00",
+            "zone": "Here"
+          }
+        }
+      ],
+      "cut_short": false
+    }
+  }
+}

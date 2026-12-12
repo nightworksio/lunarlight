@@ -1,0 +1,10 @@
+{
+  "component": "ical",
+  "case": "escape/control-between-cr-and-lf",
+  "input": {
+    "text": "a\r\u0000\nb"
+  },
+  "expect": {
+    "ok": "a\\n\\nb"
+  }
+}
