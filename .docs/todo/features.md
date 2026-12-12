@@ -715,7 +715,8 @@ Not now, each with what would change that:
 - **An answer too large to read is not retried.** Asked 2026-12-12. A
   503's body past the caller's bound says nothing of whether the service
   recovers, so `Retry` keeps retrying it; a caller of that view says so
-  in the decision P9.49 lets it supply, where a body left unread is seen.
+  in a `Decision` of its own, run by `Retrying::deciding`, which sees a
+  body left unread as `None`.
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each
   is taken when the owner asks for it.
 - **A private key armoured under another label.** `pem::armour_private`

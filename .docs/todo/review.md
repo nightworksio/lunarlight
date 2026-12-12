@@ -615,3 +615,8 @@ taken until they do.
         (Q17.17) as a security fix, since such an id adds a parameter to
         the signature header; the other way was to revert it and let the
         package's runner pass over those two vectors.
+- [ ] **Q18.18 One way to write a secret with each secret replaced.** (S)
+      `http::error::shown`, `cassette::marker::marked` and aws
+      `preview::emptied` each write a `SecretText` with every secret in it
+      swapped for a stand-in. Change: one `SecretText` method that takes
+      what to write for each secret, and the three call it.
