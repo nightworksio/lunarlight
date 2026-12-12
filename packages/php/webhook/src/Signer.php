@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\CryptoRustCrypto\Ed25519;
+use Lunarlight\Http\Headers;
 use Lunarlight\Native\Webhook\Key as NativeKey;
 use Lunarlight\Native\Webhook\PrivateKey as NativePrivateKey;
 use Lunarlight\Native\Webhook\Sent as NativeSent;
@@ -96,8 +97,8 @@ final readonly class Signer
      *
      * @return array<string, string>
      *
-     * @throws Unsigned where the scheme signs nothing, the key does not fit it, or the delivery lacks
-     *                  what it signs
+     * @throws Unsigned where the scheme signs nothing, the key does not fit it, the delivery lacks
+     *                  what it signs, or a header it would write cannot be written as one header
      */
     public function sign(
         #[SensitiveParameter]
@@ -141,8 +142,16 @@ final readonly class Signer
         if ($scheme->id !== null && $id !== null) {
             $headers[$scheme->id] = $id;
         }
+        $headers += $settings ?? [];
+        // The id, the key's id and a scheme of one's own are the caller's words, written as they
+        // are: each header is held to the rule every request's headers are, so none writes a second.
+        foreach ($headers as $name => $value) {
+            if (Headers::unwritable((string) $name, $value) !== null) {
+                throw new Unsigned(UnsignedReason::Unwritable);
+            }
+        }
 
-        return $headers + ($settings ?? []);
+        return $headers;
     }
 
     /**

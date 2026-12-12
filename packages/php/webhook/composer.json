@@ -8,6 +8,7 @@
     "nightworksio/lunarlight-bytes": "self.version",
     "nightworksio/lunarlight-crypto": "self.version",
     "nightworksio/lunarlight-crypto-rustcrypto": "self.version",
+    "nightworksio/lunarlight-http": "self.version",
     "nightworksio/lunarlight-secret": "self.version"
   },
   "suggest": {

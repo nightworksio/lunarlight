@@ -43,6 +43,14 @@ enum UnsignedReason: string
      */
     case Label = 'label';
 
+    /**
+     * A header it would write cannot be written as one header, as {@see \Lunarlight\Http\Headers::unwritable()}
+     * says: the delivery's id, the key's id or the scheme's header names, prefix and label hold a line
+     * break or another control character but a tab, or a space or a tab at either end of a value. A
+     * line break would write a header of its own.
+     */
+    case Unwritable = 'unwritable';
+
     /** @internal {@see Unsigned} says it. */
     public function message(): string
     {
@@ -56,6 +64,7 @@ enum UnsignedReason: string
             self::Time => 'the time is before 1970',
             self::Encoding => 'the scheme writes its signature as text',
             self::Label => 'the scheme names its signatures by a label no delivery can carry',
+            self::Unwritable => 'a header it would write cannot be written as one header',
         };
     }
 }

@@ -255,6 +255,49 @@ final class SignerTest extends TestCase
         );
     }
 
+    public function testAnIdAKeyIdOrASchemeNoHeaderCanHoldIsRefusedAndOneItCanIsWritten(): void
+    {
+        $standard = self::shared(Vendor::StandardWebhooks, Secret::of('whsec_c2VjcmV0'));
+        foreach (["msg_1\r\nx-injected: 1", "msg_1\n", "\rmsg_1", "msg\x001", ' msg_1', "msg_1\t"] as $id) {
+            self::refused(
+                UnsignedReason::Unwritable,
+                $standard,
+                static fn(Signer $signer): array => $signer->sign('{}', self::at(), $id),
+            );
+        }
+        self::refused(
+            UnsignedReason::NoId,
+            $standard,
+            static fn(Signer $signer): array => $signer->sign('{}', self::at(), "a.b\n"),
+        );
+        foreach (['msg 1', "msg\t1", 'msg_é'] as $id) {
+            $sign = static fn(Signer $signer): array => $signer->sign('{}', self::at(), $id);
+            foreach (self::both($standard, $sign) as $written) {
+                self::assertSame($id, $written['webhook-id']);
+            }
+        }
+        $sent = new Sent('POST', 'https://hooks.example/sms');
+        self::refused(
+            UnsignedReason::Unwritable,
+            self::shared(Vendor::Twilio, new Key(Secret::of(self::SECRET), "k1\r\nx-injected: 1")),
+            static fn(Signer $signer): array => $signer->sign('a=1', self::at(), sent: $sent),
+        );
+        foreach ([
+            Scheme::body("x-signature\r\nx-injected"),
+            Scheme::body('x signature'),
+            Scheme::body('x-signature', "sha256=\n"),
+            Scheme::body('x-signature', ' sha256='),
+            Scheme::stamped("x-signature\n"),
+            Scheme::stamped('x-signature', "v1\r\nx-injected: 1"),
+        ] as $scheme) {
+            self::refused(
+                UnsignedReason::Unwritable,
+                self::shared($scheme),
+                static fn(Signer $signer): array => $signer->sign('a=1', self::at()),
+            );
+        }
+    }
+
     public function testASchemeThatSignsTheAddressNeedsIt(): void
     {
         self::refused(
@@ -340,7 +383,7 @@ final class SignerTest extends TestCase
             self::assertSame($reason, $unsigned->reason);
             $messages[] = $unsigned->getMessage();
         }
-        self::assertCount(9, array_unique($messages));
+        self::assertCount(10, array_unique($messages));
         self::assertSame('label', UnsignedReason::Label->value);
     }
 
