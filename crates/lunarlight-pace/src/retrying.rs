@@ -30,6 +30,12 @@ use crate::retry::{Decision, Retry, Wait};
 /// and the answer the request had is the answer, so the run is told why
 /// the request failed rather than that it ran out of time.
 ///
+/// One built with [`without_clock`](Self::without_clock) or
+/// [`deciding_without_clock`](Self::deciding_without_clock) holds
+/// [`NoClock`] in place of a clock, for a host that sets no deadline: it
+/// waits through its timer as any other does, and has no `until` or
+/// `until_read`, so a deadline cannot be set on it.
+///
 /// The deadline bounds the waits, not the sending. A request is sent for
 /// as long as the client takes to answer it, the first one and one sent
 /// again after a wait that ended in time alike, so a run ends past its
@@ -103,6 +109,17 @@ pub struct Retrying<H, C, T> {
     deadline: Deadline,
     jitter: Option<Jittering>,
 }
+
+/// What a [`Retrying`] holds in place of a clock where its host sets no
+/// deadline, as [`Retrying::without_clock`] makes one.
+///
+/// A clock is read only to hold a wait to a deadline, so a host that sets
+/// none has no clock to give. This is no [`Clock`], so a `Retrying` that
+/// holds it has no [`until`](Retrying::until) or
+/// [`until_read`](Retrying::until_read): a deadline it could not read is
+/// refused where the code is built, not passed over while it runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NoClock;
 
 /// What a wait is read and waited on: the clock a deadline is read on and
 /// the timer that waits.
@@ -334,6 +351,118 @@ impl<H, C, T> Retrying<H, C, T> {
         self
     }
 
+    /// The same, moving each wait it chose itself as `jitter` says, by two
+    /// bytes drawn from `random` for each.
+    ///
+    /// The moved wait is still never longer than the
+    /// [`longest`](Retry::longest), or the longest a [`Wait::Chosen`] of the
+    /// caller's decision names, and is held to the deadline as any wait
+    /// is. A draw the source cannot make leaves the wait as it was: a
+    /// request is not given up for want of randomness.
+    #[must_use]
+    pub fn jittered(mut self, jitter: Jitter, random: impl Random + Send + 'static) -> Self {
+        self.jitter = Some(Jittering {
+            jitter,
+            random: Box::new(random),
+        });
+        self
+    }
+
+    /// How long `wait` is waited: moved where it is jittered and the sender
+    /// chose it, and then held to its longest.
+    fn moved(&self, wait: Wait) -> Duration {
+        let Wait::Chosen { after, longest } = wait else {
+            return wait.after();
+        };
+        let drawn = self.jitter.as_ref().and_then(|jittering| {
+            let drawn = draw(&*jittering.random)?;
+            Some(jittering.jitter.spread(after, drawn))
+        });
+        drawn.unwrap_or(after).min(longest)
+    }
+}
+
+impl<H, T> Retrying<H, NoClock, T> {
+    /// `client`, sending again as `retry` says and waiting through
+    /// `timer`, with no clock: for a host that sets no deadline.
+    ///
+    /// It sends and waits as one [`new`](Retrying::new) makes does, and
+    /// takes every wait its retry answers, as one with no deadline set
+    /// does. It has no [`until`](Retrying::until) or
+    /// [`until_read`](Retrying::until_read), so the host is not asked for
+    /// a clock that would never be read.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use lunarlight_http::{Headers, Http, Method, Request, Response};
+    /// use lunarlight_pace::{Retry, Retrying};
+    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    ///
+    /// # let mut test = std::pin::pin!(async {
+    /// let notes = "https://api.example/notes";
+    /// let http = ScriptedHttp::default()
+    ///     .answering(Method::Get, notes, Response::new(503, Headers::new(), ""))
+    ///     .answering(Method::Get, notes, Response::new(200, Headers::new(), "[]"));
+    /// // The fake timer moves fake time; the `Retrying` reads none of it.
+    /// let timer = FakeTimer::new(&FakeClock::default());
+    /// let retrying = Retrying::without_clock(&http, &timer, Retry::STANDARD);
+    ///
+    /// let answer = timer.run(retrying.send(Request::new(Method::Get, notes.into()))).await;
+    /// assert_eq!(answer.map(|response| response.status), Ok(200));
+    /// assert_eq!(timer.waits(), [Duration::from_secs(1)]);
+    /// assert!(http.finish().is_ok());
+    /// # });
+    /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    /// # while test.as_mut().poll(&mut context).is_pending() {}
+    /// ```
+    ///
+    /// A deadline is refused where the code is built:
+    ///
+    /// ```compile_fail,E0599
+    /// use jiff::Timestamp;
+    /// use lunarlight_pace::{Retry, Retrying};
+    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    ///
+    /// let http = ScriptedHttp::default();
+    /// let timer = FakeTimer::new(&FakeClock::default());
+    /// let retrying =
+    ///     Retrying::without_clock(&http, &timer, Retry::STANDARD).until(Timestamp::UNIX_EPOCH);
+    /// ```
+    #[must_use]
+    pub const fn without_clock(client: H, timer: T, retry: Retry) -> Self {
+        Self::new(client, NoClock, timer, retry)
+    }
+
+    /// `client`, sending again as `decision` says in place of a [`Retry`]
+    /// and waiting through `timer`, with no clock: for a caller with a rule
+    /// of its own whose host sets no deadline.
+    ///
+    /// It is to [`deciding`](Retrying::deciding) what
+    /// [`without_clock`](Self::without_clock) is to [`new`](Retrying::new):
+    /// it takes every wait its decision answers, and a deadline cannot be
+    /// set on it.
+    ///
+    /// ```compile_fail,E0599
+    /// use lunarlight_pace::{Retry, Retrying};
+    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    ///
+    /// let http = ScriptedHttp::default();
+    /// let timer = FakeTimer::new(&FakeClock::default());
+    /// let retrying = Retrying::deciding_without_clock(&http, &timer, Retry::STANDARD)
+    ///     .until_read(|| None);
+    /// ```
+    #[must_use]
+    pub fn deciding_without_clock(
+        client: H,
+        timer: T,
+        decision: impl Decision + Send + Sync + 'static,
+    ) -> Self {
+        Self::deciding(client, NoClock, timer, decision)
+    }
+}
+
+impl<H, C: Clock, T> Retrying<H, C, T> {
     /// The same, taking no wait that ends at or past `deadline`, in place
     /// of any deadline it had.
     #[must_use]
@@ -398,38 +527,6 @@ impl<H, C, T> Retrying<H, C, T> {
         self
     }
 
-    /// The same, moving each wait it chose itself as `jitter` says, by two
-    /// bytes drawn from `random` for each.
-    ///
-    /// The moved wait is still never longer than the
-    /// [`longest`](Retry::longest), or the longest a [`Wait::Chosen`] of the
-    /// caller's decision names, and is held to the deadline as any wait
-    /// is. A draw the source cannot make leaves the wait as it was: a
-    /// request is not given up for want of randomness.
-    #[must_use]
-    pub fn jittered(mut self, jitter: Jitter, random: impl Random + Send + 'static) -> Self {
-        self.jitter = Some(Jittering {
-            jitter,
-            random: Box::new(random),
-        });
-        self
-    }
-
-    /// How long `wait` is waited: moved where it is jittered and the sender
-    /// chose it, and then held to its longest.
-    fn moved(&self, wait: Wait) -> Duration {
-        let Wait::Chosen { after, longest } = wait else {
-            return wait.after();
-        };
-        let drawn = self.jitter.as_ref().and_then(|jittering| {
-            let drawn = draw(&*jittering.random)?;
-            Some(jittering.jitter.spread(after, drawn))
-        });
-        drawn.unwrap_or(after).min(longest)
-    }
-}
-
-impl<H, C: Clock, T> Retrying<H, C, T> {
     /// Whether a wait of `wait` from now, as `clock` reads it, ends before
     /// the deadline, where there is one. A wait too long to be added to now
     /// does not.
@@ -446,6 +543,27 @@ impl<H, C: Clock, T> Retrying<H, C, T> {
 
 impl<H: Http, C: Clock, T: Timer> Http for Retrying<H, C, T> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.sending(request, |clock, wait| self.in_time(clock, wait))
+            .await
+    }
+}
+
+/// With no clock there is no deadline, so every wait is in time.
+impl<H: Http, T: Timer> Http for Retrying<H, NoClock, T> {
+    async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        self.sending(request, |_, _| true).await
+    }
+}
+
+impl<H: Http, C, T: Timer> Retrying<H, C, T> {
+    /// What `request` came to, sent again where it repeats as the decision
+    /// says, after each wait that `in_time` finds ends in time on the clock
+    /// it is handed.
+    async fn sending(
+        &self,
+        request: Request,
+        in_time: impl Fn(&C, Duration) -> bool,
+    ) -> Result<Response, HttpError> {
         let Some(time) = self.time.as_ref().filter(|_| request.repeats()) else {
             return self.client.send(request).await;
         };
@@ -456,7 +574,7 @@ impl<H: Http, C: Clock, T: Timer> Http for Retrying<H, C, T> {
                 .decision
                 .decide(sent, &answer, &self.hints)
                 .map(|wait| self.moved(wait))
-                .filter(|wait| self.in_time(&time.clock, *wait));
+                .filter(|wait| in_time(&time.clock, *wait));
             let Some(wait) = wait else {
                 return match sent {
                     0 => answer,

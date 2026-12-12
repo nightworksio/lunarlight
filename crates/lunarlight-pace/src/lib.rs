@@ -13,7 +13,9 @@
 //! What is here:
 //!
 //! - [`Pace`], [`AtOnce`], [`Retrying`] and [`Breaking`], each of which
-//!   wraps any `Http` and is one itself, so it is a `DynHttp` too.
+//!   wraps any `Http` and is one itself, so it is a `DynHttp` too. A
+//!   `Retrying` holds a [`NoClock`] in place of a clock where its host
+//!   sets no deadline, and then a deadline cannot be set on it.
 //! - [`Rate`], a token bucket, and [`Budget`], the most a run may send and
 //!   read, with [`Spent`] for the limit a refused request met.
 //! - [`Retry`], how many attempts in all and after how long a request is sent,
@@ -138,4 +140,4 @@ pub use lunarlight_backoff::{Admission, AdmissionKind, Backoff, Breaker, Outcome
 pub use pace::Pace;
 pub use rate::Rate;
 pub use retry::{Decision, Heard, Retry, Wait};
-pub use retrying::Retrying;
+pub use retrying::{NoClock, Retrying};

@@ -555,3 +555,117 @@ fn a_wait_the_caller_s_decision_chose_is_moved_and_held_to_its_longest_and_a_nam
         "{standard}"
     );
 }
+
+#[test]
+fn a_retrying_client_with_no_clock_waits_through_its_timer_and_sends_again_as_one_with_a_clock() {
+    let named = Response::new(503, Headers::received([("Retry-After", "3")]), "");
+    let run = |with_clock: bool| {
+        let (clock, timer) = time();
+        let mut answers = Vec::new();
+        for (http, request) in [
+            (answering(&[503, 503, 503]), get()),
+            (
+                (0..3).fold(ScriptedHttp::default(), |http, _| {
+                    http.failing(Method::Get, NOTES, UnansweredKind::Broken)
+                }),
+                get(),
+            ),
+            (
+                ScriptedHttp::default()
+                    .answering(Method::Get, NOTES, named.clone())
+                    .answering(Method::Get, NOTES, status(200)),
+                get(),
+            ),
+            (
+                ScriptedHttp::default().answering(Method::Post, NOTES, status(503)),
+                Request::new(Method::Post, NOTES.into()),
+            ),
+        ] {
+            let answer = if with_clock {
+                let retrying = Retrying::new(&http, &clock, &timer, Retry::STANDARD);
+                ran(&timer, retrying.send(request))
+            } else {
+                let retrying = Retrying::without_clock(&http, &timer, Retry::STANDARD);
+                ran(&timer, retrying.send(request))
+            };
+            let answer = answer
+                .map(|response| response.status)
+                .map_err(|error| (error.unanswered(), error.attempts()));
+            answers.push((answer, http.sent().len()));
+            assert_eq!(http.finish(), Ok(()));
+        }
+        (answers, timer.waits())
+    };
+    let without = run(false);
+    assert_eq!(without, run(true));
+    assert_eq!(
+        without,
+        (
+            vec![
+                (Ok(503), 3),
+                (Err((UnansweredKind::Broken, 3)), 3),
+                (Ok(200), 2),
+                (Ok(503), 1),
+            ],
+            vec![SECOND, SECOND * 2, SECOND, SECOND * 2, SECOND * 3],
+        )
+    );
+}
+
+#[test]
+fn a_retrying_client_with_no_clock_reads_hints_and_moves_its_waits() {
+    let limited = Response::new(429, Headers::new(), r#"{"retry_after": 3}"#);
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, NOTES, limited)
+        .answering(Method::Get, NOTES, status(503))
+        .answering(Method::Get, NOTES, status(200));
+    let (_, timer) = time();
+    let retrying = Retrying::without_clock(&http, &timer, Retry::STANDARD)
+        .hinted(Hint::seconds(["retry_after"]))
+        .jittered(Jitter::TENTH, FakeRandom::of([0x00, 0x00]));
+    let answer = ran(&timer, retrying.send(get())).map(|response| response.status);
+    assert_eq!(answer, Ok(200));
+    // The named three seconds, then two less a tenth, by the one draw.
+    assert_eq!(timer.waits(), [SECOND * 3, Duration::from_millis(1_800)]);
+    assert_eq!(http.finish(), Ok(()));
+    let shown = format!("{:?}", Retrying::without_clock((), (), Retry::NEVER));
+    assert!(
+        shown.starts_with("Retrying { client: (), time: Some(Time { clock: NoClock, timer: () }),"),
+        "{shown}"
+    );
+    assert!(shown.contains("deadline: None"), "{shown}");
+}
+
+#[test]
+fn a_decision_of_the_caller_s_with_no_clock_waits_as_one_with_a_clock_does() {
+    let waits = || {
+        Waits(vec![
+            Wait::Named(SECOND * 10),
+            Wait::Chosen {
+                after: SECOND,
+                longest: SECOND * 2,
+            },
+        ])
+    };
+    let (clock, timer) = time();
+    let http = answering(&[503, 503, 200]);
+    let retrying = Retrying::deciding(&http, &clock, &timer, waits());
+    assert_eq!(
+        ran(&timer, retrying.send(get())).map(|response| response.status),
+        Ok(200)
+    );
+    let with_clock = timer.waits();
+    let (_, timer) = time();
+    let http = answering(&[503, 503, 200]);
+    let retrying = Retrying::deciding_without_clock(&http, &timer, waits());
+    assert_eq!(
+        ran(&timer, retrying.send(get())).map(|response| response.status),
+        Ok(200)
+    );
+    assert_eq!(timer.waits(), with_clock);
+    assert_eq!(timer.waits(), [SECOND * 10, SECOND]);
+    assert_eq!(http.finish(), Ok(()));
+    let shown = format!("{retrying:?}");
+    assert!(shown.contains("clock: NoClock"), "{shown}");
+    assert!(shown.contains("decision: Decision { .. }"), "{shown}");
+}
