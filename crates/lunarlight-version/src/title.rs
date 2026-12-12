@@ -182,7 +182,9 @@ impl Bump {
 /// before a bot's form, in any order and as many as there are.
 pub(crate) fn opened(title: &str) -> Option<&str> {
     let mut rest = title;
-    loop {
+    // Every turn but the last takes a byte or more off, so the title's
+    // length bounds the turns; one that takes nothing off ends them.
+    for _ in 0..=title.len() {
         let before = rest.len();
         if let Some(tagged) = rest.strip_prefix('[') {
             rest = tagged.split_once("] ")?.1;
@@ -206,9 +208,10 @@ pub(crate) fn opened(title: &str) -> Option<&str> {
                 .trim_start_matches(' ');
         }
         if rest.len() == before {
-            return Some(rest);
+            break;
         }
     }
+    Some(rest)
 }
 
 /// `text` after a conventional commit's type, its scope and its `!`, where
