@@ -102,12 +102,16 @@ are not built.
 
 `just php-ext` runs the workspace's gates through
 `.github/scripts/php-ext.sh`: formatting, clippy, `cargo deny` over bans,
-licences and sources, and `vectors.sh`; its advisories are
-`.github/scripts/advisories.sh`'s, which reads every lockfile. `vectors.sh` builds the extension through `library.sh` and
-checks that PHP loads it and that every component it carries registers the
-main workspace's version, which each component's manifest takes. It then
-runs the tests under `tests/` with the extension loaded, on the tools the PHP
-packages share in `packages/php/tools`: the vectors of `statement`,
+licences and sources, and the suite, `cargo test`; its advisories are
+`.github/scripts/advisories.sh`'s, which reads every lockfile. The suite is
+PHP's, and its one Rust test, `tests/suite.rs`, runs it with the library
+cargo built for the test, the default build a release carries: so `cargo
+llvm-cov` measures what the PHP tests run of the extension, and `cargo
+mutants` asks them to catch each mutant of it. It runs `vectors.sh` with
+that library, which checks that PHP loads it and that every component it
+carries registers the main workspace's version, which each component's
+manifest takes. It then runs the tests under `tests/` with the extension
+loaded, on the tools the PHP packages share in `packages/php/tools`: the vectors of `statement`,
 `messageformat` and `webhook`, answered by their native classes as the crates'
 own runners answer them, and the tests above. Webhook's package passes over
 the ID tokens and the cases that name which time is not accepted, a critical

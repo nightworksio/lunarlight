@@ -60,7 +60,7 @@ fn the_engines_are_the_crates_of_layer_two() {
 }
 
 #[test]
-fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_and_the_check() {
+fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_extension() {
     let own: Vec<&str> = COMPONENTS
         .iter()
         .filter(|component| component.bans == Bans::Own)
@@ -100,6 +100,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_and_the_ch
             ("lunarlight-secret", 2),
             ("lunarlight-clock", 1),
             ("lunarlight-testkit", 8),
+            ("lunarlight-php", 1),
             ("lunarlight-check", 9)
         ],
         "rand asks the host through getrandom, which no ban names"

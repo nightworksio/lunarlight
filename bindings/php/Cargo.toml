@@ -44,12 +44,15 @@ authors.workspace = true
 publish.workspace = true
 
 [lib]
-# PHP loads `lunarlight.so` (or `.dylib`) by the name of the extension.
+# PHP loads `lunarlight.so` (or `.dylib`) by the name of the extension. The
+# `rlib` is for `tests/suite.rs` alone: cargo builds a library before the
+# tests of its crate only where they could link it, which a `cdylib` alone
+# is not, and the one build writes both.
 name = "lunarlight"
-crate-type = ["cdylib"]
-# What the extension answers is tested in PHP, by `vectors.sh` and the tests
-# under `tests/`: a test binary cannot link against a PHP it is not loaded
-# into.
+crate-type = ["cdylib", "rlib"]
+# What the extension answers is tested in PHP, by `tests/suite.rs`, which
+# starts PHP with the library cargo built: a test binary cannot link against
+# a PHP it is not loaded into.
 test = false
 doctest = false
 

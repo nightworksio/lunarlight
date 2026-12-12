@@ -35,6 +35,11 @@ final class StubTest extends TestCase
 
         $registered = require $methods;
         foreach ($declared as $class => $declaredMethods) {
+            // The guard build alone registers `Guard`, for the packages' guard runs; the suite
+            // runs against the build a release carries, which has none.
+            if ($class === 'Lunarlight\\Native\\Guard' && !class_exists($class)) {
+                continue;
+            }
             self::assertTrue(class_exists($class), "{$class} is registered");
             $own = $registered(new ReflectionClass($class));
             self::assertIsArray($declaredMethods);

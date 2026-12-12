@@ -369,10 +369,12 @@ pub(super) const ROWS: &[Component] = &[
     // under its reason.
     // Its README says how it is built and loaded, which is written by hand.
     // It reaches every engine through the bridge, a binding of its own
-    // layer, as the wasm module does.
+    // layer, as the wasm module does. Its suite is PHP's, which its one
+    // Rust test starts with the library cargo built, the ban it lifts.
     Component {
         siblings: &[BRIDGE],
         unsafe_allowed: true,
+        bans: Bans::Lifts(&["std::process::Command"]),
         readme_by_hand: true,
         ..Row::new("lunarlight-php", Layer::Bindings, Role::Host)
     },

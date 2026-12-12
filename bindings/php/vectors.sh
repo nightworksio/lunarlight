@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds ext-lunarlight against the PHP on the PATH, through library.sh, and
-# checks what it registers: that PHP loads it under its name, and that each
+# Builds ext-lunarlight against the PHP on the PATH, through library.sh, or
+# takes the one LUNARLIGHT_PHP_EXTENSION names, as tests/suite.rs names the
+# library cargo built for it, and checks what it registers: that PHP loads it under its name, and that each
 # component it carries, and each part of one such as webhook-sign, has its
 # version, the main workspace's, which every component's manifest takes.
 # Then it runs the tests under `tests/` with the extension loaded: the

@@ -16,9 +16,10 @@
 # builds clean by itself. It builds the extension once for each, so `check`
 # leaves it out and CI runs it as a job of its own.
 #
-# vectors is bindings/php/vectors.sh: the extension's own tests, and the
-# proof that each package hands its work to it. It needs what clippy needs,
-# and Composer.
+# vectors is the extension's suite as cargo runs it, bindings/php/tests/suite.rs:
+# PHP loads the library cargo built for the test, the build a release
+# carries, and vectors.sh runs the tests under bindings/php/tests with it. It
+# needs what clippy needs, and Composer.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -46,7 +47,7 @@ step() {
       ;;
     deny) (cd bindings/php && cargo deny --locked check bans licenses sources) ;;
     features) cargo hack clippy "${manifest[@]}" --each-feature --all-targets --locked -- -D warnings ;;
-    vectors) bindings/php/vectors.sh ;;
+    vectors) cargo test "${manifest[@]}" --locked ;;
     check) for each in fmt clippy deny vectors; do step "$each"; done ;;
     *)
       echo "php-ext: there is no step ${name}" >&2
