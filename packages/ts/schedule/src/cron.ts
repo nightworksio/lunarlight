@@ -1,7 +1,7 @@
 // A five-field cron expression, or one of the four shortcuts that stand for one, and the
 // wall-clock minutes it names.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-bytes';
 
 import { LAST_YEAR, type Wall, daysIn, weekday } from './calendar.ts';
 import { BOUNDS, type Field, ScheduleError } from './error.ts';
@@ -19,11 +19,6 @@ export const SHORTCUTS: Readonly<Record<string, string>> = {
 
 /** How many years ahead a next minute is looked for: the calendar repeats every 400. */
 const HORIZON_YEARS = 400;
-
-/** The bytes `text` has as UTF-8. */
-export function bytesOf(text: string): number {
-    return utf8(text).length;
-}
 
 /**
  * `text` without the spaces and tabs at its edges, a character at a time from each end, where a
@@ -66,7 +61,7 @@ export class Cron {
      * @throws {ScheduleError} why it is no schedule.
      */
     static parse(text: string): Cron {
-        if (bytesOf(text) > MOST_BYTES) {
+        if (byteLength(text) > MOST_BYTES) {
             throw new ScheduleError('too_long');
         }
         let trimmed = unpadded(text);
