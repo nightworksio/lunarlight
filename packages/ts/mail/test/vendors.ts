@@ -1,11 +1,11 @@
 // What this package's `vendors` entry answers for a case of `vectors/mail/vendors/`, whose shapes are
 // written at the head of `crates/lunarlight-mail/tests/vectors.rs`.
 
-import { HeaderError, IdempotencyKey, headerIn } from '@nightworksio/lunarlight-http';
+import { IdempotencyKey, headerIn } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
-import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+import { type Fields, fields, headerPlaces, list, optional, text } from '../../tools/vectors.ts';
 import { Api, type Extras, type Provider, VendorError } from '../src/vendors.ts';
 import { letter } from './answer.ts';
 
@@ -124,11 +124,8 @@ export function vendorAnswer(input: Fields): unknown {
  * a header that cannot be written as one, as `http`'s vectors write one.
  */
 export function places(error: unknown): Readonly<Record<string, unknown>> {
-    if (error instanceof HeaderError) {
-        return { at: error.at };
-    }
     if (!(error instanceof VendorError)) {
-        return {};
+        return headerPlaces(error);
     }
     const { status, code, retryAfter, sizes } = error.answered;
     return {
