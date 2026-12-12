@@ -1,7 +1,9 @@
 //! A table, as a key-value store.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -97,13 +99,30 @@ pub struct DynamoDb<H, C, R> {
 enum Stamps {
     /// Drawn from its generator.
     Drawn,
-    /// Its nonce, and how many versionstamps it had made before.
+    /// Its nonce, and how many versionstamps were made from it before.
     Counted {
         /// The nonce it was given.
         nonce: String,
-        /// How many versionstamps it has made.
-        made: AtomicU64,
+        /// How many versionstamps every store in the process given the nonce
+        /// has made.
+        made: Arc<AtomicU64>,
     },
+}
+
+/// How many versionstamps have been made from each nonce in the process.
+///
+/// Stores given one nonce share its count, so a store made for each request
+/// with the run's nonce never repeats another's versionstamp. A count is
+/// never dropped: a store given the nonce after the others are gone goes on
+/// from where they stopped, and a process is given few nonces.
+static COUNTS: Mutex<BTreeMap<String, Arc<AtomicU64>>> = Mutex::new(BTreeMap::new());
+
+/// The count of the versionstamps made from `nonce` in the process.
+fn count_of(nonce: &str) -> Arc<AtomicU64> {
+    // A count is put in whole or not at all, so a lock some thread panicked
+    // holding still guards a map that is whole.
+    let mut counts = COUNTS.lock().unwrap_or_else(PoisonError::into_inner);
+    Arc::clone(counts.entry(nonce.to_owned()).or_default())
 }
 
 impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
@@ -195,14 +214,17 @@ impl<H: Http, C: Clock> DynamoDb<H, C, Undrawn> {
     /// made from `nonce`, so that it draws nothing and needs no generator.
     /// `clock` tells the time a request is signed at.
     ///
-    /// Each versionstamp is the nonce, a `-`, and in decimal how many this
-    /// store had made before it. The nonce is the run's: no other store that
-    /// writes the table, in this run or another, is ever given it. Two that
-    /// were could give one key the same versionstamp, and a write conditional
-    /// on what one of them read would land over what the other wrote. A
-    /// nonce drawn once as the run starts is one, and so is an id the
-    /// platform gives the run alone. A drawn versionstamp holds no `-`, so a
-    /// store made with a nonce and one that draws may write the same table.
+    /// Each versionstamp is the nonce, a `-`, and in decimal how many had
+    /// been made from the nonce in this process before it. The stores of one
+    /// process given one nonce count on from one count, so a process may make
+    /// a store for each request with its nonce. No other process that writes
+    /// the table, at the same time or later, is ever given it: two that were
+    /// could give one key the same versionstamp, and a write conditional on
+    /// what one of them read would land over what the other wrote. A nonce
+    /// drawn once as the process starts is one, and so is an id the platform
+    /// gives that process alone; a wasm instance is a process here, as its
+    /// statics are its own. A drawn versionstamp holds no `-`, so a store
+    /// made with a nonce and one that draws may write the same table.
     ///
     /// # Errors
     ///
@@ -218,10 +240,8 @@ impl<H: Http, C: Clock> DynamoDb<H, C, Undrawn> {
         if nonce.is_empty() {
             return Err(StoreError::refused("the nonce is empty"));
         }
-        let stamps = Stamps::Counted {
-            nonce,
-            made: AtomicU64::new(0),
-        };
+        let made = count_of(&nonce);
+        let stamps = Stamps::Counted { nonce, made };
         Self::made(table, credentials, (http, clock, Undrawn), stamps)
     }
 }

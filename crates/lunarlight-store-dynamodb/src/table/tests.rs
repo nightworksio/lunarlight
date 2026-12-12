@@ -368,10 +368,30 @@ async fn a_store_given_a_nonce_counts_its_versionstamps_from_it() {
 }
 
 #[tokio::test]
+async fn stores_given_one_nonce_count_on_from_one_count() {
+    let answers = [(200, json!({})), (200, json!({}))];
+    let (first, second) = (nonced("shared", &answers), nonced("shared", &answers));
+    let (first, second) = (first.unwrap(), second.unwrap());
+    let a = key(&["a"]);
+    let made = first.set_if(&a, vec![1], None).await;
+    assert_eq!(made, Ok(Some(stamp("shared-0"))));
+    let made = second.set_if(&a, vec![2], Some(stamp("shared-0"))).await;
+    assert_eq!(made, Ok(Some(stamp("shared-1"))));
+    let made = first.set_if(&a, vec![3], Some(stamp("shared-1"))).await;
+    assert_eq!(made, Ok(Some(stamp("shared-2"))));
+    drop((first, second));
+    // A store given the nonce after the others are gone goes on from them.
+    let later = nonced("shared", &answers[..1]).unwrap();
+    let made = later.set_if(&a, vec![4], Some(stamp("shared-2"))).await;
+    assert_eq!(made, Ok(Some(stamp("shared-3"))));
+}
+
+#[tokio::test]
 async fn a_store_given_a_nonce_is_refused_an_empty_one_and_a_count_past_its_last() {
     let empty = nonced("", &[]).err();
     assert_eq!(empty, Some(StoreError::refused("the nonce is empty")));
-    let kv = nonced("run", &[]).unwrap();
+    // The count is the process's, so this nonce is this test's alone.
+    let kv = nonced("spent", &[]).unwrap();
     if let Stamps::Counted { made, .. } = &kv.stamps {
         made.store(u64::MAX, Ordering::Relaxed);
     }
