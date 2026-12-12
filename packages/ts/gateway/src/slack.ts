@@ -635,7 +635,8 @@ export class Session {
     /** What `answer` says of the connection asked for. */
     #address(answer: HttpResponse | Unanswered): Opened {
         if (typeof answer === 'string') {
-            return answer === 'refused'
+            // Neither a request the policy refused nor one no client sends is answered by asking again.
+            return answer === 'refused' || answer === 'unsendable'
                 ? { stop: new GatewayError('unreachable') }
                 : { again: undefined };
         }
