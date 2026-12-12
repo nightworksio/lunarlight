@@ -24,7 +24,7 @@ mod rows;
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
     /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`. `secret`, `clock`, `shown` and `backoff` also exist in
-    /// TypeScript, and `secret` and `clock` in PHP.
+    /// TypeScript, and `secret` in PHP.
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, `schedule`, `codegen`, `csv`, and the adapter of
