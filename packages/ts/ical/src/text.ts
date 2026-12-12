@@ -28,11 +28,12 @@ const CONTROLS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/gu;
 const BREAKS = /\r\n|\r/gu;
 
 /**
- * `text` with every control character but the tab and the line breaks left out, and each line
- * break, `\r\n`, `\r` or `\n`, as one `\n`.
+ * `text` with each line break, `\r\n`, `\r` or `\n`, as one `\n`, and then every other control
+ * character but the tab left out. The breaks are read first, as the crate reads them: a `\r` is
+ * one break with the `\n` straight after it alone, so `\r`, a NUL and `\n` are two.
  */
 export function lineBroken(text: string): string {
-    return text.replace(CONTROLS, '').replace(BREAKS, '\n');
+    return text.replace(BREAKS, '\n').replace(CONTROLS, '');
 }
 
 /**

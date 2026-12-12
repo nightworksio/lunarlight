@@ -14,10 +14,7 @@ import { Rule } from './rule.ts';
 import { Component, Property } from './tree.ts';
 import { readValue, wallSeconds, writtenBare, When, wallParts } from './value.ts';
 import { DAY } from './walk.ts';
-import { Database, TIME_ZONE } from './zone.ts';
-
-/** How far apart the offsets are read: closer than any two changes of a zone. */
-const STEP = 6 * 3600;
+import { Database, STEP, TIME_ZONE } from './zone.ts';
 
 /** The offset of the zone `zone` names at the second `at`. */
 function offsetAt(zone: string, at: number): number {

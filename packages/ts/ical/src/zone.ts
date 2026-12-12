@@ -17,6 +17,13 @@ export const TIME_ZONE = 'VTIMEZONE';
 /** Three days, in seconds: past any offset, and past the most two offsets differ by, the longest skip. */
 const THREE_DAYS = 3 * DAY;
 
+/**
+ * How far apart a zone of the database is read where `Intl` answers its offset and not the instants
+ * it changes at, in seconds: closer than any two changes of a zone, so no offset is in force
+ * between two readings and missed.
+ */
+export const STEP: number = 6 * 3600;
+
 /** An instant a defined zone's offset changes at, with the offsets before and after, in seconds. */
 interface Transition {
     readonly at: number;
@@ -65,18 +72,29 @@ export class Database implements Zone {
     }
 
     /**
-     * Read at three days before `at`, at it and three days after, as `schedule` reads a wall clock
-     * by the offsets a day either side: a zone of the database changes its offset seldom. An
-     * instant past those there are is read at the nearest that is, as the crate reads it.
+     * Read every {@link STEP} from three days before `at` to three days after it, and at the end:
+     * the crate reads the offset at the start and after each change up to the end, and `Intl`
+     * answers no changes, so every offset in force between them is found by reading closer than
+     * any two changes are. Two changes within the six days, as a zone that puts its clocks forward
+     * and back again within them would make, give the offset between them too. An instant past
+     * those there are is read at the nearest that is, as the crate reads it.
      */
     offsets(at: number): readonly [number, number] {
-        return bounds(
-            [at - THREE_DAYS, at, at + THREE_DAYS].map((each) => {
-                const instant = Math.min(Math.max(each, EARLIEST_TIMESTAMP), LATEST_TIMESTAMP);
-                // Each such instant is on a wall clock of the years read in.
-                return Number(this.wall(instant)) - instant;
-            }),
-        );
+        const clamped = (instant: number): number =>
+            Math.min(Math.max(instant, EARLIEST_TIMESTAMP), LATEST_TIMESTAMP);
+        const [early, late] = [clamped(at - THREE_DAYS), clamped(at + THREE_DAYS)];
+        const read: number[] = [];
+        for (let instant = early; instant < late; instant += STEP) {
+            read.push(this.#offset(instant));
+        }
+        read.push(this.#offset(late));
+        return bounds(read);
+    }
+
+    /** The offset in force at `at`, an instant of the years read in. */
+    #offset(at: number): number {
+        // Each such instant is on a wall clock of the years read in.
+        return Number(this.wall(at)) - at;
     }
 }
 

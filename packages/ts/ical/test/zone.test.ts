@@ -108,6 +108,21 @@ test('the offsets near an instant are those in force three days either side', ()
         ...observance('STANDARD', '20260302T010000', '+0200', '+0100'),
     ]).zone;
     expect(twice.offsets(at('2026-03-03T00:00:00Z'))).toEqual([3600, 7200]);
+    // A zone of the database whose clocks go on two hours and back seven hours later, a day before
+    // the instant asked about: the offset between, which no reading at three days either side
+    // meets, is among them, as the crate finds it from the changes.
+    const [on, back] = [at('2026-03-02T00:00:00Z'), at('2026-03-02T07:00:00Z')];
+    class Between extends Database {
+        override wall(instant: number): number {
+            return instant + (instant >= on && instant < back ? 10_800 : 3600);
+        }
+    }
+    const between = new Between('Europe/Amsterdam');
+    expect(between.offsets(at('2026-03-03T00:00:00Z'))).toEqual([3600, 10_800]);
+    expect(between.offsets(at('2026-03-04T00:00:00Z'))).toEqual([3600, 10_800]);
+    expect(between.offsets(back + 3 * 86_400)).toEqual([3600, 3600]);
+    expect(between.offsets(on - 3 * 86_400 - 1)).toEqual([3600, 3600]);
+    expect(between.offsets(on - 3 * 86_400)).toEqual([3600, 10_800]);
     expect(UTC.offsets(spring)).toEqual([0, 0]);
     expect(database('UTC').offsets(spring)).toEqual([0, 0]);
     // Past the instants there are, a zone of the database is read at the nearest.
