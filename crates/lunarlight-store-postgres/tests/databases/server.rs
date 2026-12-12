@@ -290,6 +290,23 @@ async fn logged_in(
     Ok(false)
 }
 
+/// What a message that is no part of a statement is answered with: that the
+/// server is ready, but for a check of the connection, which is a Sync with
+/// no statement since the last, where the reply to `CHECK` names an error.
+fn readied(kind: u8, stated: &mut bool, replies: &[(&'static str, Reply)]) -> Vec<u8> {
+    let ready = message(b'Z', b"I");
+    if kind != b'S' || std::mem::replace(stated, false) {
+        return ready;
+    }
+    let check = replies
+        .iter()
+        .find_map(|(text, reply)| reply.fails.filter(|_| *text == "CHECK"));
+    match check {
+        Some((_, code, constraint)) => [error(code, constraint), ready].concat(),
+        None => ready,
+    }
+}
+
 async fn served(
     mut stream: impl AsyncRead + AsyncWrite + Unpin,
     replies: &[(&'static str, Reply)],
@@ -303,8 +320,9 @@ async fn served(
     stream
         .write_all(&[message(b'R', &[0; 4]), ready.clone()].concat())
         .await?;
-    let mut reply = Reply::default();
-    let mut failed = false;
+    // The reply to the statement read, whether it failed, and whether a
+    // statement was sent since the last Sync.
+    let (mut reply, mut failed, mut stated) = (Reply::default(), false, false);
     // A connection is closed once what the client sent with the statement is
     // read: one closed with bytes left unread ends with a reset, which is sent
     // once and may be lost, where a close is sent again until it arrives.
@@ -335,6 +353,7 @@ async fn served(
         }
         let answer = match kind {
             b'P' | b'Q' => {
+                stated |= kind == b'P';
                 let text = String::from_utf8(body).unwrap();
                 let sql = text.split('\0').nth(usize::from(kind == b'P')).unwrap();
                 sent.lock().unwrap().push(sql.to_owned());
@@ -394,7 +413,7 @@ async fn served(
             }
             _ => {
                 failed = false;
-                ready.clone()
+                readied(kind, &mut stated, replies)
             }
         };
         stream.write_all(&answer).await?;

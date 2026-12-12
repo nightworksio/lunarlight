@@ -512,6 +512,28 @@ async fn a_connection_that_closed_without_a_word_says_so() {
     assert_eq!((closed.severity(), closed.sqlstate()), (None, None));
 }
 
+/// A connection whose check is answered with an error that does not end it
+/// is given up on all the same, and nothing ended its task: so nothing is
+/// kept of why, and the reason says only that it closed.
+#[tokio::test]
+async fn a_connection_given_up_on_with_nothing_said_says_it_closed() {
+    let checked = fails(When::Run, "XX000", None);
+    let (port, sent, refusing) = serving(Door::Plain, vec![("CHECK", checked)]).await;
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
+    let sql = connected(&at, None).await.unwrap();
+    *refusing.lock().unwrap() = Some("28000");
+    let error = sql.transaction(vec![]).await.unwrap_err();
+    assert_eq!(
+        (error.failed(), error.reason()),
+        (
+            FailedKind::Refused,
+            &*unmade("the database closed it", "28000")
+        )
+    );
+    assert_eq!(error.closed(), None);
+    assert_eq!(logins(&sent), 2);
+}
+
 #[tokio::test]
 async fn a_database_that_stopped_answering_says_so_when_none_can_be_made_again() {
     let silent = fails(When::Silent, "", None);
