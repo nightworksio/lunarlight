@@ -5,10 +5,13 @@
 #
 # Where MUTANTS_SELECTED names a file, the mutants it names and no other
 # (a shard's own, which shards.py dealt of those kit-ledger.py plan took),
-# by `--re` patterns that match each name whole, and none at all where it
-# names none; otherwise those of the change
-# kit-diff.sh reads from EVENT and BASE, by `--in-diff`, or every one where
-# there is no change to read.
+# by `--re` patterns that match each name whole and `--in-diff` of a diff
+# that adds the lines they are on, and none at all where it names none;
+# cargo-mutants 27 applies `--re` to every mutant but one that deletes a
+# field of a struct expression, and the diff keeps those to the names'
+# lines (kit-ledger.py lines). Otherwise those of the change kit-diff.sh
+# reads from EVENT and BASE, by `--in-diff`, or every one where there is no
+# change to read.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -24,6 +27,9 @@ if [[ -n "${MUTANTS_SELECTED:-}" ]]; then
   while IFS= read -r pattern; do
     scope+=(--re "$pattern")
   done <<<"$patterns"
+  lines="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/kit-lines.XXXXXX")"
+  python3 "${here}/kit-ledger.py" lines "$MUTANTS_SELECTED" > "$lines"
+  scope+=(--in-diff "$lines")
 else
   change="$("${here}/kit-diff.sh" in-diff)"
   read -r -a scope <<<"$change"

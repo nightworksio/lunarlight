@@ -96,13 +96,19 @@ class Main(unittest.TestCase):
         count = shards.PER_SHARD + 1
         (self.root / "selected.txt").write_text("".join(f"a:{line}:1: x\n" for line in range(count)))
         self.assertEqual(self.run_main(str(self.root / "selected.txt"), str(self.root / "out"))[0], 0)
+        (self.root / "a").write_text("".join(f"line {line}\n" for line in range(1, count + 1)))
         run = subprocess.run(["bash", str(HERE / "kit-mutants.sh"), "printf", "%s\\n"], capture_output=True,
-                             text=True, check=False,
-                             env={**os.environ, "MUTANTS_SELECTED": str(self.root / "out/shard-1.txt")})
+                             text=True, check=False, cwd=self.root,
+                             env={**os.environ, "RUNNER_TEMP": str(self.root),
+                                  "MUTANTS_SELECTED": str(self.root / "out/shard-1.txt")})
         self.assertEqual(run.returncode, 0, run.stderr)
-        handed = run.stdout.splitlines()
+        *handed, in_diff, diff = run.stdout.splitlines()
         self.assertEqual(set(handed[::2]), {"--re"})
         patterns = handed[1::2]
+        # And the lines its names are on, the odd ones, as cargo-mutants' `--in-diff`.
+        self.assertEqual(in_diff, "--in-diff")
+        self.assertEqual([line for line in pathlib.Path(diff).read_text().splitlines() if line.startswith("+line")],
+                         [f"+line {line}" for line in range(1, count, 2)])
         # A hundred names to a pattern.
         self.assertEqual(len(patterns), -(-(count // 2) // ledger.PER_PATTERN))
         for line in range(count):

@@ -111,9 +111,13 @@ passed.
 The bases job deals the mutants a run takes round-robin over the shards,
 and each shard's command is handed its own names alone, in the file
 `MUTANTS_SELECTED` names: cargo-mutants compiles every name it is handed
-into one expression, which it fails to compile for a few thousand. `SHARD`
-and `SHARDS` are 0 and 1 in a shard, so a `mutants` command that deals by
-`--shard "${SHARD}/${SHARDS}"` takes its names whole.
+into one expression, which it fails to compile for a few thousand.
+`kit-mutants.sh` hands them on as `--re` patterns and as `--in-diff` of a
+diff that adds the lines they are on: cargo-mutants 27 applies `--re` to
+every mutant but one that deletes a field of a struct expression, and the
+diff keeps those to the shard's own lines. `SHARD` and `SHARDS` are 0 and 1
+in a shard, so a `mutants` command that deals by `--shard
+"${SHARD}/${SHARDS}"` takes its names whole.
 
 This is the Rust tier. The TypeScript and PHP tiers mutate the change since
 the last commit where their mutants passed.

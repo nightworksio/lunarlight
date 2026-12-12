@@ -285,26 +285,76 @@ class Regexes(unittest.TestCase):
         self.assertEqual(patterns[2].count("|"), 49)
 
 
+class Lines(Scratch):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(contextlib.chdir(self.root))
+        write(self.root / "src/a.rs", [f"a {number}" for number in range(1, 11)])
+        write(self.root / "src/b.rs", ["b 1", "  b 2"])
+
+    def test_each_named_line_is_added_as_the_file_has_it(self):
+        found = ledger.lines(["src/b.rs:2:3: replace x with 0", "src/a.rs:3:1: replace + with -",
+                              "src/a.rs:4:2: delete field f from struct Self expression in g",
+                              "src/a.rs:3:5: replace * with +", "src/a.rs:9:1: replace y with 1"])
+        self.assertEqual(found, "--- a/src/a.rs\n+++ b/src/a.rs\n"
+                                "@@ -2,0 +3,2 @@\n+a 3\n+a 4\n"
+                                "@@ -6,0 +9,1 @@\n+a 9\n"
+                                "--- a/src/b.rs\n+++ b/src/b.rs\n"
+                                "@@ -1,0 +2,1 @@\n+  b 2\n")
+        self.assertEqual(ledger.hunks(found), {"src/a.rs": [(2, 0, 2), (6, 0, 1)], "src/b.rs": [(1, 0, 1)]})
+
+    def test_the_first_line_and_a_line_with_no_newline_are_added(self):
+        (self.root / "src/c.rs").write_text("c 1\nc 2")
+        self.assertEqual(ledger.lines(["src/c.rs:1:1: x", "src/c.rs:2:1: y"]),
+                         "--- a/src/c.rs\n+++ b/src/c.rs\n@@ -0,0 +1,2 @@\n+c 1\n+c 2\n")
+
+    def test_a_name_on_no_line_of_its_file_or_no_name_is_refused(self):
+        for listed in [["src/b.rs:3:1: x"], ["src/b.rs:0:1: x"], ["no name"]]:
+            with self.assertRaises(ledger.Unreadable):
+                ledger.lines(listed)
+
+    def test_it_writes_the_diff_of_a_list_or_exits_2(self):
+        write(self.root / "selected.txt", COLOURED)
+        write(self.root / "src/lib.rs", [f"line {number}" for number in range(1, 8)])
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(ledger.main(["lines", "selected.txt"]), 0)
+        self.assertEqual(said.getvalue(), "--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -5,0 +6,1 @@\n+line 6\n")
+        write(self.root / "gone.txt", ["src/gone.rs:1:1: x"])
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ledger.main(["lines", "gone.txt"]), 2)
+
+
 class Mutants(Scratch):
     def run_with(self, *command: str, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(["bash", str(HERE / "kit-mutants.sh"), *command], cwd=self.root,
                               capture_output=True, text=True, check=False,
-                              env={**os.environ, **ISOLATED, **env})
+                              env={**os.environ, **ISOLATED, "RUNNER_TEMP": str(self.root), **env})
 
-    def test_the_names_selected_are_handed_on_as_patterns(self):
+    def test_the_names_selected_are_handed_on_as_patterns_and_their_lines(self):
+        write(self.root / "a", ["fn a() {}"])
         selected = write(self.root / "selected.txt", ["a:1:1: x + y"])
         run = self.run_with("printf", "%s\\n", "--list", MUTANTS_SELECTED=str(selected))
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(run.stdout.splitlines(), ["--list", "--re", r"^(?:a:1:1: x \+ y)$"])
+        [listed, flag, pattern, in_diff, diff] = run.stdout.splitlines()
+        self.assertEqual([listed, flag, pattern, in_diff], ["--list", "--re", r"^(?:a:1:1: x \+ y)$", "--in-diff"])
+        self.assertEqual(pathlib.Path(diff).read_text(), "--- a/a\n+++ b/a\n@@ -0,0 +1,1 @@\n+fn a() {}\n")
 
     def test_a_coloured_selection_is_handed_on_as_patterns_of_the_plain_names(self):
+        write(self.root / "src/lib.rs", [f"line {number}" for number in range(1, 8)])
         selected = write(self.root / "selected.txt", COLOURED)
         run = self.run_with("printf", "%s\\n", MUTANTS_SELECTED=str(selected))
         self.assertEqual(run.returncode, 0, run.stderr)
-        [flag, pattern] = run.stdout.splitlines()
-        self.assertEqual(flag, "--re")
+        [flag, pattern, in_diff, diff] = run.stdout.splitlines()
+        self.assertEqual((flag, in_diff), ("--re", "--in-diff"))
         for name in PLAIN:
             self.assertTrue(re.fullmatch(pattern, name), name)
+        self.assertIn("+++ b/src/lib.rs\n", pathlib.Path(diff).read_text())
+
+    def test_a_name_whose_line_cannot_be_read_runs_nothing(self):
+        selected = write(self.root / "selected.txt", ["gone.rs:1:1: x"])
+        run = self.run_with("printf", "ran", MUTANTS_SELECTED=str(selected))
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(run.stdout, "")
 
     def test_none_selected_runs_nothing(self):
         selected = write(self.root / "selected.txt", [])

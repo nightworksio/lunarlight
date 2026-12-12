@@ -30,6 +30,12 @@ class Reading(unittest.TestCase):
         # The kit's bases job lists the push's mutants, and pipes them on.
         self.assertIn((".github/workflows/ci.yml", ["--list"]), found)
 
+    def test_a_shard_is_handed_a_field_s_mutant_and_one_of_another_line(self):
+        every = ["src/a.rs:1:1: replace f with 0", "src/a.rs:2:5: replace g with 1",
+                 "src/a.rs:2:9: delete field x from struct Self expression in g", "src/b.rs:2:1: replace h with 2"]
+        self.assertEqual(flags.handed(every), [every[2], every[0]])
+        self.assertEqual(flags.handed(every[1:]), [every[2], every[3]])
+
     def test_a_value_flags_py_cannot_name_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

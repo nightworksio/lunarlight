@@ -5,6 +5,7 @@ which it leaves unproven for the next push.
     python3 .github/scripts/kit-ledger.py settle <selection> <results> <out>
     python3 .github/scripts/kit-ledger.py proven <results> <out>
     python3 .github/scripts/kit-ledger.py regexes <list>
+    python3 .github/scripts/kit-ledger.py lines <list>
 
 A push mutates what it brings, and what the pushes before it left
 unproven, so that a push too big for the shards' time is finished by the
@@ -42,7 +43,9 @@ missed, timeout, unreported and carried, joined by `+`. It exits 1 naming the ba
 mutant keeps the tier red until a run proves it. `proven` writes what the
 mutants.out directories under <results> proved. `regexes` writes the
 `--re` patterns that take exactly the names of <list>, a hundred to a line,
-so no argument is longer than a system takes (kit-mutants.sh).
+so no argument is longer than a system takes (kit-mutants.sh). `lines`
+writes a diff that adds each line a name of <list> is on, as the file in
+this directory has it, for cargo-mutants' `--in-diff` (kit-mutants.sh).
 
 It exits 2 when it is given what it cannot read."""
 import os
@@ -233,6 +236,42 @@ def regexes(listed: list[str]) -> list[str]:
             for at in range(0, len(listed), PER_PATTERN)]
 
 
+def lines(listed: list[str]) -> str:
+    """A diff that adds each line a name of `listed` is on, from a file
+    without them to the file as it is, each run of neighbouring lines one
+    hunk. cargo-mutants 27 applies `--re` to every mutant but one that
+    deletes a field of a struct expression, which it makes of every such
+    field it reads; it applies `--in-diff` to that one too, so with this
+    diff a shard tests those on its own names' lines and no other shard's.
+    cargo-mutants refuses a diff whose lines are not the file's."""
+    wanted: dict[str, set[int]] = {}
+    for name in listed:
+        match = NAME.match(name)
+        if match is None:
+            raise Unreadable(f"`{name}` is not `<file>:<line>:<column>: <what>`")
+        wanted.setdefault(match.group("file"), set()).add(int(match.group("line")))
+    found = []
+    for file, numbers in sorted(wanted.items()):
+        text = pathlib.Path(file).read_text(encoding="utf-8").split("\n")
+        if text[-1] == "":
+            text.pop()
+        runs: list[list[int]] = []
+        for number in sorted(numbers):
+            if not 1 <= number <= len(text):
+                raise Unreadable(f"{file} has no line {number}")
+            if runs and runs[-1][-1] == number - 1:
+                runs[-1].append(number)
+            else:
+                runs.append([number])
+        found.append(f"--- a/{file}\n+++ b/{file}\n")
+        added = 0
+        for run in runs:
+            found.append(f"@@ -{run[0] - 1 - added},0 +{run[0]},{len(run)} @@\n")
+            found.extend(f"+{text[number - 1]}\n" for number in run)
+            added += len(run)
+    return "".join(found)
+
+
 def main(argv: list[str]) -> int:
     try:
         match argv:
@@ -250,6 +289,9 @@ def main(argv: list[str]) -> int:
                 return 0
             case ["regexes", listed]:
                 print("".join(f"{pattern}\n" for pattern in regexes(names(pathlib.Path(listed)))), end="")
+                return 0
+            case ["lines", listed]:
+                print(lines(names(pathlib.Path(listed))), end="")
                 return 0
             case _:
                 print(__doc__.split("\n\n")[1], file=sys.stderr)

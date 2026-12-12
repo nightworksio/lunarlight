@@ -7,7 +7,8 @@ of a run only once the run has built for many minutes, so each flag set is
 asked here first. cargo-mutants is run on each set as a workflow passes it
 to mutants.sh, and as fastly-kv.sh passes it, with `--list` and a diff that
 touches nothing: it reads its options and its configuration, and tests no
-mutant. Infection is asked for its `run` command's options, and every flag
+mutant. A shard's command is asked too as kit-mutants.sh hands it its
+names, and has to list those names and no other. Infection is asked for its `run` command's options, and every flag
 run.sh passes it is held to them, a flag with a value to one that takes it.
 
 cargo-hack is asked to list the commands php-ext.sh's features step would
@@ -94,6 +95,17 @@ def refused(options: dict, flags: list[str]) -> list[str]:
     return problems
 
 
+def handed(every: list[str]) -> list[str]:
+    """Two of `every`, the workspace's mutants, as a shard is handed them:
+    one that deletes a field of a struct expression, which cargo-mutants 27
+    takes by `--in-diff` and not by `--re`, and one on another line."""
+    def line(name: str) -> str:
+        return name.split(": ", 1)[0].rsplit(":", 1)[0]
+
+    field = next(name for name in every if " delete field " in name)
+    return [field, next(name for name in every if " delete field " not in name and line(name) != line(field))]
+
+
 def ask_mutants(argv: list[str], cwd: pathlib.Path, env: dict) -> str | None:
     """What cargo-mutants says of `argv` when it refuses it, or None."""
     run = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, check=False)
@@ -110,6 +122,13 @@ def main() -> int:
         # A push whose base is HEAD itself: mutants.sh adds what it adds for
         # a push, a diff of nothing among it.
         env = {**os.environ, "EVENT": "push", "BASE": head, "RUNNER_TEMP": temp}
+        env.pop("MUTANTS_SELECTED", None)
+        mutants = str(ROOT / ".github/scripts/mutants.sh")
+        plain = {**env, "CARGO_TERM_COLOR": "never"}
+        every = subprocess.run([mutants, "--list"], cwd=ROOT, env={**plain, "EVENT": "everything"},
+                               capture_output=True, text=True, check=True).stdout.splitlines()
+        selected = pathlib.Path(temp) / "selected.txt"
+        selected.write_text("".join(f"{name}\n" for name in handed(every)))
         for name, argv in mutant_sets(ROOT):
             listed = argv if "--list" in argv else [*argv, "--list"]
             said = ask_mutants([str(ROOT / ".github/scripts/mutants.sh"), *listed], ROOT, env)
@@ -117,15 +136,20 @@ def main() -> int:
             if said:
                 problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} from {name}: {said}")
             # And as a push's shard runs it, over the mutants it is handed by
-            # name (kit-mutants.sh), here one that is no mutant at all.
+            # name (kit-mutants.sh).
             if "--list" not in argv:
-                selected = pathlib.Path(temp) / "selected.txt"
-                selected.write_text("src/lib.rs:1:1: replace nothing with nothing\n")
                 said = ask_mutants([str(ROOT / ".github/scripts/mutants.sh"), *argv, "--list"], ROOT,
                                    {**env, "MUTANTS_SELECTED": str(selected)})
                 print(f"flags: mutants.sh {' '.join(argv)} by name ({name}): {said or 'taken'}")
                 if said:
                     problems.append(f"cargo-mutants refuses mutants.sh {' '.join(argv)} by name from {name}: {said}")
+        # A shard's names, and none of another shard's.
+        listed = subprocess.run([mutants, "--list"], cwd=ROOT, env={**plain, "MUTANTS_SELECTED": str(selected)},
+                                capture_output=True, text=True, check=False)
+        print(f"flags: mutants.sh --list by name lists {len(listed.stdout.splitlines())} of the 2 handed it")
+        if listed.returncode != 0 or sorted(listed.stdout.splitlines()) != sorted(handed(every)):
+            problems.append(f"cargo-mutants lists {listed.stdout.splitlines()} where a shard is handed "
+                            f"{handed(every)}: {listed.stderr.strip()}")
         argv = fastly_kv(ROOT)
         said = ask_mutants(["cargo", "mutants", *argv, "--list", "--in-diff", str(empty)],
                            ROOT / "standalone/lunarlight-store-fastly-kv", dict(os.environ))
