@@ -655,3 +655,8 @@ taken until they do.
       crypto-rustcrypto alone, and no job runs clippy per feature.
       Change: `alone.sh` builds with `-D warnings`, the rule binds every
       closure parameter, and the per-feature build runs clippy.
+- [ ] **Q18.23 One mutants action for both workspaces.** (S) The
+      `extension-whole` job in `whole.yml` repeats the steps of
+      `.github/actions/mutants`, which runs the root workspace's
+      `mutants.sh` alone. Change: the action takes a working directory
+      and a command, and both whole-run jobs call it.
