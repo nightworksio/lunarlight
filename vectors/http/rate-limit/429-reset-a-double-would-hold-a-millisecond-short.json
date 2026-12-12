@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "rate-limit/429-reset-a-double-would-hold-a-millisecond-short",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "RateLimit-Reset",
+        "999999999.005"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "limited": true,
+      "wait": 999999999005
+    }
+  }
+}
