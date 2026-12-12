@@ -1,0 +1,35 @@
+{
+  "component": "cassette",
+  "case": "read/header-value-with-a-control-character",
+  "input": {
+    "cassette": {
+      "version": 1,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/",
+            "headers": [],
+            "body": {
+              "text": []
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              "A: b\u0001c"
+            ],
+            "body": {
+              "text": [
+                "ok"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "invalid"
+  }
+}
