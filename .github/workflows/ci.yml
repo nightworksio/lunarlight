@@ -392,14 +392,15 @@ jobs:
 
   # The TypeScript packages through the kit (kit-ts.yml), called as any
   # project calls it. The test tier runs the types, what each package would
-  # publish, lint, format, the tests of the packages the change reaches,
-  # their source held to the floor, the sizes and the vectors inside
-  # workerd, each whatever the one before said; `just ts` and `just ts
-  # workerd` run the same. The mutants tier is Stryker, with the type
-  # checker on, over the lines changed since the last commit where `ts /
-  # mutants` passed or a pull request's base (ts-mutants.sh), and on the
-  # nightly run and one started by hand over every package, which takes
-  # about an hour; `just ts mutants` runs the whole.
+  # publish, whether each loads as built, lint, format, the tests of the
+  # packages the change reaches, their source held to the floor, the sizes
+  # and the vectors inside workerd, each whatever the one before said;
+  # `just ts` and `just ts workerd` run the same. The mutants tier is
+  # Stryker, with the type checker on, over the lines changed since the last
+  # commit where `ts / mutants` passed or a pull request's base
+  # (ts-mutants.sh), and on the nightly run and one started by hand over
+  # every package, which takes about an hour; `just ts mutants` runs the
+  # whole.
   ts:
     needs: reach
     permissions:
@@ -419,6 +420,8 @@ jobs:
         pnpm --dir packages/ts run types
         # What each package would publish, its manifest and its types as each resolver reads them, by publint and attw, over what `types` built.
         pnpm --dir packages/ts run published
+        # Each package imported under Node by its name and each path it exports, from what `types` built, which the tests, run on the source, never load.
+        pnpm --dir packages/ts run loads
         pnpm --dir packages/ts run lint
         pnpm --dir packages/ts run format
         if [ "$EVERYTHING" = true ]; then pnpm --dir packages/ts run test; elif [ -n "$ONLY" ]; then LUNARLIGHT_PACKAGES="$ONLY" pnpm --dir packages/ts run test; else echo "The push reaches no TypeScript package."; fi

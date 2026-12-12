@@ -9,9 +9,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "pnpm run types && pnpm run published && pnpm run lint && pnpm run format && pnpm run test && pnpm run sizes",
+    "check": "pnpm run types && pnpm run published && pnpm run loads && pnpm run lint && pnpm run format && pnpm run test && pnpm run sizes",
     "types": "tsc && pnpm -r run build",
     "published": "pnpm -r --workspace-concurrency=1 exec sh -c 'publint --strict . && attw --pack . --profile esm-only'",
+    "loads": "node tools/loads.ts",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --check .",
     "test": "vitest run --coverage",
