@@ -408,6 +408,9 @@ fn a_time_before_1970_is_written_by_no_scheme() {
     )
     .unwrap();
     assert_eq!(written.headers()[1].1, "1800000000000");
+    // 1970 itself is written, as a count of nothing.
+    let written = signed(&vendors::STRIPE, &Outgoing::new(b"", Timestamp::UNIX_EPOCH)).unwrap();
+    assert!(written.headers()[0].1.starts_with("t=0,"), "{written:?}");
 }
 
 #[test]
