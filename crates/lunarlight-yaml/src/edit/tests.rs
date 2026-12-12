@@ -107,6 +107,7 @@ fn a_typed_value_is_written_plainly_whatever_was_there() {
 fn a_value_that_says_the_same_is_left_as_it_is() {
     for (text, value) in [
         ("a: 'x' # c\n", Scalar::Text("x")),
+        ("a: \"\\x41\" # c\n", Scalar::Text("A")),
         ("a: ~\n", Scalar::Null),
         ("a: TRUE\n", Scalar::Bool(true)),
         ("a: 0x10\n", Scalar::Integer(16)),
