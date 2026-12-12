@@ -8,8 +8,7 @@
  *
  * As JSON a problem is an RFC 9457 problem document, and {@link respond} answers a request with one.
  * Its technical detail passes through {@link withheld}, which keeps a credential out of it, as does
- * everything an operator is shown. The Rust crate `lunarlight-problem` and the PHP package answer
- * the same way.
+ * everything an operator is shown. The Rust crate `lunarlight-problem` answers the same way.
  */
 
 export {
