@@ -306,9 +306,13 @@ Each item was run or read back against its code.
       request sent after the last wait may finish past it. Change: the
       doc says what is bounded, or the last request is held to it.
 - [ ] **Q16.14 The PHP package's `IdTokenRules` reaches no new rule.**
-      (P4.0) `IdTokenRules.php:141` hands the extension leeway, age and
-      lifetime alone; profile, the RSA floor and `screen()` are the
-      extension's. Taken with P4.0, where the package goes.
+      (P4.0) The package hands the extension nothing: its `IdTokenRules`
+      checks leeway, age and lifetime with its own code, and passes over
+      `id-token/`, a missing rule and no hole. The extension's own
+      `IdTokenRules` has profile, the RSA floor and `screen()` too, and
+      its runner answers every `id-token/` case. Left: the native class
+      becomes `Lunarlight\Webhook\IdTokenRules` in G1 #18, and B3
+      deletes the package.
 - [x] **Q16.15 http's PHP runner says the extension answers
       `link/lenient/`.** (S) `packages/php/http/tests/VectorsTest.php`:
       no PHP engine carries `http`. Change: the comment says so.
