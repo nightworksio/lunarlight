@@ -10,10 +10,6 @@ packages/php/crypto/src/Base64Url.php:Base64Url::encoded
 packages/php/webhook/tests/IdTokenTest.php:IdTokenTest::part
 packages/php/webhook/tests/OpenIdTest.php:OpenIdTest::part
 
-# Q13.5: bytes holds `Text::cut`, which statement writes again.
-packages/php/bytes/src/Text.php:Text::cut
-packages/php/statement/src/Internal/Amount.php:Amount::cut
-
 # Not in Q13: crypto-rustcrypto's vector test is crypto's, written again.
 packages/php/crypto-rustcrypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
 packages/php/crypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
