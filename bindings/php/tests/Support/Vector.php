@@ -147,6 +147,79 @@ final readonly class Vector
         return (string) preg_replace(self::ESCAPED_NUL, '$1\\\\udbff\\\\udffd', $text);
     }
 
+    /** How much of a value {@see Vector::difference} writes, in characters. */
+    private const int SHOWN = 400;
+
+    /**
+     * Where the JSON `answered` first differs from the JSON `expected`, both as {@see Vector::json}
+     * writes them, and what each holds there, written short: `$.ok[3].text`, then both values.
+     */
+    public static function difference(string $expected, string $answered): string
+    {
+        [$expected, $answered] = [
+            json_decode($expected, flags: JSON_THROW_ON_ERROR),
+            json_decode($answered, flags: JSON_THROW_ON_ERROR),
+        ];
+        $at = self::firstDifference($expected, $answered, '$') ?? ['$', self::short($expected), self::short($answered)];
+
+        return \sprintf("the answer differs at %s\n  expected: %s\n  answered: %s", ...$at);
+    }
+
+    /**
+     * The path below `at` where `answered` first differs from `expected`, with what each holds
+     * there as short JSON, or nothing where they are the same. A key or an item one has and the
+     * other has not is a difference, written as `nothing`, which no JSON is, on the side without it.
+     *
+     * @return array{string, string, string}|null
+     */
+    private static function firstDifference(mixed $expected, mixed $answered, string $at): ?array
+    {
+        if ($expected instanceof stdClass && $answered instanceof stdClass) {
+            [$expected, $answered] = [(array) $expected, (array) $answered];
+            $keys = array_keys($expected + $answered);
+            sort($keys, SORT_STRING);
+            $path = static fn(int|string $key): string => "{$at}." . $key;
+        } elseif (\is_array($expected) && \is_array($answered)) {
+            $keys = array_keys(\count($expected) >= \count($answered) ? $expected : $answered);
+            $path = static fn(int|string $key): string => "{$at}[{$key}]";
+        } else {
+            return self::same($expected, $answered) ? null : [$at, self::short($expected), self::short($answered)];
+        }
+        foreach ($keys as $key) {
+            if (!\array_key_exists($key, $expected) || !\array_key_exists($key, $answered)) {
+                return [
+                    $path($key),
+                    \array_key_exists($key, $expected) ? self::short($expected[$key]) : 'nothing',
+                    \array_key_exists($key, $answered) ? self::short($answered[$key]) : 'nothing',
+                ];
+            }
+            $found = self::firstDifference($expected[$key], $answered[$key], $path($key));
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether two values that are not both objects or both lists are the same JSON. */
+    private static function same(mixed $expected, mixed $answered): bool
+    {
+        return json_encode($expected, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)
+            === json_encode($answered, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    /** `value` as JSON on one line, cut to {@see Vector::SHOWN} characters. */
+    private static function short(mixed $value): string
+    {
+        $json = json_encode(
+            $value,
+            JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        );
+
+        return mb_strlen($json) > self::SHOWN ? mb_substr($json, 0, self::SHOWN) . '…' : $json;
+    }
+
     private static function sorted(mixed $value): mixed
     {
         if ($value instanceof stdClass) {

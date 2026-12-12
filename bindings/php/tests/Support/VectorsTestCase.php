@@ -69,8 +69,17 @@ abstract class VectorsTestCase extends TestCase
     public function testTheVectorIsAnswered(string $path): void
     {
         $vector = Vector::read($path);
+        $expected = Vector::json($vector->expect);
+        $answered = Vector::json($this->answer($vector->input));
 
-        self::assertSame(Vector::json($vector->expect), Vector::json($this->answer($vector->input)));
+        // Compared whole and at once, and where they differ, only the first place they differ is
+        // said: PHPUnit writes out both sides of a failed assertSame and diffs them line by line,
+        // which for an answer of thousands of lines takes minutes, and a run for each mutant is
+        // to fail, not stop.
+        self::assertTrue(
+            $expected === $answered,
+            $expected === $answered ? '' : "{$path}: " . Vector::difference($expected, $answered),
+        );
         self::assertSame([], $vector->input->unread(), 'the runner does not know how to read all of it');
     }
 }
