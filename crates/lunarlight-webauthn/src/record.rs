@@ -169,9 +169,18 @@ impl CredentialRecord {
             backup_eligible: flag(members, "backup_eligible"),
             backup_state: flag(members, "backup_state"),
             transports: transports(members.get("transports")),
-            aaguid: word(members, "aaguid").and_then(from_uuid),
-            format: word(members, "format").and_then(Format::named),
-            attestation: word(members, "attestation").and_then(Attestation::named),
+            aaguid: members
+                .get("aaguid")
+                .and_then(Value::as_str)
+                .and_then(from_uuid),
+            format: members
+                .get("format")
+                .and_then(Value::as_str)
+                .and_then(Format::named),
+            attestation: members
+                .get("attestation")
+                .and_then(Value::as_str)
+                .and_then(Attestation::named),
             discoverable: members.get("discoverable").and_then(Value::as_bool),
         }
         .whole()
@@ -316,14 +325,12 @@ impl Read {
     }
 }
 
-/// The text of the member `name`.
-fn word<'a>(members: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
-    members.get(name).and_then(Value::as_str)
-}
-
 /// The bytes the member `name` writes in base64url.
 fn bytes(members: &Map<String, Value>, name: &str) -> Option<Vec<u8>> {
-    word(members, name).and_then(decode_base64url)
+    members
+        .get(name)
+        .and_then(Value::as_str)
+        .and_then(decode_base64url)
 }
 
 /// The truth value of the member `name`.
