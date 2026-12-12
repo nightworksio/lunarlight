@@ -247,6 +247,7 @@ test('a token is signed with ES256 and carried with the key', async () => {
     expect(new TextDecoder().decode(read.signature())).toBe(`signed:${read.signingInput()}`);
     const authorization = vapidAuthorization(token, pair);
     expect(authorization.expose()).toBe(`vapid t=${token.expose()}, k=${POINT}`);
+    expect(authorization.redacted()).toBe(`vapid t=[REDACTED], k=${POINT}`);
     expect(String(authorization)).not.toContain(token.expose());
 });
 

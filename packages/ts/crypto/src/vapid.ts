@@ -7,7 +7,7 @@
 // subscription made with one application server's key takes pushes from that server alone.
 
 import { type Bytes, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
-import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
+import { HoldsSecret, Secret, SecretBytes, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { curveLength } from './algorithm.ts';
 import { base64url, fromBase64url } from './base64url.ts';
@@ -258,10 +258,12 @@ export function vapidToken(signer: Sign, key: VapidKey, claims: Claims): Promise
 
 /**
  * The `Authorization` value that carries `token` and names `key`'s public half: `vapid t=`, the
- * token, `, k=` and the key, as RFC 8292's section 3 writes it. It is a secret, as the token is.
+ * token, `, k=` and the key, as RFC 8292's section 3 writes it. The token is its secret, so it shows
+ * as `vapid t=[REDACTED], k=<key>`: the key is the public half a browser subscribed with, and says
+ * which server signed.
  */
-export function vapidAuthorization(token: Secret, key: VapidKey): Secret {
-    return Secret.of(`vapid t=${token.expose()}, k=${key.applicationServerKey()}`);
+export function vapidAuthorization(token: Secret, key: VapidKey): SecretText {
+    return SecretText.of('vapid t=').thenSecret(token).then(`, k=${key.applicationServerKey()}`);
 }
 
 /** The host at the start of `rest`, up to a path, query or fragment, where there is one and it holds no login. */
