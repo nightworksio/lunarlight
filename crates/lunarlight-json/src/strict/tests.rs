@@ -130,6 +130,16 @@ fn a_struct_is_read_from_an_object_alone_at_any_depth() {
 }
 
 #[test]
+fn a_value_of_another_kind_is_refused_naming_what_was_asked_for() {
+    let refused = from_str::<Named>("5").unwrap_err().to_string();
+    assert_eq!(
+        refused,
+        serde_json::from_str::<Named>("5").unwrap_err().to_string()
+    );
+    assert!(refused.contains("expected struct Named"), "{refused}");
+}
+
+#[test]
 fn a_unit_variant_written_as_an_object_reads_its_value_as_nothing() {
     assert_eq!(
         from_str::<Shape>(r#"{"Point": null}"#).unwrap(),
