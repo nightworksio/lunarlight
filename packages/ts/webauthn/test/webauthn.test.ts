@@ -351,7 +351,7 @@ describe('a ceremony checked', () => {
 });
 
 test('each kind is named and explained as the crate names and explains it', () => {
-    expect(KINDS).toHaveLength(52);
+    expect(KINDS).toHaveLength(54);
     expect(KINDS.slice(0, 3)).toEqual(['configuration', 'rp_id', 'origins']);
     expect(KINDS.at(-1)).toBe('unverifiable');
     const { UNTAKEN: code } = codes('https://acme.example/errors', {
@@ -399,7 +399,7 @@ test('each kind is named and explained as the crate names and explains it', () =
     expect(refused[2]).toContain('probes it');
     const whats = new Set(KINDS.map((kind) => explained(kind)[0]));
     const todos = new Set(KINDS.map((kind) => explained(kind)[2]));
-    expect([whats.size, todos.size]).toEqual([17, 17]);
+    expect([whats.size, todos.size]).toEqual([18, 18]);
     // Not built, not begun, nothing checked, and refused.
     expect(new Set(KINDS.map((kind) => explained(kind)[1])).size).toBe(4);
     expect(explained('lifetime')[2]).toContain('10 minutes');

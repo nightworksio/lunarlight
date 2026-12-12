@@ -8,6 +8,10 @@
 // enforces itself apart from what the operating system enforces in software. A key the secure
 // hardware keeps is taken unless the relying party also takes one kept in software, and its origin
 // and purpose are then read from what the hardware enforces alone.
+//
+// Where the relying party is given Google's status list, a chain one of whose certificates the list
+// names is refused, after the signature and before the chain is checked to the roots, so that a
+// revoked key is refused as that whether its chain reaches a root or not.
 
 import { same } from '@nightworksio/lunarlight-bytes';
 import { type Verify, der } from '@nightworksio/lunarlight-crypto';
@@ -91,6 +95,12 @@ export async function checkedAndroid(
         return refuse('software');
     }
     await signedBy(verify, algorithm, own.key(), message(signed), sig);
+    // Every certificate of the chain is held to the list, the key's own among them: Google revokes
+    // a batch's key as readily as an authority's.
+    const list = trust.statusList;
+    if (list !== undefined && chain.some((certificate) => list.revokes(certificate))) {
+        return refuse('revoked');
+    }
     return rooted(verify, trust, chain, false);
 }
 

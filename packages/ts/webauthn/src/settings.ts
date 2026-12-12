@@ -16,6 +16,7 @@ import { I64, U64, integer } from './encoding.ts';
 import { readOr, refuse } from './error.ts';
 import { JsonObject } from './object.ts';
 import { isDomain, isOrigin } from './origin.ts';
+import { StatusList } from './status.ts';
 
 /** Whether the authenticator is to verify the user, beside seeing that someone is there. */
 export type UserVerification = 'required' | 'preferred' | 'discouraged';
@@ -101,6 +102,8 @@ export interface Configuration {
     readonly formats?: readonly Format[];
     /** The roots each format's chain is checked to, none by default. */
     readonly roots?: Roots;
+    /** Google's status list, which an Android key's chain is checked against, none by default. */
+    readonly statusList?: StatusList | undefined;
     readonly unrooted?: Unrooted;
     readonly keystore?: Keystore;
     readonly counter?: Counter;
@@ -123,6 +126,7 @@ const MEMBERS = [
     'algorithms',
     'formats',
     'roots',
+    'status_list',
     'unrooted',
     'keystore',
     'counter',
@@ -137,7 +141,7 @@ const MEMBERS = [
  * or a root that is no certificate, is refused as `configuration`, a format not read here as
  * `formats`, and roots of what is no format as `roots`, before any setting is checked. It then
  * throws a `WebAuthnError` of the first that does not hold: `rp_id`, `user` (the name), `origins`,
- * `top_origins`, `algorithms`, `formats`, `roots`, `lifetime`. Every list is copied and frozen, so
+ * `top_origins`, `algorithms`, `formats`, `roots`, `status_list`, `lifetime`. Every list is copied and frozen, so
  * that the caller's lists are left to the caller and the settings never change.
  */
 export function built(configuration: Configuration): Settings {
@@ -151,6 +155,7 @@ export function built(configuration: Configuration): Settings {
         algorithms: frozen(list(configuration.algorithms ?? ALGORITHMS).map(number)),
         formats: frozen(texts(configuration.formats ?? DEFAULT_FORMATS).map(format)),
         roots: given(configuration.roots ?? {}),
+        statusList: listOf(configuration.statusList),
         unrooted: word(configuration.unrooted ?? 'refused', UNROOTED),
         keystore: word(configuration.keystore ?? 'hardware', KEYSTORES),
         counter: word(configuration.counter ?? 'increasing', COUNTERS),
@@ -205,6 +210,11 @@ export function built(configuration: Configuration): Settings {
     );
     if (misplaced || rootless) {
         refuse('roots');
+    }
+    // A status list is read for Android keys alone, so one given where none is taken is a mistake,
+    // as a misplaced root is.
+    if (settings.statusList !== undefined && !settings.formats.includes('android-key')) {
+        refuse('status_list');
     }
     if (settings.lifetime < FEWEST_LIFETIME || settings.lifetime > MOST_LIFETIME) {
         refuse('lifetime');
@@ -266,6 +276,11 @@ function given(value: unknown): Roots {
     return Object.freeze(read);
 }
 
+/** `value` as a status list, where one is given. */
+function listOf(value: unknown): StatusList | undefined {
+    return value === undefined || value instanceof StatusList ? value : refuse('configuration');
+}
+
 /** The roots a chain of `format` is checked to. */
 export function rootsOf(settings: Settings, format: Format): readonly x509.Certificate[] {
     return settings.roots[format] ?? [];
@@ -288,8 +303,9 @@ export function wantsChains(settings: Settings): boolean {
  * The settings a configuration's JSON describes, as the Rust crate reads it: an object with `id`,
  * `name` and `origins`, and, each where the default is not wanted, `top_origins`,
  * `user_verification`, `discoverable`, `algorithms`, `formats`, `roots` (an object of each
- * format's roots, a list of certificates in DER, each in base64 with its padding), `unrooted`,
- * `keystore`, `counter`, `backup` and `lifetime`. It throws a `WebAuthnError` of `configuration`
+ * format's roots, a list of certificates in DER, each in base64 with its padding), `status_list`
+ * (Google's status list, the object it serves), `unrooted`, `keystore`, `counter`, `backup` and
+ * `lifetime`. It throws a `WebAuthnError` of `configuration`
  * where the JSON is not such an object, and as {@link built} refuses.
  */
 export function readConfiguration(json: string | Uint8Array): Settings {
@@ -338,6 +354,10 @@ function setting(name: (typeof MEMBERS)[number], value: unknown): Record<string,
             return { formats: texts(value).map(format) };
         case 'roots':
             return { roots: roots(value) };
+        case 'status_list':
+            return {
+                statusList: StatusList.of(jsonMembers(value) ?? refuse('configuration')),
+            };
         case 'unrooted':
             return { unrooted: word(value, UNROOTED) };
         case 'keystore':

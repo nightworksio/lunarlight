@@ -40,6 +40,7 @@ import {
     type Unrooted,
     rootsOf,
 } from './settings.ts';
+import type { StatusList } from './status.ts';
 import { checkedTpm } from './tpm.ts';
 import { checkedU2f } from './u2f.ts';
 
@@ -114,12 +115,13 @@ export function message(signed: Signed): Uint8Array<ArrayBuffer> {
 /**
  * What a chain is checked to, and what is taken of an attestation: the roots the relying party
  * gives for the format, whether a chain that reaches none is taken, where an Android key may be
- * kept, and the moment of the ceremony.
+ * kept and the status list its chain is checked against, and the moment of the ceremony.
  */
 export interface Trust {
     readonly roots: readonly x509.Certificate[];
     readonly unrooted: Unrooted;
     readonly keystore: Keystore;
+    readonly statusList: StatusList | undefined;
     readonly now: Date;
 }
 
@@ -194,6 +196,7 @@ function trustOf(settings: Settings, format: Format, now: Date): Trust {
         roots: rootsOf(settings, format),
         unrooted: settings.unrooted,
         keystore: settings.keystore,
+        statusList: settings.statusList,
         now,
     };
 }

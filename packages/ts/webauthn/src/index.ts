@@ -18,7 +18,9 @@
  *   gives for that format. A format that vouches by a chain alone is refused when the relying
  *   party is built unless its roots are given or a chain that reaches none is taken
  *   ({@link Unrooted}), and an Android key is taken only where the phone's secure hardware keeps it
- *   ({@link Keystore}), each unless the relying party says otherwise. `android-safetynet` is not
+ *   ({@link Keystore}), each unless the relying party says otherwise. Given Google's
+ *   {@link StatusList}, as its roots are given, the relying party refuses an Android key whose chain
+ *   holds a certificate the list names. `android-safetynet` is not
  *   read: Google does not issue it, and it is refused as a format not read here.
  * - {@link RelyingParty.beginRegistration} and {@link RelyingParty.beginAuthentication} draw a
  *   challenge and write the options a browser's `parseCreationOptionsFromJSON()` and
@@ -37,7 +39,8 @@
  * Nothing is fetched and nothing is kept: the caller stores the ceremony and the records, hands
  * them back with the browser's answer and the time, and drops a ceremony once it is answered, taken
  * or refused, so that a challenge is answered once. No certificate's revocation is looked up: the
- * roots, and which of them the relying party still trusts, are its own.
+ * roots, and which of them the relying party still trusts, are its own, and so is fetching Google's
+ * status list, which is the one list of revoked certificates read here.
  */
 
 export { AuthenticatorData, type Attested } from './authData.ts';
@@ -71,6 +74,7 @@ export { KINDS, type Kind, WebAuthnError, says } from './error.ts';
 export { RelyingParty } from './party.ts';
 export { type Attestation, CredentialRecord } from './record.ts';
 export { AuthenticationResponse, RegistrationResponse } from './response.ts';
+export { StatusList } from './status.ts';
 export type {
     Backup,
     Configuration,

@@ -17,6 +17,8 @@ const SAYS = {
     formats:
         'the formats are none but compound, or one is given twice or is not an attestation format read here',
     roots: 'a root is not a certificate or is given twice, is given for a format not allowed or with no chain, or a format of chains alone has none',
+    status_list:
+        'the status list is not an object of entries named by serial numbers, or is given where android-key is not allowed',
     lifetime: 'a challenge stands for 30 seconds at the least and 10 minutes at most',
     user: "a name is empty or longer than 1024 bytes, or the user's handle is not 1 to 64 bytes",
     listed: 'more than 64 passkeys are listed',
@@ -62,6 +64,7 @@ const SAYS = {
         "the Android key's description is unreadable, of another ceremony, or of a key not kept for signing for this relying party",
     software: 'the Android key is kept in software',
     attestation_signature: "the attestation's signature does not hold",
+    revoked: "a certificate of the Android key's chain is one Google's status list names",
     chain: "the attestation's certificates are not a chain",
     no_root: "the attestation's chain reaches none of the relying party's roots",
     signature: 'the signature does not hold',
@@ -133,6 +136,11 @@ const EXPLAINED: Readonly<Partial<Record<Kind, readonly [string, string, string]
         "The roots are not ones an attestation's chain is checked to.",
         UNBUILT,
         "Give each format's roots once each, as certificates in DER in base64, only for the formats that are allowed and never for none or compound; and give roots for every format that vouches by a chain alone, or allow chains that reach none.",
+    ],
+    status_list: [
+        "Google's status list is not one an Android key is checked against.",
+        UNBUILT,
+        'Hand over the JSON Google serves at https://android.googleapis.com/attestation/status, whole, and only where android-key is allowed.',
     ],
     lifetime: [
         "The challenge's lifetime is out of bounds.",

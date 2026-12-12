@@ -1,0 +1,85 @@
+// Google's status list of the keys that attest Android keys: the certificates it no longer vouches
+// for, as the Rust crate's `StatusList` reads it.
+//
+// Google publishes the list at `https://android.googleapis.com/attestation/status` as JSON, an
+// object whose `entries` name each certificate by its serial number in lower-case hexadecimal, with
+// no leading zeros, as Java's `BigInteger.toString(16)` writes it, each with its `status` and
+// `reason`. A certificate it names, revoked or suspended, vouches for nothing: its key leaked, or
+// the phones it was given to are not what they say. The list is the caller's to fetch, as often as
+// it likes, and to hand to the relying party as it hands the roots; nothing here fetches it.
+//
+// A serial number is read case-blind and with any leading zeros, so a list written otherwise names
+// the same certificates. Members of the list and of an entry that are not read here are passed
+// over, so a list Google adds to is read as it was.
+
+import { hex, jsonMembers, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
+import type { x509 } from '@nightworksio/lunarlight-crypto';
+
+import { MOST_CONFIGURATION_BYTES } from './bounds.ts';
+import { refuse } from './error.ts';
+
+/** The certificates Google's status list names, by their serial numbers. */
+export class StatusList {
+    readonly #serials: ReadonlySet<string>;
+
+    private constructor(serials: ReadonlySet<string>) {
+        this.#serials = serials;
+    }
+
+    /**
+     * The list `json` holds, as Google writes it, within `MOST_CONFIGURATION_BYTES`. It throws a
+     * `WebAuthnError` of `status_list` where `json` is longer, is not an object whose `entries` is
+     * an object of objects, or names an entry by what is no serial number in hexadecimal.
+     */
+    static read(json: string | Uint8Array): StatusList {
+        const bytes = typeof json === 'string' ? utf8(json) : json;
+        if (bytes.length > MOST_CONFIGURATION_BYTES) {
+            return refuse('status_list');
+        }
+        return StatusList.of(jsonObject(bytes) ?? refuse('status_list'));
+    }
+
+    /** The list `value` is, as {@link StatusList.read} reads it. @internal */
+    static of(value: unknown): StatusList {
+        const entries = jsonMembers(jsonMembers(value)?.['entries']) ?? refuse('status_list');
+        const serials = new Set<string>();
+        for (const [serial, entry] of Object.entries(entries)) {
+            if (jsonMembers(entry) === undefined) {
+                return refuse('status_list');
+            }
+            serials.add(written(serial) ?? refuse('status_list'));
+        }
+        return new StatusList(serials);
+    }
+
+    /** Whether it names `certificate`, which then vouches for nothing. */
+    revokes(certificate: x509.Certificate): boolean {
+        const sign = certificate.negativeSerial() ? '-' : '';
+        const serial = written(`${sign}${hex(certificate.serial())}`);
+        return serial !== undefined && this.#serials.has(serial);
+    }
+
+    /** How many certificates it names. */
+    get size(): number {
+        return this.#serials.size;
+    }
+
+    /** Shows how many certificates it names: thousands of serial numbers say nothing to a log. */
+    toString(): string {
+        return `StatusList { serials: ${String(this.#serials.size)} }`;
+    }
+}
+
+/**
+ * The serial number `text` writes, a `-` and hexadecimal digits or the digits alone, as the list
+ * writes it: in lower case, with no leading zeros. Nothing where it is no such number. @internal
+ */
+export function written(text: string): string | undefined {
+    const sign = text.startsWith('-') ? '-' : '';
+    const digits = text.slice(sign.length);
+    if (!/^[0-9a-fA-F]+$/.test(digits)) {
+        return undefined;
+    }
+    const trimmed = digits.replace(/^0+/, '');
+    return `${sign}${trimmed === '' ? '0' : trimmed.toLowerCase()}`;
+}
