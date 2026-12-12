@@ -4,8 +4,8 @@
  * balance and its entries give its closing balance.
  *
  * This package reads every format itself. The Rust crate's reader, built as the wasm module, answers
- * the same and sooner: hand the module to {@link useWasm} and it reads instead. The Rust and PHP
- * implementations answer the same cases, in `vectors/statement/`.
+ * the same and sooner: hand the module to {@link useWasm} and it reads instead. The Rust crate and
+ * the PHP extension answer the same cases, in `vectors/statement/`.
  */
 
 export {
