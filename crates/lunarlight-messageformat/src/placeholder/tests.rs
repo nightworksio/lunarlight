@@ -250,6 +250,9 @@ fn printf_refuses_what_c_gives_no_meaning() {
         ("%1$s %s", "mixed_arguments", 5..7),
         ("%*1$d", "mixed_arguments", 0..5),
         ("%0$d", "bad_position", 0..3),
+        ("%$d", "unknown_conversion", 0..2),
+        ("%*$d", "unknown_conversion", 0..3),
+        ("%*1d", "unknown_conversion", 0..3),
         ("%1$*0$d", "bad_position", 0..6),
         ("%1025$d", "too_large", 0..6),
         ("%99999999999999999999999$d", "too_large", 0..25),
@@ -690,6 +693,12 @@ fn python_brace_refuses_what_python_does() {
             "{0[a]}|positional:0|[a]|[a]"
         ]
     );
+    // The highest place a field may name, and a sign that follows the
+    // digits of a script and is none of them.
+    assert_eq!(
+        found(Style::PythonBrace, "{1024} {٪}"),
+        ["{1024}|positional:1024||-", "{٪}|named:٪||-"]
+    );
     for (text, kind, span) in [
         ("{0[]}", "bad_name", 0..5),
         ("{a[x][]}", "bad_name", 0..8),
@@ -700,6 +709,8 @@ fn python_brace_refuses_what_python_does() {
         ("{a:{b}", "unterminated", 0..6),
         ("{a!}", "unterminated", 0..4),
         ("{a!", "unterminated", 0..3),
+        ("{0:{a[}]}", "unterminated", 3..8),
+        ("{0:{a!}}", "unterminated", 3..7),
         ("}", "unmatched_brace", 0..1),
         ("{a}}", "unmatched_brace", 3..4),
         ("{a{b}", "bad_name", 0..3),
