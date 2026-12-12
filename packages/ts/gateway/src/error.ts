@@ -1,5 +1,7 @@
 // Why a frame was not read, a frame not sent, or a session stopped, by the same kinds as in Rust.
 
+import { Credential } from '@nightworksio/lunarlight-http';
+
 /** Why a frame was not read, a frame not sent, or a session stopped, by its name in every language. */
 export type Kind =
     | 'unreadable'
@@ -33,7 +35,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     unreachable: 'the request for a connection may not reach its host',
     outside: 'the platform named an address outside the domains the session may connect to',
     bad_url: 'the URL is not a wss address with a host',
-    bad_token: 'the token holds a character its header cannot carry as it is written',
+    bad_token: Credential.REFUSED,
     not_ready: 'there is no connection ready to send on',
     bad_payload: 'what was to be sent is not JSON',
     oversized: 'what was to be sent is longer than the platform takes',
