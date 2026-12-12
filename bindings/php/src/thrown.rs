@@ -112,12 +112,10 @@ impl<T: RegisteredClass> Made<T> {
 /// Makes the object the constructor `call` was called on into what `made`
 /// holds, or throws why it is not one.
 pub(crate) fn construct<T: RegisteredClass>(call: &mut ExecuteData, made: PhpResult<Made<T>>) {
-    // PHP calls a constructor on an object of its class.
-    let no_object = || PhpException::new(NO_OBJECT.to_owned(), 0, ce::error());
     let constructed = made.and_then(|made| {
-        let this = call.get_object::<T>().ok_or_else(no_object)?;
+        let this = call.get_object::<T>().ok_or(no_object())?;
         this.initialize(made.fields).map_err(PhpException::from)?;
-        let this = call.get_self().ok_or_else(no_object)?;
+        let this = call.get_self().ok_or(no_object())?;
         said(this, &made.message, made.previous)
     });
     if let Err(thrown) = constructed {
@@ -126,8 +124,13 @@ pub(crate) fn construct<T: RegisteredClass>(call: &mut ExecuteData, made: PhpRes
 }
 
 /// That a constructor was called with no object of its class, which PHP
-/// never does.
-const NO_OBJECT: &str = "the constructor was called on no object of its class";
+/// never does: it calls a constructor on an object of its class. It is made
+/// before it is known to be needed, as a closure for it would be code no
+/// constructor runs.
+fn no_object() -> PhpException {
+    let message = "the constructor was called on no object of its class";
+    PhpException::new(message.to_owned(), 0, ce::error())
+}
 
 #[cfg(feature = "webhook")]
 /// The throwable `value` holds, as the one before an exception.
