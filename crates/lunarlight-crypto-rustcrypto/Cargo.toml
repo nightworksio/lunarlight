@@ -20,20 +20,17 @@ default = ["ecdh", "ecdsa", "ed25519", "ml-dsa", "push", "rsa", "seal", "sealed-
 # made with.
 ecdh = ["dep:lunarlight-secret", "dep:p256", "dep:zeroize"]
 # ECDSA on P-256 and P-384, over SHA-256 or SHA-384 on either.
-ecdsa = ["dep:ecdsa", "dep:p256", "dep:p384", "asymmetric"]
+ecdsa = ["dep:ecdsa", "dep:p256", "dep:p384"]
 # Ed25519.
-ed25519 = ["dep:ed25519-dalek", "asymmetric"]
+ed25519 = ["dep:ed25519-dalek"]
 # ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS 204), checked and never made.
 ml-dsa = ["dep:ml-dsa"]
 # RSA, with PKCS#1 v1.5 and PSS padding.
-rsa = ["dep:rsa", "asymmetric"]
+rsa = ["dep:rsa"]
 # RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
 # build opts in: SHA-1's collisions are within reach, and what still needs
 # it is a TPM's attestation, which a passkey's server reads.
 sha1 = ["dep:sha1", "rsa"]
-# On with any of the three above, and not for a caller to name: there is an
-# algorithm that signs with a private key.
-asymmetric = []
 # Bodies sealed in RFC 8188's aes128gcm content coding, and Web Push's
 # messages in it (RFC 8291), and opened again.
 push = ["dep:aes-gcm", "dep:hkdf", "ecdh"]

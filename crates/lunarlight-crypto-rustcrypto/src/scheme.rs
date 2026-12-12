@@ -7,10 +7,13 @@
 //! does not carry out, and says so.
 
 use lunarlight_crypto::Algorithm;
-#[cfg(any(feature = "asymmetric", feature = "ml-dsa"))]
-use lunarlight_crypto::KeyKind;
-#[cfg(any(feature = "asymmetric", feature = "ml-dsa", feature = "sha1"))]
-use lunarlight_crypto::{Material, PublicKey};
+#[cfg(any(
+    feature = "ecdsa",
+    feature = "ed25519",
+    feature = "ml-dsa",
+    feature = "rsa"
+))]
+use lunarlight_crypto::{KeyKind, Material, PublicKey};
 
 /// A hash of the SHA-2 family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +48,7 @@ pub(crate) enum Padding {
 
 /// How a signature is made with a private key and checked with a public
 /// one.
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Scheme {
     #[cfg(feature = "rsa")]
@@ -80,7 +83,7 @@ const HMACS: [(Algorithm, Hash); 3] = [
 
 /// The scheme of each algorithm that signs with a private key, of those
 /// whose feature is on.
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 const SCHEMES: &[(Algorithm, Scheme)] = &[
     #[cfg(feature = "rsa")]
     (
@@ -157,7 +160,7 @@ pub(crate) fn hmac(algorithm: Algorithm) -> Option<Hash> {
 }
 
 /// How `algorithm` signs with a private key, where it does.
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub(crate) fn scheme(algorithm: Algorithm) -> Option<Scheme> {
     SCHEMES
         .iter()
@@ -167,7 +170,7 @@ pub(crate) fn scheme(algorithm: Algorithm) -> Option<Scheme> {
 
 /// A scheme that signs with a key of the kind `kind`: the one to read such
 /// a key by.
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 pub(crate) fn reading(kind: KeyKind) -> Option<Scheme> {
     SCHEMES
         .iter()

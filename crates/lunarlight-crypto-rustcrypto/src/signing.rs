@@ -7,7 +7,7 @@ use lunarlight_crypto::{Algorithm, CryptoError, PrivateKey, PublicKey, Signer, S
 use lunarlight_rand::Random;
 
 use crate::RustCrypto;
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 use crate::scheme::Scheme;
 use crate::scheme::{self, Hash};
 
@@ -55,7 +55,7 @@ impl<R: Random> RustCrypto<R> {
                 let hash = scheme::hmac(algorithm).ok_or(unsupported)?;
                 mac(hash, shared.secret().expose(), message)
             }
-            #[cfg(feature = "asymmetric")]
+            #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
             SigningKey::Private(private) => {
                 #[cfg(any(feature = "ecdsa", feature = "ed25519"))]
                 let der = private.pkcs8_der().expose();
@@ -77,7 +77,7 @@ impl<R: Random> RustCrypto<R> {
                     }),
                 }
             }
-            #[cfg(not(feature = "asymmetric"))]
+            #[cfg(not(any(feature = "ecdsa", feature = "ed25519", feature = "rsa")))]
             SigningKey::Private(_) => return Err(unsupported),
         }
         .ok_or_else(|| refused(key))
@@ -93,7 +93,7 @@ impl<R: Random> RustCrypto<R> {
         use lunarlight_crypto::Curve;
         #[cfg(any(feature = "ecdsa", feature = "ed25519"))]
         let der = key.pkcs8_der().expose();
-        #[cfg(feature = "asymmetric")]
+        #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
         let half = scheme::reading(key.kind()).and_then(|scheme| match scheme {
             #[cfg(feature = "rsa")]
             Scheme::Rsa(..) => crate::keys::half(&*self.rsa.private(key)?),
@@ -108,7 +108,7 @@ impl<R: Random> RustCrypto<R> {
             #[cfg(feature = "ed25519")]
             Scheme::Ed25519 => PublicKey::ed25519(ed25519(der)?.verifying_key().as_bytes()).ok(),
         });
-        #[cfg(not(feature = "asymmetric"))]
+        #[cfg(not(any(feature = "ecdsa", feature = "ed25519", feature = "rsa")))]
         let half = None;
         half.ok_or_else(|| refused(SigningKey::Private(key)))
     }

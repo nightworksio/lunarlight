@@ -3,14 +3,14 @@
 use std::future::{Future, ready};
 
 use hmac::{Hmac, KeyInit as _, Mac as _};
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 use lunarlight_crypto::PublicKey;
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 
 use crate::RustCrypto;
 #[cfg(any(feature = "ml-dsa", feature = "sha1"))]
 use crate::scheme::Check;
-#[cfg(feature = "asymmetric")]
+#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
 use crate::scheme::Scheme;
 use crate::scheme::{self, Hash};
 
@@ -53,7 +53,7 @@ impl<R> RustCrypto<R> {
                 Ok(mac_holds(hash, key, message, signature))
             }
             VerifyingKey::Public(public) => {
-                #[cfg(feature = "asymmetric")]
+                #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
                 if let Some(scheme) = scheme::scheme(algorithm) {
                     return self.made(scheme, public, message, signature);
                 }
@@ -89,7 +89,7 @@ impl<R> RustCrypto<R> {
     /// A point that is not on its curve, and an Ed25519 key a strict check
     /// does not take, signed nothing; an RSA key the library does not take
     /// is refused.
-    #[cfg(feature = "asymmetric")]
+    #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
     fn made(
         &self,
         scheme: Scheme,
