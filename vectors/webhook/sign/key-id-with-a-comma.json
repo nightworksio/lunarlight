@@ -1,0 +1,20 @@
+{
+  "component": "webhook",
+  "case": "sign/key-id-with-a-comma",
+  "input": {
+    "sign": {
+      "vendor": "twilio",
+      "key": {
+        "secret": "an invented signing secret",
+        "id": "k1,algorithm=HMAC_SHA1"
+      },
+      "body": "a=1",
+      "at": "2027-01-15T08:00:00Z",
+      "method": "POST",
+      "url": "https://hooks.example.com/sms"
+    }
+  },
+  "expect": {
+    "error": "unwritable"
+  }
+}
