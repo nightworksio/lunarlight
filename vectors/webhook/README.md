@@ -40,6 +40,7 @@ one that names no key takes the only key that was read.
 | `method`, `url` | How it was sent, for a vendor that signs that. |
 | `seen` | Where it is present, the delivery is also asked to be new, of a store that has seen these ids. |
 | `openid` | In place of `vendor` and `keys`, `{ "jwks", "audience", "email" }`: the delivery carries Google's signed token. |
+| `sign` | In place of everything else, a delivery to sign: `{ "vendor" or "scheme", "key", "body" or "body_base64", "at", "id", "method", "url" }`, with `vendor`, `scheme`, the body, `method` and `url` as above. `key` is a shared key, `{ "secret", "id" }`, its `id` left out where it has none, `at` is when it is signed, and `id` is the delivery's own; `id`, `method` and `url` may be left out. |
 | `id_token` | In place of everything but `now` and `seen`, an ID token and the rules it is held to: `{ "token", "jwks", "issuers", "audiences", "profile", "party", "nonce", "algorithms", "leeway", "max_age", "lifetime", "fewest_rsa_bits", "claims", "screen" }`. `issuers` and `audiences` are lists of one or more; the rest may be left out. `profile` is `id_token`, where it is left out, or `jwt`, a bearer token of RFC 7519 that need not carry `sub` or `iat`, though `iat` is asked for once `lifetime` is given. `leeway`, `max_age` and `lifetime` are whole seconds, the leeway 60 where it is left out. `fewest_rsa_bits` is the fewest bits an RSA key is taken with, which only rises: below 2041 it leaves 2041, and a key above 2041 and below it is `unfit_key`. It is a whole number to 2^53 - 1, and one of 2^32 or more is past every key there is. `algorithms` names each by its JWS name, `RS256` or `EdDSA`. `claims` is an object of a pattern by the claim's name. Where `screen` is `true`, the token is first held with no key to its form, its algorithm, its issuer, its audience and its times, and refused there where it would be, and then checked whole; a token the check accepts, the screen passes. |
 
 ## The answer
@@ -50,6 +51,14 @@ body, and `presented` where a credential came with it and nothing signs it.
 everything it signed, in hex. It is `null` where nothing was signed. An ID
 token's is `openid:` and the SHA-256 of its first two parts and the dot
 between them, as they were presented.
+
+A `sign` vector's answer is `{ "ok": [[name, value], ...] }`, the headers
+that sign the delivery in the order they are written, or the kind of the
+refusal to sign. Every header written, the id, the key's id and a described
+scheme's header, prefix and label included, is held to `http`'s rule of a
+header: a value with a line break or another control character but a tab,
+or a space or a tab at either end, or a name that is no token, is
+`unwritable`. An id that is empty or holds a full stop is `no_id` first.
 
 An error's kind is the name of the refusal in `snake_case`. An
 `outside_tolerance` names the time it is about as `timing`, beside its kind:

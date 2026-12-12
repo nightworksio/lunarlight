@@ -1,0 +1,28 @@
+{
+  "component": "webhook",
+  "case": "sign/scheme-prefix-ending-with-a-space",
+  "input": {
+    "sign": {
+      "scheme": {
+        "kind": "body",
+        "header": "x-signature",
+        "prefix": "sha256 ",
+        "hash": "sha256",
+        "encoding": "hex"
+      },
+      "key": {
+        "secret": "an invented signing secret"
+      },
+      "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+      "at": "2027-01-15T08:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "x-signature",
+        "sha256 012a55989c6df6778fcdf572e598235a58dfc1b1d0e03a6f466e7bf0da2bdce4"
+      ]
+    ]
+  }
+}

@@ -10,7 +10,9 @@
 //! it carries, and the headers that come out are verified as the vector's
 //! own were, to the same answer. For the two schemes signed with Ed25519,
 //! whose vectors hold public keys alone, it is signed with the key of the
-//! first example of RFC 8032, and verified with its public half.
+//! first example of RFC 8032, and verified with its public half. The
+//! vectors under `sign/` sign a delivery and answer its headers, or why it
+//! is not signed; without the `sign` feature they are passed over.
 
 #[cfg(test)]
 mod runner {
@@ -224,12 +226,22 @@ mod runner {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/webhook"),
             "webhook",
             // Without the `id-token` feature, the vectors of an ID token are
-            // passed over: nothing here checks one.
+            // passed over: nothing here checks one. Without `sign`, nor are
+            // those of signing.
             |case, text| {
-                (cfg!(feature = "id-token") || !case.starts_with("id-token/"))
-                    .then(|| without_seams(&text))
+                let held = (cfg!(feature = "id-token") || !case.starts_with("id-token/"))
+                    && (cfg!(feature = "sign") || !case.starts_with("sign/"));
+                held.then(|| without_seams(&text))
             },
             |vector: Vector| {
+                #[cfg(feature = "sign")]
+                if let Some(given) = vector.input.get("sign") {
+                    let answer = match signed::signing(given) {
+                        Ok(written) => json!({ "ok": written.headers() }),
+                        Err(unsigned) => json!({ "error": unsigned.kind() }),
+                    };
+                    return (vector.expect, answer);
+                }
                 let answer = match answer(&vector.input) {
                     Ok(verified) => json!({ "ok": {
                         "proof": verified.proof().name(),
@@ -347,6 +359,26 @@ mod runner {
                     }
                 })
                 .collect()
+        }
+
+        /// The headers that sign the delivery a vector of `sign/` describes.
+        pub(super) fn signing(given: &Value) -> Result<SignedHeaders, Unsigned> {
+            let body = described::bytes(given, "body").unwrap();
+            let at: Timestamp = given["at"].as_str().unwrap().parse().unwrap();
+            let mut outgoing = Outgoing::new(&body, at);
+            if let Some(id) = given["id"].as_str() {
+                outgoing = outgoing.id(id);
+            }
+            if let Some((method, url)) = given["method"].as_str().zip(given["url"].as_str()) {
+                outgoing = outgoing.sent(Sent::new(method, url));
+            }
+            let held = &given["key"];
+            let key = Key::new(Secret::new(held["secret"].as_str().unwrap()));
+            let key = match held["id"].as_str() {
+                Some(id) => key.with_id(id),
+                None => key,
+            };
+            sign(&scheme(given), SendingKey::Shared(&key), &outgoing)
         }
 
         /// The delivery of `input` signed again, each time with the keys it

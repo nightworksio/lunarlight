@@ -1,0 +1,18 @@
+{
+  "component": "webhook",
+  "case": "sign/id-beginning-with-a-space",
+  "input": {
+    "sign": {
+      "vendor": "standard_webhooks",
+      "key": {
+        "secret": "whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"
+      },
+      "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+      "at": "2027-01-15T08:00:00Z",
+      "id": " msg_1"
+    }
+  },
+  "expect": {
+    "error": "unwritable"
+  }
+}

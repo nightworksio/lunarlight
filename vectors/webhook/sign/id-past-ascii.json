@@ -1,0 +1,31 @@
+{
+  "component": "webhook",
+  "case": "sign/id-past-ascii",
+  "input": {
+    "sign": {
+      "vendor": "standard_webhooks",
+      "key": {
+        "secret": "whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"
+      },
+      "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+      "at": "2027-01-15T08:00:00Z",
+      "id": "msg_é"
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "webhook-signature",
+        "v1,wiMZ97wpw5Y9mlcqwxB3JnH2v15A41Z/AuzzgINC67w="
+      ],
+      [
+        "webhook-timestamp",
+        "1800000000"
+      ],
+      [
+        "webhook-id",
+        "msg_é"
+      ]
+    ]
+  }
+}

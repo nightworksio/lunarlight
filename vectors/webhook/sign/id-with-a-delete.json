@@ -1,0 +1,18 @@
+{
+  "component": "webhook",
+  "case": "sign/id-with-a-delete",
+  "input": {
+    "sign": {
+      "vendor": "standard_webhooks",
+      "key": {
+        "secret": "whsec_YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFh"
+      },
+      "body": "{\"event\":\"order.paid\",\"id\":42,\"name\":\"Zoë\"}",
+      "at": "2027-01-15T08:00:00Z",
+      "id": "msg1"
+    }
+  },
+  "expect": {
+    "error": "unwritable"
+  }
+}

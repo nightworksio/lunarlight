@@ -32,6 +32,11 @@
           "required": [
             "id_token"
           ]
+        },
+        {
+          "required": [
+            "sign"
+          ]
         }
       ],
       "type": "object"
