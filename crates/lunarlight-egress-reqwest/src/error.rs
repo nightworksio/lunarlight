@@ -63,12 +63,12 @@ mod tests {
             .build()
             .err()
             .map(unmade);
-        let Some(BuildError::Unmade { reason }) = refused else {
-            panic!("the client was built, or refused as another error: {refused:?}");
-        };
         assert_eq!(
-            reason,
-            "builder error: Unknown TLS backend passed to `use_preconfigured_tls`"
+            refused,
+            Some(BuildError::Unmade {
+                reason: "builder error: Unknown TLS backend passed to `use_preconfigured_tls`"
+                    .to_owned(),
+            })
         );
     }
 }
