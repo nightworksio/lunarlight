@@ -162,12 +162,6 @@ impl Repository {
     }
 }
 
-/// `name`, a tag, a branch or a commit, as one segment of a path.
-///
-/// # Errors
-///
-/// [`Kind::BadName`] where it is empty, `.` or `..`, or longer than
-/// [`MOST_NAME`].
 /// `number`, an issue's, a pull request's or a label's, where it is one that
 /// is asked for.
 ///
@@ -181,6 +175,12 @@ pub(crate) const fn numbered(number: u64) -> Result<u64, Error> {
     Ok(number)
 }
 
+/// `name`, a tag, a branch or a commit, as one segment of a path.
+///
+/// # Errors
+///
+/// [`Kind::BadName`] where it is empty, `.` or `..`, or longer than
+/// [`MOST_NAME`].
 pub(crate) fn segment(name: &str) -> Result<String, Error> {
     if !is_segment_value(name) || name.len() > MOST_NAME {
         return Err(Error::new(Kind::BadName));
