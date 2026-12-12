@@ -1,0 +1,13 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/an-account-on-a-port-with-zeros-first",
+  "input": {
+    "resource": "acct:ana@social.example:08443",
+    "rels": []
+  },
+  "expect": {
+    "ok": {
+      "url": "https://social.example:08443/.well-known/webfinger?resource=acct%3Aana%40social.example%3A08443"
+    }
+  }
+}

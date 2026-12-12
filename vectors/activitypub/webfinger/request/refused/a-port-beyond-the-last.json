@@ -1,0 +1,11 @@
+{
+  "component": "activitypub",
+  "case": "webfinger/request/refused/a-port-beyond-the-last",
+  "input": {
+    "resource": "acct:ana@social.example:65536",
+    "rels": []
+  },
+  "expect": {
+    "error": "bad_resource"
+  }
+}
