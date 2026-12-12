@@ -113,6 +113,24 @@ fn an_image_names_its_config_and_layers() {
     let manifest = Manifest::Image(image);
     assert_eq!(manifest.form(), Form::Image);
     assert_eq!(manifest.media_type(), media::DOCKER_MANIFEST);
+    assert_eq!(
+        manifest.annotations().get("k").map(String::as_str),
+        Some("v")
+    );
+}
+
+#[test]
+fn an_index_s_annotations_are_the_manifest_s() {
+    let body = format!(
+        r#"{{"schemaVersion":2,"mediaType":"{}","manifests":[],"annotations":{{"made":"today"}}}}"#,
+        media::OCI_INDEX
+    );
+    let manifest = read(&body, None).unwrap();
+    assert_eq!(manifest.form(), Form::Index);
+    assert_eq!(
+        manifest.annotations().get("made").map(String::as_str),
+        Some("today")
+    );
 }
 
 #[test]
