@@ -70,9 +70,18 @@ mod tables {
         assert_eq!(fs::read(root.join(FILE)).unwrap(), b"{\n  \"A\": 1\n}\n");
     }
 
+    /// A case's name no earlier run gave: the target's scratch directory
+    /// outlives a run where CI keeps the target, and a process's id comes
+    /// again in a fresh runner, so a name of it may find what a run left.
+    fn unmade(case: &str) -> String {
+        let mut drawn = [0; 8];
+        lunarlight_rand::Random::fill(&lunarlight_rand::SystemRandom, &mut drawn).unwrap();
+        format!("{case}-{:016x}", u64::from_le_bytes(drawn))
+    }
+
     #[test]
     fn a_file_that_is_not_there_is_named() {
-        let root = scratch(&format!("missing-{}", std::process::id()), None);
+        let root = scratch(&unmade("missing"), None);
         assert_eq!(
             Tables::new(&root)
                 .refreshing(false)
@@ -87,7 +96,7 @@ mod tables {
     #[test]
     fn a_refresh_writes_a_stale_file_and_one_that_is_not_there() {
         let stale = scratch("refreshed", Some("{}\n"));
-        let missing = scratch(&format!("made-{}", std::process::id()), None);
+        let missing = scratch(&unmade("made"), None);
         for root in [stale, missing] {
             let tables = Tables::new(&root).refreshing(true);
             assert_eq!(tables.check(&json!({ "A": 1 })), Ok(Held::Refreshed));
