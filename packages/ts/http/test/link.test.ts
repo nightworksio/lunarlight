@@ -11,6 +11,8 @@ import {
     linksAsWrittenOf,
     linksLenientOf,
     linksOf,
+    type NextPage,
+    nextPageAsWrittenOf,
     nextPageOf,
 } from '../src/index.ts';
 
@@ -269,4 +271,84 @@ test('the next page is resolved against the page and held to its origin', () => 
         nextPageOf({ status: 200, headers: [['Link', '</x>; rel=next']], body: '' }, '/relative'),
     ).toThrow(NextPageError);
     expect(() => next('</a b>; rel=next')).toThrow(LinkError);
+});
+
+/** What a next page read as written came to: its URL, or why it is untaken and its target. */
+function asWritten(field: string, page = 'https://r.example/v2/a/tags/list?n=2'): unknown {
+    const next: NextPage | undefined = nextPageAsWrittenOf(
+        { status: 200, headers: [['Link', field]], body: '' },
+        page,
+    );
+    if (next?.next === 'untaken') {
+        return { ...next.why, target: next.link.targetUnchecked().expose() };
+    }
+    return next?.url.expose();
+}
+
+test('the next page as written is followed as the strict one is, a part that is no link passed over', () => {
+    expect(asWritten('<?n=2&last=b>; rel=next')).toBe(
+        'https://r.example/v2/a/tags/list?n=2&last=b',
+    );
+    expect(asWritten('</v2/a/%2e%2e/b>; rel=NEXT')).toBe('https://r.example/v2/a/%2e%2e/b');
+    expect(asWritten('</a b>; rel=prev, </b>; rel=next')).toBe('https://r.example/b');
+    expect(asWritten('nowhere, </a>; =x, </b>; rel=next')).toBe('https://r.example/b');
+    for (const none of ['</a>; rel=prev', '</a>', 'nowhere; rel=next', '</a>; rel=next; =x']) {
+        expect(asWritten(none), none).toBeUndefined();
+    }
+    const signed = nextPageAsWrittenOf(
+        { status: 200, headers: [['Link', '</x?sig=abc>; rel=next']], body: '' },
+        'https://r.example/',
+    );
+    expect(signed?.next === 'at' && signed.url.redacted()).toBe('https://r.example[REDACTED]');
+});
+
+test('a next page as written it cannot take is handed back with why, unworded', () => {
+    for (const [field, target] of [
+        ['</a b>; rel=next', '/a b'],
+        ['</a\tb>; rel=next', '/a\tb'],
+        ['</a\u007fb>; rel=next', '/a\u007fb'],
+        ['</a<b>; rel=next', '/a<b'],
+        ['</a b>; rel=next, </b>; rel=next', '/a b'],
+    ] as const) {
+        expect(asWritten(field), field).toEqual({ kind: 'unreadable', target });
+    }
+    expect(asWritten('<https://elsewhere.example/x>; rel=next')).toEqual({
+        kind: 'elsewhere',
+        origin: 'https://elsewhere.example',
+        target: 'https://elsewhere.example/x',
+    });
+    for (const nowhere of [
+        '<ftp://r.example/x>; rel=next',
+        '<https://x:y@r.example/x>; rel=next',
+    ]) {
+        expect(asWritten(nowhere), nowhere).toEqual(
+            expect.objectContaining({ kind: 'elsewhere', origin: undefined }),
+        );
+    }
+    expect(asWritten('</x>; rel=next', '/relative')).toEqual(
+        expect.objectContaining({ kind: 'elsewhere', origin: undefined }),
+    );
+    const untaken = nextPageAsWrittenOf(
+        { status: 200, headers: [['Link', '</a b?sig=abc>; rel=next']], body: '' },
+        'https://r.example/',
+    );
+    expect(untaken?.next === 'untaken' && untaken.why).not.toBeInstanceOf(Error);
+    expect(inspect(untaken)).not.toContain('sig=abc');
+    expect(Object.isFrozen(untaken)).toBe(true);
+});
+
+test('a next page as written is refused only past the bounds', () => {
+    const read =
+        (field: string): unknown =>
+        () =>
+            nextPageAsWrittenOf(
+                { status: 200, headers: [['Link', field]], body: '' },
+                'https://r.example/',
+            );
+    expect(read(Array.from({ length: Link.MOST_LINKS + 1 }, () => '</a>').join(','))).toThrow(
+        expect.objectContaining({ kind: 'too_many' }),
+    );
+    expect(read(`<${'a'.repeat(16 << 10)}>; rel=next`)).toThrow(
+        expect.objectContaining({ kind: 'too_long' }),
+    );
 });

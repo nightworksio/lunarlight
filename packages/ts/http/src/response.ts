@@ -5,7 +5,14 @@ import type { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { hasLogin, led, originOf } from './base.ts';
 import { SetCookie } from './cookie.ts';
-import { type Link, type WrittenLink, linksAsWrittenIn, linksIn, linksLenientIn } from './link.ts';
+import {
+    type Link,
+    type WrittenLink,
+    isReference,
+    linksAsWrittenIn,
+    linksIn,
+    linksLenientIn,
+} from './link.ts';
 import { type MediaReading, MediaType } from './media.ts';
 import { count, noneLeft, rateLimitReset } from './ratelimit.ts';
 import { resolve } from './reference.ts';
@@ -216,12 +223,84 @@ export function nextPageOf(response: HttpResponse, page: string): SecretText | u
     if (next === undefined) {
         return undefined;
     }
-    const url = resolve(page, next.target().expose());
+    const followed = follow(page, next.target().expose());
+    if (followed.url === undefined) {
+        throw new NextPageError(followed.origin);
+    }
+    return followed.url;
+}
+
+/**
+ * Why the target of a `next` link read as written is not followed: it is no URI reference, holding
+ * white space, a control character or a `<`, which a strict reading refuses a link for; or it
+ * resolves to another origin than the page that names it, the one it is at where it has one, as a
+ * {@link NextPageError} says. An origin holds no credential, so it is given. It is no `Error`, and
+ * carries no message: a caller that reads links as written words its own refusal, and `kind` names
+ * the reason alike in every language.
+ */
+export type Untaken =
+    | { readonly kind: 'unreadable' }
+    | { readonly kind: 'elsewhere'; readonly origin: string | undefined };
+
+/**
+ * The next page a response names, as {@link nextPageAsWrittenOf} reads it: its URL, resolved
+ * against the page and at its origin, given as {@link led} gives one; or a `next` link whose target
+ * is not followed, as it was written, and why, for the caller to refuse in its own words.
+ */
+export type NextPage =
+    | { readonly next: 'at'; readonly url: SecretText }
+    | { readonly next: 'untaken'; readonly link: WrittenLink; readonly why: Untaken };
+
+/**
+ * The next page of the listing `response` is a page of, its links read as written, as
+ * {@link linksAsWrittenOf} reads them, as the Rust crate reads it: for a caller that judges a
+ * target itself, where a service writes a link no strict reading takes beside the one it wants.
+ * Nothing where no link is `next`, which ends the listing.
+ *
+ * A part of a field that is no link is passed over, rather than the field refused, and the first
+ * link that is `next` is the one followed, as {@link nextPageOf} follows it: resolved against
+ * `page` and held to its origin, a login at none, the URL given as that gives one. A target it
+ * cannot take is handed back as `untaken`, with the link as written and why, for the caller to
+ * refuse in its own words: one that is no URI reference, holding white space, a control character
+ * or a `<`, which no client sends as it is, and one at another origin than `page`, or at none.
+ *
+ * @throws {LinkError} where the fields together are longer or hold more links that can be read than
+ *   are read: the bounds are the same as for {@link linksOf}
+ */
+export function nextPageAsWrittenOf(response: HttpResponse, page: string): NextPage | undefined {
+    const link = linksAsWrittenOf(response).find((written) => written.is('next'));
+    if (link === undefined) {
+        return undefined;
+    }
+    const target = link.targetUnchecked().expose();
+    if (!isReference(target)) {
+        return Object.freeze({ next: 'untaken', link, why: Object.freeze({ kind: 'unreadable' }) });
+    }
+    const { url, origin } = follow(page, target);
+    return url === undefined
+        ? Object.freeze({
+              next: 'untaken',
+              link,
+              why: Object.freeze({ kind: 'elsewhere', origin }),
+          })
+        : Object.freeze({ next: 'at', url });
+}
+
+/**
+ * `target` resolved against `page`, as a next page is followed: its URL, given as {@link led} gives
+ * one, where it is at `page`'s origin, and otherwise the origin it is at, where it is at one. A URL
+ * with a login in it is at none.
+ */
+function follow(
+    page: string,
+    target: string,
+): { readonly url?: SecretText; readonly origin: string | undefined } {
+    const url = resolve(page, target);
     const origin = url === undefined || hasLogin(url) ? undefined : originOf(url);
     if (url === undefined || origin === undefined || origin !== originOf(page)) {
-        throw new NextPageError(origin);
+        return { origin };
     }
-    return led(url);
+    return { url: led(url), origin };
 }
 
 /**

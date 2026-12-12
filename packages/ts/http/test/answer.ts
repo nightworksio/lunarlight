@@ -43,6 +43,7 @@ import {
     isToken,
     NextPageError,
     linksAsWrittenOf,
+    nextPageAsWrittenOf,
     nextPageOf,
     linksLenientOf,
     linksOf,
@@ -206,8 +207,17 @@ export function answer(input: Fields): unknown {
         return isToken(text(input['text']));
     }
     if (path.startsWith('next/')) {
-        fields(input, ['case', 'headers', 'page']);
+        fields(input, ['case', 'headers', 'page', 'reading']);
         const response = { status: 200, headers: headersOf(input), body: '' };
+        if (input['reading'] === 'as_written') {
+            const next = nextPageAsWrittenOf(response, text(input['page']));
+            if (next?.next === 'untaken') {
+                const { link, why } = next;
+                const origin = why.kind === 'elsewhere' ? (why.origin ?? null) : null;
+                return { untaken: why.kind, target: link.targetUnchecked().expose(), origin };
+            }
+            return next?.url.expose() ?? null;
+        }
         return nextPageOf(response, text(input['page']))?.expose() ?? null;
     }
     if (path.startsWith('link/')) {

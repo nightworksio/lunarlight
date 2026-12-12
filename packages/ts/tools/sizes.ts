@@ -77,7 +77,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // a base with the origin every reader of a URL finds and a URL's host and port read one way, a
     // reference resolved and the links of RFC 8288, each read byte by byte as the Rust crate reads
     // it, strictly, with a link that cannot be read passed over or as written, and the next page of
-    // a listing resolved and held to its origin, percent-encoding with its two decoders and a form's
+    // a listing resolved and held to its origin, through links read strictly or as written,
+    // percent-encoding with its two decoders and a form's
     // fields read, which four packages above it share, a media type read with its essence and its
     // suffix, cookies read and written, the moments and seconds a written one takes checked, and
     // kept in a jar by origin or by host, which checks each as RFC 6265bis does (near 1,500 of it),
@@ -87,7 +88,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // request made with each of its headers held so, its target held to its normal form, and the
     // special-use names, IANA's registry among them, and the length a response announces for its
     // body; its errors are `bytes`' `RefusedAt` each with a name of its own.
-    http: 16_300,
+    http: 16_600,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

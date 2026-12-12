@@ -140,7 +140,12 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   page of a listing: the `next` link, read strictly, resolved against the
   page's URL as RFC 3986 resolves a reference, nothing normalised, and
   held to the page's origin, or a `NextPageError` that names the origin
-  it is at; one with a login in it is at none.
+  it is at; one with a login in it is at none. `nextPageAsWrittenOf`
+  reads the links as `linksAsWrittenOf` does, so a part that is no link is
+  passed over, and follows the `next` one the same way, or hands it back
+  as `untaken` with why, `unreadable` (no URI reference) or `elsewhere`
+  with the origin it is at, for the caller to refuse in its own words;
+  only the bounds throw, as a `LinkError`.
 - `timestamp` reads an RFC 3339 timestamp, with what ISO 8601 also allows of
   it and any RFC 9557 annotations, as the nanoseconds since 1970 in a
   `bigint`, as `Temporal.Instant` holds them: a float holds no nanoseconds

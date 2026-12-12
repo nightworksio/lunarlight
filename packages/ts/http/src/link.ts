@@ -226,6 +226,16 @@ export class WrittenLink {
 }
 
 /**
+ * Whether `target` is held to the grammar of a URI reference as a link's target is: no white space,
+ * control character or `<` in it, as a strict reading takes one.
+ *
+ * @internal
+ */
+export function isReference(target: string): boolean {
+    return !/[<\p{White_Space}\p{Cc}]/u.test(target);
+}
+
+/**
  * Every link of the `Link` fields of `headers`, in the order they were written: the fields read as
  * one list, so the bytes and the links are counted across all of them. None where there is no
  * `Link`. Nothing is read of a field that is not whole: a list missing links reads as a shorter
@@ -453,7 +463,7 @@ class Reader {
             throw new LinkError('malformed');
         }
         const target = this.#text.slice(this.#at + 1, close);
-        if (checked && /[<\p{White_Space}\p{Cc}]/u.test(target)) {
+        if (checked && !isReference(target)) {
             throw new LinkError('malformed');
         }
         this.#at = close + 1;
