@@ -6,29 +6,21 @@ use std::time::{Duration, Instant};
 
 use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, Unreadable, Value};
 use lunarlight_store_sqlite::Sqlite;
+use lunarlight_testkit::Scratch;
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
 const BUSY: Duration = Duration::from_secs(30);
 
 /// A directory of one test's own, gone with the test.
-struct Directory(PathBuf);
+struct Directory(Scratch);
 
 impl Directory {
     fn new(test: &str) -> Self {
-        let name = format!("lunarlight-store-sqlite-{test}-{}", std::process::id());
-        let path = std::env::temp_dir().join(name);
-        std::fs::create_dir(&path).unwrap();
-        Self(path)
+        Self(Scratch::new(&format!("lunarlight-store-sqlite-{test}")).unwrap())
     }
 
     fn file(&self) -> PathBuf {
         self.0.join("store.sqlite")
-    }
-}
-
-impl Drop for Directory {
-    fn drop(&mut self) {
-        std::fs::remove_dir_all(&self.0).unwrap();
     }
 }
 
