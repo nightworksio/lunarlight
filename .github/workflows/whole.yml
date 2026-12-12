@@ -83,16 +83,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          kind: php-ext-${{ matrix.php }}
-          target: bindings/php/target
-          lock: bindings/php/Cargo.lock
       - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           php-version: ${{ matrix.php }}
           coverage: pcov
-          extension: "true"
       - env:
           PACKAGE: ${{ matrix.package }}
         run: packages/php/tools/run.sh "$PACKAGE" check
