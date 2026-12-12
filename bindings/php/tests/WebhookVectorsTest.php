@@ -11,6 +11,7 @@ use Lunarlight\Native\Webhook\Key;
 use Lunarlight\Native\Webhook\OpenId;
 use Lunarlight\Native\Webhook\Scheme;
 use Lunarlight\Native\Webhook\Sent;
+use Lunarlight\Native\Webhook\Signer;
 use Lunarlight\Native\Webhook\Verified;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Tools\Input;
@@ -18,13 +19,16 @@ use Lunarlight\Tools\Vector;
 use Lunarlight\Tools\VectorsTestCase;
 use Lunarlight\Webhook\Refused;
 use Lunarlight\Webhook\Tests\FakeSeen;
+use Lunarlight\Webhook\Unsigned;
 use RuntimeException;
 
 /**
  * Every vector under `vectors/webhook/`, answered by the extension's classes as the crate's own
  * runner answers it, the ID tokens of `id-token/` among them: the package's own code passes those
  * over, and the cases whose answer names which time is not accepted, a critical header or an unfit
- * key, which the extension alone tells apart. What an input holds is in `vectors/webhook/README.md`.
+ * key, which the extension alone tells apart. A vector of `sign/` is signed by the extension's
+ * `Signer`, and answers its headers or the reason it is not signed. What an input holds is in
+ * `vectors/webhook/README.md`.
  */
 final class WebhookVectorsTest extends VectorsTestCase
 {
@@ -32,6 +36,9 @@ final class WebhookVectorsTest extends VectorsTestCase
 
     protected function answer(Input $input): array
     {
+        if ($input->has('sign')) {
+            return self::signing($input->object('sign'));
+        }
         $headers = [];
         foreach ($input->list('headers') as $header) {
             self::assertIsArray($header);
@@ -60,6 +67,40 @@ final class WebhookVectorsTest extends VectorsTestCase
         }
 
         return ['ok' => ['proof' => $verified->proof->value, 'id' => $verified->id]];
+    }
+
+    /**
+     * The headers the extension signs the delivery a vector of `sign/` describes with, each as its
+     * name and its value, or why it is not signed.
+     *
+     * @return array<string, mixed>
+     */
+    private static function signing(Input $given): array
+    {
+        $key = $given->object('key');
+        $vendor = $given->maybe('vendor');
+        $scheme = $vendor === null ? self::scheme($given->object('scheme')) : Scheme::vendor($vendor);
+        $body = $given->maybe('body') ?? base64_decode($given->maybe('body_base64') ?? '', true);
+        self::assertIsString($body);
+        $method = $given->maybe('method');
+        $url = $given->maybe('url');
+        $signer = new Signer($scheme, new Key($key->text('secret'), $key->maybe('id')));
+        try {
+            $headers = $signer->sign(
+                $body,
+                new DateTimeImmutable($given->text('at')),
+                $given->maybe('id'),
+                $method === null || $url === null ? null : new Sent($method, $url),
+            );
+        } catch (Unsigned $unsigned) {
+            return ['error' => $unsigned->reason->value];
+        }
+        $written = [];
+        foreach ($headers as $name => $value) {
+            $written[] = [(string) $name, $value];
+        }
+
+        return ['ok' => $written];
     }
 
     /** @param array<string, list<string>> $headers */
