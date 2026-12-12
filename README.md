@@ -68,7 +68,7 @@ package: [vectors/README.md](vectors/README.md) is the contract.
 | `ip` · `token` | | package |
 | `csv` | package | package |
 | `named` | package | package |
-| `units` | package | package |
+| `units` | | package |
 | `cbor` | package | package |
 | `glob` | package | |
 | `webpush` | package | package |
