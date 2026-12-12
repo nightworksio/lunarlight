@@ -593,3 +593,11 @@ taken until they do.
       theirs the same way. Change: each draws its name, or starts from a
       directory it made empty; an arch rule refuses `process::id` in a
       test's path.
+- [ ] **Q18.14 A mutant that eats the runner fails alone.** (agent:
+      `lunarlight-architect`, S) Five shards of run 48934962066 lost their
+      runner to a mutant that grows without end (one `arch` scanner loop
+      pushing a string a turn, since rewritten; likely ical expansions),
+      and a dead runner uploads nothing, so all 150 of its names went
+      unreported. Change: each mutant's test runs under a memory bound
+      (`systemd-run --scope -p MemoryMax=` or `ulimit -v`), so it fails
+      as missed or timed out and the shard goes on.
