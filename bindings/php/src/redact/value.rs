@@ -268,22 +268,21 @@ pub(super) fn scalar(value: &Zval) -> Option<Value> {
 /// The engine answers a scalar for a scalar, so a list or a map here is the
 /// engine having answered another question, and is an `Error`.
 fn php_of(value: &Value) -> Result<Zval, PhpException> {
-    match value {
-        Value::Array(_) | Value::Object(_) => Err(crate::failure::failed(
-            "a value cannot be redacted",
-            "the engine answered a scalar with a list or a map",
-        )),
-        scalar => crate::json::php(scalar),
-    }
+    let other = || failure::failed("a value cannot be redacted", ANOTHER);
+    let scalar = Some(value).filter(|value| !(value.is_array() || value.is_object()));
+    scalar.ok_or_else(other).and_then(json::php)
 }
 
-/// The bytes of an array's key, as PHP's `(string)` writes it.
+/// Why a scalar is not redacted where the engine answers a list or a map.
+const ANOTHER: &str = "the engine answered a scalar with a list or a map";
+
+/// The bytes of an array's key, as PHP's `(string)` writes it. A key of
+/// PHP's own holds bytes, which may be no text; any other is written as
+/// it reads.
 pub(super) fn key_bytes(key: &ArrayKey<'_>) -> Vec<u8> {
     match key {
-        ArrayKey::Long(index) => index.to_string().into_bytes(),
-        ArrayKey::String(text) => text.clone().into_bytes(),
-        ArrayKey::Str(text) => text.as_bytes().to_vec(),
         ArrayKey::ZendString(text) => text.as_bytes().to_vec(),
+        other => other.to_string().into_bytes(),
     }
 }
 
@@ -342,19 +341,19 @@ fn describe(thrown: &Zval) -> Result<Zval, PhpException> {
     at.extend(line);
     described.insert("at", php::string(at)?)?;
     let mut trace = ZendHashTable::new();
-    if let Some(frames) = call("getTrace")?.array() {
-        for frame in frames.values() {
-            let part = |name: &str| {
-                frame
-                    .array()
-                    .and_then(|frame| frame.get(name))
-                    .map_or(Ok(Vec::new()), php::text)
-            };
-            let mut written = part("file")?;
-            written.push(b':');
-            written.extend(part("line")?);
-            trace.push(php::string(written)?)?;
-        }
+    // `getTrace` is final and answers a list.
+    let frames = call("getTrace")?;
+    for frame in frames.array().into_iter().flat_map(ZendHashTable::values) {
+        let part = |name: &str| {
+            frame
+                .array()
+                .and_then(|frame| frame.get(name))
+                .map_or(Ok(Vec::new()), php::text)
+        };
+        let mut written = part("file")?;
+        written.push(b':');
+        written.extend(part("line")?);
+        trace.push(php::string(written)?)?;
     }
     described.insert("trace", trace)?;
     let previous = call("getPrevious")?;

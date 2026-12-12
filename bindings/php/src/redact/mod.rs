@@ -33,7 +33,7 @@ use ext_php_rs::types::{ZendHashTable, ZendObject};
 use ext_php_rs::zend::{ClassEntry, ce};
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::redact as bridge;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::json;
 
@@ -156,15 +156,13 @@ impl Shape {
         proof: Option<&str>,
         checksum: Option<&str>,
     ) -> PhpResult<Self> {
-        let mut rule = json!({ "name": name, "pattern": pattern });
-        if let Value::Object(fields) = &mut rule {
-            let given = [("proof", proof), ("checksum", checksum)];
-            for (field, value) in given {
-                if let Some(value) = value {
-                    fields.insert(field.to_owned(), json!(value));
-                }
-            }
-        }
+        let given = [("proof", proof), ("checksum", checksum)];
+        let given = given
+            .into_iter()
+            .filter_map(|(field, value)| Some((field.to_owned(), json!(value?))));
+        let rule = [("name", name), ("pattern", pattern)]
+            .map(|(field, value)| (field.to_owned(), json!(value)));
+        let rule = Value::Object(Map::from_iter(rule.into_iter().chain(given)));
         bridge::check_shape(&rule.to_string()).map_err(|failure| invalid(&failure))?;
         Ok(Self {
             rule,
