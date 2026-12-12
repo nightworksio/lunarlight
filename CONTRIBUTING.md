@@ -130,7 +130,7 @@ Cargo workspace the table lists as well as the root's:
 | Every version written by hand is the root manifest's | `lunarlight-arch`, over the other workspaces' manifests and every `package.json`, `composer.json` and engine-version constant |
 | A crate's README is its crate doc, unless its row says it is written by hand, and every PHP and TypeScript package has one | `lunarlight-arch`; `cargo run -p lunarlight-arch -- readme <crate directory>` prints the README |
 | The `lunarlight` crate re-exports every component, each behind a feature of its short name, on by default and in its layer's feature, and names nothing else; a binding has every component it carries on by default and in its layer's feature | `lunarlight-arch`, over the manifests of the crates the table names as carriers and the `lunarlight` crate's root |
-| A PHP or TypeScript package keeps its own code where a binding was built without its component | the `lacking` guard run of each PHP package, and `bindings/wasm/vectors.sh`, which shows each single-engine module to the other engines' packages |
+| A TypeScript package keeps its own code where the module was built without its component | `bindings/wasm/vectors.sh`, which shows each single-engine module to the other engines' packages |
 
 A new crate is placed in the table in
 [`crates/lunarlight-arch/src/table.rs`](crates/lunarlight-arch/src/table.rs)
