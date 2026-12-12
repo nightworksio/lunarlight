@@ -55,6 +55,11 @@ pub const MOST_REPOSITORIES: usize = 10_000;
 /// descriptor names no length.
 pub const MOST_BLOB: usize = 32 << 20;
 
+/// The most referrers of one manifest read, where the caller sets no
+/// other: an image's signatures, attestations and bills of materials, for
+/// every build it had.
+pub const MOST_REFERRERS: usize = 1_000;
+
 /// How much of what a registry answers is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -63,10 +68,11 @@ pub struct Limits {
     repositories: usize,
     page: usize,
     blob: usize,
+    referrers: usize,
 }
 
-/// [`MOST_MANIFEST`], [`MOST_TAGS`], [`MOST_REPOSITORIES`], [`PAGE_TAGS`]
-/// and [`MOST_BLOB`].
+/// [`MOST_MANIFEST`], [`MOST_TAGS`], [`MOST_REPOSITORIES`], [`PAGE_TAGS`],
+/// [`MOST_BLOB`] and [`MOST_REFERRERS`].
 impl Default for Limits {
     fn default() -> Self {
         Self::new()
@@ -76,8 +82,9 @@ impl Default for Limits {
 impl Limits {
     /// The reader's own limits: [`MOST_MANIFEST`] of a manifest,
     /// [`MOST_TAGS`] of a repository's listing and [`MOST_REPOSITORIES`] of
-    /// the catalog, each asked for [`PAGE_TAGS`] at a time, and
-    /// [`MOST_BLOB`] of a blob.
+    /// the catalog, each asked for [`PAGE_TAGS`] at a time,
+    /// [`MOST_BLOB`] of a blob and [`MOST_REFERRERS`] of a manifest's
+    /// referrers.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -86,6 +93,7 @@ impl Limits {
             repositories: MOST_REPOSITORIES,
             page: PAGE_TAGS,
             blob: MOST_BLOB,
+            referrers: MOST_REFERRERS,
         }
     }
 
@@ -158,10 +166,23 @@ impl Limits {
         self.page
     }
 
+    /// The same limits, reading at most `referrers` of a manifest's
+    /// referrers.
+    #[must_use]
+    pub const fn referrers(self, referrers: usize) -> Self {
+        Self { referrers, ..self }
+    }
+
     /// The most bytes of a blob read.
     #[must_use]
     pub const fn most_blob(self) -> usize {
         self.blob
+    }
+
+    /// The most referrers of a manifest read.
+    #[must_use]
+    pub const fn most_referrers(self) -> usize {
+        self.referrers
     }
 }
 
@@ -559,6 +580,8 @@ mod tests {
         assert_eq!(Limits::default().most_blob(), MOST_BLOB);
         assert_eq!(Limits::default().most_tags(), MOST_TAGS);
         assert_eq!(Limits::default().most_page(), PAGE_TAGS);
+        assert_eq!(Limits::default().most_referrers(), MOST_REFERRERS);
+        assert_eq!(Limits::default().referrers(3).most_referrers(), 3);
         assert_eq!(Limits::new(), Limits::default());
     }
 }

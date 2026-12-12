@@ -45,6 +45,13 @@
 //!   pushed again, and [`MountOrUpload`], a blob mounted or, where the
 //!   registry begins an upload instead, uploaded to it, as [`Pushed`]
 //!   says; and [`Put`], a manifest pushed under a tag.
+//! - [`Referrers`], what refers to a manifest: the referrers API's
+//!   listing, paged by its `Link`, or, where the registry answers that API
+//!   with `404`, the index the referrers tag schema keeps under
+//!   `sha256-<hex>`; and beside either the signature cosign keeps under
+//!   `sha256-<hex>.sig`, read as the referrer cosign writes where it keeps
+//!   one. Each is a [`Descriptor`], and checking a signature stays with the
+//!   caller.
 //! - [`Catalog`], which [`Registry::catalog`] starts: every repository the
 //!   registry's catalog names, page by page as [`Tags`] reads them, with a
 //!   token of the scope `registry:catalog:*`.
@@ -88,6 +95,7 @@ mod problem;
 mod push;
 mod read;
 mod reference;
+mod referrers;
 mod registry;
 mod session;
 #[cfg(test)]
@@ -104,8 +112,10 @@ pub use platform::{MOST_PLATFORM, Platform};
 pub use push::{Mount, MountOrUpload, Pushed, Put, Upload};
 pub use read::{Blob, Exists, Fetch, Fetched, Resolve, Resolved, Tags};
 pub use reference::{DOCKER_HUB, LATEST, MOST_NAME, MOST_REFERENCE, Reference};
+pub use referrers::Referrers;
 pub use registry::{
     Credentials, DOCKER_HUB_API, DOCKER_HUB_AUTH, DOCKER_HUB_BLOBS, GHCR, GHCR_BLOBS, Limits,
-    MOST_BLOB, MOST_PAGE_BYTES, MOST_REPOSITORIES, MOST_TAGS, MOST_TOKEN, PAGE_TAGS, Registry,
+    MOST_BLOB, MOST_PAGE_BYTES, MOST_REFERRERS, MOST_REPOSITORIES, MOST_TAGS, MOST_TOKEN,
+    PAGE_TAGS, Registry,
 };
 pub use session::{Session, TOKEN_LASTS, TOKEN_MARGIN};

@@ -45,6 +45,13 @@ What is here:
   pushed again, and `MountOrUpload`, a blob mounted or, where the
   registry begins an upload instead, uploaded to it, as `Pushed`
   says; and `Put`, a manifest pushed under a tag.
+- `Referrers`, what refers to a manifest: the referrers API's
+  listing, paged by its `Link`, or, where the registry answers that API
+  with `404`, the index the referrers tag schema keeps under
+  `sha256-<hex>`; and beside either the signature cosign keeps under
+  `sha256-<hex>.sig`, read as the referrer cosign writes where it keeps
+  one. Each is a `Descriptor`, and checking a signature stays with the
+  caller.
 - `Catalog`, which `Registry::catalog` starts: every repository the
   registry's catalog names, page by page as `Tags` reads them, with a
   token of the scope `registry:catalog:*`.

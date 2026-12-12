@@ -45,6 +45,14 @@
 //!   "ok": { "repositories", "asked" } }`: the repositories, or `null`
 //!   where the registry serves no catalog, and the URL of every page asked
 //!   for.
+//! - `referrers/…`: what refers to `subject`, a manifest of `acme/app` at
+//!   `https://registry.example`, is listed, of `artifact_type` alone where
+//!   one is given. `input` is `{ "subject", "answers" }`, each answer
+//!   `{ "status", "body" }` with any `link`, its `Link`, given to each
+//!   request in turn, and may have `artifact_type` and `referrers`, the
+//!   most read. `expect` is `{ "ok": { "referrers", "asked" } }`: each
+//!   referrer as `{ "media_type", "digest", "size", "artifact_type",
+//!   "annotations" }`, and the URL of every request asked for.
 //! - `credentials/…`: a registry at `https://registry.example` is given
 //!   `username` and `password`, and a manifest of `acme/app` it is asked
 //!   for is answered `401` with `Basic realm="Registry"`. `input` is `{
@@ -154,6 +162,15 @@ mod runner {
         page: usize,
         repositories: Option<usize>,
         pages: Vec<Page>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Referring {
+        subject: String,
+        artifact_type: Option<String>,
+        referrers: Option<usize>,
+        answers: Vec<Page>,
     }
 
     #[derive(Deserialize)]
@@ -371,6 +388,44 @@ mod runner {
         panic!("the catalog asked for more pages than the case gives: {asked:?}");
     }
 
+    fn referrers(input: Json) -> Answer {
+        let input: Referring = serde_json::from_value(input).unwrap();
+        let mut limits = Limits::default();
+        if let Some(most) = input.referrers {
+            limits = limits.referrers(most);
+        }
+        let registry = Registry::at("https://registry.example")?.limits(limits);
+        let mut session = Session::pull(&registry, "acme/app")?;
+        let subject = Digest::parse(&input.subject)?;
+        let mut flow = session.referrers(&subject, input.artifact_type.as_deref());
+        let mut asked = vec![flow.start().url.expose().to_string()];
+        for page in input.answers {
+            let headers = page
+                .link
+                .map(|link| vec![("Link", link)])
+                .unwrap_or_default();
+            match flow.answer(response(page.status, headers, &page.body))? {
+                Step::Send(request) => asked.push(request.url.expose().to_string()),
+                Step::Done(found) => {
+                    let found: Vec<Json> = found
+                        .iter()
+                        .map(|referrer| {
+                            json!({
+                                "media_type": referrer.media_type(),
+                                "digest": referrer.digest().to_string(),
+                                "size": referrer.size(),
+                                "artifact_type": referrer.artifact_type(),
+                                "annotations": referrer.annotations(),
+                            })
+                        })
+                        .collect();
+                    return Ok(json!({ "referrers": found, "asked": asked }));
+                }
+            }
+        }
+        panic!("the flow asked for more than the case answers: {asked:?}");
+    }
+
     /// What a flow that asks one request makes of `response` to it.
     fn once<F: Flow<Error = lunarlight_oci::Error>>(
         mut flow: F,
@@ -471,6 +526,7 @@ mod runner {
             Some("credentials") => credentials(input),
             Some("tags") => tags(input),
             Some("catalog") => catalog(input),
+            Some("referrers") => referrers(input),
             Some("exists") => exists(input),
             Some("mount") => mount(input),
             Some("renewal") => renewal(input),

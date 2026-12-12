@@ -224,7 +224,7 @@ impl Fetched {
 
 /// Reading one manifest.
 #[derive(Debug)]
-struct Reading {
+pub(crate) struct Reading {
     asking: Asking,
     wanted: Option<Digest>,
     size: Option<u64>,
@@ -233,7 +233,7 @@ struct Reading {
 impl Reading {
     /// Reading the manifest of `target`, `size` bytes long where a
     /// descriptor says so.
-    fn new(session: &Session, target: Result<Digest, Tag>, size: Option<u64>) -> Self {
+    pub(crate) fn new(session: &Session, target: Result<Digest, Tag>, size: Option<u64>) -> Self {
         let (wanted, named) = match target {
             Ok(digest) => {
                 let named = digest.to_string();
@@ -259,7 +259,14 @@ impl Reading {
         }
     }
 
-    fn answer(
+    /// The request to send first.
+    pub(crate) fn first(&self) -> Request {
+        self.asking.first()
+    }
+
+    /// The manifest, or the request that comes before it, or nothing where
+    /// the registry has none.
+    pub(crate) fn answer(
         &mut self,
         session: &mut Session,
         response: Response,

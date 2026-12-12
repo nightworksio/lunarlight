@@ -53,6 +53,19 @@ impl Descriptor {
         }
     }
 
+    /// The same descriptor, of the artifact type `artifact_type`, with
+    /// `annotations`: what a registry lists a manifest as among the
+    /// referrers of another.
+    pub(crate) fn referring(
+        mut self,
+        artifact_type: &str,
+        annotations: BTreeMap<String, String>,
+    ) -> Self {
+        self.artifact_type = Some(artifact_type.to_owned());
+        self.annotations = annotations;
+        self
+    }
+
     /// The same descriptor, annotated with `name` set to `value`.
     #[must_use]
     pub fn annotated(mut self, name: &str, value: &str) -> Self {
@@ -304,6 +317,15 @@ impl Manifest {
         match self {
             Self::Index(index) => index.media_type(),
             Self::Image(image) => image.media_type(),
+        }
+    }
+
+    /// Its annotations, by name.
+    #[must_use]
+    pub const fn annotations(&self) -> &BTreeMap<String, String> {
+        match self {
+            Self::Index(index) => index.annotations(),
+            Self::Image(image) => image.annotations(),
         }
     }
 }

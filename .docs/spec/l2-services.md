@@ -129,6 +129,19 @@ whose work is another service's requests and answers; the others are in
   repository of the registry, or uploaded where the registry begins an
   upload instead, as `Pushed` says; an artifact's manifest pushed under a
   tag.
+- What refers to a manifest (`Session::referrers`), as `Descriptor`s:
+  the referrers API's index, paged by its `Link` alone; where the
+  registry answers that API with `404`, the index the referrers tag
+  schema keeps under `<algorithm>-<encoded>`, the encoded part cut to 64
+  characters; and beside either, for a SHA-256 subject, the manifest
+  cosign keeps under `sha256-<hex>.sig`, read as the referrer cosign
+  writes where it keeps one, of the artifact type `COSIGN_SIGNATURE`, and
+  found once where a listing names it too. A listing of no index, a
+  referrer listed twice and more than `Limits::referrers` are refused. A
+  caller that asks for one artifact type has the registry asked to
+  filter, and filters what it answers again; cosign's tag is asked only
+  for its own type. Nothing is fetched but those, and judging a
+  signature stays with the caller.
 - The `Content-Type` a manifest is answered with is read strictly by
   default, and leniently where the caller chooses that reading
   (`Registry::media`) for registries that write it otherwise. A

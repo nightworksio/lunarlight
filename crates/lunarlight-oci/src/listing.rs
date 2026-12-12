@@ -1,6 +1,7 @@
 //! A listing a registry answers page by page: the tags of a repository and
 //! the repositories of its catalog, which the distribution specification
-//! pages the same way and which are read the same way here.
+//! pages the same way and which are read the same way here, and the
+//! referrers of a manifest, which it pages by `Link` alone.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -32,8 +33,11 @@ pub(crate) trait Listed: Sized {
 pub(crate) struct Paging<T> {
     asking: Asking,
     /// The URL of the first page, `…?n=<page>`, which the page after an
-    /// entry adds `&last=<name>` to.
-    start: String,
+    /// entry adds `&last=<name>` to, where the listing is paged by its
+    /// last entry.
+    start: Option<String>,
+    /// What a page is asked for as.
+    accept: &'static str,
     /// The URL of the page it is at, which a `Link` is read against.
     url: String,
     first: bool,
@@ -61,11 +65,43 @@ impl<T: Listed> Paging<T> {
     /// The listing whose first page is at `start`, which reads `most`
     /// entries in all.
     pub(crate) fn new(session: &Session, start: String, most: usize) -> Self {
-        let asking = Asking::new(session, page(session, SecretText::plain(start.clone())));
+        Self::paged(
+            session,
+            start.clone(),
+            Some(start),
+            most,
+            lunarlight_http::media::JSON,
+        )
+    }
+
+    /// The listing whose first page is at `start`, asked for as `accept`,
+    /// which reads `most` entries in all and pages only where a page's
+    /// `Link` leads: one whose pages hold no `n` to be full by.
+    pub(crate) fn linked(
+        session: &Session,
+        start: String,
+        most: usize,
+        accept: &'static str,
+    ) -> Self {
+        Self::paged(session, start, None, most, accept)
+    }
+
+    fn paged(
+        session: &Session,
+        url: String,
+        start: Option<String>,
+        most: usize,
+        accept: &'static str,
+    ) -> Self {
+        let asking = Asking::new(
+            session,
+            page(session, SecretText::plain(url.clone()), accept),
+        );
         Self {
             asking,
-            url: start.clone(),
+            url,
             start,
+            accept,
             first: true,
             most,
             found: Vec::new(),
@@ -114,24 +150,24 @@ impl<T: Listed> Paging<T> {
         let Some(last) = last else {
             return Ok(Step::Done(Some(std::mem::take(&mut self.found))));
         };
-        let next = match linked(&self.url, &response)? {
-            Some(next) => next,
-            None if full => {
-                SecretText::plain(format!("{}&last={}", self.start, encode_segment(&last)))
+        let next = match (linked(&self.url, &response)?, &self.start) {
+            (Some(next), _) => next,
+            (None, Some(start)) if full => {
+                SecretText::plain(format!("{start}&last={}", encode_segment(&last)))
             }
-            None => return Ok(Step::Done(Some(std::mem::take(&mut self.found)))),
+            (None, _) => return Ok(Step::Done(Some(std::mem::take(&mut self.found)))),
         };
         self.url = next.expose().to_string();
-        self.asking = Asking::new(session, page(session, next));
+        self.asking = Asking::new(session, page(session, next, self.accept));
         Ok(Step::Send(self.asking.first()))
     }
 }
 
-/// A request for one page of a listing at `url`.
-fn page(session: &Session, url: SecretText) -> Request {
+/// A request for one page of a listing at `url`, asked for as `accept`.
+fn page(session: &Session, url: SecretText, accept: &str) -> Request {
     session
         .request(Method::Get, url)
-        .accepting(lunarlight_http::media::JSON)
+        .accepting(accept)
         .at_most(MOST_PAGE_BYTES)
 }
 
