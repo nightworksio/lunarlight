@@ -746,6 +746,14 @@ the architecture table lands with the crate.
       the idle check stays within the connect timeout, being a probe and
       no answer.
 
+- [ ] **P9.53 Retrying with no clock.** (agent: `lunarlight-extractor`,
+      S) Asked 2026-12-12. `Retrying` reads its clock only to hold a wait
+      to a deadline, so a host that sets none hands it a clock it never
+      reads. A constructor takes the client, a timer and the decision
+      alone, and what it makes has no `until` or `until_read`, so a
+      deadline cannot be set on it and the compiler says so. The
+      TypeScript twin, where pace has one, does the same.
+
 Not now, each with what would change that:
 
 - **An answer too large to read is not retried.** Asked 2026-12-12. A
