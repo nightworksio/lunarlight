@@ -128,7 +128,9 @@ HTTP fixtures, and `doctor` reports.
    by the name, so it is a net under the per-crate tests of P1.1, not a
    proof. A secret's bytes leave only through a method whose name starts
    with `expose`, in every language, so every place they do is found by
-   its name.
+   its name. Outside `http`, a header whose name carries a credential's
+   word is written from a `Credential`, never from a value built from a
+   raw secret, and the architecture test names one that is.
 5. **Errors explain themselves.** Each component has its own typed error enum.
    With the `problem` feature on, each converts into a `Problem` through
    `Explain::explain(code)`: the code is the caller's.
