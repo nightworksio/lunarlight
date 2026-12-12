@@ -1,6 +1,5 @@
 // No package writes a header into a request it makes past http's check (AGENTS.md, rule 4: the
-// Rust crate holds a request with a header that cannot be written as one that no client sends,
-// and PHP's `Request` refuses it as it is made).
+// Rust crate holds a request with a header that cannot be written as one that no client sends).
 //
 // A request is an object with a `mostBytes`, the bound only `HttpRequest` has. Every such object
 // literal under a package's `src/` is read with the TypeScript compiler. A package above http

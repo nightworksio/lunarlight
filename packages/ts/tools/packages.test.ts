@@ -1,8 +1,8 @@
 // A package needs only the components below it (AGENTS.md, rule 1), as its `package.json` says.
 //
 // Each package's dependencies are judged against the table that places every component in its
-// layer, as the architecture crate's test writes it into its `tables.json` for the packages, and
-// as PHP's `PackagesTest` reads it too: the layers in order, the layer of each component, the
+// layer, as the architecture crate's test writes it into its `tables.json` for the packages: the
+// layers in order, the layer of each component, the
 // component each adapter carries out, and the components of its own layer each component may need.
 // A package may need a component in a lower layer or one of those, and the packages that are no
 // component and have no crate, which every package may need, at the version of the workspace. An adapter is in the layer of the component it carries out, and needs that
