@@ -422,6 +422,23 @@ fn an_authority_is_split_into_its_host_and_port_one_way() {
 }
 
 #[test]
+fn a_host_loses_the_brackets_of_an_address_and_keeps_any_other() {
+    for (host, bare) in [
+        ("[::1]", "::1"),
+        ("[2001:db8::7]", "2001:db8::7"),
+        ("[]", ""),
+        ("api.example", "api.example"),
+        ("::1", "::1"),
+        ("[::1", "[::1"),
+        ("::1]", "::1]"),
+        ("", ""),
+    ] {
+        assert_eq!(bracketed(host).is_some(), host != bare, "{host}");
+        assert_eq!(unbracketed(host), bare, "{host}");
+    }
+}
+
+#[test]
 fn an_authority_s_error_names_its_part_alone() {
     for (error, kind, said) in [
         (
