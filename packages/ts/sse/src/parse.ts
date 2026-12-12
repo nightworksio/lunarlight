@@ -3,7 +3,7 @@
 import { counts, joined, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { SseError } from './error.ts';
-import { MOST_RETRY, Reconnect } from './reconnect.ts';
+import { carried, MOST_RETRY, Reconnect } from './reconnect.ts';
 
 /** Sixteen MiB, the default for a line and for an event. */
 export const SIXTEEN_MIB: number = 16 * 1024 * 1024;
@@ -306,10 +306,15 @@ export class Parser {
         this.#dataLength += value.length + 1;
     }
 
-    /** A blank line: the last event id is set, and an event dispatched where any data was gathered. */
+    /**
+     * A blank line: the last event id is set, kept for the next connection where a header can carry
+     * it, and an event dispatched where any data was gathered.
+     */
     #dispatch(events: Event[]): void {
         const id = lossy(this.#id);
-        this.#lastEventId = id;
+        if (carried(id)) {
+            this.#lastEventId = id;
+        }
         const name = this.#name;
         const data = joined(this.#data);
         this.#name = NONE;

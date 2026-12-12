@@ -3,6 +3,7 @@
 /**
  * Why a stream was not read on, or an event not written, by the name it has in every language:
  * `line_too_long`, `event_too_large` and `held_too_much` for a stream, `id_breaks_line`,
+ * `id_holds_null` and `id_unsendable` for an id to resume from, and `id_breaks_line`,
  * `id_holds_null`, `name_breaks_line` and `retry_too_long` for a frame.
  */
 export type Reason =
@@ -11,6 +12,7 @@ export type Reason =
     | 'held_too_much'
     | 'id_breaks_line'
     | 'id_holds_null'
+    | 'id_unsendable'
     | 'name_breaks_line'
     | 'retry_too_long';
 
@@ -21,6 +23,7 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     held_too_much: (limit) => `the stream asks to hold more than ${limit} bytes`,
     id_breaks_line: () => 'the id holds a line break',
     id_holds_null: () => 'the id holds NUL',
+    id_unsendable: () => 'the id cannot be sent back in a header',
     name_breaks_line: () => 'the event name holds a line break',
     retry_too_long: () => 'the retry is longer than a reader takes',
 };

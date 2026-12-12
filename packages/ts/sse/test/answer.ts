@@ -7,6 +7,7 @@ import { fromBase64, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { type Fields, fields, optional, sorted, text } from '../../tools/vectors.ts';
 import { type Event, Frame, Limits, Parser, Reconnect, SseError } from '../src/index.ts';
+import { carried } from '../src/reconnect.ts';
 
 /** The longest stream fed cut in every way there is. */
 const EVERY_WAY = 12;
@@ -53,6 +54,7 @@ function parsed(input: Fields): unknown {
         given === undefined
             ? new Limits()
             : new Limits().line(given.line).event(given.event).held(given.held);
+    // An id to resume from that a header cannot carry is refused before the stream is read.
     let resumed = Reconnect.resuming(optional(last_event_id) ?? '');
     if (retry !== undefined) {
         resumed = resumed.withRetry(retry as number);
@@ -169,7 +171,9 @@ function written(input: Fields): unknown {
     if (sorted(read) !== sorted(expected)) {
         throw new Error(`${wire} reads back as ${JSON.stringify(read)}`);
     }
-    if (id !== undefined && (reconnect.lastEventId ?? '') !== id) {
+    // An id a header cannot carry is not kept for the next connection.
+    const kept = id === undefined || !carried(text(id)) ? undefined : text(id);
+    if (kept !== undefined && (reconnect.lastEventId ?? '') !== kept) {
         throw new Error(`${wire} reads back with another id`);
     }
     if (reconnect.retry !== retry) {

@@ -618,6 +618,9 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
 
   statement:
     dependencies:

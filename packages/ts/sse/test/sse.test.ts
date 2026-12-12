@@ -62,6 +62,13 @@ test('what would start a field of its own is refused', () => {
         [() => Reconnect.resuming('a\nb'), 'id_breaks_line'],
         [() => Reconnect.resuming('a\rb'), 'id_breaks_line'],
         [() => Reconnect.resuming('a\0b'), 'id_holds_null'],
+        [() => Reconnect.resuming('\0\n'), 'id_breaks_line'],
+        [() => Reconnect.resuming('7 '), 'id_unsendable'],
+        [() => Reconnect.resuming(' 7'), 'id_unsendable'],
+        [() => Reconnect.resuming('a\u0001b'), 'id_unsendable'],
+        [() => Reconnect.resuming('a\tb\t'), 'id_unsendable'],
+        [() => Reconnect.resuming('café'), 'id_unsendable'],
+        [() => Reconnect.resuming('a\u007f'), 'id_unsendable'],
         [() => new Reconnect().withRetry(MOST_RETRY + 1), 'retry_too_long'],
     ];
     for (const [made, kind] of refusals) {
@@ -109,6 +116,14 @@ test('a kept id is sent back and an asked wait is waited', () => {
         1500,
         1500,
     ]);
+});
+
+test('an id no header carries is kept by its event and not for the next connection', () => {
+    const parser = new Parser(new Limits(), Reconnect.resuming('a\tb'));
+    const events: Event[] = [];
+    parser.feed(utf8('id: 7 8\n\nid: 9 \ndata: a\n\n'), events);
+    expect(events[0]?.id).toBe('9 ');
+    expect(parser.finish().header()).toEqual(['Last-Event-ID', '7 8']);
 });
 
 test('a resumed parser carries the id and the wait', () => {

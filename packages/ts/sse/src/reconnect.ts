@@ -1,5 +1,7 @@
 // What outlives a connection: the last event id and the wait asked for.
 
+import { unwritable } from '@nightworksio/lunarlight-http';
+
 import { SseError } from './error.ts';
 
 /**
@@ -10,13 +12,18 @@ import { SseError } from './error.ts';
 export const MOST_RETRY: number = Number.MAX_SAFE_INTEGER;
 
 /**
- * What a stream leaves for the connection after it: the last event id it dispatched and the
- * reconnection time it asked for.
+ * What a stream leaves for the connection after it: the last event id it dispatched that a
+ * `Last-Event-ID` header can carry, and the reconnection time it asked for.
  *
  * The standard keeps both on the event source rather than on one connection, so a server that
  * resumes from an id is handed the id the client last saw however many times the connection
  * dropped. A {@link Parser} keeps one up to date, and a parser made with it starts the next
  * connection from it.
+ *
+ * An id is sent back as a header, and http holds every header's value to one rule, as the Rust
+ * crate's `Reconnect` says: a stream may set an id the rule refuses, and its events carry it as the
+ * standard says, but the reconnection keeps the last id before it that the header can carry, so a
+ * stream cannot stop its reader from reconnecting with any id at all.
  */
 export class Reconnect {
     /** The header a reconnection sends the last event id in. */
@@ -31,6 +38,7 @@ export class Reconnect {
      *
      * @throws {SseError} `id_breaks_line` or `id_holds_null` where the id holds what no stream can
      * set one to, since sent as a header a line break would end it and start another;
+     * `id_unsendable` where it holds anything else a `Last-Event-ID` header cannot carry;
      * `retry_too_long` where the wait is longer than {@link MOST_RETRY}, which no stream can
      * ask for
      * @throws {RangeError} where the wait is negative or not whole
@@ -41,6 +49,9 @@ export class Reconnect {
         }
         if (lastEventId.includes('\0')) {
             throw new SseError('id_holds_null');
+        }
+        if (!carried(lastEventId)) {
+            throw new SseError('id_unsendable');
         }
         if (retry !== undefined) {
             milliseconds(retry);
@@ -70,7 +81,10 @@ export class Reconnect {
         return new Reconnect(this.#lastEventId, milliseconds);
     }
 
-    /** The last event id the stream dispatched, or nothing where it set none or set it to nothing. */
+    /**
+     * The last event id the stream dispatched that a `Last-Event-ID` header can carry, or nothing
+     * where it set none or set it to nothing.
+     */
     get lastEventId(): string | undefined {
         return this.#lastEventId === '' ? undefined : this.#lastEventId;
     }
@@ -96,6 +110,15 @@ export class Reconnect {
     wait(otherwise: number): number {
         return this.#retry ?? otherwise;
     }
+}
+
+/**
+ * Whether `id` can be sent back as the value of a `Last-Event-ID` header.
+ *
+ * @internal
+ */
+export function carried(id: string): boolean {
+    return unwritable(Reconnect.HEADER, id) === undefined;
 }
 
 /**
