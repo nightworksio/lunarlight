@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_http::{Credential, HttpError, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::answer::{Usage, word};
@@ -145,7 +145,7 @@ impl fmt::Display for Kind {
             Self::BadUrl => {
                 "the API is not the URL of a host over HTTPS, or over HTTP to a host allowed, on its own"
             }
-            Self::BadKey => "the key holds a character its header cannot carry as it is written",
+            Self::BadKey => Credential::REFUSED,
             Self::BadModel => "the model's id is not one a provider names a model by",
             Self::BadName => "the schema's name is not 1 to 64 letters, digits, `_` and `-`",
             Self::BadSchema => "the schema is outside the subset every provider holds an answer to",

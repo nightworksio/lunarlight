@@ -1,6 +1,7 @@
 //! A request that cannot be written, or a model's answer that is no
 //! answer, explained.
 
+use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::{Error, Kind};
@@ -29,11 +30,8 @@ impl Explain for Error {
                 UNASKED,
                 "Name the API by its HTTPS URL and the model by its id, start and end the messages with the user's, taking turns, and keep the most tokens above none and the temperature from 0 to 2.",
             ),
-            Kind::BadKey => (
-                "The key is not written as a header carries it.",
-                UNASKED,
-                "Give the key as the provider issued it, with no line end, no space at either end and nothing beyond ASCII.",
-            ),
+            // A key is refused as every component refuses a credential.
+            Kind::BadKey => Credential::EXPLAINED,
             Kind::BadSchema => (
                 "The schema is outside the subset every provider holds an answer to.",
                 UNASKED,
@@ -124,7 +122,7 @@ mod tests {
     fn each_kind_says_what_it_means_and_what_to_do() {
         for (kind, what) in [
             (Kind::BadModel, "The provider, the model"),
-            (Kind::BadKey, "The key is not written as"),
+            (Kind::BadKey, "A credential could not be carried"),
             (Kind::BadSchema, "The schema is outside"),
             (Kind::Unsupported, "The provider takes nothing"),
             (Kind::Unauthorized, "The provider refused the key"),
