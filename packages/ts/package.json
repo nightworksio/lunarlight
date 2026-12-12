@@ -17,7 +17,8 @@
     "test": "vitest run --coverage",
     "mutants": "stryker run",
     "sizes": "node tools/sizes.ts",
-    "workerd": "node tools/workerd.ts"
+    "workerd": "node tools/workerd.ts",
+    "temporal": "node tools/temporal.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

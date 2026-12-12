@@ -425,6 +425,23 @@ jobs:
         pnpm --dir packages/ts run workerd
       mutants: .github/scripts/ts-mutants.sh "$BASE"
 
+  # The tests that need `Temporal`, on Node 26: Node 24, which the packages
+  # promise and the ts job tests them on, has none, and those tests skip
+  # there. tools/temporal.ts runs every test file that names it, and fails
+  # where any of their tests is skipped. `just ts temporal` runs the same.
+  temporal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          node: "26"
+      - run: pnpm --dir packages/ts run temporal
+
   # lunarlight-store-fastly-kv is a workspace of its own, which no other job
   # reaches. fastly-kv.sh runs each gate from inside it, the suite in Viceroy
   # among them. `just fastly-kv` runs the same.
@@ -704,7 +721,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, alone, unused, links, markdown, lines, signed-off, scripts]
+    needs: [bases, clippy, reach, commits, rust, postgres, workerd, dynamodb, wasmtime, spin, deno-kv, ts, temporal, fastly-kv, fastly-kv-mutants, docs, bench, msrv, wasm, alone, unused, links, markdown, lines, signed-off, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
