@@ -116,28 +116,29 @@ impl Told {
     }
 }
 
-/// The text at `key` of `value`, where it is one.
-fn text<'v>(value: &'v Value, key: &str) -> Option<&'v str> {
-    value.get(key).and_then(Value::as_str)
-}
-
 /// What `body` says, in any of the providers' shapes.
 fn told(body: &Value) -> Told {
     let mut told = Told::default();
     let error = body.get("error").filter(|error| error.is_object());
     let inner = error.unwrap_or(body);
-    told.message = text(inner, "message")
-        .or_else(|| text(body, "Message"))
-        .or_else(|| text(body, "error"))
+    told.message = inner
+        .get("message")
+        .and_then(Value::as_str)
+        .or_else(|| body.get("Message").and_then(Value::as_str))
+        .or_else(|| body.get("error").and_then(Value::as_str))
         .map(str::to_owned);
     for key in ["type", "code", "status", "__type"] {
-        if let Some(word) = text(inner, key).filter(|word| *word != "error") {
+        if let Some(word) = inner
+            .get(key)
+            .and_then(Value::as_str)
+            .filter(|word| *word != "error")
+        {
             told.words.push(word.to_owned());
         }
     }
     if let Some(code) = inner
         .get("details")
-        .and_then(|details| text(details, "error_code"))
+        .and_then(|details| details.get("error_code").and_then(Value::as_str))
     {
         told.words.push(code.to_owned());
     }
@@ -147,12 +148,18 @@ fn told(body: &Value) -> Told {
         .into_iter()
         .flatten()
     {
-        if let Some(reason) = text(detail, "reason") {
+        if let Some(reason) = detail.get("reason").and_then(Value::as_str) {
             told.words.push(reason.to_owned());
         }
-        let retry = text(detail, "@type").is_some_and(|kind| kind.ends_with("RetryInfo"));
+        let retry = detail
+            .get("@type")
+            .and_then(Value::as_str)
+            .is_some_and(|kind| kind.ends_with("RetryInfo"));
         if retry && told.delay.is_none() {
-            told.delay = text(detail, "retryDelay").and_then(delay);
+            told.delay = detail
+                .get("retryDelay")
+                .and_then(Value::as_str)
+                .and_then(delay);
         }
     }
     told
