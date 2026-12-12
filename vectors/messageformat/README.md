@@ -142,8 +142,8 @@ A value that cannot be written gives `bad_option`.
 
 The files in `placeholder/` hold the placeholders of the syntaxes catalogs
 write messages in, as `lunarlight_messageformat::placeholder` reads them.
-They are the crate's alone: the PHP and TypeScript packages, the extension
-and the bridge do not carry it, and their runners pass over this directory.
+They are the crate's alone: the PHP extension, the TypeScript package and
+the bridge do not carry it, and their runners pass over this directory.
 
 - `style` is one of `icu`, `mf2`, `laravel`, `mustache`, `i18next`,
   `vue_i18n`, `printf`, `android`, `apple`, `python_percent` and
