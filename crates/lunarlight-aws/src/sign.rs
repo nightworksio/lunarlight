@@ -205,6 +205,8 @@ enum Carried {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signer {
     keys: Credentials,
+    /// The session token, as `X-Amz-Security-Token` carries it.
+    token: Option<Credential>,
     region: String,
     service: String,
     rules: Rules,
@@ -231,11 +233,14 @@ impl Signer {
             Credential::new(secret.clone()).map_err(|_| Error::Credentials)
         };
         carried(&credentials.access_key_id)?;
-        if let Some(token) = &credentials.session_token {
-            carried(token)?;
-        }
+        let token = credentials
+            .session_token
+            .as_ref()
+            .map(carried)
+            .transpose()?;
         Ok(Self {
             keys: credentials,
+            token,
             region: named(region)?.to_owned(),
             service: named(service)?.to_owned(),
             rules: Rules::STANDARD,
@@ -290,9 +295,8 @@ impl Signer {
             let hash = SecretText::plain(&signature.payload);
             request = request.replacing("X-Amz-Content-Sha256", hash);
         }
-        if let Some(token) = &self.keys.session_token {
-            let token = SecretText::secret(token.clone());
-            request = request.replacing("X-Amz-Security-Token", token);
+        if let Some(token) = &self.token {
+            request = request.replacing("X-Amz-Security-Token", token.value());
         }
         Ok(request.replacing("Authorization", signature.authorization()))
     }
