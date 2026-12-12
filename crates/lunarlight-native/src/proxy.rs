@@ -30,6 +30,7 @@ use std::fmt;
 
 use lunarlight_egress::{Policy, Proxy};
 use lunarlight_http::base::{host_and_port, unbracketed};
+use lunarlight_http::host::unrooted;
 use lunarlight_http::{Authorization, percent};
 use lunarlight_ip::Range;
 use lunarlight_secret::{Secret, SecretText};
@@ -144,7 +145,7 @@ impl Proxies {
     fn bypasses(&self, host: &str, port: u16) -> bool {
         let host = unbracketed(host);
         let address = lunarlight_ip::read(host).ok();
-        let name = unqualified(host).to_ascii_lowercase();
+        let name = unrooted(host).to_ascii_lowercase();
         self.bypassed.iter().any(|entry| match entry {
             Entry::Every => true,
             Entry::Address { range, at } => {
@@ -316,7 +317,7 @@ fn entry(text: &str) -> Option<Entry> {
         return Some(Entry::Address { range, at });
     }
     let name = host.strip_prefix("*.").unwrap_or(host);
-    let name = unqualified(name.strip_prefix('.').unwrap_or(name));
+    let name = unrooted(name.strip_prefix('.').unwrap_or(name));
     (!name.is_empty()).then(|| Entry::Name {
         listed: name.to_ascii_lowercase(),
         at,
@@ -336,11 +337,6 @@ fn ported(text: &str) -> Option<(&str, Option<u16>)> {
     }
     let (host, port) = host_and_port(text).ok()?;
     Some((unbracketed(host), port))
-}
-
-/// `host` without the one trailing dot that makes a name fully qualified.
-fn unqualified(host: &str) -> &str {
-    host.strip_suffix('.').unwrap_or(host)
 }
 
 #[cfg(test)]
