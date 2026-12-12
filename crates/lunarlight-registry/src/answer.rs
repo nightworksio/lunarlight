@@ -1,7 +1,7 @@
 //! What a registry answered: a body to read, or a refusal told by its kind.
 
 use jiff::Timestamp;
-use lunarlight_http::{Headers, Request, Response, status};
+use lunarlight_http::{Response, status};
 use lunarlight_json::strict;
 use lunarlight_secret::withheld::Quoted;
 use serde::de::{DeserializeOwned, Error as _};
@@ -115,53 +115,6 @@ pub(crate) fn refused(response: &Response) -> Error {
         _ => Kind::Answered,
     };
     Error::answered(kind, response.status, said)
-}
-
-/// What a request asks only for a change since, and what an answer gives
-/// to ask that with: its `ETag` and its `Last-Modified`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Validators {
-    pub(crate) etag: Option<String>,
-    pub(crate) last_modified: Option<String>,
-}
-
-impl Validators {
-    /// None: a request asked with them asks for its answer whatever it is.
-    pub(crate) const fn none() -> Self {
-        Self {
-            etag: None,
-            last_modified: None,
-        }
-    }
-
-    /// `etag` and `last_modified`, each where an earlier answer gave it.
-    pub(crate) fn given(etag: Option<&str>, last_modified: Option<&str>) -> Self {
-        Self {
-            etag: etag.map(ToOwned::to_owned),
-            last_modified: last_modified.map(ToOwned::to_owned),
-        }
-    }
-
-    /// The validators `response` carries, each where a request can carry it
-    /// back: a registry that answers an `ETag` past ASCII, as RFC 9110's
-    /// grammar of one lets it, would otherwise make every request asked
-    /// with it one that no client sends, where without it the request asks
-    /// for the answer whatever it is.
-    pub(crate) fn of(response: &Response) -> Self {
-        let header = |name| {
-            let value = response.headers.get(name)?.expose().to_string();
-            Headers::unwritable(name, &value).is_none().then_some(value)
-        };
-        Self {
-            etag: header("etag"),
-            last_modified: header("last-modified"),
-        }
-    }
-
-    /// `request`, asking only for what changed since these.
-    pub(crate) fn asked(&self, request: Request) -> Request {
-        request.conditional(self.etag.as_deref(), self.last_modified.as_deref())
-    }
 }
 
 #[cfg(test)]

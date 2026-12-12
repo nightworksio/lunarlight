@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use lunarlight_http::Method;
 use lunarlight_testkit::exchange::response;
 
 use super::*;
@@ -90,45 +89,4 @@ fn a_rate_limit_says_how_long_to_wait() {
     let spent = refused(&response(403, &[("X-RateLimit-Remaining", "0")], ""));
     assert_eq!(spent.reason(), Kind::RateLimited);
     assert_eq!(spent.wait(), None);
-}
-
-#[test]
-fn an_answer_s_validators_are_its_etag_and_its_last_modified() {
-    let answer = response(
-        200,
-        &[
-            ("ETag", "\"1\""),
-            ("Last-Modified", "Tue, 30 Jun 2026 10:52:46 GMT"),
-        ],
-        "",
-    );
-    let read = Validators::of(&answer);
-    assert_eq!(
-        read,
-        Validators::given(Some("\"1\""), Some("Tue, 30 Jun 2026 10:52:46 GMT"))
-    );
-    let asked = read.asked(Request::new(
-        Method::Get,
-        "https://registry.example/".into(),
-    ));
-    assert_eq!(
-        lunarlight_testkit::exchange::header(&asked, "If-None-Match").as_deref(),
-        Some("\"1\"")
-    );
-    assert_eq!(Validators::of(&response(200, &[], "")), Validators::none());
-    assert_eq!(Validators::none(), Validators::default());
-    // One a request cannot carry back is not kept, and the request asks
-    // for the answer whatever it is.
-    let unsent = response(
-        200,
-        &[("ETag", "\"caf\u{e9}\""), ("Last-Modified", "Tue \u{1}")],
-        "",
-    );
-    let read = Validators::of(&unsent);
-    assert_eq!(read, Validators::none());
-    let asked = read.asked(Request::new(
-        Method::Get,
-        "https://registry.example/".into(),
-    ));
-    assert_eq!(asked.unsendable(), None);
 }

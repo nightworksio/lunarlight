@@ -5,9 +5,11 @@ use std::collections::BTreeSet;
 use std::mem;
 
 use lunarlight_http::base::origin_of;
-use lunarlight_http::{Credential, Flow, Request, Response, Step, encode_segment, media, status};
+use lunarlight_http::{
+    Credential, Flow, Request, Response, Step, Validators, encode_segment, media, status,
+};
 
-use crate::answer::{Validators, checked};
+use crate::answer::checked;
 use crate::api::Api;
 use crate::error::{Error, Kind};
 use crate::hub::Listing;
@@ -57,14 +59,14 @@ impl Packages {
     /// namespace in one answer, which the next listing asks with.
     #[must_use]
     pub fn etag(&self) -> Option<&str> {
-        self.validators.etag.as_deref()
+        self.validators.etag()
     }
 
     /// The `Last-Modified` the registry answered the listing with, where it
     /// lists the namespace in one answer.
     #[must_use]
     pub fn last_modified(&self) -> Option<&str> {
-        self.validators.last_modified.as_deref()
+        self.validators.last_modified()
     }
 }
 

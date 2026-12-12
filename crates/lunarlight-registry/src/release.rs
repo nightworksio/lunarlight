@@ -5,9 +5,8 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 use jiff::Timestamp;
+use lunarlight_http::Validators;
 use lunarlight_version::{Limits as VersionLimits, Scheme, Standing, Step, Version};
-
-use crate::answer::Validators;
 
 /// What a flow found: the thing asked for, or that the registry says it
 /// is unchanged since the validators it was asked with, or that it has no
@@ -189,14 +188,14 @@ impl Releases {
     /// next reading asks with.
     #[must_use]
     pub fn etag(&self) -> Option<&str> {
-        self.validators.etag.as_deref()
+        self.validators.etag()
     }
 
     /// The `Last-Modified` the registry answered the first request with,
     /// which the next reading asks with.
     #[must_use]
     pub fn last_modified(&self) -> Option<&str> {
-        self.validators.last_modified.as_deref()
+        self.validators.last_modified()
     }
 }
 
