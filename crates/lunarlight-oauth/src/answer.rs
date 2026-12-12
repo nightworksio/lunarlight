@@ -3,6 +3,7 @@
 
 use lunarlight_http::Response;
 use lunarlight_json::{Document, Limits, Node, Options, Value, parse};
+use lunarlight_slack::is_code;
 
 use crate::error::{Error, Reason};
 use crate::token::MOST_ANSWER_BYTES;
@@ -11,9 +12,6 @@ use crate::token::MOST_ANSWER_BYTES;
 /// are flat objects of strings, numbers and lists; a member a service adds,
 /// such as RFC 9396's `authorization_details`, nests a few levels more.
 const MOST_DEPTH: usize = 16;
-
-/// The longest error code a refusal is named by.
-const MOST_CODE: usize = 64;
 
 /// The body of `response`, where it is no refusal and is not too long.
 ///
@@ -61,14 +59,6 @@ pub(crate) fn refusal(status: u16, body: &[u8]) -> Error {
             _ => None,
         });
     Error::refused(Some(status), code, number)
-}
-
-/// Whether `code` names a refusal the way OAuth names one.
-pub(crate) fn is_code(code: &str) -> bool {
-    (1..=MOST_CODE).contains(&code.len())
-        && code
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
 }
 
 /// `body`, read as one JSON object in which no member is named twice.

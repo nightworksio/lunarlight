@@ -1050,6 +1050,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-slack",
  "sha2",
  "zeroize",
 ]

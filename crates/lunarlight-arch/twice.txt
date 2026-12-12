@@ -120,11 +120,6 @@ crates/lunarlight-testkit/src/conformance/files/tests.rs:<Flat as Files>::remove
 crates/lunarlight-forge/tests/flows.rs:replay::Conversation::finish
 crates/lunarlight-oci/tests/flows.rs:replay::Conversation::finish
 
-# Not in Q13: slack and oauth hold a refusal's code to the same
-# shape; one check for it.
-crates/lunarlight-oauth/src/answer.rs:is_code
-crates/lunarlight-slack/src/lib.rs:is_code
-
 # Q13.9: the fuzz harness copies glob's reference matcher.
 crates/lunarlight-glob/src/glob/tests.rs:reference
 fuzz/fuzz_targets/glob_match.rs:reference

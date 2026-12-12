@@ -5,9 +5,10 @@ use std::time::Duration;
 use lunarlight_http::{Credential, Response};
 use lunarlight_json::{Node, Value};
 use lunarlight_secret::Secret;
+use lunarlight_slack::is_code;
 use zeroize::Zeroize as _;
 
-use crate::answer::{self, is_code, member, text};
+use crate::answer::{self, member, text};
 use crate::error::{Error, Reason};
 
 /// The most bytes of a token endpoint's or a provider's answer that are

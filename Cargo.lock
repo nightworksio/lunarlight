@@ -2328,6 +2328,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-slack",
  "lunarlight-testkit",
  "serde_json",
  "sha2",
