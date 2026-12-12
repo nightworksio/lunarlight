@@ -3,17 +3,18 @@ use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use lunarlight_files::{FilesErrorKind, Kept};
+use lunarlight_testkit::Scratch;
 
 use rustix::io::Errno;
 
 use super::{Calls, SYSTEM, opened_where, read, remove, write, written};
-use crate::tests::{Scratch, below, names};
+use crate::tests::{below, names, scratch};
 use crate::{ATTEMPTS, Directory};
 
 /// A root that holds a service's state, and a directory of the operator's
 /// beside it that nothing may reach, holding a secret.
 fn project(name: &str) -> (Scratch, PathBuf, PathBuf) {
-    let dir = Scratch::new(name);
+    let dir = scratch(name);
     let root = dir.path().join("root");
     std::fs::create_dir_all(root.join("config")).unwrap();
     std::fs::write(root.join("config/kept.json"), "state").unwrap();
@@ -139,7 +140,7 @@ fn a_file_with_a_second_name_is_refused_unless_the_caller_lets_it_be_read() {
 
 #[test]
 fn a_file_and_the_directories_made_for_it_have_their_modes_exactly() {
-    let dir = Scratch::new("modes");
+    let dir = scratch("modes");
     let files = Directory::new(dir.path());
 
     files
@@ -168,7 +169,7 @@ fn a_file_and_the_directories_made_for_it_have_their_modes_exactly() {
 
 #[test]
 fn a_file_written_again_takes_the_mode_of_the_write_and_a_directory_there_keeps_its_own() {
-    let dir = Scratch::new("modes-again");
+    let dir = scratch("modes-again");
     let files = Directory::new(dir.path());
     std::fs::create_dir(dir.path().join("there")).unwrap();
     std::fs::set_permissions(
@@ -204,7 +205,7 @@ fn a_write_asked_to_be_in_the_writers_own_refuses_somebody_elses_directory() {
         .unwrap_err();
     assert_eq!(refused.reason(), FilesErrorKind::NotOwned, "{refused}");
 
-    let dir = Scratch::new("owned");
+    let dir = scratch("owned");
     Directory::new(dir.path())
         .write_blocking(&below("mine/kept"), b"x", Kept::OWNER)
         .unwrap();
@@ -212,7 +213,7 @@ fn a_write_asked_to_be_in_the_writers_own_refuses_somebody_elses_directory() {
 
 #[test]
 fn a_write_the_platform_refuses_says_so_in_its_words() {
-    let dir = Scratch::new("read-only");
+    let dir = scratch("read-only");
     std::fs::create_dir(dir.path().join("closed")).unwrap();
     std::fs::set_permissions(
         dir.path().join("closed"),

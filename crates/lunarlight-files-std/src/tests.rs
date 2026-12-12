@@ -1,37 +1,16 @@
 use std::path::{Path, PathBuf};
 
 use lunarlight_files::{Below, Files, FilesErrorKind, Kept};
-use lunarlight_testkit::answered;
+use lunarlight_testkit::{Scratch, answered};
 
 use super::*;
 
-/// A directory of its own for one test, taken away when it is done.
-pub(crate) struct Scratch(PathBuf);
-
-impl Scratch {
-    pub(crate) fn new(name: &str) -> Self {
-        let write = WRITES.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "lunarlight-files-std-{name}-{}-{write}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
-        // The temporary directory may be reached through a link, as macOS's
-        // is; the root is trusted as it is named, and the tests compare
-        // paths below it.
-        Self(path.canonicalize().unwrap())
-    }
-
-    pub(crate) fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
+/// A directory of its own for one test, taken away when it is done. Its
+/// path is the one it resolves to: the temporary directory may be reached
+/// through a link, as macOS's is; the root is trusted as it is named, and
+/// the tests compare paths below it.
+pub(crate) fn scratch(name: &str) -> Scratch {
+    Scratch::new(&format!("lunarlight-files-std-{name}")).unwrap()
 }
 
 pub(crate) fn below(path: &str) -> Below {
@@ -50,7 +29,7 @@ pub(crate) fn names(directory: &Path) -> Vec<String> {
 
 #[test]
 fn a_file_written_reads_back_whole_and_goes_when_taken_away() {
-    let dir = Scratch::new("round");
+    let dir = scratch("round");
     let files = Directory::new(dir.path());
     let at = below("config/settings.json");
 
@@ -74,7 +53,7 @@ fn a_file_written_reads_back_whole_and_goes_when_taken_away() {
 
 #[test]
 fn a_write_leaves_only_the_file_and_makes_its_directories() {
-    let dir = Scratch::new("only");
+    let dir = scratch("only");
     let files = Directory::new(dir.path());
     files
         .write_blocking(&below("a/b/c.json"), b"one\n", Kept::OWNER)
@@ -88,7 +67,7 @@ fn a_write_leaves_only_the_file_and_makes_its_directories() {
 
 #[test]
 fn a_write_that_is_not_to_make_its_directory_is_refused_where_it_is_missing() {
-    let dir = Scratch::new("unmade");
+    let dir = scratch("unmade");
     let files = Directory::new(dir.path());
     let refused = files
         .write_blocking(&below("missing/kept"), b"x", Kept::OWNER.making(false))
@@ -102,7 +81,7 @@ fn a_write_that_is_not_to_make_its_directory_is_refused_where_it_is_missing() {
 
 #[test]
 fn a_root_that_is_not_there_holds_nothing_and_takes_no_write() {
-    let dir = Scratch::new("rootless");
+    let dir = scratch("rootless");
     let files = Directory::new(dir.path().join("absent"));
     assert_eq!(files.read_blocking(&below("a/b"), 8), Ok(None));
     assert_eq!(files.remove_blocking(&below("a/b")), Ok(false));
@@ -115,7 +94,7 @@ fn a_root_that_is_not_there_holds_nothing_and_takes_no_write() {
 
 #[test]
 fn a_file_is_not_written_over_a_directory_standing_at_its_name() {
-    let dir = Scratch::new("over");
+    let dir = scratch("over");
     let files = Directory::new(dir.path());
     std::fs::create_dir_all(dir.path().join("settings.json/inside")).unwrap();
 
@@ -134,7 +113,7 @@ fn a_file_is_not_written_over_a_directory_standing_at_its_name() {
 
 #[test]
 fn a_directory_is_neither_read_nor_taken_away_as_a_file() {
-    let dir = Scratch::new("directory");
+    let dir = scratch("directory");
     let files = Directory::new(dir.path());
     std::fs::create_dir_all(dir.path().join("kept")).unwrap();
     assert_eq!(
@@ -150,7 +129,7 @@ fn a_directory_is_neither_read_nor_taken_away_as_a_file() {
 
 #[test]
 fn a_file_where_a_directory_is_expected_is_refused() {
-    let dir = Scratch::new("file-on-the-way");
+    let dir = scratch("file-on-the-way");
     let files = Directory::new(dir.path());
     std::fs::write(dir.path().join("plain"), "x").unwrap();
     for refused in [
@@ -166,7 +145,7 @@ fn a_file_where_a_directory_is_expected_is_refused() {
 
 #[test]
 fn the_port_does_the_same_as_the_blocking_calls() {
-    let dir = Scratch::new("port");
+    let dir = scratch("port");
     let files = Directory::new(dir.path());
     let at = below("kept");
     answered(Files::write(&files, &at, b"kept".to_vec(), Kept::OWNER))
@@ -211,7 +190,7 @@ fn a_length_beyond_the_bound_is_larger() {
 
 #[test]
 fn a_reader_never_sees_part_of_a_file() {
-    let dir = Scratch::new("whole");
+    let dir = scratch("whole");
     let files = Directory::new(dir.path());
     let at = below("big.json");
     let one = vec![b'1'; 1 << 20];
