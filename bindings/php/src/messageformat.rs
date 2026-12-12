@@ -56,6 +56,9 @@ const UNWRITTEN: &str = "the message cannot be written";
 /// Why: a function was asked for where none was given.
 const UNASKED: &str = "a function was asked for where none was given";
 
+/// Why: the bridge refused a request the extension wrote.
+const REFUSED: &str = "the bridge refused the request it was handed";
+
 /// A number as MF2 writes it, without the rounding of a float.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\MessageFormat\\Number")]
@@ -284,9 +287,12 @@ impl Formatter {
         loop {
             match step {
                 // A request the extension wrote, of a locale it read and of
-                // values it checked, is one the bridge writes.
+                // values it checked, is one the bridge writes. So the
+                // `Error` is made before it is known to be needed, as a
+                // closure for it would be code no message runs.
                 Step::Done(done) => {
-                    let answer = done.map_err(|failure| failure::failed(UNWRITTEN, failure))?;
+                    let unwritten = failure::failed(UNWRITTEN, REFUSED);
+                    let answer = done.or(Err(unwritten))?;
                     return Formatted::read(&answer);
                 }
                 Step::Asks(task) => {
@@ -307,11 +313,11 @@ impl Formatter {
     /// Whatever the callable throws, and a `TypeError` or a `ValueError`
     /// where what it answers is none of what a function answers.
     fn answer(&self, question: &str) -> PhpResult<String> {
-        // The bridge asks only where the request says there are functions.
-        let callable = self
-            .functions
-            .as_ref()
-            .ok_or_else(|| failure::failed(UNWRITTEN, UNASKED))?;
+        // The bridge asks only where the request says there are functions,
+        // so the `Error` is made before it is known to be needed, as a
+        // closure for it would be code no question runs.
+        let unasked = failure::failed(UNWRITTEN, UNASKED);
+        let callable = self.functions.as_ref().ok_or(unasked)?;
         let question = json::read(question)?;
         let name = question.get("name").and_then(Json::as_str).unwrap_or("");
         let mut asked = ZendHashTable::new();

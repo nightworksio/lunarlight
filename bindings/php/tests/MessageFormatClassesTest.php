@@ -9,15 +9,16 @@ use Lunarlight\Native\MessageFormat\Message;
 use Lunarlight\Native\MessageFormat\Number;
 use Lunarlight\Native\MessageFormat\PluralRules;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use stdClass;
 use Throwable;
 use TypeError;
 use ValueError;
 
 /**
- * The extension's messageformat classes beyond what the vectors ask: what a message is given, what
- * an application's function may answer and what it may not, and plural rules asked of a number in
- * each form PHP holds one.
+ * The extension's messageformat classes beyond what the vectors ask: what a message is given, a
+ * locale that is no tag, what an application's function may answer and what it may not, what it
+ * throws, and plural rules asked of a number in each form PHP holds one.
  */
 final class MessageFormatClassesTest extends TestCase
 {
@@ -35,6 +36,40 @@ final class MessageFormatClassesTest extends TestCase
                 'a value of a message is an int, a float, a string, a Number or a list of strings',
                 static fn(): mixed => $formatter->format($message, ['x' => $value]),
             );
+        }
+        self::assertThrows(
+            TypeError::class,
+            'a list of strings was expected',
+            static fn(): mixed => $formatter->format($message, ['x' => ['a', 1]]),
+        );
+        self::assertThrows(
+            ValueError::class,
+            'inf is not a number a message is given',
+            static fn(): mixed => $formatter->format($message, ['x' => INF]),
+        );
+    }
+
+    public function testALocaleThatIsNoTagIsRefused(): void
+    {
+        foreach ([
+            static fn(): Formatter => new Formatter('no tag', false),
+            static fn(): array => Message::parse('hi')->check('no tag'),
+            static fn(): PluralRules => PluralRules::cardinal('no tag'),
+            static fn(): PluralRules => PluralRules::ordinal('no tag'),
+        ] as $refused) {
+            self::assertThrows(ValueError::class, '"no tag" cannot be where it is in a language tag', $refused);
+        }
+    }
+
+    public function testWhatAFunctionThrowsIsThrownAsItIs(): void
+    {
+        $thrown = new RuntimeException('the function failed');
+        $formatter = new Formatter('en', false, static fn(): never => throw $thrown);
+        try {
+            $formatter->format(Message::parse('{$x :own}'), ['x' => 1]);
+            self::fail('nothing was thrown');
+        } catch (RuntimeException $caught) {
+            self::assertSame($thrown, $caught);
         }
     }
 
@@ -74,6 +109,8 @@ final class MessageFormatClassesTest extends TestCase
             [42, TypeError::class, 'a function answers null, an error or what it resolved to'],
             ['nonsense', ValueError::class, 'nonsense is no kind of error a function gives'],
             [['value' => 1], TypeError::class, 'a function resolves to a text or a text_error'],
+            [['text' => 'one'], TypeError::class, 'a function resolves to a value'],
+            [['value' => 1, 'text' => 'one', 'options' => ['style' => 1]], TypeError::class, 'an option is text'],
             [
                 ['value' => 1, 'text' => 'one', 'direction' => 'up'],
                 ValueError::class,
@@ -96,6 +133,7 @@ final class MessageFormatClassesTest extends TestCase
             self::assertSame('one', $rules->category($one));
         }
         self::assertSame('other', $rules->category(2.5));
+        self::assertThrows(ValueError::class, 'one is not a number', static fn(): string => $rules->category('one'));
         self::assertThrows(TypeError::class, 'a number was expected', static fn(): string => $rules->category(['1']));
     }
 
