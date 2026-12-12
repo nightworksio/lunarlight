@@ -98,8 +98,15 @@ enum Turns {
     /// It turns whenever it is asked.
     Always,
     /// It fails to, says it is secured all the same where `claims`, and
-    /// refuses every write where `refuses`.
-    Never { claims: bool, refuses: bool },
+    /// fails every write as `refuses` says, where it says.
+    Never {
+        claims: bool,
+        refuses: Option<UnansweredKind>,
+    },
+    /// It says it turned, and fails at the first write over TLS, as a
+    /// platform that agrees TLS then does; it reads on over TLS where
+    /// `reads`, and else fails there too.
+    Late { reads: bool },
 }
 
 /// A stream that reads what its peer's script sends, a write at a time,
@@ -119,6 +126,12 @@ fn lax_failure(unanswered: UnansweredKind, why: &str) -> HttpError {
 
 impl Stream for Lax {
     fn read(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize, HttpError>> {
+        if matches!(self.turns, Turns::Late { reads: false }) && self.secured {
+            return ready(Err(lax_failure(
+                UnansweredKind::Broken,
+                "TLS could not be agreed",
+            )));
+        }
         let mut count = 0;
         if let Some(front) = self.left.front_mut() {
             count = buffer.len().min(front.len());
@@ -134,9 +147,13 @@ impl Stream for Lax {
 
     fn write(&mut self, _: SecretText) -> impl Future<Output = Result<(), HttpError>> {
         ready(match self.turns {
-            Turns::Never { refuses: true, .. } => Err(lax_failure(
-                UnansweredKind::Refused,
-                "it refuses every write",
+            Turns::Never {
+                refuses: Some(kind),
+                ..
+            } => Err(lax_failure(kind, "it refuses every write")),
+            Turns::Late { .. } if self.secured => Err(lax_failure(
+                UnansweredKind::Broken,
+                "TLS could not be agreed",
             )),
             _ => Ok(()),
         })
@@ -144,7 +161,7 @@ impl Stream for Lax {
 
     fn start_tls(&mut self) -> impl Future<Output = Result<(), HttpError>> {
         ready(match self.turns {
-            Turns::Always => {
+            Turns::Always | Turns::Late { .. } => {
                 self.secured = true;
                 Ok(())
             }
@@ -311,21 +328,30 @@ fn a_stream_whose_tls_fails_and_goes_on_fails_the_case_and_says_why() {
         (
             Turns::Never {
                 claims: true,
-                refuses: true,
+                refuses: Some(UnansweredKind::Refused),
             },
             "a connection whose TLS failed says it is secured",
         ),
         (
             Turns::Never {
                 claims: false,
-                refuses: false,
+                refuses: None,
+            },
+            "a secret was written over a connection whose TLS failed",
+        ),
+        // Where TLS failed as it began, the stream knows it: a write that
+        // breaks of itself is not the refusal of a secret.
+        (
+            Turns::Never {
+                claims: false,
+                refuses: Some(UnansweredKind::Broken),
             },
             "a secret was written over a connection whose TLS failed",
         ),
         (
             Turns::Never {
                 claims: false,
-                refuses: true,
+                refuses: Some(UnansweredKind::Refused),
             },
             "a connection whose TLS failed read on",
         ),
@@ -333,6 +359,29 @@ fn a_stream_whose_tls_fails_and_goes_on_fails_the_case_and_says_why() {
         let failures = stream_failures(&Laxly::turning(true, false, turns));
         assert!(failures.contains(why), "{turns:?}: {failures}");
     }
+}
+
+/// A stream whose platform agrees TLS at the first write over it says TLS
+/// began, and fails that write: what the case asks of it holds all the
+/// same, and one that writes the secret, or reads on, fails the case.
+#[test]
+fn a_stream_whose_tls_fails_at_the_first_write_over_it_passes_the_case() {
+    let case = "tls that fails to begin secures nothing";
+    let late = Laxly::turning(true, false, Turns::Late { reads: false });
+    let failures = answered(stream_conformance().run(&late))
+        .unwrap()
+        .unwrap_err();
+    assert!(!failures.cases().any(|failed| failed == case), "{failures}");
+    let reads = stream_failures(&Laxly::turning(true, false, Turns::Late { reads: true }));
+    assert!(
+        reads.contains("a connection whose TLS failed read on"),
+        "{reads}"
+    );
+    let writes = stream_failures(&Laxly::new(true, false));
+    assert!(
+        writes.contains("a secret was written over a connection whose TLS failed"),
+        "{writes}"
+    );
 }
 
 /// Sockets that open whatever answers, and a peer that hands them a

@@ -58,7 +58,8 @@ crate::suite! {
     /// What every [`Dialer`] and the [`Stream`]s it makes do: bytes go
     /// both ways and a closed connection reads nothing; TLS from the first
     /// byte and TLS turned on in place are each said and checked, and turn
-    /// once; TLS that fails to begin secures nothing; bytes received
+    /// once; TLS that fails to begin, as it begins or at the first write
+    /// over it, secures nothing; bytes received
     /// before TLS began are never read as if they came over it; a read
     /// given up on loses nothing; a dial held to no address reaches
     /// nothing; and no secret is written before the stream is secured,
@@ -177,6 +178,13 @@ async fn a_connection_turned_to_tls_says_so_and_turns_once<P: StreamPeer>(
 
 /// A server that answers TLS with text: the stream is not secured, so a
 /// secret is not written over it, and it reads nothing more.
+///
+/// TLS may fail as it begins, or at the first read or write over it where
+/// the adapter's platform agrees it then, as a Worker's does: `start_tls`
+/// is answered before the handshake has failed, and the write that waits
+/// on the handshake fails with it. Either way nothing goes out but over
+/// TLS. Where it failed as it began, the stream says it is not secured and
+/// refuses the secret itself.
 async fn tls_that_fails_to_begin_secures_nothing<P: StreamPeer>(peer: &P) -> Result<(), Failure> {
     let script = vec![
         Said::Sends(bytes("ready\r\n")),
@@ -187,18 +195,19 @@ async fn tls_that_fails_to_begin_secures_nothing<P: StreamPeer>(peer: &P) -> Res
     let (dial, served) = peer.serve(script, false);
     let mut stream = peer.dialer().dial(dial).await?;
     reads(&mut stream, "ready\r\n").await?;
+    let failed_as_it_began = stream.start_tls().await.is_err();
     ensure(
-        stream.start_tls().await.is_err(),
-        "TLS was said to begin with a server that speaks none",
-    )?;
-    ensure(
-        !stream.secured(),
+        !(failed_as_it_began && stream.secured()),
         "a connection whose TLS failed says it is secured",
     )?;
     let secret = SecretText::secret(Secret::new("hunter2")).then("\r\n");
-    let refused = stream.write(secret).await;
+    let written = stream.write(secret).await;
+    let unwritten = match written {
+        Ok(()) => false,
+        Err(error) => !failed_as_it_began || error.unanswered() == UnansweredKind::Refused,
+    };
     ensure(
-        refused.is_err_and(|error| error.unanswered() == UnansweredKind::Refused),
+        unwritten,
         "a secret was written over a connection whose TLS failed",
     )?;
     let mut buffer = [0; 16];
