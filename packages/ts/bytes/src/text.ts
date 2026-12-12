@@ -35,6 +35,11 @@ export function utf8(text: string): Bytes {
     return ENCODER.encode(text);
 }
 
+/** How many bytes of UTF-8 `text` is, half a character as the three of U+FFFD. */
+export function byteLength(text: string): number {
+    return utf8(text).length;
+}
+
 /**
  * Whether `text` is longer than `most` bytes of UTF-8. Each UTF-16 code unit is at least one byte,
  * so a text of more units than `most` is told without being encoded: a reader holds a stranger's

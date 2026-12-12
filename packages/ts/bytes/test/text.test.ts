@@ -1,8 +1,9 @@
-// `trimmedEnd`, which every package takes a run of some characters off the end of a text with, and
-// the trims of white space as Rust's `str` has them.
+// `trimmedEnd`, which every package takes a run of some characters off the end of a text with, the
+// trims of white space as Rust's `str` has them, and a text's length in bytes of UTF-8.
 import { expect, test } from 'vitest';
 
 import {
+    byteLength,
     isWhite,
     trimmedAscii,
     trimmedEnd,
@@ -70,4 +71,14 @@ test('the white space at either end is taken off a character at a time', () => {
         'x',
     ]);
     expect(performance.now() - started).toBeLessThan(1_000);
+});
+
+test('a length is in bytes of UTF-8, half a character as the three of U+FFFD', () => {
+    const at = (point: number): string => String.fromCodePoint(point);
+    expect(['', 'a', 'é', '€', at(0x1f600)].map(byteLength)).toEqual([0, 1, 2, 3, 4]);
+    expect(byteLength(at(0x7f) + at(0x80) + at(0x7ff) + at(0x800) + at(0xffff))).toBe(
+        1 + 2 + 2 + 3 + 3,
+    );
+    expect(byteLength('aé€\u{10000}')).toBe(10);
+    expect(byteLength('a\udc00')).toBe(4);
 });

@@ -36,6 +36,7 @@ export {
 } from './timestamp.ts';
 export {
     type Bytes,
+    byteLength,
     bytewise,
     debugQuoted,
     decoderOf,
