@@ -18,8 +18,44 @@ use tokio::task::AbortHandle;
 use tokio_postgres::error::{DbError, Severity};
 use tokio_postgres::{Client, Config, Error};
 
+use crate::Options;
 use crate::error::{named, said, unconnected};
 use crate::tls::Tls;
+
+/// How long any answer of the database is waited for, and what set it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Answering {
+    /// The statement timeout and the connect timeout together: the longest
+    /// a statement may run, and a connection's worth of the network.
+    Timeouts(Duration),
+    /// The bound the caller set, as long as it likes.
+    Bound(Duration),
+}
+
+impl Answering {
+    /// How long `options` waits for any answer.
+    pub(crate) fn of(options: &Options) -> Self {
+        match options.answer {
+            Some(bound) => Self::Bound(bound),
+            None => Self::Timeouts(options.statement.saturating_add(options.connect)),
+        }
+    }
+
+    /// How long it is.
+    const fn limit(self) -> Duration {
+        match self {
+            Self::Timeouts(limit) | Self::Bound(limit) => limit,
+        }
+    }
+
+    /// What set it, in words.
+    const fn named(self) -> &'static str {
+        match self {
+            Self::Timeouts(_) => "the statement and connect timeouts together",
+            Self::Bound(_) => "the answer bound it was given",
+        }
+    }
+}
 
 /// A client, and why its connection closed once it has.
 pub(crate) struct Connection {
@@ -38,10 +74,10 @@ pub(crate) struct Connection {
 /// however the closing arrived.
 ///
 /// A database that says nothing at all is given up on. A statement whose
-/// answer is not heard within the statement timeout and the connect timeout
-/// together, the longest any answer is waited for, has a connection that is
-/// gone, or a network that lost what was said, so the connection is closed
-/// there, and why is that nothing was said for that long: in its words, and
+/// answer is not heard within the longest any answer is waited for, the
+/// statement timeout and the connect timeout together unless the caller set
+/// a bound of its own, has a connection that is gone, or a network that lost
+/// what was said, so the connection is closed there, and why is that nothing was said for that long: in its words, and
 /// as a [`Silent`](lunarlight_store::Closing::Silent) closing, so a caller
 /// words it without reading them.
 pub(crate) struct Closing {
@@ -99,26 +135,26 @@ impl Closing {
     }
 
     /// What `future`, a question to the database, comes to, or that nothing
-    /// was heard within `answer`, the statement timeout and the connect
-    /// timeout together. Then the connection is given up on, and why it
-    /// closed is that the database said nothing for that long, unless
+    /// was heard within `answer`. Then the connection is given up on, and
+    /// why it closed is that the database said nothing for that long, unless
     /// something was heard before.
     pub(crate) async fn answered<T>(
         &mut self,
-        answer: Duration,
+        answer: Answering,
         future: impl Future<Output = T>,
     ) -> Result<T, StoreError> {
-        let unanswered = match within(answer, future).await {
+        let limit = answer.limit();
+        let unanswered = match within(limit, future).await {
             Ok(answered) => return Ok(answered),
             Err(unanswered) => unanswered,
         };
         self.reading.abort();
         let named = format!(
-            "the database said nothing within {} ms, \
-             the statement and connect timeouts together",
-            answer.as_millis()
+            "the database said nothing within {} ms, {}",
+            limit.as_millis(),
+            answer.named()
         );
-        self.first(Why::silent(named, answer));
+        self.first(Why::silent(named, limit));
         Err(unanswered)
     }
 

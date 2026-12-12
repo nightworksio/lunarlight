@@ -22,7 +22,7 @@ use tokio_postgres::config::SslMode;
 use tokio_postgres::types::ToSql;
 use tokio_postgres::{Config, Transaction};
 
-use crate::connection::{Closing, Connection};
+use crate::connection::{Answering, Closing, Connection};
 use crate::error::{unconnected, unread, unrun};
 use crate::tls::Tls;
 use crate::value::{Bound, values};
@@ -37,15 +37,27 @@ pub struct Options {
     /// How long one statement may run before the database cancels it. Thirty
     /// seconds unless it is set.
     ///
-    /// Any answer of the database is waited for this long and `connect` more.
-    /// A database that has not answered by then has gone, or the network
-    /// between lost what it said, so the connection is closed, and made
-    /// again before the next transaction. Where it cannot be made again, the
-    /// error says that the one before closed with nothing said for so long,
-    /// and its [`closing`](StoreError::closing) is
+    /// Any answer of the database is waited for this long and `connect` more,
+    /// unless `answer` says otherwise. A database that has not answered by
+    /// then has gone, or the network between lost what it said, so the
+    /// connection is closed, and made again before the next transaction.
+    /// Where it cannot be made again, the error says that the one before
+    /// closed with nothing said for so long, and its
+    /// [`closing`](StoreError::closing) is
     /// [`Silent`](lunarlight_store::Closing::Silent) with that time: as it is
     /// for an idle connection whose check goes unanswered within `connect`.
     pub statement: Duration,
+    /// How long any answer of the database is waited for, where it is not
+    /// `statement` and `connect` together: as long as the caller likes, for
+    /// one whose statements are waited on longer than the database lets one
+    /// run, or that would rather give a silent connection up sooner. Past it
+    /// the connection is given up as it is past the two timeouts, and its
+    /// reason names this bound. The database still cancels a statement at
+    /// `statement`, and a connection is still made and checked within
+    /// `connect`. No answer is waited for without a bound, since one that
+    /// never comes would be waited for until the operating system gives up
+    /// on the socket, which takes hours.
+    pub answer: Option<Duration>,
     /// Which columns of an answer are read. [`Columns::Every`] unless it is
     /// set.
     pub columns: Columns,
@@ -59,6 +71,7 @@ impl Default for Options {
         Self {
             connect: Duration::from_secs(10),
             statement: Duration::from_secs(30),
+            answer: None,
             columns: Columns::Every,
             roots: None,
         }
@@ -80,7 +93,7 @@ pub struct Postgres {
     /// How long making a connection, and asking whether it is open, may take.
     connect: Duration,
     /// How long an answer of the database is waited for.
-    answer: Duration,
+    answer: Answering,
     /// Which columns of an answer are read.
     columns: Columns,
     connection: Mutex<Connection>,
@@ -113,7 +126,7 @@ impl Postgres {
             config,
             tls,
             connect: options.connect,
-            answer: options.statement.saturating_add(options.connect),
+            answer: Answering::of(options),
             columns: options.columns,
             connection: Mutex::new(connection),
         })
@@ -158,14 +171,14 @@ impl Sql for Postgres {
     }
 }
 
-/// What `statement` answers: the one at `place`, waited for as long as
-/// `limit`, with the columns `columns` reads. An error the database answers
-/// with is heard by `closing`, for the one that ends the connection.
+/// What `statement` answers: the one at `place`, waited for as `limit` says,
+/// with the columns `columns` reads. An error the database answers with is
+/// heard by `closing`, for the one that ends the connection.
 async fn answered(
     transaction: &Transaction<'_>,
     statement: &Statement,
     place: usize,
-    limit: Duration,
+    limit: Answering,
     columns: Columns,
     closing: &mut Closing,
 ) -> Result<Answer, StoreError> {

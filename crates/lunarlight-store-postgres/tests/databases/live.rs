@@ -227,6 +227,23 @@ async fn a_statement_runs_no_longer_than_it_was_given() {
 
 #[tokio::test]
 #[ignore = "needs a Postgres server"]
+async fn an_answer_is_waited_for_no_longer_than_the_bound_the_caller_set() {
+    let options = Options {
+        answer: Some(Duration::from_secs(1)),
+        ..Options::default()
+    };
+    let sql = connected("public", &options).await;
+    let slow = sql.transaction(vec![query("SELECT pg_sleep(30)::text")]);
+    let error = slow.await.unwrap_err();
+    assert_eq!(error.failed(), FailedKind::Unavailable);
+    assert_eq!(error.reason(), "the database did not answer within 1000 ms");
+    // The connection given up on is made again for the next transaction.
+    let again = sql.transaction(vec![query("SELECT 1::int8")]);
+    assert_eq!(again.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
+}
+
+#[tokio::test]
+#[ignore = "needs a Postgres server"]
 async fn a_store_held_to_integers_and_text_refuses_the_rest_and_keeps_nothing() {
     let sql = fresh("narrow").await;
     let made = change(

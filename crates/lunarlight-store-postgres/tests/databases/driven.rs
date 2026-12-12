@@ -709,3 +709,37 @@ async fn a_column_a_narrow_store_refuses_keeps_nothing_its_transaction_wrote() {
     let read = every.transaction(vec![Statement::query("INT2", vec![])]);
     assert_eq!(read.await.unwrap(), [Answer::rows(vec![vec![1.into()]])]);
 }
+
+#[tokio::test]
+async fn an_answer_is_waited_for_as_long_as_the_bound_the_caller_set() {
+    // Shorter than the statement and connect timeouts together, and longer.
+    for bound in [150, 700] {
+        let silent = fails(When::Silent, "", None);
+        let (port, sent, refusing) = serving(Door::Plain, vec![("SILENT", silent)]).await;
+        let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
+        let options = Options {
+            answer: Some(Duration::from_millis(bound)),
+            ..brief()
+        };
+        let sql = connected_with(&at, &options).await.unwrap();
+        let asked = Instant::now();
+        let error = sql.transaction(vec![Statement::change("SILENT", vec![])]);
+        let error = error.await.unwrap_err();
+        let waited = asked.elapsed();
+        assert!(waited >= Duration::from_millis(bound), "{waited:?}");
+        assert!(waited < Duration::from_secs(5), "{waited:?}");
+        let unanswered = format!("the database did not answer within {bound} ms");
+        assert_eq!(error.reason(), unanswered);
+        // The database still cancels a statement at the statement timeout.
+        let login = sent.lock().unwrap()[0].clone();
+        assert!(login.contains(" statement_timeout=200 "), "{login}");
+        *refusing.lock().unwrap() = Some("28000");
+        let error = sql.transaction(vec![]).await.unwrap_err();
+        let silent =
+            format!("the database said nothing within {bound} ms, the answer bound it was given");
+        assert_eq!(error.reason(), unmade(&silent, "28000"));
+        let waited = Duration::from_millis(bound);
+        assert_eq!(error.closing(), Some(&Closing::Silent { waited }));
+        assert_eq!(error.closed(), None);
+    }
+}
