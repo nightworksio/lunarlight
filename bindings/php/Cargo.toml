@@ -122,3 +122,11 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+
+# The engines and every other dependency build optimised under the dev
+# profile too, and cargo caches them so: the suite redacts and verifies
+# through them thousands of times, which a debug build of them makes many
+# times slower than the same work in PHP. The extension's own crate stays a
+# debug build, so coverage and mutants read its lines as they are written.
+[profile.dev.package."*"]
+opt-level = 2
