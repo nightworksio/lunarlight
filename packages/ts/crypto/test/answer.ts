@@ -13,7 +13,6 @@ import {
     Compact,
     type Curve,
     Digest,
-    type DigestHash,
     type Framing,
     Jwk,
     JwkSet,
@@ -29,6 +28,7 @@ import {
     coseOf,
     der,
     digestBy,
+    digestHashNamed,
     fromBase64url,
     fromCose,
     pem,
@@ -64,7 +64,8 @@ export async function answer(input: Fields): Promise<unknown> {
     if (path.startsWith('hash/')) {
         fields(input, ['case', 'hash', 'text', 'hex']);
         const bytes = 'hex' in input ? unhex(text(input['hex'])) : utf8(text(input['text']));
-        return hex(await digestBy(text(input['hash']) as DigestHash, bytes));
+        const hash = digestHashNamed(text(input['hash']));
+        return hash === undefined ? null : hex(await digestBy(hash, bytes));
     }
     if (path.startsWith('bucket/')) {
         fields(input, ['case', 'experiment', 'subject', 'count']);

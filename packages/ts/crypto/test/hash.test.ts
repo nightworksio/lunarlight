@@ -1,7 +1,7 @@
 import { hex, utf8 } from '@nightworksio/lunarlight-bytes';
 import { expect, test } from 'vitest';
 
-import { DIGEST_HASHES, type DigestHash, digestBy } from '../src/index.ts';
+import { DIGEST_HASHES, type DigestHash, digestBy, digestHashNamed } from '../src/index.ts';
 
 // Held to the answers the Rust crate's unit tests hold it to; the shared vectors hold the rest.
 
@@ -25,4 +25,14 @@ test('every hash is listed shortest first', async () => {
         lengths.push((await digestBy(hash, new Uint8Array())).length);
     }
     expect(lengths).toEqual([20, 32, 48, 64]);
+});
+
+test('a hash is found by its name in its case alone, and digests by no other', async () => {
+    for (const hash of DIGEST_HASHES) {
+        expect(digestHashNamed(hash)).toBe(hash);
+    }
+    for (const name of ['sha-256', 'Sha-256', 'SHA256', 'SHAKE256', 'SHA-256 ', '']) {
+        expect(digestHashNamed(name), name).toBeUndefined();
+        await expect(digestBy(name as DigestHash, utf8('abc')), name).rejects.toThrow(TypeError);
+    }
 });

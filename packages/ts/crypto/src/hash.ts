@@ -16,7 +16,24 @@ export type DigestHash = Exclude<Hash, 'SHAKE256'>;
 /** Every {@link DigestHash}, shortest first. */
 export const DIGEST_HASHES: readonly DigestHash[] = ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'];
 
-/** The digest of `bytes` by `hash`. A hash has one answer, so it is the platform's to give. */
+/**
+ * The {@link DigestHash} `name` names, in that case alone, as the Rust crate's `Hash::named` finds
+ * one: `SHA-256`, and not `sha-256`, which Web Crypto would take as well.
+ */
+export function digestHashNamed(name: string): DigestHash | undefined {
+    return DIGEST_HASHES.find((hash) => hash === name);
+}
+
+/**
+ * The digest of `bytes` by `hash`. A hash has one answer, so it is the platform's to give; the
+ * name is held to {@link digestHashNamed} first, so a caller without types that hands over a name
+ * in another case, or one of Web Crypto's own, is refused with a `TypeError`, as the crate holds
+ * none but its own.
+ */
 export async function digestBy(hash: DigestHash, bytes: Bytes): Promise<Bytes> {
-    return new Uint8Array(await crypto.subtle.digest(hash, bytes));
+    const named = digestHashNamed(hash);
+    if (named === undefined) {
+        throw new TypeError(`no hash is named ${JSON.stringify(hash)}`);
+    }
+    return new Uint8Array(await crypto.subtle.digest(named, bytes));
 }
