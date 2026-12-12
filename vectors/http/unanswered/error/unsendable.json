@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "unanswered/error/unsendable",
+  "input": {
+    "kind": "unsendable",
+    "url": "https://api.example/v1/items",
+    "reason": "there is no address it may connect to",
+    "attempts": 1
+  },
+  "expect": {
+    "ok": {
+      "kind": "unsendable",
+      "url": "https://api.example/v1/items",
+      "reason": "there is no address it may connect to",
+      "attempts": 1,
+      "connected": false
+    }
+  }
+}

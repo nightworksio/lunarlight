@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "unanswered/kind/unsendable",
+  "input": {
+    "kind": "unsendable"
+  },
+  "expect": {
+    "ok": {
+      "unsent": true,
+      "connected": false
+    }
+  }
+}
