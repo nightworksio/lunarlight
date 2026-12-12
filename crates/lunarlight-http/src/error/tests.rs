@@ -12,6 +12,10 @@ fn each_way_to_go_unanswered_reads_as_a_sentence() {
     let said = |how| HttpError::new(how, &plain(), "said so").to_string();
     let url = "https://api.example/v1/items";
     assert_eq!(
+        said(UnansweredKind::Unsendable),
+        format!("{url} cannot be sent as it is written: said so")
+    );
+    assert_eq!(
         said(UnansweredKind::Refused),
         format!("{url} may not be reached: said so")
     );
@@ -32,6 +36,7 @@ fn each_way_to_go_unanswered_reads_as_a_sentence() {
 #[test]
 fn each_kind_has_a_name_of_its_own_and_says_whether_anything_was_sent_or_connected() {
     let kinds = [
+        (UnansweredKind::Unsendable, "unsendable", true, false),
         (UnansweredKind::Refused, "refused", true, false),
         (UnansweredKind::Unconnected, "unconnected", true, false),
         (UnansweredKind::Broken, "broken", false, true),

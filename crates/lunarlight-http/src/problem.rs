@@ -23,6 +23,10 @@ const SENT: &str = "The request may have been acted on before the answer was los
 impl Explain for HttpError {
     fn explain(&self, code: Code) -> Problem {
         let (happened, todo) = match self.unanswered() {
+            UnansweredKind::Unsendable => (
+                "cannot be sent as it is written",
+                "Write the request otherwise: its reason says what no client sends.",
+            ),
             UnansweredKind::Refused => (
                 "may not be reached from here",
                 "Check the address, and what this application is allowed to reach.",
@@ -173,6 +177,12 @@ mod tests {
     #[test]
     fn each_way_to_go_unanswered_says_what_it_means_and_what_to_do() {
         let explained = [
+            (
+                UnansweredKind::Unsendable,
+                "https://api.example/items cannot be sent as it is written.",
+                "The request was not sent, so nothing was changed there.",
+                "Write the request otherwise: its reason says what no client sends.",
+            ),
             (
                 UnansweredKind::Refused,
                 "https://api.example/items may not be reached from here.",

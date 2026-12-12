@@ -203,12 +203,16 @@ impl Request {
     /// Every client asks this before it sends anything, and answers with
     /// the error it gives, so a request is refused alike by every adapter,
     /// and by every double that stands in for one in a test: a test that
-    /// passes where production fails tells its writer nothing. The reason
-    /// names neither a header nor its value, which may be a credential.
+    /// passes where production fails tells its writer nothing. The error is
+    /// [`Unsendable`](UnansweredKind::Unsendable), its own kind, so it is
+    /// not read as a policy that refused a host, and nothing sends it
+    /// again. The reason names neither a header nor its value, which may be
+    /// a credential.
     #[must_use]
     pub fn unsendable(&self) -> Option<HttpError> {
-        let refused =
-            |why: &dyn fmt::Display| Some(HttpError::new(UnansweredKind::Refused, &self.url, why));
+        let refused = |why: &dyn fmt::Display| {
+            Some(HttpError::new(UnansweredKind::Unsendable, &self.url, why))
+        };
         if let Some(fault) = self.headers.unsendable() {
             return refused(&fault);
         }

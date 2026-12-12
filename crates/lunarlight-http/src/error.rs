@@ -7,11 +7,18 @@ use lunarlight_secret::{REDACTED, SecretText, Segment};
 
 /// How far a request got before it went unanswered.
 ///
-/// What tells the four apart is what may be done next: whether the request
-/// may have been acted on, and whether asking again costs the whole wait.
+/// What tells them apart is what may be done next: whether the request
+/// may have been acted on, whether asking again costs the whole wait, and
+/// whether asking again can be answered at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum UnansweredKind {
+    /// It was not sent, because no client sends it as it is written: a
+    /// header given that cannot be written as one header, or no address
+    /// it may connect to, as [`Request::unsendable`](crate::Request::unsendable)
+    /// names it. Every client refuses it alike, so asking again, of any
+    /// host, is refused again until the request is written otherwise.
+    Unsendable,
     /// It was not sent, because it may not reach the host its URL names.
     Refused,
     /// No connection to the host was made, so nothing of the request left.
@@ -27,7 +34,8 @@ pub enum UnansweredKind {
 
 impl UnansweredKind {
     /// Every kind, in the order a request gets further.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
+        Self::Unsendable,
         Self::Refused,
         Self::Unconnected,
         Self::Broken,
@@ -39,6 +47,7 @@ impl UnansweredKind {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::Unsendable => "unsendable",
             Self::Refused => "refused",
             Self::Unconnected => "unconnected",
             Self::Broken => "broken",
@@ -50,7 +59,7 @@ impl UnansweredKind {
     /// twice may be made again.
     #[must_use]
     pub const fn unsent(self) -> bool {
-        matches!(self, Self::Refused | Self::Unconnected)
+        matches!(self, Self::Unsendable | Self::Refused | Self::Unconnected)
     }
 
     /// Whether a connection was made before it failed.
@@ -184,6 +193,7 @@ fn without_secrets(url: &SecretText, text: &str) -> String {
 impl fmt::Display for HttpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let happened = match self.unanswered {
+            UnansweredKind::Unsendable => "cannot be sent as it is written",
             UnansweredKind::Refused => "may not be reached",
             UnansweredKind::Unconnected => "could not be reached",
             UnansweredKind::Broken => "broke off before it answered",

@@ -175,7 +175,7 @@ fn a_header_given_that_cannot_be_written_is_not_held_and_the_request_is_not_sent
         assert_eq!(request.headers.iter().count(), 0, "{request}");
         assert!(request.headers.unsendable().is_some(), "{request}");
         let refused = request.unsendable().unwrap();
-        assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+        assert_eq!(refused.unanswered(), UnansweredKind::Unsendable);
         assert!(!refused.to_string().contains("X-Admin"), "{refused}");
     }
     assert_eq!(get().identified("app/1").headers.unsendable(), None);
@@ -199,7 +199,7 @@ fn a_request_held_to_no_address_is_not_sent_and_one_held_to_some_is() {
         ..get()
     };
     let refused = held(Vec::new()).unsendable().unwrap();
-    assert_eq!(refused.unanswered(), UnansweredKind::Refused);
+    assert_eq!(refused.unanswered(), UnansweredKind::Unsendable);
     assert!(refused.to_string().contains("no address"), "{refused}");
     let loopback = IpAddr::from([127, 0, 0, 1]);
     assert_eq!(held(vec![loopback]).unsendable(), None);

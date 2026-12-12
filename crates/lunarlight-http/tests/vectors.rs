@@ -175,7 +175,7 @@
 //!   `{ "ok": <the key a service reads> }`, or `null` where it reads none.
 //!
 //! A case of `unanswered/` is a way to go unanswered, by its `kind`:
-//! `refused`, `unconnected`, `broken` or `timed_out`.
+//! `unsendable`, `refused`, `unconnected`, `broken` or `timed_out`.
 //!
 //! - `unanswered/kind/…`: `expect` is `{ "ok": { "unsent", "connected" } }`,
 //!   whether the request provably never left and whether a connection was
@@ -718,6 +718,7 @@ mod runner {
     /// The answer to a vector of `case` below `unanswered/`.
     fn unanswered(case: &str, input: &Input) -> Json {
         let kind = match input.kind.as_deref() {
+            Some("unsendable") => UnansweredKind::Unsendable,
             Some("refused") => UnansweredKind::Refused,
             Some("unconnected") => UnansweredKind::Unconnected,
             Some("broken") => UnansweredKind::Broken,
