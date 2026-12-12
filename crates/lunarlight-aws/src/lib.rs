@@ -82,6 +82,6 @@ pub use endpoint::{
 };
 pub use error::Error;
 pub use sign::{
-    Escaping, MOST_EXPIRES, PathForm, Payload, Presign, Rules, Signature, Signer, TokenPlace,
-    UNSIGNED_PAYLOAD,
+    Escaping, MOST_EXPIRES, PathForm, Payload, Presign, Rules, SIGNATURE, Signature, Signer,
+    TokenPlace, UNSIGNED_PAYLOAD,
 };

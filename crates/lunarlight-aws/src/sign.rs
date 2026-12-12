@@ -129,6 +129,16 @@ pub const MOST_EXPIRES: u32 = 604_800;
 /// What the payload of a presigned request is signed as.
 pub const UNSIGNED_PAYLOAD: &str = "UNSIGNED-PAYLOAD";
 
+/// The name the signature is held by as a secret: the name AWS gives it
+/// where it stands as a parameter of its own, in a presigned URL's query.
+///
+/// The signature lets the request it signs be sent again for a few minutes,
+/// so it is a secret wherever it is written, in `Authorization` and in a
+/// presigned URL, and is shown as `[REDACTED:X-Amz-Signature]`. A caller
+/// that holds a request's secrets by their names, such as one that writes
+/// a request down with each secret in its place, holds it by this one.
+pub const SIGNATURE: &str = "X-Amz-Signature";
+
 /// How long a presigned URL holds, and whether its body is signed.
 ///
 /// A presigned URL is handed to someone who sends it without the keys, a
@@ -489,7 +499,7 @@ impl Signer {
             string_to_sign,
             scope,
             signed_headers,
-            value: Secret::new(signature),
+            value: Secret::named(SIGNATURE, signature),
         })
     }
 }
@@ -585,7 +595,8 @@ impl Signature {
         &self.signed_headers
     }
 
-    /// The signature itself, in lower-case hexadecimal.
+    /// The signature itself, in lower-case hexadecimal, a secret named
+    /// [`SIGNATURE`].
     #[must_use]
     pub const fn value(&self) -> &Secret<String> {
         &self.value

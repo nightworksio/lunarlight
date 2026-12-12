@@ -11,6 +11,9 @@ whose work is another service's requests and answers; the others are in
   that reaches an AWS service through any `Http` needs no SDK. A `Signer`
   signs for one service in one region, under the `Rules` that service
   reads, and hands over the `Signature` with each step it is made from.
+- The signature is a `Secret` named `SIGNATURE`, `X-Amz-Signature`, the
+  name AWS gives it in a presigned URL's query, wherever it is written, in
+  `Authorization` or in a URL, so a caller holds it by that name.
 - `Signer::presign` makes a URL signed in its query, which holds for the
   time a `Presign` names, from a second to seven days (`MOST_EXPIRES`),
   for whoever sends it without the keys. S3 signs no body in one

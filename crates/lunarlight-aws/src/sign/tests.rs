@@ -156,8 +156,47 @@ fn nothing_the_signature_is_made_of_is_shown() {
     let authorization = sent.headers.get("authorization").unwrap().redacted();
     assert_eq!(
         authorization,
-        "AWS4-HMAC-SHA256 Credential=[REDACTED]/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=[REDACTED]"
+        "AWS4-HMAC-SHA256 Credential=[REDACTED]/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=[REDACTED:X-Amz-Signature]"
     );
+}
+
+#[test]
+fn the_signature_is_a_secret_named_as_aws_names_it_in_a_query() {
+    assert_eq!(SIGNATURE, "X-Amz-Signature");
+    let asked = request(Method::Get, "https://example.amazonaws.com/");
+    let signature = signer(None).signature(&asked, then()).unwrap();
+    assert_eq!(signature.value().name(), Some(SIGNATURE));
+    assert_eq!(signature.value().redacted(), "[REDACTED:X-Amz-Signature]");
+    let presigned = signer(None).presign(asked, then(), presign(60)).unwrap();
+    let shown = presigned.url.redacted();
+    assert!(
+        shown.ends_with("&X-Amz-Signature=[REDACTED:X-Amz-Signature]"),
+        "{shown}"
+    );
+    // The key's id and a session token keep the names they were given.
+    let named = Credentials::new(
+        Secret::named("AWS_ACCESS_KEY_ID", "AKIDEXAMPLE"),
+        Secret::new(documented_secret()),
+    )
+    .with_session_token(Secret::named("AWS_SESSION_TOKEN", "the token"));
+    let signer = Signer::new(named, "us-east-1", "service").unwrap();
+    let sent = signer
+        .sign(
+            request(Method::Get, "https://example.amazonaws.com/"),
+            then(),
+        )
+        .unwrap();
+    let authorization = sent.headers.get("authorization").unwrap().redacted();
+    assert!(
+        authorization.starts_with("AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/"),
+        "{authorization}"
+    );
+    assert!(
+        authorization.ends_with(", Signature=[REDACTED:X-Amz-Signature]"),
+        "{authorization}"
+    );
+    let token = sent.headers.get("x-amz-security-token").unwrap().redacted();
+    assert_eq!(token, "[REDACTED:AWS_SESSION_TOKEN]");
 }
 
 #[test]
