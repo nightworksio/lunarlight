@@ -290,6 +290,13 @@ fn a_long_name_or_line_is_not_read() {
     let versions = "1".repeat(MOST_FIELD_BYTES * 2 + 1);
     let message = format!("Bump the x group with 1 update\n\nUpdates `a` from {versions} to 2\n");
     assert_eq!(Bumps::read(&message), None);
+    // Versions that fill what follows the name to its most bytes are read.
+    let to = "2".repeat(MOST_FIELD_BYTES * 2 - " from 1 to ".len());
+    let message = format!("Bump the x group with 1 update\n\nUpdates `a` from 1 to {to}\n");
+    assert_eq!(
+        packages(&read(&message)),
+        [("a", Some("1"), to.as_str(), "text")]
+    );
 }
 
 #[test]
