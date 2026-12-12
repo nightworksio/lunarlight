@@ -66,6 +66,18 @@ fn an_answer_is_said_by_its_status_its_code_and_its_wait_and_never_its_words() {
     assert_eq!(error.retry_after(), Some(Duration::from_millis(1500)));
     assert_eq!(error.said(), Some(&said));
     assert_eq!(error.sizes(), None);
+    // A wait below a millionth of a second is written without an exponent, as the twins write it.
+    let short = Error::new(Kind::RateLimited, Provider::Postmark).answered(
+        429,
+        None,
+        Some(Duration::from_nanos(100)),
+        None,
+    );
+    assert_eq!(
+        short.to_string(),
+        "Postmark: the provider refused for its rate limit or its quota (429), and asked to wait \
+         0.0000001 s"
+    );
     let bare = Error::new(Kind::Refused, Provider::Mailgun).answered(400, None, None, None);
     assert_eq!(
         bare.to_string(),
