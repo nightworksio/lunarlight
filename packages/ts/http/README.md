@@ -4,8 +4,9 @@ HTTP read as the Rust crate `lunarlight-http` reads it: an HTTP date, the
 wait a `Retry-After` asks for, whether a response refuses for a rate limit
 and for how long, a structured field's dictionary, a host name, a base a
 credential may be sent below, a reference resolved against a base, the
-links a response points onward with and an RFC 3339 timestamp; and a
-conversation with a service held as values, which sends nothing itself. It
+links a response points onward with and an RFC 3339 timestamp; a listing
+read back by a poll to where the poll before stopped; and a conversation
+with a service held as values, which sends nothing itself. It
 needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-clock` and
 `@nightworksio/lunarlight-secret`, and nothing of Node's: it runs in a Worker
 as it does in Node.
@@ -153,6 +154,17 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   holds, from `EARLIEST_TIMESTAMP` to the last nanosecond of
   `LATEST_TIMESTAMP`, and a leap second as the second before. A rate limit's
   reset is read with it, and a package reads an API's moments with it.
+- A listing read back by a poll, a page at a time, to where the poll before
+  stopped: a `Cursor` keeps the `Validators` the first page last answered
+  with, its `mark`, in nanoseconds, when the newest item read was made or
+  last changed, and the ids `seen`, newest first. A `ReadBack` asks for the
+  first page with the validators (`asked`), weighs each page by every item
+  it lists as a `Stamped` (`page`), and is handed the page after it
+  (`onward`, `{ page }`, `'unfollowed'` or `'end'`) while no item is one
+  the poll before had read: stamped no later than the mark, or an id seen
+  where there is no time to compare. It stops at the most pages it reads,
+  and says it was `cut` where it stopped there before it reached what was
+  read; `cursor(remembered)` is the cursor the next poll reads with.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,

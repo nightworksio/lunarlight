@@ -1,13 +1,20 @@
 // What this package answers for a vector of `vectors/http/date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/` and `token/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `poll/read/` and `token/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
-import { type Fields, fields, list, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
 import {
+    type After,
+    Cursor,
+    ReadBack,
+    Stamped,
+    Validators,
+    httpRequest,
+    timestamp,
     Authorization,
     type Bare,
     Base,
@@ -202,6 +209,9 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('percent/')) {
         return percent(input, path);
+    }
+    if (path.startsWith('poll/read/')) {
+        return poll(input);
     }
     if (path.startsWith('token/check/')) {
         fields(input, ['case', 'text']);
@@ -585,6 +595,75 @@ function shown(link: Link | WrittenLink): unknown {
         target: (link instanceof Link ? link.target() : link.targetUnchecked()).expose(),
         relations: link.relations(),
         parameters: link.parameters().map(([name, value]) => [name, value.expose()]),
+    };
+}
+
+/** `value` as a text, or nothing where it is `null`. */
+function nullable(value: unknown): string | undefined {
+    return value === null ? undefined : text(value);
+}
+
+/** A time in nanoseconds as a vector holds it: its decimal digits, or `null`. */
+function decimal(at: bigint | undefined): string | null {
+    return at === undefined ? null : at.toString();
+}
+
+/**
+ * What a read of a listing below `poll/read/` came to: the headers its first page is asked with, how
+ * many pages it weighed, whether the listing changed and the read was cut, the newest time read, and
+ * the cursor it leaves.
+ */
+function poll(input: Fields): unknown {
+    fields(input, ['case', 'cursor', 'most_pages', 'remembered', 'pages']);
+    const kept = fields(input['cursor'], ['etag', 'last_modified', 'mark', 'seen']);
+    const mark = nullable(kept['mark']);
+    const cursor = new Cursor(
+        new Validators(nullable(kept['etag']), nullable(kept['last_modified'])),
+        mark === undefined ? undefined : timestamp(mark),
+        list(kept['seen']).map(text),
+    );
+    const read = new ReadBack(cursor, number(input['most_pages']));
+    const asked = read.asked(
+        httpRequest({ method: 'GET', url: SecretText.of('https://api.example/items') }),
+    );
+    const pages = list(input['pages']).map((page) =>
+        fields(page, ['status', 'headers', 'items', 'after']),
+    );
+    let at: number | undefined = 0;
+    while (at !== undefined) {
+        const page = pages[at];
+        if (page === undefined) {
+            throw new TypeError(`the vector names no page ${at}`);
+        }
+        const items = list(page['items']).map((item) => {
+            const [id, time] = list(item);
+            const written = nullable(time);
+            return written === undefined
+                ? new Stamped(text(id), undefined)
+                : Stamped.written(text(id), written);
+        });
+        const response = { status: number(page['status']), headers: headersOf(page), body: '' };
+        if (!read.page(response, items)) {
+            break;
+        }
+        const named = text(page['after']);
+        const after: After<number> =
+            named === 'page' ? { page: at + 1 } : named === 'unfollowed' ? 'unfollowed' : 'end';
+        at = read.onward(after);
+    }
+    const next = read.cursor(number(input['remembered']));
+    return {
+        asked: asked.headers.map(([name, value]) => [name, value.expose()]),
+        pages: read.pages,
+        changed: read.changed,
+        cut: read.cut,
+        newest: decimal(read.newest),
+        cursor: {
+            etag: next.validators.etag ?? null,
+            last_modified: next.validators.lastModified ?? null,
+            mark: decimal(next.mark),
+            seen: next.seen,
+        },
     };
 }
 

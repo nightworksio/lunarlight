@@ -1,0 +1,263 @@
+import { SecretText } from '@nightworksio/lunarlight-secret';
+import { expect, test } from 'vitest';
+
+import {
+    type After,
+    Cursor,
+    type HttpRequest,
+    type HttpResponse,
+    ReadBack,
+    Stamped,
+    Validators,
+    httpRequest,
+    timestamp,
+} from '../src/index.ts';
+
+function at(text: string): bigint {
+    const read = timestamp(text);
+    if (read === undefined) {
+        throw new TypeError(`${text} is no time`);
+    }
+    return read;
+}
+
+/** An answer of `status` with `headers`, whose body the tests never read. */
+const answer = (
+    status: number,
+    headers: readonly (readonly [string, string])[] = [],
+): HttpResponse => ({
+    status,
+    headers,
+    body: '',
+});
+
+const ok = (): HttpResponse => answer(200);
+
+/** The items a page lists, each dated by one of `times` and named by it. */
+const listing = (...times: string[]): Stamped[] => times.map((time) => Stamped.written(time, time));
+
+/** A cursor whose poll read up to `mark`. */
+const marked = (mark: string): Cursor => new Cursor(new Validators(), at(mark));
+
+const request = (): HttpRequest =>
+    httpRequest({ method: 'GET', url: SecretText.of('https://api.example/items') });
+
+const sent = (asked: HttpRequest): string[][] =>
+    asked.headers.map(([name, value]) => [name, value.expose()]);
+
+/** The read `cursor` makes of `pages`, each the items listed and the page after it, up to `most`. */
+function readThrough(
+    cursor: Cursor,
+    most: number,
+    pages: readonly (readonly [Stamped[], After<number>])[],
+): ReadBack {
+    const read = new ReadBack(cursor, most);
+    let next: number | undefined = 0;
+    while (next !== undefined) {
+        const [items, after]: readonly [Stamped[], After<number>] = pages[next] ?? [[], 'end'];
+        if (!read.page(ok(), items)) {
+            break;
+        }
+        next = read.onward(after);
+    }
+    return read;
+}
+
+test("an answer's validators are its ETag and its Last-Modified, and ask for what changed", () => {
+    const read = Validators.of(
+        answer(200, [
+            ['ETag', '"1"'],
+            ['Last-Modified', 'Tue, 30 Jun 2026 10:52:46 GMT'],
+        ]),
+    );
+    expect(read.etag).toBe('"1"');
+    expect(read.lastModified).toBe('Tue, 30 Jun 2026 10:52:46 GMT');
+    expect(sent(read.asked(request()))).toEqual([
+        ['If-None-Match', '"1"'],
+        ['If-Modified-Since', 'Tue, 30 Jun 2026 10:52:46 GMT'],
+    ]);
+    expect(Validators.of(ok())).toEqual(new Validators());
+    expect(sent(new Validators().asked(request()))).toEqual([]);
+    expect(sent(new Validators(undefined, 'then').asked(request()))).toEqual([
+        ['If-Modified-Since', 'then'],
+    ]);
+});
+
+test('a validator a request cannot carry back is not kept', () => {
+    const read = Validators.of(
+        answer(200, [
+            ['ETag', '"café"'],
+            ['Last-Modified', 'Tue \u0001'],
+        ]),
+    );
+    expect(read).toEqual(new Validators());
+});
+
+test('an item is dated where its time reads and weighed by its id where it does not', () => {
+    const dated = Stamped.written('7', '2026-01-03T00:00:00Z');
+    expect(dated.id).toBe('7');
+    expect(dated.at).toBe(at('2026-01-03T00:00:00Z'));
+    expect(Stamped.written('7', 'not a time').at).toBeUndefined();
+});
+
+test('a cursor knows an item no newer than its mark, and else one whose id it has seen', () => {
+    const cursor = new Cursor(new Validators(), at('2026-01-02T00:00:00Z'), ['seen']);
+    expect(cursor.knows(Stamped.written('new', '2026-01-02T00:00:00Z'))).toBe(true);
+    expect(cursor.knows(Stamped.written('new', '2026-01-01T00:00:00Z'))).toBe(true);
+    expect(cursor.knows(Stamped.written('seen', '2026-01-03T00:00:00Z'))).toBe(false);
+    expect(cursor.knows(new Stamped('seen', undefined))).toBe(true);
+    expect(cursor.knows(new Stamped('new', undefined))).toBe(false);
+    const unmarked = new Cursor(new Validators(), undefined, ['seen']);
+    expect(unmarked.knows(Stamped.written('seen', '2026-01-03T00:00:00Z'))).toBe(true);
+    expect(unmarked.knows(Stamped.written('new', '2020-01-01T00:00:00Z'))).toBe(false);
+});
+
+test('a cursor reads back where it has a mark or has seen an id', () => {
+    expect(new Cursor().readsBack()).toBe(false);
+    expect(marked('2026-01-01T00:00:00Z').readsBack()).toBe(true);
+    expect(new Cursor(new Validators(), undefined, ['a']).readsBack()).toBe(true);
+    const cursor = new Cursor(new Validators('"e"', 'then'), at('2026-01-01T00:00:00Z'), ['a']);
+    expect(sent(new ReadBack(cursor, 4).asked(request()))).toEqual([
+        ['If-None-Match', '"e"'],
+        ['If-Modified-Since', 'then'],
+    ]);
+});
+
+test('a first poll reads the first page alone and dates it', () => {
+    const read = readThrough(new Cursor(), 4, [[listing('2026-01-03T00:00:00Z'), { page: 1 }]]);
+    expect(read.pages).toBe(1);
+    expect(read.newest).toBe(at('2026-01-03T00:00:00Z'));
+    expect(read.cut).toBe(false);
+    expect(read.changed).toBe(true);
+    const cursor = read.cursor(500);
+    expect(cursor.mark).toBe(at('2026-01-03T00:00:00Z'));
+    expect(cursor.seen).toEqual(['2026-01-03T00:00:00Z']);
+});
+
+test('a poll reads back until a page holds what the poll before had read', () => {
+    const read = readThrough(marked('2026-01-01T00:00:00Z'), 4, [
+        [listing('2026-01-06T00:00:00Z', '2026-01-05T00:00:00Z'), { page: 1 }],
+        [listing('2026-01-04T00:00:00Z', '2026-01-03T00:00:00Z'), { page: 2 }],
+        [listing('2026-01-02T00:00:00Z', '2026-01-01T00:00:00Z'), { page: 3 }],
+        [listing('2025-12-31T00:00:00Z'), 'end'],
+    ]);
+    expect(read.pages).toBe(3);
+    expect(read.newest).toBe(at('2026-01-06T00:00:00Z'));
+    expect(read.cut).toBe(false);
+});
+
+test('a poll reading back stops at its most pages and is cut, and reads one where asked for none', () => {
+    const pages = [
+        [listing('2026-01-05T00:00:00Z'), { page: 1 }],
+        [listing('2026-01-04T00:00:00Z'), { page: 2 }],
+        [listing('2026-01-03T00:00:00Z'), { page: 3 }],
+    ] as const;
+    const read = readThrough(marked('2026-01-01T00:00:00Z'), 2, pages);
+    expect(read.pages).toBe(2);
+    expect(read.cut).toBe(true);
+    const one = readThrough(marked('2026-01-01T00:00:00Z'), 0, pages);
+    expect(one.pages).toBe(1);
+    expect(one.cut).toBe(true);
+});
+
+test('a next page the caller does not follow cuts the read, and a listing that ends does not', () => {
+    const first = listing('2026-01-05T00:00:00Z');
+    const unfollowed = readThrough(marked('2026-01-01T00:00:00Z'), 4, [[first, 'unfollowed']]);
+    expect(unfollowed.pages).toBe(1);
+    expect(unfollowed.cut).toBe(true);
+    const ended = readThrough(marked('2026-01-01T00:00:00Z'), 4, [[first, 'end']]);
+    expect(ended.pages).toBe(1);
+    expect(ended.cut).toBe(false);
+});
+
+test('a page that holds what was read names no next page, and a page asked for is asked once', () => {
+    const reached = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
+    expect(reached.page(ok(), listing('2026-01-02T00:00:00Z'))).toBe(false);
+    expect(reached.onward({ page: 1 })).toBeUndefined();
+    expect(reached.cut).toBe(false);
+    const read = new ReadBack(marked('2026-01-01T00:00:00Z'), 4);
+    expect(read.page(ok(), listing('2026-01-02T00:00:00Z'))).toBe(true);
+    expect(read.onward({ page: 1 })).toBe(1);
+    expect(read.onward({ page: 2 })).toBeUndefined();
+});
+
+test('a later page that is no success ends the read as it was answered', () => {
+    const read = new ReadBack(marked('2026-01-01T00:00:00Z'), 4);
+    expect(read.page(ok(), listing('2026-01-05T00:00:00Z'))).toBe(true);
+    expect(read.page(answer(502), listing('2026-01-09T00:00:00Z'))).toBe(false);
+    expect(read.onward({ page: 2 })).toBeUndefined();
+    expect(read.pages).toBe(2);
+    expect(read.cut).toBe(false);
+    expect(read.changed).toBe(true);
+    expect(read.newest).toBe(at('2026-01-05T00:00:00Z'));
+    const later = new ReadBack(marked('2026-01-01T00:00:00Z'), 4);
+    expect(later.page(ok(), listing('2026-01-05T00:00:00Z'))).toBe(true);
+    expect(later.page(answer(304), [])).toBe(false);
+    expect(later.changed).toBe(true);
+});
+
+test('a first page that answers that nothing changed, or is no listing, keeps the cursor', () => {
+    const before = new Cursor(new Validators('"e"'), at('2026-01-01T00:00:00Z'), ['a']);
+    const unchanged = new ReadBack(before, 4);
+    expect(unchanged.page(answer(304, [['ETag', '"f"']]), [])).toBe(false);
+    expect(unchanged.changed).toBe(false);
+    expect(unchanged.pages).toBe(1);
+    expect(unchanged.newest).toBeUndefined();
+    expect(unchanged.cursor(500)).toEqual(before);
+    const refused = new ReadBack(before, 4);
+    expect(refused.page(answer(500, [['ETag', '"f"']]), [])).toBe(false);
+    expect(refused.changed).toBe(true);
+    expect(refused.page(ok(), listing('2026-01-05T00:00:00Z'))).toBe(true);
+    expect(refused.cursor(500)).toEqual(before);
+});
+
+test('an advanced cursor keeps the ids newest first, once each, with the first page’s validators', () => {
+    const before = new Cursor(new Validators('old'), at('2026-01-01T00:00:00Z'), ['b', 'a']);
+    const read = new ReadBack(before, 4);
+    const first = answer(200, [
+        ['ETag', 'new'],
+        ['Last-Modified', 'then'],
+    ]);
+    const items = [
+        Stamped.written('d', '2026-01-04T00:00:00Z'),
+        Stamped.written('c', '2026-01-03T00:00:00Z'),
+    ];
+    expect(read.page(first, items)).toBe(true);
+    expect(read.onward({ page: 'second' })).toBe('second');
+    const second = [
+        Stamped.written('c', '2026-01-03T00:00:00Z'),
+        Stamped.written('b', '2026-01-01T00:00:00Z'),
+    ];
+    expect(read.page(answer(200, [['ETag', 'later']]), second)).toBe(false);
+    const cursor = read.cursor(500);
+    expect(cursor.validators).toEqual(new Validators('new', 'then'));
+    expect(cursor.mark).toBe(at('2026-01-04T00:00:00Z'));
+    expect(cursor.seen).toEqual(['d', 'c', 'b', 'a']);
+    expect(read.cursor(3).seen).toEqual(['d', 'c', 'b']);
+});
+
+test('a listing whose items say no time keeps its mark and reads back by its ids', () => {
+    const before = new Cursor(new Validators(), at('2026-01-01T00:00:00Z'), ['v1']);
+    const read = new ReadBack(before, 4);
+    expect(read.page(ok(), [new Stamped('v3', undefined)])).toBe(true);
+    expect(read.onward({ page: 1 })).toBe(1);
+    expect(read.page(ok(), [new Stamped('v2', undefined), new Stamped('v1', undefined)])).toBe(
+        false,
+    );
+    const cursor = read.cursor(500);
+    expect(cursor.mark).toBe(at('2026-01-01T00:00:00Z'));
+    expect(cursor.seen).toEqual(['v3', 'v2', 'v1']);
+});
+
+test('a mark follows the newest item read, even where it is older than the last', () => {
+    const read = new ReadBack(marked('2026-01-05T00:00:00Z'), 4);
+    expect(read.page(ok(), listing('2026-01-03T00:00:00Z', '2026-01-02T00:00:00Z'))).toBe(false);
+    expect(read.cursor(500).mark).toBe(at('2026-01-03T00:00:00Z'));
+});
+
+test('the newest item is found wherever a page lists it, and nothing is asked before a page', () => {
+    const read = new ReadBack(marked('2026-01-01T00:00:00Z'), 4);
+    expect(read.onward({ page: 1 })).toBeUndefined();
+    expect(read.page(ok(), listing('2026-01-03T00:00:00Z', '2026-01-05T00:00:00Z'))).toBe(true);
+    expect(read.newest).toBe(at('2026-01-05T00:00:00Z'));
+});

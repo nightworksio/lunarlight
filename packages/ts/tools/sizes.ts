@@ -87,9 +87,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // header with the sentence and the problem a refused one is said in, which four packages above
     // it share, a header held to what can be written as one header and a request made with each of
     // its headers held so, its target held to its normal form, and the special-use names, IANA's
-    // registry among them, and the length a response announces for its body; its errors are
-    // `bytes`' `RefusedAt` each with a name of its own.
-    http: 16_600,
+    // registry among them, the length a response announces for its body, and a listing read back
+    // by a poll with the cursor it keeps; its errors are `bytes`' `RefusedAt` each with a name of
+    // its own.
+    http: 17_300,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

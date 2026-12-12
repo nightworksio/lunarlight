@@ -1,0 +1,284 @@
+// A listing read back by a poll, a page at a time, to where the poll before stopped, as the Rust
+// crate's `poll` module reads one.
+//
+// A poll that reads only the first page of a listing misses whatever was made or changed past it
+// since the poll before, and nothing would say so. So a poll keeps a `Cursor` of each listing it
+// reads: the validators the server last answered with, when the newest item it listed was made or
+// last changed (its mark), and the ids it has seen. The next poll asks for the first page with the
+// validators, and an answer that nothing changed ends it. Otherwise it reads the next page while
+// the last it read holds nothing the poll before had read, up to the most pages it reads.
+//
+// An item is one the poll before had read where it was made or last changed no later than the mark.
+// Its id alone does not say so, since an item keeps its id when it changes, so the id decides only
+// where the item or the cursor has no time to compare. Every item a page lists is weighed, not only
+// those the caller keeps: an item the caller filters out is never seen, and a page of them would
+// read as one the poll before had not reached. The read stops at the most pages it reads, and is cut
+// where it stops there, or at a next page the caller does not follow, before it reached what the
+// poll before had read. A cursor that has read nothing yet reads the first page alone.
+
+import { SecretText } from '@nightworksio/lunarlight-secret';
+
+import { type HttpRequest, withHeader } from './flow.ts';
+import { unwritable } from './header.ts';
+import { type HttpResponse, headerOf, succeeded } from './response.ts';
+import { timestamp } from './timestamp.ts';
+
+/**
+ * What a request asks only for a change since, and what an answer gives to ask that with: its
+ * `ETag` and its `Last-Modified`.
+ */
+export class Validators {
+    /** The `ETag`, where there is one. */
+    readonly etag: string | undefined;
+    /** The `Last-Modified`, where there is one. */
+    readonly lastModified: string | undefined;
+
+    /** `etag` and `lastModified`, each where an earlier answer gave it, as the caller kept them. */
+    constructor(etag?: string, lastModified?: string) {
+        this.etag = etag;
+        this.lastModified = lastModified;
+    }
+
+    /**
+     * The validators `response` carries, each where a request can carry it back: a server that
+     * answers an `ETag` past ASCII, as RFC 9110's grammar of one lets it, would otherwise make every
+     * request asked with it one that no client sends, where without it the request asks for the
+     * answer whatever it is.
+     */
+    static of(response: HttpResponse): Validators {
+        const kept = (name: string): string | undefined => {
+            const value = headerOf(response, name);
+            return value === undefined || unwritable(name, value) !== undefined ? undefined : value;
+        };
+        return new Validators(kept('etag'), kept('last-modified'));
+    }
+
+    /** `request`, asking only for what changed since these, as the Rust crate's `conditional` asks. */
+    asked(request: HttpRequest): HttpRequest {
+        let asked = request;
+        for (const [name, value] of [
+            ['If-None-Match', this.etag],
+            ['If-Modified-Since', this.lastModified],
+        ] as const) {
+            if (value !== undefined) {
+                asked = withHeader(asked, name, SecretText.of(value));
+            }
+        }
+        return asked;
+    }
+}
+
+/**
+ * One item a page of a listing lists, as a poll weighs it: its id, and when it was made or last
+ * changed, in nanoseconds since 1970, where the page says.
+ */
+export class Stamped {
+    /** Its id. */
+    readonly id: string;
+    /** When it was made or last changed, in nanoseconds since 1970, where the page says. */
+    readonly at: bigint | undefined;
+
+    /** The item `id`, made or last changed `at`, in nanoseconds since 1970, where the page says. */
+    constructor(id: string, at: bigint | undefined) {
+        this.id = id;
+        this.at = at;
+    }
+
+    /**
+     * The item `id`, made or last changed when `at` says, read as an RFC 3339 timestamp, as an API
+     * writes one: no time where it names none, so an item whose time cannot be read is weighed by
+     * its id.
+     */
+    static written(id: string, at: string): Stamped {
+        return new Stamped(id, timestamp(at));
+    }
+}
+
+/**
+ * How far a poll read a listing: the validators the server last answered with, when the newest
+ * item it listed was made or last changed, and the ids it has seen, the newest first. One made with
+ * nothing has read nothing; a caller keeps one for each listing it polls, by the parts it is made
+ * of, and makes it again from them.
+ */
+export class Cursor {
+    /** The validators the server last answered with. */
+    readonly validators: Validators;
+    /** When the newest item the poll read was made or last changed, in nanoseconds since 1970. */
+    readonly mark: bigint | undefined;
+    /** The ids seen, the newest first. */
+    readonly seen: readonly string[];
+
+    constructor(
+        validators: Validators = new Validators(),
+        mark?: bigint,
+        seen: readonly string[] = [],
+    ) {
+        this.validators = validators;
+        this.mark = mark;
+        this.seen = seen;
+    }
+
+    /** `request` for the first page, asking only for what changed since the poll before. */
+    asked(request: HttpRequest): HttpRequest {
+        return this.validators.asked(request);
+    }
+
+    /**
+     * Whether the poll before had read `item`: it was made or last changed no later than the mark,
+     * or, where the item or the cursor has no time to compare, its id is one seen.
+     */
+    knows(item: Stamped): boolean {
+        return item.at !== undefined && this.mark !== undefined
+            ? item.at <= this.mark
+            : this.seen.includes(item.id);
+    }
+
+    /** Whether a poll reads past the first page: not where the cursor has read nothing to reach. */
+    readsBack(): boolean {
+        return this.mark !== undefined || this.seen.length > 0;
+    }
+}
+
+/**
+ * The page after one a listing read, as that page names it: one the caller asks for by `page`, one
+ * it does not follow, as it leads somewhere the caller does not ask, or none, as the listing ends.
+ */
+export type After<T> = { readonly page: T } | 'unfollowed' | 'end';
+
+/** What the first page of a read answered: not read yet, nothing changed, no success, or the listing. */
+type First = 'unread' | 'unchanged' | 'refused' | 'listed';
+
+/**
+ * The read of a listing by one poll, a page at a time, held as values. The caller asks for the first
+ * page as {@link asked} writes it, and hands each answer to {@link page} with every item it lists.
+ * Where that says to read on, the caller names the page after it to {@link onward}, which hands back
+ * what to ask for next or nothing where the read stops. Once it stops, {@link cursor} is the cursor
+ * the next poll reads with.
+ */
+export class ReadBack {
+    readonly #before: Cursor;
+    readonly #most: number;
+    #pages = 0;
+    #first: First = 'unread';
+    #validators = new Validators();
+    #newest: bigint | undefined;
+    readonly #ids: string[] = [];
+    readonly #held = new Set<string>();
+    #onward = false;
+    #cut = false;
+
+    /** The read of a listing after the poll that left `before`, reading at most `mostPages`: one where it is none. */
+    constructor(before: Cursor, mostPages: number) {
+        this.#before = before;
+        this.#most = Math.max(mostPages, 1);
+    }
+
+    /** `request` for the first page, asking only for what changed since the poll before. */
+    asked(request: HttpRequest): HttpRequest {
+        return this.#before.asked(request);
+    }
+
+    /**
+     * Weighs the page `response` answered, which lists `items`, and says whether to read the page
+     * after it: where the poll before read something, while no item the page lists is one it had
+     * read. A first page that answers that nothing changed ends the read, the cursor kept as it was.
+     * A page that is no success ends it too, its items passed over.
+     */
+    page(response: HttpResponse, items: readonly Stamped[]): boolean {
+        const first = this.#first === 'unread';
+        this.#pages += 1;
+        this.#onward = false;
+        if (first && response.status === 304) {
+            this.#first = 'unchanged';
+            return false;
+        }
+        if (!succeeded(response)) {
+            if (first) {
+                this.#first = 'refused';
+            }
+            return false;
+        }
+        if (first) {
+            this.#first = 'listed';
+            this.#validators = Validators.of(response);
+        }
+        for (const { id, at } of items) {
+            // Stryker disable next-line EqualityOperator: an item as new as the newest leaves the same time.
+            if (at !== undefined && (this.#newest === undefined || at > this.#newest)) {
+                this.#newest = at;
+            }
+            // An item that moved from one page to the next while they were read is listed twice,
+            // and kept once.
+            if (!this.#held.has(id)) {
+                this.#held.add(id);
+                this.#ids.push(id);
+            }
+        }
+        const reached = items.some((item) => this.#before.knows(item));
+        this.#onward = this.#before.readsBack() && !reached;
+        return this.#onward;
+    }
+
+    /**
+     * What to ask for after the page last weighed, where the read goes on: `after`'s page while fewer
+     * than the most pages are read. Nothing where the last page said not to read on, where the
+     * listing ends, or where the read is cut, at the most pages or at a page the caller does not
+     * follow.
+     */
+    onward<T>(after: After<T>): T | undefined {
+        if (!this.#onward) {
+            return undefined;
+        }
+        this.#onward = false;
+        if (after === 'end') {
+            return undefined;
+        }
+        if (after !== 'unfollowed' && this.#pages < this.#most) {
+            return after.page;
+        }
+        this.#cut = true;
+        return undefined;
+    }
+
+    /** How many pages were weighed. */
+    get pages(): number {
+        return this.#pages;
+    }
+
+    /** Whether the listing changed since the poll before: its first page is no answer that nothing did. */
+    get changed(): boolean {
+        return this.#first !== 'unchanged';
+    }
+
+    /**
+     * Whether it stopped at the most pages it reads, or at a next page the caller does not follow,
+     * while the last page it read held nothing the poll before had read.
+     */
+    get cut(): boolean {
+        return this.#cut;
+    }
+
+    /** When the newest item the pages read list was made or last changed, where one says. */
+    get newest(): bigint | undefined {
+        return this.#newest;
+    }
+
+    /**
+     * The cursor the next poll reads with, remembering the newest `remembered` ids, enough to cover
+     * any one poll: the validators of the first page, the newest item's time, or the mark before
+     * where no item said one, and each id listed, in the order the pages listed them, before those
+     * seen before. Where the listing did not change, or its first page was no listing, the cursor as
+     * it was.
+     */
+    cursor(remembered: number): Cursor {
+        if (this.#first !== 'listed') {
+            return this.#before;
+        }
+        const earlier = this.#before.seen.filter((id) => !this.#held.has(id));
+        return new Cursor(
+            this.#validators,
+            this.#newest ?? this.#before.mark,
+            [...this.#ids, ...earlier].slice(0, remembered),
+        );
+    }
+}
