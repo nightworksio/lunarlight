@@ -61,6 +61,13 @@ test('what the list holds beside its entries is passed over', () => {
     expect(list.revokes(root())).toBe(true);
 });
 
+test('a list of the most bytes is read, and one a byte longer is not', () => {
+    const json = listing(`"${ROOT_SERIAL}":{}`);
+    const longest = json.padEnd(MOST_CONFIGURATION_BYTES, ' ');
+    expect(StatusList.read(longest).revokes(root())).toBe(true);
+    expect(thrown(() => StatusList.read(`${longest} `))).toBe('status_list');
+});
+
 test('a list that is not one is refused', () => {
     for (const json of [
         'not json',
@@ -72,7 +79,6 @@ test('a list that is not one is refused', () => {
         listing('"-":{}'),
         listing('"0x1f":{}'),
         listing('"ed 7f":{}'),
-        ' '.repeat(MOST_CONFIGURATION_BYTES + 1),
     ]) {
         expect(
             thrown(() => StatusList.read(json)),
