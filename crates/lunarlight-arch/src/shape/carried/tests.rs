@@ -84,6 +84,28 @@ fn a_header_written_from_a_credential_or_another_s_value_is_not() {
 }
 
 #[test]
+fn a_let_binds_what_follows_its_equals_sign_alone() {
+    // Neither the name a `let` binds nor the type it is given builds the
+    // value, though one reads like an `expose…` call.
+    let text = "fn a() -> Request {\n\
+            let mut exposed = String::from(\"Bearer fixed\");\n\
+            let value: exposed::Fixed = Fixed::default();\n\
+            request.header(\"Authorization\", exposed).header(\"X-Api-Key\", value)\n\
+        }\n";
+    assert_eq!(carried_in(text), [] as [usize; 0]);
+}
+
+#[test]
+fn a_macro_other_than_format_builds_no_secret() {
+    let text = "fn a() -> Request {\n\
+            request\n\
+                .header(\"Authorization\", concat!(\"Basic \", \"fixed\"))\n\
+                .header(\"X-Api-Key\", HeaderValue::from_static(\"fixed\").format())\n\
+        }\n";
+    assert_eq!(carried_in(text), [] as [usize; 0]);
+}
+
+#[test]
 fn a_name_carries_a_credential_by_its_words() {
     let named = |text: &str| {
         header(
@@ -111,6 +133,9 @@ fn a_name_carries_a_credential_by_its_words() {
         "\"X-Token-Type\"",
         "\"\"",
         "\"Authorization header\"",
+        // Its last word is a credential's, but a space is in no header's
+        // name.
+        "\"X Session_Token\"",
         "r\"Authorization\"",
         "b\"Authorization\"",
         "Authorization",
