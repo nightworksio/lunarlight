@@ -1,0 +1,24 @@
+{
+  "component": "aws",
+  "case": "preview/refused/url-of-another-scheme",
+  "input": {
+    "preview": {
+      "method": "GET",
+      "url": "ftp://example.amazonaws.com/",
+      "headers": [],
+      "body": "",
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

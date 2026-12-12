@@ -1,0 +1,31 @@
+{
+  "component": "aws",
+  "case": "preview/presigned/token-signed-s3",
+  "input": {
+    "preview": {
+      "method": "GET",
+      "url": "https://bucket.s3.eu-west-1.amazonaws.com/key",
+      "headers": [],
+      "body": "",
+      "region": "eu-west-1",
+      "service": "s3",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "as_written",
+        "escaping": "once",
+        "payload": "sent",
+        "session": "signed"
+      },
+      "temporary": true,
+      "expires": 3600,
+      "hash": "unsigned"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://bucket.s3.eu-west-1.amazonaws.com/key?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=%2F20261105%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261105T230000Z&X-Amz-Expires=3600&X-Amz-Security-Token=&X-Amz-SignedHeaders=host&X-Amz-Signature=",
+      "headers": []
+    }
+  }
+}

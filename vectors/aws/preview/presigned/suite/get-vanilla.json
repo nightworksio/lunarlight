@@ -1,0 +1,30 @@
+{
+  "component": "aws",
+  "case": "preview/presigned/suite/get-vanilla",
+  "input": {
+    "preview": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/",
+      "headers": [],
+      "body": "",
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2015-08-30T12:36:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "once",
+        "payload": "signed",
+        "session": "signed"
+      },
+      "expires": 3600,
+      "hash": "hashed"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=%2F20150830%2Fus-east-1%2Fservice%2Faws4_request&X-Amz-Date=20150830T123600Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=",
+      "headers": []
+    }
+  }
+}

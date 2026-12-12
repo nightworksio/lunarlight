@@ -1,0 +1,26 @@
+{
+  "component": "aws",
+  "case": "preview/presigned/refused/for-no-time",
+  "input": {
+    "preview": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/",
+      "headers": [],
+      "body": "",
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2015-08-30T12:36:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      },
+      "expires": 0,
+      "hash": "hashed"
+    }
+  },
+  "expect": {
+    "error": "bad_expires"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "component": "aws",
+  "case": "preview/suite/post-x-www-form-urlencoded",
+  "input": {
+    "preview": {
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Content-Length",
+          "13"
+        ]
+      ],
+      "body": "Param1=value1",
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2015-08-30T12:36:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "once",
+        "payload": "sent",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Content-Length",
+          "13"
+        ],
+        [
+          "X-Amz-Date",
+          "20150830T123600Z"
+        ],
+        [
+          "X-Amz-Content-Sha256",
+          "9095672bbd1f56dfc5b65f3e153adc8731a4a654192329106275f4c7b24d0b6e"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=/20150830/us-east-1/service/aws4_request, SignedHeaders=content-length;content-type;host;x-amz-content-sha256;x-amz-date, Signature="
+        ]
+      ]
+    }
+  }
+}

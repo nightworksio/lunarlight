@@ -1,0 +1,42 @@
+{
+  "component": "aws",
+  "case": "preview/suite/post-sts-header-after",
+  "input": {
+    "preview": {
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": [],
+      "body": "",
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2015-08-30T12:36:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "once",
+        "payload": "signed",
+        "session": "added"
+      },
+      "temporary": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://example.amazonaws.com/",
+      "headers": [
+        [
+          "X-Amz-Date",
+          "20150830T123600Z"
+        ],
+        [
+          "X-Amz-Security-Token",
+          ""
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature="
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "component": "aws",
+  "case": "preview/token/signed",
+  "input": {
+    "preview": {
+      "method": "POST",
+      "url": "https://dynamodb.eu-west-1.amazonaws.com/",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-amz-json-1.0"
+        ],
+        [
+          "X-Amz-Target",
+          "DynamoDB_20120810.GetItem"
+        ]
+      ],
+      "body": "{\"TableName\":\"notes\",\"Key\":{\"pk\":{\"S\":\"a/\"},\"sk\":{\"S\":\"/\"}},\"ConsistentRead\":true}",
+      "region": "eu-west-1",
+      "service": "dynamodb",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      },
+      "temporary": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://dynamodb.eu-west-1.amazonaws.com/",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-amz-json-1.0"
+        ],
+        [
+          "X-Amz-Target",
+          "DynamoDB_20120810.GetItem"
+        ],
+        [
+          "X-Amz-Date",
+          "20261105T230000Z"
+        ],
+        [
+          "X-Amz-Security-Token",
+          ""
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=/20261105/eu-west-1/dynamodb/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token;x-amz-target, Signature="
+        ]
+      ]
+    }
+  }
+}

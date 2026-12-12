@@ -1,0 +1,94 @@
+{
+  "component": "aws",
+  "case": "preview/headers/changed-on-the-way-unsigned",
+  "input": {
+    "preview": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/",
+      "headers": [
+        [
+          "User-Agent",
+          "lunarlight"
+        ],
+        [
+          "Connection",
+          "keep-alive"
+        ],
+        [
+          "Expect",
+          "100-continue"
+        ],
+        [
+          "Transfer-Encoding",
+          "chunked"
+        ],
+        [
+          "X-Amzn-Trace-Id",
+          "Root=1-5759e988-bd862e3fe1be46a994272793"
+        ],
+        [
+          "Authorization",
+          "Bearer an old one"
+        ],
+        [
+          "X-Amz-Date",
+          "yesterday"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "",
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/",
+      "headers": [
+        [
+          "User-Agent",
+          "lunarlight"
+        ],
+        [
+          "Connection",
+          "keep-alive"
+        ],
+        [
+          "Expect",
+          "100-continue"
+        ],
+        [
+          "Transfer-Encoding",
+          "chunked"
+        ],
+        [
+          "X-Amzn-Trace-Id",
+          "Root=1-5759e988-bd862e3fe1be46a994272793"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "X-Amz-Date",
+          "20261105T230000Z"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=/20261105/us-east-1/service/aws4_request, SignedHeaders=accept;host;x-amz-date, Signature="
+        ]
+      ]
+    }
+  }
+}

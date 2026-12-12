@@ -4,7 +4,8 @@ What the `input` and the `expect` of a vector in this directory hold. The
 format around them is in [`vectors/README.md`](../README.md).
 
 `input` has one key that says what is asked. The cases of `sign/`,
-`presign/`, `endpoint/` and `configured/` ask what the directory is named;
+`presign/`, `preview/`, `endpoint/` and `configured/` ask what the
+directory is named;
 `secrets/request/` asks `secret_request`, `secrets/answer/`
 `secret_answer`, `secrets/values/` `secret_values`, `lambda/request/`
 `lambda_request` and `lambda/response/` `lambda_response`.
@@ -54,6 +55,27 @@ where the URL has a query that does not end in either.
 
 The kinds are those of `sign`, `bad_expires` for a time outside those
 bounds, and `bad_url` for a URL with a fragment too.
+
+## `preview`: a request as a signer with no keys writes it
+
+Every key of `sign` but `credentials`, and three more:
+
+| Key | What it holds |
+|-----|---------------|
+| `temporary` | `true` where the credentials are temporary, so a session token is written, empty; `false` where absent. |
+| `expires`, `hash` | As in `presign`, where the URL is presigned; both or neither. |
+
+The request's headers are its own, each plain. `expect.ok` holds `method`,
+`url` and `headers`: the request as `sign` or `presign` writes it, with
+the key's id, the session token and the signature each empty. In `sign`'s
+`Authorization` that is `Credential=/<scope>` and `Signature=` with nothing
+after it; in a presigned URL, `X-Amz-Credential=%2F<scope>`,
+`X-Amz-Security-Token=` and `X-Amz-Signature=`. Everything else is as
+`sign` and `presign` write it, so each case is one of theirs with its
+credentials taken out.
+
+The kinds are those of `sign`, and of `presign` where the URL is
+presigned.
 
 ## `endpoint`: where a service is reached
 
@@ -184,6 +206,12 @@ the suite's `query-signed-request.txt` gives them, in the order above.
 
 `presign/s3/documented-example` is the presigned URL AWS documents for S3, in
 *Authenticating Requests: Using Query Parameters* of the S3 API reference.
+
+`preview/` is written from cases of `sign/` and `presign/`, each with its
+credentials taken out of its input and its answer. `preview/suite/` and
+`preview/presigned/suite/` are so written from the suite's, under the same
+licence, whose text and notice are beside them, and
+`preview/presigned/s3-documented-example` from the example AWS documents.
 
 `secrets/request/documented`, `secrets/answer/documented` and
 `secrets/values/documented` are the request and the answer of the example in

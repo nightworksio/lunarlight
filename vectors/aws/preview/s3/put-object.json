@@ -1,0 +1,50 @@
+{
+  "component": "aws",
+  "case": "preview/s3/put-object",
+  "input": {
+    "preview": {
+      "method": "PUT",
+      "url": "https://bucket.s3.eu-west-1.amazonaws.com/notes/today.txt",
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ]
+      ],
+      "body": "Remember the milk.",
+      "region": "eu-west-1",
+      "service": "s3",
+      "now": "2026-11-05T23:00:00Z",
+      "rules": {
+        "path": "as_written",
+        "escaping": "once",
+        "payload": "sent",
+        "session": "signed"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://bucket.s3.eu-west-1.amazonaws.com/notes/today.txt",
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ],
+        [
+          "X-Amz-Date",
+          "20261105T230000Z"
+        ],
+        [
+          "X-Amz-Content-Sha256",
+          "3045cf9aed6ab4478e189996f0fbfedc6635a2d61f8b47959779cdd5dbb1ef14"
+        ],
+        [
+          "Authorization",
+          "AWS4-HMAC-SHA256 Credential=/20261105/eu-west-1/s3/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature="
+        ]
+      ]
+    }
+  }
+}

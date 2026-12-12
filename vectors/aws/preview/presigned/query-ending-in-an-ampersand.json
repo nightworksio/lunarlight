@@ -1,0 +1,30 @@
+{
+  "component": "aws",
+  "case": "preview/presigned/query-ending-in-an-ampersand",
+  "input": {
+    "preview": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/?a=1&",
+      "headers": [],
+      "body": "",
+      "region": "us-east-1",
+      "service": "service",
+      "now": "2015-08-30T12:36:00Z",
+      "rules": {
+        "path": "normalized",
+        "escaping": "twice",
+        "payload": "signed",
+        "session": "signed"
+      },
+      "expires": 60,
+      "hash": "hashed"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://example.amazonaws.com/?a=1&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=%2F20150830%2Fus-east-1%2Fservice%2Faws4_request&X-Amz-Date=20150830T123600Z&X-Amz-Expires=60&X-Amz-SignedHeaders=host&X-Amz-Signature=",
+      "headers": []
+    }
+  }
+}
