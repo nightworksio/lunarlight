@@ -1,7 +1,7 @@
 // Where a service says where its endpoints are: OpenID Connect Discovery 1.0 and OAuth 2.0
 // Authorization Server Metadata (RFC 8414).
 
-import { type HttpRequest, withHeader } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, httpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import { secure } from './address.ts';
@@ -106,14 +106,12 @@ export class WellKnown {
 
 /** A `GET` of `url` that asks for JSON and reads at most {@link MOST_ANSWER_BYTES} of the answer. */
 function fetching(url: string): HttpRequest {
-    const bare: HttpRequest = {
+    return httpRequest({
         method: 'GET',
         url: SecretText.of(url),
-        headers: [],
-        body: undefined,
+        headers: [['Accept', SecretText.of('application/json')]],
         mostBytes: MOST_ANSWER_BYTES,
-    };
-    return withHeader(bare, 'Accept', SecretText.of('application/json'));
+    });
 }
 
 /**

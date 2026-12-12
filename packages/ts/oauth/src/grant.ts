@@ -1,7 +1,7 @@
 // A token request, as a value: the grant it presents, written for the token endpoint the caller
 // names.
 
-import { type HttpRequest, unwritable, withHeaders } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, httpRequest, unwritable } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { secure } from './address.ts';
@@ -347,19 +347,18 @@ export class Grant {
         }
         written = written.followedBy(client.form()).with(secrets);
         const authorization = client.authorization(encoding, secrets);
-        const bare: HttpRequest = {
+        return httpRequest({
             method: 'POST',
             url: SecretText.of(url),
-            headers: [],
+            headers: [
+                ...(agent === undefined ? [] : [['User-Agent', SecretText.of(agent)] as const]),
+                ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
+                ['Accept', SecretText.of('application/json')],
+                ...(authorization === undefined ? [] : [['Authorization', authorization] as const]),
+            ],
             body: Secret.of(written.ordered(order).written(encoding)),
             mostBytes: most,
-        };
-        return withHeaders(bare, [
-            ...(agent === undefined ? [] : [['User-Agent', SecretText.of(agent)] as const]),
-            ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
-            ['Accept', SecretText.of('application/json')],
-            ...(authorization === undefined ? [] : [['Authorization', authorization] as const]),
-        ]);
+        });
     }
 
     /** It, refused for `failure`, where it was not refused before. */
