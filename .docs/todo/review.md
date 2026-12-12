@@ -584,3 +584,12 @@ taken until they do.
       every shard. Change: the bases job deals the names and each shard
       is given its own, so a shard can test more than 60; then a shard
       takes more, as its time allows.
+- [ ] **Q18.13 No test names its scratch by a process's id.** (S) CI keeps
+      the target between runs and a fresh runner gives the same ids, so a
+      test's directory named by one may hold what an earlier run wrote:
+      testkit's golden refresh test failed so (4b5b7ddb and e91ce80e draw
+      the name instead). store-sqlite's `databases/sqlite.rs`,
+      files-std's `conformance.rs` and egress-workers' `workerd.rs` name
+      theirs the same way. Change: each draws its name, or starts from a
+      directory it made empty; an arch rule refuses `process::id` in a
+      test's path.
