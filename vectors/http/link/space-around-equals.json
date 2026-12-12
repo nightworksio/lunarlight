@@ -1,0 +1,38 @@
+{
+  "component": "http",
+  "case": "link/space-around-equals",
+  "input": {
+    "headers": [
+      [
+        "Link",
+        "</a>; title \t= \t\"x, y\", </b>; rel = next"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "target": "/a",
+        "relations": [],
+        "parameters": [
+          [
+            "title",
+            "x, y"
+          ]
+        ]
+      },
+      {
+        "target": "/b",
+        "relations": [
+          "next"
+        ],
+        "parameters": [
+          [
+            "rel",
+            "next"
+          ]
+        ]
+      }
+    ]
+  }
+}
