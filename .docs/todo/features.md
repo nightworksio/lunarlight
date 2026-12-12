@@ -710,6 +710,18 @@ the architecture table lands with the crate.
         `Retry`'s, so a caller with a rule of its own runs one decision
         over every sending.
 
+- [ ] **P9.50 Three more a consumer's move needs.** (agent:
+      `lunarlight-extractor`, M) Asked 2026-12-12, each opt-in with the
+      defaults unchanged:
+      - store-postgres: the server's HINT is kept in `Said` beside its
+        detail, and a connection that closed with nothing said, past both
+        timeouts, says so in its reason.
+      - store-postgres: an address that cannot be read is refused with a
+        kind of its own, so a caller words it without reading the address.
+      - http: a request `unsendable()` refuses is answered with an
+        `UnansweredKind` of its own, not `Refused`, so it is not read as
+        egress refusing a host; no `Retry` sends it again.
+
 Not now, each with what would change that:
 
 - **An answer too large to read is not retried.** Asked 2026-12-12. A
