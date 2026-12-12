@@ -3,7 +3,9 @@
 use std::time::{Duration, Instant};
 
 use lunarlight_secret::Secret;
-use lunarlight_store::{Answer, Dialect, FailedKind, Sql as _, Statement, StoreError, Value};
+use lunarlight_store::{
+    Answer, Column, Dialect, FailedKind, Sql as _, Statement, StoreError, Unreadable, Value,
+};
 use lunarlight_store_postgres::{Options, Postgres};
 
 use crate::server::{Door, Reply, Sent, When, certified, serve, serving};
@@ -124,16 +126,25 @@ async fn a_row_is_read_by_the_types_of_its_columns() {
     ];
     let answers = sql.transaction(query("SELECT")).await;
     assert_eq!(answers.unwrap(), [Answer::rows(vec![row])]);
-    for (statement, reason) in [
-        (
-            "BOOL",
-            "statement 1: a column is of the type bool; cast it to text in the statement",
-        ),
-        ("BROKEN", "statement 1: error deserializing column 0"),
-    ] {
-        let error = sql.transaction(query(statement)).await.unwrap_err();
-        assert_eq!(error.reason(), reason);
-    }
+    let error = sql.transaction(query("BOOL")).await.unwrap_err();
+    let typed = "a column is of the type bool; cast it to text in the statement";
+    assert_eq!(
+        (error.failed(), error.reason()),
+        (FailedKind::Refused, &*format!("statement 1: {typed}"))
+    );
+    // The reason names no column; what was said names it, and its type.
+    let said = error.said().unwrap();
+    assert_eq!(said.message().expose(), typed);
+    let column = Column {
+        index: 0,
+        name: "c".to_owned(),
+        held: Unreadable::Type("bool".to_owned()),
+    };
+    assert_eq!(said.column(), Some(&column));
+    assert_eq!(said.sqlstate(), None);
+    let error = sql.transaction(query("BROKEN")).await.unwrap_err();
+    assert_eq!(error.reason(), "statement 1: error deserializing column 0");
+    assert_eq!(error.said().and_then(|said| said.column()), None);
 }
 
 #[tokio::test]

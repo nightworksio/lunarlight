@@ -13,7 +13,7 @@
 use std::time::Duration;
 
 use lunarlight_secret::Secret;
-use lunarlight_store::{Answer, FailedKind, Sql, Statement, StoreError, Value};
+use lunarlight_store::{Answer, Column, FailedKind, Sql, Statement, StoreError, Unreadable, Value};
 use lunarlight_store_postgres::{Options, Postgres};
 use lunarlight_testkit::conformance::{Spread, sql_conformance};
 
@@ -110,11 +110,18 @@ async fn a_value_is_bound_to_a_column_of_any_type_and_read_from_some() {
         ],
     ];
     assert_eq!(answers[3], Answer::rows(rows.to_vec()));
-    let error = sql.transaction(vec![query("SELECT g FROM notes")]).await;
+    let error = sql.transaction(vec![query("SELECT a, g FROM notes")]).await;
+    let error = error.unwrap_err();
     assert_eq!(
-        error.unwrap_err().reason(),
+        error.reason(),
         "statement 1: a column is of the type bool; cast it to text in the statement"
     );
+    let column = Column {
+        index: 1,
+        name: "g".to_owned(),
+        held: Unreadable::Type("bool".to_owned()),
+    };
+    assert_eq!(error.said().and_then(|said| said.column()), Some(&column));
 }
 
 #[tokio::test]

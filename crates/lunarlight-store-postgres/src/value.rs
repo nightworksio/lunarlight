@@ -3,7 +3,7 @@
 use std::error::Error;
 
 use bytes::BytesMut;
-use lunarlight_store::{StoreError, Value};
+use lunarlight_store::{Column, Said, StoreError, Unreadable, Value};
 use tokio_postgres::Row;
 use tokio_postgres::types::{Format, FromSql, IsNull, ToSql, Type, to_sql_checked};
 
@@ -55,11 +55,25 @@ pub(crate) fn values(row: &Row, place: usize) -> Result<Vec<Value>, StoreError> 
                 held(row, index, place, Value::Text)
             }
             Type::BYTEA => held(row, index, place, Value::Bytes),
-            ref other => Err(StoreError::refused(format_args!(
-                "statement {place}: a column is of the type {other}; cast it to text in the statement"
-            ))),
+            ref other => Err(typed(index, column.name(), other, place)),
         })
         .collect()
+}
+
+/// Why the column at `index`, called `name`, is not read: it is of the type
+/// `other`, which no [`Value`] holds.
+///
+/// The reason names no column; the error's [`Said`] names it and its type,
+/// for a caller that words it.
+fn typed(index: usize, name: &str, other: &Type, place: usize) -> StoreError {
+    let why = format!("a column is of the type {other}; cast it to text in the statement");
+    let column = Column {
+        index,
+        name: name.to_owned(),
+        held: Unreadable::Type(other.to_string()),
+    };
+    StoreError::refused(format_args!("statement {place}: {why}"))
+        .with_said(Said::new(why).with_column(column))
 }
 
 /// The value at `index` of `row`.
