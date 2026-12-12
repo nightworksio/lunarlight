@@ -31,8 +31,8 @@ pub enum Reason {
     Disabled,
     /// Slack refused the app-level token, or the request for a connection.
     Refused,
-    /// The request for a connection may not reach the host it is for, so
-    /// asking again cannot help.
+    /// The request for a connection may not reach the host it is for, or
+    /// went unanswered as one no client sends, so asking again cannot help.
     Unreachable,
     /// The platform named a WebSocket address on a host outside the domains
     /// the session may connect to.

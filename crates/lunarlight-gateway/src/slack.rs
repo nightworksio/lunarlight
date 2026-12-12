@@ -691,7 +691,14 @@ impl<R: Random> Session<R> {
     fn address(&self, answer: &Result<Response, HttpError>) -> Opened {
         let response = match answer {
             Ok(response) => response,
-            Err(error) if error.unanswered() == UnansweredKind::Refused => {
+            // Neither a request the policy refused nor one no client sends
+            // is answered by asking again.
+            Err(error)
+                if matches!(
+                    error.unanswered(),
+                    UnansweredKind::Refused | UnansweredKind::Unsendable
+                ) =>
+            {
                 return Opened::Stop(Error::new(Reason::Unreachable));
             }
             Err(_) => return Opened::Again(None),

@@ -42,8 +42,8 @@
 //!   came to,
 //!   `{ "status", "headers", "body" }` with the headers a list of
 //!   `[name, value]` pairs, none and an empty body where absent, or
-//!   `{ "unanswered": <kind> }` (`refused`, `unconnected`, `broken`,
-//!   `timed_out`), and `acknowledge` is `{ "envelope_id", "payload" }`,
+//!   `{ "unanswered": <kind> }` (`unsendable`, `refused`, `unconnected`,
+//!   `broken`, `timed_out`), and `acknowledge` is `{ "envelope_id", "payload" }`,
 //!   the payload a JSON value or absent.
 //!
 //! `expect` is `{ "ok": [<answer>, …] }`, an answer for each step, or
@@ -414,13 +414,9 @@ mod runner {
     pub(crate) fn slack_answer(answer: &Answer) -> Result<Response, HttpError> {
         match &answer.unanswered {
             Some(kind) => {
-                let kind = match kind.as_str() {
-                    "refused" => UnansweredKind::Refused,
-                    "unconnected" => UnansweredKind::Unconnected,
-                    "broken" => UnansweredKind::Broken,
-                    "timed_out" => UnansweredKind::TimedOut,
-                    other => panic!("an unanswered kind the runner does not know: {other}"),
-                };
+                let kind = UnansweredKind::named(kind).unwrap_or_else(|| {
+                    panic!("an unanswered kind the runner does not know: {kind}")
+                });
                 Err(HttpError::new(
                     kind,
                     &SecretText::plain(slack::API),
