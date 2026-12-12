@@ -1,8 +1,11 @@
-# Node 24 and the pnpm that packages/ts/package.json names, pinned in
-# install-tool.sh, and, unless `install` is false, the dependencies of the
-# TypeScript packages, or of the project `directory` names, from their
-# lockfile, from a store kept between runs. It finds its script beside
-# itself, so the kit's jobs use it from another repository's workflow too.
+# Node, 24 unless `node` names another, and the pnpm that
+# packages/ts/package.json names, pinned in install-tool.sh, and, unless
+# `install` is false, the dependencies of the TypeScript packages, or of the
+# project `directory` names, from their lockfile, from a store kept between
+# runs. 24 is the version the packages promise; a job that needs what a later
+# one has, as the tests of `Temporal` do, names it. It finds its script
+# beside itself, so the kit's jobs use it from another repository's workflow
+# too.
 name: pnpm
 description: Node, the pinned pnpm, and the TypeScript packages' dependencies
 inputs:
@@ -12,12 +15,15 @@ inputs:
   install:
     description: Whether the packages' dependencies are installed
     default: "true"
+  node:
+    description: The major version of Node
+    default: "24"
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
-        node-version: "24"
+        node-version: ${{ inputs.node }}
         package-manager-cache: false
     - shell: bash
       run: '"${GITHUB_ACTION_PATH}/../../scripts/install-tool.sh" pnpm'
