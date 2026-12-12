@@ -14,6 +14,7 @@
 use std::fmt;
 use std::mem;
 
+use lunarlight_bytes::Reader;
 use zeroize::{Zeroize, Zeroizing};
 
 /// The most bytes of a control frame's payload (RFC 6455 §5.5): a close, a
@@ -592,13 +593,14 @@ impl Frames {
         let refused = |why: &'static str| Err(Fault::Protocol { why });
         let payload = mem::take(&mut *self.control);
         let payload = Zeroizing::new(payload);
-        let Some((code, reason)) = payload.split_first_chunk::<2>() else {
+        let mut reader = Reader::new(&payload);
+        let Ok(code) = reader.u16() else {
             if payload.is_empty() {
                 return Ok(Step::Arrived(Arrived::Close(None)));
             }
             return refused("a close's code is cut short");
         };
-        let code = u16::from_be_bytes(*code);
+        let reason = reader.left();
         if !sendable(code) {
             return refused("a close carries a code that is never sent");
         }

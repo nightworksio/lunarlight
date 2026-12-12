@@ -16,6 +16,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem", "lunarlight-http/problem"]
 
 [dependencies]
+# A close's code, read big-endian from the front of its payload.
+lunarlight-bytes.workspace = true
 # The error a connection fails with, the host it is made to and the headers
 # of a WebSocket's handshake, which are a request's.
 lunarlight-http.workspace = true

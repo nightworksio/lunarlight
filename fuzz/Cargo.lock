@@ -1164,6 +1164,7 @@ version = "0.0.0"
 name = "lunarlight-socket"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-bytes",
  "lunarlight-http",
  "lunarlight-port",
  "lunarlight-secret",
