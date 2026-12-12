@@ -10,7 +10,7 @@ import {
 import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 
 import { cut } from './bytes.ts';
-import { secondsOf } from './clock.ts';
+import { secondAt } from './clock.ts';
 import { type Received, field, held, one } from './delivery.ts';
 import { Refused, type Timing, outside } from './refused.ts';
 import type { Verified } from './verified.ts';
@@ -181,7 +181,7 @@ function believe(claims: unknown, delivery: TokenDelivery): void {
     }
     const expires = time(claims, 'exp', 'no_expiry');
     const issued = time(claims, 'iat', 'no_issue');
-    const now = secondsOf(delivery.now);
+    const now = secondAt(delivery.now);
     if (now >= expires + SKEW) {
         throw outside('expired');
     }

@@ -11,7 +11,7 @@ import { type Algorithm, type Compact } from '@nightworksio/lunarlight-crypto';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { hex } from './bytes.ts';
-import { secondsOf } from './clock.ts';
+import { secondAt } from './clock.ts';
 import { field, held } from './delivery.ts';
 import { FEWEST_RSA_BITS, asked, instant, read, setOf, signed, time } from './openid.ts';
 import { Refused, outside } from './refused.ts';
@@ -247,7 +247,7 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
     const { token, claims, algorithm } = readToken(check, rules);
     await signed(token, keys, algorithm, WHAT, rules.fewestRsaBits);
     const input = utf8(token.signingInput());
-    const until = await believed(claims, rules, secondsOf(check.now));
+    const until = await believed(claims, rules, secondAt(check.now));
     // Past the last instant there is, it is accepted for as long as there is time.
     const at = Math.min(until * 1000, LATEST_TIMESTAMP_MILLIS);
     return new IdToken(
@@ -280,7 +280,7 @@ export function screenIdToken(screen: IdTokenScreen): ScreenedIdToken {
     const { token, claims } = readToken(screen, rules);
     issuedBy(claims, rules);
     meant(claims, rules);
-    timely(claims, rules, secondsOf(screen.now));
+    timely(claims, rules, secondAt(screen.now));
     return { issuer: String(field(claims, 'iss')), keyId: token.keyId() };
 }
 

@@ -5,7 +5,11 @@
 // handed to the wasm module, so the package's own code reads one the way the module is handed it,
 // and the two answer the same.
 
-import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksio/lunarlight-bytes';
+import {
+    EARLIEST_TIMESTAMP_MILLIS,
+    LATEST_TIMESTAMP_MILLIS,
+    secondInDate,
+} from '@nightworksio/lunarlight-bytes';
 
 /**
  * `now` in milliseconds. One that cannot be named, or that is no time, is the earliest there is,
@@ -21,11 +25,12 @@ export function instant(now: Date): number {
 }
 
 /**
- * The whole second `now` is in, counted from 1970 and rounded down, as the Rust crate's clock counts
- * it: half a second before 1970 is the second before it.
+ * The whole second {@link instant} reads `now` as, counted from 1970 and rounded down as bytes'
+ * `secondInDate` counts it and the Rust crate's clock does: half a second before 1970 is the second
+ * before it.
  */
-export function secondsOf(now: Date): number {
-    return Math.floor(instant(now) / 1000);
+export function secondAt(now: Date): number {
+    return secondInDate(new Date(instant(now)));
 }
 
 /** The instant nearest to `at`, in milliseconds, that can be named. */
