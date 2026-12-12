@@ -17,6 +17,9 @@ knowing which host it is on, and lets a test supply bytes it chose.
 - `draw`, two bytes read as a number of 16 bits, or nothing where the
   host has none: the draw every component that spreads a wait at random
   takes, so each takes it alike.
+- `Undrawn`, a source that draws nothing, for a component generic
+  over `Random` that is made in a way that needs no bytes. Asked for
+  some after all, it refuses, as a host with no source does.
 - No generator seeded from a few bytes, no ranges, no shuffling. Bytes
   are what a secret, a nonce and an id are made of, and a component that
   wants more builds it on the port.
