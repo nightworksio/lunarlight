@@ -23,6 +23,7 @@ use OverflowException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionMethod;
 use RuntimeException;
 use Stringable;
 use Throwable;
@@ -106,6 +107,19 @@ final class RedactRefusalsTest extends TestCase
         self::assertSame('no secret', $gate->redacted($redactor, 'no secret')->text);
         $this->expectException(Leak::class);
         $gate->redacted($redactor, 'hunter2');
+    }
+
+    public function testAnObjectOnlyTheExtensionMakesIsNotMadeAgainByItsConstructor(): void
+    {
+        foreach ([InvalidRule::known(), (new Gate([]))->check('x')] as $made) {
+            try {
+                (new ReflectionMethod($made, '__construct'))->invoke($made);
+                self::fail($made::class . ' was made again');
+            } catch (Error $error) {
+                self::assertSame(Error::class, $error::class);
+                self::assertSame('the object is not made: only the extension makes one', $error->getMessage());
+            }
+        }
     }
 
     public function testAChecksumThereIsNoneOfIsAValueErrorInTheEnginesWords(): void
