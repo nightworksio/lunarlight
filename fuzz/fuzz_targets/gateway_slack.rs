@@ -154,10 +154,11 @@ struct Input {
 fn answer(answer: Answer) -> Result<Response, HttpError> {
     match answer {
         Answer::Unanswered(kind) => {
-            let kind = match kind % 4 {
+            let kind = match kind % 5 {
                 0 => UnansweredKind::Refused,
                 1 => UnansweredKind::Unconnected,
                 2 => UnansweredKind::Broken,
+                3 => UnansweredKind::Unsendable,
                 _ => UnansweredKind::TimedOut,
             };
             Err(HttpError::new(kind, &SecretText::plain(API), "fuzzed"))
