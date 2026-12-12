@@ -175,12 +175,13 @@ impl Handshake {
     /// adapter. A sub-protocol is a token (RFC 9110 §5.6.2, which RFC 6455
     /// §4.1 names for it), and its headers are held to what
     /// [`Headers::unsendable`] holds every request's to, a name that is a
-    /// token and a value that is a field-value, no control byte but a tab and
-    /// no space or tab at either end: a host that writes the request itself,
-    /// as a Worker's does, refuses or trims anything else, so one written by
-    /// hand takes no more, and the request stays one request. No header of
-    /// the caller's is one the protocol writes itself, and no secret is sent
-    /// over a socket that is not secured, unless the handshake [allows
+    /// token and a value that is a field-value in ASCII, no control byte but
+    /// a tab, no space or tab at either end and no byte past ASCII: a host
+    /// that writes the request itself, as a Worker's does, refuses, trims or
+    /// re-encodes anything else, so one written by hand takes no more, and
+    /// the request stays one request. No header of the caller's is one the
+    /// protocol writes itself, and no secret is sent over a socket that is
+    /// not secured, unless the handshake [allows
     /// cleartext](Self::cleartext_allowed).
     #[must_use]
     pub fn unsendable(&self) -> Option<String> {
