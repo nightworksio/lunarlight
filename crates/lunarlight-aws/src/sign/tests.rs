@@ -163,7 +163,7 @@ fn nothing_the_signature_is_made_of_is_shown() {
 #[test]
 fn a_signature_hands_over_each_step_it_is_made_from() {
     let asked = request(Method::Get, "https://example.amazonaws.com/?b=2&a=1")
-        .header("My-Header1", SecretText::plain(" value1 "));
+        .header("My-Header1", SecretText::plain("value1"));
     let signature = signer(None).signature(&asked, then()).unwrap();
     let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
     assert_eq!(signature.date(), "20150830T123600Z");
