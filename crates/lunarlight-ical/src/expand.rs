@@ -418,12 +418,11 @@ impl Expanding<'_> {
             (None, None) => Length::Exact(0),
         };
         Ok(match length {
-            Length::Nominal { days, seconds } if days < 0 || seconds < 0 => Length::Nominal {
+            Length::Nominal { days, seconds } => Length::Nominal {
                 days: days.max(0),
                 seconds: seconds.max(0),
             },
             Length::Exact(seconds) => Length::Exact(seconds.max(0)),
-            nominal @ Length::Nominal { .. } => nominal,
         })
     }
 
