@@ -76,6 +76,9 @@
 //!   `x5c` is checked by them ([`jws::Compact::verify_chained`]).
 //! - [`KeyError`] and [`CryptoError`], why a key cannot be read and why a
 //!   port could not do what it was asked.
+//! - [`decode_base64url`], base64url without padding read in the one
+//!   spelling an encoder writes, as a JWS and Web Authentication write
+//!   bytes, so that no value is taken under two.
 //! - [`Parts`], one SHA-256 of a named domain tag and a list of parts, each
 //!   framed as its [`Framing`] says so that no two lists are the same
 //!   bytes, and the [`Digest`] it gives, written as hex whole or half. A
@@ -113,6 +116,7 @@
 
 mod agreement;
 mod algorithm;
+mod base64url;
 mod bucket;
 mod cose;
 pub mod der;
@@ -142,6 +146,7 @@ pub use agreement::{
     AgreementPublicKey,
 };
 pub use algorithm::{Algorithm, Curve, KeyKind};
+pub use base64url::decode_base64url;
 pub use bucket::{bucket, rollout};
 pub use cose::{COSE_KEY_LIMITS, CoseKey};
 pub use error::{CryptoError, KeyError, Reason};
