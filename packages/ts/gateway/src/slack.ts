@@ -16,6 +16,7 @@ import {
     type HttpResponse,
     type Unanswered,
     httpRequest,
+    refusedBeforeSending,
 } from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
 import {
@@ -636,7 +637,7 @@ export class Session {
     #address(answer: HttpResponse | Unanswered): Opened {
         if (typeof answer === 'string') {
             // Neither a request the policy refused nor one no client sends is answered by asking again.
-            return answer === 'refused' || answer === 'unsendable'
+            return refusedBeforeSending(answer)
                 ? { stop: new GatewayError('unreachable') }
                 : { again: undefined };
         }
