@@ -306,7 +306,8 @@ impl Scheme {
     }
 
     /// An HMAC of the body, keyed by a shared secret and written in `header`
-    /// after `prefix`.
+    /// after `prefix`. A hash or an encoding that is null, or left out, is
+    /// SHA-256 or hexadecimal.
     ///
     /// # Errors
     ///
@@ -319,7 +320,10 @@ impl Scheme {
         hash: Option<&Zval>,
         encoding: Option<&Zval>,
     ) -> PhpResult<Self> {
+        // PHP hands a null it is given, or one a call leaves out by naming a
+        // later argument, as a value, which is no case.
         let hash = match hash
+            .filter(|hash| !hash.is_null())
             .map(|hash| php::backed(hash, Hash::CLASS_NAME))
             .transpose()?
             .as_deref()
@@ -329,6 +333,7 @@ impl Scheme {
             Some(other) => return Err(unknown("hash", other)),
         };
         let encoding = match encoding
+            .filter(|encoding| !encoding.is_null())
             .map(|encoding| php::backed(encoding, Encoding::CLASS_NAME))
             .transpose()?
             .as_deref()
