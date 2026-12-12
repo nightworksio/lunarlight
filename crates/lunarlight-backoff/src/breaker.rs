@@ -403,9 +403,9 @@ impl From<Breaker> for Kept {
 
 /// A kept breaker read from an object alone. A struct that derives
 /// `Deserialize` takes one from an array as well, its items read as the
-/// fields in order, where the PHP and TypeScript packages ask for an
-/// object; a kept breaker holds nothing but numbers, so an object at its
-/// top is all that is asked of it.
+/// fields in order, where the TypeScript package asks for an object; a kept
+/// breaker holds nothing but numbers, so an object at its top is all that is
+/// asked of it.
 struct Object(Kept);
 
 impl<'de> Deserialize<'de> for Object {
