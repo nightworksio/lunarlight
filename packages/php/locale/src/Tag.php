@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Lists;
 use Lunarlight\Bytes\Utf8;
 use Lunarlight\Locale\Internal\Cldr;
@@ -12,7 +11,6 @@ use Lunarlight\Locale\Internal\Likely;
 use Lunarlight\Locale\Internal\Names;
 use Lunarlight\Locale\Internal\Registry;
 use Lunarlight\Locale\Internal\Subtags;
-use Lunarlight\Native\Locale\Tag as NativeTag;
 use SensitiveParameter;
 use Stringable;
 
@@ -22,19 +20,13 @@ use Stringable;
  * It is written in the case the RFC recommends, whatever case it was read in, so two tags that
  * differ in case alone are the same text. Its subtags need not exist: {@see Tag::validate()}
  * asks the registry.
- *
- * Where ext-lunarlight of this version is loaded, a tag is the extension's, which answers each
- * question, and the code here reads no tag at all.
  */
 final readonly class Tag implements Stringable
 {
     /** The longest tag that is read, in bytes. The RFC sets no limit, and a tag often comes from a stranger. */
     public const int MOST_BYTES = 128;
 
-    /**
-     * Where the parts of a tag start that is all rest: a grandfathered one, read whole, and the
-     * extension's, which is never read here.
-     */
+    /** Where the parts of a tag start that is all rest: a grandfathered one, read whole. */
     private const array ALL_REST = [0, 0, 0, 0, 0, 0];
 
     /**
@@ -43,14 +35,12 @@ final readonly class Tag implements Stringable
      *                                                    extensions and the rest start: one past
      *                                                    the hyphen that ends the part before. A
      *                                                    tag without a language is all rest.
-     *                                                    Unread, for the extension's tag.
      */
     private function __construct(
         #[SensitiveParameter]
         private string $text,
         #[SensitiveParameter]
         private array $starts,
-        private ?NativeTag $native = null,
     ) {}
 
     /**
@@ -61,27 +51,11 @@ final readonly class Tag implements Stringable
      */
     public static function parse(#[SensitiveParameter] string $text): self
     {
-        return Extension::answers('locale') ? self::fromNative(NativeTag::parse($text)) : self::read($text);
+        return self::read($text);
     }
 
     /**
-     * @internal The tag the extension read, which answers for it.
-     */
-    public static function fromNative(NativeTag $tag): self
-    {
-        return new self((string) $tag, self::ALL_REST, $tag);
-    }
-
-    /**
-     * @internal The tag the extension answers for, where it does.
-     */
-    public function native(): ?NativeTag
-    {
-        return $this->native;
-    }
-
-    /**
-     * @internal `text` as this package reads it, without the extension.
+     * @internal What {@see Tag::parse()} answers, for the package's own code.
      *
      * @throws TagError where `text` is not a language tag
      */
@@ -110,50 +84,30 @@ final readonly class Tag implements Stringable
      */
     public function language(): ?string
     {
-        if ($this->native !== null) {
-            return $this->native->language();
-        }
-
         return $this->part(0, $this->starts[0]);
     }
 
     /** The extended language: `yue` of `zh-yue`. */
     public function extlang(): ?string
     {
-        if ($this->native !== null) {
-            return $this->native->extlang();
-        }
-
         return $this->part($this->starts[0], $this->starts[1]);
     }
 
     /** The script: `Hant` of `zh-Hant-TW`. */
     public function script(): ?string
     {
-        if ($this->native !== null) {
-            return $this->native->script();
-        }
-
         return $this->part($this->starts[1], $this->starts[2]);
     }
 
     /** The region: `BE` of `nl-BE`, `419` of `es-419`. */
     public function region(): ?string
     {
-        if ($this->native !== null) {
-            return $this->native->region();
-        }
-
         return $this->part($this->starts[2], $this->starts[3]);
     }
 
     /** @return list<string> the variants: `1996` of `de-1996` */
     public function variants(): array
     {
-        if ($this->native !== null) {
-            return $this->native->variants();
-        }
-
         $variants = $this->part($this->starts[3], $this->starts[4]);
 
         return $variants === null ? [] : explode('-', $variants);
@@ -162,20 +116,12 @@ final readonly class Tag implements Stringable
     /** The extensions, as they are written: `u-ca-buddhist` of `th-u-ca-buddhist`. */
     public function extensions(): ?string
     {
-        if ($this->native !== null) {
-            return $this->native->extensions();
-        }
-
         return $this->part($this->starts[4], $this->starts[5]);
     }
 
     /** What is for private use, with its `x`: `x-ours` of `en-x-ours`. */
     public function privateUse(): ?string
     {
-        if ($this->native !== null) {
-            return $this->native->privateUse();
-        }
-
         $rest = $this->rest();
 
         return $rest !== null && str_starts_with($rest, 'x') ? $rest : null;
@@ -191,10 +137,6 @@ final readonly class Tag implements Stringable
      */
     public function canonical(): self
     {
-        if ($this->native !== null) {
-            return self::fromNative($this->native->canonical());
-        }
-
         $text = $this->replaced();
         try {
             return self::read(Registry::replacement('tag', $text) ?? $text);
@@ -211,20 +153,6 @@ final readonly class Tag implements Stringable
      * @throws TagError of {@see Fault::Unregistered}, with the first subtag that does not exist
      */
     public function validate(): void
-    {
-        if ($this->native !== null) {
-            $this->native->validate();
-        } else {
-            $this->registered();
-        }
-    }
-
-    /**
-     * What {@see Tag::validate()} asks, by the package's own code.
-     *
-     * @throws TagError of {@see Fault::Unregistered}, with the first subtag that does not exist
-     */
-    private function registered(): void
     {
         $subtags = [['language', $this->language()], ['script', $this->script()], ['region', $this->region()]];
         foreach ($this->variants() as $variant) {
@@ -261,7 +189,7 @@ final readonly class Tag implements Stringable
      */
     public function maximize(): self
     {
-        return $this->native === null ? Likely::maximize($this) : self::fromNative($this->native->maximize());
+        return Likely::maximize($this);
     }
 
     /**
@@ -276,7 +204,7 @@ final readonly class Tag implements Stringable
      */
     public function minimize(): self
     {
-        return $this->native === null ? Likely::minimize($this) : self::fromNative($this->native->minimize());
+        return Likely::minimize($this);
     }
 
     /**
@@ -291,7 +219,7 @@ final readonly class Tag implements Stringable
      */
     public function englishName(): ?string
     {
-        return $this->native === null ? Names::english($this) : $this->native->englishName();
+        return Names::english($this);
     }
 
     /**
@@ -301,7 +229,7 @@ final readonly class Tag implements Stringable
      */
     public function ownName(): ?string
     {
-        return $this->native === null ? Names::own($this) : $this->native->ownName();
+        return Names::own($this);
     }
 
     /**
@@ -314,11 +242,6 @@ final readonly class Tag implements Stringable
      */
     public static function named(#[SensitiveParameter] string $name): ?self
     {
-        if (Extension::answers('locale')) {
-            $native = NativeTag::named($name);
-
-            return $native === null ? null : self::fromNative($native);
-        }
         $key = Names::named($name);
 
         return $key === null ? null : self::read($key);
@@ -334,12 +257,6 @@ final readonly class Tag implements Stringable
      * right, since an answer is needed and that is what a page assumes without one.
      */
     public function direction(): Direction
-    {
-        return $this->native === null ? $this->ownDirection() : Direction::from($this->native->direction());
-    }
-
-    /** Which way the language is written, as this package reads it. */
-    private function ownDirection(): Direction
     {
         try {
             $script = Likely::maximize($this)->script();

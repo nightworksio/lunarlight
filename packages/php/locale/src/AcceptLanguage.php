@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace Lunarlight\Locale;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Lists;
-use Lunarlight\Native\Locale\AcceptLanguage as NativeAcceptLanguage;
 use SensitiveParameter;
 
 /**
  * What an `Accept-Language` header asks for (RFC 9110, 12.5.4).
- *
- * Where ext-lunarlight of this version is loaded, the extension reads the header and chooses.
  */
 final readonly class AcceptLanguage
 {
@@ -28,7 +24,6 @@ final readonly class AcceptLanguage
         private array $ranges,
         #[SensitiveParameter]
         private array $refused,
-        private ?NativeAcceptLanguage $native = null,
     ) {}
 
     /**
@@ -40,24 +35,6 @@ final readonly class AcceptLanguage
      * language it asks for.
      */
     public static function read(#[SensitiveParameter] string $header): self
-    {
-        return Extension::answers('locale')
-            ? self::fromNative(NativeAcceptLanguage::read($header))
-            : self::own($header);
-    }
-
-    /** The header the extension read, which answers for it. */
-    private static function fromNative(NativeAcceptLanguage $native): self
-    {
-        return new self(
-            array_map(Range::fromNative(...), $native->ranges()),
-            array_map(Range::fromNative(...), $native->refused()),
-            $native,
-        );
-    }
-
-    /** What {@see AcceptLanguage::read()} answers, by the package's own code. */
-    private static function own(#[SensitiveParameter] string $header): self
     {
         $entries = [];
         foreach (\array_slice(explode(',', $header), 0, self::MOST_ENTRIES) as $text) {
@@ -115,15 +92,10 @@ final readonly class AcceptLanguage
      */
     public function lookup(#[SensitiveParameter] array $available): ?Tag
     {
-        if ($this->native === null) {
-            return Languages::lookup(
-                $this->ranges,
-                Lists::filter($available, fn(Tag $tag): bool => !$this->refuses($tag)),
-            );
-        }
-        $chosen = $this->native->lookup(Languages::tags($available));
-
-        return $chosen === null ? null : Languages::handed($chosen, $available);
+        return Languages::lookup(
+            $this->ranges,
+            Lists::filter($available, fn(Tag $tag): bool => !$this->refuses($tag)),
+        );
     }
 
     /**

@@ -42,13 +42,6 @@ A `TagError` carries a `Fault`, whose value is the kind the error has in
 every language: `too_long`, `malformed`, `repeated`, `unregistered`,
 `unspellable` or `no_likely_subtags`.
 
-## With ext-lunarlight
-
-Where `ext-lunarlight` is loaded and carries `locale` at this package's
-version, the extension reads, matches and spells, and this package's classes
-hold its objects. Anywhere else, as on NativePHP mobile, the package's own
-PHP answers the same. Nothing in an application changes between the two.
-
 ## Data
 
 The data is that of `crates/lunarlight-locale/data/`, built into the
