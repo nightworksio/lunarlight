@@ -640,7 +640,7 @@ the architecture table lands with the crate.
       of its own. Nor a consumer's own wording of an error: the error
       holds what it is worded from.
 
-- [ ] **P9.46 A `Link` field read as it is written.** (agent:
+- [x] **P9.46 A `Link` field read as it is written.** (agent:
       `lunarlight-extractor`, S, then `lunarlight-bindings` for the TS
       twin) Asked 2026-12-11 by a consumer that judges each target
       itself, so a bad `next` target reaches it to refuse in its own words
@@ -655,7 +655,7 @@ the architecture table lands with the crate.
       It keeps the 16 KiB and 64-link bound of the others (owner). With
       `Response`'s reading of it, the TS twin and vectors.
 
-- [ ] **P9.47 More a consumer's move needs.** (agent:
+- [x] **P9.47 More a consumer's move needs.** (agent:
       `lunarlight-extractor`, M) Asked 2026-12-11, each opt-in with the
       defaults unchanged:
       - store-sqlite: a column refused for what it holds (neither an
@@ -681,7 +681,7 @@ the architecture table lands with the crate.
       is atomic only as the wrapper makes it. A host with no such object
       would make it a port of its own.
 
-- [ ] **P9.48 Four more a consumer's move needs.** (agent:
+- [x] **P9.48 Four more a consumer's move needs.** (agent:
       `lunarlight-extractor`, M) Asked 2026-12-12, each opt-in with the
       defaults unchanged:
       - oauth: `Held::current_at(Timestamp)`, whether a held token is
