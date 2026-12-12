@@ -572,13 +572,14 @@ impl Scanner<'_> {
                     .or_else(|| group(Some(tree), Delimiter::Parenthesis))
             })
             .unwrap_or_default();
-        let mut start = 0;
+        // Each part is read from what is left past the comma before it, so
+        // the reading moves forward by what it slices off, never by an index
+        // it works out, and ends where no token is left.
+        let mut rest = body.as_slice();
         let mut open = Vec::new();
-        while start < body.len() {
-            let end = type_end(&body, start);
-            let part = body
-                .get(after_prelude(&body, start)..end)
-                .unwrap_or_default();
+        while let [_, ..] = rest {
+            let end = type_end(rest, 0);
+            let part = rest.get(after_prelude(rest, 0)..end).unwrap_or_default();
             let carried = if enumerated {
                 part.iter()
                     .find_map(|tree| match tree {
@@ -598,7 +599,10 @@ impl Scanner<'_> {
                         .join(" "),
                 );
             }
-            start = end + 1;
+            rest = rest
+                .get(end..)
+                .and_then(|comma| comma.get(1..))
+                .unwrap_or_default();
         }
         if !open.is_empty() {
             self.find(
