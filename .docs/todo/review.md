@@ -631,3 +631,9 @@ taken until they do.
       bytes' README names 6 of the packages that use it. Change: a
       `SecretText` question and one taking-out in `secret`, one reader in
       an L0 crate, and the README listing every user.
+- [ ] **Q18.20 Copies the Q18.15 work saw.** (S) crypto's `agreement`,
+      `jwk`, `jws`, `push` and `vapid` decode base64url inline beside
+      `decode_base64url`; token and webauthn each keep an `encoded`
+      wrapper below the helper floor; forge `repository.rs` has the doc
+      comment of `segment` above `numbered`. Change: crypto calls its own
+      decoder, the two wrappers go, and each comment sits on its item.
