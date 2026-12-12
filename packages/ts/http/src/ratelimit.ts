@@ -8,12 +8,12 @@
 // read exactly as it is written, as `units` reads a number of a unit in decimal, and not through a
 // double, so every language reads the same wait.
 
-import { LATEST_TIMESTAMP, longerThan } from '@nightworksio/lunarlight-bytes';
+import { LATEST_INSTANT, longerThan, nanosAt } from '@nightworksio/lunarlight-bytes';
 import { readDecimalDuration } from '@nightworksio/lunarlight-units';
 
 import { httpDate } from './date.ts';
 import { type Headers, NANOS, header } from './retry.ts';
-import { type Timestamp, timestamp } from './timestamp.ts';
+import { timestamp } from './timestamp.ts';
 import { trimmed } from './trim.ts';
 
 /**
@@ -29,9 +29,6 @@ const MOST = 64;
  * way.
  */
 const MOMENT_FROM = 1_000_000_000n * NANOS;
-
-/** The first moment past the latest timestamp the Rust crate holds, in nanoseconds. */
-const PAST_LATEST = BigInt(LATEST_TIMESTAMP + 1) * NANOS;
 
 /** The largest count, as the Rust crate holds one in 64 bits. */
 const MOST_COUNT = 18_446_744_073_709_551_615n;
@@ -84,26 +81,28 @@ function resetOf(headers: Headers, name: string): bigint | undefined {
     const number = decimal(text);
     if (number === undefined) {
         const date = httpDate(text);
-        const moment = timestamp(text) ?? (date === undefined ? undefined : [date, 0]);
+        const moment = timestamp(text) ?? (date === undefined ? undefined : nanosAt(date));
         return moment === undefined ? undefined : until(headers, moment);
     }
     const length = readDecimalDuration(number, 's');
     if (length === undefined || length < MOMENT_FROM) {
         return length;
     }
-    if (length >= PAST_LATEST) {
-        return undefined;
-    }
-    return until(headers, [Number(length / NANOS), Number(length % NANOS)]);
+    // A moment past the last one the Rust crate holds is no moment it reads.
+    return length > LATEST_INSTANT ? undefined : until(headers, length);
 }
 
 /**
- * How long from the response's `Date` until `moment`, in nanoseconds: nothing where it has no
- * `Date` or the moment is before it.
+ * How long from the response's `Date` until `moment`, nanoseconds since 1970, in nanoseconds:
+ * nothing where it has no `Date` or the moment is before it.
  */
-function until(headers: Headers, [at, nanos]: Timestamp): bigint | undefined {
+function until(headers: Headers, moment: bigint): bigint | undefined {
     const date = httpDate(header(headers, 'date') ?? '');
-    return date === undefined || at < date ? undefined : BigInt(at - date) * NANOS + BigInt(nanos);
+    if (date === undefined) {
+        return undefined;
+    }
+    const wait = moment - nanosAt(date);
+    return wait < 0n ? undefined : wait;
 }
 
 /** The wait `text` names in seconds, whole or with a fraction, `30` or `1.5`, in nanoseconds. */

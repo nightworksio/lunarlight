@@ -105,6 +105,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
      * `since`, GitLab's `updated_after`.
      *
      * @throws {ForgeError} `unsupported` where it is not a listing of issues
+     * @throws {RangeError} where `moment` is an Invalid Date, which is no moment
      */
     since(moment: Moment | Date): Listing<T> {
         if (this.#since === undefined) {

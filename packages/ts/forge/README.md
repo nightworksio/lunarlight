@@ -123,8 +123,9 @@ Every answer is read as strictly as the Rust crate reads it: a member it
 reads written twice, of another type, or `null` where none may be, is
 `malformed`. Every time is a `Moment`, to the nanosecond, read from RFC 3339
 and its annotations by the http package's `timestamp` and written back in
-UTC; `toDate()` gives it to the
-millisecond, the most a `Date` holds, and leaves the rest of the second out.
+UTC. Its `epochNanoseconds` are the nanoseconds since 1970 in a `bigint`, as
+`Temporal.Instant` holds them; `toDate()` gives it to the millisecond, the
+most a `Date` holds, and leaves the rest of the second out.
 A number past 2^53 − 1 (`MOST_NUMBER`), which a number cannot hold exactly,
 is `malformed` in an answer and refused when asked for: an issue's, a pull
 request's or a label's as `bad_name`, as one that is not a whole number of

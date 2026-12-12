@@ -1,6 +1,13 @@
 // A moment to the nanosecond, read from RFC 3339 and written back in UTC as the Rust crate writes it.
 
-import { civil, trimmedEnd } from '@nightworksio/lunarlight-bytes';
+import {
+    civil,
+    dateAt,
+    epochNanos,
+    nanosPast,
+    secondIn,
+    trimmedEnd,
+} from '@nightworksio/lunarlight-bytes';
 import { timestamp } from '@nightworksio/lunarlight-http';
 
 /**
@@ -12,36 +19,38 @@ import { timestamp } from '@nightworksio/lunarlight-http';
  * milliseconds, and a forge may write nanoseconds.
  */
 export class Moment {
-    /** The whole seconds since 1970 began, in UTC. */
-    readonly seconds: number;
-    /** The nanoseconds after them, from 0 to 999 999 999. */
-    readonly nanos: number;
+    /**
+     * The nanoseconds since 1970 began, in UTC, as `Temporal.Instant` holds them and as every
+     * package holds an instant to the nanosecond.
+     */
+    readonly epochNanoseconds: bigint;
 
-    private constructor(seconds: number, nanos: number) {
-        this.seconds = seconds;
-        this.nanos = nanos;
+    private constructor(epochNanoseconds: bigint) {
+        this.epochNanoseconds = epochNanoseconds;
     }
 
     /**
      * The moment `text` writes, as RFC 3339 does, with any offset, read by `timestamp` of the http
-     * package, as every package reads one; a second of 60 is read as 59. Nothing where it writes none, or one before -009999-01-02T01:59:59Z or after
-     * 9999-12-30T22:00:00.999999999Z.
+     * package, as every package reads one; a second of 60 is read as 59. Nothing where it writes
+     * none, or one before -009999-01-02T01:59:59Z or after 9999-12-30T22:00:00.999999999Z.
      */
     static parse(text: string): Moment | undefined {
         const read = timestamp(text);
-        return read === undefined ? undefined : new Moment(...read);
+        return read === undefined ? undefined : new Moment(read);
     }
 
-    /** The moment `at` is, to the millisecond it holds. */
+    /**
+     * The moment `at` is, to the millisecond it holds.
+     *
+     * @throws {RangeError} where `at` is an Invalid Date, which is no moment
+     */
     static of(at: Date): Moment {
-        const milliseconds = at.getTime();
-        const seconds = Math.floor(milliseconds / 1_000);
-        return new Moment(seconds, (milliseconds - seconds * 1_000) * 1_000_000);
+        return new Moment(epochNanos(at));
     }
 
     /** The moment, to the millisecond: any nanoseconds after it are left out. */
     toDate(): Date {
-        return new Date(this.seconds * 1_000 + Math.floor(this.nanos / 1_000_000));
+        return dateAt(this.epochNanoseconds);
     }
 
     /**
@@ -49,14 +58,15 @@ export class Moment {
      * its second, where it has one, without the zeros at its end.
      */
     toString(): string {
-        const within = floorMod(this.seconds, 86_400);
-        const [year, month, day] = civil((this.seconds - within) / 86_400);
+        const seconds = secondIn(this.epochNanoseconds);
+        const within = floorMod(seconds, 86_400);
+        const [year, month, day] = civil((seconds - within) / 86_400);
         const date =
             year < 0 ? `-${String(-year).padStart(6, '0')}` : String(year).padStart(4, '0');
         const time = [month, day, Math.trunc(within / 3_600), Math.trunc((within % 3_600) / 60)]
             .concat(within % 60)
             .map((part) => String(part).padStart(2, '0'));
-        const fraction = trimmedEnd(String(this.nanos).padStart(9, '0'), '0');
+        const fraction = trimmedEnd(String(nanosPast(this.epochNanoseconds)).padStart(9, '0'), '0');
         const second = fraction === '' ? '' : `.${fraction}`;
         return `${date}-${time.slice(0, 2).join('-')}T${time.slice(2).join(':')}${second}Z`;
     }

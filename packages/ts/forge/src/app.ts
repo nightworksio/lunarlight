@@ -1,7 +1,7 @@
 // A GitHub App's installation tokens, as the Rust crate's `app` module holds them: the JWT the app
 // asserts itself with, its installation looked up, and a token asked for it and read.
 
-import { longerThan, lower, utf8 } from '@nightworksio/lunarlight-bytes';
+import { longerThan, lower, secondIn, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     JwtClaims,
     type PrivateKey,
@@ -158,11 +158,10 @@ export class App {
         if (this.#issuer === '') {
             throw new ForgeError('empty');
         }
-        const issued = moment.seconds - APP_JWT_BACKDATED;
-        const ends = moment.seconds + this.#lasts;
-        // Asked the other way round, a moment of an Invalid Date, whose seconds are no number, is
-        // past what a timestamp holds too, as the crate holds no time that is none.
-        if (!(issued >= EARLIEST_TIMESTAMP && ends <= LATEST_TIMESTAMP)) {
+        const second = secondIn(moment.epochNanoseconds);
+        const issued = second - APP_JWT_BACKDATED;
+        const ends = second + this.#lasts;
+        if (issued < EARLIEST_TIMESTAMP || ends > LATEST_TIMESTAMP) {
             throw new ForgeError('unsigned');
         }
         return new JwtClaims()

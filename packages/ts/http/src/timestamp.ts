@@ -3,15 +3,14 @@
 // A service writes a moment this way in a rate limit's reset, and an API in its answers, so every
 // package that reads one reads it here and reads it alike.
 
-import { days, EARLIEST_TIMESTAMP, LATEST_TIMESTAMP } from '@nightworksio/lunarlight-bytes';
+import {
+    days,
+    EARLIEST_TIMESTAMP,
+    LATEST_TIMESTAMP,
+    nanosAt,
+} from '@nightworksio/lunarlight-bytes';
 
 import { longestOf } from './date.ts';
-
-/**
- * A moment: its whole seconds since 1970, and the nanoseconds after them. Two numbers, because a
- * float holds no nanoseconds this far from 1970, and a `Date` no more than milliseconds.
- */
-export type Timestamp = readonly [seconds: number, nanos: number];
 
 // The earliest moment that is read, -009999-01-02T01:59:59Z, and the last second, 9999-12-30T22:00:00Z,
 // are the bounds of the Rust crate's timestamps, held once in `bytes`.
@@ -68,12 +67,13 @@ const VALUE = /[0-9A-Za-z]/;
 
 /**
  * The moment `text` names, as RFC 3339 writes one with what ISO 8601 also allows of it and any
- * RFC 9557 annotations: its seconds since 1970 and the nanoseconds after them, from 0 to
- * 999 999 999. A second of 60, a leap second, is read as 59, as the Rust crate reads one. Nothing
- * where it names none with an offset, or one before {@link EARLIEST_TIMESTAMP} or after the last
- * nanosecond of {@link LATEST_TIMESTAMP}.
+ * RFC 9557 annotations: the nanoseconds since 1970 in a `bigint`, as `Temporal.Instant` holds them,
+ * since a float holds no nanoseconds this far from 1970 and a `Date` no more than milliseconds. A
+ * second of 60, a leap second, is read as 59, as the Rust crate reads one. Nothing where it names
+ * none with an offset, or one before {@link EARLIEST_TIMESTAMP} or after the last nanosecond of
+ * {@link LATEST_TIMESTAMP}.
  */
-export function timestamp(text: string): Timestamp | undefined {
+export function timestamp(text: string): bigint | undefined {
     const found = TIMESTAMP.exec(text);
     if (found === null || !annotated(found[19] ?? '')) {
         return undefined;
@@ -108,7 +108,9 @@ export function timestamp(text: string): Timestamp | undefined {
     const at = days(y, mo, d) * 86_400 + h * 3600 + mi * 60 + Math.min(s, 59) - offset;
     // A year of six digits may be far past either end, and is not read: the Rust crate holds no
     // such moment.
-    return at < EARLIEST_TIMESTAMP || at > LATEST_TIMESTAMP ? undefined : [at, nanosOf(found[11])];
+    return at < EARLIEST_TIMESTAMP || at > LATEST_TIMESTAMP
+        ? undefined
+        : nanosAt(at) + BigInt(nanosOf(found[11]));
 }
 
 /**

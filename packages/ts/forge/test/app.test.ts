@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 
+import { secondIn } from '@nightworksio/lunarlight-bytes';
 import { CryptoError, type Sign } from '@nightworksio/lunarlight-crypto';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { describe, expect, test } from 'vitest';
@@ -56,7 +57,7 @@ describe('an app', () => {
         const now = at('2026-11-16T12:00:00.750Z');
         const exp = (lasts: number): number =>
             (claims(App.of('1').lasting(lasts).signingInput(now)) as { exp: number }).exp -
-            now.seconds;
+            secondIn(now.epochNanoseconds);
         expect([exp(120), exp(120.9), exp(3600), exp(0), exp(-5), exp(Number.NaN)]).toEqual([
             120, 120, 600, 1, 1, 1,
         ]);
@@ -69,11 +70,14 @@ describe('an app', () => {
             'unsigned',
         );
         expect(kindOf(() => App.of('1').signingInput(at('9999-12-30T22:00:00Z')))).toBe('unsigned');
-        // An Invalid Date is no time, and no JWT is signed at it.
-        const none = Moment.of(new Date(Number.NaN));
-        expect(kindOf(() => App.of('1').signingInput(none))).toBe('unsigned');
+        // An Invalid Date is no time, and no moment is made of it to sign a JWT at.
+        expect(() => Moment.of(new Date(Number.NaN))).toThrow(RangeError);
         const never = await App.of('1')
-            .sign(() => Promise.resolve(new Uint8Array()), undefined as never, none)
+            .sign(
+                () => Promise.resolve(new Uint8Array()),
+                undefined as never,
+                at('9999-12-30T22:00:00Z'),
+            )
             .catch((error: unknown) => (error as ForgeError).kind);
         expect(never).toBe('unsigned');
         const refused = new ForgeError('unsigned');

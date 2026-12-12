@@ -135,4 +135,4 @@ export {
     unansweredSays,
     unsent,
 } from './unanswered.ts';
-export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, type Timestamp, timestamp } from './timestamp.ts';
+export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, timestamp } from './timestamp.ts';

@@ -58,7 +58,7 @@ const page = {
     body: '',
 } as const;
 linksOf(page)[0]?.is('next'); // true, and its target() a SecretText
-timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
+timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
 ```
 
 - `httpDate` reads the form every sender writes (RFC 9110, section 5.6.7),
@@ -142,9 +142,9 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // [1767222000, 500000000]
   held to the page's origin, or a `NextPageError` that names the origin
   it is at; one with a login in it is at none.
 - `timestamp` reads an RFC 3339 timestamp, with what ISO 8601 also allows of
-  it and any RFC 9557 annotations, as its seconds since 1970 and the
-  nanoseconds after them: a float holds no nanoseconds this far from 1970,
-  and a `Date` no more than milliseconds. It reads the moments the Rust crate
+  it and any RFC 9557 annotations, as the nanoseconds since 1970 in a
+  `bigint`, as `Temporal.Instant` holds them: a float holds no nanoseconds
+  this far from 1970, and a `Date` no more than milliseconds. It reads the moments the Rust crate
   holds, from `EARLIEST_TIMESTAMP` to the last nanosecond of
   `LATEST_TIMESTAMP`, and a leap second as the second before. A rate limit's
   reset is read with it, and a package reads an API's moments with it.

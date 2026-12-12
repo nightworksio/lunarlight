@@ -631,9 +631,8 @@ describe('a moment', () => {
     test('is one with a date', () => {
         const at = new Date(Date.UTC(1969, 11, 31, 23, 59, 59, 250));
         const moment = Moment.of(at);
-        expect([moment.seconds, moment.nanos, moment.toString()]).toEqual([
-            -1,
-            250_000_000,
+        expect([moment.epochNanoseconds, moment.toString()]).toEqual([
+            -750_000_000n,
             '1969-12-31T23:59:59.25Z',
         ]);
         expect(moment.toDate()).toEqual(at);
