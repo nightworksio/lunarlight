@@ -179,7 +179,7 @@ impl Shape {
     /// An `InvalidRule`, which none of them is.
     pub fn standard() -> PhpResult<Vec<Self>> {
         let names = bridge::standard().map_err(|failure| invalid(&failure))?;
-        let names: Vec<String> = serde_json::from_str(&names).map_err(json::unreadable)?;
+        let names: Vec<String> = json::typed(names)?;
         Ok(names
             .into_iter()
             .enumerate()

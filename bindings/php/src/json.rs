@@ -13,6 +13,12 @@ use serde_json::Value;
 
 use crate::failure;
 
+#[cfg(any(
+    feature = "locale",
+    feature = "messageformat",
+    feature = "statement",
+    feature = "webhook"
+))]
 /// The JSON the bridge answered, read.
 ///
 /// # Errors
@@ -35,13 +41,6 @@ pub(crate) fn typed<T: DeserializeOwned>(answer: impl AsRef<[u8]>) -> Result<T, 
 
 /// What an answer of the bridge that cannot be read is refused with.
 const UNREAD: &str = "the bridge's answer cannot be read";
-
-#[cfg(feature = "redact")]
-/// That what the bridge answered cannot be read as JSON of the shape it
-/// writes, which it never answers: an `Error`.
-pub(crate) fn unreadable(error: serde_json::Error) -> PhpException {
-    failure::failed(UNREAD, error)
-}
 
 #[cfg(feature = "messageformat")]
 /// The JSON the bridge answered, as `json_decode($json, true)` reads it.

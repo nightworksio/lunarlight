@@ -13,12 +13,22 @@ use ext_php_rs::exception::PhpException;
 use ext_php_rs::types::{ArrayKey, ZendHashTable, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 use lunarlight_bridge::redact::{MOST_VALUES, Redactor};
+use serde::Deserialize;
 use serde_json::{Map, Number, Value};
 
 use super::TooMany;
-use super::redactor::{fired, redacted, text};
+use super::redactor::{redacted, text};
 use super::{Fired, Report};
 use crate::{failure, json, php};
+
+/// What the bridge answers of a value of one field, `{ "value", "report" }`.
+#[derive(Deserialize)]
+struct Valued {
+    /// The field, as the rules left it.
+    value: Map<String, Value>,
+    /// What fired.
+    report: Fired,
+}
 
 /// How deep a value is read. What is deeper is removed.
 const DEEPEST: usize = 256;
@@ -219,14 +229,9 @@ impl<'a> Walk<'a> {
             .engine
             .value(&field.to_string())
             .map_err(|_| too_many())?;
-        let answer = json::read(&answer)?;
-        let answered = answer
-            .get("value")
-            .and_then(Value::as_object)
-            .and_then(|fields| fields.values().next())
-            .cloned()
-            .unwrap_or(Value::Null);
-        Ok((answered, fired(answer.get("report"))?))
+        // The engine answers an object of one field for one.
+        let Valued { value, report } = json::typed(answer)?;
+        Ok((value.into_values().next().unwrap_or_default(), report))
     }
 
     /// The marker of a value that could not be read to its end.

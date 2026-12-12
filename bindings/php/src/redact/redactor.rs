@@ -7,6 +7,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use lunarlight_bridge::redact as bridge;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Fired, Keys, Report, Shape, invalid, value};
@@ -185,22 +186,19 @@ fn known_value(value: &Zval) -> PhpResult<Option<String>> {
         .map_err(|_| not_text("a known value"))
 }
 
-/// What the bridge answers of a text: what is left of it, and what fired.
-pub(super) fn text(engine: &bridge::Redactor, text: &str) -> PhpResult<(String, Fired)> {
-    let answer = json::read(&engine.text(text))?;
-    let left = answer
-        .get("text")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    Ok((left.to_owned(), fired(answer.get("report"))?))
+/// What the bridge answers of a text, `{ "text", "report" }`.
+#[derive(Deserialize)]
+struct Texted {
+    /// What is left of the text.
+    text: String,
+    /// What fired.
+    report: Fired,
 }
 
-/// What fired, as the bridge reports it.
-pub(super) fn fired(report: Option<&Value>) -> PhpResult<Fired> {
-    report.map_or_else(
-        || Ok(Fired::new()),
-        |report| serde_json::from_value(report.clone()).map_err(json::unreadable),
-    )
+/// What the bridge answers of a text: what is left of it, and what fired.
+pub(super) fn text(engine: &bridge::Redactor, text: &str) -> PhpResult<(String, Fired)> {
+    let Texted { text, report } = json::typed(engine.text(text))?;
+    Ok((text, report))
 }
 
 /// That `what` is not UTF-8, which is all the engine's rules are made of.
@@ -231,7 +229,7 @@ pub(super) fn redacted(
         let mut stream = engine.stream(Some(text.len().max(64 * 1024)));
         let mut out = stream.push(text);
         out.extend(stream.finish());
-        (out, fired(Some(&json::read(&stream.report())?))?)
+        (out, json::typed(stream.report())?)
     };
     report.add(&fired);
     Ok(redacted)
@@ -288,7 +286,7 @@ impl Stream {
             .report
             .try_extract::<ClassRefMut<Report>>()
             .map_err(PhpException::from)?;
-        let fired = fired(Some(&json::read(&self.engine.report())?))?;
+        let fired: Fired = json::typed(self.engine.report())?;
         report.0.clear();
         report.add(&fired);
         Ok(())
