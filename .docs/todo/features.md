@@ -9,7 +9,7 @@ are taken in that order; the shared helpers after them are taken as agents
 free up, side by side where their files are disjoint. A new crate's row in
 the architecture table lands with the crate.
 
-- [ ] **P9.1 Placeholders in every catalog syntax.** (agent:
+- [x] **P9.1 Placeholders in every catalog syntax.** (agent:
       `lunarlight-extractor`, M) A module of `messageformat` (L2), Rust
       only, for Reef's R2.3: a message read as its text and its
       placeholders, each with its syntax and its bytes, for ICU and MF2
@@ -33,7 +33,7 @@ the architecture table lands with the crate.
       The hard part: printf's grammar (positions, flags, `%%`), Laravel's
       `:name` beside a colon in prose, and each placeholder's bytes exact,
       so that a writer can put it back.
-- [ ] **P9.2 `llm`: requests to language models that answer to a JSON
+- [x] **P9.2 `llm`: requests to language models that answer to a JSON
       schema.** (agent: `lunarlight-extractor`, M) A new L2 component,
       Rust only and sans-IO, for Reef's R3.3: a request that asks a model
       for an answer within a JSON schema, as a value over `http` with its
@@ -52,7 +52,7 @@ the architecture table lands with the crate.
       default, a body that may echo the prompt so that a failure quotes it
       withheld, and Bedrock's signature, which is `aws`'s, in the same
       layer, so the caller signs that request.
-- [ ] **P9.3 Files on a branch, a store in one, and CI state.** (agent:
+- [x] **P9.3 Files on a branch, a store in one, and CI state.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, L) For Reef's
       R3.5 and R4.3. `forge` (L2) gains branch file writes for GitHub,
       GitLab and Forgejo as sans-IO requests: a file read with its blob
@@ -83,7 +83,7 @@ the architecture table lands with the crate.
       `store-forge` retries a refused write at once, at most five times,
       and escapes every byte of a key but `a-z 0-9 - _`, capitals
       included, so a checkout is right on any file system.
-- [ ] **P9.4 `token`: short signed tokens.** (agent:
+- [x] **P9.4 `token`: short signed tokens.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
       component with PHP and TS twins, for Reef's R5.2 and four other
       projects in three languages: a magic link, an invite or a consent value as a
@@ -102,7 +102,7 @@ the architecture table lands with the crate.
       (key id, purpose, issued, expires, nonce, subject, signature), the
       key deciding the algorithm, behind a versioned prefix a secret
       scanner can spot, which `redact` recognises in every language.
-- [ ] **P9.5 `mail` through HTTP APIs.** (agent: `lunarlight-extractor`,
+- [x] **P9.5 `mail` through HTTP APIs.** (agent: `lunarlight-extractor`,
       then `lunarlight-bindings`, M) A `vendors` module of `mail` (L2), as
       `oauth` has one, with a TS twin, since a Worker sends through an API
       and not through SMTP; for Reef's R5.2: a message written once and
@@ -114,7 +114,7 @@ the architecture table lands with the crate.
       signs that request; Graph takes an OAuth token the caller passes in;
       each vendor caps recipients and size in its own way; and an API key
       is a secret.
-- [ ] **P9.6 What a language is called and how it is written.** (agent:
+- [x] **P9.6 What a language is called and how it is written.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) For Reef's
       R5.3, in `locale` (L1) and `messageformat` (L2), each with its PHP
       and TS twins: a language's names from CLDR, its writing direction,
@@ -136,7 +136,7 @@ the architecture table lands with the crate.
       direction comes from the script, which the likely subtags give; and
       the deprecated two-letter codes (`iw`, `in`, `ji`, `jw`, `mo`) are
       not ISO 639-1 codes.
-- [ ] **P9.7 VAPID and `webpush`.** (agent: `lunarlight-extractor`, then
+- [x] **P9.7 VAPID and `webpush`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) VAPID (RFC 8292) in `crypto` (L1): the
       token signed with ES256 through `Signer`, its `aud` the endpoint's
       origin, an expiry within 24 hours and a `sub` that is a `mailto:` or
@@ -182,7 +182,7 @@ the architecture table lands with the crate.
       The hard part: Greece is `EL` in a VAT number and `GR` in ISO 3166,
       a Dutch VAT number has two checksums, and a phone number is read
       without per-country metadata tables.
-- [ ] **P9.11 A circuit breaker.** (agent: `lunarlight-extractor`, then
+- [x] **P9.11 A circuit breaker.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) `backoff` (L0) gains `Breaker`, with its
       PHP and TS twins: a plain value a store can hold, which admits a
       request at a time and settles with its outcome, pauses for a
@@ -202,7 +202,7 @@ the architecture table lands with the crate.
       opens after 5 failures, pauses 30 s doubling to 30 min, jittered,
       with a trial lease of a minute. In `pace` a store that cannot be
       read or written refuses every request, as a refusal of its own.
-- [ ] **P9.12 `units`: byte sizes.** (agent: `lunarlight-extractor`, then
+- [x] **P9.12 `units`: byte sizes.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, S) A new L0 component with PHP and TS twins:
       sizes read and written in decimal (`GB`) and binary (`GiB`) units,
       each by its own name. The hard part: a copy that divides by 1024
@@ -212,7 +212,7 @@ the architecture table lands with the crate.
       a size read is rounded to the nearest byte, a half up, as a size
       written is; and `units` may name `named`, in its own layer (SPEC
       2.2's sixth edge), so `Unit` is a `named!` set.
-- [ ] **P9.13 `csv`.** (agent: `lunarlight-extractor`, then
+- [x] **P9.13 `csv`.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, S) A new L1 component with PHP and TS twins,
       in L1 so that it reads its bytes through `lines`: `statement`'s CSV
       reader made public (the delimiter found, a byte order mark, caps),
@@ -230,7 +230,7 @@ the architecture table lands with the crate.
       spreadsheet is read. The hard part: every sign a
       spreadsheet starts a formula with, and a guard that a reader of the
       file can take off again.
-- [ ] **P9.14 A digest of parts, and buckets.** (agent:
+- [x] **P9.14 A digest of parts, and buckets.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, S) In `crypto`
       (L1), with its PHP and TS twins: one SHA-256 of a named domain tag
       and a list of parts, each framed so that no two lists give the same
@@ -242,7 +242,7 @@ the architecture table lands with the crate.
       (netstrings, as `doctor` writes them, and a length as a `u64` in
       either byte order) is a named option, and `doctor`'s answers stay
       as they are.
-- [ ] **P9.15 `registry`: package-registry readers.** (agent:
+- [x] **P9.15 `registry`: package-registry readers.** (agent:
       `lunarlight-extractor`, L) A new L2 component, Rust only, on `http`
       and `version`: requests for npm, crates.io, Packagist (`composer/2.0`,
       minified), PyPI's simple API (PEP 503 and 691) and Docker Hub, and
@@ -257,7 +257,7 @@ the architecture table lands with the crate.
       registries too, needs the caller's agent; Packagist's expansion
       stays inside the crate; and `http` writes an HTTP Basic header
       once, for `mail`, `oauth`, `oci` and `registry` alike.
-- [ ] **P9.16 `chat`: chat-post payloads.** (agent:
+- [x] **P9.16 `chat`: chat-post payloads.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new
       component with a PHP twin, at L3, as `activitypub` is, because it
       builds on `markdown`'s chat profiles: the payload of a post to
@@ -280,13 +280,13 @@ the architecture table lands with the crate.
       nobody; Slack is counted in code points until Slack refuses one;
       link buttons wait until someone asks; Teams through the Bot
       Framework and Discord forums stay out, as `chat` is payloads.
-- [ ] **P9.17 `lines`: text from bytes.** (agent: `lunarlight-extractor`,
+- [x] **P9.17 `lines`: text from bytes.** (agent: `lunarlight-extractor`,
       S) Rust only: bytes read as text with a byte order mark, as UTF-16
       in either byte order, or as Windows-1252 for old exports, which
       `xml` and `statement` then read through. The hard part: a lone
       surrogate is refused, not replaced, and a length bound counts the
       bytes before they are decoded.
-- [ ] **P9.18 `named`: did you mean.** (agent: `lunarlight-extractor`,
+- [x] **P9.18 `named`: did you mean.** (agent: `lunarlight-extractor`,
       then `lunarlight-bindings`, S) For a misspelt name, the nearest
       known one within an edit budget, or none, with PHP and TS packages
       for `named`, which a PHP project asks for. The hard part: the budget, counted in characters, not
@@ -295,7 +295,7 @@ the architecture table lands with the crate.
       `lunarlight-check`, says the nearest known name within the
       standard budget, in all three languages, with its messages and
       vectors.
-- [ ] **P9.19 `forge`: webhook events in one model.** (agent:
+- [x] **P9.19 `forge`: webhook events in one model.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) Which forge
       and which event a delivery is, from its headers, and its push,
       release, pull-request and workflow-run payloads read into one model
@@ -304,7 +304,7 @@ the architecture table lands with the crate.
       hard part: GitLab's "Push Hook" beside its "Tag Push Hook", Gitea's
       and Forgejo's headers both sent, and a commit list cut short (GitHub
       sends 20).
-- [ ] **P9.20 `ci`: the run's ID token, the cache and artifact services,
+- [x] **P9.20 `ci`: the run's ID token, the cache and artifact services,
       and workflow files.** (agent: `lunarlight-extractor`, then
       `lunarlight-bindings`, M) In `ci` (L2): a request for the CI run's
       own OIDC ID token from what its environment holds (GitHub, GitLab's
@@ -318,7 +318,7 @@ the architecture table lands with the crate.
       services are undocumented and GitHub changes them, a token and a
       signed address are credentials, and a workflow file holds anchors
       and expressions that are read within bounds.
-- [ ] **P9.21 `ical`: iCalendar events.** (agent: `lunarlight-extractor`,
+- [x] **P9.21 `ical`: iCalendar events.** (agent: `lunarlight-extractor`,
       then `lunarlight-bindings`, M) A new L2 component with PHP and TS
       twins, at L2 because it builds on `schedule`'s calendar arithmetic:
       `.ics` events read within bounds and written, with `RRULE`
@@ -337,7 +337,7 @@ the architecture table lands with the crate.
       RRULE is expanded within a window, at most 10,000 occurrences and
       one 400-year cycle of dates examined, cut short rather than failing;
       a time that cannot be read refuses the file.
-- [ ] **P9.22 `webauthn`: passkeys on the server.** (agent:
+- [x] **P9.22 `webauthn`: passkeys on the server.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, L) A new L2
       component with PHP and TS twins, sans-IO on `crypto`'s ports: a
       registration and an assertion checked (the client data, the
@@ -386,7 +386,7 @@ the architecture table lands with the crate.
       refused only where reading is strict; every statement of a compound
       attestation must hold, at most four of them; and its record keeps
       only `compound` and the strongest attestation given.
-- [ ] **P9.23 `ip`: address ranges, and special-use names.** (agent:
+- [x] **P9.23 `ip`: address ranges, and special-use names.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, S) A new L0
       component, `ip`, with PHP and TS twins and vectors every language
       answers: a CIDR range read and matched, and an address in its
@@ -408,7 +408,7 @@ the architecture table lands with the crate.
       `localdomain` by default. `http` takes no dependency on `ip`: its
       jar's and `Base`'s host tests are looser on purpose, so only
       `egress` reads addresses through it.
-- [ ] **P9.24 `redact`: more token shapes.** (agent:
+- [x] **P9.24 `redact`: more token shapes.** (agent:
       `lunarlight-extractor`, S) The shapes of Anthropic, OpenAI, Linear,
       npm, Shopify, SendGrid and Cloudflare keys, and an IBAN or a Dutch
       BSN as a shape whose checksum holds (mod 97, the 11-test), in the
@@ -416,27 +416,27 @@ the architecture table lands with the crate.
       shape passes the must-not-match corpus, and a checksum keeps a
       number in prose from being taken for an IBAN or a BSN.
 - [ ] **P9.25 `webhook`: a third wave of vendors.** (agent:
-      `lunarlight-webhook`, S each) Plug&Pay, Booking Experts,
-      WebinarGeek, Resos and ActiveCampaign, and a scheme that writes its
-      signature as `sha256=` and a hex digest, each from the vendor's own
-      documentation, with vectors, in every language, and each in
-      `.docs/webhook-vendors.md`. The hard part: what each vendor signs
-      (the body as sent, or with a timestamp) and how it writes the
-      signature.
+      `lunarlight-webhook`, S each) Plug&Pay, Booking Experts, WebinarGeek
+      and Resos, each from the vendor's own documentation, with vectors,
+      in every language, and each in `.docs/webhook-vendors.md`. The hard
+      part: what each vendor signs (the body as sent, or with a timestamp)
+      and how it writes the signature. A scheme that writes its signature
+      as `sha256=` and a hex digest is in the tree, and ActiveCampaign is
+      a vendor with no row, as its encoding is not documented.
 - [ ] **P9.26 `oci`: referrers.** (agent: `lunarlight-extractor`, S) The
       referrers API as request values and its answer read, with the
       `sha256-<hex>.sig` tag a registry without that API keeps a cosign
       signature under, read as the same thing. Values only; checking the
       signature stays with the caller. The hard part: a registry that
       answers the referrers API with a 404, and an index that is paged.
-- [ ] **P9.27 `config`: where an error is.** (agent:
+- [x] **P9.27 `config`: where an error is.** (agent:
       `lunarlight-extractor`, S) A config error names the line, the column
       and the key path it is at, in every format `config` reads, in the
       crate and its TS twin, with vectors; two consumers carry the same
       thing of their own today. Confirmed (2026-12-10): the key path is
       left out of the message and `Debug` by default, and a caller may
       ask for it there.
-- [ ] **P9.28 Connection ports.** (agent: `lunarlight-extractor`, M) A
+- [x] **P9.28 Connection ports.** (agent: `lunarlight-extractor`, M) A
       port for a TCP stream that is upgraded to TLS and one for a
       WebSocket, beside `http`'s, so `mail`'s SMTP session and `gateway`'s
       sessions run over a caller's connection, with a native adapter and a
@@ -480,17 +480,17 @@ the architecture table lands with the crate.
       handshake's bound and closes with 1009 past it, and testkit's ping
       case asks only that a ping be answered where the host answers it
       itself.
-- [ ] **P9.29 `forge`: a GitHub App's installation token.** (agent:
+- [x] **P9.29 `forge`: a GitHub App's installation token.** (agent:
       `lunarlight-extractor`, S) The app's JWT signed through `crypto`, the
       installation looked up, and its token asked for and read, sans-IO,
       the token a `Secret`, in the crate and its TS twin, with vectors.
-- [ ] **P9.30 `rand` without the system generator by default.**
+- [x] **P9.30 `rand` without the system generator by default.**
       (agent: `lunarlight-extractor`, S) The system generator behind a
       feature of its own, so a crate that takes `Random` as a port pulls in
       no `getrandom`; every caller that wants it names the feature. A
       consumer's architecture rule keeps runtime code out of its core,
       which `getrandom` counts as.
-- [ ] **P9.31 `units`: durations and rates in words.** (agent:
+- [x] **P9.31 `units`: durations and rates in words.** (agent:
       `lunarlight-extractor`, S) `250ms`, `45s`, `30m`, `12h`, `14d`, `2w`
       read and written in the largest whole unit, and a rate such as
       `5/min`, in the crate and its TS twin, with vectors; two consumers
@@ -498,7 +498,7 @@ the architecture table lands with the crate.
       the owner was away: a rate is written with the same one-letter units
       as a duration, `5/m` as both consumers write it; `0s` is read, a
       fraction refused, and white space allowed between the parts.
-- [ ] **P9.32 `ip`: whether an address is public.** (agent:
+- [x] **P9.32 `ip`: whether an address is public.** (agent:
       `lunarlight-extractor`, S) One answer, from IANA's registries, with a
       consumer's 61 addresses as vectors, in the crate and its TS twin;
       four consumers carry copies that disagree. As built (2026-12-10),
@@ -506,7 +506,7 @@ the architecture table lands with the crate.
       outside `2000::/3` and `3ff0::/12` are constants citing IANA's
       address-space registries, the rest of reserved unicast public; an
       IPv4-compatible IPv6 address is judged by its IPv4 address.
-- [ ] **P9.33 `version`: dependency-bot titles.** (agent:
+- [x] **P9.33 `version`: dependency-bot titles.** (agent:
       `lunarlight-extractor`, S) "Bump X from A to B" and the other bots'
       forms read into a package and its two versions, at L1, in the crate
       and its TS twin, with vectors.
@@ -515,7 +515,7 @@ the architecture table lands with the crate.
       holding validators (ETag, Last-Modified) and the ids seen, then stop,
       over `http`, which `forge`'s listings and `feed` both use, with
       vectors.
-- [ ] **P9.35 `aws`: Secrets Manager.** (agent: `lunarlight-extractor`, S)
+- [x] **P9.35 `aws`: Secrets Manager.** (agent: `lunarlight-extractor`, S)
       `GetSecretValue` as a request value, signed by SigV4, and its answer
       read into named values, each a `Secret`; Rust only.
 - [ ] **P9.36 `forge`: GraphQL requests.** (agent: `lunarlight-extractor`,
@@ -526,7 +526,7 @@ the architecture table lands with the crate.
       `lunarlight-extractor`, M) `store-durable-object` reached from a
       Worker through a stub made in each request, the `Sql` port on the
       Worker side.
-- [ ] **P9.38 AWS Lambda's HTTP payload 2.0.** (agent:
+- [x] **P9.38 AWS Lambda's HTTP payload 2.0.** (agent:
       `lunarlight-extractor`, S) A Function URL's or API Gateway v2's
       request and response values, cookies included; Rust only.
 - [ ] **P9.39 `store`: a value split over numbered keys.** (agent:
@@ -540,7 +540,7 @@ the architecture table lands with the crate.
       twin, with vectors; the path left out of the message unless the
       caller asks, as P9.27 has it. The agent asks the consumers what they
       read with first, and proposes the shape.
-- [ ] **P9.41 What a consumer's next swaps need from six components.**
+- [x] **P9.41 What a consumer's next swaps need from six components.**
       (agent: `lunarlight-extractor`, M, four batches: `crypto` and
       `webhook`, then `glob`, then `ci`, then `xml`, `markdown` and `feed`)
       The design is `.planning/internal/scratch/consumer-asks-s6/DESIGN.md`.
@@ -572,7 +572,7 @@ the architecture table lands with the crate.
       token check is a part of its own in the wasm builds (the owner away,
       on the recommendation), always in release builds and in PHP, and
       the TS package checks a token itself where the part is left out.
-- [ ] **P9.42 `version`: a dependency bot's commit message.** (agent:
+- [x] **P9.42 `version`: a dependency bot's commit message.** (agent:
       `lunarlight-extractor`, S) Dependabot's commit message read into
       the packages it bumps, from and to, beside P9.33's titles, in the
       crate and its TS twin, with vectors; a consumer reads it today.
@@ -581,7 +581,7 @@ the architecture table lands with the crate.
       hands the status list in as it hands roots, and a key whose
       certificate it revokes is refused, in the crate and its TS twin,
       with vectors.
-- [ ] **P9.44 What a consumer's full move needs next.** (agent:
+- [x] **P9.44 What a consumer's full move needs next.** (agent:
       `lunarlight-extractor`, M, then `lunarlight-bindings` for the
       twins) Asked 2026-12-11 by a consumer that moves onto every
       component in its next minor release:
@@ -604,7 +604,7 @@ the architecture table lands with the crate.
       `getrandom` by default on any target; only an application naming
       `lunarlight-rand/system` (or `js`) does, and the generator comes
       through the `Random` port (P9.30).
-- [ ] **P9.45 Options a consumer's stores, pace and OAuth need.**
+- [x] **P9.45 Options a consumer's stores, pace and OAuth need.**
       (agent: `lunarlight-extractor`, L in parts) Asked 2026-12-11 by a
       consumer that moves onto them only where its tests hold, each as
       an opt-in option with the defaults unchanged:
