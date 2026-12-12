@@ -12,7 +12,7 @@
 //! said it about, and [`number`] and [`integer`] carry an integer exactly or
 //! not at all, the second naming the column it would not read. On
 //! `wasm32-unknown-unknown`, `bound`, `read` and `message` convert values and
-//! what was thrown.
+//! what was thrown, and `member` reads a member of what a binding answers.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -26,7 +26,7 @@ mod value;
 
 pub use error::failed;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use value::{bound, message, read};
+pub use value::{bound, member, message, read};
 
 use lunarlight_store::{Column, EXACT_INTEGER, Said, Statement, StoreError, Unreadable};
 

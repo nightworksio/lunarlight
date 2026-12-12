@@ -1,6 +1,6 @@
 //! Values as a binding takes and gives them.
 
-use js_sys::{Array, Error, Uint8Array};
+use js_sys::{Array, Error, Reflect, Uint8Array};
 use lunarlight_store::{StoreError, Value};
 use wasm_bindgen::{JsCast as _, JsValue};
 
@@ -40,6 +40,13 @@ pub fn read(value: &JsValue, index: usize, name: &str) -> Result<Value, StoreErr
     } else {
         Ok(Value::Bytes(Uint8Array::new(value).to_vec()))
     }
+}
+
+/// What `object` has under `name`, or `undefined`: what a binding answers
+/// with is an object of JavaScript's, read a member at a time.
+#[must_use]
+pub fn member(object: &JsValue, name: &str) -> JsValue {
+    Reflect::get(object, &name.into()).unwrap_or_default()
 }
 
 /// What was thrown, in its own words. What is no error has none, and may be
