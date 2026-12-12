@@ -74,28 +74,28 @@ impl Written {
     /// default and a person rounds one.
     #[must_use]
     pub fn of(bytes: u64, system: System, places: Places) -> Self {
-        let units = system.units();
-        let mut at = 0_usize;
-        loop {
-            let unit = units.get(at).copied().unwrap_or(Unit::Byte);
+        let mut written = Self {
+            scaled: bytes,
+            places: 0,
+            unit: Unit::Byte,
+        };
+        for unit in system.units() {
             let places = if unit == Unit::Byte { 0 } else { places.get() };
             let scale = 10_u64.pow(u32::from(places));
-            let scaled = rounded(bytes, scale, unit.bytes());
-            let next = at.saturating_add(1);
-            // From bytes up, a number that rounds to `step` or more of a
-            // unit is one or more of the next, and is written in that: the
-            // largest unit it fills, or the next where it rounds up to a
-            // whole one of it.
-            if next < units.len() && scaled >= system.step().saturating_mul(scale) {
-                at = next;
-                continue;
-            }
-            return Self {
-                scaled,
+            written = Self {
+                scaled: rounded(bytes, scale, unit.bytes()),
                 places,
                 unit,
             };
+            // From bytes up, a number that rounds to `step` or more of a
+            // unit is one or more of the next, and is written in that: the
+            // largest unit it fills, or the next where it rounds up to a
+            // whole one of it. The largest unit has none above it.
+            if written.scaled < system.step().saturating_mul(scale) {
+                break;
+            }
         }
+        written
     }
 
     /// The unit it is written in.
