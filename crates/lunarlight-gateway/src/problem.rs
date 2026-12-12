@@ -1,6 +1,7 @@
 //! A frame that was not read, a frame that was not sent, or a session that
 //! stopped, explained.
 
+use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::{Error, Reason};
@@ -58,11 +59,8 @@ impl Explain for Error {
                 UNSENT,
                 "Give a wss URL with a host and no login.",
             ),
-            Reason::BadToken => (
-                "The token given for the session is not written as a header carries it.",
-                UNSENT,
-                "Give the token as the platform issued it, with no line end, no space at either end and nothing beyond ASCII.",
-            ),
+            // A token is refused as every component refuses a credential.
+            Reason::BadToken => Credential::EXPLAINED,
             Reason::NotReady => (
                 "There is no connection ready to send on.",
                 UNSENT,
@@ -108,8 +106,8 @@ mod tests {
             (Reason::Url, UNSENT, "Give a wss URL"),
             (
                 Reason::BadToken,
-                UNSENT,
-                "Give the token as the platform issued it",
+                "No request carries it, so it is sent nowhere.",
+                "Give it as it was issued",
             ),
             (Reason::NotReady, UNSENT, "Send once"),
             (Reason::Payload, UNSENT, "Send a JSON value"),

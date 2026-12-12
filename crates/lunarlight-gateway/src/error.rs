@@ -3,6 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_http::Credential;
 use lunarlight_secret::withheld::Quoted;
 
 /// Why a frame was not read, a frame not sent, or a session stopped.
@@ -97,9 +98,7 @@ impl Reason {
                 "the platform named an address outside the domains the session may connect to"
             }
             Self::Url => "the URL is not a wss address with a host",
-            Self::BadToken => {
-                "the token holds a character its header cannot carry as it is written"
-            }
+            Self::BadToken => Credential::REFUSED,
             Self::NotReady => "there is no connection ready to send on",
             Self::Payload => "what was to be sent is not JSON",
             Self::Oversized => "what was to be sent is longer than the platform takes",
