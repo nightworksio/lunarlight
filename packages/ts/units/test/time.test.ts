@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { quick } from '../../tools/quick.ts';
 import {
     MOST_MILLISECONDS,
     MOST_TEXT_BYTES,
@@ -122,13 +123,16 @@ test('a number of a unit is read in decimal exactly as it is written, to the nan
 });
 
 test('a number of millions of digits is bounded by where its first digit stands, at once', () => {
-    const many = '0'.repeat(4_000_000);
+    // A tenth as many where every mutant runs the tests: there the reader is instrumented, and
+    // several times slower.
+    const digits = quick(4_000_000, 400_000);
+    const many = '0'.repeat(digits);
     const started = Date.now();
     expect(readDecimalDuration(`1${many}`, 's')).toBeUndefined();
     expect(readDecimalDuration(`0.${many}1`, 'w')).toBe(1n);
     expect(readDecimalDuration(`1.${many}1`, 's')).toBe(1_000_000_001n);
-    expect(readDecimalDuration(`1${many}e-4000000`, 's')).toBe(1_000_000_000n);
-    expect(readDecimalDuration(`0.${many}1e4000001`, 'ms')).toBe(1_000_000n);
+    expect(readDecimalDuration(`1${many}e-${String(digits)}`, 's')).toBe(1_000_000_000n);
+    expect(readDecimalDuration(`0.${many}1e${String(digits + 1)}`, 'ms')).toBe(1_000_000n);
     expect(readDecimalDuration(`1e-${'9'.repeat(40)}`, 's')).toBe(1n);
     expect(readDecimalDuration(`1e+${'0'.repeat(50)}3`, 's')).toBe(1_000_000_000_000n);
     expect(readDecimalDuration(`1e-${'0'.repeat(50)}3`, 'ms')).toBe(1_000n);
