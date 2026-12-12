@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "pages/link-with-a-login",
+  "input": {
+    "forge": "github",
+    "call": {
+      "releases": {}
+    },
+    "answers": [
+      {
+        "status": 200,
+        "link": "<https://x:y@api.github.com/repos/acme/app/releases?page=2>; rel=\"next\"",
+        "body": "[{\"tag_name\": \"v2\", \"html_url\": \"https://example/v2\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "elsewhere"
+  }
+}
