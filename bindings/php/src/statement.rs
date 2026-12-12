@@ -19,10 +19,9 @@
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
-use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendHashTable, Zval};
+use ext_php_rs::types::{ZendHashTable, ZendStr, Zval};
 use lunarlight_bridge::Failure;
 use lunarlight_bridge::statement as bridge;
 use serde_json::{Map, Value, json};
@@ -147,9 +146,11 @@ impl Reader {
         let read = bridge::read_statements(bytes.into(), &request.to_string())
             .map_err(|failure| unreadable(&failure))?;
         let mut read = json::read(&read)?;
-        let mut take = |name: &str| match read.get_mut(name).map(Value::take) {
-            Some(Value::Array(items)) => items,
-            _ => Vec::new(),
+        let mut take = |name: &str| {
+            read.get_mut(name)
+                .and_then(Value::as_array_mut)
+                .map(std::mem::take)
+                .unwrap_or_default()
         };
         let (statements, checks) = (take("statements"), take("checks"));
         Ok(statements
@@ -221,8 +222,7 @@ fn unreadable(failure: &Failure) -> PhpException {
     if failure.kind == Failure::REQUEST {
         return refused(failure);
     }
-    match failure.kind.into_zval(false) {
-        Ok(kind) => UNREADABLE.thrown(&failure.message, vec![kind]),
-        Err(failed) => failed.into(),
-    }
+    let mut kind = Zval::new();
+    kind.set_zend_string(ZendStr::new(failure.kind, false));
+    UNREADABLE.thrown(&failure.message, vec![kind])
 }
