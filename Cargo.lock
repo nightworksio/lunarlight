@@ -1885,6 +1885,7 @@ dependencies = [
  "ed25519-dalek",
  "hkdf",
  "hmac",
+ "lunarlight-bytes",
  "lunarlight-crypto",
  "lunarlight-rand",
  "lunarlight-secret",

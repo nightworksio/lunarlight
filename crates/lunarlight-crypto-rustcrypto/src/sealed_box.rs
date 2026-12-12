@@ -25,6 +25,7 @@ use blake2::Blake2b;
 use blake2::digest::consts::U24;
 use blake2::digest::{Digest as _, FixedOutput as _};
 use curve25519_dalek::montgomery::MontgomeryPoint;
+use lunarlight_bytes::Reader;
 use lunarlight_crypto::{
     BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey, BoxSealer, CryptoError,
 };
@@ -39,7 +40,6 @@ use subtle::ConstantTimeEq as _;
 use zeroize::Zeroizing;
 
 use crate::RustCrypto;
-use crate::reader::Reader;
 
 /// The bytes of a Poly1305 tag.
 const TAG_LENGTH: usize = 16;
@@ -95,8 +95,8 @@ fn tag(key: &[u8; BOX_KEY_LENGTH], text: &[u8]) -> [u8; TAG_LENGTH] {
 /// secret it is answered as.
 fn opened(key: &BoxPrivateKey, sealed: &[u8]) -> Option<Secret<Vec<u8>>> {
     let mut reader = Reader::new(sealed);
-    let ephemeral: [u8; BOX_KEY_LENGTH] = reader.array()?;
-    let given: [u8; TAG_LENGTH] = reader.array()?;
+    let ephemeral: [u8; BOX_KEY_LENGTH] = reader.array().ok()?;
+    let given: [u8; TAG_LENGTH] = reader.array().ok()?;
     let text = reader.left();
     let private = key.secret().expose();
     let secret = shared(private, &ephemeral)?;

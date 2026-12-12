@@ -24,6 +24,7 @@ use std::future::{Future, ready};
 use aes_gcm::aead::inout::InOutBuf;
 use aes_gcm::{AeadInOut as _, Aes128Gcm, KeyInit as _};
 use hkdf::Hkdf;
+use lunarlight_bytes::Reader;
 use lunarlight_crypto::{
     AGREEMENT_PRIVATE_LENGTH, AgreementPrivateKey, AgreementPublicKey, AuthSecret, Coding,
     CryptoError, FEWEST_RECORD_BYTES, MOST_PUSH_BYTES, PUSH_RECORD_SIZE, PushSealer, SALT_LENGTH,
@@ -37,7 +38,6 @@ use zeroize::Zeroizing;
 
 use crate::RustCrypto;
 use crate::agreement::{agreed, point, scalar, uncompressed};
-use crate::reader::Reader;
 
 /// The info the content key is derived with.
 const KEY_INFO: &[u8] = b"Content-Encoding: aes128gcm\0";
@@ -122,9 +122,9 @@ impl<'a> Header<'a> {
     /// names a record size below the least.
     fn read(sealed: &'a [u8]) -> Option<Self> {
         let mut reader = Reader::new(sealed);
-        let salt = reader.array()?;
-        let record_size = reader.u32()?;
-        let key_id = reader.counted()?;
+        let salt = reader.array().ok()?;
+        let record_size = reader.u32().ok()?;
+        let key_id = reader.counted_u8().ok()?;
         if record_size < FEWEST_RECORD_BYTES {
             return None;
         }
