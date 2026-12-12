@@ -11,7 +11,7 @@ use lunarlight_http::{Http, HttpError, Request, Response};
 use lunarlight_rand::{Random, draw};
 
 use crate::hint::Hint;
-use crate::retry::{Retry, Wait};
+use crate::retry::{Decision, Retry, Wait};
 
 /// Any [`Http`], sending a request again where it failed in a way that may
 /// pass, as a [`Retry`] says.
@@ -36,6 +36,10 @@ use crate::retry::{Retry, Wait};
 /// deadline by up to as long as one request takes. The client's own
 /// timeout is what bounds that, and a run that must end by a time is
 /// given a client whose timeout fits in what is left of it.
+///
+/// A caller with a rule of its own makes one with
+/// [`deciding`](Self::deciding), and its [`Decision`] is asked in place of
+/// a `Retry`'s, of every sending, with all else as it is.
 ///
 /// A wait it chose itself, where the answer named none, is moved at random
 /// where it is [`jittered`](Self::jittered), so that clients that failed
@@ -94,7 +98,7 @@ use crate::retry::{Retry, Wait};
 pub struct Retrying<H, C, T> {
     client: H,
     time: Option<Time<C, T>>,
-    retry: Retry,
+    decision: Deciding,
     hints: Vec<Hint>,
     deadline: Deadline,
     jitter: Option<Jittering>,
@@ -106,6 +110,41 @@ pub struct Retrying<H, C, T> {
 struct Time<C, T> {
     clock: C,
     timer: T,
+}
+
+/// What decides whether a request is sent again: a `Retry`, held as it is
+/// so that one is made in a `const fn`, or the caller's own rule.
+enum Deciding {
+    /// A `Retry`.
+    Retry(Retry),
+    /// The caller's rule.
+    Own(Box<dyn Decision + Send + Sync>),
+}
+
+impl Deciding {
+    /// What the decision answers for the sending numbered `sent`.
+    fn decide(
+        &self,
+        sent: u32,
+        answer: &Result<Response, HttpError>,
+        hints: &[Hint],
+    ) -> Option<Wait> {
+        match self {
+            Self::Retry(retry) => retry.decide(sent, answer, hints),
+            Self::Own(decision) => decision.decide(sent, answer, hints),
+        }
+    }
+}
+
+/// A `Retry` is shown as it is, and a rule of the caller's as one and
+/// nothing more.
+impl fmt::Debug for Deciding {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Retry(retry) => retry.fmt(f),
+            Self::Own(_) => f.debug_struct("Decision").finish_non_exhaustive(),
+        }
+    }
 }
 
 /// When the run must end, where it must.
@@ -163,7 +202,77 @@ impl<H, C, T> Retrying<H, C, T> {
         Self {
             client,
             time: Some(Time { clock, timer }),
-            retry,
+            decision: Deciding::Retry(retry),
+            hints: Vec::new(),
+            deadline: Deadline::None,
+            jitter: None,
+        }
+    }
+
+    /// `client`, sending again as `decision` says in place of a [`Retry`],
+    /// reading the time from `clock` and waiting through `timer`: for a
+    /// caller with a rule of its own, which it runs over every sending.
+    ///
+    /// All else is as for [`new`](Self::new): only a request that repeats
+    /// is sent again, no wait is taken past the deadline, and a wait the
+    /// decision chose is moved where it is [`jittered`](Self::jittered).
+    /// Where nothing answered the last time, the [`HttpError`] says how
+    /// many times the request was sent.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response};
+    /// use lunarlight_pace::{Decision, Hint, Retry, Retrying, Wait};
+    /// use lunarlight_testkit::{FakeClock, FakeTimer, ScriptedHttp};
+    ///
+    /// /// `Retry`'s rule, but for an answer too long to read.
+    /// struct ReadAnswers(Retry);
+    ///
+    /// impl Decision for ReadAnswers {
+    ///     fn decide(
+    ///         &self,
+    ///         sent: u32,
+    ///         answer: &Result<Response, HttpError>,
+    ///         hints: &[Hint],
+    ///     ) -> Option<Wait> {
+    ///         match answer {
+    ///             Ok(response) if response.body.is_none() => None,
+    ///             _ => self.0.decide(sent, answer, hints),
+    ///         }
+    ///     }
+    /// }
+    ///
+    /// # let mut test = std::pin::pin!(async {
+    /// let notes = "https://api.example/notes";
+    /// let busy = Response::new(503, Headers::new(), "a page of apology");
+    /// let http = ScriptedHttp::default()
+    ///     .answering(Method::Get, notes, busy.clone())
+    ///     .answering(Method::Get, notes, busy.within(4));
+    /// let clock = FakeClock::default();
+    /// let timer = FakeTimer::new(&clock);
+    /// let retrying = Retrying::deciding(&http, &clock, &timer, ReadAnswers(Retry::STANDARD));
+    ///
+    /// // A `503` it read is asked again, and one too long to read is not.
+    /// let answer = timer.run(retrying.send(Request::new(Method::Get, notes.into()))).await;
+    /// assert_eq!(answer.map(|response| response.body), Ok(None));
+    /// assert_eq!(timer.waits(), [Duration::from_secs(1)]);
+    /// assert!(http.finish().is_ok());
+    /// # });
+    /// # let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    /// # while test.as_mut().poll(&mut context).is_pending() {}
+    /// ```
+    #[must_use]
+    pub fn deciding(
+        client: H,
+        clock: C,
+        timer: T,
+        decision: impl Decision + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            client,
+            time: Some(Time { clock, timer }),
+            decision: Deciding::Own(Box::new(decision)),
             hints: Vec::new(),
             deadline: Deadline::None,
             jitter: None,
@@ -210,7 +319,7 @@ impl<H, C, T> Retrying<H, C, T> {
         Self {
             client,
             time: None,
-            retry: Retry::NEVER,
+            decision: Deciding::Retry(Retry::NEVER),
             hints: Vec::new(),
             deadline: Deadline::None,
             jitter: None,
@@ -293,7 +402,8 @@ impl<H, C, T> Retrying<H, C, T> {
     /// bytes drawn from `random` for each.
     ///
     /// The moved wait is still never longer than the
-    /// [`longest`](Retry::longest), and is held to the deadline as any wait
+    /// [`longest`](Retry::longest), or the longest a [`Wait::Chosen`] of the
+    /// caller's decision names, and is held to the deadline as any wait
     /// is. A draw the source cannot make leaves the wait as it was: a
     /// request is not given up for want of randomness.
     #[must_use]
@@ -306,18 +416,16 @@ impl<H, C, T> Retrying<H, C, T> {
     }
 
     /// How long `wait` is waited: moved where it is jittered and the sender
-    /// chose it.
+    /// chose it, and then held to its longest.
     fn moved(&self, wait: Wait) -> Duration {
-        let Some(jittering) = self.jitter.as_ref().filter(|_| !wait.named) else {
-            return wait.after;
+        let Wait::Chosen { after, longest } = wait else {
+            return wait.after();
         };
-        match draw(&*jittering.random) {
-            Some(drawn) => jittering
-                .jitter
-                .spread(wait.after, drawn)
-                .min(self.retry.longest),
-            None => wait.after,
-        }
+        let drawn = self.jitter.as_ref().and_then(|jittering| {
+            let drawn = draw(&*jittering.random)?;
+            Some(jittering.jitter.spread(after, drawn))
+        });
+        drawn.unwrap_or(after).min(longest)
     }
 }
 
@@ -345,7 +453,7 @@ impl<H: Http, C: Clock, T: Timer> Http for Retrying<H, C, T> {
         loop {
             let answer = self.client.send(request.clone()).await;
             let wait = self
-                .retry
+                .decision
                 .decide(sent, &answer, &self.hints)
                 .map(|wait| self.moved(wait))
                 .filter(|wait| self.in_time(&time.clock, *wait));

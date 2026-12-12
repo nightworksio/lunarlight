@@ -1,4 +1,6 @@
 use std::future::{Future, ready};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use lunarlight_http::{DynHttp, Headers, Method, UnansweredKind};
 use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
@@ -6,8 +8,10 @@ use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedHttp};
 use super::*;
 use crate::Jitter;
 use crate::budget::Budget;
+use crate::hint::Hint;
 use crate::pace::Pace;
 use crate::rate::Rate;
+use crate::retry::Decision;
 use crate::testing::{NOTES, answering, ran, sendable, status, time};
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -132,7 +136,7 @@ fn a_retrying_client_with_no_timer_sends_each_request_once_and_reads_nothing_for
     assert_eq!(reads.load(Ordering::SeqCst), 0);
     let shown = format!("{:?}", Retrying::<_, &FakeClock, &FakeTimer>::once(()));
     assert!(
-        shown.starts_with("Retrying { client: (), time: None, retry: Retry { attempts: 1,"),
+        shown.starts_with("Retrying { client: (), time: None, decision: Retry { attempts: 1,"),
         "{shown}"
     );
 }
@@ -455,4 +459,99 @@ fn a_moved_wait_is_held_to_the_deadline() {
         (Ok(200), vec![Duration::from_millis(900)])
     );
     assert_eq!(run([0x80, 0x00]), (Ok(503), vec![]));
+}
+
+/// `Retry::STANDARD`'s rule, but for an answer whose body was too long to
+/// read, which is not asked again; it counts each time it is asked.
+struct ReadAnswers(Arc<AtomicU32>);
+
+impl Decision for ReadAnswers {
+    fn decide(
+        &self,
+        sent: u32,
+        answer: &Result<Response, HttpError>,
+        hints: &[Hint],
+    ) -> Option<Wait> {
+        self.0.fetch_add(1, Ordering::Relaxed);
+        match answer {
+            Ok(response) if response.body.is_none() => None,
+            _ => Retry::STANDARD.decide(sent, answer, hints),
+        }
+    }
+}
+
+#[test]
+fn a_decision_of_the_caller_s_is_asked_of_every_sending_in_place_of_a_retry() {
+    let unread = Response::new(503, Headers::new(), "a page of apology").within(4);
+    let http = ScriptedHttp::default()
+        .answering(Method::Get, NOTES, status(503))
+        .answering(Method::Get, NOTES, unread);
+    let (clock, timer) = time();
+    let asked = Arc::new(AtomicU32::new(0));
+    let decision = ReadAnswers(Arc::clone(&asked));
+    let retrying = Retrying::deciding(&http, &clock, &timer, decision);
+    let answer = ran(&timer, retrying.send(get())).map(|response| response.body);
+    assert_eq!(answer, Ok(None));
+    assert_eq!(timer.waits(), [SECOND]);
+    assert_eq!(asked.load(Ordering::Relaxed), 2);
+    assert_eq!(http.finish(), Ok(()));
+    // A request that does not repeat is sent once, and nothing is asked.
+    let post = ScriptedHttp::default().answering(Method::Post, NOTES, status(503));
+    let asked = Arc::new(AtomicU32::new(0));
+    let retrying = Retrying::deciding(&post, &clock, &timer, ReadAnswers(Arc::clone(&asked)));
+    let once = ran(
+        &timer,
+        retrying.send(Request::new(Method::Post, NOTES.into())),
+    );
+    assert_eq!(once.map(|response| response.status), Ok(503));
+    assert_eq!(asked.load(Ordering::Relaxed), 0);
+    assert_eq!(post.finish(), Ok(()));
+}
+
+/// A decision that waits as it is told, whatever the answer, until its
+/// waits run out.
+struct Waits(Vec<Wait>);
+
+impl Decision for Waits {
+    fn decide(&self, sent: u32, _: &Result<Response, HttpError>, _: &[Hint]) -> Option<Wait> {
+        self.0.get(usize::try_from(sent).ok()?).copied()
+    }
+}
+
+#[test]
+fn a_wait_the_caller_s_decision_chose_is_moved_and_held_to_its_longest_and_a_named_one_is_not() {
+    let http = answering(&[503, 503, 503, 200]);
+    let (clock, timer) = time();
+    let waits = Waits(vec![
+        Wait::Named(SECOND * 10),
+        Wait::Chosen {
+            after: SECOND,
+            longest: SECOND * 2,
+        },
+        // Longer than its longest: held to it.
+        Wait::Chosen {
+            after: SECOND * 5,
+            longest: SECOND * 3,
+        },
+    ]);
+    // The most a draw can be, for each wait it chose: each moved up by a
+    // tenth, less a millisecond.
+    let random = FakeRandom::of([0xFF; 4]);
+    let retrying = Retrying::deciding(&http, &clock, &timer, waits).jittered(Jitter::TENTH, random);
+    assert_eq!(sent(&retrying, &timer, get()), Ok(200));
+    assert_eq!(
+        timer.waits(),
+        [SECOND * 10, Duration::from_millis(1_099), SECOND * 3]
+    );
+    assert_eq!(http.finish(), Ok(()));
+    let shown = format!("{retrying:?}");
+    assert!(shown.contains("decision: Decision { .. }"), "{shown}");
+    let standard = format!(
+        "{:?}",
+        Retrying::new(&http, &clock, &timer, Retry::STANDARD)
+    );
+    assert!(
+        standard.contains("decision: Retry { attempts: 3,"),
+        "{standard}"
+    );
 }

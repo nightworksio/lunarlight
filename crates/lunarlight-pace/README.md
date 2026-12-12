@@ -27,7 +27,9 @@ What is here:
   failure of the server's own is. `Heard` is what a sending came to
   for a caller whose client is not an `Http`: a status and headers, or
   how nothing answered, which a `Retry` decides over as it does over a
-  `Response`.
+  `Response`. A `Decision` is what `Retrying` asks, `Retry` unless
+  the caller gives a rule of its own, which answers a `Wait` the
+  answer named or the sender chose.
 - `Breaker` and `Trip`, `lunarlight-backoff`'s circuit breaker, which
   `Breaking` keeps through a `Kept`: in memory with `Held`, or in
   whatever store the caller's processes share. `outcome` says what an

@@ -126,7 +126,7 @@ impl Retry {
         answer: &Result<Response, HttpError>,
         hints: &[Hint],
     ) -> Option<Duration> {
-        self.decide(sent, answer, hints).map(|wait| wait.after)
+        self.decide(sent, answer, hints).map(Wait::after)
     }
 
     /// The wait [`again`](Self::again) answers, for a sending that `heard`
@@ -154,18 +154,7 @@ impl Retry {
             answer.as_ref().map_err(|unanswered| *unanswered),
             hints,
         );
-        decided.map(|wait| wait.after)
-    }
-
-    /// The wait [`again`](Self::again) answers, and whether the answer named
-    /// it or the sender chose it.
-    pub(crate) fn decide(
-        &self,
-        sent: u32,
-        answer: &Result<Response, HttpError>,
-        hints: &[Hint],
-    ) -> Option<Wait> {
-        self.decided(sent, answer.as_ref().map_err(HttpError::unanswered), hints)
+        decided.map(Wait::after)
     }
 
     /// The wait for a sending numbered `sent` that was answered with a
@@ -195,10 +184,10 @@ impl Retry {
             },
         };
         match asked {
-            Asked::After(after) => (after <= self.longest).then_some(Wait { after, named: true }),
-            Asked::Unsaid => Some(Wait {
+            Asked::After(after) => (after <= self.longest).then_some(Wait::Named(after)),
+            Asked::Unsaid => Some(Wait::Chosen {
                 after: self.backed_off(sent),
-                named: false,
+                longest: self.longest,
             }),
             Asked::Not => None,
         }
@@ -217,6 +206,79 @@ impl Retry {
         }
         .wait(sent, None)
     }
+}
+
+/// The one decision [`again`](Retry::again) makes, with whether the
+/// answer named the wait or the sender chose it.
+impl Decision for Retry {
+    fn decide(
+        &self,
+        sent: u32,
+        answer: &Result<Response, HttpError>,
+        hints: &[Hint],
+    ) -> Option<Wait> {
+        self.decided(sent, answer.as_ref().map_err(HttpError::unanswered), hints)
+    }
+}
+
+/// What decides whether a request that failed is sent again, and how long
+/// it waits first: a [`Retry`], or a rule of the caller's own.
+///
+/// A [`Retrying`](crate::Retrying) asks a [`Retry`] unless it is made
+/// with another through [`Retrying::deciding`](crate::Retrying::deciding),
+/// so a caller with a rule of its own runs that one decision over every
+/// sending, as `Retry`'s is run. It is asked after each sending of a
+/// request that [`repeats`](lunarlight_http::Request::repeats), and of no
+/// other, which is sent once; the deadline is held and the jitter moves the
+/// wait it answers as they do a `Retry`'s.
+///
+/// It sees what a `Retry` sees: how many times the request was sent, what
+/// the last sending came to and the hints the `Retrying` reads a body with.
+/// An answer whose body was longer than the request reads has none, so a
+/// rule that will not ask again of such an answer can say so, where a
+/// `Retry` asks again of a `503` whatever its body:
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use lunarlight_http::{HttpError, Response};
+/// use lunarlight_pace::{Decision, Hint, Retry, Wait};
+///
+/// /// `Retry`'s rule, but for an answer too long to read, which says
+/// /// nothing of whether the service recovers.
+/// struct ReadAnswers(Retry);
+///
+/// impl Decision for ReadAnswers {
+///     fn decide(
+///         &self,
+///         sent: u32,
+///         answer: &Result<Response, HttpError>,
+///         hints: &[Hint],
+///     ) -> Option<Wait> {
+///         match answer {
+///             Ok(response) if response.body.is_none() => None,
+///             _ => self.0.decide(sent, answer, hints),
+///         }
+///     }
+/// }
+///
+/// let unread = Ok(Response::new(503, Default::default(), "a long page").within(4));
+/// assert_eq!(ReadAnswers(Retry::STANDARD).decide(0, &unread, &[]), None);
+/// assert_eq!(
+///     Retry::STANDARD.decide(0, &unread, &[]).map(Wait::after),
+///     Some(Duration::from_secs(1))
+/// );
+/// ```
+pub trait Decision {
+    /// How long to wait before sending again a request whose sending
+    /// numbered `sent`, the first being 0, came to `answer`, a wait its
+    /// body names read through `hints`; nothing where it is not sent again.
+    fn decide(
+        &self,
+        sent: u32,
+        answer: &Result<Response, HttpError>,
+        hints: &[Hint],
+    ) -> Option<Wait>;
 }
 
 /// What one sending came to, as [`Retry::again_heard`] reads it.
@@ -260,13 +322,37 @@ impl fmt::Debug for Heard<'_> {
     }
 }
 
-/// How long to wait before a request is sent again.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Wait {
-    /// The wait.
-    pub(crate) after: Duration,
-    /// Whether the answer named it, rather than the sender choosing it.
-    pub(crate) named: bool,
+/// How long to wait before a request is sent again, as a [`Decision`]
+/// answers it: a wait the answer named, or one the sender chose.
+///
+/// The two are told apart because only a wait the sender chose is moved
+/// where a [`Retrying`](crate::Retrying) is
+/// [`jittered`](crate::Retrying::jittered): a service that names a wait is
+/// waited for as long as it names, and one that leaves it to the sender is
+/// asked again by its clients at times spread apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Wait {
+    /// As long as the answer named, in its `Retry-After`, its rate-limit
+    /// fields or its body: never moved.
+    Named(Duration),
+    /// As long as the sender chose, moved where the `Retrying` is
+    /// jittered, and never longer than `longest`, moved or not.
+    Chosen {
+        /// The wait.
+        after: Duration,
+        /// The longest it is held to.
+        longest: Duration,
+    },
+}
+
+impl Wait {
+    /// The wait, before any move.
+    #[must_use]
+    pub const fn after(self) -> Duration {
+        match self {
+            Self::Named(after) | Self::Chosen { after, .. } => after,
+        }
+    }
 }
 
 /// What an answer asks of what would send its request again.

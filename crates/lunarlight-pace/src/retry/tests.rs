@@ -99,9 +99,9 @@ fn a_request_that_timed_out_is_backed_off_where_the_caller_asks_and_not_sent_aga
     // The wait is the sender's own, and so moved where it is jittered.
     assert_eq!(
         asked.decide(0, &timed_out, &[]),
-        Some(Wait {
+        Some(Wait::Chosen {
             after: SECOND,
-            named: false
+            longest: asked.longest
         })
     );
     assert_eq!(again(Retry::STANDARD, 0, &timed_out), None);
@@ -370,9 +370,9 @@ fn an_answer_a_hint_reads_as_refused_for_the_rate_limit_waits_for_its_reset_what
     );
     assert_eq!(
         Retry::STANDARD.decide(1, &refused(&[]), &hints),
-        Some(Wait {
+        Some(Wait::Chosen {
             after: SECOND * 2,
-            named: false
+            longest: Retry::STANDARD.longest
         })
     );
     let short = Retry {
@@ -456,4 +456,33 @@ fn what_was_heard_is_decided_over_as_the_answer_is() {
     assert!(shown.contains("429"), "{shown}");
     assert!(shown.contains("Some(13)"), "{shown}");
     assert!(shown.contains("Unanswered(Broken)"), "{shown}");
+}
+
+#[test]
+fn a_wait_the_answer_named_is_told_from_one_the_sender_chose() {
+    let named = Ok(Response::new(
+        503,
+        Headers::received([("Retry-After", "5")]),
+        "",
+    ));
+    assert_eq!(
+        Retry::STANDARD.decide(0, &named, &[]),
+        Some(Wait::Named(SECOND * 5))
+    );
+    assert_eq!(Wait::Named(SECOND * 5).after(), SECOND * 5);
+    let chosen = Wait::Chosen {
+        after: SECOND,
+        longest: SECOND * 2,
+    };
+    assert_eq!(chosen.after(), SECOND);
+}
+
+#[test]
+fn an_answer_too_long_to_read_is_sent_again_as_any_other_of_its_status() {
+    // The body says nothing either way, so only the status and the headers
+    // decide; a caller that will not ask again says so in its own decision.
+    let unread = Ok(with_body(503, "a long page").within(4));
+    assert_eq!(again(Retry::STANDARD, 0, &unread), Some(SECOND));
+    let unread_ok = Ok(with_body(200, "a long page").within(4));
+    assert_eq!(again(Retry::STANDARD, 0, &unread_ok), None);
 }
