@@ -5,8 +5,9 @@
 # redact`.
 #
 #   release.sh ext    ext-lunarlight for the PHP on the PATH, as the archive
-#                     PIE downloads for this PHP, machine and C library:
-#                     php_lunarlight-<tag>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>.zip
+#                     PIE downloads for this PHP, machine, C library and
+#                     thread safety:
+#                     php_lunarlight-<tag>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>[-zts].zip
 #   release.sh wasm   the module and its glue, as lunarlight-wasm-<tag>.tar.gz
 #
 # It needs TAG, the release's tag, and GH_TOKEN, a token that may write to
@@ -48,13 +49,17 @@ case "$what" in
         exit 1
         ;;
     esac
+    # A PHP built thread-safe (ZTS) loads only an extension built against one,
+    # and PIE asks for its archive by `-zts` after the C library.
+    zts=""
+    if [[ "$(php -r 'echo PHP_ZTS;')" == 1 ]]; then zts=-zts; fi
     # The name PIE looks for (php/pie, src/Platform/PrePackagedBinaryAssetName.php):
-    # `php_<extension>-<version>_php<major.minor>-<arch>-<os>-<libc>.zip`, all in
-    # lower case. Its <version> is the Composer package's pretty version, which
+    # `php_<extension>-<version>_php<major.minor>-<arch>-<os>-<libc>[-zts].zip`, all
+    # in lower case. Its <version> is the Composer package's pretty version, which
     # for a release is its tag as written, `v` and all: PIE asks GitHub for the
     # release by the same string (src/Downloading/GithubPackageReleaseAssets.php,
     # `/releases/tags/<version>`), so only the tag itself finds the release.
-    name="php_lunarlight-${tag}_php${php_version}-${arch}-${os}-${libc}.zip"
+    name="php_lunarlight-${tag}_php${php_version}-${arch}-${os}-${libc}${zts}.zip"
     archive="${out}/$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
     (cd "$built" && zip -q -X "$archive" lunarlight.so)
     ;;

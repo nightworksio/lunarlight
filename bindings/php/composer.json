@@ -15,7 +15,7 @@
   },
   "php-ext": {
     "extension-name": "lunarlight",
-    "support-zts": false,
+    "support-zts": true,
     "download-url-method": ["pre-packaged-binary"],
     "os-families-exclude": ["windows"]
   }

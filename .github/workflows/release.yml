@@ -1,6 +1,6 @@
 # What a release attaches: ext-lunarlight for PHP 8.4 and 8.5 on Linux and
-# macOS, as the archives PIE installs from, and the wasm module with its
-# glue. Each is the default build, which is every component it carries
+# macOS, and for a thread-safe (ZTS) PHP on Linux, as the archives PIE
+# installs from, and the wasm module with its glue. Each is the default build, which is every component it carries
 # (ADR-0011). A variant is one command for whoever needs it: `just ext
 # redact,webhook`, `just ext engines`, `just wasm redact`. Nothing is
 # cached: what a release ships is built from its tag alone. Each archive
@@ -36,7 +36,7 @@ env:
 
 jobs:
   ext:
-    name: ext-lunarlight ${{ matrix.php }} on ${{ matrix.os }}
+    name: ext-lunarlight ${{ matrix.php }} ${{ matrix.ts }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
@@ -48,6 +48,13 @@ jobs:
       matrix:
         php: ["8.4", "8.5"]
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        # A server that runs PHP in threads has a PHP built with ZTS, which
+        # an extension is built against apart. setup-php offers one on
+        # Linux, where such servers run.
+        ts: [nts, zts]
+        exclude:
+          - os: macos-latest
+            ts: zts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +67,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extension: "true"
+          thread-safe: ${{ matrix.ts == 'zts' }}
           tools: ""
       - id: built
         run: .github/scripts/release.sh ext

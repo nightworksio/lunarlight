@@ -94,9 +94,10 @@ through `libloading`, which `deny.toml` refuses, so the build links it.
 
 `composer.json` describes the extension to [PIE](https://github.com/php/pie).
 It is installed from a release's built archives (`pre-packaged-binary`),
-named `php_lunarlight-<version>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>.zip`,
-since PIE builds from source with `phpize` alone. Thread-safe PHP and Windows
-are not built.
+named `php_lunarlight-<version>_php<8.4|8.5>-<arm64|x86_64>-<darwin|linux>-<glibc|musl|bsdlibc>[-zts].zip`,
+since PIE builds from source with `phpize` alone. A thread-safe (ZTS) PHP on
+Linux takes the archive named with `-zts`, built against one; macOS's
+archives are for a PHP that is not thread-safe, and Windows is not built.
 
 ## Tests
 
