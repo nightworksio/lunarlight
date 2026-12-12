@@ -83,23 +83,16 @@ webhook = [
   # A date of PHP's, read as an instant the bridge reads.
   "dep:jiff",
   "lunarlight-bridge/webhook",
-  # The check of an ID token, which the package hands over wherever the
-  # extension carries webhook: an extension is installed once, and its size
-  # costs no request.
+  # The check of an ID token, carried wherever the extension carries
+  # webhook: an extension is installed once, and its size costs no request.
   "lunarlight-bridge/webhook-id-token",
   # What holds a key, a URL and an email address, which nothing shows.
   "dep:lunarlight-secret",
   "dep:serde_json",
 ]
-# The sending side of webhook, which the package's `Signer` hands its work
-# to. A build without it carries no signer, and the package signs with its
-# own code.
+# The sending side of webhook, its `Signer`. A build without it carries no
+# signer.
 webhook-sign = ["webhook", "lunarlight-bridge/webhook-sign"]
-# A build for the tests that prove a package reached the extension: it counts
-# every call into a class under `Lunarlight\`, and reads the setting
-# `lunarlight.guard_version`, which stands in for every component's version.
-# Never in a release: the count costs a look at every call.
-guard = ["ext-php-rs/observer"]
 
 [dependencies]
 ext-php-rs.workspace = true

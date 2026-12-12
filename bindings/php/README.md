@@ -2,9 +2,8 @@
 
 The engines of Lunarlight as one PHP extension, built from Rust with
 [ext-php-rs](https://github.com/davidcole1340/ext-php-rs). PHP loads it as
-`lunarlight`. It only makes the Composer packages faster: each package answers
-on its own, and hands its work to the extension where the extension carries
-its component at the package's own version (SPEC 2.3).
+`lunarlight`. Each Composer package of the same component answers on its
+own, with its own code, and hands nothing to the extension (SPEC 2.3).
 
 It is glue over `lunarlight-bridge`, the surface of JSON and bytes every
 binding is a layer over: each class turns PHP's values into what the bridge
@@ -20,9 +19,7 @@ Each component is a Cargo feature of its own name, all five by default, and
 each layer is one that turns on the components of that layer it carries:
 `values` is `locale`, and `engines` the other four. Its
 classes are under `Lunarlight\Native\<Component>\`, and it registers its
-version as `LUNARLIGHT_<COMPONENT>_VERSION`, which
-`Lunarlight\Bytes\Extension::answers()` compares with the version of the
-packages.
+version as `LUNARLIGHT_<COMPONENT>_VERSION`.
 
 | Component | Native classes | Composer package |
 |-----------|----------------|------------------|
@@ -41,21 +38,19 @@ on an enum, as `Spelling::read` and `Vendor::scheme` do, the native class has
 a static method that takes the case, or its value, first.
 
 The classes of `statement` and `messageformat` take and give nothing of a
-package: they follow the crate's API in the style of the other packages, and
-`nightworksio/lunarlight-statement` and `nightworksio/lunarlight-messageformat`
-hold them inside their own classes. What the engine answers in a
-struct is an array with the names of its fields, and their exceptions are
-classes of the extension's own with public properties: `kind`, and for a
-message that cannot be read its `errors`. A statement that does not add up is
-no exception: `Statement::check()` answers `['unbalanced' => ['difference' =>
+package: they follow the crate's API in the style of the other packages.
+What the engine answers in a struct is an array with the names of its
+fields, and their exceptions are classes of the extension's own with public
+properties: `kind`, and for a message that cannot be read its `errors`. A
+statement that does not add up is no exception: `Statement::check()` answers `['unbalanced' => ['difference' =>
 …]]` beside its other verdicts, as the crate and the TypeScript package do. A `Formatter` takes an application's functions as one callable,
 given the function's name and what it is called with, which answers `null`
 for a function it does not have, the name of an error, or what the function
 resolved to; a number is a `Number`, so that `1.0` stays `1.0`.
 
-`lunarlight.stub.php` declares the classes the packages hand their work to, for
-their analysis and for an editor, and `tests/StubTest.php` holds each method it
-declares to the one the extension registers.
+`lunarlight.stub.php` declares the extension's classes, for an analysis and
+for an editor, and `tests/StubTest.php` holds each method it declares to the
+one the extension registers.
 
 ## Nothing can be printed
 
@@ -122,22 +117,6 @@ which time is not accepted, a critical header or an unfit key, which its own
 code does not tell apart; the extension answers every one. Redact's runner
 passes over `learned/`, which the extension has no class for.
 
-`library.sh` builds the library the packages' tests load, and `vectors.sh`
-where it is run by itself, and prints where it is.
-Where `LUNARLIGHT_PHP_EXTENSION` names one already built, it builds nothing.
-`library.sh --without <component>` builds the guard build of every other
-component the extension carries.
-
-The `guard` feature is for tests alone, and `library.sh` builds with it. It
-counts every call into a class under `Lunarlight\`, which
-`Lunarlight\Native\Guard::calls()` answers by `Class::method`, and lets the
-setting `lunarlight.guard_version`, given with `-d`, stand in for every
-component's version. `packages/php/tools/run.sh <package> guard` holds a
-package's hand-off with them: it runs the package's vectors without the
-extension, with it, and with one that says it is of another version, and
-fails a run in which a vector was answered by another engine than the run is
-for. With the extension every vector reaches the component's native classes
-and none the package's own engine; in the other two none reaches the
-extension. A fourth run loads the variant `library.sh --without` builds for
-the package's component, in which none may reach it either: the package
-sees that its component is not built in.
+`library.sh` builds the library `vectors.sh` loads where it is run by
+itself, and prints where it is. Where `LUNARLIGHT_PHP_EXTENSION` names one
+already built, it builds nothing.

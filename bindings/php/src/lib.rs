@@ -20,18 +20,15 @@
 //! over.
 //!
 //! The classes take and give what the classes of the Composer packages under
-//! `Lunarlight\<Component>\` do, under names of their own, so a package is
-//! loaded beside the extension and falls back to its own code where the
-//! extension is missing or of another version. Each component registers its
-//! version as `LUNARLIGHT_<COMPONENT>_VERSION`, which the package compares
-//! with its own before it hands anything over, and a part of one that a build
-//! may leave out its own beside it, as `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
+//! `Lunarlight\<Component>\` do, under names of their own. Each component
+//! registers its version as `LUNARLIGHT_<COMPONENT>_VERSION`, and a part of
+//! one that a build may leave out its own beside it, as
+//! `LUNARLIGHT_WEBHOOK_SIGN_VERSION`.
 //!
 //! The enums and exceptions the extension takes and gives are the packages'
 //! own: a refusal is the same `Lunarlight\Webhook\Refused`, with the same
 //! reason and the same message, whichever code made it. So a package's
-//! classes are loaded where its native classes are used, which is always the
-//! case behind the package.
+//! classes are loaded where its native classes are used.
 //!
 //! Nothing the extension holds can be printed. Its objects have no
 //! properties but the ones the packages show too, none of them can be
@@ -50,8 +47,6 @@
     feature = "webhook"
 ))]
 mod failure;
-#[cfg(feature = "guard")]
-mod guard;
 #[cfg(any(
     feature = "locale",
     feature = "messageformat",

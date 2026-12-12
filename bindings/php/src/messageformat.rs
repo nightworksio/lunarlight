@@ -1,12 +1,10 @@
 //! `Lunarlight\Native\MessageFormat\…`: reading, checking and writing
 //! translated messages, over the bridge's `messageformat`.
 //!
-//! The Composer package `nightworksio/lunarlight-messageformat` hands its
-//! work to these classes where the extension carries the component. They
-//! follow the engine's own API, in the shape the other packages give theirs: a
-//! `Message` is read once and then asked about, a `Formatter` writes it for a
-//! locale, and what the engine answers in a struct is an array with the
-//! names of the struct's fields. A place is the first byte of the message in
+//! The classes follow the engine's own API, in the shape the other packages
+//! give theirs: a `Message` is read once and then asked about, a `Formatter`
+//! writes it for a locale, and what the engine answers in a struct is an
+//! array with the names of the struct's fields. A place is the first byte of the message in
 //! UTF-8, and the one after the last, as in the vectors.
 //!
 //! An application's own functions are one callable, given the name of the

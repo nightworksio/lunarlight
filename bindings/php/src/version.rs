@@ -1,9 +1,9 @@
 //! The version each component is registered with, as
 //! `LUNARLIGHT_<COMPONENT>_VERSION`.
 //!
-//! A package asks for its own component's version and not for the
-//! extension's, because an extension of another version may answer
-//! differently, and the package then answers with its own code.
+//! Each component has a version of its own, and not the extension's, so
+//! that a caller can ask whether a component is there and at which
+//! version.
 
 use ext_php_rs::constant::IntoConst;
 
@@ -20,7 +20,7 @@ const COMPONENTS: &[&str] = &[
     #[cfg(feature = "webhook")]
     "WEBHOOK",
     // A part of a component that a build may leave out is registered beside
-    // it, so the package hands it over only where the build carries it.
+    // it, so a caller can tell whether the build carries it.
     #[cfg(feature = "webhook-sign")]
     "WEBHOOK_SIGN",
 ];
@@ -36,17 +36,10 @@ const SUCCESS: i32 = 0;
 pub(crate) const FAILURE: i32 = -1;
 
 /// Registers each component's version when PHP starts the extension.
-///
-/// A guard build reads its setting first, which may stand in for every
-/// version (`guard.rs`).
 pub(crate) extern "C" fn startup(_type: i32, module_number: i32) -> i32 {
-    #[cfg(feature = "guard")]
-    let version = crate::guard::version(module_number).unwrap_or_else(|| VERSION.to_owned());
-    #[cfg(not(feature = "guard"))]
-    let version = VERSION;
     for component in COMPONENTS {
         let name = format!("LUNARLIGHT_{component}_VERSION");
-        if version.register_constant(&name, module_number).is_err() {
+        if VERSION.register_constant(&name, module_number).is_err() {
             return FAILURE;
         }
     }

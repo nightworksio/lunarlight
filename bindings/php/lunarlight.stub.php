@@ -1,19 +1,10 @@
 <?php
 
-// The classes ext-lunarlight registers, as PHP declares them, for the analysis of the
-// packages that hand their work to it and for an editor. It is never loaded: the extension
-// defines these classes. `tests/StubTest.php` holds each method here to the extension's own.
+// The classes ext-lunarlight registers, as PHP declares them, for an analysis and for an
+// editor. It is never loaded: the extension defines these classes. `tests/StubTest.php`
+// holds each method here to the extension's own.
 
 declare(strict_types=1);
-
-namespace Lunarlight\Native {
-    /** What the guard build counted. */
-    final class Guard
-    {
-        /** @return array<string, int> how often each method was called, by `Class::method` */
-        public static function calls(): array {}
-    }
-}
 
 namespace Lunarlight\Native\Locale {
     final class Tag

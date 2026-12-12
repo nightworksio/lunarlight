@@ -7,7 +7,7 @@
 #
 # A feature is a component (`redact`), a layer (`engines`), or `default`,
 # which is every component the extension carries and what a release
-# attaches (ADR-0011). It is never built with `guard`, which is for tests.
+# attaches (ADR-0011).
 #
 # It needs what library.sh needs: PHP 8.4 or later with php-config, and
 # libclang.
@@ -16,10 +16,6 @@
 set -euo pipefail
 
 features="${1:?usage: build.sh <feature>[,<feature>…], such as default, engines or redact,webhook}"
-if [[ ",${features}," == *,guard,* ]]; then
-  echo "php: guard is for the tests alone, and no release carries it" >&2
-  exit 2
-fi
 
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=toolchain.sh

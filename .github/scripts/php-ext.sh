@@ -55,8 +55,8 @@ step() {
       cargo fmt --check "${manifest[@]}"
       php packages/php/tools/width.php bindings/php
       ;;
-    # The default features, which are every component, and all of them, the
-    # guard among them.
+    # The default features, which are every component, and all of them, so a
+    # feature the default leaves out is read too.
     clippy)
       cargo clippy "${manifest[@]}" --all-targets --locked -- -D warnings
       cargo clippy "${manifest[@]}" --all-targets --all-features --locked -- -D warnings
