@@ -211,12 +211,14 @@ class Projects(unittest.TestCase):
             with self.subTest(dependency=name):
                 self.assertEqual(version, packages["devDependencies"][name])
 
-    def test_the_php_project_is_on_the_tools_phpunit_and_infection(self):
-        tools = json.loads((ROOT / "packages/php/tools/composer.json").read_text())
+    def test_the_php_project_is_on_the_extension_s_phpunit(self):
+        tools = json.loads((ROOT / "bindings/php/tests/composer.json").read_text())
         project = json.loads((PROJECTS / "php/composer.json").read_text())
-        for name, version in project["require-dev"].items():
+        shared = sorted(set(project["require-dev"]) & set(tools["require-dev"]))
+        self.assertIn("phpunit/phpunit", shared)
+        for name in shared:
             with self.subTest(dependency=name):
-                self.assertEqual(version, tools["require-dev"][name])
+                self.assertEqual(project["require-dev"][name], tools["require-dev"][name])
 
     def test_the_rust_project_is_a_package_the_root_workspace_excludes(self):
         manifest = (ROOT / "Cargo.toml").read_text()

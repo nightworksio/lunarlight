@@ -7,14 +7,14 @@
 # and mutation testing in shards. Formatting, spelling, the workflows, the
 # suite, coverage, the dependency audits, the mutants and the vectors are
 # the kit's tiers (kit-rust.yml, kit-ts.yml), which the rust and ts jobs
-# call as a project that builds on Lunarlight calls them. The PHP packages
-# and the ext-lunarlight workspace are php.yml's. The benchmarks run nightly, every mutant over a
-# week of nights in whole.yml, and the fuzz targets in fuzz.yml. `just ci`
-# runs the same steps locally, in its own order, all but these: the
-# mutants, which are too heavy to run before every push, and the jobs that
-# need a tool or a backend `just ci` does not ask a machine to have. Each of
-# those has a recipe of its own, named beside its job. gitleaks is in
-# security.yml and `just ci` runs it too.
+# call as a project that builds on Lunarlight calls them. The
+# ext-lunarlight workspace is php.yml's. The benchmarks run nightly, every
+# mutant over a week of nights in whole.yml, and the fuzz targets in
+# fuzz.yml. `just ci` runs the same steps locally, in its own order, all
+# but these: the mutants, which are too heavy to run before every push,
+# and the jobs that need a tool or a backend `just ci` does not ask a
+# machine to have. Each of those has a recipe of its own, named beside its
+# job. gitleaks is in security.yml and `just ci` runs it too.
 name: ci
 
 # A batch is pushed to next, and promote.yml moves main to it once this,
@@ -25,8 +25,8 @@ on:
   push:
     branches: [next]
   # The nightly run, and a run started by hand, hold the TypeScript mutants
-  # and the benchmarks. Every mutant of the workspace and of every PHP
-  # package is whole.yml's, a seventh of them each night.
+  # and the benchmarks. Every mutant of the workspace and of the extension
+  # is whole.yml's, a seventh of them each night.
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
@@ -175,7 +175,6 @@ jobs:
     uses: ./.github/workflows/kit-rust.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
     with:
       tiers: ${{ (github.event_name == 'push' || github.event_name == 'pull_request') && 'smoke test coverage supply-chain mutants vectors' || 'smoke test coverage supply-chain vectors' }}
-      php-tools: packages/php/tools
       node-directory: packages/ts
       # typos.toml turns hidden files on, so `.docs` and `.github` are read.
       smoke: cargo fmt --all --check
@@ -221,14 +220,14 @@ jobs:
       mutants-list: .github/scripts/mutants.sh --list
       mutants: .github/scripts/mutants.sh --in-place
       # The shared vectors through every implementation that exists
-      # (vectors/README.md), so PHP and Composer, Node and pnpm are here too,
-      # and an engine changed without its vectors fails, against the last
-      # commit where `rust / vectors` passed or a pull request's base. A
-      # forced push with no green run in reach leaves nothing to compare
-      # with, and fails rather than pass unread. `just vectors-touched` runs
+      # (vectors/README.md), so Node and pnpm are here too, and an engine
+      # changed without its vectors fails, against the last commit where
+      # `rust / vectors` passed or a pull request's base. A forced push with
+      # no green run in reach leaves nothing to compare with, and fails
+      # rather than pass unread. `just vectors-touched` runs
       # the rule against origin/next.
       vectors-directory: vectors
-      vectors-setup: php node-modules
+      vectors-setup: node-modules
       vectors-tools: cargo-nextest wasm-opt
       vectors: |
         # What bindings/wasm/build.sh builds each module with: the wasm-bindgen of the version in Cargo.lock.
@@ -696,9 +695,9 @@ jobs:
       - run: .github/scripts/signed-off.sh
 
   # The scripts' tests, the reading half of pins.py among them, and the flags
-  # the scripts pass to cargo-mutants, cargo-hack and Infection, asked of the
-  # pinned tools without building anything (flags.py). `just scripts` and
-  # `just flags` run the same.
+  # the scripts pass to cargo-mutants and cargo-hack, asked of the pinned
+  # tools without building anything (flags.py). `just scripts` and `just
+  # flags` run the same.
   scripts:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -717,8 +716,6 @@ jobs:
         with:
           kind: mutants
           target: ""
-      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-      - run: composer --working-dir=packages/php/tools install --no-interaction --no-progress
       - run: .github/scripts/install-tool.sh cargo-mutants
       - run: .github/scripts/install-tool.sh cargo-hack
       - if: ${{ !cancelled() }}

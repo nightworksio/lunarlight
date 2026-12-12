@@ -52,25 +52,6 @@ updates:
       prefix: build
       include: scope
 
-  # The tools the PHP packages are checked with: PHPUnit, PHPStan, Infection
-  # and the formatter, and the libraries the packages' tests are run against.
-  - package-ecosystem: composer
-    directory: /packages/php/tools
-    target-branch: next
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
-    cooldown:
-      default-days: 7
-    groups:
-      php:
-        patterns: ['*']
-        update-types: ['minor', 'patch']
-    commit-message:
-      prefix: build
-      include: scope
-
   # The tools the extension's PHP tests are run, analysed and formatted with.
   - package-ecosystem: composer
     directory: /bindings/php/tests

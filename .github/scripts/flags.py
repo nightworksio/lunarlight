@@ -1,4 +1,4 @@
-"""The flags the scripts pass to cargo-mutants and Infection, asked of the
+"""The flags the scripts pass to cargo-mutants and cargo-hack, asked of the
 pinned tools themselves without building anything:
 python3 .github/scripts/flags.py   (the scripts job runs it)
 
@@ -8,15 +8,12 @@ asked here first. cargo-mutants is run on each set as a workflow passes it
 to mutants.sh, and as fastly-kv.sh passes it, with `--list` and a diff that
 touches nothing: it reads its options and its configuration, and tests no
 mutant. A shard's command is asked too as kit-mutants.sh hands it its
-names, and has to list those names and no other. Infection is asked for its `run` command's options, and every flag
-run.sh passes it is held to them, a flag with a value to one that takes it.
+names, and has to list those names and no other.
 
 cargo-hack is asked to list the commands php-ext.sh's features step would
 run, and runs none.
 
-It needs the cargo-mutants and cargo-hack install-tool.sh pins, and the
-tools of packages/php/tools installed."""
-import json
+It needs the cargo-mutants and cargo-hack install-tool.sh pins."""
 import os
 import pathlib
 import re
@@ -68,32 +65,6 @@ def hack_features(root: pathlib.Path) -> list[str]:
     if called is None:
         raise ValueError("php-ext.sh has no `features) cargo hack ... -- ... ;;` step")
     return shlex.split(called.group(1).replace('"${manifest[@]}"', "--manifest-path bindings/php/Cargo.toml"))
-
-
-def infection_flags(root: pathlib.Path) -> list[str]:
-    """Every flag run.sh passes Infection, those of a diff's scope among them."""
-    text = (root / "packages/php/tools/run.sh").read_text()
-    called = re.search(r'/vendor/bin/infection" (.*?)\|\| status', text, re.S)
-    scope = re.search(r"^\s*scope=\((--git-diff.*)\)$", text, re.M)
-    if called is None or scope is None:
-        raise ValueError("run.sh has no Infection call, or no diff scope for it, that flags.py can read")
-    return re.findall(r"--[a-z][a-z0-9-]*=?", called.group(1) + " " + scope.group(1))
-
-
-def refused(options: dict, flags: list[str]) -> list[str]:
-    """Why Infection's `run` options, from `help run --format=json`, refuse
-    each of `flags` it would."""
-    problems = []
-    for flag in flags:
-        name = flag.removeprefix("--").removesuffix("=")
-        option = options.get(name)
-        if option is None:
-            problems.append(f"Infection has no option {flag.removesuffix('=')}")
-        elif flag.endswith("=") and not option["accept_value"]:
-            problems.append(f"Infection's {option['name']} takes no value, and run.sh gives it one")
-        elif not flag.endswith("=") and option["is_value_required"]:
-            problems.append(f"Infection's {option['name']} needs a value, and run.sh gives it none")
-    return problems
 
 
 def handed(every: list[str]) -> list[str]:
@@ -163,12 +134,6 @@ def main() -> int:
     print(f"flags: cargo hack {' '.join(argv)} (php-ext.sh): {said or 'taken'}")
     if said:
         problems.append(f"cargo-hack refuses php-ext.sh's {' '.join(argv)}: {said}")
-    infection = ROOT / "packages/php/tools/vendor/bin/infection"
-    answer = subprocess.run(["php", str(infection), "help", "run", "--format=json"],
-                            capture_output=True, text=True, check=True)
-    flags = infection_flags(ROOT)
-    print(f"flags: Infection {' '.join(flags)} (run.sh)")
-    problems += refused(json.loads(answer.stdout)["definition"]["options"], flags)
     for problem in problems:
         print(f"::error::{problem}")
     return 1 if problems else 0

@@ -17,7 +17,6 @@
 *.profraw
 node_modules/
 __pycache__/
-/packages/php/*/vendor/
 /packages/ts/*/dist/
 /packages/ts/coverage/
 /packages/ts/reports/

@@ -1,10 +1,9 @@
 # Vectors
 
 A vector is one input and the answer every implementation must give for it.
-The Rust crate, the PHP package, the PHP extension, the TypeScript package
-and the wasm build of a component all read the same files, so "the same
-input gives the same answer in every language" is a test that runs, not a
-promise (SPEC 2.1, principle 7; [ADR-0003](../.docs/adr/0003-one-answer-in-three-languages.md)).
+The Rust crate, the PHP extension, the TypeScript package and the wasm
+build of a component all read the same files, so "the same input gives the
+same answer in every language" is a test that runs, not a promise (SPEC 2.1, principle 7; [ADR-0003](../.docs/adr/0003-one-answer-in-three-languages.md)).
 
 An implementation outside this repository can be held to the same answers:
 a project's own code in Rust, PHP, Python, TypeScript or any other language
@@ -274,8 +273,8 @@ answer, so cases may be run in any order and side by side.
 ## A runner
 
 A runner is the program that holds one implementation to one component's
-vectors. Lunarlight's own are its `tests/vectors.rs`, its `VectorsTest.php`
-and its `vectors.test.ts`; a project that holds its own code to the vectors
+vectors. Lunarlight's own are its `tests/vectors.rs`, the extension's
+`*VectorsTest.php` and its `vectors.test.ts`; a project that holds its own code to the vectors
 writes one in its own language, and `lunarlight-check` and CI read what it
 reports. A runner conforms when it does each of these.
 
@@ -383,7 +382,6 @@ runs the vectors through it. It finds them by where they are:
 | Implementation | It exists when | It is run with |
 |----------------|----------------|----------------|
 | Rust | `crates/lunarlight-<component>/tests/vectors.rs` exists | `cargo nextest run -p lunarlight-<component> --test vectors` |
-| PHP package | `packages/php/<component>/composer.json` exists | `composer run-script vectors` in that directory |
 | TypeScript package | `packages/ts/<component>/package.json` exists | `pnpm run vectors` in that directory |
 | wasm build | `bindings/wasm/` exists | `bindings/wasm/vectors.sh` |
 
@@ -391,11 +389,6 @@ The PHP extension is the one implementation `run.sh` does not run. It is a
 workspace of its own, which builds against a PHP with `php-config` and
 against libclang, so `just php-ext` runs `bindings/php/vectors.sh`, and a CI
 job of its own does.
-
-A PHP package below every layer, `bytes`, is no implementation: it is what
-the packages share among themselves, no twin of the crate of its name, so it
-defines no `vectors` script and `run.sh` passes over it. `run.sh` names it,
-and the packages' rule test holds that list to its own.
 
 The run passes while an implementation does not exist yet, and it fails
 when:
@@ -406,7 +399,7 @@ when:
   `tests/vectors.rs` to run it, so a vector cannot be added and never read;
 - `tests/vectors.rs` exists and its component has no vector, or it runs no
   test, so a runner cannot pass by reading nothing;
-- a PHP or TypeScript package of a component that has vectors defines no
+- a TypeScript package of a component that has vectors defines no
   `vectors` script, or the wasm binding has no `vectors.sh`.
 
 Each implementation's runner reads every `.json` file under its component's

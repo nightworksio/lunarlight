@@ -22,7 +22,7 @@ class Ignored(unittest.TestCase):
                      "crates/lunarlight-crypto/fixtures/rsa.pem",
                      "packages/ts/webhook/test/sign.test.ts",
                      "packages/ts/tools/wasm.ts",
-                     "packages/php/redact/tests/RedactTest.php",
+                     "bindings/php/tests/RedactVectorsTest.php",
                      "crates/lunarlight-testkit/src/crypto.rs",
                      "fuzz/fuzz_targets/json_parse.rs",
                      "vectors/http/link/next.json"]:

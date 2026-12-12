@@ -38,7 +38,7 @@ class Lockfiles(unittest.TestCase):
         for path in ["Cargo.lock", "bindings/php/Cargo.lock", "fuzz/Cargo.lock",
                      "standalone/lunarlight-store-fastly-kv/Cargo.lock",
                      "packages/ts/redact/test/rust/probe/Cargo.lock", "packages/ts/pnpm-lock.yaml",
-                     "packages/php/tools/composer.lock", "bindings/php/tests/composer.lock",
+                     "bindings/php/tests/composer.lock",
                      ".github/workerd/package-lock.json"]:
             self.assertIn(path, read)
         # What the extension's tests run on ships with no release.

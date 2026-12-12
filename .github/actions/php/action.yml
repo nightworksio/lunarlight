@@ -1,17 +1,17 @@
-# A PHP with the extensions the packages ask for and its assertions on, which
+# A PHP with the extensions a project asks for and its assertions on, which
 # PHP turns on only from its ini and PHPUnit fails a run without where its
-# configuration asks for them, and Composer, with the tools that
-# packages/php/tools/composer.lock names kept between runs, or those of the
-# directory `tools` names, or none where it is empty; run.sh installs them
-# where they are missing, and its platform is PHP 8.4, so every PHP shares
-# them. With `extension`, what ext-lunarlight builds with too:
+# configuration asks for them, and Composer, with the tools that the
+# composer.lock of the directory `tools` names kept between runs, or none
+# where it is empty, as bindings/php/tests/tools.sh installs them where they
+# are missing; their platform is PHP 8.4, so every PHP shares them. With
+# `extension`, what ext-lunarlight builds with too:
 # php-config, and libclang, through which ext-php-rs reads PHP's headers and
 # which the Linux runner image does not carry. On macOS, Xcode carries it,
 # and bindings/php/toolchain.sh points the build at it. With `thread-safe`,
 # a PHP built with ZTS, as a server that runs PHP in threads has, which an
 # extension is built against apart; setup-php offers one on Linux.
 name: php
-description: PHP, Composer and the packages' tools, and what ext-lunarlight builds with
+description: PHP, Composer and a directory's tools, and what ext-lunarlight builds with
 inputs:
   php-version:
     description: The PHP version
@@ -24,7 +24,7 @@ inputs:
     default: "false"
   tools:
     description: The directory whose composer.lock names the tools kept between runs, or empty for none
-    default: packages/php/tools
+    default: ""
   thread-safe:
     description: Whether the PHP is built thread-safe (ZTS) rather than not (NTS)
     default: "false"
