@@ -151,7 +151,7 @@ function header(sealed: Bytes, refused: () => never): readonly [Bytes, number, B
     const reader = new ByteReader(sealed.slice(), refused);
     const salt = reader.take(SALT);
     const recordSize = reader.u32();
-    const keyId = reader.take(reader.byte());
+    const keyId = reader.countedU8();
     if (recordSize < FEWEST_RECORD_BYTES) {
         reader.refuse();
     }
