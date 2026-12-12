@@ -229,29 +229,27 @@ pub enum UnsignedReason {
 ///
 /// Where PHP refuses one, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
-    cases::register::<Vendor>(vec![FunctionBuilder::new("scheme", scheme).returns(
+    let vendor_scheme = FunctionBuilder::new("scheme", scheme).returns(
         DataType::object(Scheme::CLASS_NAME),
         false,
         false,
-    )])?;
-    cases::register::<Timing>(vec![FunctionBuilder::new("says", says).returns(
-        DataType::String,
-        false,
-        false,
-    )])?;
+    );
+    let timing_says = FunctionBuilder::new("says", says).returns(DataType::String, false, false);
     let [what, timing] = message_parameters();
-    cases::register::<Reason>(vec![
-        FunctionBuilder::new("message", message)
-            .arg(what)
-            .not_required()
-            .arg(timing)
-            .returns(DataType::String, false, false),
-    ])?;
+    let reason_message = FunctionBuilder::new("message", message)
+        .arg(what)
+        .not_required()
+        .arg(timing)
+        .returns(DataType::String, false, false);
+    let registered = cases::register::<Vendor>(vec![vendor_scheme])
+        .and_then(|()| cases::register::<Timing>(vec![timing_says]))
+        .and_then(|()| cases::register::<Reason>(vec![reason_message]));
     #[cfg(feature = "webhook-sign")]
-    cases::register::<UnsignedReason>(vec![
-        FunctionBuilder::new("message", unsigned_message).returns(DataType::String, false, false),
-    ])?;
-    Ok(())
+    let registered = registered.and_then(|()| {
+        let message = FunctionBuilder::new("message", unsigned_message);
+        cases::register::<UnsignedReason>(vec![message.returns(DataType::String, false, false)])
+    });
+    registered
 }
 
 /// `Vendor::scheme()`: how the vendor proves a delivery is its own.
@@ -272,8 +270,9 @@ extern "C" fn says(call: &mut ExecuteData, answered: &mut Zval) {
     if call.parser().parse().is_err() {
         return;
     }
-    let said = cases::this::<Timing>(call)
-        .and_then(|timing| bridge::timing(timing.into()).map_err(|failure| unanswered(&failure)));
+    let said = cases::this::<Timing>(call).and_then(|timing| {
+        bridge::timing(timing.into()).map_err(|failure| failure::failed(UNANSWERED, failure))
+    });
     cases::answer(answered, said);
 }
 
@@ -321,7 +320,7 @@ pub(crate) fn words(reason: Reason, what: &str, timing: Option<Timing>) -> PhpRe
     let about = json!({ "what": what, "timing": timing.map(<&str>::from) });
     bridge::refused(reason.into(), &about.to_string())
         .map(|refusal| refusal.message)
-        .map_err(|failure| unanswered(&failure))
+        .map_err(|failure| failure::failed(UNANSWERED, failure))
 }
 
 #[cfg(feature = "webhook-sign")]
@@ -345,11 +344,9 @@ extern "C" fn unsigned_message(call: &mut ExecuteData, answered: &mut Zval) {
 pub(crate) fn unsigned_words(reason: UnsignedReason) -> PhpResult<String> {
     bridge::refused_to_sign(reason.into())
         .map(|refusal| refusal.message)
-        .map_err(|failure| unanswered(&failure))
+        .map_err(|failure| failure::failed(UNANSWERED, failure))
 }
 
-/// That the bridge did not know a case of the extension's own, which no
+/// Why the bridge did not know a case of the extension's own, which no
 /// caller can have caused.
-fn unanswered(failure: &lunarlight_bridge::Failure) -> PhpException {
-    failure::failed("the engine did not answer", &failure.message)
-}
+const UNANSWERED: &str = "the engine did not answer";
