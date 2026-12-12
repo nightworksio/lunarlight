@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_crypto::decode_base64url;
 
 use crate::error::Kind;
 
@@ -120,18 +121,18 @@ pub(crate) fn read(token: &str) -> Result<Parts<'_>, Kind> {
     if !(1..=MOST_LIFE_SECONDS).contains(&lasts) {
         return Err(Kind::Malformed);
     }
-    if decoded(nonce).is_none_or(|nonce| nonce.len() != NONCE_BYTES) {
+    if decode_base64url(nonce).is_none_or(|nonce| nonce.len() != NONCE_BYTES) {
         return Err(Kind::Malformed);
     }
     let subject = if subject.is_empty() {
         None
     } else {
-        let bytes = decoded(subject)
+        let bytes = decode_base64url(subject)
             .filter(|bytes| !bytes.is_empty() && bytes.len() <= MOST_SUBJECT_BYTES)
             .ok_or(Kind::Malformed)?;
         Some(String::from_utf8(bytes).map_err(|_| Kind::Malformed)?)
     };
-    let signature = decoded(signature)
+    let signature = decode_base64url(signature)
         .filter(|signature| !signature.is_empty())
         .ok_or(Kind::Malformed)?;
     Ok(Parts {
@@ -199,14 +200,6 @@ fn second(text: &str) -> Option<i64> {
         && (text == "0" || !text.starts_with('0'));
     // Eleven digits are within an `i64`, so the parse cannot fail here.
     digits.then(|| text.parse().ok()).flatten()
-}
-
-/// The bytes `text` writes in base64url without padding, where it writes
-/// them the one way they are written.
-fn decoded(text: &str) -> Option<Vec<u8>> {
-    // The engine refuses padding, a length no bytes have, and a bit set past
-    // the last byte, so each value has the one spelling `encoded` writes.
-    URL_SAFE_NO_PAD.decode(text).ok()
 }
 
 #[cfg(test)]
