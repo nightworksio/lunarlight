@@ -4,17 +4,18 @@ use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_store::{
-    Answer, Dialect, EXACT_INTEGER, FailedKind, Migration, Sql, Statement, StoreError, Value,
-    migrate,
+    Answer, Dialect, EXACT_INTEGER, FailedKind, Migration, Said, Sql, Statement, StoreError,
+    Unreadable, Value, migrate,
 };
 
 use super::{Failure, ensure, together};
 
 crate::suite! {
     /// What every [`Sql`] does: it binds each kind of value and reads it back,
-    /// answers each statement as it was asked, keeps all of a transaction or none
-    /// of it, lets one of several writers win, quotes no value in an error, and
-    /// is migrated once by programs that start together.
+    /// names the column it would not read, answers each statement as it was
+    /// asked, keeps all of a transaction or none of it, lets one of several
+    /// writers win, quotes no value in an error, and is migrated once by
+    /// programs that start together.
     ///
     /// The suite makes the table `lunarlight_conformance`, drops it before each
     /// case, and leaves the last one behind. Run it over a [`Spread`] as well where
@@ -24,6 +25,7 @@ crate::suite! {
         of_programs_migrating_at_once_one_runs_each_migration,
         a_migration_that_fails_leaves_nothing,
         a_value_is_read_back_as_it_was_bound,
+        a_column_no_value_holds_is_refused_and_named,
         a_parameter_is_the_one_its_number_names,
         a_statement_answers_what_it_was_asked,
         a_row_a_foreign_key_deleted_is_not_counted,
@@ -185,6 +187,25 @@ async fn a_value_is_read_back_as_it_was_bound<S: Sql>(sql: &S) -> Result<(), Fai
     ensure(
         sql.transaction(vec![read]).await? == [Answer::rows(rows)],
         "a row has another value than was bound",
+    )
+}
+
+/// A fraction is no [`Value`], so a column of one is refused, and what was
+/// said of the refusal names the column by its place and its name, and
+/// what it held as a fraction or by its type: a caller words the refusal
+/// from it, where the reason names the statement alone.
+async fn a_column_no_value_holds_is_refused_and_named<S: Sql>(sql: &S) -> Result<(), Failure> {
+    let error = refused(sql, vec![query("SELECT 1 AS id, 1.5 AS price")]).await?;
+    let column = error.said().and_then(Said::column);
+    ensure(
+        column.is_some_and(|column| (column.index, column.name.as_str()) == (1, "price")),
+        "the column that was not read is not named by its place and its name",
+    )?;
+    ensure(
+        column.is_some_and(|column| {
+            matches!(column.held, Unreadable::Fraction | Unreadable::Type(_))
+        }),
+        "a column of a fraction is said to hold another kind",
     )
 }
 

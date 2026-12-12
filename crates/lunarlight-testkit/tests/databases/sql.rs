@@ -47,6 +47,8 @@ enum Flaw {
     LooksFirst,
     /// It loses the second of two writes.
     LosesWrites,
+    /// It keeps nothing of what was said of a refusal.
+    SaysNothing,
 }
 
 /// SQLite with one flaw.
@@ -161,6 +163,7 @@ impl Sql for Flawed {
                             StoreError::refused(format!("{error}: {}", quoted.join(" ")))
                         }
                         Flaw::BlamesTheNetwork => StoreError::unavailable(error),
+                        Flaw::SaysNothing => StoreError::new(error.failed(), error.reason()),
                         _ => error,
                     });
                 }
@@ -269,6 +272,10 @@ async fn each_flaw_fails_the_case_that_is_about_it() {
             &["of writers replacing one version one wins"],
         ),
         (Flaw::LosesWrites, &["no write of a race is lost"]),
+        (
+            Flaw::SaysNothing,
+            &["a column no value holds is refused and named"],
+        ),
     ] {
         let flawed = Flawed(Sqlite::in_memory().unwrap(), flaw);
         let failures = sql_conformance().run(&flawed).await.unwrap_err();
