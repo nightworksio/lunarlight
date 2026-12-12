@@ -276,6 +276,7 @@ fn a_listing_that_is_no_index_repeats_or_holds_too_many_is_refused() {
             "repeated",
         ),
         (vec![response(500, &[], b"")], "answered"),
+        (vec![response(200, &[], b"{}")], "malformed"),
         (
             vec![
                 response(404, &[], b""),
