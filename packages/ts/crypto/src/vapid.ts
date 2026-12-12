@@ -6,7 +6,7 @@
 // Without it a push service takes a push from anyone who holds the endpoint; with it, a
 // subscription made with one application server's key takes pushes from that server alone.
 
-import { type Bytes, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, longerThan, secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
 import { HoldsSecret, Secret, SecretBytes, SecretText } from '@nightworksio/lunarlight-secret';
 
 import { curveLength } from './algorithm.ts';
@@ -213,7 +213,7 @@ export class Claims {
         }
         // The seconds since 1970 are rounded down, before 1970 as after. A date that holds no time
         // is no time a clock reads, and no token can say when it stops being good.
-        const seconds = Math.floor(now.getTime() / 1000);
+        const seconds = secondInDate(now);
         if (Number.isNaN(seconds)) {
             throw new RangeError('a token is made at a time a clock reads, not at an invalid date');
         }
