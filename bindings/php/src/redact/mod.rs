@@ -35,6 +35,7 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value, json};
 
+use crate::failure::refused;
 use crate::json;
 
 pub(crate) use alike::Alike;
@@ -149,7 +150,8 @@ impl Shape {
     ///
     /// # Errors
     ///
-    /// An `InvalidRule` where a pattern cannot be read.
+    /// An `InvalidRule` where a pattern cannot be read, and a `ValueError`,
+    /// in the engine's words, where `checksum` is the value of no case.
     pub fn __construct(
         name: &str,
         pattern: &str,
@@ -163,7 +165,12 @@ impl Shape {
         let rule = [("name", name), ("pattern", pattern)]
             .map(|(field, value)| (field.to_owned(), json!(value)));
         let rule = Value::Object(Map::from_iter(rule.into_iter().chain(given)));
-        bridge::check_shape(&rule.to_string()).map_err(|failure| invalid(&failure))?;
+        // What is written of the shape is texts, which the bridge reads, so
+        // a request it refuses names a checksum there is none of.
+        bridge::check_shape(&rule.to_string()).map_err(|failure| match failure.kind {
+            Failure::REQUEST => refused(&failure),
+            _ => invalid(&failure),
+        })?;
         Ok(Self {
             rule,
             name: name.to_owned(),

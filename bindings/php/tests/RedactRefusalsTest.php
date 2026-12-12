@@ -27,6 +27,7 @@ use RuntimeException;
 use Stringable;
 use Throwable;
 use TypeError;
+use ValueError;
 
 /**
  * `TooMany`, `InvalidRule`, `Leak`, `Checked` and `Checksum` of `Lunarlight\Redact\`, which the
@@ -105,6 +106,13 @@ final class RedactRefusalsTest extends TestCase
         self::assertSame('no secret', $gate->redacted($redactor, 'no secret')->text);
         $this->expectException(Leak::class);
         $gate->redacted($redactor, 'hunter2');
+    }
+
+    public function testAChecksumThereIsNoneOfIsAValueErrorInTheEnginesWords(): void
+    {
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('there is no checksum nope');
+        new Shape('iban', '[A-Z]{2}[0-9]{2}', null, 'nope');
     }
 
     /** @return iterable<string, array{Closure(): mixed, class-string<Throwable>}> */
