@@ -17,6 +17,11 @@ enum Reason: string
     case IdBreaksLine = 'id_breaks_line';
     /** An id to be written holds NUL, which a reader ignores the whole id for. */
     case IdHoldsNull = 'id_holds_null';
+    /**
+     * An id to resume from cannot be sent back in a `Last-Event-ID` header, as http's rule of a
+     * header's value says: a control character, a space or a tab at either end, or a byte past ASCII.
+     */
+    case IdUnsendable = 'id_unsendable';
     /** An event name to be written holds a line break, which would start another field. */
     case NameBreaksLine = 'name_breaks_line';
     /** A `retry` to be written is longer than {@see Reconnect::MOST_RETRY}, which a reader ignores. */
@@ -31,6 +36,7 @@ enum Reason: string
             self::HeldTooMuch => "the stream asks to hold more than {$limit} bytes",
             self::IdBreaksLine => 'the id holds a line break',
             self::IdHoldsNull => 'the id holds NUL',
+            self::IdUnsendable => 'the id cannot be sent back in a header',
             self::NameBreaksLine => 'the event name holds a line break',
             self::RetryTooLong => 'the retry is longer than a reader takes',
         };

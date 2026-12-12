@@ -5,16 +5,22 @@ declare(strict_types=1);
 namespace Lunarlight\Sse;
 
 use InvalidArgumentException;
+use Lunarlight\Http\Headers;
 use SensitiveParameter;
 
 /**
- * What a stream leaves for the connection after it: the last event id it dispatched and the
- * reconnection time it asked for.
+ * What a stream leaves for the connection after it: the last event id it dispatched that a
+ * `Last-Event-ID` header can carry, and the reconnection time it asked for.
  *
  * The standard keeps both on the event source rather than on one connection, so a server that
  * resumes from an id is handed the id the client last saw however many times the connection
  * dropped. A {@see Parser} keeps one up to date, and a parser made with it starts the next
  * connection from it.
+ *
+ * An id is sent back as a header, and http holds every header's value to one rule, as the Rust
+ * crate's `Reconnect` says: a stream may set an id the rule refuses, and its events carry it as the
+ * standard says, but the reconnection keeps the last id before it that the header can carry, so a
+ * stream cannot stop its reader from reconnecting with any id at all.
  */
 final readonly class Reconnect
 {
@@ -33,8 +39,9 @@ final readonly class Reconnect
      *
      * @throws SseError {@see Reason::IdBreaksLine} or {@see Reason::IdHoldsNull} where the id holds
      *                  what no stream can set one to, since sent as a header a line break would end
-     *                  it and start another; {@see Reason::RetryTooLong} where the wait is longer
-     *                  than {@see self::MOST_RETRY}, which no stream can ask for
+     *                  it and start another; {@see Reason::IdUnsendable} where it holds anything
+     *                  else a `Last-Event-ID` header cannot carry; {@see Reason::RetryTooLong} where
+     *                  the wait is longer than {@see self::MOST_RETRY}, which no stream can ask for
      * @throws InvalidArgumentException where the wait is negative
      */
     public function __construct(
@@ -48,6 +55,9 @@ final readonly class Reconnect
         }
         if (str_contains($lastEventId, "\0")) {
             throw new SseError(Reason::IdHoldsNull);
+        }
+        if (!self::carried($lastEventId)) {
+            throw new SseError(Reason::IdUnsendable);
         }
         self::milliseconds($retry);
     }
@@ -73,7 +83,10 @@ final readonly class Reconnect
         return new self($this->lastEventId, $milliseconds);
     }
 
-    /** The last event id the stream dispatched, or null where it set none or set it to nothing. */
+    /**
+     * The last event id the stream dispatched that a `Last-Event-ID` header can carry, or null where
+     * it set none or set it to nothing.
+     */
     public function lastEventId(): ?string
     {
         return $this->lastEventId === '' ? null : $this->lastEventId;
@@ -104,6 +117,16 @@ final readonly class Reconnect
     public function wait(int $otherwise): int
     {
         return $this->retry ?? $otherwise;
+    }
+
+    /**
+     * Whether `id` can be sent back as the value of a `Last-Event-ID` header.
+     *
+     * @internal
+     */
+    public static function carried(#[SensitiveParameter] string $id): bool
+    {
+        return Headers::unwritable(self::HEADER, $id) === null;
     }
 
     /**

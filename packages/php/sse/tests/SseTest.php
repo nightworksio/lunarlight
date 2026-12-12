@@ -62,6 +62,16 @@ final class SseTest extends TestCase
         yield 'a kept id with a line feed' => [static fn() => Reconnect::resuming("a\nb"), Reason::IdBreaksLine];
         yield 'a kept id with a carriage return' => [static fn() => Reconnect::resuming("a\rb"), Reason::IdBreaksLine];
         yield 'a kept id with NUL' => [static fn() => Reconnect::resuming("a\0b"), Reason::IdHoldsNull];
+        yield 'a kept id with NUL, then a line feed' => [
+            static fn() => Reconnect::resuming("\0\n"),
+            Reason::IdBreaksLine,
+        ];
+        yield 'a kept id with a space at its end' => [static fn() => Reconnect::resuming('7 '), Reason::IdUnsendable];
+        yield 'a kept id with a space first' => [static fn() => Reconnect::resuming(' 7'), Reason::IdUnsendable];
+        yield 'a kept id with a control' => [static fn() => Reconnect::resuming("a\x01b"), Reason::IdUnsendable];
+        yield 'a kept id with a tab at its end' => [static fn() => Reconnect::resuming("a\tb\t"), Reason::IdUnsendable];
+        yield 'a kept id past ASCII' => [static fn() => Reconnect::resuming("caf\u{e9}"), Reason::IdUnsendable];
+        yield 'a kept id with a delete' => [static fn() => Reconnect::resuming("a\x7F"), Reason::IdUnsendable];
         yield 'a kept wait past the longest' => [
             static fn() => new Reconnect()->withRetry(Reconnect::MOST_RETRY + 1), Reason::RetryTooLong,
         ];
@@ -131,6 +141,15 @@ final class SseTest extends TestCase
         self::assertSame(1500, $kept->retry());
         self::assertSame(1500, $kept->wait(3000));
         self::assertSame(Reconnect::MOST_RETRY, new Reconnect()->withRetry(Reconnect::MOST_RETRY)->retry());
+    }
+
+    public function testAnIdNoHeaderCarriesIsKeptByItsEventAndNotForTheNextConnection(): void
+    {
+        $parser = new Parser(new Limits(), Reconnect::resuming("a\tb"));
+        $events = [];
+        $parser->feed("id: 7 8\n\nid: 9 \ndata: a\n\n", $events);
+        self::assertSame('9 ', $events[0]->id);
+        self::assertSame(['Last-Event-ID', '7 8'], $parser->finish()->header());
     }
 
     public function testAResumedParserCarriesTheIdAndTheWait(): void

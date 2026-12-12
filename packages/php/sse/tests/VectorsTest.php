@@ -47,7 +47,12 @@ final class VectorsTest extends VectorsTestCase
                 ->event($bounds->number('event'))
                 ->held($bounds->number('held'));
         }
-        $resumed = Reconnect::resuming($input->maybe('last_event_id') ?? '');
+        // An id to resume from that a header cannot carry is refused before the stream is read.
+        try {
+            $resumed = Reconnect::resuming($input->maybe('last_event_id') ?? '');
+        } catch (SseError $error) {
+            return ['error' => $error->kind];
+        }
         if ($input->has('retry')) {
             $resumed = $resumed->withRetry($input->number('retry'));
         }
@@ -168,7 +173,8 @@ final class VectorsTest extends VectorsTestCase
         } else {
             self::assertSame([], $events);
         }
-        if ($id !== null) {
+        // An id a header cannot carry is not kept for the next connection.
+        if ($id !== null && Reconnect::carried($id)) {
             self::assertSame($id, $reconnect->lastEventId() ?? '');
         }
         self::assertSame($retry, $reconnect->retry());

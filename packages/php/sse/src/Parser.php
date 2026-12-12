@@ -252,7 +252,8 @@ final class Parser
     }
 
     /**
-     * A blank line: the last event id is set, and an event dispatched where any data was gathered.
+     * A blank line: the last event id is set, kept for the next connection where a header can carry
+     * it, and an event dispatched where any data was gathered.
      *
      * @param list<Event> $events
      *
@@ -261,7 +262,9 @@ final class Parser
     private function dispatch(#[SensitiveParameter] array &$events): void
     {
         $id = Utf8::lossy($this->held()->id);
-        $this->lastEventId = $id;
+        if (Reconnect::carried($id)) {
+            $this->lastEventId = $id;
+        }
         $name = $this->held()->name;
         $data = $this->held()->data;
         $this->held()->name = '';
