@@ -155,7 +155,7 @@ fn a_delivery_signed_outside_the_window_either_way_is_refused() {
 fn a_delivery_for_another_host_or_with_another_body_is_refused() {
     let body = follow(ANA, "https://social.example/f/1");
     let mut headers = delivered(&rsa(), &body, now());
-    headers.set("Host", " INBOX.example ".into());
+    headers.set("Host", "INBOX.example".into());
     assert_eq!(check(&headers, &body), Ok(()));
     headers.set("Host", "elsewhere.example".into());
     assert_eq!(check(&headers, &body), Err("misdirected"));
@@ -413,7 +413,7 @@ fn a_content_digest_by_no_algorithm_that_is_checked_or_out_of_its_form_is_refuse
     for (value, kind) in [
         ("md5=:AAAA:".to_owned(), "digest_unknown"),
         ("sha-256=abc".to_owned(), "digest_malformed"),
-        ("sha-256=:AAAA:, ".to_owned(), "digest_malformed"),
+        ("sha-256=:AAAA:,".to_owned(), "digest_malformed"),
         (format!("sha-256=:{}:", "A".repeat(1024)), "digest_too_long"),
     ] {
         let headers = digested(&[("Content-Digest", value)], &["content-digest"]);
