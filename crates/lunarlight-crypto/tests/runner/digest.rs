@@ -28,9 +28,12 @@ pub(super) fn of_bytes(input: &Value) -> Value {
     written(&digest)
 }
 
-/// The digest of `hash/`, by the hash it names.
+/// The digest of `hash/`, by the hash it names, or nothing where no hash
+/// has the name.
 pub(super) fn hashed(input: &Value) -> Value {
-    let hash = Hash::named(text(&input["hash"])).unwrap();
+    let Some(hash) = Hash::named(text(&input["hash"])) else {
+        return Value::Null;
+    };
     let bytes = match input.get("hex") {
         Some(written) => unhex(written),
         None => text(&input["text"]).as_bytes().to_vec(),

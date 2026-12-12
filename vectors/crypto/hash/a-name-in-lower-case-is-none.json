@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "hash/a-name-in-lower-case-is-none",
+  "input": {
+    "hash": "sha-256",
+    "text": "abc"
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -255,7 +255,8 @@
 //! - `hash/…`: `input` is `{ "hash", "text" }` or `{ "hash", "hex" }`: a
 //!   hash by its name, `SHA-1`, `SHA-256`, `SHA-384` or `SHA-512`, and the
 //!   bytes as `digest/` takes them. `expect` is `{ "ok": <their digest by
-//!   it, in lower-case hexadecimal> }`.
+//!   it, in lower-case hexadecimal> }`, or `{ "ok": null }` where no hash
+//!   has the name as it is written, in its case alone.
 //! - `bucket/…`: `input` is `{ "experiment", "subject", "count" }`, a count
 //!   from 1 to 2^32 - 1. The digest is that of `parts/` framed
 //!   `big_endian` under the tag `lunarlight-crypto/bucket/1`, with the

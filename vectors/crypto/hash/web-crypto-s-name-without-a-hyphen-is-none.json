@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "hash/web-crypto-s-name-without-a-hyphen-is-none",
+  "input": {
+    "hash": "SHA256",
+    "text": "abc"
+  },
+  "expect": {
+    "ok": null
+  }
+}
