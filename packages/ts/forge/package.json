@@ -31,6 +31,7 @@
     "@nightworksio/lunarlight-http": "workspace:^",
     "@nightworksio/lunarlight-json": "workspace:^",
     "@nightworksio/lunarlight-problem": "workspace:^",
-    "@nightworksio/lunarlight-secret": "workspace:^"
+    "@nightworksio/lunarlight-secret": "workspace:^",
+    "@nightworksio/lunarlight-units": "workspace:^"
   }
 }

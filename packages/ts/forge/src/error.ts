@@ -2,6 +2,7 @@
 
 import { type Unanswered, unansweredSays } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
+import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
 /** What went wrong, by the name it has in every language. */
 export type Kind =
@@ -258,7 +259,7 @@ function sentence(kind: Kind, { status, origin, wait, said, unanswered, crypto }
         says += ` at ${origin}`;
     }
     if (wait !== undefined) {
-        says += `; it resets in ${String(wait / 1_000_000_000n)}s`;
+        says += `; it resets in ${String(wholeSeconds(wait))}s`;
     }
     if (said !== undefined) {
         says += `: ${said}`;
