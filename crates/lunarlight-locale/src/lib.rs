@@ -28,8 +28,8 @@
 //! With the `problem` feature, which is off by default, a [`TagError`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
-//! The PHP and TypeScript implementations answer the same cases, in
-//! `vectors/locale/`.
+//! The PHP extension and the TypeScript package answer the same cases,
+//! in `vectors/locale/`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each

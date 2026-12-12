@@ -30,8 +30,8 @@ used is not carried.
 With the `problem` feature, which is off by default, a `TagError`
 explains itself as a `lunarlight_problem::Problem`.
 
-The PHP and TypeScript implementations answer the same cases, in
-`vectors/locale/`.
+The PHP extension and the TypeScript package answer the same cases,
+in `vectors/locale/`.
 
 ## Lunarlight
 
