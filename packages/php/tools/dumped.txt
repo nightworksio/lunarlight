@@ -2,10 +2,6 @@
 # show, which tests/DumpedTest.php knows of. Each holds nothing a caller handed in as a secret,
 # and says why after its name. A property that is held in a SensitiveParameterValue takes its line
 # out, and no line is added for one that holds a secret: hold it out of reach instead.
-packages/php/ci/src/Asking.php:Asking::$field the name of the answer's field, the same for every token
-packages/php/ci/src/Workflow/ActionFile.php:ActionFile::$steps a repository's own file, whose steps a dump of each shows
-packages/php/ci/src/Workflow/Workflow.php:Workflow::$jobs a repository's own file, whose jobs a dump of each shows
-packages/php/ci/src/Workflow/Workflow.php:Workflow::$triggers a repository's own file, whose triggers a dump of each shows
 packages/php/crypto/src/JwkSet.php:JwkSet::$keys keys that each hold their private or shared half out of reach
 packages/php/crypto/src/JwkSet.php:JwkSet::$skipped the published ids of the keys passed over
 packages/php/crypto/src/PublicKey.php:PublicKey::$numbers a public key's numbers, which are published to be read
