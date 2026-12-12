@@ -103,6 +103,10 @@ fn a_text_is_held_to_its_length_before_it_is_read() {
         Rate::read(&format!("1/{}", " ".repeat(MOST_TEXT_BYTES))),
         Err(Error::TooLong)
     );
+    // A rate as long as a text may be is read.
+    let longest = format!("1/s{}", " ".repeat(MOST_TEXT_BYTES - 3));
+    assert_eq!(longest.len(), MOST_TEXT_BYTES);
+    assert_eq!(Rate::read(&longest), Ok(rate(1, Unit::Second)));
 }
 
 #[test]
