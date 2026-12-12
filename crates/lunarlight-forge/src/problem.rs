@@ -70,6 +70,11 @@ impl Explain for Error {
                 "Nothing of the delivery was read.",
                 "Send the forge's webhook here with its own headers, and read it as the forge that sends it.",
             ),
+            Kind::NoToken => (
+                "The forge answered with no token a header can carry.",
+                REFUSED,
+                "Ask for the token again later, and report the forge if it answers the same.",
+            ),
             Kind::Unsigned => (
                 "The app's JWT could not be signed.",
                 UNASKED,
@@ -115,6 +120,7 @@ mod tests {
             (Kind::Missing, "The repository, the branch or the commit"),
             (Kind::NotAnEvent, "The delivery's headers name no event"),
             (Kind::Unsigned, "The app's JWT could not be signed"),
+            (Kind::NoToken, "The forge answered with no token"),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),
                 "The forge did not answer",

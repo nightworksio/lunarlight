@@ -287,7 +287,8 @@ whose work is another service's requests and answers; the others are in
   an organization, a user, or an owner's login, asked of the organization
   and then of the user; `Api::installation_token` asks for a token,
   narrowed by `Narrowing` to repositories by name or id (500 at most) and
-  permissions each at a level, and reads it as a `Secret` with its expiry;
+  permissions each at a level, and reads it as a `Secret` with its expiry,
+  one that fails `http`'s `Credential` refused as `no_token`;
   `InstallationToken::within` says whether GitHub's answer holds no more
   than was asked, besides the `metadata: read` every token has, a
   repository's name compared as GitHub compares it, in either ASCII case;

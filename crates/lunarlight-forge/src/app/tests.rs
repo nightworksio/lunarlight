@@ -518,8 +518,15 @@ fn a_token_is_read_with_when_it_expires_and_what_it_reaches() {
     let bare = token_of(&json!({ "token": "t", "expires_at": "2016-07-11T22:14:10Z" })).unwrap();
     assert_eq!((bare.selection(), bare.repositories()), (None, None));
     assert_eq!(bare.permissions(), []);
+    // A token no header can carry is none, said of the forge that answered
+    // it.
+    for token in ["", "t\n", " t", "t\u{e9}", "t\r\nX-Admin: 1"] {
+        let answer = json!({ "token": token, "expires_at": "2016-07-11T22:14:10Z" });
+        let refused = token_of(&answer).unwrap_err();
+        assert_eq!(refused.reason(), Kind::NoToken, "{answer}");
+        assert!(!refused.to_string().contains("X-Admin"), "{refused}");
+    }
     for answer in [
-        json!({ "token": "", "expires_at": "2016-07-11T22:14:10Z" }),
         json!({ "token": "t" }),
         json!({ "token": "t", "expires_at": "soon" }),
         json!({ "token": "t", "expires_at": "2016-07-11T22:14:10Z", "permissions": { "issues": true } }),

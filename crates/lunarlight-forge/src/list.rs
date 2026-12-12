@@ -3,6 +3,7 @@
 
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Base, Flow, Method, NextPageError, Plain, Request, Response, Step, status};
+use lunarlight_secret::SecretText;
 
 use crate::answer::checked;
 use crate::api::Forge;
@@ -102,7 +103,10 @@ pub struct List<T> {
     repository: Repository,
     read: Reader<T>,
     first: String,
-    url: String,
+    /// The page last asked for: one the forge led to is held as
+    /// [`Response::next_page`] gave it, its origin shown and the rest a
+    /// secret, since a forge may sign the links it pages with.
+    url: SecretText,
     pages: usize,
     found: Vec<T>,
 }
@@ -130,7 +134,7 @@ impl<T> List<T> {
         Self {
             repository: repository.clone(),
             read,
-            url: first.clone(),
+            url: SecretText::plain(first.clone()),
             first,
             pages: 0,
             found: Vec::new(),
@@ -140,7 +144,7 @@ impl<T> List<T> {
     /// The same listing, its first page asking for `name=value` too.
     pub(crate) fn asking(mut self, name: &str, value: &str) -> Self {
         self.first = format!("{}&{name}={value}", self.first);
-        self.url.clone_from(&self.first);
+        self.url = SecretText::plain(self.first.clone());
         self
     }
 
@@ -150,28 +154,28 @@ impl<T> List<T> {
     }
 
     /// A request for the page at `url`.
-    fn page(&self, url: String) -> Request {
+    fn page(&self, url: SecretText) -> Request {
         self.repository.api().request(Method::Get, url)
     }
 
     /// The page after the one `response` answered, which listed `listed`
     /// items in all.
-    fn next(&self, response: &Response, listed: usize) -> Result<Option<String>, Error> {
+    fn next(&self, response: &Response, listed: usize) -> Result<Option<SecretText>, Error> {
         let next = response
-            .next_page(&self.url)
+            .next_page(&self.url.expose())
             .map_err(|refused| match refused {
                 NextPageError::Elsewhere(origin) => Error::at(Kind::Elsewhere, origin),
                 _ => Error::new(Kind::BadLink),
             })?;
         if let Some(next) = next {
-            let next = next.expose().to_string();
+            let url = next.expose();
             let base = self.repository.api().base();
             // The base was read as the caller allowed when it was given:
             // it is read here again only to tell what is below it, which
             // is more than the page's origin that the next page is held to.
-            let below = Base::new(base, Plain::Allowed).is_ok_and(|base| base.holds(&next));
+            let below = Base::new(base, Plain::Allowed).is_ok_and(|base| base.holds(&url));
             if !below {
-                return Err(Error::at(Kind::Elsewhere, origin_of(&next)));
+                return Err(Error::at(Kind::Elsewhere, origin_of(&url)));
             }
             return Ok(Some(next));
         }
@@ -185,7 +189,7 @@ impl<T> List<T> {
         };
         Ok((unlinked && full).then(|| {
             let number = self.pages.saturating_add(1);
-            format!("{}&page={number}", self.first)
+            SecretText::plain(format!("{}&page={number}", self.first))
         }))
     }
 
@@ -205,9 +209,9 @@ impl<T> Flow for List<T> {
 
     fn start(&mut self) -> Request {
         self.pages = 1;
-        self.url.clone_from(&self.first);
+        self.url = SecretText::plain(self.first.clone());
         self.found.clear();
-        self.page(self.first.clone())
+        self.page(self.url.clone())
     }
 
     /// # Errors

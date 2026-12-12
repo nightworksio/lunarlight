@@ -13,7 +13,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
 use lunarlight_crypto::{Algorithm, Signer, SigningKey, jws};
-use lunarlight_http::{Flow, Method, Request, Response, Step, media, status};
+use lunarlight_http::{Credential, Flow, Method, Request, Response, Step, media, status};
 use lunarlight_json::New;
 use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
@@ -624,13 +624,16 @@ struct HubReached {
 }
 
 /// The token `body` holds.
+///
+/// It is held to the rule every token written into a header is, as
+/// [`Credential`] says, here where GitHub answered it: one that fails is no
+/// token, said of the forge that answered it, and not refused later as a
+/// token the caller gave.
 fn token(_: Forge, body: &[u8]) -> Result<Option<InstallationToken>, Error> {
     let read: HubToken = json(body)?;
-    if read.token.is_empty() {
-        return Err(Error::new(Kind::Malformed));
-    }
+    let token = Credential::new(Secret::new(read.token)).map_err(|_| Error::new(Kind::NoToken))?;
     Ok(Some(InstallationToken {
-        token: Secret::new(read.token),
+        token: token.secret().clone(),
         expires: at(&read.expires_at)?,
         permissions: permissions(read.permissions)?,
         selection: read.repository_selection,

@@ -365,8 +365,10 @@ impl Api {
     }
 
     /// A request to `url`, with the headers the forge reads and the token.
-    pub(crate) fn request(&self, method: Method, url: String) -> Request {
-        let request = Request::new(method, SecretText::plain(url)).at_most(self.limits.answer);
+    /// A URL the forge led to is held as it was given, its signed query a
+    /// secret; one written here is plain.
+    pub(crate) fn request(&self, method: Method, url: impl Into<SecretText>) -> Request {
+        let request = Request::new(method, url.into()).at_most(self.limits.answer);
         let request = match self.forge {
             Forge::GitHub => request
                 .accepting(GITHUB_MEDIA)
@@ -547,7 +549,7 @@ mod tests {
         assert_eq!(request.most, MOST_ANSWER_BYTES);
         let job = Api::github().token(Token::Job(token())).unwrap();
         assert!(
-            shown(&job.request(Method::Get, "u".into()))
+            shown(&job.request(Method::Get, "u"))
                 .contains(&"Authorization: Bearer t0ken".to_owned())
         );
 
@@ -556,7 +558,7 @@ mod tests {
             .token(Token::Access(token()))
             .unwrap();
         assert_eq!(
-            shown(&gitlab.request(Method::Get, "u".into())),
+            shown(&gitlab.request(Method::Get, "u")),
             [
                 "Accept: application/json",
                 "User-Agent: bot/1",
@@ -565,7 +567,7 @@ mod tests {
         );
         let job = Api::gitlab().token(Token::Job(token())).unwrap();
         assert_eq!(
-            shown(&job.request(Method::Get, "u".into()))
+            shown(&job.request(Method::Get, "u"))
                 .last()
                 .map(String::as_str),
             Some("JOB-TOKEN: t0ken")
@@ -573,16 +575,13 @@ mod tests {
         for token in [Token::Access(token()), Token::Job(token())] {
             let forgejo = Api::codeberg().token(token).unwrap();
             assert_eq!(
-                shown(&forgejo.request(Method::Get, "u".into()))
+                shown(&forgejo.request(Method::Get, "u"))
                     .last()
                     .map(String::as_str),
                 Some("Authorization: token t0ken")
             );
             assert!(!format!("{forgejo:?}").contains("t0ken"));
         }
-        assert_eq!(
-            shown(&Api::codeberg().request(Method::Get, "u".into())).len(),
-            2
-        );
+        assert_eq!(shown(&Api::codeberg().request(Method::Get, "u")).len(), 2);
     }
 }

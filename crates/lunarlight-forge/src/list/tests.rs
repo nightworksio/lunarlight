@@ -101,6 +101,30 @@ fn a_relative_link_is_read_against_the_page_it_is_on() {
 }
 
 #[test]
+fn a_next_page_the_forge_led_to_is_held_as_a_secret_but_its_origin() {
+    let mut list = github(Limits::default().page(1)).releases();
+    let first = list.start();
+    assert_eq!(
+        first.url.redacted(),
+        url(&first),
+        "a URL written here is plain"
+    );
+    let link = r#"</repos/a/b/releases?page=2&sig=s3cr3t>; rel="next""#;
+    let Ok(Step::Send(next)) = list.answer(response(200, &[("Link", link)], released(&["v2"])))
+    else {
+        panic!("the next page was not asked for");
+    };
+    assert_eq!(
+        url(&next),
+        "https://api.github.com/repos/a/b/releases?page=2&sig=s3cr3t"
+    );
+    assert_eq!(next.url.redacted(), "https://api.github.com[REDACTED]");
+    for shown in [format!("{next:?}"), format!("{next}"), format!("{list:?}")] {
+        assert!(!shown.contains("s3cr3t"), "{shown}");
+    }
+}
+
+#[test]
 fn a_page_with_links_but_no_next_is_the_last() {
     let (found, asked) = read(
         github(Limits::default().page(1)).releases(),

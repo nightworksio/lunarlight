@@ -76,6 +76,10 @@ pub enum Kind {
     /// `X-GitHub-Event`, `X-Gitlab-Event`, `X-Forgejo-Event` and
     /// `X-Gitea-Event`, or not the one of the forge it was read as.
     NotAnEvent,
+    /// GitHub answered an app with an installation token that is empty, or
+    /// that a header cannot carry as it is written: it is no token, and
+    /// nothing is asked with it.
+    NoToken,
     /// An app's JWT could not be signed: the signer refused its key, as
     /// [`Error::crypto`] says, or the time it was signed at is too near the
     /// first or the last a timestamp holds for the JWT to begin and end.
@@ -111,6 +115,7 @@ impl Kind {
             Self::Conflict => "conflict",
             Self::Missing => "missing",
             Self::NotAnEvent => "not_an_event",
+            Self::NoToken => "no_token",
             Self::Unsigned => "unsigned",
             Self::Answered => "answered",
             Self::Unanswered(_) => "unanswered",
@@ -148,6 +153,7 @@ impl fmt::Display for Kind {
             Self::Conflict => "the branch holds other than the write expected",
             Self::Missing => "the repository, the branch or the commit the write names is not there",
             Self::NotAnEvent => "the delivery's headers name no forge's event",
+            Self::NoToken => "the forge answered with no token a header can carry",
             Self::Unsigned => "the app's JWT could not be signed",
             Self::Answered => "the forge answered with a status that is no answer to what was asked",
             Self::Unanswered(_) => "nothing answered",
@@ -343,6 +349,7 @@ mod tests {
             (Kind::Conflict, "conflict"),
             (Kind::Missing, "missing"),
             (Kind::NotAnEvent, "not_an_event"),
+            (Kind::NoToken, "no_token"),
             (Kind::Unsigned, "unsigned"),
             (Kind::Answered, "answered"),
             (Kind::Unanswered(UnansweredKind::TimedOut), "unanswered"),
