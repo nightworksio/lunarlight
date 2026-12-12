@@ -6,6 +6,7 @@ namespace Lunarlight\Native\Tests;
 
 use ArrayObject;
 use DateTimeImmutable;
+use DateTimeZone;
 use Lunarlight\Native\Webhook\Verified;
 use Lunarlight\Native\Webhook\Verifier;
 use Lunarlight\Webhook\Proof;
@@ -68,6 +69,24 @@ final class WebhookSeenTest extends TestCase
         } catch (Refused $refused) {
             self::assertSame(Reason::Replayed, $refused->reason);
         }
+    }
+
+    public function testAStoreIsHandedTheDateAsTheCallerGaveIt(): void
+    {
+        $store = new class implements Seen {
+            public ?DateTimeImmutable $until = null;
+
+            public function insert(string $id, DateTimeImmutable $until): bool
+            {
+                $this->until = $until;
+
+                return true;
+            }
+        };
+        $until = new DateTimeImmutable('2026-01-01T09:30:00.250000', new DateTimeZone('Europe/Amsterdam'));
+        self::delivery()->once($store, $until);
+        self::assertInstanceOf(DateTimeImmutable::class, $store->until);
+        self::assertSame($until->format('Y-m-d\TH:i:s.u e'), $store->until->format('Y-m-d\TH:i:s.u e'));
     }
 
     public function testWhatIsNoStoreIsRefusedAsPhpRefusesIt(): void
