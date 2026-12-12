@@ -130,6 +130,16 @@ fn a_struct_is_read_from_an_object_alone_at_any_depth() {
 }
 
 #[test]
+fn a_unit_variant_written_as_an_object_reads_its_value_as_nothing() {
+    assert_eq!(
+        from_str::<Shape>(r#"{"Point": null}"#).unwrap(),
+        Shape::Point
+    );
+    assert!(serde_json::from_value::<Shape>(json!({ "Point": 1 })).is_err());
+    assert!(from_value::<Shape>(json!({ "Point": 1 })).is_err());
+}
+
+#[test]
 fn a_text_is_read_whole() {
     assert!(from_slice::<Named>(br#"{"name": "n"} {"#).is_err());
     assert!(from_slice::<Named>(b"{").is_err());
