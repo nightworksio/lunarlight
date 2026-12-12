@@ -65,12 +65,15 @@ pub(crate) fn php(value: &Value) -> Result<Zval, PhpException> {
     match value {
         Value::Null => answer.set_null(),
         Value::Bool(flag) => answer.set_bool(*flag),
-        Value::Number(number) => match number.as_i64() {
-            Some(whole) => answer.set_long(whole),
-            None => answer.set_double(number.as_f64().ok_or_else(|| {
-                crate::failure::failed("a number cannot be given to PHP", number)
-            })?),
-        },
+        Value::Number(number) => {
+            // A number that is no whole number PHP holds is a float to
+            // serde_json, which reads none of arbitrary precision here.
+            let unheld = || failure::failed("a number cannot be given to PHP", number);
+            match number.as_i64() {
+                Some(whole) => answer.set_long(whole),
+                None => answer.set_double(number.as_f64().ok_or_else(unheld)?),
+            }
+        }
         Value::String(text) => answer.set_string(text, false)?,
         Value::Array(items) => {
             let mut list = ZendHashTable::new();
