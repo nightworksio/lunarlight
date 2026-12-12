@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lunarlight\ActivityPub\WebFinger;
 
 use Lunarlight\ActivityPub\ActivityPubError;
+use Lunarlight\Http\Base;
 use Lunarlight\Http\HostName;
 use SensitiveParameter;
 
@@ -55,13 +56,15 @@ final readonly class Account
         return "acct:{$this->user}@{$this->host}";
     }
 
-    /** Whether `host` is a host name, with any port of digits. */
+    /**
+     * Whether `host` is a host name, with any port, read as http's `Base::hostAndPort` reads every
+     * authority, so an account names a host at the port its request is sent to: digits up to
+     * 65535, zeros before them among them.
+     */
     private static function writtenHost(#[SensitiveParameter] string $host): bool
     {
-        $colon = strrpos($host, ':');
-        $name = $colon === false ? $host : substr($host, 0, $colon);
-        $port = $colon === false ? null : substr($host, $colon + 1);
+        $found = Base::hostAndPort($host);
 
-        return ($port === null || preg_match('/^[0-9]{1,5}$/D', $port) === 1) && HostName::is($name);
+        return $found !== null && HostName::is($found[0]);
     }
 }
