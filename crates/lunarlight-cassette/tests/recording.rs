@@ -198,6 +198,23 @@ mod tests {
         );
     }
 
+    /// A request with a header no client writes is refused as every client
+    /// refuses it, and asks nothing of the cassette.
+    #[test]
+    fn a_request_no_client_sends_is_refused_as_every_client_refuses_it() {
+        let file = include_str!("recording/notes.cassette");
+        let replay = Replay::new(Cassette::from_json(file, Limits::new()).unwrap()).repeating();
+        for unsent in [
+            asking().identified("bot\n1"),
+            asking().header("X Id", SecretText::plain("1")),
+            asking().header("X-Id", SecretText::secret(Secret::new(" a".to_owned()))),
+        ] {
+            let refused = answered(replay.send(unsent.clone())).unwrap().unwrap_err();
+            assert_eq!(Some(refused), unsent.unsendable(), "{unsent}");
+        }
+        assert_eq!(replay.finish(), Ok(()), "nothing was asked of it");
+    }
+
     /// The port's promises about what a request says of itself.
     #[test]
     fn a_request_is_kept_to_its_length_and_its_addresses() {
@@ -206,7 +223,7 @@ mod tests {
         let mut held = asking();
         held.addresses = Some(vec![]);
         let refused = answered(replay.send(held.clone())).unwrap().unwrap_err();
-        assert_eq!(refused.reason(), "there is no address it may connect to");
+        assert_eq!(Some(refused), held.unsendable());
         held.addresses = Some(vec![[192, 0, 2, 1].into()]);
         assert_eq!(
             answered(replay.send(held.at_most(3)))

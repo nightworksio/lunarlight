@@ -84,11 +84,11 @@
       }
     },
     "Headers": {
-      "description": "The headers that were kept, in order, a repeated one once for each time it was sent. Each is one string, `Name: value`, so it is one line of a diff. The name is spelled as it was seen and is compared without regard to case; it ends at the first colon, and one space follows. A value that is not UTF-8 is read as Latin-1. `Transfer-Encoding` is never kept: it was true of the connection.",
+      "description": "The headers that were kept, in order, a repeated one once for each time it was sent. Each is one string, `Name: value`, so it is one line of a diff. The name is spelled as it was seen and is compared without regard to case; it ends at the first colon, and one space follows. The name is a token and the value a field-value of RFC 9110, as every header a request is given is held to: no control character but a tab, and no space or tab at either end of the value. A value that is not UTF-8 is read as Latin-1. `Transfer-Encoding` is never kept: it was true of the connection.",
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+: [^\\r\\n\\u0000]*$",
+        "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+: ([^\\u0000-\\u0020\\u007f]([^\\u0000-\\u0008\\u000a-\\u001f\\u007f]*[^\\u0000-\\u0020\\u007f])?)?$",
         "not": { "pattern": "^[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr]-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg]:" }
       }
     },

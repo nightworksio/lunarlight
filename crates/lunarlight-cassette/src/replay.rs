@@ -19,6 +19,10 @@ use crate::matching::Matching;
 /// [`in_order`](Self::in_order) only the next exchange may. A request that
 /// matches none is refused, and the code under test may well carry on after
 /// that. So a test ends with [`finish`](Self::finish).
+///
+/// A request no client sends, as [`Request::unsendable`] says, is refused as
+/// every client refuses it, before the cassette is asked: a header that
+/// cannot be written fails in a test where it would fail in production.
 #[derive(Debug)]
 pub struct Replay {
     cassette: Cassette,
@@ -207,13 +211,10 @@ impl Replay {
     }
 
     fn answer(&self, request: &Request) -> Result<Response, HttpError> {
-        let unanswered = |why, reason| Err(HttpError::new(why, &request.url, reason));
-        if request.addresses.as_ref().is_some_and(Vec::is_empty) {
-            return unanswered(
-                UnansweredKind::Refused,
-                "there is no address it may connect to",
-            );
+        if let Some(refused) = request.unsendable() {
+            return Err(refused);
         }
+        let unanswered = |why, reason| Err(HttpError::new(why, &request.url, reason));
         let Some(exchange) = self.answering(request) else {
             return unanswered(
                 UnansweredKind::Refused,

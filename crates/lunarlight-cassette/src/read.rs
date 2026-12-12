@@ -5,7 +5,7 @@ use std::fmt;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use lunarlight_http::UnansweredKind;
+use lunarlight_http::{Headers, UnansweredKind};
 use serde_json::{Map, Value};
 
 use crate::body::{Body, OmittedKind};
@@ -319,14 +319,13 @@ fn message(at: &At<'_>) -> Result<Message, ReadError> {
     Ok((lines, held))
 }
 
+/// A header, as `Name: value`, where it is one a request or a response can
+/// carry, as http's rule for every header says, and is not the
+/// `Transfer-Encoding` of a connection, which a cassette never keeps.
 fn header(line: &str) -> Option<(String, String)> {
     let (name, value) = line.split_once(": ")?;
-    let spelled = |byte: u8| byte.is_ascii_alphanumeric() || b"!#$%&'*+.^_`|~-".contains(&byte);
-    (!name.is_empty()
-        && name.bytes().all(spelled)
-        && !value.contains(['\r', '\n', '\0'])
-        && !name.eq_ignore_ascii_case("transfer-encoding"))
-    .then(|| (name.to_owned(), value.to_owned()))
+    (Headers::unwritable(name, value).is_none() && !name.eq_ignore_ascii_case("transfer-encoding"))
+        .then(|| (name.to_owned(), value.to_owned()))
 }
 
 /// The body, and whether it was written as text.
