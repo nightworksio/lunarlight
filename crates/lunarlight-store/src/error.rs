@@ -13,9 +13,10 @@ type Source = Arc<dyn Error + Send + Sync + 'static>;
 
 /// Which side a store failed on.
 ///
-/// What tells the two apart is what may be done next. A store that could not
-/// be reached may answer the same question later, and one that refused it will
-/// refuse it again.
+/// What tells them apart is what may be done next. A store that could not
+/// be reached may answer the same question later, one that refused it will
+/// refuse it again, and one whose address could not be read was never asked,
+/// and is not until the address is another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FailedKind {
@@ -26,6 +27,11 @@ pub enum FailedKind {
     /// constraint forbids it, or a value is more than it holds. Nothing was
     /// written.
     Refused,
+    /// The address the store was given could not be read, so nothing was
+    /// asked of it and nothing was written. The address may hold a login, so
+    /// the reason quotes none of it, and a caller words this kind without
+    /// reading it.
+    Unaddressed,
 }
 
 impl FailedKind {
@@ -36,6 +42,7 @@ impl FailedKind {
         match self {
             Self::Unavailable => "unavailable",
             Self::Refused => "refused",
+            Self::Unaddressed => "unaddressed",
         }
     }
 }
@@ -79,6 +86,13 @@ impl StoreError {
     #[must_use]
     pub fn refused(reason: impl fmt::Display) -> Self {
         Self::new(FailedKind::Refused, reason)
+    }
+
+    /// The address the store was given could not be read, for `reason`,
+    /// which quotes nothing of the address.
+    #[must_use]
+    pub fn unaddressed(reason: impl fmt::Display) -> Self {
+        Self::new(FailedKind::Unaddressed, reason)
     }
 
     /// The store failed on the side `failed` names, for `reason`: for what
@@ -204,6 +218,9 @@ impl fmt::Display for StoreError {
         match self.failed {
             FailedKind::Unavailable => write!(f, "the store could not be reached: {reason}"),
             FailedKind::Refused => write!(f, "the store refused: {reason}"),
+            FailedKind::Unaddressed => {
+                write!(f, "the store's address could not be read: {reason}")
+            }
         }
     }
 }
@@ -241,11 +258,22 @@ mod tests {
             refused.to_string(),
             "the store refused: no such table: notes"
         );
+        let unaddressed = StoreError::unaddressed("DATABASE_URL is not an address");
+        assert_eq!(unaddressed.failed(), FailedKind::Unaddressed);
+        assert_eq!(unaddressed.kind(), "unaddressed");
+        assert_eq!(
+            unaddressed.to_string(),
+            "the store's address could not be read: DATABASE_URL is not an address"
+        );
     }
 
     #[test]
     fn an_error_is_made_on_the_side_it_is_named() {
-        for failed in [FailedKind::Unavailable, FailedKind::Refused] {
+        for failed in [
+            FailedKind::Unavailable,
+            FailedKind::Refused,
+            FailedKind::Unaddressed,
+        ] {
             let error = StoreError::new(failed, format_args!("statement {}: busy", 2));
             assert_eq!(error.failed(), failed);
             assert_eq!(error.reason(), "statement 2: busy");
@@ -253,6 +281,10 @@ mod tests {
         assert_eq!(
             StoreError::new(FailedKind::Refused, "no"),
             StoreError::refused("no")
+        );
+        assert_eq!(
+            StoreError::new(FailedKind::Unaddressed, "no"),
+            StoreError::unaddressed("no")
         );
     }
 
@@ -285,6 +317,7 @@ mod tests {
         assert_ne!(bare.clone().with_said(Said::new("no")), bare);
         assert_ne!(bare.clone().with_closed(Said::new("no")), bare);
         assert_ne!(StoreError::unavailable("no"), bare);
+        assert_ne!(StoreError::unaddressed("no"), bare);
         assert_ne!(StoreError::refused("yes"), bare);
     }
 
@@ -328,6 +361,7 @@ mod tests {
         for error in [
             StoreError::unavailable(format_args!("postgres://ada:{login}@db.example is down")),
             StoreError::refused(format_args!("password={login} is wrong")),
+            StoreError::unaddressed(format_args!("postgres://ada:{login}@db is not one")),
         ] {
             let said = format!("{error} {error:?}");
             assert!(!said.contains(&login), "{said}");

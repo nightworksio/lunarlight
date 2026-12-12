@@ -18,6 +18,11 @@ impl Explain for StoreError {
                 "Nothing was written.",
                 "Check that the program and the store's layout belong together.",
             ),
+            FailedKind::Unaddressed => (
+                "The store's address could not be read.",
+                "Nothing was asked of the store, so nothing was written.",
+                "Check the address the program is given for its store.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(self.reason())
     }
@@ -100,6 +105,17 @@ mod tests {
             "Check that the program and the store's layout belong together."
         );
         assert_eq!(problem.detail(), Some("no such table"));
+        let problem = StoreError::unaddressed("DATABASE_URL is not an address").explain(STORE);
+        assert_eq!(problem.what(), "The store's address could not be read.");
+        assert_eq!(
+            problem.means(),
+            "Nothing was asked of the store, so nothing was written."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Check the address the program is given for its store."
+        );
+        assert_eq!(problem.detail(), Some("DATABASE_URL is not an address"));
     }
 
     #[test]
