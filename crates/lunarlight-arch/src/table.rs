@@ -32,7 +32,7 @@ pub enum Layer {
     /// `schedule`, `codegen` and `crypto` also exist in TypeScript, and
     /// so does the adapter, which signs and checks Ed25519, agrees keys on
     /// P-256 and seals push messages there. `http`, `problem`, `locale`,
-    /// `json`, `yaml`, `sse`, `crypto` and the adapter also exist in PHP.
+    /// `json`, `yaml`, `crypto` and the adapter also exist in PHP.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
