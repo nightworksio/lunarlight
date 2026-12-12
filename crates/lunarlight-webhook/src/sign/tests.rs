@@ -252,6 +252,66 @@ fn an_id_that_cannot_be_signed_is_refused() {
 }
 
 #[test]
+fn an_id_a_header_cannot_hold_is_refused_and_one_it_can_is_written_as_it_is() {
+    let key = Key::new(Secret::new("whsec_c2VjcmV0"));
+    let sign = |id| {
+        sign_with(
+            &vendors::STANDARD_WEBHOOKS,
+            SendingKey::Shared(&key),
+            &Outgoing::new(b"{}", at()).id(id),
+        )
+    };
+    for id in [
+        "msg_1\r\nx-injected: 1",
+        "msg_1\n",
+        "\rmsg_1",
+        "msg\u{0}1",
+        "msg\u{1}1",
+        "msg\u{7f}1",
+        " msg_1",
+        "msg_1\t",
+    ] {
+        assert_eq!(sign(id), Err(Unsigned::Unwritable), "{id:?}");
+    }
+    // An id that cannot be signed is refused as that first.
+    assert_eq!(sign("a.b\n"), Err(Unsigned::NoId));
+    for id in ["msg 1", "msg\t1", "msg_\u{e9}"] {
+        let written = sign(id).unwrap();
+        assert_eq!(
+            written.headers()[2],
+            ("webhook-id".to_owned(), id.to_owned())
+        );
+    }
+    // An id no scheme signs is not written, and so not held to the rule.
+    assert!(signed(&vendors::GITHUB, &Outgoing::new(b"", at()).id("a\nb")).is_ok());
+}
+
+#[test]
+fn a_key_s_id_or_a_scheme_a_header_cannot_hold_is_refused() {
+    let key = Key::new(Secret::new(SECRET)).with_id("k1\r\nx-injected: 1");
+    let sent = Sent::new("POST", "https://hooks.example/sms");
+    let outgoing = Outgoing::new(b"a=1", at()).sent(sent);
+    assert_eq!(
+        sign_with(&vendors::TWILIO, SendingKey::Shared(&key), &outgoing),
+        Err(Unsigned::Unwritable)
+    );
+    let outgoing = Outgoing::new(b"a=1", at());
+    for scheme in [
+        Scheme::body("x-signature\r\nx-injected", "", Hash::Sha256, Encoding::Hex),
+        Scheme::body("x signature", "", Hash::Sha256, Encoding::Hex),
+        Scheme::body("", "", Hash::Sha256, Encoding::Hex),
+        Scheme::body("x-signature", "sha256=\n", Hash::Sha256, Encoding::Hex),
+        Scheme::body("x-signature", " sha256=", Hash::Sha256, Encoding::Hex),
+        Scheme::stamped("x-signature\n"),
+        Scheme::stamped_labelled("x-signature", "v1\r\nx-injected: 1"),
+    ] {
+        assert_eq!(signed(&scheme, &outgoing), Err(Unsigned::Unwritable));
+    }
+    let spaced = Scheme::body("x-signature", "sha256 ", Hash::Sha256, Encoding::Hex);
+    assert!(signed(&spaced, &outgoing).is_ok());
+}
+
+#[test]
 fn a_scheme_that_signs_the_address_needs_it() {
     let outgoing = Outgoing::new(b"a=1", at());
     assert_eq!(
@@ -360,6 +420,8 @@ fn each_refusal_has_a_kind_and_a_sentence() {
         Unsigned::NoKeyId,
         Unsigned::Time,
         Unsigned::Encoding,
+        Unsigned::Label,
+        Unsigned::Unwritable,
     ];
     let mut kinds: Vec<&str> = all.iter().map(|unsigned| unsigned.kind()).collect();
     for unsigned in all {

@@ -9,6 +9,7 @@ use hmac::{Hmac, KeyInit as _, Mac as _};
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
 use lunarlight_crypto::{PrivateKey, Signer, SigningKey};
+use lunarlight_http::Headers;
 use sha1::Sha1;
 use sha2::{Digest as _, Sha256};
 
@@ -117,6 +118,13 @@ pub enum Unsigned {
     /// The scheme names its signatures by a label that no delivery can
     /// carry, so none it signs would be accepted.
     Label,
+    /// A header it would write cannot be written as one header, as
+    /// `lunarlight_http::Headers::unwritable` says: what the caller gave
+    /// it, the delivery's id, the key's id or the scheme's header names,
+    /// prefix and label, holds a line break or another control character
+    /// but a tab, or a space or a tab at either end of a value. A line
+    /// break would write a header of its own.
+    Unwritable,
 }
 
 impl Unsigned {
@@ -133,6 +141,7 @@ impl Unsigned {
             Self::Time => "time",
             Self::Encoding => "encoding",
             Self::Label => "label",
+            Self::Unwritable => "unwritable",
         }
     }
 }
@@ -149,6 +158,7 @@ impl fmt::Display for Unsigned {
             Self::Time => "the time is before 1970",
             Self::Encoding => "the scheme writes its signature as text",
             Self::Label => "the scheme names its signatures by a label no delivery can carry",
+            Self::Unwritable => "a header it would write cannot be written as one header",
         })
     }
 }
@@ -179,7 +189,8 @@ impl std::error::Error for Unsigned {}
 /// # Errors
 ///
 /// [`Unsigned`], where the scheme signs nothing, the key does not fit it,
-/// or the delivery lacks what it signs.
+/// the delivery lacks what it signs, or a header it would write cannot be
+/// written as one header.
 pub fn sign(
     signer: &impl Signer,
     scheme: &Scheme<'_>,
@@ -244,6 +255,15 @@ async fn signing(
         headers.push((header, id.to_owned()));
     }
     headers.extend(settings);
+    // The id, the key's id and a scheme the caller made are the caller's
+    // words, written into a header as they are: each header is held to
+    // the rule every request's headers are, so none writes a second one.
+    if headers
+        .iter()
+        .any(|(name, value)| Headers::unwritable(name, value).is_some())
+    {
+        return Err(Unsigned::Unwritable);
+    }
     Ok(SignedHeaders(
         headers
             .into_iter()
