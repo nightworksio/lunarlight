@@ -664,3 +664,7 @@ taken until they do.
       `.github/actions/mutants`, which runs the root workspace's
       `mutants.sh` alone. Change: the action takes a working directory
       and a command, and both whole-run jobs call it.
+- [ ] **Q18.24 One way to ask the bridge for a refusal's words.** (S,
+      with P4.0) `words()` is written in the extension's webhook, locale
+      and redact modules alike. Change: one helper, generic over the
+      bridge component, that each calls.
