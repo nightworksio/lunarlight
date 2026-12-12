@@ -22,6 +22,7 @@ function refused(text: string): CredentialError {
 test('a credential is printable ASCII and spaces within', () => {
     for (const text of ['a', 'hunter2', 'eyJhbGciOiJFUzI1NiJ9.e30.c2ln', '!"#~', 'two words']) {
         expect(Credential.of(Secret.of(text)).secret().expose()).toBe(text);
+        expect(Credential.refusal(text)).toBeUndefined();
     }
 });
 
@@ -41,6 +42,8 @@ test('a credential a header would cut or read otherwise is refused where it goes
     ] as const) {
         const error = refused(text);
         expect([error.kind, error.at], JSON.stringify(text)).toEqual([kind, at]);
+        // Asked without a throw, it is answered alike.
+        expect(Credential.refusal(text), JSON.stringify(text)).toEqual(error);
     }
 });
 

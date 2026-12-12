@@ -46,15 +46,24 @@ export class Credential {
      * a byte a header cannot carry as it is, naming the byte it is at.
      */
     static of(credential: Secret): Credential {
-        const text = credential.expose();
-        if (text === '') {
-            throw new CredentialError('empty', 0);
-        }
-        const at = unwrittenAt(text);
-        if (at !== undefined) {
-            throw new CredentialError('character', at);
+        const refused = Credential.refusal(credential.expose());
+        if (refused !== undefined) {
+            throw refused;
         }
         return new Credential(credential);
+    }
+
+    /**
+     * Why `text` is no credential a header carries as it is, or nothing where it is one: what
+     * {@link Credential.of} throws, for a caller that asks only whether a text would do, as
+     * `unwritable` answers for a header.
+     */
+    static refusal(text: string): CredentialError | undefined {
+        if (text === '') {
+            return new CredentialError('empty', 0);
+        }
+        const at = unwrittenAt(text);
+        return at === undefined ? undefined : new CredentialError('character', at);
     }
 
     /** The header value that is the credential alone, such as an API key's. */
