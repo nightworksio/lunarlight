@@ -36,16 +36,17 @@ fn each_way_to_go_unanswered_reads_as_a_sentence() {
 #[test]
 fn each_kind_has_a_name_of_its_own_and_says_whether_anything_was_sent_or_connected() {
     let kinds = [
-        (UnansweredKind::Unsendable, "unsendable", true, false),
-        (UnansweredKind::Refused, "refused", true, false),
-        (UnansweredKind::Unconnected, "unconnected", true, false),
-        (UnansweredKind::Broken, "broken", false, true),
-        (UnansweredKind::TimedOut, "timed_out", false, true),
+        (UnansweredKind::Unsendable, "unsendable", true, true, false),
+        (UnansweredKind::Refused, "refused", true, true, false),
+        (UnansweredKind::Unconnected, "unconnected", true, false, false),
+        (UnansweredKind::Broken, "broken", false, false, true),
+        (UnansweredKind::TimedOut, "timed_out", false, false, true),
     ];
-    for (unanswered, kind, unsent, connected) in kinds {
+    for (unanswered, kind, unsent, refused, connected) in kinds {
         assert_eq!(unanswered.name(), kind);
         assert_eq!(UnansweredKind::named(kind), Some(unanswered));
         assert_eq!(unanswered.unsent(), unsent, "{kind}");
+        assert_eq!(unanswered.refused_before_sending(), refused, "{kind}");
         assert_eq!(unanswered.connected(), connected, "{kind}");
         let error = HttpError::new(unanswered, &plain(), "why");
         assert_eq!(error.connected(), connected, "{kind}");

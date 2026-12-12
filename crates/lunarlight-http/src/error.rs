@@ -62,6 +62,16 @@ impl UnansweredKind {
         matches!(self, Self::Unsendable | Self::Refused | Self::Unconnected)
     }
 
+    /// Whether the request was refused before it left: by the policy that
+    /// says what it may reach, or because no client sends it as it is
+    /// written. Neither is answered by asking again, of the same host or
+    /// another, until the request or the policy is changed; a request that
+    /// found no connection, which also never left, may be.
+    #[must_use]
+    pub const fn refused_before_sending(self) -> bool {
+        matches!(self, Self::Unsendable | Self::Refused)
+    }
+
     /// Whether a connection was made before it failed.
     ///
     /// A host that took the connection and then said nothing within the
