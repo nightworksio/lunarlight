@@ -259,10 +259,13 @@ enum Step {
 /// its bytes are held, and a text message is checked for UTF-8 as its bytes
 /// arrive. After a close, or a fault, nothing more is read.
 pub struct Frames {
-    inbox: Box<[u8]>,
+    /// What was received, wiped as it is dropped with what still waits in
+    /// it.
+    inbox: Zeroizing<Box<[u8]>>,
     start: usize,
     end: usize,
-    head: [u8; HEAD],
+    /// The head being read, wiped as it is dropped half read.
+    head: Zeroizing<[u8; HEAD]>,
     heard: usize,
     frame: Option<Frame>,
     message: Zeroizing<Vec<u8>>,
@@ -279,10 +282,10 @@ impl Frames {
     #[must_use]
     pub fn new(most: usize) -> Self {
         Self {
-            inbox: vec![0; INBOX].into_boxed_slice(),
+            inbox: Zeroizing::new(vec![0; INBOX].into_boxed_slice()),
             start: 0,
             end: 0,
-            head: [0; HEAD],
+            head: Zeroizing::new([0; HEAD]),
             heard: 0,
             frame: None,
             message: Zeroizing::new(Vec::new()),
@@ -297,16 +300,17 @@ impl Frames {
     /// Where the next bytes received go. It is empty only where bytes are
     /// waiting that have not been framed: take what
     /// [`arrived`](Self::arrived) until it answers nothing first.
+    ///
+    /// The bytes waiting are moved to the front first, so the space is all
+    /// that they leave; where none were read, they are where they go.
     pub fn space(&mut self) -> &mut [u8] {
-        if self.start > 0 {
-            let waiting = self.end.saturating_sub(self.start);
-            self.inbox.copy_within(self.start..self.end, 0);
-            if let Some(moved) = self.inbox.get_mut(waiting..self.end) {
-                moved.zeroize();
-            }
-            self.start = 0;
-            self.end = waiting;
+        let waiting = self.end.saturating_sub(self.start);
+        self.inbox.copy_within(self.start..self.end, 0);
+        if let Some(moved) = self.inbox.get_mut(waiting..self.end) {
+            moved.zeroize();
         }
+        self.start = 0;
+        self.end = waiting;
         self.inbox.get_mut(self.end..).unwrap_or_default()
     }
 
@@ -423,13 +427,16 @@ impl Frames {
 
     /// A frame's head read, as far as the bytes waiting go.
     fn headed(&mut self) -> Result<Step, Fault> {
-        let needed = match self.head.get(1) {
-            Some(second) if self.heard >= 2 => match second & 0x7F {
+        // The second byte says how many bytes of length follow it, once it
+        // is read.
+        let needed = if self.heard < 2 {
+            2
+        } else {
+            match self.pair().1 & 0x7F {
                 126 => 4,
                 127 => HEAD,
                 _ => 2,
-            },
-            _ => 2,
+            }
         };
         if self.heard < needed {
             let Some(&byte) = self.waiting().first() else {
@@ -635,14 +642,6 @@ fn held(message: &mut Zeroizing<Vec<u8>>, bytes: &[u8], most: usize) {
         mem::swap(message, &mut grown);
     }
     message.extend_from_slice(bytes);
-}
-
-/// Nothing received is left behind.
-impl Drop for Frames {
-    fn drop(&mut self) {
-        self.inbox.zeroize();
-        self.head.zeroize();
-    }
 }
 
 /// How much it holds, and nothing of what.
