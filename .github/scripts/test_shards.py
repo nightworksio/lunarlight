@@ -1,11 +1,22 @@
-"""The shards shards.py deals a push's mutants over, and the kit's matrix
-that takes them: python3 -m unittest discover .github/scripts"""
+"""The shards shards.py deals a push's mutants over, the names it hands each,
+and the kit's matrix that takes them: python3 -m unittest discover .github/scripts"""
+import contextlib
+import io
+import os
 import pathlib
+import re
+import subprocess
+import sys
+import tempfile
 import unittest
+import unittest.mock
 
 import shards
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+ledger = __import__("kit-ledger")
 
 
 class Shards(unittest.TestCase):
@@ -16,14 +27,97 @@ class Shards(unittest.TestCase):
         self.assertEqual(shards.shards(61), [0, 1])
         self.assertEqual(len(shards.shards(411 * 8)), shards.MOST)
 
+    def test_the_names_are_dealt_round_robin_as_cargo_mutants_deals(self):
+        listed = [f"a:{line}:1: x" for line in range(1, shards.PER_SHARD * 3 + 1)]
+        dealt = shards.deal(listed)
+        self.assertEqual(len(dealt), 3)
+        self.assertEqual(dealt[0][:2], ["a:1:1: x", "a:4:1: x"])
+        self.assertEqual(dealt[1][:2], ["a:2:1: x", "a:5:1: x"])
+        self.assertEqual(dealt[2][-1], listed[-1])
+        self.assertEqual(sorted(sum(dealt, []), key=listed.index), listed)
+        self.assertEqual(shards.deal([]), [[]])
+
+    def test_a_push_s_cap_fills_every_shard_with_its_share(self):
+        dealt = shards.deal([f"a:{line}:1: x" for line in range(ledger.CAP)])
+        self.assertEqual([len(own) for own in dealt], [shards.PER_SHARD] * shards.MOST)
+
+
+class Main(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = pathlib.Path(directory.name)
+
+    def run_main(self, *argv: str) -> tuple[int, str]:
+        output = self.root / "output"
+        output.unlink(missing_ok=True)
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = shards.main(list(argv))
+        return code, output.read_text() if output.is_file() else ""
+
+    def test_each_shard_s_names_are_written_to_its_own_file(self):
+        count = shards.PER_SHARD + 1
+        (self.root / "selected.txt").write_text("".join(f"a:{line}:1: x\n" for line in range(count)) + "\n")
+        code, output = self.run_main(str(self.root / "selected.txt"), str(self.root / "out"))
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "shards=[0,1]\n")
+        first = (self.root / "out/shard-0.txt").read_text().splitlines()
+        second = (self.root / "out/shard-1.txt").read_text().splitlines()
+        self.assertEqual((len(first), len(second)), (count - count // 2, count // 2))
+        self.assertEqual(first[:2], ["a:0:1: x", "a:2:1: x"])
+        self.assertFalse((self.root / "out/shard-2.txt").exists())
+
+    def test_with_no_mutant_the_one_shard_is_handed_none(self):
+        (self.root / "selected.txt").write_text("")
+        code, output = self.run_main(str(self.root / "selected.txt"), str(self.root / "out"))
+        self.assertEqual((code, output), (0, "shards=[0]\n"))
+        self.assertEqual((self.root / "out/shard-0.txt").read_text(), "")
+
+    def test_what_it_cannot_read_or_a_wrong_call_exits_2(self):
+        self.assertEqual(self.run_main(str(self.root / "missing.txt"), str(self.root / "out")), (2, ""))
+        self.assertEqual(self.run_main(), (2, ""))
+
+    def test_a_shard_s_command_is_handed_its_own_names_alone(self):
+        count = shards.PER_SHARD + 1
+        (self.root / "selected.txt").write_text("".join(f"a:{line}:1: x\n" for line in range(count)))
+        self.assertEqual(self.run_main(str(self.root / "selected.txt"), str(self.root / "out"))[0], 0)
+        run = subprocess.run(["bash", str(HERE / "kit-mutants.sh"), "printf", "%s\\n"], capture_output=True,
+                             text=True, check=False,
+                             env={**os.environ, "MUTANTS_SELECTED": str(self.root / "out/shard-1.txt")})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        [flag, pattern] = run.stdout.splitlines()
+        self.assertEqual(flag, "--re")
+        self.assertTrue(re.fullmatch(pattern, "a:1:1: x"))
+        self.assertIsNone(re.fullmatch(pattern, "a:0:1: x"))
+        # A hundred names to a pattern, past which a shard is handed more than one.
+        self.assertEqual(len(run.stdout.splitlines()), 2 * -(-(count // 2) // ledger.PER_PATTERN))
+
+
+class Workflows(unittest.TestCase):
     def test_the_matrix_takes_the_count_the_bases_job_works_out(self):
         kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()
         self.assertIn("shard: ${{ fromJSON(needs.bases.outputs.shards) }}", kit)
-        # It counts the mutants the ledger took, not every one the change brings.
-        self.assertIn('python3 "${KIT}/.github/scripts/shards.py" < "${plan}/selected.txt"', kit)
+        # It deals the mutants the ledger took, not every one the change brings.
+        self.assertIn('python3 "${KIT}/.github/scripts/shards.py" "${plan}/selected.txt" "$plan"', kit)
         # The gate lists its mutants as mutants.sh takes them.
         ci = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("      mutants-list: .github/scripts/mutants.sh --list\n", ci)
+
+    def test_a_shard_takes_its_own_names_and_deals_them_no_further(self):
+        kit = (ROOT / ".github/workflows/kit-rust.yml").read_text()
+        self.assertIn("          MUTANTS_SELECTED: ${{ runner.temp }}/mutants-selection/shard-${{ matrix.shard }}.txt\n"
+                      "          # The names are dealt already, so a command that deals by `--shard`\n"
+                      "          # takes them whole.\n"
+                      "          SHARD: 0\n"
+                      "          SHARDS: 1\n", kit)
+        # Neither the kit's own command nor the gate's deals again.
+        default = re.search(r"(?m)^      mutants:\n(?:        .*\n)*?        default: (.*)$", kit).group(1)
+        self.assertIn("cargo mutants --workspace --no-shuffle --in-place", default)
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        [command] = re.findall(r"(?m)^      mutants: (\.github/scripts/mutants\.sh.*)$", ci)
+        for said in [default, command]:
+            self.assertNotIn("--shard", said)
 
 
 if __name__ == "__main__":

@@ -1,15 +1,28 @@
-"""How many shards a push's mutants are dealt over: python3 .github/scripts/shards.py < list
+"""How a push's mutants are dealt over the mutants shards:
+python3 .github/scripts/shards.py <list> <out>
 
-The bases job of kit-rust.yml hands it the mutants the change brings, as
-the caller's `mutants-list` names them (for Lunarlight, mutants.sh), one
-to a line, and it writes `shards`, the indices of the mutants-shard matrix,
-to $GITHUB_OUTPUT, or prints it where there is none. A shard tests about
-PER_SHARD mutants, which with the baseline and a mutant that runs to its
-timeout ends well within the time a shard is given; past MOST shards, which
-leave the organisation's runners room for the other jobs, each shard takes
-more. A push with no mutant has one shard, which passes saying so."""
+The bases job of kit-rust.yml hands it <list>, the mutants kit-ledger.py
+took, one name to a line, and it writes each shard's own names to
+<out>/shard-<index>.txt, and `shards`, the indices of the mutants-shard
+matrix, to $GITHUB_OUTPUT, or prints it where there is none. A shard tests
+about PER_SHARD mutants, which with the baseline and a mutant that runs to
+its timeout ends well within the time a shard is given; past MOST shards,
+which leave the organisation's runners room for the other jobs, each shard
+takes more. A push with no mutant has one shard, with no name in it, which
+passes saying so.
+
+The names are dealt round-robin, the first to shard 0, the next to shard
+1, as cargo-mutants' `--sharding round-robin` deals: neighbours in the
+list, such as the mutants of one function, which cost alike to build and
+test, are spread over the shards, so the shards end at about the same
+time. Each shard is handed its own names alone because cargo-mutants
+compiles every `--re` pattern it is given into one expression, which it
+cannot compile past a size: 960 names compile, and 2400 do not.
+
+It exits 2 when it is given what it cannot read."""
 import json
 import os
+import pathlib
 import sys
 
 PER_SHARD = 60
@@ -21,16 +34,35 @@ def shards(mutants: int) -> list[int]:
     return list(range(count))
 
 
-def main() -> int:
-    mutants = sum(1 for line in sys.stdin if line.strip())
-    line = f"shards={json.dumps(shards(mutants), separators=(',', ':'))}"
+def deal(listed: list[str]) -> list[list[str]]:
+    """Each shard's names, the one at index i of `listed` to shard i modulo
+    the count of shards."""
+    count = len(shards(len(listed)))
+    return [listed[index::count] for index in range(count)]
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2:
+        print(__doc__.split("\n\n")[0], file=sys.stderr)
+        return 2
+    listed, out = (pathlib.Path(argument) for argument in argv)
+    try:
+        dealt = deal([line for line in listed.read_text().splitlines() if line.strip()])
+        out.mkdir(parents=True, exist_ok=True)
+        for index, own in enumerate(dealt):
+            (out / f"shard-{index}.txt").write_text("".join(f"{name}\n" for name in own))
+    except OSError as error:
+        print(f"shards: {error}", file=sys.stderr)
+        return 2
+    line = f"shards={json.dumps(list(range(len(dealt))), separators=(',', ':'))}"
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
             file.write(line + "\n")
-    print(f"shards: {mutants} mutants, {line}")
+    print(f"shards: {sum(len(own) for own in dealt)} mutants, {line}, "
+          + ", ".join(str(len(own)) for own in dealt) + " to a shard")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

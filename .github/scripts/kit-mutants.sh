@@ -4,8 +4,9 @@
 #   kit-mutants.sh <command> [<argument>...]
 #
 # Where MUTANTS_SELECTED names a file, the mutants it names and no other
-# (kit-ledger.py plan wrote it), by `--re` patterns that match each name
-# whole, and none at all where it names none; otherwise those of the change
+# (a shard's own, which shards.py dealt of those kit-ledger.py plan took),
+# by `--re` patterns that match each name whole, and none at all where it
+# names none; otherwise those of the change
 # kit-diff.sh reads from EVENT and BASE, by `--in-diff`, or every one where
 # there is no change to read.
 set -euo pipefail

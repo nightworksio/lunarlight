@@ -92,9 +92,9 @@ on:
         type: string
         default: ""
       mutants:
-        description: The command of each mutants shard, which reads SHARD and SHARDS, and takes the mutants MUTANTS_SELECTED names (kit-mutants.sh)
+        description: The command of each mutants shard, which takes the mutants MUTANTS_SELECTED names, the shard's own (kit-mutants.sh); SHARD and SHARDS are 0 and 1, so a command that deals by `--shard "${SHARD}/${SHARDS}"` takes them whole
         type: string
-        default: '"${KIT}/.github/scripts/kit-mutants.sh" cargo mutants --workspace --no-shuffle --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin'
+        default: '"${KIT}/.github/scripts/kit-mutants.sh" cargo mutants --workspace --no-shuffle --in-place'
       mutants-tools:
         description: The tools the mutants tier installs
         type: string
@@ -255,8 +255,10 @@ jobs:
   # is carried to the next push, and whole.yml's nightly share proves what
   # it reaches of it. Without a ledger, as on the first push, the change is
   # the one since the green base. A pull request takes its change whole.
-  # They are listed without building, and dealt over a shard for about
-  # every 60 (shards.py).
+  # They are listed without building, and dealt round-robin over a shard
+  # for about every 60, each shard's names to a file of its own
+  # (shards.py): cargo-mutants compiles every name a shard is handed into
+  # one expression, which it fails to compile for a few thousand names.
   bases:
     needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') || contains(format(' {0} ', inputs.tiers), ' vectors ') }}
@@ -335,7 +337,7 @@ jobs:
             EVENT=everything BASE="" bash -euo pipefail -c "$LIST" > "${RUNNER_TEMP}/every.txt"
           fi
           python3 "${KIT}/.github/scripts/kit-ledger.py" plan "${RUNNER_TEMP}/ledger" "${RUNNER_TEMP}/own.txt" "${RUNNER_TEMP}/every.txt" "$plan"
-          python3 "${KIT}/.github/scripts/shards.py" < "${plan}/selected.txt"
+          python3 "${KIT}/.github/scripts/shards.py" "${plan}/selected.txt" "$plan"
       - if: ${{ contains(format(' {0} ', inputs.tiers), ' mutants ') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -481,9 +483,10 @@ jobs:
           title: supply-chain
       - *verdict
 
-  # A shard builds and tests one mutant at a time, in place, in the one
-  # target directory, on a disk cleared of what no step here uses, and its
-  # command is ended before the job is, so mutants.out is kept either way.
+  # A shard builds and tests the mutants the bases job dealt it, one at a
+  # time, in place, in the one target directory, on a disk cleared of what
+  # no step here uses, and its command is ended before the job is, so
+  # mutants.out is kept either way.
   # Any missed mutant fails its shard, and so does one whose tests time out.
   # A shard with no mutant in it passes: a crate that is a stub has none.
   mutants-shard:
@@ -521,9 +524,11 @@ jobs:
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         env:
-          MUTANTS_SELECTED: ${{ runner.temp }}/mutants-selection/selected.txt
-          SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ strategy.job-total }}
+          MUTANTS_SELECTED: ${{ runner.temp }}/mutants-selection/shard-${{ matrix.shard }}.txt
+          # The names are dealt already, so a command that deals by `--shard`
+          # takes them whole.
+          SHARD: 0
+          SHARDS: 1
         with:
           commands: ${{ inputs.mutants }}
           variables: ${{ inputs.variables }}

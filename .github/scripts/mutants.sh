@@ -14,8 +14,9 @@
 # brought with `--list`, from BASE, the commit of the last push that kept a
 # ledger (kit-diff.sh, EVENT). A push whose BASE is not in the history takes
 # every mutant, and so does any other run and a run on a developer's
-# machine (kit-mutants.sh). CI deals the mutants over its shards with
-# `--shard`.
+# machine (kit-mutants.sh). The kit's bases job deals what a run takes
+# over its shards, and MUTANTS_SELECTED names a shard's own (shards.py);
+# whole.yml deals every mutant over its shards with `--shard`.
 #
 # The suite runs under nextest's `mutants` profile (.config/nextest.toml),
 # which ends a run at its first failing test, so a mutant that one test

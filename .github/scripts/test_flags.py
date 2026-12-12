@@ -21,11 +21,12 @@ class Reading(unittest.TestCase):
         found = flags.mutant_sets(flags.ROOT)
         self.assertEqual(sorted({name for name, _ in found}),
                          [".github/actions/mutants/action.yml", ".github/workflows/ci.yml"])
-        shards = [argv for _, argv in found if "--shard" in argv]
-        self.assertEqual(len(shards), 2)
-        for shard in shards:
-            self.assertIn("--in-place", shard)
-            self.assertEqual(shard[shard.index("--shard") + 1], "0/8")
+        # whole.yml's shards deal by `--shard`; the kit's are each handed
+        # their own names, and deal no further.
+        [shard] = [argv for _, argv in found if "--shard" in argv]
+        self.assertIn("--in-place", shard)
+        self.assertEqual(shard[shard.index("--shard") + 1], "0/8")
+        self.assertIn((".github/workflows/ci.yml", ["--in-place"]), found)
         # The kit's bases job lists the push's mutants, and pipes them on.
         self.assertIn((".github/workflows/ci.yml", ["--list"]), found)
 

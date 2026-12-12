@@ -214,11 +214,12 @@ jobs:
       # A pull request mutates what its diff touches, and a push what changed
       # since the last push that kept a ledger, with what that push left
       # unproven, up to 16 shards of about 60 each, carrying the rest to the
-      # next push (kit-ledger.py). `just mutants-count` says before a push
-      # how many it brings.
+      # next push (kit-ledger.py). The bases job deals the names over the
+      # shards, and each shard takes its own (shards.py). `just
+      # mutants-count` says before a push how many it brings.
       mutants-tools: cargo-nextest cargo-mutants
       mutants-list: .github/scripts/mutants.sh --list
-      mutants: .github/scripts/mutants.sh --in-place --shard "${SHARD}/${SHARDS}" --sharding round-robin
+      mutants: .github/scripts/mutants.sh --in-place
       # The shared vectors through every implementation that exists
       # (vectors/README.md), so PHP and Composer, Node and pnpm are here too,
       # and an engine changed without its vectors fails, against the last

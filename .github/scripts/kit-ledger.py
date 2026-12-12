@@ -27,10 +27,10 @@ from the diff since the backlog's commit, are made from those lines anew.
 It drops what was proven since and what is no mutant of HEAD (<every>, the
 whole list, read where the backlog is not empty), and writes
 <out>/selected.txt, the change's mutants first and then the backlog's
-oldest, up to what the shards test in their time (shards.py), and
-<out>/carried.txt, the rest, which the next push takes. MUTANTS_CAP
-`none` takes every one, for a run that keeps no ledger, such as a pull
-request's.
+oldest, up to what the shards test in their time, which shards.py deals
+over the shards, and <out>/carried.txt, the rest, which the next push
+takes. MUTANTS_CAP `none` takes every one, for a run that keeps no
+ledger, such as a pull request's.
 
 `settle` reads the shards' mutants.out directories under <results> and
 writes <out>, the new backlog: every mutant of <selection>/selected.txt no

@@ -428,7 +428,8 @@ class Workflows(unittest.TestCase):
         kit = self.read("workflows/kit-rust.yml")
         self.assertIn("          NAME: ${{ inputs.caller }}-mutants-ledger\n", kit)
         self.assertIn("          name: ${{ inputs.caller }}-mutants-ledger\n", kit)
-        self.assertIn("          MUTANTS_SELECTED: ${{ runner.temp }}/mutants-selection/selected.txt\n", kit)
+        self.assertIn("          MUTANTS_SELECTED: ${{ runner.temp }}/mutants-selection/shard-${{ matrix.shard }}.txt\n",
+                      kit)
         self.assertIn("          pattern: ${{ inputs.caller }}-mutants-shard-*\n", kit)
         self.assertIn("          name: ${{ inputs.caller }}-mutants-shard-${{ matrix.shard }}\n", kit)
 

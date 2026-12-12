@@ -108,6 +108,13 @@ those off what is carried. A push with no ledger to read, such as a
 project's first, takes the change since the last commit where its mutants
 passed.
 
+The bases job deals the mutants a run takes round-robin over the shards,
+and each shard's command is handed its own names alone, in the file
+`MUTANTS_SELECTED` names: cargo-mutants compiles every name it is handed
+into one expression, which it fails to compile for a few thousand. `SHARD`
+and `SHARDS` are 0 and 1 in a shard, so a `mutants` command that deals by
+`--shard "${SHARD}/${SHARDS}"` takes its names whole.
+
 This is the Rust tier. The TypeScript and PHP tiers mutate the change since
 the last commit where their mutants passed.
 
