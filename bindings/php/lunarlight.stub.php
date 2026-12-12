@@ -534,6 +534,13 @@ namespace Lunarlight\Webhook {
 
         public function __construct(UnsignedReason $reason) {}
     }
+
+    /** Where the deliveries that were accepted are remembered: only the application knows what its processes share. */
+    interface Seen
+    {
+        /** Remembers `$id` up to and including `$until`, and answers whether it was new, in one step. */
+        public function insert(#[\SensitiveParameter] string $id, \DateTimeImmutable $until): bool;
+    }
 }
 
 namespace Lunarlight\Native\Webhook {

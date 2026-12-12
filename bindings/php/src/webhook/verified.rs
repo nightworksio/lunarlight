@@ -10,7 +10,7 @@ use lunarlight_bridge::webhook as bridge;
 use serde_json::{Value, json};
 
 use super::refused::unkept;
-use super::{Proof, refusal, time};
+use super::{Proof, Seen, refusal, time};
 use crate::{failure, json};
 
 /// A delivery that is its vendor's.
@@ -82,8 +82,7 @@ impl Verified {
     /// accepted.
     ///
     /// The bridge asks the store through its question loop, and `seen`
-    /// answers each question on the thread of the request, as the package
-    /// asks it.
+    /// answers each question on the thread of the request.
     ///
     /// # Errors
     ///
@@ -92,13 +91,17 @@ impl Verified {
     /// answer.
     pub fn once<'a>(
         self_: &'a ZendClassObject<Verified>,
-        seen: &ZendObject,
+        seen: Seen<'_>,
         until: &Zval,
     ) -> PhpResult<&'a ZendClassObject<Verified>> {
         let verified = self_.try_borrow()?.0.clone();
         let asked = time::instant(Some(until))?;
         let given = failure::call("DateTimeImmutable::createFromInterface", vec![until])?;
-        let store = Store { seen, asked, given };
+        let store = Store {
+            seen: seen.0,
+            asked,
+            given,
+        };
         let mut step = verified.once(&asked.to_string());
         loop {
             match step {
@@ -113,12 +116,11 @@ impl Verified {
     }
 }
 
-/// The package's store, as the bridge asks one.
+/// The application's store, as the bridge asks one.
 struct Store<'a> {
     seen: &'a ZendObject,
     /// The instant the caller asked for, and the date it gave it as, which
-    /// the store is handed where that is the instant asked of it, as the
-    /// package hands it.
+    /// the store is handed where that is the instant asked of it.
     asked: Timestamp,
     given: Zval,
 }

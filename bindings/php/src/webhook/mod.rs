@@ -1,27 +1,28 @@
-//! `Lunarlight\Native\Webhook\…`: the classes of
-//! `nightworksio/lunarlight-webhook`, over the bridge's `webhook`.
+//! `Lunarlight\Native\Webhook\…` and `Lunarlight\Webhook\…`: the
+//! component, over the bridge's `webhook`.
 //!
 //! `Key`, `Sent`, `Scheme`, `Verifier`, `Verified`, `OpenId`, `Jwks`,
 //! `IdTokenRules`, `IdToken`, and in a build with `webhook-sign`
-//! `PrivateKey` and `Signer`, take and give what the package's classes of
-//! the same names do. `IdTokenRules` takes a token's profile and its floor
-//! of RSA bits beside, and screens a token with no key into a `Screened`.
-//! Where a class takes one of the enums, `Vendor`, `Hash` or `Encoding`, it
-//! takes the case or its value; `Verified::$proof` is a `Proof`. A refusal
-//! is a `Refused`, of the same reason in every language, with its `Timing`
-//! where a time is not accepted, and a refusal to sign an `Unsigned`.
+//! `PrivateKey` and `Signer`, are its classes. `IdTokenRules` takes a
+//! token's profile and its floor of RSA bits beside, and screens a token
+//! with no key into a `Screened`. Where a class takes one of the enums,
+//! `Vendor`, `Hash` or `Encoding`, it takes the case or its value;
+//! `Verified::$proof` is a `Proof`. A refusal is a `Refused`, of the same
+//! reason in every language, with its `Timing` where a time is not
+//! accepted, and a refusal to sign an `Unsigned`.
 //!
-//! The enums, `Refused` and `Unsigned` are the extension's own, named
-//! `Lunarlight\Webhook\…` as an application names them whichever build it
-//! runs, and each says what the engine says of it.
+//! The enums, the refusals and `Seen`, the store an application
+//! implements, are named `Lunarlight\Webhook\…`, as an application
+//! catches and implements them whichever build it runs.
 //!
 //! The bridge hands the engine the pure implementation of the ports of
-//! `crypto`, and the package's store answers the bridge's questions when a
-//! delivery is accepted once.
+//! `crypto`, and the application's store answers the bridge's questions
+//! when a delivery is accepted once.
 
 mod enums;
 mod id_token;
 mod refused;
+mod seen;
 #[cfg(feature = "webhook-sign")]
 mod sign;
 mod time;
@@ -48,6 +49,7 @@ pub(crate) use enums::UnsignedReason;
 pub(crate) use enums::{Encoding, Hash, Proof, Reason, Timing, Vendor};
 pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use refused::Refused;
+pub(crate) use seen::Seen;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use unsigned::Unsigned;
 pub(crate) use verified::Verified;
@@ -77,13 +79,15 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
 }
 
-/// What the component registers when PHP starts the extension: the enums
-/// whose cases have methods.
+/// What the component registers when PHP starts the extension: the
+/// interface an application's store implements, and the enums whose cases
+/// have methods.
 ///
 /// # Errors
 ///
 /// Where PHP refuses one, which it does only for a name in use.
 pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
+    seen::startup()?;
     enums::startup()
 }
 
@@ -542,8 +546,7 @@ impl Jwks {
     ///
     /// # Errors
     ///
-    /// A `Refused` where it is not a JSON object with a list of
-    /// `keys`.
+    /// A `Refused` where it is not a JSON object with a list of `keys`.
     #[php(sensitive(json))]
     pub fn read(json: BinarySlice<u8>) -> PhpResult<Self> {
         let json: &[u8] = json.into();
@@ -553,10 +556,8 @@ impl Jwks {
             .map_err(json::unreadable)
     }
 
-    /// The text the keys were read from, which the package reads again as
-    /// a set of its own: so a set the engine refuses is refused by the
-    /// engine. A set may hold private keys, so its text leaves only through
-    /// a method whose name says it does.
+    /// The text the keys were read from. A set may hold private keys, so
+    /// its text leaves only through a method whose name says it does.
     pub fn expose_json(&self) -> Binary<u8> {
         Binary::from(self.1.clone())
     }

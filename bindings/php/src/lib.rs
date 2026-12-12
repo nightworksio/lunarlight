@@ -30,7 +30,7 @@
 //! implements them whichever build it runs: a refusal is a
 //! `Lunarlight\Webhook\Refused`, of the reason and in the words the engine
 //! gives it. The extension declares the webhook component's enums,
-//! `Refused` and `Unsigned` itself; the other classes are their packages'
+//! exceptions and `Seen` itself; the other components' are their packages'
 //! own, which are loaded where their native classes are used.
 //!
 //! Nothing the extension holds can be printed. Its objects have no
