@@ -122,8 +122,9 @@ pub enum Unsigned {
     /// `lunarlight_http::Headers::unwritable` says: what the caller gave
     /// it, the delivery's id, the key's id or the scheme's header names,
     /// prefix and label, holds a line break or another control character
-    /// but a tab, or a space or a tab at either end of a value. A line
-    /// break would write a header of its own.
+    /// but a tab, a space or a tab at either end of a value, or a byte past
+    /// ASCII. A line break would write a header of its own, and a byte past
+    /// ASCII is sent otherwise by each client.
     Unwritable,
 }
 

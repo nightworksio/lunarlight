@@ -91,7 +91,7 @@ impl Explain for crate::sign::Unsigned {
                 "Sign under a scheme whose signature a delivery can carry."
             }
             Self::Unwritable => {
-                "Give an id, a key's id and a scheme with no line break or other control character, and no space or tab at either end."
+                "Give an id, a key's id and a scheme in ASCII, with no line break or other control character, and no space or tab at either end."
             }
         };
         Problem::new(
@@ -207,7 +207,7 @@ mod tests {
             (Unsigned::Label, carried),
             (
                 Unsigned::Unwritable,
-                "Give an id, a key's id and a scheme with no line break or other control character, and no space or tab at either end.",
+                "Give an id, a key's id and a scheme in ASCII, with no line break or other control character, and no space or tab at either end.",
             ),
         ] {
             let problem = unsigned.explain(REFUSED);

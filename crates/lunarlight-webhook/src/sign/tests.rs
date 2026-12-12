@@ -270,12 +270,13 @@ fn an_id_a_header_cannot_hold_is_refused_and_one_it_can_is_written_as_it_is() {
         "msg\u{7f}1",
         " msg_1",
         "msg_1\t",
+        "msg_\u{e9}",
     ] {
         assert_eq!(sign(id), Err(Unsigned::Unwritable), "{id:?}");
     }
     // An id that cannot be signed is refused as that first.
     assert_eq!(sign("a.b\n"), Err(Unsigned::NoId));
-    for id in ["msg 1", "msg\t1", "msg_\u{e9}"] {
+    for id in ["msg 1", "msg\t1"] {
         let written = sign(id).unwrap();
         assert_eq!(
             written.headers()[2],
