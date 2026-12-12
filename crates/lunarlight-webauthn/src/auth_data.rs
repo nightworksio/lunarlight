@@ -1,11 +1,11 @@
 //! The authenticator data: what the authenticator says of a ceremony, and
 //! signs.
 
+use lunarlight_bytes::Reader;
 use lunarlight_cbor::{Document, Limits};
 use lunarlight_crypto::COSE_KEY_LIMITS;
 
 use crate::error::{Error, Kind};
-use crate::reader::Reader;
 
 /// The flag of a user who was present.
 const UP: u8 = 0x01;
@@ -74,20 +74,20 @@ impl<'a> AuthenticatorData<'a> {
         // The SHA-256 of the relying party's id, the flags and the
         // signature counter say what follows.
         let mut reader = Reader::new(bytes);
-        let rp_id_hash = reader.take(32)?;
-        let flags = reader.byte()?;
-        let sign_count = reader.u32()?;
+        let rp_id_hash = reader.take(32).ok()?;
+        let flags = reader.byte().ok()?;
+        let sign_count = reader.u32().ok()?;
         let attested = if flags & AT == 0 {
             None
         } else {
-            let aaguid = reader.array()?;
-            let id = reader.sized()?;
+            let aaguid = reader.array().ok()?;
+            let id = reader.counted_u16().ok()?;
             // Where the key ends is found within the bounds `lunarlight-crypto`
             // reads it within, so that a key found here is one it reads whole.
             let key = Document::read_prefix(reader.left(), COSE_KEY_LIMITS)
                 .ok()?
                 .length();
-            let key = reader.take(key)?;
+            let key = reader.take(key).ok()?;
             Some(Attested { aaguid, id, key })
         };
         let rest = reader.left();

@@ -20,6 +20,9 @@ problem = ["dep:lunarlight-problem"]
 base64.workspace = true
 # The moment a challenge was issued, and the one it is checked at.
 jiff.workspace = true
+# The authenticator data and a TPM's structures, read from the front,
+# big-endian.
+lunarlight-bytes.workspace = true
 # The attestation object, the authenticator data's key and its extensions.
 lunarlight-cbor.workspace = true
 # The passkey's key in its COSE form, the port its signatures are checked

@@ -8,6 +8,7 @@
 //! TPM signs with carries no symmetric algorithm, and its scheme, where it
 //! names one, is a signing scheme with its hash.
 
+use lunarlight_bytes::Reader;
 use lunarlight_crypto::der::{self, Tag};
 use lunarlight_crypto::x509::Certificate;
 use lunarlight_crypto::{Algorithm, Curve, Hash, PublicKey, Verifier};
@@ -17,7 +18,6 @@ use super::{
     signing_algorithm,
 };
 use crate::error::{Error, Kind};
-use crate::reader::Reader;
 use crate::record::Attestation;
 
 /// What a statement's `ver` names: the TPM specification it is signed
@@ -207,10 +207,10 @@ const fn signed_over(algorithm: Algorithm) -> Option<Hash> {
 /// A scheme `reader` reads next: none, or one of `signing` with the hash
 /// it signs over.
 fn scheme(reader: &mut Reader<'_>, signing: u16) -> Option<()> {
-    match reader.u16()? {
+    match reader.u16().ok()? {
         NULL => Some(()),
         scheme if scheme == signing || (signing == RSASSA && scheme == RSAPSS) => {
-            numbered(reader.u16()?).map(|_| ())
+            numbered(reader.u16().ok()?).map(|_| ())
         }
         _ => None,
     }
@@ -230,21 +230,21 @@ impl Public {
     /// after it.
     fn read(area: &[u8]) -> Option<Self> {
         let mut reader = Reader::new(area);
-        let kind = reader.u16()?;
-        let name_alg = reader.u16()?;
+        let kind = reader.u16().ok()?;
+        let name_alg = reader.u16().ok()?;
         let name = numbered(name_alg)?;
         // Its attributes and the policy it is used under are the TPM's.
-        reader.u32()?;
-        reader.sized()?;
-        if reader.u16()? != NULL {
+        reader.u32().ok()?;
+        reader.counted_u16().ok()?;
+        if reader.u16().ok()? != NULL {
             return None;
         }
         let key = match kind {
             RSA => {
                 scheme(&mut reader, RSASSA)?;
-                let bits = reader.u16()?;
-                let exponent = reader.u32()?.to_be_bytes();
-                let modulus = reader.sized()?;
+                let bits = reader.u16().ok()?;
+                let exponent = reader.u32().ok()?.to_be_bytes();
+                let modulus = reader.counted_u16().ok()?;
                 if modulus.len().checked_mul(8)? != usize::from(bits) {
                     return None;
                 }
@@ -257,21 +257,21 @@ impl Public {
             }
             ECC => {
                 scheme(&mut reader, ECDSA)?;
-                let curve = match reader.u16()? {
+                let curve = match reader.u16().ok()? {
                     NIST_P256 => Curve::P256,
                     NIST_P384 => Curve::P384,
                     _ => return None,
                 };
-                if reader.u16()? != NULL {
+                if reader.u16().ok()? != NULL {
                     return None;
                 }
-                let x = coordinate(reader.sized()?, curve)?;
-                let y = coordinate(reader.sized()?, curve)?;
+                let x = coordinate(reader.counted_u16().ok()?, curve)?;
+                let y = coordinate(reader.counted_u16().ok()?, curve)?;
                 PublicKey::ec(curve, &[&[0x04][..], &x, &y].concat()).ok()?
             }
             _ => return None,
         };
-        reader.end()?;
+        reader.end().ok()?;
         Some(Self {
             key,
             name_alg,
@@ -299,18 +299,18 @@ impl<'a> Attest<'a> {
     /// the TPM generated, and nothing follows it.
     fn read(info: &'a [u8]) -> Option<Self> {
         let mut reader = Reader::new(info);
-        if reader.u32()? != GENERATED || reader.u16()? != CERTIFY {
+        if reader.u32().ok()? != GENERATED || reader.u16().ok()? != CERTIFY {
             return None;
         }
         // Who signed, its clock and its firmware are the TPM's, and may be
         // hidden.
-        reader.sized()?;
-        let extra_data = reader.sized()?;
-        reader.take(CLOCK_BYTES)?;
-        reader.take(8)?;
-        let name = reader.sized()?;
-        reader.sized()?;
-        reader.end()?;
+        reader.counted_u16().ok()?;
+        let extra_data = reader.counted_u16().ok()?;
+        reader.take(CLOCK_BYTES).ok()?;
+        reader.take(8).ok()?;
+        let name = reader.counted_u16().ok()?;
+        reader.counted_u16().ok()?;
+        reader.end().ok()?;
         Some(Self { extra_data, name })
     }
 }

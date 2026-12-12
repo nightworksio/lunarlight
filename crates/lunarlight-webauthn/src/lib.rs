@@ -95,7 +95,6 @@ mod origin;
 mod party;
 #[cfg(feature = "problem")]
 mod problem;
-mod reader;
 mod record;
 mod response;
 #[cfg(test)]
