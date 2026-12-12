@@ -75,7 +75,9 @@ whose work is another service's requests and answers; the others are in
   read; a refusal is named by its code alone, and nothing else the
   service said is repeated. `Held` holds an access token until a margin
   before its end, by the `Clock` it is handed, or a token the caller read
-  until the instant it names (`Held::keep_until`).
+  until the instant it names (`Held::keep_until`). Whether it holds one
+  is answered at the clock's now, or at an instant the caller gives with
+  no clock (`Held::current_at`), by the one rule.
 - `Metadata` is a server's discovery document (OpenID Connect Discovery
   1.0, RFC 8414), read only for exactly the issuer asked.
 - Every URL a credential is sent to is held to `http`'s `Base`: `https`,

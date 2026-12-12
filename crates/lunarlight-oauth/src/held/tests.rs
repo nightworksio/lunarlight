@@ -110,3 +110,26 @@ fn a_token_the_caller_read_is_held_until_the_instant_it_names() {
     held.forget();
     assert_eq!(held.current(&at(-1)), None);
 }
+
+#[test]
+fn a_held_token_is_current_at_an_instant_given_as_at_a_clock_s() {
+    let instant = |seconds| Timestamp::from_second(seconds).unwrap();
+    let held = Held::new();
+    assert_eq!(held.current_at(instant(0)), None);
+    assert!(held.keep(&token(Some(3600)), &at(0)));
+    for seconds in [-1, 0, 3_299, 3_300, 3_301] {
+        let given = held.current_at(instant(seconds));
+        assert_eq!(given, held.current(&at(seconds)), "{seconds}");
+    }
+    assert_eq!(
+        held.current_at(instant(3_299))
+            .map(|token| token.expose().clone()),
+        Some("minted".to_owned())
+    );
+    assert_eq!(held.current_at(instant(3_300)), None);
+    held.keep_until(Secret::new("read".to_owned()), instant(100));
+    assert!(held.current_at(instant(99)).is_some());
+    assert_eq!(held.current_at(instant(100)), None);
+    assert!(held.current_at(Timestamp::MIN).is_some());
+    assert_eq!(held.current_at(Timestamp::MAX), None);
+}

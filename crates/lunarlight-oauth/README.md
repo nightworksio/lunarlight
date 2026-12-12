@@ -34,7 +34,8 @@ What is here:
   each token a `Secret`, the body wiped once
   read. `Held` holds the access token until a margin before its end,
   by the `Clock` it is handed, or a token the
-  caller read until the instant it names.
+  caller read until the instant it names, and answers whether it holds
+  one at the clock's now or at an instant the caller gives.
 - `Authorization`, the URL a browser is sent to for a code, with its
   `State` and the challenge of its PKCE `Verifier` (RFC 7636), and
   `callback`, the code it comes back with.

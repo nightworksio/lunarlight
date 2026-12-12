@@ -63,10 +63,19 @@ impl Held {
     }
 
     /// The access token it holds at the clock's now, where it holds one
-    /// still to be sent.
+    /// still to be sent: as [`current_at`](Self::current_at) answers at that
+    /// instant.
     #[must_use]
     pub fn current<C: Clock + ?Sized>(&self, clock: &C) -> Option<Secret<String>> {
-        let now = clock.now();
+        self.current_at(clock.now())
+    }
+
+    /// The access token it holds at `now`, where it holds one still to be
+    /// sent then: for a caller that read the time itself, and has no
+    /// [`Clock`] to hand over. A token is sent until the instant it is let
+    /// go at, and not at that instant.
+    #[must_use]
+    pub fn current_at(&self, now: Timestamp) -> Option<Secret<String>> {
         self.slot
             .read()
             .unwrap_or_else(PoisonError::into_inner)
