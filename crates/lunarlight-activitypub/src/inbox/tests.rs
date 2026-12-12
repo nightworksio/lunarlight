@@ -151,10 +151,25 @@ fn a_delivery_signed_outside_the_window_either_way_is_refused() {
     assert!(wide.check(delivery, &FakeClock::at(now())).is_ok());
 }
 
+/// `headers` as they are received, with `host` as the Host where one is
+/// given and no Host where none is. Received headers are held as they
+/// arrived, so a Host with spaces at its ends stays so.
+fn hosted(headers: &Headers, host: Option<&str>) -> Headers {
+    let kept = headers
+        .iter()
+        .filter(|(name, _)| !name.eq_ignore_ascii_case("host"))
+        .map(|(name, value)| (name.clone(), value.expose().to_string()));
+    let host = host.map(|host| ("Host".to_owned(), host.to_owned()));
+    Headers::received(kept.chain(host))
+}
+
 #[test]
 fn a_delivery_for_another_host_or_with_another_body_is_refused() {
     let body = follow(ANA, "https://social.example/f/1");
     let mut headers = delivered(&rsa(), &body, now());
+    let padded = hosted(&headers, Some(" INBOX.example\t"));
+    assert_eq!(padded.get("host").map(|host| host.expose().len()), Some(15));
+    assert_eq!(check(&padded, &body), Ok(()));
     headers.set("Host", "INBOX.example".into());
     assert_eq!(check(&headers, &body), Ok(()));
     headers.set("Host", "elsewhere.example".into());
@@ -165,13 +180,7 @@ fn a_delivery_for_another_host_or_with_another_body_is_refused() {
     let mut undigested = headers.clone();
     undigested.set("Digest", "MD5=abc".into());
     assert_eq!(check(&undigested, &body), Err("digest_unknown"));
-    let unhosted = Headers::received(
-        headers
-            .iter()
-            .filter(|(name, _)| !name.eq_ignore_ascii_case("host"))
-            .map(|(name, value)| (name.clone(), value.expose().to_string())),
-    );
-    assert_eq!(check(&unhosted, &body), Err("missing"));
+    assert_eq!(check(&hosted(&headers, None), &body), Err("missing"));
 }
 
 /// `signature` as the `Signature` header of an otherwise signed delivery.
