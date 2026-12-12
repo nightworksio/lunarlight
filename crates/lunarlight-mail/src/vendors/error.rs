@@ -4,6 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_http::Credential;
 use lunarlight_secret::withheld::Quoted;
 
 use super::Provider;
@@ -103,9 +104,7 @@ impl fmt::Display for Kind {
                  single dots"
             }
             Self::BadUser => "the sending user is empty, . or ..",
-            Self::BadCredentials => {
-                "the credential holds a character its header cannot carry as it is written"
-            }
+            Self::BadCredentials => Credential::REFUSED,
             Self::AsciiOnly => "the provider takes addresses of ASCII alone",
             Self::BlindUnwritten => {
                 "the provider reads the recipients from the message's fields alone, and the \
