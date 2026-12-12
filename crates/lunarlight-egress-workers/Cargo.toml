@@ -36,8 +36,10 @@ wasm-bindgen-futures.workspace = true
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
 lunarlight-testkit = { workspace = true, features = ["socket"] }
 
-# The certificate the other end of each case shows, made for the run.
+# The certificate the other end of each case shows, made for the run, and
+# the directory of the run's own it is written to for the other end.
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+lunarlight-testkit.workspace = true
 rcgen.workspace = true
 
 [lints]

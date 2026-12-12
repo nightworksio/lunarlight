@@ -8,6 +8,7 @@
 use std::fs;
 use std::process::Command;
 
+use lunarlight_testkit::Scratch;
 use rcgen::{
     BasicConstraints, CertificateParams, CertifiedIssuer, DistinguishedName, DnType, IsCa, KeyPair,
 };
@@ -27,8 +28,7 @@ fn workers_passes_the_suites_inside_workerd() {
     let mut served = CertificateParams::new(vec!["localhost".to_owned()]).unwrap();
     served.distinguished_name = named("localhost");
     let served = served.signed_by(&key, &authority).unwrap();
-    let made = std::env::temp_dir().join(format!("lunarlight-workers-{}", std::process::id()));
-    fs::create_dir_all(&made).unwrap();
+    let made = Scratch::new("lunarlight-workers").unwrap();
     let paths = [
         ("authority.der", authority.der().to_vec()),
         ("served.der", served.der().to_vec()),
@@ -41,7 +41,7 @@ fn workers_passes_the_suites_inside_workerd() {
     });
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/workerd.mjs");
     let ran = Command::new("node").arg(script).args(&paths).output();
-    fs::remove_dir_all(&made).unwrap();
+    drop(made);
     let ran = ran.unwrap();
     let said = String::from_utf8_lossy(&ran.stdout);
     let failed = String::from_utf8_lossy(&ran.stderr);
