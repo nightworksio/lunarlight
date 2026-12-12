@@ -647,3 +647,12 @@ taken until they do.
       GET with a body, spin's URL) and dynamodb's unreadable endpoint stay
       `Refused`; the gateway says `Unreachable` for an unsendable request;
       TS `run` still throws a `HeaderError` for a header it cannot write.
+- [ ] **Q18.22 What the per-crate builds and the twice rule let by.** (S)
+      `alone.sh` passes a crate whose features alone warn, so six warnings
+      of crypto-rustcrypto went unseen; the twice rule takes a typed
+      closure parameter (`|name: T|`, and any after the first comma) as
+      unbound, so a function of that name is not hidden by it; clippy's
+      pedantic lints warn on `verifying.rs`'s `made` with one family of
+      crypto-rustcrypto alone, and no job runs clippy per feature.
+      Change: `alone.sh` builds with `-D warnings`, the rule binds every
+      closure parameter, and the per-feature build runs clippy.
