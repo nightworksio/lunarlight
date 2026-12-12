@@ -52,7 +52,7 @@ export {
     withHeader,
     withHeaders,
 } from './flow.ts';
-export { HeaderError, type HeaderKind, unsendable, unwritable } from './header.ts';
+export { HeaderError, type HeaderKind, malformed, unsendable, unwritable } from './header.ts';
 export {
     HostName,
     HostNameError,

@@ -5,6 +5,7 @@ import {
     type Flow,
     HeaderError,
     type HttpRequest,
+    malformed,
     MOST_RESPONSE,
     replacing,
     run,
@@ -46,7 +47,8 @@ test('a header that cannot be written as one is refused where it is given, witho
         ['X-Token', `${secret}\r\nX-Admin: 1`, 'value', secret.length],
         ['X-Token', 'a\nb', 'value', 1],
         ['X-Token', '\rb', 'value', 0],
-        ['X-Token', 'é\0', 'value', 2],
+        ['X-Token', 'é\0', 'value', 0],
+        ['X-Token', 'a\0é', 'value', 1],
         ['', 'a', 'name', 0],
         ['X Token', 'a', 'name', 1],
         ['X-Token:', 'a', 'name', 7],
@@ -61,7 +63,7 @@ test('a header that cannot be written as one is refused where it is given, witho
     }
 });
 
-test('a value is a field-value of RFC 9110, and a name any token', () => {
+test('a value is a field-value of RFC 9110 in ASCII, and a name any token', () => {
     for (const [value, at] of [
         [' a', 0],
         ['a ', 1],
@@ -70,7 +72,11 @@ test('a value is a field-value of RFC 9110, and a name any token', () => {
         ['a\t', 1],
         ['a\u0001b', 1],
         ['del\u007f', 3],
-        ['é\u001f ', 2],
+        ['e\u001f ', 1],
+        ['café', 3],
+        ['é', 0],
+        ['bot/€\n', 4],
+        ['a\ud800', 1],
     ] as const) {
         expect([unwritable('X', value)?.kind, unwritable('X', value)?.at], value).toEqual([
             'value',
@@ -78,9 +84,9 @@ test('a value is a field-value of RFC 9110, and a name any token', () => {
         ]);
     }
     const kept = [
-        ["!#$%&'*+-.^_`|~0aZ", 'tab\tand space é~'],
+        ["!#$%&'*+-.^_`|~0aZ", 'tab\tand space cafe~'],
         ['X-Empty', ''],
-        ['X-One', 'é'],
+        ['X-One', '!'],
     ] as const;
     let request = get();
     for (const [name, value] of kept) {
@@ -88,6 +94,23 @@ test('a value is a field-value of RFC 9110, and a name any token', () => {
     }
     expect(unsendable(request)).toBeUndefined();
     expect(request.headers.map(([name, value]) => [name, value.expose()])).toEqual(kept);
+});
+
+test('a header received is malformed only where RFC 9110 refuses it', () => {
+    for (const value of ['café', 'é', 'a\tb €', '', '\u0080']) {
+        expect(malformed('X-Note', value), value).toBeUndefined();
+    }
+    for (const [name, value, kind, at] of [
+        ['X-Note', 'café ', 'value', 5],
+        ['X-Note', ' é', 'value', 0],
+        ['X-Note', 'é\r\n', 'value', 2],
+        ['X-Note', 'a\u007f', 'value', 1],
+        ['X-Nöte', 'a', 'name', 3],
+        ['', 'a', 'name', 0],
+    ] as const) {
+        const fault = malformed(name, value);
+        expect([fault?.kind, fault?.at], `${name}: ${value}`).toEqual([kind, at]);
+    }
 });
 
 test('headers given together are added in order, and the first refused is thrown', () => {
@@ -120,7 +143,7 @@ test('a request written as a value is not sent where a header of it cannot be wr
     expect([unsendable(request)?.kind, unsendable(request)?.at]).toEqual(['name', 1]);
     expect(unsendable(withJson(request, '{}'))?.kind).toBe('name');
     expect(unsendable(get([['X-C', SecretText.of('c\n')]]))?.message).toBe(
-        "a header's value holds no control byte but a tab, and no white space at either end, at byte 1",
+        "a header's value is ASCII, with no control byte but a tab and no white space at either end, at byte 1",
     );
     const sent: HttpRequest[] = [];
     const once: Flow<number> = {
