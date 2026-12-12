@@ -23,12 +23,25 @@ pub struct Cassette {
     pub exchanges: Vec<Exchange>,
 }
 
+/// The ways a request goes unanswered that the format names, in the order
+/// `http` lists them. A request no client sends is never sent, so it is no
+/// exchange, and the format has no name for it.
+pub(crate) const FAILURES: [UnansweredKind; 4] = [
+    UnansweredKind::Refused,
+    UnansweredKind::Unconnected,
+    UnansweredKind::Broken,
+    UnansweredKind::TimedOut,
+];
+
 /// One request, and what came of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Exchange {
     /// What was asked.
     pub request: Asked,
-    /// The response, or how far the request got that nothing answered.
+    /// The response, or how far the request got that nothing answered:
+    /// refused, unconnected, broken or timed out. A request no client sends
+    /// is never sent, so it is no exchange, and a cassette that holds one
+    /// as unsendable is not written.
     pub answer: Result<Answered, UnansweredKind>,
     /// How many milliseconds the answer took, where the recorder was told to
     /// keep that.

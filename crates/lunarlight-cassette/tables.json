@@ -1,4 +1,10 @@
 {
+  "FAILURES": [
+    "refused",
+    "unconnected",
+    "broken",
+    "timed_out"
+  ],
   "HEADERS": [
     "api-key",
     "apikey",

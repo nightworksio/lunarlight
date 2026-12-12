@@ -119,6 +119,42 @@ mod tests {
     }
 
     #[test]
+    fn a_request_no_client_sends_is_neither_sent_nor_recorded() {
+        let http = ScriptedHttp::default()
+            .failing(Method::Get, NOTES, UnansweredKind::Unsendable)
+            .answering(Method::Get, NOTES, answer("[]"));
+        let recorder = Recorder::new(http, clock());
+        let mut held = asking();
+        held.addresses = Some(vec![]);
+        let refused = answered(recorder.send(held.clone())).unwrap().unwrap_err();
+        assert_eq!(refused.unanswered(), UnansweredKind::Unsendable);
+        assert_eq!(Some(refused), held.unsendable());
+        let unwritten = asking().identified("bot\n1");
+        let refused = answered(recorder.send(unwritten.clone())).unwrap();
+        assert_eq!(refused.err(), unwritten.unsendable());
+        // One the client it sends through answers so is not kept either.
+        let unsent = answered(recorder.send(asking())).unwrap().unwrap_err();
+        assert_eq!(unsent.unanswered(), UnansweredKind::Unsendable);
+        assert!(answered(recorder.send(asking())).unwrap().is_ok());
+        let made = recorder.cassette().unwrap();
+        assert_eq!(made.exchanges.len(), 1);
+        assert!(made.exchanges[0].answer.is_ok());
+    }
+
+    /// The format names no way to go unanswered for a request that is
+    /// never sent, so a cassette that holds one is not written.
+    #[test]
+    fn a_cassette_holding_a_request_no_client_sends_is_not_written() {
+        let http = ScriptedHttp::default().failing(Method::Get, NOTES, UnansweredKind::Broken);
+        let recorder = Recorder::new(http, clock());
+        answered(recorder.send(asking())).unwrap().unwrap_err();
+        let mut made = recorder.cassette().unwrap();
+        assert!(made.to_json().is_ok());
+        made.exchanges[0].answer = Err(UnansweredKind::Unsendable);
+        assert!(made.to_json().is_err());
+    }
+
+    #[test]
     fn a_request_nobody_waited_for_is_not_recorded() {
         let recorder = Recorder::new(ScriptedHttp::default(), clock());
         drop(recorder.send(asking()));
@@ -209,12 +245,13 @@ mod tests {
         let recorder = Recorder::new(http, clock()).scrubbing(scrub);
         let mut asked = Request::new(Method::Get, NOTES.into());
         asked.headers = Headers::received([("Content-Type", "a/b "), ("Date", "\0")]);
-        // Refused as every client refuses it, and recorded as it was asked.
+        // Refused as every client refuses it, and never sent, so not recorded.
         assert!(answered(recorder.send(asked)).unwrap().is_err());
         answered(recorder.send(Request::new(Method::Get, NOTES.into())))
             .unwrap()
             .unwrap();
         let made = recorder.cassette().unwrap();
+        assert_eq!(made.exchanges.len(), 1);
         let held = |headers: &[(String, String)]| {
             headers
                 .iter()
@@ -222,11 +259,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(
-            held(&made.exchanges[0].request.headers),
-            ["Content-Type: a/b"]
-        );
-        assert_eq!(
-            held(&made.exchanges[1].answer.as_ref().unwrap().headers),
+            held(&made.exchanges[0].answer.as_ref().unwrap().headers),
             [
                 "X-Note: 7",
                 "X-Padded: a b",

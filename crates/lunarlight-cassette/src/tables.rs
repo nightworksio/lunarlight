@@ -1,11 +1,14 @@
 //! The constants the twins in other languages hold themselves to, written
 //! into `tables.json` for their tests to read: the version of the format,
-//! the headers a recording keeps and those that carry a credential, the
-//! members of a JSON body that name a value, and the bounds of a scrub.
+//! the ways to go unanswered it names, the headers a recording keeps and
+//! those that carry a credential, the members of a JSON body that name a
+//! value, and the bounds of a scrub.
 
+use lunarlight_http::UnansweredKind;
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
+use crate::cassette::FAILURES;
 use crate::credentials::{HEADERS, TELLING};
 use crate::json::{NAMED, NAMING};
 use crate::marker::MOST_MARKER_CHARS;
@@ -16,6 +19,7 @@ use crate::{Limits, VERSION};
 fn the_tables_are_the_constants() {
     Tables::new(env!("CARGO_MANIFEST_DIR"))
         .check(&json!({
+            "FAILURES": FAILURES.map(UnansweredKind::name),
             "HEADERS": HEADERS,
             "KEPT": KEPT,
             "LIMITS": { "bytes": Limits::new().most_bytes() },

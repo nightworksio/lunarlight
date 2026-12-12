@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
-use lunarlight_http::{Headers, Http, HttpError, Request, Response};
+use lunarlight_http::{Headers, Http, HttpError, Request, Response, UnansweredKind};
 use lunarlight_secret::{Secret, SecretText, Segment};
 
 use crate::body::{Body, OmittedKind};
@@ -19,6 +19,12 @@ use crate::scrub::{Refused, Scrub};
 ///
 /// It remembers every secret it sends, and [`cassette`](Self::cassette) hands
 /// over nothing that still holds one.
+///
+/// A request no client sends, as [`Request::unsendable`] names it, is refused
+/// as every client refuses it, before anything is asked of the client it
+/// sends through, and is not recorded: it is never sent, so it is no
+/// exchange, as a replay refuses it before it asks the cassette. Nor is one
+/// that client answers as [`Unsendable`](UnansweredKind::Unsendable).
 pub struct Recorder<H, C> {
     inner: H,
     clock: C,
@@ -129,6 +135,9 @@ impl<H: fmt::Debug, C> fmt::Debug for Recorder<H, C> {
 
 impl<H: Http, C: Clock> Http for Recorder<H, C> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        if let Some(refused) = request.unsendable() {
+            return Err(refused);
+        }
         let asked = self.asked(&request);
         let began = self.clock.now();
         let index = {
@@ -139,6 +148,14 @@ impl<H: Http, C: Clock> Http for Recorder<H, C> {
             taken.exchanges.len().saturating_sub(1)
         };
         let answer = self.inner.send(request).await;
+        // One the client it sends through answers as unsendable was not sent
+        // either, and its place is left empty.
+        if answer
+            .as_ref()
+            .is_err_and(|error| error.unanswered() == UnansweredKind::Unsendable)
+        {
+            return answer;
+        }
         let took = self.clock.now().duration_since(began).as_millis();
         let exchange = Exchange {
             request: asked,

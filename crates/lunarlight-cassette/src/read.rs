@@ -6,10 +6,11 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use lunarlight_http::{Headers, UnansweredKind};
+use lunarlight_named::{Budget, nearest};
 use serde_json::{Map, Value};
 
 use crate::body::{Body, OmittedKind};
-use crate::cassette::{Answered, Asked, Cassette, Exchange};
+use crate::cassette::{Answered, Asked, Cassette, Exchange, FAILURES};
 use crate::{Limits, VERSION};
 
 /// Why a cassette could not be read.
@@ -238,15 +239,18 @@ fn time(text: &str) -> Option<Timestamp> {
     (time.to_string() == text && time.subsec_nanosecond() == 0).then_some(time)
 }
 
+/// The way to go unanswered the format names `text`, where it names one.
+fn failed(text: &str) -> Option<UnansweredKind> {
+    FAILURES.into_iter().find(|failure| failure.name() == text)
+}
+
 fn exchange(at: &At<'_>) -> Result<Exchange, ReadError> {
     let request = at.field("request")?;
     let answer = match (at.optional("response")?, at.optional("failure")?) {
         (Some(response), None) => Ok(answered(&response)?),
-        (None, Some(failure)) => Err(failure.name(
-            "a kind of failure",
-            UnansweredKind::named,
-            |text| UnansweredKind::nearest(text).map(UnansweredKind::name),
-        )?),
+        (None, Some(failure)) => Err(failure.name("a kind of failure", failed, |text| {
+            nearest(text, FAILURES.map(UnansweredKind::name), Budget::STANDARD)
+        })?),
         _ => return at.wrong("a request with either a response or a failure"),
     };
     let (headers, body) = message(&request)?;
