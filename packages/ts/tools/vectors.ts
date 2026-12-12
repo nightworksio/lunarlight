@@ -2,7 +2,9 @@
 // answered, in `test/answer.ts`, and everything around that is here, for Node and
 // for workerd alike.
 
-import { HeaderError } from '@nightworksio/lunarlight-http';
+// By its source, as `engines.ts` takes bytes: Node runs a tool as it is written, and the tools are
+// no package that could find http by its name.
+import { HeaderError } from '../http/src/index.ts';
 
 /** A vector, without its seams. */
 export interface Vector {
