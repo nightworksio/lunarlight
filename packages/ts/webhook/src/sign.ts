@@ -129,7 +129,8 @@ const NAMED_KEY = 'HMAC_SHA256';
  *
  * Every header it writes is held to `http`'s rule of a header, `unwritable`: the id, the key's id
  * and a scheme of one's own are the caller's words, written as they are, and one with a line break
- * would write a second header.
+ * would write a second header. A key's id with a `,` or a `=` is `unwritable` too: the header of
+ * settings it is written into would read it as a setting of its own.
  *
  * @throws {@link Unsigned}, where the scheme signs nothing, the key does not fit it, the delivery
  * lacks what it signs, or a header it would write cannot be written as one header.
@@ -228,6 +229,11 @@ async function signed(
     const secret = keyBytes(vendor.key, exposed(key));
     if (secret === undefined) {
         throw new Unsigned('unusable_key');
+    }
+    // The id is one setting of `key=<id>,algorithm=…`, so a `,` in it would start another and a `=`
+    // name one, and the header would read as settings the key does not have.
+    if (vendor.settings !== undefined && key.id !== undefined && /[,=]/u.test(key.id)) {
+        throw new Unsigned('unwritable');
     }
     // A key with an id is named in the header of settings, where the scheme has one, and signs
     // with the hash that names.

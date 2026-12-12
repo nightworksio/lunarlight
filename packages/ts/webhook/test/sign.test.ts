@@ -95,6 +95,11 @@ test('an id, a key id or a scheme no header can hold is refused, and one it can 
     const sent = { method: 'POST', url: 'https://hooks.example/sms' };
     const named = { ...shared, id: 'k1\r\nx-injected: 1' };
     expect(await refused(sign('twilio', named, outgoing({ sent })))).toBe('unwritable');
+    // An id that the header of settings would read as settings of its own.
+    for (const id of ['k1,algorithm=HMAC_SHA1', 'k1=k2', ',', '=']) {
+        const settled = sign('twilio', { ...shared, id }, outgoing({ sent }));
+        expect(await refused(settled), id).toBe('unwritable');
+    }
     const body = (header: string, prefix: string) =>
         ({ kind: 'body', header, prefix, hash: 'sha256', encoding: 'hex' }) as const;
     for (const scheme of [
