@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
-use Lunarlight\Bytes\Extension;
-use Lunarlight\Native\Redact\Alike as NativeAlike;
 use Lunarlight\Redact\Internal\Comparison;
 use SensitiveParameter;
-use TypeError;
 
 /**
  * Which values are held to their shape alone, where a recorded body is compared with what was
@@ -22,18 +19,11 @@ use TypeError;
  * Made with nothing, it holds a UUID, 32 hexadecimal digits and an RFC 3339 moment to their
  * shapes, which are the values a service most often makes afresh. {@see self::exact()} holds
  * every value to itself.
- *
- * Where ext-lunarlight of this version is loaded, the extension compares two values, unless one
- * of them is no JSON it reads: a text that is not UTF-8, a number that is not finite, an object
- * that is no `stdClass`, or lists and objects more than 128 deep.
  */
 final readonly class Alike
 {
     /** @var list<int> the lengths of the runs of hexadecimal digits that are held to their shape */
     private array $hex;
-
-    /** What compares two values, where the extension does. */
-    private ?NativeAlike $native;
 
     /** @param list<int> $hex */
     public function __construct(
@@ -43,7 +33,6 @@ final readonly class Alike
         private bool $moments = true,
     ) {
         $this->hex = $hex;
-        $this->native = Extension::answers('redact') ? new NativeAlike($uuids, $hex, $moments) : null;
     }
 
     /** Every value held to itself. */
@@ -93,15 +82,6 @@ final readonly class Alike
      */
     public function difference(#[SensitiveParameter] mixed $held, #[SensitiveParameter] mixed $taken): ?Difference
     {
-        if ($this->native !== null) {
-            try {
-                $pointers = $this->native->difference($held, $taken);
-
-                return $pointers === null ? null : new Difference($pointers);
-            } catch (TypeError) {
-                // The extension reads JSON, and the values are none it reads.
-            }
-        }
         $pointers = new Comparison($this->uuids, $this->hex, $this->moments)->first($held, $taken);
 
         return $pointers === null ? null : new Difference($pointers);

@@ -96,22 +96,6 @@ new Alike()->difference($recorded, $taken)?->pointers; // ['/body/id'], or null
   first `Difference` as JSON Pointers. A string holds a document only where the
   Rust crate reads one: no more than 127 deep, and every number finite.
 
-## With `ext-lunarlight`
-
-The extension is the Rust engine compiled, and is only faster. Where it is
-loaded and says it is of this package's version, the same classes hand
-their work to it, and they answer as they do without it: nothing in the
-code that uses them changes, and the vectors are run both ways. A redactor
-whose marker, known value or known value's name is not UTF-8 is answered by
-the code here, because the engine's rules are text, and so is one whose
-values of one name are apart, with a value of another name or of none between
-them, because the extension takes the values of each name together. The
-gate, the spellings and the matching by shape hand their work over too, but
-for a secret or a value that is not UTF-8, and values `Alike` compares that
-are no JSON the engine reads: a number that is not finite, an object that is
-no `stdClass`, or lists and objects more than 128 deep. The proof that a text
-was checked, `Checked`, is made here either way.
-
 ## Monolog and Laravel
 
 Both are optional, and neither is required by this package.

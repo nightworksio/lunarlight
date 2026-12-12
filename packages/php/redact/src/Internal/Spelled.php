@@ -10,7 +10,7 @@ use Lunarlight\Redact\Spelling;
 use SensitiveParameter;
 
 /**
- * The spellings of a value as the code here writes them, unless the extension writes them.
+ * The spellings of a value, as each {@see Spelling} writes it.
  *
  * @internal
  */

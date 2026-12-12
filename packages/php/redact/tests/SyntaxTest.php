@@ -148,7 +148,7 @@ final class SyntaxTest extends TestCase
                 $half = intdiv($read + $refused, 2);
                 self::reads(str_repeat($part, $half)) ? $read = $half : $refused = $half;
             }
-            self::assertSame([], Own::shape('x', str_repeat($part, $read))->found(''), $part);
+            self::assertSame([], new Shape('x', str_repeat($part, $read))->found(''), $part);
         }
     }
 
@@ -156,7 +156,7 @@ final class SyntaxTest extends TestCase
     {
         $found = static fn(string $pattern, string $text): array => array_map(
             static fn(array $found): string => substr($text, $found[0], $found[1] - $found[0]),
-            Own::shape('x', $pattern)->found($text),
+            new Shape('x', $pattern)->found($text),
         );
         self::assertSame(['<b>'], $found('\<\w+\>', 'a <b> c'));
         self::assertSame(["\u{E9}\u{E9}"], $found("\u{E9}+", "a\u{E9}\u{E9}a"));
@@ -175,8 +175,8 @@ final class SyntaxTest extends TestCase
         } catch (InvalidRule $refused) {
             self::assertSame('pattern', $refused->kind);
         }
-        self::assertSame([], Own::shape('ours', 'a.', '\<')->found('ab'));
-        self::assertSame([[0, 2]], Own::shape('ours', 'a.', '\<')->found('a<'));
+        self::assertSame([], new Shape('ours', 'a.', '\<')->found('ab'));
+        self::assertSame([[0, 2]], new Shape('ours', 'a.', '\<')->found('a<'));
     }
 
     /** The whole pattern, with `pattern` and as many steps after it as make `total`. */

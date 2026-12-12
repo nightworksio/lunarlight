@@ -10,8 +10,7 @@ use SensitiveParameter;
 use stdClass;
 
 /**
- * How {@see \Lunarlight\Redact\Alike} compares two values with the code here, unless the
- * extension compares them.
+ * How {@see \Lunarlight\Redact\Alike} compares two values.
  *
  * @internal
  */

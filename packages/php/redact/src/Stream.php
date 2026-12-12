@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
-use Lunarlight\Native\Redact\Stream as NativeStream;
 use Lunarlight\Redact\Internal\Carried;
 use Lunarlight\Redact\Internal\Held;
 use Lunarlight\Redact\Internal\Rules;
@@ -52,34 +51,23 @@ use SensitiveParameterValue;
  * **Why an overlong line is removed.** It can be neither read whole nor held for ever.
  * Letting it go unread ships whatever is in it, and removing it loses the detail. Losing the
  * detail is the survivable one.
- *
- * Where ext-lunarlight of this version is loaded, it is the extension's stream, whose report
- * this one keeps up with.
  */
 final readonly class Stream
 {
     /** Which rules have fired in what was answered so far. */
     public Report $report;
 
-    private ?SensitiveParameterValue $held;
-
-    /** What the extension's stream had counted when this one last asked. */
-    private ?Report $counted;
+    private SensitiveParameterValue $held;
 
     /**
      * @internal {@see Redactor::stream()} makes one.
      *
-     * @param ?SensitiveParameterValue $rules the {@see Rules}, unless the extension redacts
-     * @param ?NativeStream $native the extension's stream, where it redacts
+     * @param SensitiveParameterValue $rules the {@see Rules}
      */
-    public function __construct(
-        private ?SensitiveParameterValue $rules,
-        private int $longestLine,
-        private ?NativeStream $native = null,
-    ) {
+    public function __construct(private SensitiveParameterValue $rules, private int $longestLine)
+    {
         $this->report = new Report();
-        $this->counted = $native === null ? null : new Report();
-        $this->held = $native === null ? new SensitiveParameterValue(new Held()) : null;
+        $this->held = new SensitiveParameterValue(new Held());
     }
 
     /**
@@ -89,9 +77,6 @@ final readonly class Stream
      */
     public function push(#[SensitiveParameter] string $piece): string
     {
-        if ($this->native !== null) {
-            return $this->counting($this->native->push($piece), $this->native);
-        }
         $held = $this->held();
         $rules = $this->rules();
         $held->add($piece);
@@ -112,9 +97,6 @@ final readonly class Stream
     /** Answers the rest, redacted as it stands: no more text is coming. */
     public function finish(): string
     {
-        if ($this->native !== null) {
-            return $this->counting($this->native->finish(), $this->native);
-        }
         $held = $this->held();
         $out = $this->release($held, $this->rules(), \strlen($held->text));
         $held->overlong = false;
@@ -250,24 +232,9 @@ final readonly class Stream
         return $text;
     }
 
-    /** `out`, once what `native` counted since it was last asked is added to the report. */
-    private function counting(#[SensitiveParameter] string $out, NativeStream $native): string
-    {
-        $counted = $this->counted;
-        \assert($counted !== null);
-        $more = [];
-        foreach ($native->report->toArray() as $rule => $count) {
-            $more[$rule] = $count - $counted->count($rule);
-        }
-        $this->report->added($more);
-        $counted->added($more);
-
-        return $out;
-    }
-
     private function held(): Held
     {
-        $held = $this->held?->getValue();
+        $held = $this->held->getValue();
         \assert($held instanceof Held);
 
         return $held;
@@ -275,7 +242,7 @@ final readonly class Stream
 
     private function rules(): Rules
     {
-        $rules = $this->rules?->getValue();
+        $rules = $this->rules->getValue();
         \assert($rules instanceof Rules);
 
         return $rules;

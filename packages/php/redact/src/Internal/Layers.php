@@ -10,8 +10,8 @@ use Lunarlight\Http\Percent;
 use SensitiveParameter;
 
 /**
- * The gate's own reading of a text, unless the extension reads it: as it is, and as JSON, a
- * URL, a form, XML and HTML, Base64 in either alphabet and hexadecimal write one.
+ * The gate's own reading of a text: as it is, and as JSON, a URL, a form, XML and HTML, Base64
+ * in either alphabet and hexadecimal write one.
  *
  * It shares no code with the redactor's rules: a fault in what removes a secret must not also
  * hide it.

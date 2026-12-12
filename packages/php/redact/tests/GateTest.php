@@ -142,7 +142,7 @@ final class GateTest extends TestCase
         self::assertTrue(new Gate(Secret::of("a\tb\nc\rd/"))->finds(str_replace('|', \chr(92), 'a|tb|nc|rd|/')));
     }
 
-    /** The extension's secrets are text. Bytes that are none are still a secret to look for. */
+    /** Bytes that are not UTF-8 are a secret to look for as much as text is. */
     public function testASecretThatIsNotTextIsLookedForAllTheSame(): void
     {
         $gate = new Gate(Secret::of("\xFF\xFEkey"), Secret::of('hunter2'));

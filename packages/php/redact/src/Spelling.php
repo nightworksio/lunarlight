@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Lists;
-use Lunarlight\Bytes\Utf8;
-use Lunarlight\Native\Redact\Spelling as NativeSpelling;
 use Lunarlight\Redact\Internal\Spelled;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
@@ -19,9 +16,6 @@ use SensitiveParameter;
  * written it again: into a URL, a form, a JSON string or Base64. Each of those is a value of its
  * own to look for, and {@see self::spellings()} answers the ones a caller hands to a
  * {@see Redactor} beside the value.
- *
- * Where ext-lunarlight of this version is loaded, the extension spells a value that is UTF-8,
- * and the code here one that is not.
  */
 enum Spelling: string
 {
@@ -69,9 +63,7 @@ enum Spelling: string
     /** `value` in this spelling. */
     public function of(#[SensitiveParameter] string $value): string
     {
-        return Extension::answers('redact') && Utf8::is($value)
-            ? NativeSpelling::of($this->value, $value)
-            : Spelled::of($this, $value);
+        return Spelled::of($this, $value);
     }
 
     /**
@@ -120,11 +112,6 @@ enum Spelling: string
      */
     private static function each(Secret $secret, bool $eitherCase): array
     {
-        $value = $secret->expose();
-        $texts = Extension::answers('redact') && Utf8::is($value)
-            ? NativeSpelling::spellings($value, $eitherCase)
-            : Spelled::all($value, $eitherCase);
-
         return Lists::map(
             static fn(
                 #[SensitiveParameter]
@@ -133,7 +120,7 @@ enum Spelling: string
                 $secret->name,
                 $text,
             ),
-            $texts,
+            Spelled::all($secret->expose(), $eitherCase),
         );
     }
 }

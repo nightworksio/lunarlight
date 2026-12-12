@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Redact\Internal\Held;
 use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Keys;
@@ -83,8 +82,8 @@ final class StreamTest extends TestCase
 
     public function testLittleOfALineThatIsTooLongIsHeld(): void
     {
-        // What the package's own stream holds is PHP's memory, which is the memory asked about.
-        $stream = Extension::without(static fn(): Stream => new Redactor(known: ["ab\ncd"])->stream());
+        // What the stream holds is PHP's memory, which is the memory asked about.
+        $stream = new Redactor(known: ["ab\ncd"])->stream();
         self::assertSame('', $stream->push(str_repeat('x', 64 * 1024)));
         self::assertSame('[REDACTED]', $stream->push('x'));
         self::assertSame(['overlong' => 1], $stream->report->toArray());
@@ -92,7 +91,7 @@ final class StreamTest extends TestCase
         // A line of a mebibyte stands well clear of what the process takes meanwhile, as a
         // pattern compiled for the first time or a table that grows, which can be kilobytes.
         $mebibyte = 1024 * 1024;
-        $stream = Extension::without(static fn(): Stream => new Redactor(known: ["ab\ncd"])->stream($mebibyte));
+        $stream = new Redactor(known: ["ab\ncd"])->stream($mebibyte);
         self::assertSame('', $stream->push(str_repeat('x', $mebibyte)));
         $held = memory_get_usage();
         self::assertSame('[REDACTED]', $stream->push('x'));
@@ -171,13 +170,13 @@ final class StreamTest extends TestCase
     {
         $full = str_repeat('QUJD', 16) . "\n";
         $begin = '-----BEGIN PRIV' . "ATE KEY-----\n";
-        $stream = self::own();
+        $stream = new Redactor()->stream();
         self::assertSame('[REDACTED]', $stream->push($begin));
         for ($line = 0; $line < 3; ++$line) {
             self::assertSame('', $stream->push($full));
             self::assertSame('', self::held($stream));
         }
-        $stream = self::own();
+        $stream = new Redactor()->stream();
         self::assertSame('[REDACTED]', $stream->push($begin . $full . $full));
         self::assertSame('', $stream->push($full));
         self::assertSame('', self::held($stream));
@@ -277,18 +276,26 @@ final class StreamTest extends TestCase
         }
     }
 
+    public function testAStreamCountsEachRuleOnce(): void
+    {
+        $stream = new Redactor('[X]', known: ['hunter2'])->stream();
+        self::assertSame("a [X]\n", $stream->push("a hunter2\n"));
+        self::assertSame(['known' => 1], $stream->report->toArray());
+        self::assertSame("nothing\n", $stream->push("nothing\n"));
+        self::assertSame(['known' => 1], $stream->report->toArray());
+        self::assertSame("[X] password=[X]\n", $stream->push("hunter2 password=b\n"));
+        self::assertSame('', $stream->finish());
+        self::assertSame(['key:password' => 1, 'known' => 2], $stream->report->toArray());
+        self::assertSame('[X]', $stream->push('hunter2') . $stream->finish());
+        self::assertSame(['key:password' => 1, 'known' => 3], $stream->report->toArray());
+    }
+
     /** @return array{string, array<string, int>} */
     private static function streamed(Stream $stream, string $text, int $size): array
     {
         $out = implode('', array_map($stream->push(...), str_split($text, max(1, $size)))) . $stream->finish();
 
         return [$out, $stream->report->toArray()];
-    }
-
-    /** A stream of the package's own code, which is the one whose held text can be looked at. */
-    private static function own(): Stream
-    {
-        return Extension::without(static fn(): Stream => new Redactor()->stream());
     }
 
     /** What a stream holds, which nothing else shows. */

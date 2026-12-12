@@ -410,6 +410,23 @@ final class RedactorTest extends TestCase
         }
     }
 
+    /** Bytes that are not UTF-8 are a credential to look for as much as text is. */
+    public function testWhatIsNotTextIsLookedForAllTheSame(): void
+    {
+        $report = new Report();
+        self::assertSame('a [REDACTED] b', new Redactor(known: ["\xFF\xFEkey"])->text("a \xFF\xFEkey b", $report));
+        self::assertSame(['known' => 1], $report->toArray());
+
+        $named = new Redactor(
+            keys: Keys::none()->named('pin'),
+            shapes: [new Shape('word', 'hunter')],
+            known: ["\xFF" => 'abc'],
+        );
+        $report = new Report();
+        self::assertSame('pin=[REDACTED] [REDACTED]2 [REDACTED]', $named->text('pin=1 hunter2 abc', $report));
+        self::assertSame(["key:pin" => 1, "known:\xFF" => 1, 'shape:word' => 1], $report->toArray());
+    }
+
     public function testOneMarkerCountsForTheRuleThatStartsFirstAndThenTheFirstRule(): void
     {
         $shapes = [new Shape('one', 'T[a-z]+'), new Shape('two', 'T[a-z]+')];

@@ -63,7 +63,7 @@ final class Report implements Countable, JsonSerializable
     }
 
     /**
-     * Adds what the extension counted: how often each rule fired.
+     * Adds what another report counted: how often each rule fired.
      *
      * @internal
      *

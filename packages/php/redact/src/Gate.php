@@ -6,9 +6,6 @@ namespace Lunarlight\Redact;
 
 use Closure;
 use LogicException;
-use Lunarlight\Bytes\Extension;
-use Lunarlight\Bytes\Utf8;
-use Lunarlight\Native\Redact\Gate as NativeGate;
 use Lunarlight\Redact\Internal\Layers;
 use Lunarlight\Secret\Secret;
 use SensitiveParameter;
@@ -28,10 +25,6 @@ use SensitiveParameterValue;
  * holds.
  *
  * Dumping it says how many secrets it holds, and none of them, and it is not serialised.
- *
- * Where ext-lunarlight of this version is loaded, the extension's gate reads a text, and the
- * code here reads none, unless a secret is not UTF-8: the extension's secrets are text, and the
- * code here looks for bytes. The proof that a text was checked is made here either way.
  */
 final readonly class Gate
 {
@@ -41,22 +34,15 @@ final readonly class Gate
      */
     public const int MOST_LAYERS = 3;
 
-    /** The values, as a list of texts, unless the extension reads a text. */
-    private ?SensitiveParameterValue $secrets;
-
-    private ?NativeGate $native;
+    /** The values, as a list of texts. */
+    private SensitiveParameterValue $secrets;
 
     private int $count;
 
     /** The length of the shortest, in bytes, or 0 where there is none. */
     private int $shortest;
 
-    /**
-     * A gate for `secrets`. A blank one is left out: it is in every text.
-     *
-     * @throws InvalidRule of kind `known`, where ext-lunarlight reads a text and the secrets are
-     *                     too many, or too long, for it to look for at once
-     */
+    /** A gate for `secrets`. A blank one is left out: it is in every text. */
     public function __construct(Secret ...$secrets)
     {
         $values = [];
@@ -67,24 +53,14 @@ final readonly class Gate
         }
         $this->count = \count($values);
         $this->shortest = $values === [] ? 0 : min(array_map(\strlen(...), $values));
-        if (Extension::answers('redact') && array_all($values, Utf8::is(...))) {
-            $this->native = new NativeGate($values);
-            $this->secrets = null;
-
-            return;
-        }
-        $this->native = null;
         $this->secrets = new SensitiveParameterValue($values);
     }
 
     /** Whether `text` holds a secret, however it is written in it. */
     public function finds(#[SensitiveParameter] string $text): bool
     {
-        if ($this->native !== null) {
-            return $this->native->finds($text);
-        }
         /** @var list<string> $secrets */
-        $secrets = $this->secrets?->getValue();
+        $secrets = $this->secrets->getValue();
 
         return $this->count > 0 && Layers::within($secrets, $this->shortest, $text, self::MOST_LAYERS);
     }

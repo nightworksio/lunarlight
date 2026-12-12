@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact\Tests;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Redact\Checksum;
 use Lunarlight\Redact\Internal\Pattern;
 use Lunarlight\Redact\InvalidRule;
@@ -18,27 +17,27 @@ final class ShapeTest extends TestCase
     public function testTheFirstGroupIsWhatIsRemoved(): void
     {
         self::assertSame('pin', new Shape('pin', 'pin=([0-9]+)')->name);
-        self::assertSame(['12', '345'], self::found(Own::shape('pin', 'pin=([0-9]+)'), 'pin=12 pin= pin=345'));
-        self::assertSame(['pin=12'], self::found(Own::shape('pin', 'pin=[0-9]+'), 'a pin=12'));
-        self::assertSame(['secret', '1'], self::found(Own::shape('pin', 'pin=([0-9]+)|secret'), 'a secret pin=1'));
+        self::assertSame(['12', '345'], self::found(new Shape('pin', 'pin=([0-9]+)'), 'pin=12 pin= pin=345'));
+        self::assertSame(['pin=12'], self::found(new Shape('pin', 'pin=[0-9]+'), 'a pin=12'));
+        self::assertSame(['secret', '1'], self::found(new Shape('pin', 'pin=([0-9]+)|secret'), 'a secret pin=1'));
     }
 
     public function testNothingIsNotSomethingToRemove(): void
     {
-        self::assertSame(['xx'], self::found(Own::shape('none', 'x*'), 'abxxc'));
-        self::assertSame([], self::found(Own::shape('none', '|x'), 'abxxc'));
-        self::assertSame(['a', 'a', 'c'], self::found(Own::shape('none', 'a|c|'), 'aabc'));
+        self::assertSame(['xx'], self::found(new Shape('none', 'x*'), 'abxxc'));
+        self::assertSame([], self::found(new Shape('none', '|x'), 'abxxc'));
+        self::assertSame(['a', 'a', 'c'], self::found(new Shape('none', 'a|c|'), 'aabc'));
     }
 
     public function testAPatternIsReadOverBytesAndItsEndIsTheEnd(): void
     {
-        self::assertSame(["\xC3"], self::found(Own::shape('byte', '[^a-z]'), "a\xC3"));
-        self::assertSame([], self::found(Own::shape('end', 'a$'), "a\n"));
+        self::assertSame(["\xC3"], self::found(new Shape('byte', '[^a-z]'), "a\xC3"));
+        self::assertSame([], self::found(new Shape('end', 'a$'), "a\n"));
     }
 
     public function testAProofDecidesByWhatWouldBeRemoved(): void
     {
-        self::assertSame(['id a1'], self::found(Own::shape('id', 'id [0-9a-z]+', '[0-9]'), 'id card id a1 id'));
+        self::assertSame(['id a1'], self::found(new Shape('id', 'id [0-9a-z]+', '[0-9]'), 'id card id a1 id'));
     }
 
     public function testAPatternThatCannotBeReadIsRefusedByName(): void
@@ -73,10 +72,10 @@ final class ShapeTest extends TestCase
     public function testALineThatPcreGivesUpOnIsRemoved(): void
     {
         $line = str_repeat('a', 5_000) . ' hunter2';
-        $redactors = Extension::without(static fn(): array => [
+        $redactors = [
             new Redactor(shapes: [new Shape('slow', '(?:(?:a+)+)+b(hunter)')]),
             new Redactor(shapes: [new Shape('slow', 'a+', '(?:(?:a+)+)+[bc]')]),
-        ]);
+        ];
         $answers = [];
         $jit = ini_set('pcre.jit', '0');
         $limit = ini_set('pcre.backtrack_limit', '1000');
@@ -200,19 +199,17 @@ final class ShapeTest extends TestCase
 
     public function testAChecksumKeepsItsValueAndAProofIsAskedOfIt(): void
     {
-        $checked = Own::shape('account', 'account ([A-Z0-9 ]+)', null, Checksum::Iban);
+        $checked = new Shape('account', 'account ([A-Z0-9 ]+)', null, Checksum::Iban);
         self::assertSame(['BE68 5390 0754 7034'], self::found($checked, 'account BE68 5390 0754 7034 2026'));
-        $proven = Own::shape('account', 'account ([A-Z0-9 ]+)', '^NL', Checksum::Iban);
+        $proven = new Shape('account', 'account ([A-Z0-9 ]+)', '^NL', Checksum::Iban);
         self::assertSame([], self::found($proven, 'account BE68 5390 0754 7034'));
         self::assertSame(['NL91 ABNA 0417 1643 00'], self::found($proven, 'account NL91 ABNA 0417 1643 00'));
-        self::assertSame(['BE68 5390 0754 7034'], self::found($checked->own(), 'account BE68 5390 0754 7034 2026'));
     }
 
-    /** The shape that ships as `name`, as the package's own code reads it. */
+    /** The shape that ships as `name`. */
     private static function standard(string $name): Shape
     {
-        $shapes = Extension::without(static fn(): array => Shape::standard());
-        $found = array_values(array_filter($shapes, static fn(Shape $shape): bool => $shape->name === $name));
+        $found = array_values(array_filter(Shape::standard(), static fn(Shape $shape): bool => $shape->name === $name));
         self::assertCount(1, $found, $name);
 
         return $found[0];

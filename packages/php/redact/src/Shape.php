@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Redact;
 
-use Lunarlight\Bytes\Extension;
 use Lunarlight\Bytes\Lists;
-use Lunarlight\Native\Redact\Shape as NativeShape;
 use Lunarlight\Redact\Internal\KeyLines;
 use Lunarlight\Redact\Internal\Pattern;
 use Lunarlight\Redact\Internal\Syntax;
@@ -44,9 +42,6 @@ use SensitiveParameter;
  *
  * A pattern that backtracks can need more steps than PCRE takes. A line it gives up on
  * is removed whole, because nobody knows what is in it.
- *
- * Where ext-lunarlight of this version is loaded, the extension reads the pattern, and the
- * code here compiles none until a redactor of this code asks for it.
  */
 final readonly class Shape
 {
@@ -205,12 +200,10 @@ final readonly class Shape
      */
     public bool $block;
 
-    /** What it is matched by, unless the extension matches it. */
-    private ?Pattern $reads;
+    /** What it is matched by. */
+    private Pattern $reads;
 
     private ?Pattern $proves;
-
-    private ?NativeShape $native;
 
     /**
      * The shape `name`, which is what a report calls it, matched by `pattern`.
@@ -228,18 +221,11 @@ final readonly class Shape
      */
     public function __construct(
         public string $name,
-        private string $pattern,
-        private ?string $proof = null,
+        string $pattern,
+        ?string $proof = null,
         private ?Checksum $checksum = null,
     ) {
         $this->block = $pattern === KeyLines::PATTERN;
-        if (Extension::answers('redact')) {
-            $this->native = new NativeShape($name, $pattern, $proof, $checksum?->value);
-            $this->reads = $this->proves = null;
-
-            return;
-        }
-        $this->native = null;
         $this->reads = new Pattern($name, Syntax::written($name, $pattern));
         $this->proves = $proof === null ? null : new Pattern($name, Syntax::written($name, $proof));
     }
@@ -255,28 +241,6 @@ final readonly class Shape
     }
 
     /**
-     * This shape as the extension reads it, for a redactor of the extension.
-     *
-     * @internal
-     */
-    public function native(): NativeShape
-    {
-        return $this->native ?? new NativeShape($this->name, $this->pattern, $this->proof, $this->checksum?->value);
-    }
-
-    /**
-     * This shape as the code here reads it, for a redactor of this code.
-     *
-     * @internal
-     */
-    public function own(): self
-    {
-        return $this->reads !== null
-            ? $this
-            : Extension::without(fn(): self => new self($this->name, $this->pattern, $this->proof, $this->checksum));
-    }
-
-    /**
      * Where in `line` there is something to remove.
      *
      * @internal
@@ -285,9 +249,7 @@ final readonly class Shape
      */
     public function found(#[SensitiveParameter] string $line): array
     {
-        $pattern = $this->reads;
-        \assert($pattern !== null, 'a shape of the extension is never read here');
-        $matches = $pattern->all($line);
+        $matches = $this->reads->all($line);
         if ($matches === null) {
             return [[0, \strlen($line)]];
         }
