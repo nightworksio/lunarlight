@@ -232,7 +232,8 @@ pub(crate) struct Exception {
 impl Exception {
     /// Registers the class, which extends `Exception` and holds nothing of
     /// Rust's: PHP makes its objects as it makes every exception, with the
-    /// file, the line and the trace of where it is thrown.
+    /// file, the line and the trace of where it is thrown. None can be
+    /// serialised, as no object of the extension can.
     ///
     /// # Errors
     ///
@@ -240,7 +241,7 @@ impl Exception {
     pub(crate) fn register(&self) -> ext_php_rs::error::Result<()> {
         let mut class = ClassBuilder::new(self.name)
             .extends((ce::exception, "\\Exception"))
-            .flags(ClassFlags::Final)
+            .flags(ClassFlags::Final.union(ClassFlags::NotSerializable))
             .registration(registered);
         for field in self.fields {
             class = class.property(ClassProperty {

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Exception;
 use Lunarlight\Native\MessageFormat\Formatter;
 use Lunarlight\Native\MessageFormat\Message;
 use Lunarlight\Native\MessageFormat\Number;
+use Lunarlight\Native\MessageFormat\PluralForms;
 use Lunarlight\Native\MessageFormat\PluralRules;
+use Lunarlight\Native\MessageFormat\Unevaluable;
+use Lunarlight\Native\MessageFormat\Unreadable;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;
@@ -18,7 +22,8 @@ use ValueError;
 /**
  * The extension's messageformat classes beyond what the vectors ask: what a message is given, a
  * locale that is no tag, what an application's function may answer and what it may not, what it
- * throws, and plural rules asked of a number in each form PHP holds one.
+ * throws, plural rules asked of a number in each form PHP holds one, and refusals that cannot be
+ * serialised.
  */
 final class MessageFormatClassesTest extends TestCase
 {
@@ -174,6 +179,27 @@ final class MessageFormatClassesTest extends TestCase
             self::assertInstanceOf($class, $thrown, $thrown->getMessage());
             if ($message !== null) {
                 self::assertSame($message, $thrown->getMessage());
+            }
+        }
+    }
+
+    public function testARefusalCannotBeSerialised(): void
+    {
+        foreach ([
+            static fn(): mixed => Message::parse('{'),
+            static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
+        ] as $refused) {
+            try {
+                $refused();
+                self::fail('it was taken');
+            } catch (Unreadable|Unevaluable $refusal) {
+                try {
+                    serialize($refusal);
+                    self::fail($refusal::class . ' was serialised');
+                } catch (Exception $said) {
+                    $refusedAs = 'Serialization of \'' . $refusal::class . '\' is not allowed';
+                    self::assertSame($refusedAs, $said->getMessage());
+                }
             }
         }
     }

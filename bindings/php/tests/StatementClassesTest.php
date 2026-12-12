@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Exception;
 use Lunarlight\Native\Statement\Format;
 use Lunarlight\Native\Statement\Options;
 use Lunarlight\Native\Statement\Reader;
+use Lunarlight\Native\Statement\Unreadable;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The extension's statement classes beyond what the vectors ask: the formats it names, and a
- * statement as PHP's arrays.
+ * The extension's statement classes beyond what the vectors ask: the formats it names, a
+ * statement as PHP's arrays, and a refusal that cannot be serialised.
  */
 final class StatementClassesTest extends TestCase
 {
@@ -42,6 +44,21 @@ final class StatementClassesTest extends TestCase
         self::assertNotSame([], $statements);
         foreach ($statements as $statement) {
             self::assertSame(json_decode($statement->toJson(), true), $statement->toArray());
+        }
+    }
+
+    public function testARefusalCannotBeSerialised(): void
+    {
+        try {
+            Reader::read('<', new Options(2026), 'camt053');
+            self::fail('it was taken');
+        } catch (Unreadable $refusal) {
+            try {
+                serialize($refusal);
+                self::fail('it was serialised');
+            } catch (Exception $said) {
+                self::assertSame('Serialization of \'' . $refusal::class . '\' is not allowed', $said->getMessage());
+            }
         }
     }
 }
