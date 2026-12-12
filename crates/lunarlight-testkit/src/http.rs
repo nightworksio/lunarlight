@@ -302,12 +302,14 @@ mod tests {
             assert_eq!(Some(refused), unsent.unsendable(), "{unsent}");
         }
         assert_eq!(http.sent(), [], "none was sent");
-        // Set in place of the one refused, the header is sent.
+        // Set in place of the one refused, the header leaves the refusal,
+        // as every language holds it.
         let mended = get(NOTES)
             .identified("bot\n1")
             .replacing("User-Agent", SecretText::plain("bot"));
-        assert_eq!(finished(http.send(mended)), Ok(answer("[]")));
-        assert_eq!(http.finish(), Ok(()));
+        let refused = finished(http.send(mended.clone())).unwrap_err();
+        assert_eq!(Some(refused), mended.unsendable(), "{mended}");
+        assert_eq!(http.sent(), [], "none was sent");
     }
 
     #[test]
