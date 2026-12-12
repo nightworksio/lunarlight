@@ -62,6 +62,7 @@ import {
     type Unanswered,
     type WrittenLink,
     connected,
+    refusedBeforeSending,
     unsent,
     cookieHeader,
     cookiesOf,
@@ -497,7 +498,11 @@ function unanswered(input: Fields, path: string): unknown {
     const kind = text(input['kind']) as Unanswered;
     if (path.startsWith('unanswered/kind/')) {
         fields(input, ['case', 'kind']);
-        return { unsent: unsent(kind), connected: connected(kind) };
+        return {
+            unsent: unsent(kind),
+            refused_before_sending: refusedBeforeSending(kind),
+            connected: connected(kind),
+        };
     }
     if (!path.startsWith('unanswered/error/')) {
         throw new TypeError(`${path} is no case of going unanswered`);
