@@ -27,12 +27,13 @@ mod pieced {
         answered(future).unwrap()
     }
 
-    fn parts(parts: &[&str]) -> Vec<String> {
-        parts.iter().map(|part| (*part).to_owned()).collect()
+    /// The key `path` writes, its parts between slashes.
+    fn at(path: &str) -> Vec<String> {
+        path.split('/').map(str::to_owned).collect()
     }
 
     fn key() -> Vec<String> {
-        parts(&["notes", "a"])
+        at("notes/a")
     }
 
     /// A value of `pieces` pieces, the last of them one byte, each byte its
@@ -148,12 +149,12 @@ mod pieced {
 
     /// The head of [`key`] beneath.
     fn head() -> Vec<String> {
-        parts(&["notes", "a", "0"])
+        at("notes/a/0")
     }
 
     /// Piece `number` of [`key`] beneath, of [`GENERATION`].
     fn piece(number: &str) -> Vec<String> {
-        parts(&["notes", "a", GENERATION, number])
+        at(&format!("notes/a/{GENERATION}/{number}"))
     }
 
     /// The head of a value of `count` pieces of [`GENERATION`].
@@ -287,7 +288,7 @@ mod pieced {
         }
         assert_eq!(small.beneath(), [(head(), b"\0first".to_vec())]);
         assert!(!done(store.delete_if(&key(), Versionstamp("another".to_owned()))).unwrap());
-        assert!(!done(store.delete_if(&parts(&["nowhere"]), first)).unwrap());
+        assert!(!done(store.delete_if(&at("nowhere"), first)).unwrap());
     }
 
     #[test]
@@ -379,7 +380,7 @@ mod pieced {
             "a piece of a value is gone, which nothing of this store deletes"
         );
         assert_eq!(
-            done(store.list(&parts(&["notes"]))).unwrap_err().reason(),
+            done(store.list(&at("notes"))).unwrap_err().reason(),
             error.reason()
         );
     }
@@ -468,38 +469,37 @@ mod pieced {
     fn a_listing_joins_each_value_under_the_prefix_and_nothing_else() {
         let small = Small::default();
         let store = pieced(&small, FakeRandom::seeded(4));
-        let under = |rest: &[&'static str]| [&["notes"][..], rest].concat();
         let made = [
-            (parts(&under(&["a"])), long(3)),
-            (parts(&under(&["a", "0"])), b"zero".to_vec()),
-            (parts(&under(&["b", "1"])), long(2)),
+            (at("notes/a"), long(3)),
+            (at("notes/a/0"), b"zero".to_vec()),
+            (at("notes/b/1"), long(2)),
         ];
         for (key, value) in &made {
             done(store.set_if(key, value.clone(), None))
                 .unwrap()
                 .unwrap();
         }
-        done(store.set_if(&parts(&["notes"]), long(2), None)).unwrap();
-        done(store.set_if(&parts(&["other"]), long(2), None)).unwrap();
-        let mut listed = done(store.list(&parts(&["notes"]))).unwrap();
+        done(store.set_if(&at("notes"), long(2), None)).unwrap();
+        done(store.set_if(&at("other"), long(2), None)).unwrap();
+        let mut listed = done(store.list(&at("notes"))).unwrap();
         listed.sort_by(|one, other| one.key.cmp(&other.key));
         let expected: Vec<Pair> = made
             .into_iter()
             .map(|(key, value)| Pair { key, value })
             .collect();
         assert_eq!(listed, expected);
-        assert_eq!(done(store.list(&parts(&["nowhere"]))).unwrap(), []);
+        assert_eq!(done(store.list(&at("nowhere"))).unwrap(), []);
     }
 
     #[test]
     fn a_value_changed_while_it_is_listed_is_read_by_itself_or_left_out() {
         let small = Small::default();
         let store = pieced(&small, chosen());
-        let gone = parts(&["notes", "b"]);
+        let gone = at("notes/b");
         // Two heads whose pieces are not written yet, as a store with no
         // snapshot lists them between a writer's swap and its pieces' read.
         small.put(&head(), &split(3));
-        small.put(&parts(&["notes", "b", "0"]), &split(1));
+        small.put(&at("notes/b/0"), &split(1));
         small.hooked(move |kv, call, _| {
             if call == Call::List {
                 let other = pieced(kv, FakeRandom::seeded(6));
@@ -507,13 +507,13 @@ mod pieced {
                 done(other.set_if(&key(), long(2), Some(held.versionstamp)))
                     .unwrap()
                     .unwrap();
-                let gone = parts(&["notes", "b"]);
-                let held = done(kv.get(&parts(&["notes", "b", "0"]))).unwrap().unwrap();
+                let gone = at("notes/b");
+                let held = done(kv.get(&at("notes/b/0"))).unwrap().unwrap();
                 assert!(done(other.delete_if(&gone, held.versionstamp)).unwrap());
             }
         });
         assert_eq!(
-            done(store.list(&parts(&["notes"]))).unwrap(),
+            done(store.list(&at("notes"))).unwrap(),
             [Pair {
                 key: key(),
                 value: long(2),
