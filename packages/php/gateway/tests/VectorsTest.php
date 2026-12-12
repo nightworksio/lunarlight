@@ -27,7 +27,8 @@ use RuntimeException;
  * the crate refuses them as `bad_token` when the session is made, and this package does not check
  * one. So is a wait Slack names to a part of a second that a float holds a millisecond short,
  * which only a reading exactly as it is written answers, and this package reads it through a
- * float.
+ * float. So is a request for a connection that goes unanswered as one no client sends,
+ * `slack/unsendable-stops`, which the `http` package's `Unanswered` does not name.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -37,6 +38,7 @@ final class VectorsTest extends VectorsTestCase
     protected const array PASSED_OVER = [
         'slack/token-unwritable-',
         'slack/rate-limit-waits-to-the-millisecond-slack-names',
+        'slack/unsendable-stops',
     ];
 
     /** What a step may name. */
