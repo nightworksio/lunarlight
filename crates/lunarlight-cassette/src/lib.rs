@@ -39,8 +39,8 @@
 //! This reads and writes version 1, [`VERSION`], and refuses a file of any
 //! other: a reader that guesses may replay it wrongly. Version 1 gains only
 //! optional fields, which a reader passes over, so every reader of it reads
-//! every file of it. Anything else is version 2. The PHP and TypeScript readers
-//! answer the vectors in `vectors/cassette/` as this crate does.
+//! every file of it. Anything else is version 2. The TypeScript reader
+//! answers the vectors in `vectors/cassette/` as this crate does.
 //!
 //! # The leak gate
 //!
