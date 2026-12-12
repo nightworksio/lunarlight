@@ -52,10 +52,10 @@ fn refusal(failure: &Failure) -> PhpException {
     // A fault that names no part of the tag, as a tag that is too long, has
     // no subtag to give.
     let subtag = failure.detail.get("subtag").and_then(Json::as_str);
-    Fault::try_from(failure.kind).map_or_else(
-        |_| unknown(),
-        |fault| TagError::thrown(fault, subtag.map(str::to_owned), &failure.message),
-    )
+    let fault = Fault::try_from(failure.kind).ok();
+    fault.map_or_else(unknown, |fault| {
+        TagError::thrown(fault, subtag.map(str::to_owned), &failure.message)
+    })
 }
 
 /// The texts of a JSON list the bridge answered.
