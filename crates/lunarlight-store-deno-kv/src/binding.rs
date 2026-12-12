@@ -3,9 +3,9 @@
 use std::fmt;
 use std::future::Future;
 
-use js_sys::{Array, Object, Reflect, TypeError, Uint8Array};
+use js_sys::{Array, Object, TypeError, Uint8Array};
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
-use lunarlight_store_js::message;
+use lunarlight_store_js::{member, message};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
@@ -208,9 +208,4 @@ fn object(members: &[(&str, &JsValue)]) -> Object {
         .map(|(name, value)| Array::of2(&(*name).into(), value))
         .collect();
     Object::from_entries(&entries).unwrap_or_default()
-}
-
-/// What `object` has under `name`, or `undefined`.
-fn member(object: &JsValue, name: &str) -> JsValue {
-    Reflect::get(object, &name.into()).unwrap_or_default()
 }
