@@ -118,8 +118,8 @@ impl Sql for Postgres {
 
     async fn transaction(&self, statements: Vec<Statement>) -> Result<Vec<Answer>, StoreError> {
         let mut held = self.connection.lock().await;
-        if !held.answers(self.connect).await {
-            let made = held.again(&self.config, &self.tls, self.connect).await?;
+        if let Some(why) = held.gone(self.connect).await {
+            let made = Connection::again(why, &self.config, &self.tls, self.connect).await?;
             *held = made;
         }
         // Its client and why it closes, borrowed apart.

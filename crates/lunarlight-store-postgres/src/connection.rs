@@ -21,9 +21,6 @@ use tokio_postgres::{Client, Config, Error};
 use crate::error::{named, said, unconnected};
 use crate::tls::Tls;
 
-/// Why a connection closed where nothing said why.
-const UNSAID: &str = "the database closed it";
-
 /// A client, with the task that reads its connection, and why the connection
 /// closed once it has.
 pub(crate) struct Connection {
@@ -42,8 +39,9 @@ pub(crate) struct Connection {
 /// the error is kept from whichever heard it, and the same reason is told
 /// however the closing arrived.
 pub(crate) struct Closing {
-    /// The fatal error the database answered something with, or the wait for
-    /// an answer that ran out: the first of these.
+    /// The fatal error the database answered something with, the error it
+    /// answered the check of the connection with, or why the connection was
+    /// given up on: the first of these.
     said: Option<Why>,
     /// What ended the task that read the connection.
     ended: Arc<Mutex<Option<Why>>>,
@@ -53,7 +51,7 @@ pub(crate) struct Closing {
 /// an error, and all that the server or the driver said of it, where either
 /// said anything, for a caller that words it.
 #[derive(Clone)]
-struct Why {
+pub(crate) struct Why {
     named: String,
     said: Option<Said>,
 }
@@ -87,15 +85,20 @@ impl Closing {
         }
     }
 
-    /// Why the connection closed: what the database said, else what ended
-    /// the task that read it, else that the database closed it.
-    fn why(&self) -> Why {
+    /// Why the connection closed, now that it is given up on: what the
+    /// database said, else what ended the task that read it, else
+    /// `checked`, what the check of the connection was answered with.
+    ///
+    /// It is kept as what the database said, so every attempt after this
+    /// one says the same: the check of a connection given up on is answered
+    /// only that it closed.
+    fn given_up(&mut self, checked: Why) -> Why {
         let ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
         let why = self.said.as_ref().or(ended.as_ref()).cloned();
-        why.unwrap_or_else(|| Why {
-            named: UNSAID.to_owned(),
-            said: None,
-        })
+        drop(ended);
+        let why = why.unwrap_or(checked);
+        self.said = Some(why.clone());
+        why
     }
 }
 
@@ -127,22 +130,22 @@ impl Connection {
         })
     }
 
-    /// A connection made again in place of this one, which closed, within
-    /// `limit`.
+    /// A connection made again, within `limit`, in place of one that
+    /// closed, for `why`.
     ///
-    /// Where it cannot be made, the error says why this one closed as well as
-    /// why it could not be made: the first is what an operator looks into, and
-    /// what the server or the driver said of it is kept in the error's
-    /// [`closed`](StoreError::closed). This one is kept, and so is why it
-    /// closed, so every attempt until one succeeds says the same.
+    /// Where it cannot be made, the error says why the one before closed as
+    /// well as why this one could not be made: the first is what an operator
+    /// looks into, and what the server or the driver said of it is kept in
+    /// the error's [`closed`](StoreError::closed). The one before is kept by
+    /// the caller, and so is why it closed, so every attempt until one
+    /// succeeds says the same.
     pub(crate) async fn again(
-        &self,
+        why: Why,
         config: &Config,
         tls: &Tls,
         limit: Duration,
     ) -> Result<Self, StoreError> {
         Self::made(config, tls, limit).await.map_err(|error| {
-            let why = self.closing.why();
             let said = format!(
                 "the connection ended ({}) and could not be made again: {}",
                 why.named,
@@ -156,27 +159,38 @@ impl Connection {
         })
     }
 
-    /// Whether the server answers within `limit`, or the connection is given
-    /// up on.
+    /// Nothing where the server answers within `limit`; where it does not,
+    /// the connection is given up on, and this is why it closed.
     ///
     /// Asked of the server, because the client only knows that a connection
     /// closed once its task has read so. A connection whose server does not
     /// answer is given up on as well: a statement it never answered is still
-    /// ahead of the question, and would be ahead of the next one too.
-    pub(crate) async fn answers(&mut self, limit: Duration) -> bool {
-        match within(limit, self.client.check_connection()).await {
-            Ok(Ok(())) => return true,
-            Ok(Err(error)) => drop(self.closing.heard_from(error)),
-            Err(silent) => self.closing.first(Why {
+    /// ahead of the question, and would be ahead of the next one too. So is
+    /// one whose server answers the check with an error, fatal or not, and
+    /// that error is why.
+    pub(crate) async fn gone(&mut self, limit: Duration) -> Option<Why> {
+        let checked = match within(limit, self.client.check_connection()).await {
+            Ok(Ok(())) => return None,
+            Ok(Err(error)) => {
+                let checked = Why::of(&error);
+                // The driver's own error says only that the connection
+                // closed, and what ended its task says more, where that
+                // was heard: the server's is said as the server said it.
+                if error.as_db_error().is_some() {
+                    self.closing.first(checked.clone());
+                }
+                checked
+            }
+            Err(silent) => Why {
                 named: silent.reason().to_owned(),
                 said: None,
-            }),
-        }
+            },
+        };
         // The task would otherwise keep reading a socket nobody is answered on
         // until the operating system notices that it is dead. The client left
         // behind tells whoever asks it that its connection closed.
         self.reading.abort();
-        false
+        Some(self.closing.given_up(checked))
     }
 }
 
