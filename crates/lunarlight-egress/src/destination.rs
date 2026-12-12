@@ -1,6 +1,6 @@
 //! Where a request's URL leads, read once for everyone.
 
-use lunarlight_secret::{Secret, SecretText, Segment};
+use lunarlight_secret::{Secret, SecretText};
 use url::{Host, Url};
 
 use crate::origins;
@@ -67,10 +67,9 @@ impl Destination {
             .is_some_and(|(opening, rest)| {
                 opening.eq_ignore_ascii_case(&self.origin) && rest.starts_with('/')
             });
-        let secret = |segment: &Segment| matches!(segment, Segment::Secret(_));
         if plain {
             given
-        } else if given.segments().iter().any(secret) {
+        } else if given.holds_secret() {
             SecretText::secret(Secret::new(self.url.as_str()))
         } else {
             SecretText::plain(self.url.as_str())
