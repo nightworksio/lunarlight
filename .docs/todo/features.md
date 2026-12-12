@@ -729,6 +729,12 @@ Not now, each with what would change that:
   recovers, so `Retry` keeps retrying it; a caller of that view says so
   in a `Decision` of its own, run by `Retrying::deciding`, which sees a
   body left unread as `None`.
+- **A secret that carries when it stops being valid.** Asked 2026-12-12;
+  the owner chose to keep it out. A `Secret` is a value with no time in
+  it in every language: a caller whose tokens expire holds the time
+  beside the token, as oauth's `Held` does, and tells its own scrubber
+  then. Taken if a second caller needs the time carried through a
+  `Request`, and then on http's `Credential`, not on `Secret`.
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each
   is taken when the owner asks for it.
 - **A private key armoured under another label.** `pem::armour_private`

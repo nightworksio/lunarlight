@@ -637,3 +637,13 @@ taken until they do.
       wrapper below the helper floor; forge `repository.rs` has the doc
       comment of `segment` above `numbered`. Change: crypto calls its own
       decoder, the two wrappers go, and each comment sits on its item.
+- [ ] **Q18.21 What the P9.50 work left.** (S) Six crates ask whether a
+      request was refused before it left as
+      `matches!(kind, Refused | Unsendable)`: one `UnansweredKind` method,
+      with its twins and the shape of the `unanswered/kind` vectors.
+      Taken by default, open to the owner: a socket `Handshake`'s
+      unsendable header stays `Refused` beside its policy refusal until a
+      caller asks to tell them apart; an adapter's own refusals (fetch's
+      GET with a body, spin's URL) and dynamodb's unreadable endpoint stay
+      `Refused`; the gateway says `Unreachable` for an unsendable request;
+      TS `run` still throws a `HeaderError` for a header it cannot write.
