@@ -305,7 +305,15 @@ describe('a grant', () => {
         expect(request.headers[0]?.[1].expose()).toBe('app/1.0');
         const wider = Grant.clientCredentials().within(Number.MAX_SAFE_INTEGER);
         expect(wider.request(endpoint, Client.public('app')).mostBytes).toBe(65_536);
-        for (const agent of ['', 'app\r\nX-Other: 1', 'app\u0000', 'app\u007f']) {
+        for (const agent of [
+            '',
+            'app\r\nX-Other: 1',
+            'app\u0000',
+            'app\u007f',
+            'app ',
+            ' app',
+            'app\t',
+        ]) {
             expect(
                 kind(() =>
                     Grant.clientCredentials()
@@ -314,6 +322,11 @@ describe('a grant', () => {
                 ),
             ).toBe('bad_setting');
         }
+        // A tab inside is a field-value's, as http writes it.
+        const tabbed = Grant.clientCredentials()
+            .identified('app/1.0\t(+https://app.example.com)')
+            .request(endpoint, Client.public('a'));
+        expect(tabbed.headers[0]?.[1].expose()).toBe('app/1.0\t(+https://app.example.com)');
     });
 
     test('takes a bound of a safe integer of 0 or more alone, and keeps a refusal a later bound replaces', () => {

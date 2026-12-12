@@ -1,5 +1,6 @@
 // The token a token endpoint answers with, read.
 
+import { Credential } from '@nightworksio/lunarlight-http';
 import { JsonNumber, type JsonObject } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
@@ -72,7 +73,7 @@ export class Token {
                 ...(isCode(code) ? { code } : {}),
             });
         }
-        if (!/^[\x21-\x7e]+$/.test(access)) {
+        if (!sendable(access)) {
             throw new Failure('tokenless');
         }
         // In the order the Rust crate reads them, so the first that is wrong is the same.
@@ -136,4 +137,22 @@ function lasts(root: JsonObject): number | undefined {
         throw new Failure('malformed');
     }
     return digits === written ? (count(digits) ?? Number.MAX_SAFE_INTEGER) : 0;
+}
+
+/**
+ * Whether `token` may go in a header as it is: a `Credential`, as every credential written into a
+ * header is, and without a space inside, which `Credential` takes, since an access token is sent as
+ * a bearer token, one word of a token68's characters (RFC 6750, section 2.1), and a server would
+ * read one with a space as a token and something after it.
+ */
+function sendable(token: string): boolean {
+    if (token.includes(' ')) {
+        return false;
+    }
+    try {
+        Credential.of(Secret.of(token));
+        return true;
+    } catch {
+        return false;
+    }
 }

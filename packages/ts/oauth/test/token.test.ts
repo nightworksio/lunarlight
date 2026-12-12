@@ -97,7 +97,11 @@ describe('a token', () => {
     test('is refused as the answer says', () => {
         expect(kind(() => Token.read(answered('{}')))).toBe('tokenless');
         expect(kind(() => Token.read(answered('{"access_token":""}')))).toBe('tokenless');
-        expect(kind(() => Token.read(answered('{"access_token":"a b"}')))).toBe('tokenless');
+        for (const access of ['a b', 'a ', 'a\\tb', 'a\\u007f', '\\u00e9']) {
+            expect(kind(() => Token.read(answered(`{"access_token":"${access}"}`)))).toBe(
+                'tokenless',
+            );
+        }
         expect(kind(() => Token.read(answered('{"access_token":1}')))).toBe('malformed');
         expect(kind(() => Token.read(answered('[]')))).toBe('malformed');
         expect(kind(() => Token.read(answered('{"access_token":"a","access_token":"b"}')))).toBe(
