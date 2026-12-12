@@ -61,6 +61,15 @@ final class WebhookRefusedTest extends TestCase
         self::assertTrue((new ReflectionClass(Refused::class))->isFinal());
     }
 
+    public function testARefusalGivenNullForEachChoiceIsOneGivenNothing(): void
+    {
+        $refused = new Refused(Reason::Missing, null, null, null);
+        self::assertSame((new Refused(Reason::Missing))->getMessage(), $refused->getMessage());
+        self::assertNull($refused->what);
+        self::assertNull($refused->timing);
+        self::assertNull($refused->getPrevious());
+    }
+
     public function testWhatARefusalHoldsIsReadAndNeverWritten(): void
     {
         $refused = new Refused(Reason::Missing, 'x');
