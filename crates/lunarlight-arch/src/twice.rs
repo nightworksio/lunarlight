@@ -544,7 +544,10 @@ fn bound(pattern: &[TokenTree], take: &mut dyn FnMut(String)) {
 /// `=>` of a match's arm.
 fn patterns(tokens: &[TokenTree], names: &mut BTreeSet<String>) {
     for (at, tree) in tokens.iter().enumerate() {
-        let rest = tokens.get(at + 1..).unwrap_or_default();
+        let rest = tokens
+            .get(at..)
+            .and_then(|here| here.get(1..))
+            .unwrap_or_default();
         let pattern = if is_ident(Some(tree), "let") {
             // `let name: Type = value;`, `let name = value;` and `let name;`,
             // where `Path::Variant(name)` is a pattern too.
