@@ -384,7 +384,7 @@ function isPrivate(subtag: string): boolean {
  * Whether `subtag` is the letter or digit that opens an extension or what is for private use.
  */
 export function singleton(subtag: string): boolean {
-    return /^[A-Za-z0-9]$/.test(subtag);
+    return subtag.length === 1 && alphanumeric(subtag);
 }
 
 /**
