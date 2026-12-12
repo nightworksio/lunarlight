@@ -1,8 +1,17 @@
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
 use lunarlight_testkit::exchange::response;
 use serde_json::json;
 
 use super::*;
 use crate::testing::{self, Read, owned};
+
+/// How long reading a page may take. It takes milliseconds: a reader that
+/// never comes to the page's end fails the test here rather than hold its
+/// thread.
+const IN_TIME: Duration = Duration::from_secs(10);
 
 fn project(api_version: &str, versions: &[&str], files: &Value) -> String {
     json!({
@@ -26,8 +35,16 @@ fn file(filename: &str, uploaded: &str, yanked: &Value) -> Value {
 }
 
 fn read(name: &str, media: &str, body: &str) -> Read {
-    let answer = response(200, &[("Content-Type", media)], body);
-    testing::read(found(name, &answer, body.as_bytes()))
+    let (name, media, body) = (name.to_owned(), media.to_owned(), body.to_owned());
+    let (answer, answered) = mpsc::channel();
+    let reading = move || {
+        let page = response(200, &[("Content-Type", media.as_str())], body.as_str());
+        answer.send(testing::read(found(&name, &page, body.as_bytes())))
+    };
+    thread::Builder::new().spawn(reading).unwrap();
+    answered
+        .recv_timeout(IN_TIME)
+        .expect("the page is read to its end in time")
 }
 
 fn json_page(body: &str) -> Read {
