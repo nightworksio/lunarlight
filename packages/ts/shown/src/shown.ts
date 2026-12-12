@@ -137,8 +137,8 @@ function escape(character: string, point: number): string {
  * shows its parts and the escape between them. Every other character, a combining mark or an emoji
  * among them, is written as itself.
  *
- * The escapes are those of Rust's `char::escape_default`, and the Rust crate and the PHP package
- * write the same text the same way. A refusal that quotes what it refuses uses `debugQuoted` of
+ * The escapes are those of Rust's `char::escape_default`, and the Rust crate writes the same text
+ * the same way. A refusal that quotes what it refuses uses `debugQuoted` of
  * `@nightworksio/lunarlight-bytes` instead, which is Rust's `{:?}`, quoted, by other rules.
  *
  * ```ts
