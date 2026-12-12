@@ -226,6 +226,12 @@ fn more_versions_than_are_read_are_refused() {
         flow.answer(response(200, &[], body)).unwrap_err().reason(),
         Kind::TooMany
     );
+    // As many as are read are taken.
+    let within = api.limits(Limits::new().versions(2));
+    let mut flow = within.package("left-pad").unwrap().versions();
+    flow.start();
+    let found = done(flow.answer(response(200, &[], body)).unwrap()).unwrap();
+    assert_eq!(versions_of(found), ["2.0.0", "1.0.0"]);
 }
 
 #[test]
