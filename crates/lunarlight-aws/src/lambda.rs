@@ -32,7 +32,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_http::{Headers, Method, Response, Target, TargetError};
 use lunarlight_json::{Kind, Node, Options, Value, parse, quote_into, quoted};
-use lunarlight_secret::{Secret, SecretText, Segment};
+use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
 use crate::json::member;
@@ -437,12 +437,7 @@ fn written_headers(out: SecretText, headers: &Headers, left_out: &str) -> Secret
         let comma = if at > 0 { "," } else { "" };
         out = out.then(format!("{comma}{}:", quoted(name)));
         let values: Vec<&SecretText> = headers.all(name).collect();
-        let secret = values.iter().any(|value| {
-            value
-                .segments()
-                .iter()
-                .any(|segment| matches!(segment, Segment::Secret(_)))
-        });
+        let secret = values.iter().any(|value| value.holds_secret());
         let mut joined = Zeroizing::new(String::new());
         for (at, value) in values.iter().enumerate() {
             if at > 0 {
