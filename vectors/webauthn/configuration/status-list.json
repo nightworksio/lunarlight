@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/status-list",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"formats\":[\"none\",\"android-key\"],\"unrooted\":\"allowed\",\"status_list\":{\"entries\":{\"10023936558530442420\":{\"status\":\"REVOKED\",\"reason\":\"KEY_COMPROMISE\"},\"10036360674745445209\":{\"status\":\"REVOKED\",\"reason\":\"KEY_COMPROMISE\"},\"10054463320693306896\":{\"status\":\"REVOKED\",\"reason\":\"KEY_COMPROMISE\"}}}}"
+  },
+  "expect": {
+    "ok": true
+  }
+}

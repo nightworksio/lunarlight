@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/status-list-serial-empty",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"formats\":[\"none\",\"android-key\"],\"unrooted\":\"allowed\",\"status_list\":{\"entries\":{\"\":{\"status\":\"REVOKED\"}}}}"
+  },
+  "expect": {
+    "error": "status_list"
+  }
+}

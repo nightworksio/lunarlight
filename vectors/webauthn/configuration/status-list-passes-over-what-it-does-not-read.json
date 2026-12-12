@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/status-list-passes-over-what-it-does-not-read",
+  "input": {
+    "configuration": "{\"id\":\"example.org\",\"name\":\"Example\",\"origins\":[\"https://example.org\"],\"formats\":[\"none\",\"android-key\"],\"unrooted\":\"allowed\",\"status_list\":{\"entries\":{\"00AB\":{\"status\":\"SUSPENDED\",\"comment\":\"a flaw\",\"expires\":\"2030-01-01\"}},\"updated\":\"2026-12-12\"}}"
+  },
+  "expect": {
+    "ok": true
+  }
+}
