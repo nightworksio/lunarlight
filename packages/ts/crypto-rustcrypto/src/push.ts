@@ -1,7 +1,14 @@
 // Bodies sealed in RFC 8188's `aes128gcm` content coding, and Web Push's messages in it as RFC 8291
 // has them, with WebCrypto, byte for byte as the Rust implementation of the ports writes them.
 
-import { type Bytes, HOST_RANDOM, joined, type Random, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    ByteReader,
+    type Bytes,
+    HOST_RANDOM,
+    joined,
+    type Random,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import {
     type AgreementPrivateKey,
     AGREEMENT_PUBLIC_LENGTH,
@@ -135,18 +142,20 @@ async function coded(
     return joined(out);
 }
 
-/** The salt, the record size, the key id and the records of `sealed`, or nothing where it is no header. */
-function header(sealed: Bytes): readonly [Bytes, number, Bytes, Bytes] | undefined {
-    if (sealed.length < SALT + 5) {
-        return undefined;
+/**
+ * The salt, the record size, the key id and the records of `sealed`, each read from the front and
+ * the record size big-endian; `refused` throws where it is no header. They are read from a copy, so
+ * a caller that changes `sealed` while it is opened changes nothing that was read.
+ */
+function header(sealed: Bytes, refused: () => never): readonly [Bytes, number, Bytes, Bytes] {
+    const reader = new ByteReader(sealed.slice(), refused);
+    const salt = reader.take(SALT);
+    const recordSize = reader.u32();
+    const keyId = reader.take(reader.byte());
+    if (recordSize < FEWEST_RECORD_BYTES) {
+        reader.refuse();
     }
-    const recordSize = new DataView(sealed.buffer, sealed.byteOffset).getUint32(SALT);
-    const length = Number(sealed[SALT + 4]);
-    const keyId = sealed.slice(SALT + 5, SALT + 5 + length);
-    if (recordSize < FEWEST_RECORD_BYTES || keyId.length !== length) {
-        return undefined;
-    }
-    return [sealed.slice(0, SALT), recordSize, keyId, sealed.slice(SALT + 5 + length)];
+    return [salt, recordSize, keyId, reader.left()];
 }
 
 /** What the records `body` hold under `keying`, or nothing where a tag or a delimiter does not hold. */
@@ -239,24 +248,16 @@ export async function openPush(
     const ours =
         (await privateKey(key.exposeBytes())) ?? throwing(new CryptoError('refused', key.name()));
     const browser = await half(ours);
-    const read = header(sealed);
+    const unsealed = (): never => throwing(new CryptoError('unsealed', key.name()));
+    const [salt, recordSize, point, body] = header(sealed, unsealed);
     // A key id that is no uncompressed point is a body sealed for nobody, as Rust reads it.
-    const point = read?.[2];
     const message =
-        point?.length === AGREEMENT_PUBLIC_LENGTH && point[0] === 4
+        point.length === AGREEMENT_PUBLIC_LENGTH && point[0] === 4
             ? AgreementPublicKey.of(point)
-            : undefined;
-    const theirs = message === undefined ? undefined : await publicKey(message.bytes());
-    const plain =
-        read === undefined || message === undefined || theirs === undefined
-            ? undefined
-            : await opened(
-                  await keying(auth, await agree(ours, theirs), browser, message),
-                  read[0],
-                  read[1],
-                  read[3],
-              );
-    return plain ?? throwing(new CryptoError('unsealed', key.name()));
+            : unsealed();
+    const theirs = (await publicKey(message.bytes())) ?? unsealed();
+    const material = await keying(auth, await agree(ours, theirs), browser, message);
+    return (await opened(material, salt, recordSize, body)) ?? unsealed();
 }
 
 /**
@@ -290,8 +291,7 @@ export async function sealCoded(
  * cut short, or is no coded body.
  */
 export async function openCoded(key: SharedKey, sealed: Bytes): Promise<Bytes> {
-    const read = header(sealed);
-    const plain =
-        read === undefined ? undefined : await opened(key.exposeBytes(), read[0], read[1], read[3]);
-    return plain ?? throwing(new CryptoError('unsealed', key.name()));
+    const unsealed = (): never => throwing(new CryptoError('unsealed', key.name()));
+    const [salt, recordSize, , body] = header(sealed, unsealed);
+    return (await opened(key.exposeBytes(), salt, recordSize, body)) ?? unsealed();
 }
