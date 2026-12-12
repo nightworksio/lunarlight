@@ -167,6 +167,10 @@ fn only_the_start_of_a_file_is_looked_at() {
     assert_eq!(of(&late), None);
     let early = format!(":20:REF\n{}", "x".repeat(HEAD));
     assert_eq!(of(&early), Some(Format::Mt940));
+    // A file as long as the head is all of it, and its last line is whole.
+    let filled = format!("{}\n:20:REF", "x".repeat(HEAD - 8));
+    assert_eq!(filled.len(), HEAD);
+    assert_eq!(of(&filled), Some(Format::Mt940));
     // A header cut by the end of the head is not judged by its half.
     let padding = " ".repeat(HEAD - 30);
     let cut = format!("Booking Date,Partner Name,{padding}Amount (EUR)\n2026-04-03,x,1.00\n");
