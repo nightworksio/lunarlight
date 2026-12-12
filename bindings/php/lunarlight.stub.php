@@ -504,6 +504,28 @@ namespace Lunarlight\Webhook {
         /** What a refusal to sign says, in the engine's words. */
         public function message(): string {}
     }
+
+    /** Why a delivery is refused. Answer every one the same way, and keep the reason for your own log. */
+    final class Refused extends \RuntimeException
+    {
+        public readonly Reason $reason;
+
+        /** The header or the claim, or what a store said, withheld. */
+        public readonly ?string $what;
+
+        public readonly ?Timing $timing;
+
+        public function __construct(
+            Reason $reason,
+            ?string $what = null,
+            ?Timing $timing = null,
+            #[\SensitiveParameter]
+            ?\Throwable $previous = null,
+        ) {}
+
+        /** The refusal of a delivery whose store threw `$failed`, which it keeps withheld. */
+        public static function unkept(#[\SensitiveParameter] \Throwable $failed): self {}
+    }
 }
 
 namespace Lunarlight\Native\Webhook {

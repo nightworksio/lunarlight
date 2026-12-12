@@ -28,7 +28,7 @@ pub struct IdTokenRules {
 
 #[php_impl]
 impl IdTokenRules {
-    /// The rules, as the package's `IdTokenRules` holds them: a token of one
+    /// The rules, as every language's `IdTokenRules` holds them: a token of one
     /// of `issuers`, for `audiences`, signed with one of `algorithms`, and
     /// each of `claims` a pattern by the name of the claim it holds. `within`
     /// holds what else it is held within, each where there is one: the
@@ -114,7 +114,7 @@ impl IdTokenRules {
     ///
     /// # Errors
     ///
-    /// The package's `Refused`, of why the token is refused.
+    /// A `Refused`, of why the token is refused.
     #[php(sensitive(token))]
     pub fn check(
         &self,
@@ -146,7 +146,7 @@ impl IdTokenRules {
     ///
     /// # Errors
     ///
-    /// The package's `Refused`, of why the token is refused, in the order
+    /// A `Refused`, of why the token is refused, in the order
     /// `check` asks the same.
     #[php(sensitive(token))]
     pub fn screen(&self, token: BinarySlice<u8>, now: Option<&Zval>) -> PhpResult<Screened> {
@@ -177,7 +177,7 @@ impl IdTokenRules {
     ///
     /// # Errors
     ///
-    /// The package's `Refused` where `token` is not UTF-8, as no token is.
+    /// A `Refused` where `token` is not UTF-8, as no token is.
     fn request(
         &self,
         token: BinarySlice<u8>,

@@ -1,0 +1,155 @@
+//! Exceptions with fields of their own, as `Lunarlight\Webhook\Refused`.
+//!
+//! Each is a `#[php_class]` that extends the SPL exception its refusal
+//! extends in every language, so a `catch` of that class catches it, and
+//! its fields are read-only properties served by getters. ext-php-rs gives
+//! its objects the file, the line and the trace of where they are made.
+//!
+//! ext-php-rs cannot declare a readonly typed property, and a constructor
+//! of its own cannot reach the object it makes, which an exception's
+//! message is written into. So a class that PHP may construct has a
+//! constructor written by hand, added through `#[php(modifier)]`: it reads
+//! its arguments, keeps the fields, and writes the message and the
+//! throwable before it in `Exception`'s scope, as `Exception::__construct`
+//! writes them. The extension makes its own refusals the same way.
+
+use std::ptr;
+
+use ext_php_rs::boxed::ZBox;
+use ext_php_rs::class::RegisteredClass;
+use ext_php_rs::convert::IntoZval;
+use ext_php_rs::exception::{PhpException, PhpResult};
+use ext_php_rs::ffi::zend_std_write_property;
+use ext_php_rs::types::{ZendClassObject, ZendObject, ZendStr, Zval};
+use ext_php_rs::zend::{ClassEntry, ExecuteData, ExecutorGlobals, ce};
+
+use crate::cases;
+
+/// SPL's `RuntimeException`, for a refusal of what happened at run time.
+pub(crate) fn runtime_exception() -> &'static ClassEntry {
+    // SAFETY: SPL is part of every PHP, and starts before any extension
+    // php.ini loads, so this has been written before the extension reads it.
+    let entry = unsafe { spl_ce_RuntimeException };
+    // SAFETY: SPL points it at the class it registered, which lives until
+    // PHP shuts down, and nothing writes it again.
+    unsafe { &*entry }
+}
+
+// The class entries SPL exports, as PHP's own extensions read them. A loaded
+// extension's undefined symbols are PHP's, found when it is loaded.
+unsafe extern "C" {
+    static spl_ce_RuntimeException: *mut ClassEntry;
+}
+
+/// An exception: its fields, its message, and the throwable before it.
+pub(crate) struct Made<T> {
+    pub(crate) fields: T,
+    pub(crate) message: String,
+    pub(crate) previous: Option<Zval>,
+}
+
+impl<T: RegisteredClass> Made<T> {
+    /// `fields`, saying `message`, with nothing before it.
+    pub(crate) fn new(fields: T, message: impl Into<String>) -> Self {
+        Self {
+            fields,
+            message: message.into(),
+            previous: None,
+        }
+    }
+
+    /// The exception, as an object of its class.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: memory for the message.
+    pub(crate) fn object(self) -> PhpResult<ZBox<ZendClassObject<T>>> {
+        let mut object = ZendClassObject::new(self.fields);
+        said(object.get_mut_zend_obj(), &self.message, self.previous)?;
+        Ok(object)
+    }
+
+    /// The exception, to be thrown.
+    pub(crate) fn thrown(self) -> PhpException {
+        let object = self
+            .object()
+            .and_then(|object| object.into_zval(false).map_err(PhpException::from));
+        match object {
+            Ok(object) => PhpException::new(String::new(), 0, ce::exception()).with_object(object),
+            Err(failed) => failed,
+        }
+    }
+}
+
+/// Makes the object the constructor `call` was called on into what `made`
+/// holds, or throws why it is not one.
+pub(crate) fn construct<T: RegisteredClass>(call: &mut ExecuteData, made: PhpResult<Made<T>>) {
+    let constructed = made.and_then(|made| {
+        let this = call.get_object::<T>().ok_or_else(no_object)?;
+        this.initialize(made.fields).map_err(PhpException::from)?;
+        let this = call.get_self().ok_or_else(no_object)?;
+        said(this, &made.message, made.previous)
+    });
+    if let Err(thrown) = constructed {
+        thrown.throw();
+    }
+}
+
+/// That a constructor was called with no object of its class, which PHP
+/// never does.
+fn no_object() -> PhpException {
+    PhpException::new(
+        "the constructor was called on no object of its class".to_owned(),
+        0,
+        ce::error(),
+    )
+}
+
+/// The throwable `value` holds, as the one before an exception.
+///
+/// # Errors
+///
+/// A `TypeError` where it holds something else.
+pub(crate) fn throwable(value: &Zval, name: &str) -> PhpResult<Zval> {
+    value
+        .object()
+        .filter(|object| object.instance_of(ce::throwable()))
+        .map(|_| value.shallow_clone())
+        .ok_or_else(|| cases::invalid(name))
+}
+
+/// Writes `message` and `previous` into `exception`, as
+/// `Exception::__construct` writes them.
+fn said(exception: &mut ZendObject, message: &str, previous: Option<Zval>) -> PhpResult<()> {
+    let mut message = message.into_zval(false)?;
+    written(exception, "message", &mut message);
+    if let Some(mut previous) = previous {
+        written(exception, "previous", &mut previous);
+    }
+    Ok(())
+}
+
+/// Writes `value` into the property `name` of `exception` as `Exception`'s
+/// own code does, which may write its protected and private properties.
+fn written(exception: &mut ZendObject, name: &str, value: &mut Zval) {
+    let mut name = ZendStr::new(name, false);
+    // The scope a property is written from is the executor's, which an
+    // internal function sets nothing of: `fake_scope` stands in for it, as
+    // PHP's `zend_update_property_ex` sets it, and is restored after. The
+    // guard is let go before PHP is called, which may read the globals.
+    let before = {
+        let mut globals = ExecutorGlobals::get_mut();
+        let before = globals.fake_scope;
+        globals.fake_scope = ptr::from_ref(ce::exception()).cast_mut();
+        before
+    };
+    // SAFETY: `exception` is a live object whose class extends `Exception`,
+    // which declares the property; `name` and `value` live for the call. The
+    // standard handler copies `value` and takes a reference of its own, so
+    // dropping ours after is sound; it answers where it wrote, which is
+    // PHP's to keep.
+    unsafe {
+        zend_std_write_property(exception, &raw mut *name, value, ptr::null_mut());
+    }
+    ExecutorGlobals::get_mut().fake_scope = before;
+}

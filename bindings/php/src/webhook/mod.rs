@@ -8,12 +8,13 @@
 //! of RSA bits beside, and screens a token with no key into a `Screened`.
 //! Where a class takes one of the enums, `Vendor`, `Hash` or `Encoding`, it
 //! takes the case or its value; `Verified::$proof` is a `Proof`. A refusal
-//! is the package's `Refused`, of the same reason, with its `Timing` where a
-//! time is not accepted, and a refusal to sign its `Unsigned`.
+//! is a `Refused`, of the same reason in every language, with its `Timing`
+//! where a time is not accepted, and a refusal to sign the package's
+//! `Unsigned`.
 //!
-//! The enums are the extension's own, named `Lunarlight\Webhook\…` as an
-//! application names them whichever build it runs, and a case says what the
-//! engine says of it.
+//! The enums and `Refused` are the extension's own, named
+//! `Lunarlight\Webhook\…` as an application names them whichever build it
+//! runs, and each says what the engine says of it.
 //!
 //! The bridge hands the engine the pure implementation of the ports of
 //! `crypto`, and the package's store answers the bridge's questions when a
@@ -21,6 +22,7 @@
 
 mod enums;
 mod id_token;
+mod refused;
 #[cfg(feature = "webhook-sign")]
 mod sign;
 mod time;
@@ -44,6 +46,7 @@ use crate::{failure, json, php};
 pub(crate) use enums::UnsignedReason;
 pub(crate) use enums::{Encoding, Hash, Proof, Reason, Timing, Vendor};
 pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
+pub(crate) use refused::Refused;
 pub(crate) use verified::Verified;
 
 /// The classes of the component, and of signing where the build carries it.
@@ -52,6 +55,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Hash>()
         .enumeration::<Encoding>()
         .enumeration::<Proof>()
+        .class::<Refused>()
         .class::<Key>()
         .class::<Sent>()
         .class::<Scheme>()
@@ -77,29 +81,31 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
     enums::startup()
 }
 
-/// The package's `Refused` for what the bridge refused, of its kind, with
-/// what it is about, and with which time is not accepted, as the package's
-/// `Timing`. A failure of the bridge's own, which no caller can have
-/// caused, is an `Error`.
+/// The `Refused` for what the bridge refused, of its reason, with what it
+/// is about and which time is not accepted, in the engine's words. A
+/// failure of the bridge's own, which no caller can have caused, is an
+/// `Error`.
 fn refusal(failure: &Failure) -> PhpException {
     if [Failure::REQUEST, Failure::UNANSWERED].contains(&failure.kind) {
         return failure::failed("the engine did not answer", &failure.message);
     }
     let said = |name: &str| failure.detail.get(name).and_then(Value::as_str);
-    let what = said("what");
-    let made = said("timing")
-        .map(|timing| failure::case(Timing::CLASS_NAME, timing))
-        .transpose()
-        .and_then(|timing| {
-            // A refusal of no time names none, which PHP is handed as null.
-            let timing = timing.unwrap_or_else(Zval::new);
-            let reason = failure::case(Reason::CLASS_NAME, failure.kind)?;
-            failure::new(
-                "Lunarlight\\Webhook\\Refused",
-                vec![&reason, &what, &timing],
-            )
-        });
-    failure::thrown_or(made)
+    let Ok(reason) = Reason::try_from(failure.kind) else {
+        return failure::failed("the engine refused for no reason PHP knows", failure.kind);
+    };
+    let timing = said("timing").map(Timing::try_from).transpose();
+    let Ok(timing) = timing else {
+        return failure::failed(
+            "the engine refused for a time PHP knows none of",
+            failure.kind,
+        );
+    };
+    Refused::thrown(
+        reason,
+        said("what").map(str::to_owned),
+        timing,
+        &failure.message,
+    )
 }
 
 /// One key, as the vendor shows it. Nothing shows it.
@@ -397,7 +403,7 @@ impl Verifier {
     ///
     /// # Errors
     ///
-    /// The package's `Refused`, of why the delivery is refused.
+    /// A `Refused`, of why the delivery is refused.
     #[php(sensitive(headers, body))]
     pub fn verify(
         &self,
@@ -491,7 +497,7 @@ impl OpenId {
     ///
     /// # Errors
     ///
-    /// The package's `Refused`, of why the delivery is refused.
+    /// A `Refused`, of why the delivery is refused.
     #[php(sensitive(headers))]
     pub fn verify(
         &self,
@@ -530,7 +536,7 @@ impl Jwks {
     ///
     /// # Errors
     ///
-    /// The package's `Refused` where it is not a JSON object with a list of
+    /// A `Refused` where it is not a JSON object with a list of
     /// `keys`.
     #[php(sensitive(json))]
     pub fn read(json: BinarySlice<u8>) -> PhpResult<Self> {

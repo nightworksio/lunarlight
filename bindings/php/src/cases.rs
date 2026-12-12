@@ -89,7 +89,7 @@ pub(crate) fn maybe<T: for<'z> FromZval<'z>>(
 }
 
 /// The `TypeError` ext-php-rs throws for an argument of another type.
-fn invalid(name: &str) -> PhpException {
+pub(crate) fn invalid(name: &str) -> PhpException {
     PhpException::new(
         format!("Invalid value given for argument `{name}`."),
         0,

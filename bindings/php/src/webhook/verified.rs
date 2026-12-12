@@ -1,6 +1,5 @@
 //! A delivery that is its vendor's, and accepting it once.
 
-use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendClassObject, ZendObject, Zval};
@@ -10,6 +9,7 @@ use lunarlight_bridge::Step;
 use lunarlight_bridge::webhook as bridge;
 use serde_json::{Value, json};
 
+use super::refused::unkept;
 use super::{Proof, refusal, time};
 use crate::{failure, json};
 
@@ -87,7 +87,7 @@ impl Verified {
     ///
     /// # Errors
     ///
-    /// The package's `Refused` where the delivery was accepted before, where
+    /// A `Refused` where the delivery was accepted before, where
     /// nothing says which delivery it is, and where the store does not
     /// answer.
     pub fn once<'a>(
@@ -130,9 +130,8 @@ impl Store<'_> {
     ///
     /// # Errors
     ///
-    /// The package's `Refused` of a store that threw, which the package
-    /// says what of to keep: an exception of a store may quote the address
-    /// it connects with.
+    /// A `Refused` of a store that threw, which says what of it to keep: an
+    /// exception of a store may quote the address it connects with.
     fn answer(&self, question: &str) -> PhpResult<String> {
         let failed = json!({ "error": "unkept" }).to_string();
         let question = json::read(question)?;
@@ -154,9 +153,7 @@ impl Store<'_> {
         };
         let answered = self.seen.try_call_method("insert", vec![&id, &until]);
         if let Some(thrown) = ExecutorGlobals::take_exception() {
-            let thrown = thrown.into_zval(false)?;
-            let made = failure::call("Lunarlight\\Webhook\\Refused::unkept", vec![&thrown]);
-            return Err(failure::thrown_or(made));
+            return Err(unkept(&thrown)?.thrown());
         }
         Ok(match answered.ok().and_then(|answer| answer.bool()) {
             Some(new) => json!({ "ok": new }).to_string(),
