@@ -13,7 +13,7 @@
 import type { Tag } from '@nightworksio/lunarlight-locale';
 import { lossy, lower } from '@nightworksio/lunarlight-bytes';
 
-import { item, width } from './chars.ts';
+import { isDigit, item, width } from './chars.ts';
 import { Decimal } from './decimal.ts';
 import { type EvaluationKind, type FormsErrorKind, Unreadable } from './error.ts';
 import { CATEGORIES, type Category, Plural } from './plural.ts';
@@ -214,10 +214,6 @@ function span(bytes: Uint8Array, at: number, wanted: (byte: number) => boolean):
 
 function isBlank(byte: number): boolean {
     return byte === SPACE || byte === TAB;
-}
-
-function isDigit(byte: number): boolean {
-    return byte >= 0x30 && byte <= 0x39;
 }
 
 function unreadable(
