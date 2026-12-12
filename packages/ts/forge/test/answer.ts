@@ -4,7 +4,7 @@
 
 import { base64, fromBase64 } from '@nightworksio/lunarlight-bytes';
 import { PrivateKey, type Sign } from '@nightworksio/lunarlight-crypto';
-import { HeaderError, type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
 import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
@@ -52,13 +52,8 @@ import {
     forgeNamed,
 } from '../src/index.ts';
 
-/**
- * The places a refusal names beside its kind: the byte of a header that cannot be written as one,
- * as `http`'s vectors write one.
- */
-export function places(error: unknown): Readonly<Record<string, unknown>> {
-    return error instanceof HeaderError ? { at: error.at } : {};
-}
+/** The places a refusal names beside its kind: http's, of a header. */
+export { headerPlaces as places } from '../../tools/vectors.ts';
 
 /** What this package answers for `input`, by what it does. */
 export function answer(input: Fields): unknown {
