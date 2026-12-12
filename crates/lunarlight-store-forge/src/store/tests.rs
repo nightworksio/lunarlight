@@ -21,6 +21,7 @@ fn what_may_be_answered_later_is_unavailable_and_the_rest_refused() {
             FailedKind::Unavailable,
         ),
         (unanswered(UnansweredKind::Refused), FailedKind::Refused),
+        (unanswered(UnansweredKind::Unsendable), FailedKind::Refused),
     ] {
         let reason = error.to_string();
         let failed = failed(error);

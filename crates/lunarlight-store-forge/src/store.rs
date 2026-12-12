@@ -297,10 +297,13 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
 
 /// What the store says of what the forge answered: unavailable where it may
 /// answer otherwise later, as where nothing answered, its rate limit was
-/// reached or it failed itself, and refused where it would refuse again.
+/// reached or it failed itself, and refused where it would refuse again, as
+/// where a request was refused or no client sends it.
 fn failed(error: Error) -> StoreError {
     let later = match error.reason() {
-        Kind::Unanswered(kind) => kind != UnansweredKind::Refused,
+        Kind::Unanswered(kind) => {
+            !matches!(kind, UnansweredKind::Refused | UnansweredKind::Unsendable)
+        }
         Kind::RateLimited => true,
         _ => error.status().is_some_and(|status| status >= 500),
     };
