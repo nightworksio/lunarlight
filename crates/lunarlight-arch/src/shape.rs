@@ -30,6 +30,9 @@
 //!   as it is made cannot be handed a text that skipped it.
 //! - Every public error of a core crate converts into a `Problem` behind a
 //!   feature, as the `explained` module says.
+//! - A header that carries a credential is written from `http`'s
+//!   `Credential`, and never given a value built from a raw secret outside
+//!   `http`, as the `carried` module says.
 //!
 //! Each rule reads tokens, the way [`crate::source`] does, and names a file
 //! and a line. What each one cannot see is written on the function that
@@ -125,6 +128,9 @@ fn findings_by(table: &Facts, workspace: &Workspace) -> Result<Vec<Finding>, Rea
             found.extend(limits::findings(&items));
             if package.name != format!("{}secret", table.prefix) {
                 found.extend(quotes(&items));
+            }
+            if package.name != format!("{}http", table.prefix) {
+                found.extend(carried::findings(&items));
             }
         }
     }
@@ -715,6 +721,7 @@ fn bounds(all: &[Item]) -> Vec<Finding> {
         .collect()
 }
 
+mod carried;
 mod explained;
 mod limits;
 

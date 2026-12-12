@@ -63,6 +63,10 @@ pub enum Rule {
     /// `Problem`, or a `problem` feature that is not shaped as every other
     /// one is, held by [`crate::shape`].
     Explained,
+    /// A header that carries a credential, given a value built from a raw
+    /// secret rather than through `http`'s `Credential`, held by
+    /// [`crate::shape`].
+    Carried,
 }
 
 /// One place a source breaks a rule.
@@ -871,7 +875,7 @@ fn type_end(tokens: &[TokenTree], from: usize) -> usize {
 
 /// Whether the name of a field or of a variant says it may hold a
 /// credential: `api_key` and `ApiKey` alike, and not `token_type`.
-fn credential(name: &str) -> bool {
+pub(crate) fn credential(name: &str) -> bool {
     let words = words(name.trim_start_matches("r#"));
     let about = about(CREDENTIALS);
     listed(CREDENTIALS).iter().any(|entry| {
