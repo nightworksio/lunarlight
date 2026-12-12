@@ -45,8 +45,13 @@ async fn got(http: &ReqwestHttp, url: &str) -> UnansweredKind {
 }
 
 async fn unsent(http: &ReqwestHttp, request: Request) -> String {
+    refused_as(http, request, UnansweredKind::Refused).await
+}
+
+/// Why `request` is not sent, where it goes unanswered as `kind`.
+async fn refused_as(http: &ReqwestHttp, request: Request, kind: UnansweredKind) -> String {
     let error = http.send(request).await.unwrap_err();
-    assert_eq!(error.unanswered(), UnansweredKind::Refused, "{error}");
+    assert_eq!(error.unanswered(), kind, "{error}");
     error.reason().to_owned()
 }
 
@@ -148,7 +153,8 @@ async fn a_request_that_was_not_checked_or_is_held_elsewhere_is_not_sent() {
         "the addresses its host stands for were not checked"
     );
     // Held to no address at all, it is refused as every client refuses it.
-    let nowhere = unsent(&http, held("http://service.invalid/", &[])).await;
+    let nowhere = held("http://service.invalid/", &[]);
+    let nowhere = refused_as(&http, nowhere, UnansweredKind::Unsendable).await;
     assert_eq!(nowhere, "there is no address it may connect to");
     for request in [
         held("http://127.0.0.1:9/", &[elsewhere]),
@@ -171,7 +177,8 @@ async fn what_is_no_request_is_not_sent() {
     // asked, as every client refuses it.
     let broken = get("http://127.0.0.1:9/").header("X-Test", SecretText::plain("a\u{1}b"));
     let refused = broken.unsendable().unwrap();
-    assert_eq!(unsent(&internal(), broken).await, refused.reason());
+    let unsendable = refused_as(&internal(), broken, UnansweredKind::Unsendable).await;
+    assert_eq!(unsendable, refused.reason());
 }
 
 #[tokio::test]
