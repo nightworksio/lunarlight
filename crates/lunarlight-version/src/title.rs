@@ -142,7 +142,7 @@ impl Bump {
             }
             _ => return None,
         };
-        let requirement = named.len() > REQUIREMENT.len() && ends(named, REQUIREMENT);
+        let requirement = ends(named, REQUIREMENT);
         let package = if requirement {
             named.get(..named.len().checked_sub(REQUIREMENT.len())?)?
         } else {
