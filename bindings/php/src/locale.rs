@@ -26,7 +26,6 @@ pub(crate) use fault::Fault;
 pub(crate) use spelling::startup;
 pub(crate) use tag_error::TagError;
 
-use crate::failure::refused;
 use crate::{failure, json};
 
 /// The classes of the component.
@@ -41,22 +40,22 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 }
 
 /// The `TagError` for `failure`, with the part of the tag it names where
-/// it names one, in the engine's words, and a `ValueError` where what was
-/// handed over is not what the bridge takes.
+/// it names one, in the engine's words.
+///
+/// What the bridge reads of a tag is what the extension wrote, a list of
+/// texts or a case of `Spelling`, and its faults are the enum the extension
+/// declares from the engine's own. So a failure of a kind PHP knows no
+/// fault of is the bridge's own, which no caller can have caused: an
+/// `Error` that names it.
 fn refusal(failure: &Failure) -> PhpException {
-    if failure.kind == Failure::REQUEST {
-        return refused(failure);
-    }
-    let Ok(fault) = Fault::try_from(failure.kind) else {
-        return failure::failed(
-            "the engine refused a tag for no fault PHP knows",
-            failure.kind,
-        );
-    };
+    let unknown = || failure::failed("the engine refused a tag for no fault PHP knows", failure);
     // A fault that names no part of the tag, as a tag that is too long, has
     // no subtag to give.
     let subtag = failure.detail.get("subtag").and_then(Json::as_str);
-    TagError::thrown(fault, subtag.map(str::to_owned), &failure.message)
+    Fault::try_from(failure.kind).map_or_else(
+        |_| unknown(),
+        |fault| TagError::thrown(fault, subtag.map(str::to_owned), &failure.message),
+    )
 }
 
 /// The texts of a JSON list the bridge answered.
@@ -223,6 +222,9 @@ impl Tag {
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
 pub struct Range(bridge::Range);
 
+/// Why a range the bridge answered is not read.
+const UNREAD_RANGE: &str = "the bridge's range cannot be read";
+
 impl Range {
     /// The ranges of a JSON list of texts the bridge answered, which it
     /// reads again as it wrote them.
@@ -230,11 +232,10 @@ impl Range {
         texts(answer)?
             .iter()
             .map(|text| {
+                // The bridge wrote the range, so it reads it again.
                 bridge::Range::parse(text.as_bytes())
                     .map(Self)
-                    .map_err(|failure| {
-                        failure::failed("the bridge's range cannot be read", failure)
-                    })
+                    .map_err(|failure| failure::failed(UNREAD_RANGE, failure))
             })
             .collect()
     }
@@ -427,12 +428,11 @@ impl AcceptLanguage {
     #[php(sensitive(available))]
     pub fn lookup(&self, available: &ZendHashTable) -> PhpResult<Option<Zval>> {
         let (available, given) = tags(available)?;
-        let chosen = position(
-            &self
-                .0
-                .lookup(&available)
-                .map_err(|failure| refusal(&failure))?,
-        )?;
+        let chosen = self
+            .0
+            .lookup(&available)
+            .map_err(|failure| refusal(&failure))?;
+        let chosen = position(&chosen)?;
         Ok(chosen.and_then(|chosen| handed(chosen, &given)))
     }
 }

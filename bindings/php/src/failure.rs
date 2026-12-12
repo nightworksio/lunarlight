@@ -123,7 +123,6 @@ pub(crate) fn type_error(message: impl Into<String>) -> PhpException {
 }
 
 #[cfg(any(
-    feature = "locale",
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
@@ -135,12 +134,7 @@ pub(crate) fn value_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::value_error())
 }
 
-#[cfg(any(
-    feature = "locale",
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement"
-))]
+#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
 /// The `ValueError` of a failure the bridge answered where what it was
 /// handed is not what it takes, in the bridge's words: a tag that is no
 /// tag, a syntax, a spelling, a format or a count there is not, options no
