@@ -65,7 +65,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * for its body, `announced/`, which this package does not read. So are a token or a key written
  * into a header, `credential/`, which this package writes as it is given, held only to the rule
  * every header is, and the next page of a listing, `next/`, which this package does not read: the
- * PHP forge resolves its own next page.
+ * PHP forge resolves its own next page. So is the way to go unanswered no client sends a request,
+ * `unanswered/kind/unsendable` and `unanswered/error/unsendable`, which this package's
+ * `Unanswered` does not name: the extension takes its place.
  */
 final class VectorsTest extends VectorsTestCase
 {
@@ -84,6 +86,8 @@ final class VectorsTest extends VectorsTestCase
         'announced/',
         'credential/',
         'next/',
+        'unanswered/kind/unsendable',
+        'unanswered/error/unsendable',
     ];
 
     /** The vector that is answered, which says what kind of answer a host name's or a base's case wants. */
