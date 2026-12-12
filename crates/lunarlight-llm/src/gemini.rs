@@ -12,13 +12,13 @@
 //! <https://ai.google.dev/gemini-api/docs/structured-output> and
 //! <https://ai.google.dev/api/generate-content>.
 
-use lunarlight_http::{Request, encode_segment, media};
+use lunarlight_http::{Request, encode_segment, is_segment_value, media};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::answer::{Said, Usage};
 use crate::api::{Api, Limits};
-use crate::ask::{Ask, Part, Role, in_a_path};
+use crate::ask::{Ask, Part, Role};
 use crate::error::{Error, Kind};
 use crate::write::{KeyIn, base64, post, shape, total};
 
@@ -49,7 +49,7 @@ const NAMED: &str = "models/";
 /// `models/` is taken off it.
 pub(crate) fn request(api: &Api, ask: &Ask) -> Result<Request, Error> {
     let model = ask.model().strip_prefix(NAMED).unwrap_or(ask.model());
-    if !in_a_path(model) {
+    if !is_segment_value(model) {
         return Err(Error::new(Kind::BadModel));
     }
     let contents: Vec<Value> = ask

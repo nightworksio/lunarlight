@@ -1,6 +1,8 @@
 //! What a model is asked: the instructions, the messages, the schema the
 //! answer is held to, the model, and the settings every provider takes.
 
+use lunarlight_http::is_segment_value;
+
 use crate::error::{Error, Kind};
 use crate::schema::Schema;
 
@@ -233,13 +235,6 @@ pub struct Ask {
     temperature: Option<f64>,
 }
 
-/// Whether `model` can stand in a URL's path as one segment: Gemini and
-/// Bedrock put it there, and an empty id, `.` or `..` would name another
-/// path once the URL is read, however it is encoded.
-pub(crate) fn in_a_path(model: &str) -> bool {
-    !matches!(model, "" | "." | "..")
-}
-
 impl std::fmt::Debug for Ask {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let system = self.system.as_ref().map(|system| system.chars().count());
@@ -358,7 +353,11 @@ impl Ask {
     /// as they say.
     pub(crate) fn checked(&self) -> Result<(), Error> {
         let model = self.model.as_str();
-        if !in_a_path(model) || model.len() > MOST_MODEL || model.chars().any(char::is_control) {
+        // Gemini and Bedrock put the model in a URL's path as one segment.
+        if !is_segment_value(model)
+            || model.len() > MOST_MODEL
+            || model.chars().any(char::is_control)
+        {
             return Err(Error::new(Kind::BadModel));
         }
         if self.longest == 0
