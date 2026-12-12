@@ -48,7 +48,7 @@ pub enum Layer {
     /// TypeScript.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`. `cassette` and `doctor` also
-    /// exist in PHP and TypeScript.
+    /// exist in TypeScript, and `doctor` in PHP.
     Proof,
     /// Above the five layers: the `lunarlight` crate, which re-exports
     /// every component behind a feature of its own (ADR-0011). It names
