@@ -7,9 +7,15 @@
 //! with methods, which an extension cannot add to, so its native class has
 //! static methods that take the case, or its value, first. An error is the
 //! package's `TagError`, of the same `Fault`.
+//!
+//! `Fault` is the extension's own, named `Lunarlight\Locale\Fault` as an
+//! application names it whichever build it runs.
+
+mod fault;
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::IntoZval;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -18,12 +24,15 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::locale as bridge;
 use serde_json::Value as Json;
 
+pub(crate) use fault::Fault;
+
 use crate::failure::refused;
 use crate::{failure, json, php};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
+        .enumeration::<Fault>()
         .class::<Tag>()
         .class::<Range>()
         .class::<Languages>()
@@ -45,7 +54,7 @@ fn refusal(failure: &Failure) -> PhpException {
         None => Ok(Zval::new()),
     };
     let made = subtag.map_err(PhpException::from).and_then(|subtag| {
-        let fault = failure::case("Lunarlight\\Locale\\Fault", failure.kind)?;
+        let fault = failure::case(Fault::CLASS_NAME, failure.kind)?;
         failure::new("Lunarlight\\Locale\\TagError", vec![&fault, &subtag])
     });
     failure::thrown_or(made)

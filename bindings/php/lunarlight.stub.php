@@ -6,6 +6,20 @@
 
 declare(strict_types=1);
 
+namespace Lunarlight\Locale {
+    /** The kind of a {@see TagError}, by the name it has in every language. */
+    enum Fault: string
+    {
+        case TooLong = 'too_long';
+        case Malformed = 'malformed';
+        case Repeated = 'repeated';
+        case Unregistered = 'unregistered';
+        case Unspellable = 'unspellable';
+        case NoLikelySubtags = 'no_likely_subtags';
+        case NotUtf8 = 'not_utf8';
+    }
+}
+
 namespace Lunarlight\Native\Locale {
     final class Tag
     {
