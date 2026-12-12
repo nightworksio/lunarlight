@@ -54,24 +54,37 @@ pub struct Column {
 }
 
 /// What a column held that no [`Value`](crate::Value) holds.
+///
+/// A statement that answers one of these casts it to text, which every
+/// store reads.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Unreadable {
-    /// A fraction, which a [`Value`](crate::Value) does not hold: a statement
-    /// that answers one casts it to text.
+    /// A fraction, which a [`Value`](crate::Value) does not hold.
     Fraction,
     /// Text that is not UTF-8.
     TextNotUtf8,
+    /// A value of a type the store reads none of, named as the database
+    /// names it, such as Postgres's `numeric` or `bool`. A database that
+    /// types its columns is read by their types, so what one held is told
+    /// by its type and not by the value.
+    Type(String),
+    /// A number past [`EXACT_INTEGER`](crate::EXACT_INTEGER), which a
+    /// JavaScript binding hands over rounded: the integer the database
+    /// holds may be another.
+    Rounded,
 }
 
 impl Unreadable {
     /// The kind's name, in `snake_case`: the same in every language,
-    /// whatever the message is worded as.
+    /// whatever the message is worded as. A type's own name is not in it.
     #[must_use]
     pub const fn name(&self) -> &'static str {
         match self {
             Self::Fraction => "fraction",
             Self::TextNotUtf8 => "text_not_utf8",
+            Self::Type(_) => "type",
+            Self::Rounded => "rounded",
         }
     }
 }
@@ -269,8 +282,21 @@ mod tests {
         let printed = format!("{said:?}");
         assert!(printed.contains("price"), "{printed}");
         assert!(printed.contains("Fraction"), "{printed}");
-        assert_eq!(Unreadable::Fraction.name(), "fraction");
-        assert_eq!(Unreadable::TextNotUtf8.name(), "text_not_utf8");
+        for (held, name) in [
+            (Unreadable::Fraction, "fraction"),
+            (Unreadable::TextNotUtf8, "text_not_utf8"),
+            (Unreadable::Type("numeric".to_owned()), "type"),
+            (Unreadable::Rounded, "rounded"),
+        ] {
+            assert_eq!(held.name(), name);
+        }
+        let typed = Said::new("a column is of the type bool").with_column(Column {
+            index: 0,
+            name: "done".to_owned(),
+            held: Unreadable::Type("bool".to_owned()),
+        });
+        let printed = format!("{typed:?}");
+        assert!(printed.contains("bool"), "{printed}");
     }
 
     #[test]
