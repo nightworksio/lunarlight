@@ -2,6 +2,8 @@
 // `compact/` and `duration/`, here and inside workerd, as the Rust crate's `tests/vectors.rs`
 // describes them.
 
+import { readTimeUnit } from '@nightworksio/lunarlight-units';
+
 import { type Fields, fields, list, text } from '../../tools/vectors.ts';
 import {
     Limits,
@@ -12,7 +14,6 @@ import {
     parse,
     pointed,
     quoted,
-    type TimeUnit,
 } from '../src/index.ts';
 
 /** What this package answers for `input`. */
@@ -27,16 +28,8 @@ export function answer(input: Fields): unknown {
     }
     if ('unit' in input) {
         fields(input, ['text', 'unit']);
-        const unit = text(input['unit']);
-        if (unit !== 'seconds' && unit !== 'millis') {
-            throw new Error(`${unit} is no unit`);
-        }
-        return (
-            parse(text(input['text']))
-                .root()
-                .nanoseconds(unit satisfies TimeUnit)
-                ?.toString() ?? null
-        );
+        const unit = readTimeUnit(text(input['unit']));
+        return parse(text(input['text'])).root().nanoseconds(unit)?.toString() ?? null;
     }
     fields(input, ['text', 'limits', 'pointer']);
     const bounds =

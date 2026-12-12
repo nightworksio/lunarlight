@@ -1,8 +1,8 @@
 // A text read as JSON: each of its values, where it stands, and each key an object has twice.
 
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
+import { readDecimalDuration, type TimeUnit } from '@nightworksio/lunarlight-units';
 
-import { nanoseconds, type TimeUnit } from './duration.ts';
 import { JsonError } from './error.ts';
 
 /**
@@ -110,11 +110,12 @@ export interface Node {
      */
     name(): string;
     /**
-     * The span of time a number counts in `unit`, as a service names a wait: `1.5` seconds,
-     * `2500.5` or `1e3` milliseconds. It is in nanoseconds, a bigint, as a double would round it,
-     * and is read in decimal as it is written, a part of a nanosecond taken as a whole one, as the
-     * Rust crate's `Node::duration` reads it. Nothing for any other value, a number below nothing,
-     * or one longer than the Rust crate's `Duration` holds.
+     * The span of time a number counts in `unit`, as a service names a wait in a body: Discord's
+     * `retry_after` in seconds, `1.5`, Matrix's `retry_after_ms` in milliseconds, `2500.5` or
+     * `1e3`. It is in nanoseconds, a bigint, as a double would round it, and is read as `units`
+     * reads a number of a unit in decimal, as it is written, a part of a nanosecond taken as a
+     * whole one, as the Rust crate's `Node::duration` reads it. Nothing for any other value, a
+     * number below nothing, or one longer than the Rust crate's `Duration` holds.
      */
     nanoseconds(unit: TimeUnit): bigint | undefined;
 }
@@ -149,7 +150,7 @@ export class ReadNode implements Node {
 
     nanoseconds(unit: TimeUnit): bigint | undefined {
         return this.kind === 'number' && typeof this.said === 'string'
-            ? nanoseconds(this.said, unit)
+            ? readDecimalDuration(this.said, unit)
             : undefined;
     }
 
