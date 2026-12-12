@@ -18,7 +18,8 @@
 # The suite runs under nextest's default profile, and mutants under the
 # workspace's `mutants` one (its .config/nextest.toml), which ends a run at
 # its first failing test, so a mutant that one test catches and that makes
-# another loop is caught and not timed out. mutants runs in place, because
+# another loop is caught and not timed out, and under a bound of memory
+# for each test (bounded.sh). mutants runs in place, because
 # tests/rules.rs reads files of the main workspace that a copy elsewhere
 # lacks. It rewrites the sources while it runs, so `check` leaves it out
 # and CI runs it.
@@ -50,7 +51,7 @@ step() {
       fi
       cargo test --locked --lib --target wasm32-wasip1
       ;;
-    mutants) NEXTEST_PROFILE=mutants cargo mutants --in-place --no-shuffle ;;
+    mutants) NEXTEST_PROFILE=mutants ../../.github/scripts/bounded.sh cargo mutants --in-place --no-shuffle ;;
     check) for each in fmt clippy deny test coverage viceroy; do step "$each"; done ;;
     *)
       echo "fastly-kv: there is no step ${name}" >&2

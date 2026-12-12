@@ -20,7 +20,9 @@
 #
 # The suite runs under nextest's `mutants` profile (.config/nextest.toml),
 # which ends a run at its first failing test, so a mutant that one test
-# catches and that makes another loop is caught and not timed out.
+# catches and that makes another loop is caught and not timed out. Each
+# test runs under a bound of memory (bounded.sh), so one that a mutant makes
+# allocate without end fails, and the mutant is caught.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"

@@ -10,7 +10,8 @@ fail-fast = false
 # test is its answer. Without this, nextest lets the tests already running
 # end by themselves, and a mutant that makes one of them loop is reported
 # as a timeout though another test had caught it. mutants.sh asks for this
-# profile.
+# profile, and runs each test under a bound of memory (bounded.sh), so a
+# mutant that makes one allocate without end fails it too.
 [profile.mutants]
 fail-fast = { max-fail = 1, terminate = "immediate" }
 

@@ -5,7 +5,9 @@
 # disk cleared of the toolchains no step here uses (free-disk). The run is
 # ended after `minutes`, well before the job is, so that what it found is
 # uploaded either way, and any missed mutant, or one whose tests time out,
-# fails it (mutants.sh).
+# fails it (mutants.sh). Each test runs under a bound of memory
+# (bounded.sh), so a mutant that allocates without end fails its own test
+# rather than starve the runner, which would leave the shard unreported.
 name: mutants
 description: One shard of the workspace's mutants, tested in place and kept as an artifact
 inputs:

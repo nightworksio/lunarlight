@@ -33,6 +33,7 @@ on:
       - .github/workflows/kit-*.yml
       - .github/scripts/kit-*
       - .github/scripts/advisories.sh
+      - .github/scripts/bounded.sh
       - .github/scripts/green-base.sh
       - .github/scripts/install-tool.sh
       - .github/tools.json

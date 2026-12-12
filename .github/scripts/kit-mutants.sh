@@ -12,6 +12,10 @@
 # lines (kit-ledger.py lines). Otherwise those of the change kit-diff.sh
 # reads from EVENT and BASE, by `--in-diff`, or every one where there is no
 # change to read.
+#
+# The command runs under bounded.sh, so each test it starts is held to a
+# bound of memory and a mutant that allocates without end fails its own
+# test rather than take the runner.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -34,4 +38,4 @@ else
   change="$("${here}/kit-diff.sh" in-diff)"
   read -r -a scope <<<"$change"
 fi
-exec "$@" ${scope[@]+"${scope[@]}"}
+exec "${here}/bounded.sh" "$@" ${scope[@]+"${scope[@]}"}

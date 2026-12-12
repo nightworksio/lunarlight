@@ -119,6 +119,18 @@ diff keeps those to the shard's own lines. `SHARD` and `SHARDS` are 0 and 1
 in a shard, so a `mutants` command that deals by `--shard
 "${SHARD}/${SHARDS}"` takes its names whole.
 
+Each test a shard runs is held to a bound of memory, 2 GiB by default.
+`kit-mutants.sh` runs the command under `bounded.sh`, which makes `prlimit
+--data` cargo's runner of the host's target, so the bound is each test
+process's own and not the build's. A mutant that makes a test allocate
+without end fails that test, and is caught, rather than starve the runner:
+a runner lost so uploads nothing, and every mutant of its shard would go
+unreported. `MUTANTS_MEMORY` in `variables` sets another bound in bytes, or
+`unlimited`. The bound holds the unmutated baseline too, so a sound test
+that needs more fails every shard rather than pass a mutant. A runner of
+the host's target set in the environment leaves the tests unbounded, and
+one set in `.cargo/config.toml` gives way to the bound in a shard.
+
 This is the Rust tier. The TypeScript and PHP tiers mutate the change since
 the last commit where their mutants passed.
 

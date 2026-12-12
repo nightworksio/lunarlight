@@ -51,9 +51,10 @@ def mutant_sets(root: pathlib.Path) -> list[tuple[str, list[str]]]:
 
 def fastly_kv(root: pathlib.Path) -> list[str]:
     """The arguments fastly-kv.sh's mutants step passes cargo mutants, after
-    the variables it sets for it, such as nextest's profile."""
+    the variables it sets for it, such as nextest's profile, and bounded.sh,
+    which it runs cargo mutants under."""
     text = (root / ".github/scripts/fastly-kv.sh").read_text()
-    called = re.search(r"^\s*mutants\) (?:[A-Z_]+=\S+ )*cargo mutants (.*?) ;;$", text, re.M)
+    called = re.search(r"^\s*mutants\) (?:[A-Z_]+=\S+ )*(?:\S*/bounded\.sh )?cargo mutants (.*?) ;;$", text, re.M)
     if called is None:
         raise ValueError("fastly-kv.sh has no `mutants) cargo mutants ... ;;` step")
     return shlex.split(called.group(1))

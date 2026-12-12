@@ -486,7 +486,10 @@ jobs:
   # A shard builds and tests the mutants the bases job dealt it, one at a
   # time, in place, in the one target directory, on a disk cleared of what
   # no step here uses, and its command is ended before the job is, so
-  # mutants.out is kept either way.
+  # mutants.out is kept either way. kit-mutants.sh runs the command under a
+  # bound of memory for each test (bounded.sh, MUTANTS_MEMORY in
+  # `variables`), so a mutant that allocates without end fails its own test
+  # and does not starve the runner, which would leave the shard unreported.
   # Any missed mutant fails its shard, and so does one whose tests time out.
   # A shard with no mutant in it passes: a crate that is a stub has none.
   mutants-shard:
