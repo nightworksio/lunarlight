@@ -74,6 +74,22 @@ fn a_conversation_goes_as_it_was_scripted_and_is_kept() {
     assert_eq!(dialer.dialed(), [submission()]);
     assert!(!format!("{dialer:?}").contains("hunter2"));
     assert!(!format!("{:?}", ScriptedStream::default().expects("hunter2")).contains("hunter2"));
+    // A dialer shows what it kept, as its transcript redacts it.
+    assert_eq!(
+        format!("{dialer:?}"),
+        format!(
+            "ScriptedDialer {{ transcript: {:?}, .. }}",
+            dialer.transcript()
+        )
+    );
+    // A stream shows its place and whether it is secured, and nothing it holds.
+    assert_eq!(
+        format!("{:?}", ScriptedStream::default().expects("hunter2")),
+        format!(
+            "ScriptedStream {{ place: {:?}, secured: false, .. }}",
+            SecretText::plain("a scripted stream")
+        )
+    );
 }
 
 #[test]
