@@ -16,6 +16,7 @@ import {
 import { sealPush, verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { exposedBody } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
+import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
 import { type Fields, drawing, fields, list, optional, text } from '../../tools/vectors.ts';
 import {
@@ -170,7 +171,7 @@ function answered(input: Fields): unknown {
     const read = Answer.read({ status: Number(input['status']), headers, body: null });
     return {
         answer: read.kind,
-        retry_after_ms: read.retryAfter === undefined ? null : Number(read.retryAfter / 1_000_000n),
+        retry_after_ms: read.retryAfter === undefined ? null : wholeMilliseconds(read.retryAfter),
     };
 }
 
