@@ -7,7 +7,9 @@
 #
 #   kit-diff.sh from               the commit the change starts at, or nothing
 #   kit-diff.sh in-diff            `--in-diff <file>` for cargo-mutants, the
-#                                  file the diff of the change, or nothing
+#                                  file the diff of the change below this
+#                                  directory, its paths written from here,
+#                                  or nothing
 #   kit-diff.sh ranges <regex>     `<file>:<first>-<last>,...` for Stryker's
 #                                  --mutate: the lines the change adds to
 #                                  each file below this directory whose path
@@ -61,7 +63,11 @@ case "${1:-}" in
   in-diff)
     start="$(from)"
     if [[ -n "$start" ]]; then
-      git diff "$start" HEAD > "${RUNNER_TEMP:?}/kit-change.diff"
+      # cargo-mutants names a file from the workspace it mutates, so a
+      # project in a directory of the repository is handed the diff as its
+      # directory sees it; a path from the top would match none of its
+      # files, and the change would take no mutant.
+      git diff --relative "$start" HEAD > "${RUNNER_TEMP:?}/kit-change.diff"
       echo "--in-diff ${RUNNER_TEMP}/kit-change.diff"
     fi
     ;;

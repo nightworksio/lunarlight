@@ -275,6 +275,17 @@ class Diff(History):
         self.assertIn("+c", (self.root / "kit-change.diff").read_text())
         self.assertEqual(self.diff("in-diff", EVENT="schedule").stdout, "")
 
+    def test_a_project_in_a_directory_is_handed_its_own_change_named_from_there(self):
+        base = self.commit("lib", "one\n", "ext/src/lib.rs")
+        self.commit("lib", "one\ntwo\n", "ext/src/lib.rs")
+        self.commit("other", "x\n", "other/src/lib.rs")
+        run = self.diff("in-diff", cwd=self.root / "ext", EVENT="push", BASE=base)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        diff = (self.root / "kit-change.diff").read_text()
+        self.assertIn("+++ b/src/lib.rs\n", diff)
+        self.assertIn("+two\n", diff)
+        self.assertNotIn("other", diff)
+
     def test_stryker_is_handed_the_lines_each_matching_file_gains_below_this_directory(self):
         base = self.commit("lib", "one\ntwo\nthree\n", "web/src/lib.ts")
         self.commit("lib", "one\nTWO\nthree\nfour\n", "web/src/lib.ts")
