@@ -3,7 +3,7 @@
 use std::fmt;
 
 use lunarlight_http::{HttpError, UnansweredKind};
-use lunarlight_secret::{SecretText, Segment};
+use lunarlight_secret::SecretText;
 
 use crate::dial::Dial;
 use crate::handshake::{Handshake, secured};
@@ -46,7 +46,7 @@ impl<C: Stream> Guarded<C> {
 
     /// Nothing where `text` may be written now.
     fn writable(&self, text: &SecretText) -> Result<(), HttpError> {
-        let open = self.cleartext || self.inner.secured() || !holds_secret(text);
+        let open = self.cleartext || self.inner.secured() || !text.holds_secret();
         open.then_some(()).ok_or_else(|| self.refused())
     }
 }
@@ -95,7 +95,7 @@ impl<C: Stream> Stream for Guarded<C> {
 
 impl<C: WebSocket> WebSocket for Guarded<C> {
     async fn send(&mut self, text: SecretText) -> Result<(), HttpError> {
-        if !self.cleartext && holds_secret(&text) && !secured(&self.place) {
+        if !self.cleartext && text.holds_secret() && !secured(&self.place) {
             return Err(self.refused());
         }
         self.inner.send(text).await
@@ -127,13 +127,6 @@ impl<C> fmt::Debug for Guarded<C> {
             .field("cleartext", &self.cleartext)
             .finish_non_exhaustive()
     }
-}
-
-/// Whether `text` holds a secret anywhere in it.
-pub(crate) fn holds_secret(text: &SecretText) -> bool {
-    text.segments()
-        .iter()
-        .any(|segment| matches!(segment, Segment::Secret(_)))
 }
 
 #[cfg(test)]

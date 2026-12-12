@@ -5,7 +5,6 @@ use std::net::IpAddr;
 use lunarlight_http::{Headers, is_token};
 use lunarlight_secret::SecretText;
 
-use crate::guard::holds_secret;
 use crate::place::{self, NotASocket, Place};
 
 /// The headers the protocol writes itself, which no header of the caller's
@@ -156,7 +155,7 @@ impl Handshake {
     /// header's value.
     #[must_use]
     pub fn holds_secret(&self) -> bool {
-        holds_secret(&self.url) || self.headers.iter().any(|(_, value)| holds_secret(value))
+        self.url.holds_secret() || self.headers.iter().any(|(_, value)| value.holds_secret())
     }
 
     /// Whether it would send a secret, in its URL or in a header's value,
