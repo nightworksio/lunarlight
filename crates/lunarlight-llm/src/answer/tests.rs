@@ -85,6 +85,10 @@ fn an_answer_nested_past_the_depth_is_too_deep() {
         json("[1]", &Limits::default().answer(2)),
         Err(Kind::TooLong)
     );
+    assert_eq!(
+        json("[1]", &Limits::default().answer(3)).unwrap(),
+        json!([1])
+    );
 }
 
 #[test]

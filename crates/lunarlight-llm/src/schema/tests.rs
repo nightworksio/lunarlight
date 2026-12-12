@@ -312,6 +312,8 @@ fn too_many_unions_or_values_or_properties_are_refused() {
         })
         .collect();
     assert_eq!(refused_at(object(Value::Object(any))).1, "anyOf");
+    let values: Vec<String> = (0..MOST_ENUM).map(|index| format!("v{index}")).collect();
+    assert!(Schema::new(object(json!({ "a": { "type": "string", "enum": values } }))).is_ok());
     let values: Vec<String> = (0..=MOST_ENUM).map(|index| format!("v{index}")).collect();
     assert_eq!(
         refused_at(object(json!({ "a": { "type": "string", "enum": values } }))).1,
