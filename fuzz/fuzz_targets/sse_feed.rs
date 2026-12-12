@@ -131,8 +131,13 @@ fuzz_target!(|input: Input| {
         }
         None => assert!(events.is_empty()),
     }
-    if let Some(id) = &written.id {
+    // An id a `Last-Event-ID` header cannot carry is not kept for the next
+    // connection, and an event keeps it all the same.
+    if let Some(id) = written.id.as_deref().filter(|id| Reconnect::resuming(id).is_ok()) {
         assert_eq!(reconnect.last_event_id().unwrap_or(""), id);
+    }
+    if let (Some(id), Some(event)) = (&written.id, events.first()) {
+        assert_eq!(event.id().unwrap_or(""), id);
     }
     assert_eq!(reconnect.retry(), written.retry.map(Duration::from_millis));
 });
