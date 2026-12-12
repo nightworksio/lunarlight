@@ -291,7 +291,7 @@ pub(crate) fn expand(
         occurrences: Vec::new(),
         cut_short: false,
     };
-    for (index, (component, event)) in events.iter().enumerate() {
+    for (component, event) in &events {
         if let Some((id, _)) = event.recurrence_id() {
             // An override is answered with the event it overrides, or on
             // its own where the file has no such event.
@@ -303,11 +303,12 @@ pub(crate) fn expand(
             }
             continue;
         }
+        // The event itself, which has no `RECURRENCE-ID`, is none of its
+        // overrides.
         let overrides: Vec<Override<'_>> = events
             .iter()
-            .enumerate()
-            .filter(|(other, (_, each))| *other != index && each.uid() == event.uid())
-            .filter_map(|(_, (component, each))| {
+            .filter(|(_, each)| each.uid() == event.uid())
+            .filter_map(|(component, each)| {
                 let (id, range) = each.recurrence_id()?;
                 Some((*component, each, id, range))
             })
