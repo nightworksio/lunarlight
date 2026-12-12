@@ -52,6 +52,9 @@ What is here:
   otherwise.
 - `Seeded`, numbers that are the same in every run, for a test that
   tries many inputs.
+- `Scratch`, a directory of one test's own, under a name drawn for it
+  and made where nothing stood, so nothing an earlier run left is read
+  as this one's, and removed when the test ends.
 
 Each component has a feature with its fakes. All of them are on by default, and
 a project that tests one port turns the others off.

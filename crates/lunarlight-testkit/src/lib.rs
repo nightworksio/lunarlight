@@ -50,6 +50,9 @@
 //!   otherwise.
 //! - [`Seeded`], numbers that are the same in every run, for a test that
 //!   tries many inputs.
+//! - [`Scratch`], a directory of one test's own, under a name drawn for it
+//!   and made where nothing stood, so nothing an earlier run left is read
+//!   as this one's, and removed when the test ends.
 //!
 //! Each component has a feature with its fakes. All of them are on by default, and
 //! a project that tests one port turns the others off.
@@ -124,6 +127,7 @@ mod random;
 #[cfg(feature = "egress")]
 mod resolver;
 mod round_trip;
+mod scratch;
 #[cfg(any(feature = "http", feature = "store"))]
 mod script;
 #[cfg(feature = "secret")]
@@ -168,6 +172,7 @@ pub use random::FakeRandom;
 #[cfg(feature = "egress")]
 pub use resolver::FakeResolver;
 pub use round_trip::{RoundTrip, round_trip};
+pub use scratch::Scratch;
 #[cfg(any(feature = "http", feature = "store"))]
 pub use script::Strayed;
 #[cfg(feature = "secret")]

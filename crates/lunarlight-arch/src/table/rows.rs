@@ -333,7 +333,9 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-chat", Layer::Edges),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
-    // their own directories to read. Its fake bucket is the host's store a
+    // their own directories to read. A test's scratch directory is made
+    // under the system's temporary directory where nothing stood, and
+    // removed when the test ends. Its fake bucket is the host's store a
     // test of the Spin backend runs over, so it names that adapter, behind
     // its `store-spin` feature: a fake of what an adapter is built on is
     // written against the adapter's own trait.
@@ -344,10 +346,13 @@ pub(super) const ROWS: &[Component] = &[
             Layer::Proof,
             &[
                 "std::env::var_os",
+                "std::env::temp_dir",
                 "std::fs::read",
                 "std::fs::read_dir",
                 "std::fs::write",
+                "std::fs::create_dir",
                 "std::fs::create_dir_all",
+                "std::fs::remove_dir_all",
             ],
         )
     },

@@ -99,7 +99,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_and_the_ch
         [
             ("lunarlight-secret", 2),
             ("lunarlight-clock", 1),
-            ("lunarlight-testkit", 5),
+            ("lunarlight-testkit", 8),
             ("lunarlight-check", 9)
         ],
         "rand asks the host through getrandom, which no ban names"
