@@ -5,7 +5,7 @@ use std::fmt;
 
 use jiff::Timestamp;
 use lunarlight_http::{Method, Request};
-use lunarlight_secret::{Secret, SecretText, Segment};
+use lunarlight_secret::{Secret, SecretText};
 
 use super::{Keys, Presign, Rules, Signer};
 use crate::credentials::Credentials;
@@ -252,13 +252,7 @@ impl Preview {
 
 /// `text` with each of its secrets written as nothing.
 fn emptied(text: &SecretText) -> String {
-    text.segments()
-        .iter()
-        .filter_map(|segment| match segment {
-            Segment::Plain(plain) => Some(plain.as_str()),
-            Segment::Secret(_) => None,
-        })
-        .collect()
+    text.redacted_with(|_| "")
 }
 
 #[cfg(test)]
