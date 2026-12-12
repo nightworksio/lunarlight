@@ -13,7 +13,7 @@
  * - **Twice the text is twice the work**, whatever is in it. A log line is written by whoever sends the
  *   request.
  *
- * The rules are plain data. The Rust and PHP implementations answer the same cases, in
+ * The rules are plain data. The Rust crate and the PHP extension answer the same cases, in
  * `vectors/redact/`, and the Rust crate's documentation lists what is left and what is taken that need
  * not be.
  *
