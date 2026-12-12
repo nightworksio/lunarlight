@@ -552,11 +552,10 @@ taken until they do.
 - [ ] **Q18.9 Copies the twins hold.** (S, with P4.0) The PHP runners
       of activitypub and forge write a `HeaderError`'s places as http's
       does, where the TS runners share `headerPlaces`.
-- [ ] **Q18.10 Two pure-PHP commits that are not security fixes.**
+- [x] **Q18.10 Two pure-PHP commits that are not security fixes.**
       8fbb0e27 (activitypub's account port) and c4d586ec (cassette) keep
-      the PHP twins agreeing but are not holes, which P4.0 forbids.
-      Change: none if the owner counts agreement as a fix; otherwise
-      they are passed over by vector instead.
+      the PHP twins agreeing but are not holes, which P4.0 forbids. The
+      owner counts agreement as a fix, so both stand.
 - [x] **Q18.11 A test that needs `Temporal` runs somewhere.** (agent:
       `lunarlight-architect`, S) ical's test that no zone changes twice
       within its 6-hour step walks the changes with `Temporal`, which
@@ -604,9 +603,9 @@ taken until they do.
       `push.ts` and `push.rs` read their header big-endian by hand.
       Change: bytes' `secondIn` everywhere, webhook's helper renamed or
       gone, and both push readers on the crate's and bytes' readers.
-- [ ] **Q18.17 Two choices taken by default, open to the owner.** (S) Asked
+- [x] **Q18.17 Two choices taken by default, open to the owner.** (S) Asked
       2026-12-12 with no answer, so the recommended one stands until
-      changed:
+      changed, and the owner let them stand:
       - oauth keeps its own check of a refusal code's shape and no
         dependency on slack, since OAuth's registry and Slack's API are
         two vocabularies; the other ways were one L0 home for the check,
