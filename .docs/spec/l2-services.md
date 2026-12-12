@@ -269,7 +269,7 @@ whose work is another service's requests and answers; the others are in
   maps a host beyond ASCII by UTS 46 where `intl` is loaded, and refuses
   it where it is not. Vectors under `vectors/gateway/`.
 
-## L2 `lunarlight-forge` (Rust + PHP + TS)
+## L2 `lunarlight-forge` (Rust + TS)
 
 - GitHub's, GitLab's and Forgejo's REST APIs as requests and answers, for
   the issues, pull requests, commits and releases of a repository. Each is
@@ -330,13 +330,11 @@ whose work is another service's requests and answers; the others are in
   `Api::revoke_installation_token` revokes a token with itself. GitLab and
   Forgejo refuse each as `unsupported`.
 - Every answer and delivery is read through `json`'s strict reader, so a
-  struct is read from an object alone, as the PHP and TypeScript packages
-  read one, and an array where an object is read is `malformed`.
-- The PHP and TypeScript packages are pure, and ask and read as the crate
-  does, on the `http` and `json` packages of their language; a GitHub
-  App's, which PHP reaches through the extension alone, the TypeScript
-  package alone. Vectors under `vectors/forge/`, where a token or a JWT
-  has a seam.
+  struct is read from an object alone, as the TypeScript package reads
+  one, and an array where an object is read is `malformed`.
+- The TypeScript package is pure, and asks and reads as the crate does,
+  a GitHub App's token among it, on the `http` and `json` packages.
+  Vectors under `vectors/forge/`, where a token or a JWT has a seam.
 
 ## L2 `lunarlight-llm` (Rust only)
 

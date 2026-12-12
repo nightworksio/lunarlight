@@ -23,11 +23,6 @@ packages/php/crypto/tests/VectorsTest.php:VectorsTest::testTheVectorIsAnswered
 packages/php/crypto/tests/EdgeTest.php:EdgeTest::refused
 packages/php/crypto/tests/KeyTest.php:KeyTest::refused
 
-# Not in Q13: forge's tests catch a refusal the same way.
-packages/php/forge/tests/AnswerTest.php:AnswerTest::kindOf
-packages/php/forge/tests/ApiTest.php:ApiTest::refused
-packages/php/forge/tests/ReadTest.php:ReadTest::kindOf
-
 # Not in Q13: gateway's Discord and Slack settings set their domains the
 # same way.
 packages/php/gateway/src/Discord/Settings.php:Settings::domains
