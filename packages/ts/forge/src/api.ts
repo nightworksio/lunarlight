@@ -6,8 +6,8 @@ import {
     Credential,
     type HttpRequest,
     type Plain,
+    httpRequest,
     percentForm,
-    withHeaders,
 } from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 
@@ -308,9 +308,8 @@ export class Api {
      * A request with `method` to `url`, with the headers the forge reads and the token, and `body`
      * where it has one: a `Secret` where it holds what a file holds, so that it is not shown. A URL
      * the forge led to is held as it was given, its signed query a secret; one written here is
-     * plain. Each
-     * header is given through http's `withHeaders`, so an agent that cannot be written as one header,
-     * which would end the header and add another, is a `HeaderError`.
+     * plain. It is made through http's `httpRequest`, so an agent that cannot be written as one
+     * header, which would end the header and add another, is a `HeaderError`.
      *
      * @internal
      */
@@ -339,14 +338,13 @@ export class Api {
         if (body !== undefined) {
             headers.push(['Content-Type', SecretText.of(JSON_MEDIA)]);
         }
-        const bare: HttpRequest = {
+        return httpRequest({
             method,
             url: SecretText.of(url),
-            headers: [],
+            headers,
             body,
             mostBytes: this.#limits.mostAnswer(),
-        };
-        return withHeaders(bare, headers);
+        });
     }
 }
 
