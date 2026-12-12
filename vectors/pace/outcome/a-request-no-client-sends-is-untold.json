@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "outcome/a-request-no-client-sends-is-untold",
+  "input": {
+    "answer": {
+      "unanswered": "unsendable"
+    }
+  },
+  "expect": {
+    "ok": {
+      "outcome": "untold",
+      "after_ms": null
+    }
+  }
+}

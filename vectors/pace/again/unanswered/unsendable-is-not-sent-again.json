@@ -1,0 +1,15 @@
+{
+  "component": "pace",
+  "case": "again/unanswered/unsendable-is-not-sent-again",
+  "input": {
+    "sent": 0,
+    "answer": {
+      "unanswered": "unsendable"
+    }
+  },
+  "expect": {
+    "ok": {
+      "wait_ms": null
+    }
+  }
+}
