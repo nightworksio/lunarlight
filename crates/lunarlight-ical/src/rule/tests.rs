@@ -65,6 +65,8 @@ fn a_weekday_with_an_ordinal_is_one_of_53_either_way() {
     assert_eq!(ByDay::nth(0, Weekday::Monday), None);
     assert_eq!(ByDay::nth(54, Weekday::Monday), None);
     assert_eq!(ByDay::nth(-54, Weekday::Monday), None);
+    let most = ByDay::nth(53, Weekday::Monday).unwrap();
+    assert_eq!(most.to_string(), "53MO");
     let last = ByDay::nth(-53, Weekday::Sunday).unwrap();
     assert_eq!(
         (last.ordinal(), last.weekday()),

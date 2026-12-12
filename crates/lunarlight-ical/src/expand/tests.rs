@@ -292,3 +292,17 @@ fn a_rule_ends_at_an_until_of_a_time_with_no_zone_and_not_at_the_end_of_its_day(
         ["2026-01-01T12:00:00Z", "2026-01-01T13:00:00Z"]
     );
 }
+
+#[test]
+fn a_rule_ends_at_the_end_of_the_day_of_an_until_that_is_a_date() {
+    // A date names the whole of its day, so a time on it is not past it.
+    let calendar = event(&["DTSTART:20260101T120000", "RRULE:FREQ=DAILY;UNTIL=20260103"]);
+    assert_eq!(
+        starts(&calendar, "2026-01-01T00:00:00Z", "2026-01-10T00:00:00Z"),
+        [
+            "2026-01-01T12:00:00Z",
+            "2026-01-02T12:00:00Z",
+            "2026-01-03T12:00:00Z"
+        ]
+    );
+}

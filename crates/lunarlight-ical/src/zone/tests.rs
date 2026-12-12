@@ -282,3 +282,55 @@ fn a_rule_of_a_zone_ends_at_an_until_in_utc_and_makes_the_change_it_names() {
         );
     }
 }
+
+#[test]
+fn a_wall_clock_in_a_gap_is_read_with_the_offset_from_before_that_gap() {
+    // The zone's first change is back from two hours ahead: a gap is read
+    // with the offset its own change is from, an hour, and not with the
+    // one the first change is from.
+    let zone = Zone::Defined(Arc::from(vec![
+        Transition {
+            at: at("2025-10-26T01:00:00Z").as_second(),
+            from: 7200,
+            to: 3600,
+        },
+        Transition {
+            at: at("2026-03-29T01:00:00Z").as_second(),
+            from: 3600,
+            to: 7200,
+        },
+    ]));
+    let gap = date(2026, 3, 29).at(2, 30, 0, 0);
+    assert_eq!(zone.instant(gap), Some(at("2026-03-29T01:30:00Z")));
+}
+
+#[test]
+fn a_rule_of_a_zone_makes_the_change_at_an_until_written_as_its_wall_clock() {
+    // The change of 2009 is on the 29th of March at two on the clock: at
+    // the rule's UNTIL itself, so it is the rule's last.
+    let text = "BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Here\r\nBEGIN:DAYLIGHT\r\n\
+                DTSTART:19700329T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0200\r\n\
+                RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU;UNTIL=20090329T020000\r\nEND:DAYLIGHT\r\n\
+                BEGIN:STANDARD\r\nDTSTART:19701025T030000\r\nTZOFFSETFROM:+0200\r\n\
+                TZOFFSETTO:+0100\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\n\
+                END:STANDARD\r\nEND:VTIMEZONE\r\nEND:VCALENDAR\r\n";
+    let calendar = Calendar::read(text.as_bytes(), Limits::new()).unwrap();
+    let lookup = |_: &str| None;
+    let mut zones = Zones::new(
+        calendar.component(),
+        &lookup,
+        crate::days::from_civil(2004, 1, 1),
+        crate::days::from_civil(2016, 1, 1),
+    );
+    let here = zones.get("Here").unwrap().unwrap().clone();
+    for (year, utc) in [
+        (2009, "2009-05-31T22:00:00Z"),
+        (2010, "2010-05-31T23:00:00Z"),
+    ] {
+        assert_eq!(
+            here.instant(date(year, 6, 1).at(0, 0, 0, 0)),
+            Some(at(utc)),
+            "{year}"
+        );
+    }
+}
