@@ -199,6 +199,8 @@ fn a_budget_allows_its_fewest_or_its_share_of_the_length() {
         ),
         (1, 3)
     );
+    let set = Budget::new(5, 0);
+    assert_eq!((set.fewest(), set.letters_per_edit()), (5, 0));
     let allows = |budget: Budget, name: &str| budget.allows(name);
     assert_eq!(allows(Budget::STANDARD, ""), 1);
     assert_eq!(allows(Budget::STANDARD, "abcde"), 1);
