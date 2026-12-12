@@ -19,6 +19,18 @@ use crate::peer::{HOST, listening, served};
 /// What a server answers a handshake with, from its key.
 type Answer = Box<dyn FnOnce(&str) -> String + Send>;
 
+/// How long a step of a test waits. A frame that is never sent, or a close
+/// that is never heard, fails the test within it rather than holding it
+/// for ever.
+const WITHIN: Duration = Duration::from_secs(10);
+
+/// What `step` comes to, where it comes to it within [`WITHIN`].
+async fn in_time<T>(step: impl Future<Output = T>) -> T {
+    tokio::time::timeout(WITHIN, step)
+        .await
+        .expect("it did not end in time")
+}
+
 /// A frame the client sent, its mask taken off: its first byte and its
 /// payload.
 type Heard = (u8, Vec<u8>);
@@ -147,7 +159,7 @@ async fn fragments_are_read_whole_and_a_ping_between_them_answered_with_its_payl
     // A close after the close that was echoed sends nothing more.
     socket.close(1001).await;
     assert_eq!(
-        served.await.unwrap(),
+        in_time(served).await.unwrap(),
         [(0x8A, b"abc".to_vec()), (0x88, vec![0x03, 0xE8])],
         "the pong carries the ping's payload, and the close is echoed"
     );
@@ -168,7 +180,7 @@ async fn a_frame_the_server_may_not_send_closes_with_its_code_and_says_why() {
         assert_eq!(socket.receive().await.unwrap(), Received::Closed(None));
         assert!(socket.send("after".into()).await.is_err());
         let code = code.to_be_bytes().to_vec();
-        assert_eq!(served.await.unwrap(), [(0x88, code)]);
+        assert_eq!(in_time(served).await.unwrap(), [(0x88, code)]);
     }
 }
 
@@ -242,9 +254,12 @@ async fn a_send_given_up_on_halfway_is_finished_before_the_next_frame() {
     let given_up =
         tokio::time::timeout(Duration::from_millis(50), socket.send_binary(long.clone())).await;
     assert!(given_up.is_err(), "the send was not given up on");
-    socket.send("after".into()).await.unwrap();
-    assert_eq!(socket.receive().await.unwrap(), Received::Closed(None));
-    let heard = served.await.unwrap();
+    in_time(socket.send("after".into())).await.unwrap();
+    assert_eq!(
+        in_time(socket.receive()).await.unwrap(),
+        Received::Closed(None)
+    );
+    let heard = in_time(served).await.unwrap();
     assert_eq!(heard.len(), 3);
     assert_eq!(heard[0], (0x82, long));
     assert_eq!(heard[1], (0x81, b"after".to_vec()));
@@ -275,9 +290,9 @@ async fn a_receive_given_up_on_as_it_answers_a_ping_answers_at_the_next() {
     let given_up = tokio::time::timeout(Duration::from_millis(50), socket.receive()).await;
     assert!(given_up.is_err(), "the receive was not given up on");
     read.send(()).unwrap();
-    assert_eq!(socket.receive().await.unwrap(), Received::Heard);
+    assert_eq!(in_time(socket.receive()).await.unwrap(), Received::Heard);
     socket.close(1000).await;
-    let heard = served.await.unwrap();
+    let heard = in_time(served).await.unwrap();
     assert_eq!(heard.len(), 3);
     assert_eq!(heard[0], (0x82, long));
     assert_eq!(
@@ -295,7 +310,7 @@ async fn a_ping_goes_out_and_a_pong_is_something_heard() {
     assert_eq!(socket.receive().await.unwrap(), Received::Heard);
     socket.close(1000).await;
     assert_eq!(
-        served.await.unwrap(),
+        in_time(served).await.unwrap(),
         [(0x89, Vec::new()), (0x88, vec![0x03, 0xE8])]
     );
 }
@@ -316,7 +331,7 @@ async fn a_connection_that_ends_without_a_close_is_a_socket_that_broke() {
     );
     assert_eq!(socket.receive().await.unwrap(), Received::Closed(None));
     assert!(socket.send("after".into()).await.is_err());
-    served.await.unwrap();
+    in_time(served).await.unwrap();
 }
 
 #[tokio::test]
@@ -382,5 +397,5 @@ async fn a_socket_s_keys_are_drawn_from_the_source_it_is_told_to_draw_from() {
     let undrawn = socket.send("masked".into()).await.err().unwrap();
     assert_eq!(undrawn.unanswered(), UnansweredKind::Broken);
     drop(socket);
-    assert_eq!(served.await.unwrap(), []);
+    assert_eq!(in_time(served).await.unwrap(), []);
 }

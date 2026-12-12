@@ -8,4 +8,6 @@ mod policy;
 #[cfg(test)]
 mod proxy;
 #[cfg(test)]
+mod stream;
+#[cfg(test)]
 mod websocket;
