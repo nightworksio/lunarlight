@@ -3,14 +3,6 @@ import { joined as glued, textOf } from '@nightworksio/lunarlight-bytes';
 import type { Redactor, Report, Stream } from '../src/index.ts';
 
 /**
- * `thorough`, or `quick` where every mutant runs the tests: a test that asks the same of much text
- * asks it of less there.
- */
-export function quick<T>(thorough: T, quick: T): T {
-    return process.env['LUNARLIGHT_QUICK'] === undefined ? thorough : quick;
-}
-
-/**
  * `text` without its seams.
  *
  * A test needs text with the shape of a credential, and a scanner that never runs the test reads one

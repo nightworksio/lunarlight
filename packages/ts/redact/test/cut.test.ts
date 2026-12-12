@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest';
 
 import { vectorsOf } from '../../tools/files.ts';
+import { quick } from '../../tools/quick.ts';
 import { fields } from '../../tools/vectors.ts';
 import { Redactor } from '../src/index.ts';
 import { cut } from './answer.ts';
 import { numbers } from './numbers.ts';
-import { chunks, joined, known, quick, streamed, utf8, whole } from './texts.ts';
+import { chunks, joined, known, streamed, utf8, whole } from './texts.ts';
 
 test('the text of a vector is answered the same wherever it is cut', () => {
     const vectors = vectorsOf('redact').filter(

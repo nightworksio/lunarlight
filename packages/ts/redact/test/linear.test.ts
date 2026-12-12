@@ -2,6 +2,7 @@
 // start. Bytes are counted and not seconds, which a busy machine makes longer.
 import { expect, test, vi } from 'vitest';
 
+import { quick } from '../../tools/quick.ts';
 import type * as scanning from '../src/scan.ts';
 
 const looked = vi.hoisted(() => ({ bytes: 0 }));
@@ -44,7 +45,7 @@ vi.mock(import('../src/scan.ts'), async (original): Promise<typeof scanning> => 
 const { Redactor, shapes } = await import('../src/index.ts');
 const { Compiled } = await import('../src/shape.ts');
 const { parts } = await import('./rust.ts');
-const { chunks, known, quick, utf8 } = await import('./texts.ts');
+const { chunks, known, utf8 } = await import('./texts.ts');
 
 function looks(read: () => unknown): number {
     looked.bytes = 0;
