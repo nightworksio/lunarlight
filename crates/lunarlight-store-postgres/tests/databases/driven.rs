@@ -406,11 +406,17 @@ async fn neither_an_error_nor_a_database_prints_its_address() {
     let (sql, _) = driven(vec![]).await;
     assert_eq!(format!("{sql:?}"), "Postgres { .. }");
     let unread = connected("localhost:port/notes", None).await.unwrap_err();
-    assert_eq!(unread.failed(), FailedKind::Refused);
+    assert_eq!(unread.failed(), FailedKind::Unaddressed);
+    assert_eq!(unread.kind(), "unaddressed");
     assert_eq!(
         unread.reason(),
         "[REDACTED:DATABASE_URL] is not the address of a database"
     );
+    let printed = format!("{unread} {unread:?}");
+    for part in ["ada", "correct-horse", "localhost", "port", "notes"] {
+        assert!(!printed.contains(part), "{printed}");
+    }
+    assert!(std::error::Error::source(&unread).is_none());
     let closed = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()

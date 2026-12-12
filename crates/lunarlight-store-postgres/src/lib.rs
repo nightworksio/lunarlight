@@ -80,12 +80,14 @@ impl Postgres {
     ///
     /// # Errors
     ///
-    /// When the address or the certificate authorities cannot be read, or the
+    /// [`Unaddressed`](lunarlight_store::FailedKind::Unaddressed) when the
+    /// address cannot be read, which the error names by the secret's name
+    /// alone; when the certificate authorities cannot be read; or when the
     /// database cannot be reached.
     pub async fn connect(address: &Secret<String>, options: &Options) -> Result<Self, StoreError> {
         // Why an address cannot be read quotes a part of it.
         let mut config: Config = address.expose().parse().map_err(|_| {
-            StoreError::refused(format_args!("{address} is not the address of a database"))
+            StoreError::unaddressed(format_args!("{address} is not the address of a database"))
         })?;
         if config.get_ssl_mode() == SslMode::Prefer {
             config.ssl_mode(SslMode::Require);
