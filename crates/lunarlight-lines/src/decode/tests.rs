@@ -164,10 +164,9 @@ fn utf16_without_a_mark_is_told_by_the_first_character_of_its_format() {
         decoded(xml, b"<a/>"),
         ("<a/>".to_owned(), Encoding::Utf8, false)
     );
-    assert_eq!(
-        decoded(xml, &utf16(" <a/>", Encoding::Utf16Le)).1,
-        Encoding::Utf8
-    );
+    for encoding in [Encoding::Utf16Le, Encoding::Utf16Be] {
+        assert_eq!(decoded(xml, &utf16(" <a/>", encoding)).1, Encoding::Utf8);
+    }
     // NUL is one byte and a zero in no UTF-16 that says anything, so it
     // is not looked for: NULs are UTF-8.
     let nul = Decoding::new(64).starting_with(0);
