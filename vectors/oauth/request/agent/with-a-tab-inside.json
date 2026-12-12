@@ -1,0 +1,38 @@
+{
+  "component": "oauth",
+  "case": "request/agent/with-a-tab-inside",
+  "input": {
+    "endpoint": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "password"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "agent": "app/1.0\t(+https://app.example.com/bot)"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://login.example.com/contoso.example/oauth2/v2.0/token",
+      "headers": [
+        [
+          "User-Agent",
+          "app/1.0\t(+https://app.example.com/bot)"
+        ],
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=client_credentials&client_id=app&client_secret=password"
+    }
+  }
+}
