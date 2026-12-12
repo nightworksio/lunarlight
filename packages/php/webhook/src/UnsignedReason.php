@@ -46,8 +46,9 @@ enum UnsignedReason: string
     /**
      * A header it would write cannot be written as one header, as {@see \Lunarlight\Http\Headers::unwritable()}
      * says: the delivery's id, the key's id or the scheme's header names, prefix and label hold a line
-     * break or another control character but a tab, or a space or a tab at either end of a value. A
-     * line break would write a header of its own.
+     * break or another control character but a tab, a space or a tab at either end of a value, or a
+     * byte past ASCII. A line break would write a header of its own, and a byte past ASCII is sent
+     * otherwise by each client.
      */
     case Unwritable = 'unwritable';
 

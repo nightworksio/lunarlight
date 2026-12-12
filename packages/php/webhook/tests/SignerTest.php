@@ -258,7 +258,7 @@ final class SignerTest extends TestCase
     public function testAnIdAKeyIdOrASchemeNoHeaderCanHoldIsRefusedAndOneItCanIsWritten(): void
     {
         $standard = self::shared(Vendor::StandardWebhooks, Secret::of('whsec_c2VjcmV0'));
-        foreach (["msg_1\r\nx-injected: 1", "msg_1\n", "\rmsg_1", "msg\x001", ' msg_1', "msg_1\t"] as $id) {
+        foreach (["msg_1\r\nx-injected: 1", "msg_1\n", "\rmsg_1", "msg\x001", ' msg_1', "msg_1\t", 'msg_é'] as $id) {
             self::refused(
                 UnsignedReason::Unwritable,
                 $standard,
@@ -270,7 +270,7 @@ final class SignerTest extends TestCase
             $standard,
             static fn(Signer $signer): array => $signer->sign('{}', self::at(), "a.b\n"),
         );
-        foreach (['msg 1', "msg\t1", 'msg_é'] as $id) {
+        foreach (['msg 1', "msg\t1"] as $id) {
             $sign = static fn(Signer $signer): array => $signer->sign('{}', self::at(), $id);
             foreach (self::both($standard, $sign) as $written) {
                 self::assertSame($id, $written['webhook-id']);
