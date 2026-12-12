@@ -3,6 +3,11 @@
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
+/** Whether `text` is nothing but white space, which is in every text. */
+export function isBlank(text: string): boolean {
+    return !/\P{White_Space}/u.test(text);
+}
+
 /** Whether a byte is one of some. What is past an end of a text is none of any. */
 export type Like = (byte: number | undefined) => boolean;
 

@@ -13,10 +13,11 @@ import { EARLIEST_TIMESTAMP_MILLIS, LATEST_TIMESTAMP_MILLIS } from '@nightworksi
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Secret, type SecretText } from '@nightworksio/lunarlight-secret';
 
+import { isBlank } from './bytes.ts';
 import type { Options } from './engine.ts';
 import { Gate } from './gate.ts';
 import { Redactor } from './redactor.ts';
-import { isBlank, spellings } from './spelling.ts';
+import { spellings } from './spelling.ts';
 
 /** For as long as the process runs: after every time there is. */
 const EVER = Infinity;

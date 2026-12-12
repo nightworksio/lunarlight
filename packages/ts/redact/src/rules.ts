@@ -16,7 +16,7 @@ import {
     passed,
     wordCount,
 } from './block.ts';
-import { anyOf, noneOf } from './bytes.ts';
+import { anyOf, isBlank, noneOf } from './bytes.ts';
 import { RuleError } from './error.ts';
 import { Exact } from './exact.ts';
 import { type Below, fieldsIn, partOf } from './fields.ts';
@@ -602,10 +602,6 @@ function meets(ranges: readonly Range[], start: number, end: number): boolean {
         }
     }
     return (ranges[low]?.[0] ?? Infinity) < end;
-}
-
-function isBlank(text: string): boolean {
-    return !/\P{White_Space}/u.test(text);
 }
 
 /**

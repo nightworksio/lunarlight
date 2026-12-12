@@ -1,13 +1,13 @@
 // A module of the package's own making, which answers as the wasm module does, through the same
 // interface, with the package's own engine behind it. The suite tests what the package hands a
 // module with it, where no build of the module is.
+import { isBlank } from '../src/bytes.ts';
 import { Comparison } from '../src/comparison.ts';
 import type { Options, Spelling } from '../src/index.ts';
 import { Layers } from '../src/layers.ts';
 import { Own } from '../src/own.ts';
 import type { Report } from '../src/report.ts';
 import { texts, written } from '../src/spelled.ts';
-import { isBlank } from '../src/spelling.ts';
 import { VERSION } from '../src/wasm.ts';
 
 /** An error as the module throws it: an `Error` with a `kind`. */

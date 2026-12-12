@@ -9,6 +9,7 @@
 
 import { Secret } from '@nightworksio/lunarlight-secret';
 
+import { isBlank } from './bytes.ts';
 import { texts, written } from './spelled.ts';
 import { spelledBy, spellingsBy } from './wasm.ts';
 
@@ -73,11 +74,6 @@ export function spellings(secret: Secret): Secret[] {
  */
 export function spellingsInEitherCase(secret: Secret): Secret[] {
     return each(secret, true);
-}
-
-/** Whether `text` is nothing but white space, which is in every text. */
-export function isBlank(text: string): boolean {
-    return !/\P{White_Space}/u.test(text);
 }
 
 /**

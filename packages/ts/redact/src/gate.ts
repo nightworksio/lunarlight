@@ -8,9 +8,9 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
+import { isBlank } from './bytes.ts';
 import { type Finds, Layers } from './layers.ts';
 import type { Redactor } from './redactor.ts';
-import { isBlank } from './spelling.ts';
 import { gateOf } from './wasm.ts';
 
 export { MOST_LAYERS } from './layers.ts';
