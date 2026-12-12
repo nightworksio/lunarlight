@@ -349,6 +349,12 @@ dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 unimplemented = "deny"
+# `Vec::from_raw_parts` is `unsafe`, which these lints forbid, so this
+# lint can fire only on what a macro of another crate writes. Clippy 1.99
+# reads `wit_bindgen::generate!`'s expansion as the calling crate's code, and
+# the bindings build each list and string the host hands over with the same
+# length and capacity, which is what the host's allocation has.
+same_length_and_capacity = "allow"
 
 [profile.dev]
 debug = "line-tables-only"
