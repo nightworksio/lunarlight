@@ -1,11 +1,11 @@
 // A message, written as RFC 5322 and RFC 2045 to 2047 say, and the envelope it is sent in.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower } from '@nightworksio/lunarlight-bytes';
 import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import type { Address, Mailbox, MessageId } from './address.ts';
 import { type Attachment, MIXED_BOUNDARY, RELATED_BOUNDARY } from './attachment.ts';
-import { bytesOf, wellFormed } from './characters.ts';
+import { wellFormed } from './characters.ts';
 import { MOST_ATTACHMENTS, MOST_RECIPIENTS, MailError } from './error.ts';
 import { Head, named } from './head.ts';
 import { date, oneLine, quotedPrintable } from './mail.ts';
@@ -161,7 +161,7 @@ class WrittenMessage implements Written {
 
     /** How long the message is, in bytes of UTF-8, and its envelope. */
     toJSON(): { readonly bytes: number; readonly envelope: Envelope } {
-        return { bytes: bytesOf(this.text), envelope: this.envelope };
+        return { bytes: byteLength(this.text), envelope: this.envelope };
     }
 }
 
@@ -404,7 +404,7 @@ export class Message {
         }
         // The length is worked out first, so a message over its bound is refused before its
         // attachments are written in base64. Every piece of the body is ASCII.
-        const length = body.reduce((length, piece) => length + piece.length, bytesOf(message));
+        const length = body.reduce((length, piece) => length + piece.length, byteLength(message));
         if (length > most) {
             throw new MailError('too_large', { sizes: [length, most] });
         }

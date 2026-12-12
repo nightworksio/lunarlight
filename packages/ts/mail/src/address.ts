@@ -1,11 +1,10 @@
 // An address, `local@domain`, a mailbox, an address with the name it is shown by, and a message's
 // id, each read from what a person or a configuration writes.
 
-import { lower as lowered } from '@nightworksio/lunarlight-bytes';
+import { byteLength, lower as lowered } from '@nightworksio/lunarlight-bytes';
 
 import {
     ascii,
-    bytesOf,
     control,
     dotAtom,
     hostName,
@@ -59,7 +58,7 @@ export class Address {
         if (text === '') {
             throw new MailError('empty');
         }
-        if (bytesOf(text) > MOST_ADDRESS) {
+        if (byteLength(text) > MOST_ADDRESS) {
             throw new MailError('too_long');
         }
         const at = text.lastIndexOf('@');
@@ -68,7 +67,7 @@ export class Address {
         }
         const local = text.slice(0, at);
         const domain = text.slice(at + 1);
-        if (!dotAtom(local, utf8) || bytesOf(local) > MOST_LOCAL) {
+        if (!dotAtom(local, utf8) || byteLength(local) > MOST_LOCAL) {
             throw new MailError('bad_local');
         }
         if (!hostName(domain)) {
@@ -116,7 +115,7 @@ export class Mailbox {
         if (shown === '') {
             return new Mailbox(undefined, address);
         }
-        if (bytesOf(shown) > MOST_NAME || control(shown) || /[\u2028\u2029"\\<>]/.test(shown)) {
+        if (byteLength(shown) > MOST_NAME || control(shown) || /[\u2028\u2029"\\<>]/.test(shown)) {
             throw new MailError('bad_name');
         }
         return new Mailbox(shown, address);
@@ -224,7 +223,7 @@ function identity(left: string, domain: string): string | undefined {
     const id = `${wellFormed(left)}@${wellFormed(domain)}`;
     return dotAtom(wellFormed(left), false) &&
         hostName(wellFormed(domain)) &&
-        bytesOf(id) <= MOST_MESSAGE_ID
+        byteLength(id) <= MOST_MESSAGE_ID
         ? id
         : undefined;
 }

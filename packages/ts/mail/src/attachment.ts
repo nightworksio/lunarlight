@@ -1,11 +1,11 @@
 // A file a message carries beside its text, or inside its HTML: its media type, its name as
 // RFC 2231 and RFC 2047 write one, its content id where the HTML shows it, and its bytes in base64.
 
-import { base64 } from '@nightworksio/lunarlight-bytes';
+import { base64, byteLength } from '@nightworksio/lunarlight-bytes';
 import { percentEncode } from '@nightworksio/lunarlight-http';
 
 import { identified } from './address.ts';
-import { bytesOf, control, hides, plain, wellFormed } from './characters.ts';
+import { control, hides, plain, wellFormed } from './characters.ts';
 import { MOST_FILENAME, MailError } from './error.ts';
 import { Head, MOST_HEADER_LINE } from './head.ts';
 
@@ -202,7 +202,7 @@ function named(filename: string): boolean {
         filename !== '' &&
         filename !== '.' &&
         filename !== '..' &&
-        bytesOf(filename) <= MOST_FILENAME &&
+        byteLength(filename) <= MOST_FILENAME &&
         !control(filename) &&
         !/[\u2028\u2029"/\\]/.test(filename) &&
         !Array.from(filename).some(hides)

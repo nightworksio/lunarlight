@@ -2,10 +2,10 @@
 // folded before a token that would make it longer than RFC 5322 and RFC 2047 allow, and text that
 // is not plain ASCII written as RFC 2047 encoded-words.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import type { Mailbox } from './address.ts';
-import { bytesOf, plain } from './characters.ts';
+import { plain } from './characters.ts';
 
 /** The most characters of a header line where the writer chooses where lines end (RFC 5322 §2.1.1). */
 export const MOST_HEADER_LINE = 78;
@@ -67,7 +67,7 @@ export class Head {
     /** `token` whole, after a space or a fold. */
     token(token: string): void {
         const most = this.#encoded ? MOST_ENCODED_LINE : MOST_HEADER_LINE;
-        const length = bytesOf(token);
+        const length = byteLength(token);
         if (this.#width + 1 + length > most) {
             this.#fold();
         }

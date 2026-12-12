@@ -1,9 +1,9 @@
 // The parts of a message written alone, and a message as `DATA` carries it.
 
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import type { Mailbox } from './address.ts';
-import { bytesOf, wellFormed } from './characters.ts';
+import { wellFormed } from './characters.ts';
 import { MailError } from './error.ts';
 import { Head, hex, named } from './head.ts';
 
@@ -142,7 +142,7 @@ export function stuffed(message: string): string {
         if (/[\r\n]/.test(line)) {
             throw new MailError('bare_line_end');
         }
-        if (bytesOf(line) > MOST_LINE) {
+        if (byteLength(line) > MOST_LINE) {
             throw new MailError('line_too_long');
         }
         if (at === pieces.length - 1 && line === '') {

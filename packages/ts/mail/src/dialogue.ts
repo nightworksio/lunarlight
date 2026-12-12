@@ -1,11 +1,11 @@
 // One SMTP session as values (RFC 5321): it hands out the bytes to send, reads the bytes
 // received, and asks for TLS where it needs it, so any stream on any runtime carries it.
 
-import { upper } from '@nightworksio/lunarlight-bytes';
+import { byteLength, upper } from '@nightworksio/lunarlight-bytes';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
 import type { Auth, Mechanism } from './auth.ts';
-import { bytesOf, hostName, wellFormed } from './characters.ts';
+import { hostName, wellFormed } from './characters.ts';
 import { MailError, type Stage } from './error.ts';
 import { stuffed } from './mail.ts';
 import type { Envelope } from './message.ts';
@@ -114,7 +114,7 @@ export class Dialogue {
         const data = stuffed(message);
         const dialogue = Dialogue.probing(hello, opening);
         dialogue.#envelope = envelope;
-        dialogue.#length = bytesOf(wellFormed(message));
+        dialogue.#length = byteLength(wellFormed(message));
         dialogue.#data = data;
         return dialogue;
     }

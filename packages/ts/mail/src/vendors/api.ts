@@ -1,7 +1,7 @@
 // A provider's API at its base, and the request it writes for one message, as the Rust crate's
 // `vendors` module writes it.
 
-import { base64, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
+import { base64, byteLength, trimmedEnd, utf8 } from '@nightworksio/lunarlight-bytes';
 import {
     Authorization,
     Base,
@@ -19,7 +19,7 @@ import { inspectedAs, Secret, SecretText } from '@nightworksio/lunarlight-secret
 
 import type { Mailbox } from '../address.ts';
 import type { Attachment } from '../attachment.ts';
-import { bytesOf, control, hostName } from '../characters.ts';
+import { control, hostName } from '../characters.ts';
 import type { MailError } from '../error.ts';
 import { type Message, type Parts, type Written, partsOf } from '../message.ts';
 import { MOST_ANSWER_BYTES, type Sent, read } from './answer.ts';
@@ -464,7 +464,7 @@ function within(
 ): string {
     const length = parts.attachments.reduce(
         (sum, part) => sum + Math.ceil(part.content.length / 3) * 4,
-        bytesOf(write(() => '')),
+        byteLength(write(() => '')),
     );
     if (length > settings.most) {
         throw new VendorError('too_large', settings.provider, { sizes: [length, settings.most] });
@@ -713,7 +713,7 @@ function mailgun(settings: Settings, message: Message, extras: Extras): HttpRequ
             ([key, value]) => key !== '' && worded(key) && !control(value) && !bounding(value),
         ) &&
         once(metadata, false) &&
-        options.reduce((sum, [name, value]) => sum + bytesOf(name) + bytesOf(value), 0) <=
+        options.reduce((sum, [name, value]) => sum + byteLength(name) + byteLength(value), 0) <=
             MOST_MAILGUN_OPTIONS;
     if (!labelled) {
         throw new VendorError('bad_tag', 'mailgun');

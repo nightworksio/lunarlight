@@ -12,11 +12,6 @@ export function wellFormed(text: string): string {
     return /[\uD800-\uDFFF]/.test(text) ? lossy(utf8(text)) : text;
 }
 
-/** How many bytes `text` takes in UTF-8. */
-export function bytesOf(text: string): number {
-    return utf8(text).length;
-}
-
 /** Whether `text` holds a control character. */
 export function control(text: string): boolean {
     return /\p{Cc}/u.test(text);
