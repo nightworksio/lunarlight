@@ -1,10 +1,18 @@
 import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
-import { malformed, UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
+import { malformed } from '@nightworksio/lunarlight-http';
 import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
 
 import { Held } from './body.ts';
-import { Answered, Asked, type Exchange, type Header, address } from './cassette.ts';
+import {
+    Answered,
+    Asked,
+    type Exchange,
+    FAILURES,
+    type Failure,
+    type Header,
+    address,
+} from './cassette.ts';
 import { Cassette } from './file.ts';
 import { REDACTED } from './marker.ts';
 import type { ReadError } from './read.ts';
@@ -103,7 +111,7 @@ export class Recorder {
         const request = new Request(input, init);
         const asked = this.#asked(await sent(request.clone()));
         let response: Response;
-        let answer: Answered | Unanswered;
+        let answer: Answered;
         try {
             response = await this.#inner(request);
             answer = new Answered(
@@ -112,14 +120,19 @@ export class Recorder {
                 new Held(new Uint8Array(await response.clone().arrayBuffer())),
             );
         } catch (error) {
-            this.#exchanges[index] = this.#exchange(asked, failure(error), began);
+            // A request no client sends was never sent, so it is no exchange: its place is left
+            // empty.
+            const failed = failure(error);
+            if (failed !== undefined) {
+                this.#exchanges[index] = this.#exchange(asked, failed, began);
+            }
             throw error;
         }
         this.#exchanges[index] = this.#exchange(asked, answer, began);
         return response;
     };
 
-    #exchange(request: Asked, answer: Answered | Unanswered, began: Date): Exchange {
+    #exchange(request: Asked, answer: Answered | Failure, began: Date): Exchange {
         const took = this.#clock.now().getTime() - began.getTime();
         let latencyMs: number | undefined;
         if (this.#timing) {
@@ -187,10 +200,16 @@ export class Recorder {
 
 inspectedAs(Recorder, 'Recorder', () => ({}));
 
-/** How far a request got that `error` ended, as well as the error says. */
-function failure(error: unknown): Unanswered {
+/**
+ * How far a request got that `error` ended, as well as the error says, or nothing where it says no
+ * client sends the request, which was then never sent.
+ */
+function failure(error: unknown): Failure | undefined {
     const { kind, name } = (error ?? {}) as { kind?: unknown; name?: unknown };
+    if (kind === 'unsendable') {
+        return undefined;
+    }
     return (
-        UNANSWERED.find((one) => one === kind) ?? (name === 'TimeoutError' ? 'timed_out' : 'broken')
+        FAILURES.find((one) => one === kind) ?? (name === 'TimeoutError' ? 'timed_out' : 'broken')
     );
 }

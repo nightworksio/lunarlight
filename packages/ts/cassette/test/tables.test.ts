@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
+import { FAILURES } from '../src/cassette.ts';
 import { HEADERS, TELLING } from '../src/credentials.ts';
 import { Limits, VERSION } from '../src/index.ts';
 import { NAMED, NAMING } from '../src/json.ts';
@@ -11,6 +12,7 @@ import { KEPT, MOST_BODY_BYTES } from '../src/scrub.ts';
 
 test('every list of words and every limit is the Rust crate’s', () => {
     expect({
+        FAILURES,
         HEADERS: [...HEADERS],
         KEPT,
         LIMITS: { bytes: new Limits().mostBytes() },

@@ -1,9 +1,17 @@
 import { counts, fromBase64, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
-import { malformed, UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
+import { malformed } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
-import { Answered, Asked, type Exchange, type Header, type Recording } from './cassette.ts';
+import {
+    Answered,
+    Asked,
+    type Exchange,
+    FAILURES,
+    type Failure,
+    type Header,
+    type Recording,
+} from './cassette.ts';
 import { parsed } from './parse.ts';
 
 /** The version of the format this reads and writes, and the only one it reads. */
@@ -245,11 +253,11 @@ export function written(date: Date): string {
 function exchange(at: At): Exchange {
     const request = at.field('request');
     const [response, failure] = [at.optional('response'), at.optional('failure')];
-    let answer: Answered | Unanswered;
+    let answer: Answered | Failure;
     if (response !== undefined && failure === undefined) {
         answer = answered(response);
     } else if (response === undefined && failure !== undefined) {
-        answer = failure.name('a kind of failure', UNANSWERED);
+        answer = failure.name('a kind of failure', FAILURES);
     } else {
         return at.wrong('a request with either a response or a failure');
     }

@@ -87,11 +87,25 @@ inspectedAs(Answered, 'Answered', (answered) => ({
     body: answered.body,
 }));
 
+/**
+ * A way to go unanswered that the format names: each the http package names but `unsendable`, as a
+ * request no client sends is never sent, and so is no exchange.
+ */
+export type Failure = Exclude<Unanswered, 'unsendable'>;
+
+/** Every {@link Failure}, in the order the Rust crate lists them. */
+export const FAILURES: readonly Failure[] = Object.freeze([
+    'refused',
+    'unconnected',
+    'broken',
+    'timed_out',
+]);
+
 /** One request, and what came of it. */
 export interface Exchange {
     readonly request: Asked;
     /** The response, or how far the request got that nothing answered. */
-    readonly answer: Answered | Unanswered;
+    readonly answer: Answered | Failure;
     /** How many milliseconds the answer took, where the recorder was told to keep that. */
     readonly latencyMs?: number | undefined;
 }

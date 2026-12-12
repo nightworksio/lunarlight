@@ -207,6 +207,17 @@ test('a failure is recorded as far as the error says it got', async () => {
     }
 });
 
+test('a request the client says no client sends is not recorded: it was never sent', async () => {
+    const unsendable = Object.assign(new TypeError('no'), { kind: 'unsendable' });
+    const failing: typeof fetch = () =>
+        Promise.resolve().then(() => {
+            throw unsendable;
+        });
+    const recorder = new Recorder(failing, stopped());
+    expect(await failure(recorder.fetch(NOTES))).toBe(unsendable);
+    expect(recorder.cassette().exchanges).toEqual([]);
+});
+
 test('what no reader takes is refused', async () => {
     const url = 'ftp://api.example/';
     const recorder = new Recorder(scripted(answer('')), stopped()).scrubbing(new Scrub().atMost(0));
