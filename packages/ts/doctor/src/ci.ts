@@ -1,6 +1,6 @@
 // A report for a CI: the Markdown of a step's summary, a SARIF log and GitLab's Code Quality
 // report. What a report says is the same as in its text and its JSON: only who reads it differs.
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { byteLength } from '@nightworksio/lunarlight-bytes';
 import { Parts } from '@nightworksio/lunarlight-crypto';
 import { percentEncode } from '@nightworksio/lunarlight-http';
 import { shownLines } from '@nightworksio/lunarlight-shown';
@@ -21,11 +21,6 @@ const NAMED: ReadonlyMap<string, string> = new Map([
     ['<', '&lt;'],
     ['>', '&gt;'],
 ]);
-
-/** How many bytes of UTF-8 `text` is. */
-function bytes(text: string): number {
-    return utf8(text).length;
-}
 
 /**
  * `text` as Markdown that shows it and does nothing else: its lines joined by `<br>`, each as
@@ -78,10 +73,10 @@ export function markdown(report: Report, within: number): string {
         report.checks.filter(({ finding }) => finding.status === status).map(section),
     );
     // How many bytes the head and the first `kept` sections are, for each `kept` from none.
-    let size = bytes(head);
+    let size = byteLength(head);
     const sizes = [size];
     for (const one of sections) {
-        size += bytes(one);
+        size += byteLength(one);
         sizes.push(size);
     }
     for (const [kept, upTo] of [...sizes.entries()].reverse()) {
@@ -90,7 +85,7 @@ export function markdown(report: Report, within: number): string {
             left === 0
                 ? ''
                 : `\nLeft out to fit in ${within} bytes: ${left} of ${sections.length} checks.\n`;
-        if (upTo + bytes(omitted) <= within) {
+        if (upTo + byteLength(omitted) <= within) {
             return head + sections.slice(0, kept).join('') + omitted;
         }
     }
