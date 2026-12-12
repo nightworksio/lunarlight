@@ -21,8 +21,8 @@ problem = ["dep:lunarlight-problem"]
 # the summary kept within its size.
 lunarlight-ci.workspace = true
 # The fingerprint of a finding in SARIF and in a Code Quality report:
-# crypto's digest of its parts, framed as netstrings, as the PHP and
-# TypeScript twins take it from their own crypto.
+# crypto's digest of its parts, framed as netstrings, as the TypeScript
+# twin takes it from its own crypto.
 lunarlight-crypto.workspace = true
 # A file's URI and the directory it is resolved against are percent-encoded
 # by http's one encoder, as every other part of a URL is.
