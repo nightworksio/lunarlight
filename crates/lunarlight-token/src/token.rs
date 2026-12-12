@@ -2,11 +2,12 @@
 
 use std::fmt;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
 use crate::error::Error;
-use crate::format::encoded;
 use crate::hash::Hash;
 
 /// The random bytes of a token made by [`Token::random`]: 256 bits, written
@@ -41,7 +42,7 @@ impl Token {
         random.fill(&mut drawn).map_err(Error::random)?;
         // Held as a secret from here, so the bytes are wiped once written.
         let drawn = Secret::<Vec<u8>>::new(drawn);
-        Ok(Self::new(encoded(drawn.expose())))
+        Ok(Self::new(URL_SAFE_NO_PAD.encode(drawn.expose())))
     }
 
     /// The token, to write into the link or the cookie it is sent in.

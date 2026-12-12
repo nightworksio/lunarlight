@@ -156,21 +156,16 @@ pub(crate) fn unsigned(
     nonce: &[u8],
     subject: Option<&str>,
 ) -> String {
-    let subject = subject.map_or_else(String::new, |subject| encoded(subject.as_bytes()));
+    let subject = subject.map_or_else(String::new, |subject| URL_SAFE_NO_PAD.encode(subject));
     format!(
         "{VERSION}.{key_id}.{purpose}.{issued}.{expires}.{}.{subject}",
-        encoded(nonce)
+        URL_SAFE_NO_PAD.encode(nonce)
     )
 }
 
 /// What a token's signature is made over: [`LABEL`], then `unsigned`.
 pub(crate) fn signed(unsigned: &str) -> Vec<u8> {
     [LABEL, unsigned.as_bytes()].concat()
-}
-
-/// `bytes` in base64url without padding.
-pub(crate) fn encoded(bytes: &[u8]) -> String {
-    URL_SAFE_NO_PAD.encode(bytes)
 }
 
 /// Whether `text` is 1 to [`MOST_NAME_BYTES`] of the ASCII letters, digits,
