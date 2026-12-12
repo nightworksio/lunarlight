@@ -754,6 +754,13 @@ the architecture table lands with the crate.
       deadline cannot be set on it and the compiler says so. The
       TypeScript twin, where pace has one, does the same.
 
+- [ ] **P9.54 forge and feed poll through http's ReadBack.** (agent:
+      `lunarlight-extractor`, M) forge's `List` and feed's reads take a
+      `Cursor` and the most pages, read back through
+      `lunarlight_http::poll::ReadBack`, and answer the next cursor and
+      whether the read was cut, so every listing a service polls is read
+      back by one rule. A `Cursor` is stored by its parts, with no serde.
+
 Not now, each with what would change that:
 
 - **An answer too large to read is not retried.** Asked 2026-12-12. A
