@@ -61,11 +61,7 @@ export class HttpError extends Error {
      */
     constructor(unanswered: Unanswered, url: SecretText | string, reason: string, attempts = 1) {
         const held = typeof url === 'string' ? SecretText.of(url) : url;
-        const shown = withoutCredentials(
-            held.segments
-                .map((segment) => (typeof segment === 'string' ? segment : REDACTED))
-                .join(''),
-        );
+        const shown = withoutCredentials(held.redactedWith(() => REDACTED));
         const said = withheldText(withoutSecrets(held, reason));
         super(`${shown} ${unansweredSays(unanswered)}: ${said}`);
         this.kind = unanswered;
