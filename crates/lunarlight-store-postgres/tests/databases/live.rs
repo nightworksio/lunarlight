@@ -199,6 +199,16 @@ async fn what_the_server_said_is_kept_beside_its_code_and_out_of_what_is_printed
     assert_eq!(said.sqlstate(), Some("42601"));
     assert_eq!(said.message().expose(), "syntax error at or near \"PICK\"");
     assert_eq!(said.detail(), None);
+    assert_eq!(said.hint(), None);
+
+    let unknown = query("SELECT no_such_function(1)");
+    let unknown = sql.transaction(vec![unknown]).await.unwrap_err();
+    let said = unknown.said().unwrap();
+    assert_eq!(said.sqlstate(), Some("42883"));
+    let hint = said.hint().map(|hint| hint.expose().as_str());
+    let casts = "No function matches the given name and argument types. \
+                 You might need to add explicit type casts.";
+    assert_eq!(hint, Some(casts));
 }
 
 #[tokio::test]

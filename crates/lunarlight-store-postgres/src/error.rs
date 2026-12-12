@@ -83,6 +83,9 @@ pub(crate) fn said(error: &Error) -> Said {
     if let Some(detail) = database.detail() {
         said = said.with_detail(detail);
     }
+    if let Some(hint) = database.hint() {
+        said = said.with_hint(hint);
+    }
     if let Some(constraint) = database.constraint() {
         said = said.with_constraint(constraint);
     }

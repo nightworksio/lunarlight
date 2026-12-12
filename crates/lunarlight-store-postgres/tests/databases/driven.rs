@@ -234,6 +234,8 @@ async fn what_the_server_said_is_kept_whole_beside_its_code() {
     assert_eq!(said.message().expose(), "\"a value\" is wrong");
     let detail = said.detail().map(|detail| detail.expose().as_str());
     assert_eq!(detail, Some("Key (id)=(a value) already exists."));
+    let hint = said.hint().map(|hint| hint.expose().as_str());
+    assert_eq!(hint, Some("Give an id other than a value."));
     assert_eq!(said.constraint(), Some("notes_pkey"));
     assert_eq!((said.statement(), said.offset()), (None, None));
     // The driver's error prints the detail, so the chain stops at the store's.
