@@ -60,6 +60,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, Ident, Spacing, TokenStream, TokenTree};
@@ -543,7 +544,6 @@ fn bound(pattern: &[TokenTree], take: &mut dyn FnMut(String)) {
 /// `=>` of a match's arm.
 fn patterns(tokens: &[TokenTree], names: &mut BTreeSet<String>) {
     for (at, tree) in tokens.iter().enumerate() {
-        let before = at.checked_sub(1).and_then(|before| tokens.get(before));
         let rest = tokens.get(at + 1..).unwrap_or_default();
         let pattern = if is_ident(Some(tree), "let") {
             // `let name: Type = value;`, `let name = value;` and `let name;`,
@@ -563,15 +563,13 @@ fn patterns(tokens: &[TokenTree], names: &mut BTreeSet<String>) {
             rest.iter()
                 .position(|tree| is_ident(Some(tree), "in"))
                 .and_then(|end| rest.get(..end))
-        } else if is_punct(Some(tree), '|')
-            && (before.is_none()
-                || is_punct(before, ',')
-                || is_punct(before, '=')
-                || is_ident(before, "move"))
-        {
-            rest.iter()
-                .position(|tree| is_punct(Some(tree), '|'))
-                .and_then(|end| rest.get(..end))
+        } else if let Some(parameters) = closure(tokens, at) {
+            for pattern in parameters {
+                bound(tokens.get(pattern).unwrap_or_default(), &mut |name| {
+                    names.insert(name);
+                });
+            }
+            None
         } else if joint(Some(tree), '=') && is_punct(tokens.get(at + 1), '>') {
             let arm = tokens.get(..at).unwrap_or_default();
             let start = arm
@@ -593,9 +591,68 @@ fn patterns(tokens: &[TokenTree], names: &mut BTreeSet<String>) {
     }
 }
 
-/// Writes one nesting level of a body.
+/// Where the patterns of a closure's parameters are, if `tokens[at]` is
+/// the bar that opens one: each from the start of its parameter to the `:`
+/// of its type, or to the parameter's end where it has none. A comma
+/// between a type's `<` and `>` parts no parameter.
+fn closure(tokens: &[TokenTree], at: usize) -> Option<Vec<Range<usize>>> {
+    let before = at.checked_sub(1).and_then(|before| tokens.get(before));
+    let opens = is_punct(tokens.get(at), '|')
+        && (before.is_none()
+            || is_punct(before, ',')
+            || is_punct(before, '=')
+            || is_ident(before, "move"));
+    if !opens {
+        return None;
+    }
+    let mut patterns = Vec::new();
+    let mut start = at + 1;
+    let mut typed = false;
+    let mut depth = 0_usize;
+    for (offset, tree) in tokens.get(at + 1..)?.iter().enumerate() {
+        let here = at + 1 + offset;
+        let previous = tokens.get(here - 1);
+        if depth == 0 && (is_punct(Some(tree), '|') || is_punct(Some(tree), ',')) {
+            if !typed {
+                patterns.push(start..here);
+            }
+            if is_punct(Some(tree), '|') {
+                return Some(patterns);
+            }
+            start = here + 1;
+            typed = false;
+        } else if is_punct(Some(tree), ':') && !joint(Some(tree), ':') && !joint(previous, ':') {
+            if !typed {
+                patterns.push(start..here);
+            }
+            typed = true;
+        } else if is_punct(Some(tree), '<') {
+            depth += 1;
+        } else if is_punct(Some(tree), '>') && !is_punct(previous, '-') {
+            depth = depth.saturating_sub(1);
+        }
+    }
+    None
+}
+
+/// Writes one nesting level of a body. A name in a closure's parameter is
+/// read in its pattern alone, so `|name: Type|` binds `name` as `let
+/// name: Type` does, where `Self { name: value }` names a field.
 fn write(tokens: &[TokenTree], names: &mut Names<'_>, written: &mut Vec<String>) {
+    let mut patterns = Vec::new();
+    for at in 0..tokens.len() {
+        patterns.extend(closure(tokens, at).unwrap_or_default());
+    }
     for (at, tree) in tokens.iter().enumerate() {
+        let (pattern, place) = patterns
+            .iter()
+            .find(|pattern| pattern.contains(&at))
+            .map_or((tokens, at), |pattern| {
+                (
+                    tokens.get(pattern.clone()).unwrap_or_default(),
+                    at - pattern.start,
+                )
+            });
         match tree {
             TokenTree::Group(inner) => {
                 let (open, close) = match inner.delimiter() {
@@ -609,7 +666,7 @@ fn write(tokens: &[TokenTree], names: &mut Names<'_>, written: &mut Vec<String>)
                 written.push(close.to_owned());
             }
             TokenTree::Ident(ident)
-                if binds(ident, tokens, at) && names.placed(&ident.to_string()) =>
+                if binds(ident, pattern, place) && names.placed(&ident.to_string()) =>
             {
                 written.push(names.place(&ident.to_string()));
             }
@@ -644,13 +701,13 @@ fn binds(ident: &Ident, tokens: &[TokenTree], at: usize) -> bool {
         || is_punct(before(1), '\'');
     let leads =
         joint(after, ':') || is_punct(after, '!') || group(after, Delimiter::Parenthesis).is_some();
-    // `Self { name: value }` names a field, where `let name: Type` and
-    // `|name: Type|` bind a local.
+    // `Self { name: value }` names a field, where `let name: Type` binds a
+    // local. A closure's parameter is read in its pattern alone, which ends
+    // before its type's `:`.
     let field = is_punct(after, ':')
         && !["let", "mut", "ref"]
             .iter()
-            .any(|word| is_ident(before(1), word))
-        && !is_punct(before(1), '|');
+            .any(|word| is_ident(before(1), word));
     !reached && !leads && !field
 }
 

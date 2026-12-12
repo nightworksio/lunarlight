@@ -551,7 +551,7 @@ fn a_pattern_of_the_parameters_binds_its_names_in_their_order() {
 
 #[test]
 fn each_pattern_hides_a_function_of_its_name() {
-    let forms: [fn(&str) -> String; 6] = [
+    let forms: [fn(&str) -> String; 11] = [
         |name| {
             format!(
                 "fn first(a: Wrapper) -> usize {{ let Wrapper::Of({name}) = a; {name}.saturating_add(1) }}"
@@ -582,6 +582,31 @@ fn each_pattern_hides_a_function_of_its_name() {
                 "fn first(a: &[u8]) -> usize {{ match a.first() {{ Some({name}) => usize::from(*{name}), None => 0 }} }}"
             )
         },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ a.iter().filter(|{name}: &&u8| **{name} > 1).count() }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ a.iter().fold(0, |b, {name}| b + usize::from(*{name})) }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ a.iter().fold(0, |b: usize, {name}: &u8| b + usize::from(*{name})) }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[u8]) -> usize {{ a.iter().fold(0, |b: usize, {name}| b + usize::from(*{name})) }}"
+            )
+        },
+        |name| {
+            format!(
+                "fn first(a: &[(u8, u8)]) -> usize {{ a.iter().map(|&(b, {name}): &(u8, u8)| usize::from(b) + usize::from({name})).sum() }}"
+            )
+        },
     ];
     for form in forms {
         let shadowed = format!(
@@ -595,6 +620,39 @@ fn each_pattern_hides_a_function_of_its_name() {
             form("valid")
         );
     }
+}
+
+#[test]
+fn a_typed_closure_parameter_is_a_name_it_binds() {
+    let folded = |first: &str, second: &str| {
+        format!(
+            "fn first(a: &[u8]) -> usize {{ a.iter().fold(0, |{first}: usize, {second}: &u8| {first} + usize::from(*{second})) }}"
+        )
+    };
+    assert_eq!(
+        pairs(&folded("b", "c"), &folded("total", "byte")),
+        ["one.rs:first ~ other.rs:first"]
+    );
+}
+
+#[test]
+fn a_closure_parameter_s_type_binds_no_name() {
+    // A comma between a type's `<` and `>`, after an `->` among them, parts
+    // no parameter, so `valid` is no pattern and is read as the function.
+    let file = |byte: &str| {
+        format!(
+            "fn valid(b: &u8) -> bool {{ b.{byte}() }}\nfn first(a: &[u8]) -> usize {{ let check = |m: Map<fn() -> u8, valid>| m.len(); a.iter().filter(valid).count() + check(Map::new()) }}"
+        )
+    };
+    assert_eq!(
+        sets(
+            &file("is_ascii_digit"),
+            true,
+            &file("is_ascii_alphabetic"),
+            true
+        ),
+        0
+    );
 }
 
 #[test]
