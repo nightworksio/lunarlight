@@ -25,6 +25,17 @@ pub struct Redactor {
     marker: String,
 }
 
+impl Redactor {
+    /// `text` without what the rules match.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON of the shape it writes.
+    pub(super) fn written(&self, text: &[u8]) -> PhpResult<Vec<u8>> {
+        redacted(&self.engine, text, &mut Report::default())
+    }
+}
+
 #[php_impl]
 impl Redactor {
     /// The longest line a stream reads whole, unless it is told otherwise.

@@ -1,5 +1,5 @@
-//! Exceptions with fields of their own, as `Lunarlight\Webhook\Refused`
-//! and `Lunarlight\Locale\TagError`.
+//! The extension's exceptions, as `Lunarlight\Webhook\Refused`,
+//! `Lunarlight\Locale\TagError` and `Lunarlight\Redact\TooMany`.
 //!
 //! Each is a `#[php_class]` that extends the SPL exception its refusal
 //! extends in every language, so a `catch` of that class catches it, and
@@ -24,7 +24,7 @@ use ext_php_rs::ffi::zend_std_write_property;
 use ext_php_rs::types::{ZendClassObject, ZendObject, ZendStr, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecuteData, ExecutorGlobals, ce};
 
-#[cfg(feature = "webhook")]
+#[cfg(any(feature = "redact", feature = "webhook"))]
 /// SPL's `RuntimeException`, for a refusal of what happened at run time.
 pub(crate) fn runtime_exception() -> &'static ClassEntry {
     // SAFETY: SPL is part of every PHP, and starts before any extension
@@ -35,7 +35,7 @@ pub(crate) fn runtime_exception() -> &'static ClassEntry {
     unsafe { &*entry }
 }
 
-#[cfg(feature = "locale")]
+#[cfg(any(feature = "locale", feature = "redact"))]
 /// SPL's `InvalidArgumentException`, for a refusal of what a caller handed
 /// over.
 pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
@@ -47,13 +47,26 @@ pub(crate) fn invalid_argument_exception() -> &'static ClassEntry {
     unsafe { &*entry }
 }
 
+#[cfg(feature = "redact")]
+/// SPL's `OverflowException`, for a value larger than is read.
+pub(crate) fn overflow_exception() -> &'static ClassEntry {
+    // SAFETY: as `runtime_exception`'s: SPL wrote it before any extension
+    // php.ini loads starts.
+    let entry = unsafe { spl_ce_OverflowException };
+    // SAFETY: as `runtime_exception`'s: the class lives until PHP shuts
+    // down, and nothing writes the pointer again.
+    unsafe { &*entry }
+}
+
 // The class entries SPL exports, as PHP's own extensions read them. A loaded
 // extension's undefined symbols are PHP's, found when it is loaded.
 unsafe extern "C" {
-    #[cfg(feature = "webhook")]
+    #[cfg(any(feature = "redact", feature = "webhook"))]
     static spl_ce_RuntimeException: *mut ClassEntry;
-    #[cfg(feature = "locale")]
+    #[cfg(any(feature = "locale", feature = "redact"))]
     static spl_ce_InvalidArgumentException: *mut ClassEntry;
+    #[cfg(feature = "redact")]
+    static spl_ce_OverflowException: *mut ClassEntry;
 }
 
 /// An exception: its fields, its message, and the throwable before it.

@@ -3,8 +3,8 @@
 //! It is the engine's own `Gate`, which shares no code with the redactor: a
 //! fault in what removes a secret must not also hide it. So nothing here
 //! reads a text either: it hands the bytes over and answers what the gate
-//! found. The proof that a text was checked is the package's `Checked`,
-//! which only the package's gate makes.
+//! found. The proof that a text was checked is a `Checked`, which only a
+//! gate makes, and a text that holds a secret is a `Leak`.
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::flags::ClassFlags;
@@ -13,8 +13,8 @@ use ext_php_rs::types::ZendHashTable;
 use lunarlight_bridge::redact as bridge;
 use serde_json::Value;
 
-use super::invalid;
 use super::redactor::not_text;
+use super::{Checked, Leak, Redactor, invalid};
 use crate::php;
 
 /// What looks for known secrets.
@@ -31,7 +31,7 @@ impl Gate {
     /// # Errors
     ///
     /// A `TypeError` where a secret is no text or not UTF-8, which the
-    /// package looks for with its own code, and the package's `InvalidRule`
+    /// package looks for with its own code, and an `InvalidRule`
     /// of kind `known` where they are too many, or too long, to be looked
     /// for at once.
     #[php(sensitive(secrets))]
@@ -51,5 +51,34 @@ impl Gate {
     #[php(sensitive(text))]
     pub fn finds(&self, text: BinarySlice<u8>) -> bool {
         self.0.finds(text.into())
+    }
+
+    /// `text`, as checked: the proof that the gate found no secret in it.
+    ///
+    /// # Errors
+    ///
+    /// A `Leak` where it holds one, which says nothing of which or where.
+    #[php(sensitive(text))]
+    pub fn check(&self, text: BinarySlice<u8>) -> PhpResult<Checked> {
+        let text: &[u8] = text.into();
+        if self.0.finds(text) {
+            return Err(Leak::thrown());
+        }
+        Ok(Checked::of(text.to_vec()))
+    }
+
+    /// `text` as `redactor` writes it, and then checked: what a caller that
+    /// writes a text where others read it does.
+    ///
+    /// # Errors
+    ///
+    /// A `Leak` where the redactor left a secret in it.
+    #[php(sensitive(text))]
+    pub fn redacted(&self, redactor: &Redactor, text: BinarySlice<u8>) -> PhpResult<Checked> {
+        let written = redactor.written(text.into())?;
+        if self.0.finds(&written) {
+            return Err(Leak::thrown());
+        }
+        Ok(Checked::of(written))
     }
 }

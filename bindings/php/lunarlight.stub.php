@@ -258,6 +258,58 @@ namespace Lunarlight\Native\MessageFormat {
     }
 }
 
+namespace Lunarlight\Redact {
+    /** Why a value was not redacted: it holds more values than a redactor reads. */
+    final class TooMany extends \OverflowException
+    {
+        public const string KIND = 'too_many';
+
+        public function __construct() {}
+    }
+
+    /** Why a redactor could not be made from the rules it was given. */
+    final class InvalidRule extends \InvalidArgumentException
+    {
+        /** `marker`, `pattern` or `known`. */
+        public readonly string $kind;
+
+        private function __construct() {}
+
+        public static function marker(string $marker): self {}
+
+        public static function pattern(string $name, string $reason): self {}
+
+        public static function known(): self {}
+    }
+
+    /** Why a text is not {@see Checked}: the gate found a secret in it, and says neither which nor where. */
+    final class Leak extends \RuntimeException
+    {
+        public const string KIND = 'leak';
+
+        public function __construct() {}
+    }
+
+    /** A text the gate found no secret in. Only a gate makes one. */
+    final class Checked implements \JsonSerializable, \Stringable
+    {
+        public readonly string $text;
+
+        private function __construct() {}
+
+        public function __toString(): string {}
+
+        public function jsonSerialize(): string {}
+    }
+
+    /** A sum the characters of a value hold to, asked of what a shape's pattern finds. */
+    enum Checksum: string
+    {
+        case Iban = 'iban';
+        case Bsn = 'bsn';
+    }
+}
+
 namespace Lunarlight\Native\Redact {
     final class Keys
     {
@@ -342,6 +394,12 @@ namespace Lunarlight\Native\Redact {
         public function __construct(#[\SensitiveParameter] array $secrets) {}
 
         public function finds(#[\SensitiveParameter] string $text): bool {}
+
+        /** @throws \Lunarlight\Redact\Leak */
+        public function check(#[\SensitiveParameter] string $text): \Lunarlight\Redact\Checked {}
+
+        /** @throws \Lunarlight\Redact\Leak */
+        public function redacted(Redactor $redactor, #[\SensitiveParameter] string $text): \Lunarlight\Redact\Checked {}
     }
 
     final class Alike

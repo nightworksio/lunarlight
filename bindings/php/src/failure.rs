@@ -1,37 +1,38 @@
-//! The exceptions and enums of the packages, made by the packages' own code.
+//! What the extension asks of PHP's own code, and the errors it throws where
+//! no caller can have caused what failed or where a value is not of the
+//! type a parameter takes.
 //!
-//! A refusal from the extension is the package's own class, made by its own
-//! constructor or factory, so its message and its code are the ones the
-//! package gives, and a `catch` written for the package catches it.
+//! The exceptions of messageformat and statement are classes PHP makes as
+//! it makes every exception; those of the other components are in
+//! `thrown`.
 
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::builders::{ClassBuilder, ClassProperty};
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
+use ext_php_rs::convert::IntoZval;
 #[cfg(any(
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
     feature = "webhook"
 ))]
-use ext_php_rs::convert::{IntoZval, IntoZvalDyn};
+use ext_php_rs::convert::IntoZvalDyn;
 use ext_php_rs::exception::PhpException;
 #[cfg(any(feature = "messageformat", feature = "statement"))]
 use ext_php_rs::flags::{ClassFlags, PropertyFlags};
 #[cfg(any(feature = "redact", feature = "webhook"))]
 use ext_php_rs::types::ZendCallable;
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
+use ext_php_rs::types::ZendObject;
 #[cfg(any(
     feature = "messageformat",
     feature = "redact",
     feature = "statement",
     feature = "webhook"
 ))]
-use ext_php_rs::types::{ZendObject, Zval};
+use ext_php_rs::types::Zval;
 use ext_php_rs::zend::ce;
-#[cfg(any(
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement",
-    feature = "webhook"
-))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
 use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 
 #[cfg(any(feature = "redact", feature = "webhook"))]
@@ -46,12 +47,7 @@ pub(crate) fn call(method: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zva
     callable.try_call(arguments).map_err(|_| thrown())
 }
 
-#[cfg(any(
-    feature = "messageformat",
-    feature = "redact",
-    feature = "statement",
-    feature = "webhook"
-))]
+#[cfg(any(feature = "messageformat", feature = "statement", feature = "webhook"))]
 /// `new class(...arguments)`.
 ///
 /// # Errors
@@ -68,16 +64,16 @@ pub(crate) fn new(class: &str, arguments: Vec<&dyn IntoZvalDyn>) -> Result<Zval,
     object.into_zval(false).map_err(PhpException::from)
 }
 
-#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement"))]
 /// `object`, which is an exception, to be thrown as it is.
 fn throw(object: Zval) -> PhpException {
     PhpException::new(String::new(), 0, ce::exception()).with_object(object)
 }
 
-#[cfg(any(feature = "messageformat", feature = "redact", feature = "statement"))]
+#[cfg(any(feature = "messageformat", feature = "statement"))]
 /// The exception `made` holds, to be thrown as it is, or what failed as it
-/// was being made: a package's exception is made by the package's own code,
-/// which can itself throw, and then what it threw is the answer.
+/// was being made: an exception PHP constructs can itself throw, and then
+/// what it threw is the answer.
 pub(crate) fn thrown_or(made: Result<Zval, PhpException>) -> PhpException {
     made.map_or_else(|failed| failed, throw)
 }
@@ -109,15 +105,10 @@ pub(crate) fn failed(what: &str, why: impl std::fmt::Display) -> PhpException {
     feature = "statement",
     feature = "webhook"
 ))]
-/// That a class is not loaded where the extension needs it.
+/// That a class or a function of PHP's own is not there where the extension
+/// needs it, which no PHP the extension builds against lacks.
 fn missing(name: &str) -> PhpException {
-    PhpException::new(
-        format!(
-            "{name} is not loaded; the extension gives the classes of the Composer package of its component, which is installed beside it"
-        ),
-        0,
-        ce::error(),
-    )
+    failed("PHP has no such class or function", name)
 }
 
 #[cfg(any(

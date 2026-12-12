@@ -15,6 +15,7 @@ use ext_php_rs::zend::{ClassEntry, ExecutorGlobals};
 use lunarlight_bridge::redact::{MOST_VALUES, Redactor};
 use serde_json::{Map, Number, Value};
 
+use super::TooMany;
 use super::redactor::{fired, redacted, text};
 use super::{Fired, Report};
 use crate::{failure, json, php};
@@ -25,9 +26,9 @@ const DEEPEST: usize = 256;
 /// What a report calls a value that could not be read to its end.
 const OVERLONG: &str = "overlong";
 
-/// The package's `TooMany`, for a value of more values than are read.
+/// A `TooMany`, for a value of more values than are read.
 fn too_many() -> PhpException {
-    failure::thrown_or(failure::new("Lunarlight\\Redact\\TooMany", vec![]))
+    TooMany::thrown()
 }
 
 /// The flags the package writes an object as JSON with: errors thrown,
@@ -65,7 +66,7 @@ impl<'a> Walk<'a> {
     ///
     /// # Errors
     ///
-    /// The package's `TooMany` where that is one more than the engine reads
+    /// A `TooMany` where that is one more than the engine reads
     /// of one value, so that a value refused by the engine is refused here.
     fn another(&mut self) -> Result<(), PhpException> {
         if self.read == MOST_VALUES {
@@ -211,7 +212,7 @@ impl<'a> Walk<'a> {
     ///
     /// # Errors
     ///
-    /// The package's `TooMany` where the engine refuses it, which it does
+    /// A `TooMany` where the engine refuses it, which it does
     /// for no value of one field.
     fn asked(&self, field: &Value) -> Result<(Value, Fired), PhpException> {
         let answer = self

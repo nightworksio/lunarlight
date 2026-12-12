@@ -1,15 +1,25 @@
-//! `Lunarlight\Native\Redact\…`: the classes of `nightworksio/lunarlight-redact`,
+//! `Lunarlight\Native\Redact\…` and `Lunarlight\Redact\…`: the component,
 //! over the bridge's `redact`.
 //!
 //! `Keys`, `Shape`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike` and
 //! `Spelling` take and give what the package's classes of the same names do.
-//! A rule that cannot be made is the package's `InvalidRule`, of the same
-//! kind. `Keys` and `Shape` hold what the bridge's rules write of them, and
-//! a redactor is made of those rules.
+//! A rule that cannot be made is an `InvalidRule`, of the same kind in every
+//! language, a value of more values than are read a `TooMany`, and a text
+//! the gate finds a secret in a `Leak`; one it finds none in is `Checked`.
+//!
+//! `TooMany`, `InvalidRule`, `Leak`, `Checked` and `Checksum` are named
+//! `Lunarlight\Redact\…`, as an application catches and names them
+//! whichever build it runs.
+//!
+//! `Keys` and `Shape` hold what the bridge's rules write of them, and a
+//! redactor is made of those rules.
 
 mod alike;
+mod checked;
+mod checksum;
 mod gate;
 mod redactor;
+mod refused;
 mod spelling;
 mod value;
 
@@ -25,16 +35,24 @@ use lunarlight_bridge::Failure;
 use lunarlight_bridge::redact as bridge;
 use serde_json::{Value, json};
 
-use crate::{failure, json};
+use crate::json;
 
 pub(crate) use alike::Alike;
+pub(crate) use checked::Checked;
+pub(crate) use checksum::Checksum;
 pub(crate) use gate::Gate;
 pub(crate) use redactor::{Redactor, Stream};
+pub(crate) use refused::{InvalidRule, Leak, TooMany};
 pub(crate) use spelling::Spelling;
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
+        .class::<TooMany>()
+        .class::<InvalidRule>()
+        .class::<Leak>()
+        .class::<Checked>()
+        .enumeration::<Checksum>()
         .class::<Keys>()
         .class::<Shape>()
         .class::<Report>()
@@ -45,33 +63,10 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Spelling>()
 }
 
-/// The package's exception for a rule that cannot be made, with the
-/// message the package gives it, from what the bridge's failure says it is
-/// about.
+/// The `InvalidRule` for a rule that cannot be made, in the engine's
+/// words.
 fn invalid(failure: &Failure) -> PhpException {
-    const CLASS: &str = "Lunarlight\\Redact\\InvalidRule";
-    let said = |name: &str| {
-        failure
-            .detail
-            .get(name)
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-    };
-    let made = match failure.kind {
-        "marker" => failure::call(&format!("{CLASS}::marker"), vec![&said("marker")]),
-        "pattern" => failure::call(
-            &format!("{CLASS}::pattern"),
-            vec![&said("name"), &said("reason")],
-        ),
-        "known" => failure::call(&format!("{CLASS}::known"), vec![]),
-        // A reason the package has no case for yet is still a refusal, so
-        // it is thrown as one PHP knows, with the sentence the error gives.
-        _ => Err(failure::failed(
-            "the redaction rules cannot be made",
-            &failure.message,
-        )),
-    };
-    failure::thrown_or(made)
+    InvalidRule::thrown(failure)
 }
 
 /// The keys whose value is removed whatever it contains, as the pieces of
@@ -149,12 +144,12 @@ pub struct Shape {
 impl Shape {
     /// The shape `name`, matched by `pattern`, and with a `proof`, only
     /// where that is found in what would be removed, and with a `checksum`,
-    /// the name of the package's `Checksum`, only where what would be
+    /// the value of a case of `Checksum`, only where what would be
     /// removed starts with a value that holds to it.
     ///
     /// # Errors
     ///
-    /// The package's `InvalidRule` where a pattern cannot be read.
+    /// An `InvalidRule` where a pattern cannot be read.
     pub fn __construct(
         name: &str,
         pattern: &str,
@@ -181,7 +176,7 @@ impl Shape {
     ///
     /// # Errors
     ///
-    /// The package's `InvalidRule`, which none of them is.
+    /// An `InvalidRule`, which none of them is.
     pub fn standard() -> PhpResult<Vec<Self>> {
         let names = bridge::standard().map_err(|failure| invalid(&failure))?;
         let names: Vec<String> = serde_json::from_str(&names).map_err(json::unreadable)?;
