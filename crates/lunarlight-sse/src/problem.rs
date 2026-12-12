@@ -25,6 +25,11 @@ impl Explain for Error {
                 UNSENT,
                 "Give the event an id without a line break or NUL.",
             ),
+            Self::IdUnsendable => (
+                "The stream cannot be resumed from the id kept.",
+                "Nothing was asked of the server.",
+                "Resume from an id of printable ASCII, with no space at either end.",
+            ),
             Self::NameBreaksLine => (
                 "The event cannot be written.",
                 UNSENT,
@@ -57,6 +62,11 @@ mod tests {
             (Error::HeldTooMuch { limit: 1 }, STOPPED, "Check that"),
             (Error::IdBreaksLine, UNSENT, "Give the event an id"),
             (Error::IdHoldsNull, UNSENT, "Give the event an id"),
+            (
+                Error::IdUnsendable,
+                "Nothing was asked of the server.",
+                "Resume from an id",
+            ),
             (Error::NameBreaksLine, UNSENT, "Give the event a name"),
             (Error::RetryTooLong, UNSENT, "Ask for a shorter"),
         ];

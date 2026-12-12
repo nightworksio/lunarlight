@@ -235,11 +235,12 @@ or a higher one, with eight exceptions:
 6. `units` uses `named`, in its own layer, to find a unit by its symbol
    and the symbol a misspelt one meant: `named` names nothing, so no
    circle can close through it.
-7. `socket` uses `http`, in its own layer: a connection fails as a
-   request goes unanswered, its host is held to a host name's grammar,
-   and a WebSocket opens with a request's headers. `http` names no
-   component of its layer but `problem`, which names none, so no circle
-   can close through it.
+7. `socket` and `sse` use `http`, in their own layer: a connection fails
+   as a request goes unanswered, its host is held to a host name's
+   grammar, and a WebSocket opens with a request's headers; and an event
+   stream's reconnection sends its last event id in a request's header,
+   held to `http`'s rule of one. `http` names no component of its layer
+   but `problem`, which names none, so no circle can close through it.
 8. `native`, what the native adapters share, uses `egress`, in its own
    layer, behind its `policy` feature: it reads the TLS a policy asks for,
    and its system resolver is the policy's `Resolver`. `egress` names no adapter and nothing that names

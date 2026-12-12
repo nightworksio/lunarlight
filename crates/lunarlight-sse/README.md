@@ -19,8 +19,9 @@ a blank line with no data dispatches nothing. Each is answered here once.
   that would end its line is refused: nothing a caller hands it can start
   a field of its own.
 - `Reconnect` is what outlives a connection: the last event id, sent
-  back as `Last-Event-ID`, and the wait the server asked for with
-  `retry`. A parser for the next connection starts from it.
+  back as `Last-Event-ID` where http's rule of a header's value takes
+  it, and the wait the server asked for with `retry`. A parser for the
+  next connection starts from it.
 
 ## Bounds
 

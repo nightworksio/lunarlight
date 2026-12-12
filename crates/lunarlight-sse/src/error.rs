@@ -33,6 +33,11 @@ pub enum Error {
     /// An id to be written holds NUL, which a reader ignores the whole id
     /// for, so the id would be lost rather than sent.
     IdHoldsNull,
+    /// An id to resume from cannot be sent back in a `Last-Event-ID`
+    /// header, as http's rule of a header's value says: it holds a control
+    /// character, a space or a tab at either end, or a character past
+    /// ASCII, which a client refuses, trims or sends as other bytes.
+    IdUnsendable,
     /// An event name to be written holds a line break, which would end its
     /// line and start another field.
     NameBreaksLine,
@@ -52,6 +57,7 @@ impl Error {
             Self::HeldTooMuch { .. } => "held_too_much",
             Self::IdBreaksLine => "id_breaks_line",
             Self::IdHoldsNull => "id_holds_null",
+            Self::IdUnsendable => "id_unsendable",
             Self::NameBreaksLine => "name_breaks_line",
             Self::RetryTooLong => "retry_too_long",
         }
@@ -72,6 +78,7 @@ impl fmt::Display for Error {
             }
             Self::IdBreaksLine => f.write_str("the id holds a line break"),
             Self::IdHoldsNull => f.write_str("the id holds NUL"),
+            Self::IdUnsendable => f.write_str("the id cannot be sent back in a header"),
             Self::NameBreaksLine => f.write_str("the event name holds a line break"),
             Self::RetryTooLong => f.write_str("the retry is longer than a reader takes"),
         }
@@ -108,6 +115,11 @@ mod tests {
                 "the id holds a line break",
             ),
             (Error::IdHoldsNull, "id_holds_null", "the id holds NUL"),
+            (
+                Error::IdUnsendable,
+                "id_unsendable",
+                "the id cannot be sent back in a header",
+            ),
             (
                 Error::NameBreaksLine,
                 "name_breaks_line",

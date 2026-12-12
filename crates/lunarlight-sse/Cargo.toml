@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The rule of a header's value, which the last event id is sent back under.
+lunarlight-http.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]

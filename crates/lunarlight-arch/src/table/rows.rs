@@ -127,10 +127,13 @@ pub(super) const ROWS: &[Component] = &[
         siblings: &[PROBLEM, "lunarlight-crypto-rustcrypto"],
         ..core("lunarlight-crypto", Layer::Values)
     },
-    // Server-Sent Events, read, written and resumed. It names nothing but
-    // `problem`, behind the same feature.
+    // Server-Sent Events, read, written and resumed. It converts its error
+    // behind the same feature, and a reconnection sends its last event id
+    // in a request's header, held to `http`'s rule of one, a sideways edge
+    // SPEC 2.2 lists: `http` names no crate of its layer but `problem`,
+    // which names none, so no circle can close through it.
     Component {
-        siblings: &[PROBLEM],
+        siblings: &[PROBLEM, "lunarlight-http"],
         ..core("lunarlight-sse", Layer::Values)
     },
     // Versions of four schemes, read and ordered. It names nothing but

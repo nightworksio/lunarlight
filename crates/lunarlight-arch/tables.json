@@ -127,7 +127,8 @@
       "http"
     ],
     "sse": [
-      "problem"
+      "problem",
+      "http"
     ],
     "units": [
       "named"

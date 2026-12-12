@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use lunarlight_http::Headers;
+
 use crate::Error;
 
 /// The longest `retry` taken, in milliseconds: 2⁵³ − 1, the largest integer
@@ -11,7 +13,8 @@ use crate::Error;
 pub const MOST_RETRY: u64 = (1 << 53) - 1;
 
 /// What a stream leaves for the connection after it: the last event id it
-/// dispatched and the reconnection time it asked for.
+/// dispatched that a `Last-Event-ID` header can carry, and the
+/// reconnection time it asked for.
 ///
 /// The standard keeps both on the event source rather than on one
 /// connection, so a server that resumes from an id is handed the id the
@@ -19,6 +22,17 @@ pub const MOST_RETRY: u64 = (1 << 53) - 1;
 /// [`Parser`](crate::Parser) keeps one up to date, and
 /// [`Parser::resuming`](crate::Parser::resuming) starts the next connection
 /// from it.
+///
+/// An id is sent back as a header, and http holds every header's value to
+/// one rule: no control character, no space or tab at either end, and
+/// nothing past ASCII, each of which one client refuses, trims or sends as
+/// other bytes than another. A stream may set an id the rule refuses, and
+/// its events carry it as the standard says; the reconnection keeps the
+/// last id before it that the header can carry, as the standard keeps the
+/// one before an id with NUL in it. Kept as it is, it would make the next
+/// request one no client sends, and a stream could stop its reader from
+/// reconnecting with any id at all; the one before it asks the server for
+/// a few events twice at most.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct Reconnect {
     last_event_id: String,
@@ -45,13 +59,17 @@ impl Reconnect {
     ///
     /// [`Error::IdBreaksLine`] or [`Error::IdHoldsNull`] where the id holds
     /// what no stream can set one to: sent as a header, a line break would
-    /// end it and start another.
+    /// end it and start another. [`Error::IdUnsendable`] where it holds
+    /// anything else a `Last-Event-ID` header cannot carry.
     pub fn resuming(last_event_id: &str) -> Result<Self, Error> {
         if last_event_id.contains(['\r', '\n']) {
             return Err(Error::IdBreaksLine);
         }
         if last_event_id.contains('\0') {
             return Err(Error::IdHoldsNull);
+        }
+        if !carried(last_event_id) {
+            return Err(Error::IdUnsendable);
         }
         Ok(Self {
             last_event_id: last_event_id.to_owned(),
@@ -73,8 +91,8 @@ impl Reconnect {
         })
     }
 
-    /// The last event id the stream dispatched, or `None` where it set none
-    /// or set it to nothing. It never holds a line break or NUL.
+    /// The last event id the stream dispatched that a `Last-Event-ID` header
+    /// can carry, or `None` where it set none or set it to nothing.
     #[must_use]
     pub fn last_event_id(&self) -> Option<&str> {
         Some(self.last_event_id.as_str()).filter(|id| !id.is_empty())
@@ -111,15 +129,22 @@ impl Reconnect {
         &self.last_event_id
     }
 
-    /// The id the stream dispatched last.
+    /// The id the stream dispatched last, kept where a header can carry it.
     pub(crate) fn dispatched(&mut self, id: String) {
-        self.last_event_id = id;
+        if carried(&id) {
+            self.last_event_id = id;
+        }
     }
 
     /// The reconnection time a `retry` field asked for.
     pub(crate) const fn asked(&mut self, milliseconds: u64) {
         self.retry = Some(milliseconds);
     }
+}
+
+/// Whether `id` can be sent back as the value of a `Last-Event-ID` header.
+fn carried(id: &str) -> bool {
+    Headers::unwritable(Reconnect::HEADER, id).is_none()
 }
 
 /// `wait` in whole milliseconds, where a reader takes it.
@@ -187,6 +212,20 @@ mod tests {
         assert_eq!(Reconnect::resuming("a\nb"), Err(Error::IdBreaksLine));
         assert_eq!(Reconnect::resuming("a\rb"), Err(Error::IdBreaksLine));
         assert_eq!(Reconnect::resuming("a\0b"), Err(Error::IdHoldsNull));
+        assert_eq!(Reconnect::resuming("\0\n"), Err(Error::IdBreaksLine));
+    }
+
+    #[test]
+    fn an_id_no_header_carries_is_refused_and_not_kept() {
+        for id in ["7 ", " 7", "a\u{1}b", "a\tb\t", "caf\u{e9}", "a\u{7f}"] {
+            assert_eq!(Reconnect::resuming(id), Err(Error::IdUnsendable), "{id:?}");
+            let mut kept = Reconnect::resuming("6").unwrap();
+            kept.dispatched(id.to_owned());
+            assert_eq!(kept.header(), Some(("Last-Event-ID", "6")), "{id:?}");
+        }
+        let mut kept = Reconnect::resuming("a\tb").unwrap();
+        kept.dispatched("7 8".to_owned());
+        assert_eq!(kept.last_event_id(), Some("7 8"));
     }
 
     #[test]
