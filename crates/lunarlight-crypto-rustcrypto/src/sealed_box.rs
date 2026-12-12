@@ -39,6 +39,7 @@ use subtle::ConstantTimeEq as _;
 use zeroize::Zeroizing;
 
 use crate::RustCrypto;
+use crate::reader::Reader;
 
 /// The bytes of a Poly1305 tag.
 const TAG_LENGTH: usize = 16;
@@ -93,12 +94,14 @@ fn tag(key: &[u8; BOX_KEY_LENGTH], text: &[u8]) -> [u8; TAG_LENGTH] {
 /// What `sealed` holds, opened under `key`, in a buffer moved into the
 /// secret it is answered as.
 fn opened(key: &BoxPrivateKey, sealed: &[u8]) -> Option<Secret<Vec<u8>>> {
-    let (ephemeral, rest) = sealed.split_first_chunk::<BOX_KEY_LENGTH>()?;
-    let (given, text) = rest.split_first_chunk::<TAG_LENGTH>()?;
+    let mut reader = Reader::new(sealed);
+    let ephemeral: [u8; BOX_KEY_LENGTH] = reader.array()?;
+    let given: [u8; TAG_LENGTH] = reader.array()?;
+    let text = reader.left();
     let private = key.secret().expose();
-    let secret = shared(private, ephemeral)?;
-    let (mut stream, mac) = cipher(&secret, &nonce(ephemeral, &public_of(private)));
-    let holds: bool = tag(&mac, text).ct_eq(given).into();
+    let secret = shared(private, &ephemeral)?;
+    let (mut stream, mac) = cipher(&secret, &nonce(&ephemeral, &public_of(private)));
+    let holds: bool = tag(&mac, text).ct_eq(&given).into();
     if !holds {
         return None;
     }
