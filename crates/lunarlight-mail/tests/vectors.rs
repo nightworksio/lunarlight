@@ -683,7 +683,7 @@ mod runner {
     /// The cases of `vendors/`: a provider's request, and its answer read.
     #[cfg(feature = "vendors")]
     mod vendors {
-        use lunarlight_http::{HeaderError, Headers, IdempotencyKey, Response};
+        use lunarlight_http::{Headers, IdempotencyKey, Response};
         use lunarlight_mail::vendors::{Api, Error, Extras};
         use lunarlight_secret::Secret;
         use serde::Deserialize;
@@ -727,16 +727,7 @@ mod runner {
 
         /// Why a request case is refused: by the crate, or for a header of
         /// the request it made that no client sends.
-        enum Refused {
-            Mail(Error),
-            Header(HeaderError),
-        }
-
-        impl From<Error> for Refused {
-            fn from(error: Error) -> Self {
-                Self::Mail(error)
-            }
-        }
+        type Refused = lunarlight_testkit::vectors::Refused<Error>;
 
         /// The API of `provider`, with the options a request case may set.
         fn api(
@@ -797,10 +788,7 @@ mod runner {
             if let Some(key) = &input.idempotency_key {
                 extras = extras.idempotent(&IdempotencyKey::new(key).unwrap());
             }
-            let request = api.request(message, &extras)?;
-            if let Some(fault) = request.headers.unsendable() {
-                return Err(Refused::Header(fault));
-            }
+            let request = Refused::sendable(api.request(message, &extras)?)?;
             let headers: Vec<String> = request
                 .headers
                 .iter()
@@ -866,13 +854,12 @@ mod runner {
                         Err(refused) => return json!({ "error": refused.kind() }),
                     }
                 }
-                Some("answer") => read(input).map_err(Refused::Mail),
+                Some("answer") => read(input).map_err(Refused::Crate),
                 _ => panic!("{case}: no such kind of case"),
             };
             match answer {
                 Ok(answer) => json!({ "ok": answer }),
-                Err(Refused::Mail(error)) => refused(&error),
-                Err(Refused::Header(fault)) => json!({ "error": fault.kind(), "at": fault.at() }),
+                Err(refusal) => refusal.answer(|error| refused(&error)),
             }
         }
     }
