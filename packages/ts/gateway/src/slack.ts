@@ -15,7 +15,7 @@ import {
     type HttpRequest,
     type HttpResponse,
     type Unanswered,
-    withHeaders,
+    httpRequest,
 } from '@nightworksio/lunarlight-http';
 import { quoted } from '@nightworksio/lunarlight-json';
 import {
@@ -378,17 +378,15 @@ export class Session {
 
     /** The request that asks Slack for a connection: a `POST` to `apps.connections.open`, with the app-level token as its bearer. */
     opening(): HttpRequest {
-        const bare: HttpRequest = {
+        return httpRequest({
             method: 'POST',
             url: SecretText.of(`${this.#settings.api}${OPEN}`),
-            headers: [],
-            body: undefined,
+            headers: [
+                ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
+                ['Authorization', this.#token.under('Bearer')],
+            ],
             mostBytes: MOST_ANSWER_BYTES,
-        };
-        return withHeaders(bare, [
-            ['Content-Type', SecretText.of('application/x-www-form-urlencoded')],
-            ['Authorization', this.#token.under('Bearer')],
-        ]);
+        });
     }
 
     /**
