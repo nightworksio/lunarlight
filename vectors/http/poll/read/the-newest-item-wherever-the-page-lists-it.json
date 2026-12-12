@@ -1,0 +1,76 @@
+{
+  "component": "http",
+  "case": "poll/read/the-newest-item-wherever-the-page-lists-it",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": []
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-03",
+            "2026-01-03T00:00:00Z"
+          ],
+          [
+            "01-06",
+            "2026-01-06T00:00:00Z"
+          ],
+          [
+            "01-04",
+            "2026-01-04T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-02",
+            "2026-01-02T00:00:00Z"
+          ],
+          [
+            "01-05",
+            "2026-01-05T00:00:00Z"
+          ],
+          [
+            "01-01",
+            "2026-01-01T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 2,
+      "changed": true,
+      "cut": false,
+      "newest": "1767657600000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767657600000000000",
+        "seen": [
+          "01-03",
+          "01-06",
+          "01-04",
+          "01-02",
+          "01-05",
+          "01-01"
+        ]
+      }
+    }
+  }
+}
