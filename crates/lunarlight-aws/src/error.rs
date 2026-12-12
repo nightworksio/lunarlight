@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use lunarlight_http::Credential;
+
 /// Why a request cannot be signed, or a service cannot be reached.
 ///
 /// Neither quotes what it refused. A region or a service name that is not
@@ -53,9 +55,7 @@ impl fmt::Display for Error {
             Self::Expires => {
                 "a presigned URL holds for at least a second and at most seven days"
             }
-            Self::Credentials => {
-                "the access key's id or the session token holds a character its header cannot carry as it is written"
-            }
+            Self::Credentials => Credential::REFUSED,
         })
     }
 }
@@ -83,10 +83,7 @@ mod tests {
         assert_eq!(Error::Url.kind(), "bad_url");
         assert_eq!(Error::Expires.kind(), "bad_expires");
         assert_eq!(Error::Credentials.kind(), "bad_credentials");
-        assert_eq!(
-            Error::Credentials.to_string(),
-            "the access key's id or the session token holds a character its header cannot carry as it is written"
-        );
+        assert_eq!(Error::Credentials.to_string(), Credential::REFUSED);
         assert_eq!(
             Error::Expires.to_string(),
             "a presigned URL holds for at least a second and at most seven days"

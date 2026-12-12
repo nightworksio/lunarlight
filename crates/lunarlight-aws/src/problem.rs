@@ -2,40 +2,40 @@
 //! secret that cannot be read, and a Lambda event that is not a request,
 //! explained.
 
+use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::Error;
 use crate::lambda::PayloadError;
 use crate::secrets::{SecretsError, SecretsKind};
 
-/// Each is a setting to correct: a name or a URL the application was given.
-/// Nothing was sent, so nothing changed at AWS.
+/// What it means that a request was not signed: nothing was sent.
+const UNSENT: &str = "Nothing was sent to AWS, so nothing was changed there.";
+
+/// Each is a setting to correct: a name, a URL or a credential the
+/// application was given. Nothing was sent, so nothing changed at AWS. A
+/// credential is refused as every component refuses one.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        let (what, todo) = match self {
+        let (what, means, todo) = match self {
             Self::Name => (
                 "The AWS region or service is not named as AWS names one.",
+                UNSENT,
                 "Set the region as AWS writes it, such as eu-west-1, and the service as it signs, such as dynamodb.",
             ),
             Self::Url => (
                 "The AWS endpoint is not a URL this can reach.",
+                UNSENT,
                 "Set the endpoint to an http or https URL of a host, without a login, a query or a fragment.",
             ),
             Self::Expires => (
                 "A presigned AWS URL is asked to hold for a time AWS does not honour.",
+                UNSENT,
                 "Ask for a URL that holds for at least a second and at most seven days.",
             ),
-            Self::Credentials => (
-                "The AWS access key's id or session token is not written as a header carries it.",
-                "Give the credentials as AWS issued them, with no line end, no space at either end and nothing beyond ASCII.",
-            ),
+            Self::Credentials => Credential::EXPLAINED,
         };
-        Problem::new(
-            code,
-            what,
-            "Nothing was sent to AWS, so nothing was changed there.",
-            todo,
-        )
+        Problem::new(code, what, means, todo)
     }
 }
 
@@ -125,37 +125,43 @@ mod tests {
 
     #[test]
     fn each_error_says_which_setting_to_correct() {
-        for (error, what, todo) in [
+        for (error, (what, means, todo)) in [
             (
                 Error::Name,
-                "The AWS region or service is not named as AWS names one.",
-                "Set the region as AWS writes it, such as eu-west-1, and the service as it signs, such as dynamodb.",
+                (
+                    "The AWS region or service is not named as AWS names one.",
+                    UNSENT,
+                    "Set the region as AWS writes it, such as eu-west-1, and the service as it signs, such as dynamodb.",
+                ),
             ),
             (
                 Error::Url,
-                "The AWS endpoint is not a URL this can reach.",
-                "Set the endpoint to an http or https URL of a host, without a login, a query or a fragment.",
+                (
+                    "The AWS endpoint is not a URL this can reach.",
+                    UNSENT,
+                    "Set the endpoint to an http or https URL of a host, without a login, a query or a fragment.",
+                ),
             ),
             (
                 Error::Expires,
-                "A presigned AWS URL is asked to hold for a time AWS does not honour.",
-                "Ask for a URL that holds for at least a second and at most seven days.",
+                (
+                    "A presigned AWS URL is asked to hold for a time AWS does not honour.",
+                    UNSENT,
+                    "Ask for a URL that holds for at least a second and at most seven days.",
+                ),
             ),
-            (
-                Error::Credentials,
-                "The AWS access key's id or session token is not written as a header carries it.",
-                "Give the credentials as AWS issued them, with no line end, no space at either end and nothing beyond ASCII.",
-            ),
+            (Error::Credentials, Credential::EXPLAINED),
         ] {
             let problem = error.explain(AWS);
             assert_eq!(problem.code(), AWS);
             assert_eq!(problem.what(), what);
-            assert_eq!(
-                problem.means(),
-                "Nothing was sent to AWS, so nothing was changed there."
-            );
+            assert_eq!(problem.means(), means);
             assert_eq!(problem.todo(), todo);
         }
+        assert_eq!(
+            UNSENT,
+            "Nothing was sent to AWS, so nothing was changed there."
+        );
     }
 
     #[test]
