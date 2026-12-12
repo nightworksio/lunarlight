@@ -39,8 +39,9 @@
 //!   is `{ "ok": <the span of the value the pointer names> }`, or
 //!   `{ "ok": null }` where it names none. The cases of
 //!   `pointer/resolve/rfc6901/` are the examples of RFC 6901, section 5.
-//! - `duration/…`: `input` is `{ "text", "unit" }`, `unit` being `seconds`
-//!   or `millis`. `expect` is `{ "ok": "<nanoseconds>" }`, the span of time
+//! - `duration/…`: `input` is `{ "text", "unit" }`, `unit` being the symbol
+//!   of a unit of time as `units` writes it: `ms`, `s`, `m`, `h`, `d` or
+//!   `w`. `expect` is `{ "ok": "<nanoseconds>" }`, the span of time
 //!   the document's own value counts in that unit as `Node::duration` reads
 //!   it, a whole number written as a string so that no double rounds it,
 //!   or `{ "ok": null }` where it reads none.
@@ -57,7 +58,7 @@
 mod runner {
     use lunarlight_json::{
         Document, Edits, Error, Indent, Integers, Limits, LineEnd, New, Node, Options, Pointer,
-        Step, TimeUnit, Value, parse,
+        Step, Unit, Value, parse,
     };
     use lunarlight_testkit::vectors::{Bounds, Vector};
     use serde::Deserialize;
@@ -183,11 +184,8 @@ mod runner {
             Ok(pointer(case, input))
         } else if case.starts_with("duration/") {
             parse(&input.text, &input.options()).map(|document| {
-                let unit = match input.unit.as_deref() {
-                    Some("seconds") => TimeUnit::Seconds,
-                    Some("millis") => TimeUnit::Millis,
-                    other => panic!("{other:?} is no unit"),
-                };
+                let written = input.unit.as_deref().expect("the vector names a unit");
+                let unit = Unit::read(written).expect("the vector names a unit of time");
                 json!(
                     document
                         .root()

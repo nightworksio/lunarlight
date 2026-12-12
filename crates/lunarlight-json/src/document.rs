@@ -10,8 +10,9 @@ use std::fmt;
 use std::ops::Range;
 use std::time::Duration;
 
+use lunarlight_units::time::{self, Unit};
+
 use crate::Limits;
-use crate::duration::{self, TimeUnit};
 use crate::scan::Said;
 use crate::style::Style;
 
@@ -339,29 +340,33 @@ impl<'a> Node<'a> {
     }
 
     /// The span of time a number counts in `unit`, as a service names a
-    /// wait: `1.5` seconds, `2500.5` or `1e3` milliseconds. Nothing for any
-    /// other value, a number below nothing, or one longer than a
-    /// [`Duration`] holds.
+    /// wait in a body: Discord's `retry_after` in seconds, Matrix's
+    /// `retry_after_ms` in milliseconds. Nothing for any other value, a
+    /// number below nothing, or one longer than a [`Duration`] holds.
     ///
-    /// The number is read in decimal as it is written, a fraction and an
-    /// exponent included, and a part of a nanosecond is taken as a whole
-    /// one, so that a wait is never shorter than it asks.
+    /// The number is read as it is written, in decimal, and not through a
+    /// double, as `units` reads a number of a [`Unit`] in decimal: `2500.5`
+    /// milliseconds is 2.5005 seconds exactly, and `1e3` milliseconds a
+    /// second, in every language that reads it so, and a header's wait and
+    /// a body's are read alike. A part of a nanosecond is taken as a whole
+    /// one, so that a wait is never shorter than it asks. Zero, `-0` among
+    /// its spellings, is no time at all.
     ///
     /// ```
     /// use std::time::Duration;
     ///
-    /// use lunarlight_json::{Options, Step, TimeUnit, parse};
+    /// use lunarlight_json::{Options, Step, Unit, parse};
     ///
     /// let body = parse(r#"{"retry_after_ms": 2500.5}"#, &Options::new())?;
     /// let wait = body.find(&[Step::Key("retry_after_ms")]).expect("it is there");
-    /// assert_eq!(wait.duration(TimeUnit::Millis), Some(Duration::from_micros(2_500_500)));
-    /// assert_eq!(wait.duration(TimeUnit::Seconds), Some(Duration::from_millis(2_500_500)));
+    /// assert_eq!(wait.duration(Unit::Millisecond), Some(Duration::from_micros(2_500_500)));
+    /// assert_eq!(wait.duration(Unit::Second), Some(Duration::from_millis(2_500_500)));
     /// # Ok::<(), lunarlight_json::Error>(())
     /// ```
     #[must_use]
-    pub fn duration(&self, unit: TimeUnit) -> Option<Duration> {
+    pub fn duration(&self, unit: Unit) -> Option<Duration> {
         match self.value() {
-            Value::Number(number) => duration::duration(number, unit),
+            Value::Number(number) => time::decimal(number, unit),
             _ => None,
         }
     }

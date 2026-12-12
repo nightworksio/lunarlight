@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use lunarlight_http::Response;
-use lunarlight_json::{Node, Options, Step, TimeUnit, Value, parse};
+use lunarlight_json::{Node, Options, Step, Unit, Value, parse};
 
 /// Where a service names, in the JSON body of an answer that refuses a
 /// request, how long to wait before asking again: the member at a path of
@@ -53,7 +53,7 @@ pub struct Hint {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Reads {
     /// A wait, as a number of this unit.
-    Wait(TimeUnit),
+    Wait(Unit),
     /// A refusal for the rate limit, where this string stands there.
     Limited(String),
 }
@@ -62,14 +62,14 @@ impl Hint {
     /// The number of seconds at `path`, a fraction allowed: `1.5`.
     #[must_use]
     pub fn seconds<K: Into<String>>(path: impl IntoIterator<Item = K>) -> Self {
-        Self::new(path, TimeUnit::Seconds)
+        Self::new(path, Unit::Second)
     }
 
     /// The number of milliseconds at `path`, a fraction allowed: `2500`,
     /// `2500.5`.
     #[must_use]
     pub fn millis<K: Into<String>>(path: impl IntoIterator<Item = K>) -> Self {
-        Self::new(path, TimeUnit::Millis)
+        Self::new(path, Unit::Millisecond)
     }
 
     /// An answer refused for the rate limit, whatever its status, where
@@ -101,7 +101,7 @@ impl Hint {
         }
     }
 
-    fn new<K: Into<String>>(path: impl IntoIterator<Item = K>, unit: TimeUnit) -> Self {
+    fn new<K: Into<String>>(path: impl IntoIterator<Item = K>, unit: Unit) -> Self {
         Self {
             path: path.into_iter().map(Into::into).collect(),
             reads: Reads::Wait(unit),

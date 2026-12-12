@@ -33,10 +33,10 @@ an edit is a list of byte ranges to replace.
   way to it: read within the same `Limits` as a document, written
   back escaped, resolved by `Document::pointed`, and made for any
   value by `Node::pointer`.
-- `Node::duration` reads a number as a span of time in a
-  `TimeUnit`, as a service names a wait in a body, exactly as it is
-  written in decimal and not through a double, so that `2500.5`
-  milliseconds is the same wait in every language.
+- `Node::duration` reads a number as a span of time in a `Unit`,
+  the unit of time of `units`, as a service names a wait in a body,
+  exactly as it is written in decimal and not through a double, so that
+  `2500.5` milliseconds is the same wait in every language.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
   canonical form write it, for a writer that needs nothing more, and
   `New::compact` a whole value so, its members in the order given:

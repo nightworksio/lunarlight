@@ -13,7 +13,7 @@ use std::time::Duration;
 use lunarlight_http::MediaReading;
 use lunarlight_http::Response;
 use lunarlight_http::percent::{Kept, encode};
-use lunarlight_json::{Document, Limits, Node, Options, Step, TimeUnit, Value, parse};
+use lunarlight_json::{Document, Limits, Node, Options, Step, Unit, Value, parse};
 use lunarlight_slack::Refusal;
 
 use crate::error::{Error, Kind};
@@ -338,10 +338,10 @@ const fn slack_kind(refusal: Refusal) -> Kind {
 fn waited(vendor: Vendor, read: Option<&Document<'_>>, response: &Response) -> Option<Duration> {
     // A body that is not read, or names no number of no less than nothing,
     // leaves the wait to the headers.
-    let number = |name: &str, unit: TimeUnit| member(read?, name)?.duration(unit);
+    let number = |name: &str, unit: Unit| member(read?, name)?.duration(unit);
     let named = match vendor {
-        Vendor::Discord => number("retry_after", TimeUnit::Seconds),
-        Vendor::Matrix => number("retry_after_ms", TimeUnit::Millis),
+        Vendor::Discord => number("retry_after", Unit::Second),
+        Vendor::Matrix => number("retry_after_ms", Unit::Millisecond),
         Vendor::Slack | Vendor::Teams | Vendor::Mastodon => None,
     };
     named
