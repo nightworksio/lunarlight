@@ -139,8 +139,8 @@ HTTP fixtures, and `doctor` reports.
    the exception: `problem` depends on `secret`, so `secret` cannot depend on
    `problem` even optionally (cargo refuses the cycle). The conversions of
    the L0 errors therefore live in `lunarlight-problem` itself: `SecretError`
-   always, and the errors of `glob`, `lines`, `rand`, `ip`, `cbor` and
-   `units` behind its features of those names.
+   always, and the errors of `glob`, `lines`, `rand`, `ip`, `cbor`,
+   `units` and `bytes` behind its features of those names.
    Errors are shaped one way, and the architecture test holds it: a port's
    is `<Port>Error` and a reader's is `Error`; every public error answers
    `kind() -> &'static str`, the word a vector expects; a kind is an enum
@@ -189,7 +189,7 @@ while a reader of a header never refuses for its bytes but skips the entry.
 
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named · ip · cbor · units · slack
+             named · ip · cbor · units · slack · bytes
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv
              crypto (+ crypto-rustcrypto)
@@ -280,7 +280,8 @@ none uses it.
 Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
-  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`.
+  `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`,
+  `bytes`.
 - [L1 values](.docs/spec/l1.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `sse`, `version`, `codegen`, `schedule`, `csv`,
   `crypto` and `crypto-rustcrypto`.
@@ -318,6 +319,7 @@ answer is asked through its question loop.
 | `ip` | package | package | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into a binding costs more than. |
 | `named` | package | package | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into a binding costs more than. The macro that finds a name in a closed set is Rust's alone. |
 | `cbor` | package | package | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into a binding costs more than. |
+| `bytes` | package | package | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The packages of that name are what the other packages share, internal to them: the TypeScript one reads a structure with `ByteReader`, which refuses through the caller's own refusal, and the PHP one holds no reader and passes over the vectors. |
 | `units` | package | package | no | no | A size, a length of time or a rate is a number and a unit, a few bytes read or written for each limit or each figure shown, which crossing into a binding costs more than. In PHP no engine answers lengths of time and rates, and the package passes over their vectors (`duration/`, `rate/`). |
 | `csv` | package | package | no | no | A file a person uploads or downloads, read once or written a row at a time, which crossing into a binding costs more than. |
 | `token` | package | package | no | no | A token is a few hundred bytes, made or read once for each request, which crossing into a binding costs more than; each package signs and checks with its own language's `crypto`. |
@@ -479,6 +481,7 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
+    lunarlight-bytes/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-arch/      architecture tests (2.1, manifests, vectors, versions,
                           READMEs), the table that places every crate, and a

@@ -26,9 +26,10 @@
 //!   the `glob` feature, `lunarlight_lines::Error` and `DecodeError` with
 //!   the `lines` feature, `lunarlight_rand::RandomError` with the `rand`
 //!   feature, `lunarlight_ip::Error` with the `ip` feature,
-//!   `lunarlight_cbor::Error` with the `cbor` feature and
+//!   `lunarlight_cbor::Error` with the `cbor` feature,
 //!   `lunarlight_units::Error` and `lunarlight_units::time::Error` with the
-//!   `units` feature, each off by default.
+//!   `units` feature and `lunarlight_bytes::Error` with the `bytes`
+//!   feature, each off by default.
 //! - What every problem's wording passes through: [`withheld`], which keeps a
 //!   credential out of it, [`still_failing`], for a failure that survived
 //!   being tried again, and [`plural`], for a count in a sentence.
@@ -44,6 +45,8 @@
 // sum is checked or saturating, and says why it cannot pass its bound.
 #![deny(clippy::arithmetic_side_effects)]
 
+#[cfg(feature = "bytes")]
+mod bytes;
 #[cfg(feature = "cbor")]
 mod cbor;
 mod code;

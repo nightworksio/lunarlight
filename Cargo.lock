@@ -1563,6 +1563,7 @@ dependencies = [
  "lunarlight-activitypub",
  "lunarlight-aws",
  "lunarlight-backoff",
+ "lunarlight-bytes",
  "lunarlight-cassette",
  "lunarlight-cbor",
  "lunarlight-chat",
@@ -1718,6 +1719,16 @@ dependencies = [
  "lunarlight-statement",
  "lunarlight-testkit",
  "lunarlight-webhook",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-bytes"
+version = "0.0.0"
+dependencies = [
+ "base16ct",
+ "lunarlight-testkit",
  "serde",
  "serde_json",
 ]
@@ -2381,6 +2392,7 @@ name = "lunarlight-problem"
 version = "0.0.0"
 dependencies = [
  "lunarlight-backoff",
+ "lunarlight-bytes",
  "lunarlight-cbor",
  "lunarlight-glob",
  "lunarlight-ip",

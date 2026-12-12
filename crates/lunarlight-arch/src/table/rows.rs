@@ -75,6 +75,10 @@ pub(super) const ROWS: &[Component] = &[
     // What Slack's Web API means by the error codes it answers with, which
     // `gateway` and `chat` both read. It names nothing.
     core("lunarlight-slack", Layer::Base),
+    // The bytes of a binary structure read from the front, big-endian,
+    // which `webauthn`, `crypto-rustcrypto` and `socket` read with. It names
+    // nothing.
+    core("lunarlight-bytes", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.

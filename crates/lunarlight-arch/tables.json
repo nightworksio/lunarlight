@@ -22,6 +22,7 @@
     "activitypub": "Edges",
     "aws": "Engines",
     "backoff": "Base",
+    "bytes": "Base",
     "cassette": "Proof",
     "cbor": "Base",
     "chat": "Edges",

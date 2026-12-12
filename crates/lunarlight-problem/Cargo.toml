@@ -34,6 +34,9 @@ cbor = ["dep:lunarlight-cbor"]
 # `lunarlight_units::Error` converts into a `Problem`, for the same reason
 # and off by default the same way.
 units = ["dep:lunarlight-units"]
+# `lunarlight_bytes::Error` converts into a `Problem`, for the same reason
+# and off by default the same way.
+bytes = ["dep:lunarlight-bytes"]
 
 [[bin]]
 name = "lunarlight-problem-index"
@@ -43,6 +46,7 @@ required-features = ["index"]
 [dependencies]
 # The doubling wait a `Retry` waits between its tries.
 lunarlight-backoff.workspace = true
+lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-glob = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
