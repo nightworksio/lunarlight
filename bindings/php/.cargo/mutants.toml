@@ -1,0 +1,13 @@
+# cargo-mutants, for the extension's mutants: php.yml's `extension /
+# mutants` tier over each change, and whole.yml's nightly share of every
+# one. A mutant is the library built again and the PHP suite run with it
+# (tests/suite.rs), and one no test notices fails the run, as one whose
+# tests time out does. The default build is mutated, the one a release
+# carries and the suite loads.
+#
+# Every skip is written here with its reason beside it.
+
+# `guard.rs` is compiled into the guard build alone, which the packages'
+# guard runs load and no release carries. A mutant of it is not in the
+# library the suite loads, so every one would pass unnoticed.
+exclude_globs = ["src/guard.rs"]

@@ -31,6 +31,11 @@ class Nights(unittest.TestCase):
         shards = [shard for day in range(7) for shard in whole.plan(day, NAMES)["shards"]]
         self.assertEqual(sorted(shards), list(range(whole.SHARDS)))
 
+    def test_a_week_covers_every_shard_of_the_extension_exactly_once(self):
+        shards = [shard for day in range(7) for shard in whole.plan(day, NAMES)["extension"]]
+        self.assertEqual(sorted(shards), list(range(whole.EXTENSION_SHARDS)))
+        self.assertEqual(whole.plan(4, NAMES)["extension-total"], whole.EXTENSION_SHARDS)
+
     def test_a_week_covers_every_php_job_exactly_once(self):
         jobs = [(job["package"], job["php"]) for day in range(7) for job in whole.plan(day, NAMES)["php"]]
         self.assertEqual(sorted(jobs), sorted((name, php) for name in NAMES for php in whole.PHP))
@@ -53,6 +58,7 @@ class Nights(unittest.TestCase):
             night = whole.plan(day, names)
             with self.subTest(day=day):
                 self.assertLessEqual(len(night["shards"]), parallel("mutants-whole"))
+                self.assertLessEqual(len(night["extension"]), parallel("extension-whole"))
                 self.assertTrue(night["php"])
                 self.assertLessEqual(len(night["php"]), 2 * parallel("php-whole"))
 
@@ -90,7 +96,8 @@ class Main(unittest.TestCase):
                 code, printed, _ = self.run_main(["whole.py", "2"])
             written = dict(line.split("=", 1) for line in output.read_text().splitlines())
         self.assertEqual(code, 0)
-        self.assertEqual(sorted(written), ["php", "shards", "total"])
+        self.assertEqual(sorted(written), ["extension", "extension-total", "php", "shards", "total"])
+        self.assertEqual(json.loads(written["extension"]), [2])
         self.assertEqual(json.loads(written["shards"])[:2], [2, 9])
         self.assertIn("shards=[2,9,", printed)
 

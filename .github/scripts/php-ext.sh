@@ -8,8 +8,8 @@
 # which reads every lockfile.
 #
 # usage: php-ext.sh [<step>...]
-#   fmt clippy deny vectors features coverage, in the order given.
-#   `check`, the default, is every step but features and coverage.
+#   fmt clippy deny vectors features coverage mutants, in the order given.
+#   `check`, the default, is every step but features, coverage and mutants.
 #
 # features is clippy once without the extension's features and once with
 # each alone, by cargo hack, so a component or a part a build takes alone
@@ -28,6 +28,14 @@
 # (coverage.sh), so they are left out here. It builds the extension once
 # more, so `check` leaves it out and CI runs it as a tier of its own. It
 # needs what vectors needs, and cargo-llvm-cov.
+#
+# mutants is every mutant of the extension, made in place, each the library
+# built again and that suite run with it, as php.yml's mutants tier and
+# whole.yml's nightly share make them (kit-mutants.sh), with the skips of
+# bindings/php/.cargo/mutants.toml. Each test runs under a bound of memory
+# (bounded.sh), which the PHP it starts is held to as well. It rewrites the
+# sources while it runs, so `check` leaves it out. It needs what vectors
+# needs, and cargo-mutants.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -60,6 +68,7 @@ step() {
       cargo llvm-cov "${manifest[@]}" --locked --fail-under-lines 100 --show-missing-lines \
         --ignore-filename-regex "^${PWD}/(crates|bindings/bridge)/"
       ;;
+    mutants) (cd bindings/php && ../../.github/scripts/kit-mutants.sh cargo mutants --in-place --no-shuffle) ;;
     check) for each in fmt clippy deny vectors; do step "$each"; done ;;
     *)
       echo "php-ext: there is no step ${name}" >&2
