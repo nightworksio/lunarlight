@@ -26,7 +26,7 @@ are written once here, for `Language::Rust`, `Language::TypeScript`,
   can end early.
 
 The answers are in `vectors/codegen/`, for every implementation that
-reads them, and the PHP and TypeScript packages give the same.
+reads them, and the TypeScript package gives the same.
 
 ```rust
 use lunarlight_codegen::{Casing, Language, Place, Style, Writer};
