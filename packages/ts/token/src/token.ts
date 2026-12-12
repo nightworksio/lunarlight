@@ -1,17 +1,12 @@
 // The token itself, which never prints.
 
+import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
 import { base64url } from '@nightworksio/lunarlight-crypto';
-import type { Random } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { Secret, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
 import { RANDOM_BYTES } from './bounds.ts';
 import { TokenError } from './error.ts';
 import { Hash } from './hash.ts';
-
-/** The host's source of random bytes. */
-const HOST: Random = (bytes) => {
-    crypto.getRandomValues(bytes);
-};
 
 /**
  * `count` bytes from `random`, the host's own where none is given; refused as `unrandom` where it
@@ -20,7 +15,7 @@ const HOST: Random = (bytes) => {
 export function drawn(random: Random | undefined, count: number): Uint8Array<ArrayBuffer> {
     const bytes = new Uint8Array(count);
     try {
-        (random ?? HOST)(bytes);
+        (random ?? HOST_RANDOM)(bytes);
     } catch (error) {
         throw new TokenError('unrandom', String(error));
     }
