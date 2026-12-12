@@ -2,10 +2,8 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-
 use crate::algorithm::{Curve, KeyKind};
+use crate::base64url::encode_base64url;
 use crate::der::{self, BIT_STRING, NULL, OID, Reader, SEQUENCE};
 use crate::error::{KeyError, Reason};
 use crate::pem;
@@ -412,16 +410,15 @@ impl PublicKey {
     /// caller's to add.
     #[must_use]
     pub fn to_jwk(&self) -> Option<String> {
-        let encoded = |bytes: &[u8]| URL_SAFE_NO_PAD.encode(bytes);
         match &self.0 {
             Public::Ed25519(key) => Some(format!(
                 r#"{{"crv":"Ed25519","kty":"OKP","x":"{}"}}"#,
-                encoded(key)
+                encode_base64url(key)
             )),
             Public::Rsa { modulus, exponent } => Some(format!(
                 r#"{{"e":"{}","kty":"RSA","n":"{}"}}"#,
-                encoded(exponent),
-                encoded(modulus)
+                encode_base64url(exponent),
+                encode_base64url(modulus)
             )),
             Public::Ec { curve, point } => {
                 let (x, y) = point
@@ -431,8 +428,8 @@ impl PublicKey {
                 Some(format!(
                     r#"{{"crv":"{}","kty":"EC","x":"{}","y":"{}"}}"#,
                     curve.jwk(),
-                    encoded(x),
-                    encoded(y)
+                    encode_base64url(x),
+                    encode_base64url(y)
                 ))
             }
             Public::MlDsa { .. } => None,

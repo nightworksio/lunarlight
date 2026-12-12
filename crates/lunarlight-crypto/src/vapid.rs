@@ -33,15 +33,13 @@
 use std::fmt;
 use std::time::Duration;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
 use crate::algorithm::{Algorithm, Curve, KeyKind};
-use crate::base64url::decode_base64url;
+use crate::base64url::{decode_base64url, encode_base64url};
 use crate::error::{CryptoError, KeyError, Reason};
 use crate::jws;
 use crate::port::Signer;
@@ -178,7 +176,7 @@ impl VapidKey {
         Ok(Self {
             private,
             public,
-            written: URL_SAFE_NO_PAD.encode(point),
+            written: encode_base64url(&point),
         })
     }
 
@@ -208,7 +206,7 @@ impl VapidKey {
         Ok(Self {
             private,
             public,
-            written: URL_SAFE_NO_PAD.encode(point),
+            written: encode_base64url(&point),
         })
     }
 

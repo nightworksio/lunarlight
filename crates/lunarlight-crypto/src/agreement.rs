@@ -16,12 +16,10 @@
 
 use std::fmt;
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
 
-use crate::base64url::decode_base64url;
+use crate::base64url::{decode_base64url, encode_base64url};
 use crate::error::{KeyError, Reason};
 
 /// The bytes of a public point on P-256 with both of its coordinates:
@@ -82,7 +80,7 @@ impl AgreementPublicKey {
     /// The point in base64url without padding, as `p256dh` is written.
     #[must_use]
     pub fn to_base64url(&self) -> String {
-        URL_SAFE_NO_PAD.encode(self.0)
+        encode_base64url(&self.0)
     }
 }
 

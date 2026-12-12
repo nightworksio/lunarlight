@@ -13,9 +13,9 @@ fn coordinate(name: &str) -> String {
 /// RFC 7515 A.3's public point, in base64url.
 fn point() -> String {
     let mut point = vec![0x04];
-    point.extend(URL_SAFE_NO_PAD.decode(coordinate("x")).unwrap());
-    point.extend(URL_SAFE_NO_PAD.decode(coordinate("y")).unwrap());
-    URL_SAFE_NO_PAD.encode(point)
+    point.extend(decode_base64url(&coordinate("x")).unwrap());
+    point.extend(decode_base64url(&coordinate("y")).unwrap());
+    encode_base64url(&point)
 }
 
 /// RFC 7515 A.3's key, from the pair, named `vapid`.
@@ -58,7 +58,7 @@ fn a_key_of_another_kind_signs_no_token() {
 
 #[test]
 fn a_key_written_without_its_point_is_unpaired() {
-    let scalar = URL_SAFE_NO_PAD.decode(coordinate("d")).unwrap();
+    let scalar = decode_base64url(&coordinate("d")).unwrap();
     let mut key = vec![0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20];
     key.extend(&scalar);
     let mut der = vec![0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07];
@@ -76,7 +76,7 @@ fn the_pair_is_written_into_a_key_that_carries_its_point() {
     assert_eq!(key.private().name(), Some("vapid"));
     assert_eq!(
         key.private().ec_point(),
-        Some(URL_SAFE_NO_PAD.decode(point()).unwrap())
+        Some(decode_base64url(&point()).unwrap())
     );
     assert_eq!(
         VapidKey::new(key.private().clone()).unwrap().public(),
@@ -93,14 +93,14 @@ fn a_pair_that_is_not_one_is_refused_naming_the_secret_where_it_is_the_scalar() 
     };
     assert_eq!(refused("not base64url!", &scalar), (Reason::Encoding, None));
     assert_eq!(refused("BAAA", &scalar), (Reason::Invalid, None));
-    let compressed = URL_SAFE_NO_PAD.encode([0x02; 33]);
+    let compressed = encode_base64url(&[0x02; 33]);
     assert_eq!(refused(&compressed, &scalar), (Reason::Unsupported, None));
     let named = Some("vapid".to_owned());
     let bad = Secret::named("vapid", "not base64url!".to_owned());
     assert_eq!(refused(&point(), &bad), (Reason::Encoding, named.clone()));
-    let short = Secret::named("vapid", URL_SAFE_NO_PAD.encode([1; 31]));
+    let short = Secret::named("vapid", encode_base64url(&[1; 31]));
     assert_eq!(refused(&point(), &short), (Reason::Invalid, named));
-    let unnamed = Secret::new(URL_SAFE_NO_PAD.encode([1; 33]));
+    let unnamed = Secret::new(encode_base64url(&[1; 33]));
     assert_eq!(refused(&point(), &unnamed), (Reason::Invalid, None));
 }
 
@@ -248,8 +248,8 @@ fn a_token_is_the_header_and_the_claims_signed_with_es256() {
     assert_eq!(read.payload(), claims.payload().as_bytes());
     let expected = format!(
         "{}.{}",
-        URL_SAFE_NO_PAD.encode(HEADER),
-        URL_SAFE_NO_PAD.encode(claims.payload())
+        encode_base64url(HEADER.as_bytes()),
+        encode_base64url(claims.payload().as_bytes())
     );
     assert_eq!(read.signing_input(), expected);
     assert_eq!(read.signature(), format!("signed:{expected}").as_bytes());

@@ -1,7 +1,16 @@
-//! base64url without padding, read in the one spelling it is written in.
+//! base64url without padding, written in its one spelling and read in that
+//! spelling alone.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+/// `bytes` in base64url without padding: the one spelling
+/// [`decode_base64url`] reads back, as a JWS, a JWK and Web Push write
+/// bytes.
+#[must_use]
+pub fn encode_base64url(bytes: &[u8]) -> String {
+    URL_SAFE_NO_PAD.encode(bytes)
+}
 
 /// The bytes `text` writes in base64url without padding, where it writes
 /// them as an encoder does: no padding, no other character, and no bit set
@@ -19,6 +28,19 @@ pub fn decode_base64url(text: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base64url_is_written_without_padding_in_the_url_alphabet() {
+        assert_eq!(encode_base64url(&[0xfb, 0xff]), "-_8");
+        assert_eq!(encode_base64url(&[]), "");
+        assert_eq!(encode_base64url(b"any"), "YW55");
+        for bytes in [&b""[..], b"a", b"ab", b"abc", &[0xfb, 0xef, 0xbe]] {
+            assert_eq!(
+                decode_base64url(&encode_base64url(bytes)).as_deref(),
+                Some(bytes)
+            );
+        }
+    }
 
     #[test]
     fn base64url_is_read_in_its_one_spelling() {

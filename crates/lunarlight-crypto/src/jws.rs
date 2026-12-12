@@ -42,12 +42,12 @@
 use std::fmt;
 
 use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use base64::engine::general_purpose::STANDARD;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
 use crate::algorithm::Algorithm;
-use crate::base64url::decode_base64url;
+use crate::base64url::{decode_base64url, encode_base64url};
 use crate::error::CryptoError;
 use crate::jwk::{Jwk, JwkSet};
 use crate::port::{Signer, Verifier};
@@ -147,18 +147,14 @@ impl std::error::Error for JwsError {}
 /// same token from every language writes the same bytes.
 #[must_use]
 pub fn signing_input(header: &[u8], payload: &[u8]) -> String {
-    format!(
-        "{}.{}",
-        URL_SAFE_NO_PAD.encode(header),
-        URL_SAFE_NO_PAD.encode(payload)
-    )
+    format!("{}.{}", encode_base64url(header), encode_base64url(payload))
 }
 
 /// The token of `signing_input` and `signature`: the input, a dot, and the
 /// signature in base64url.
 #[must_use]
 pub fn compact(signing_input: &str, signature: &[u8]) -> String {
-    format!("{signing_input}.{}", URL_SAFE_NO_PAD.encode(signature))
+    format!("{signing_input}.{}", encode_base64url(signature))
 }
 
 /// The token of `header` and `payload`, signed by `signer` with `key` under

@@ -26,10 +26,6 @@ impl Verifier for Fake {
     }
 }
 
-fn b64(bytes: &[u8]) -> String {
-    URL_SAFE_NO_PAD.encode(bytes)
-}
-
 /// A token of `header` and `payload` as JSON, and `signature`.
 fn token(header: &str, payload: &str, signature: &[u8]) -> String {
     compact(
@@ -79,7 +75,7 @@ fn a_token_is_signed_through_the_signer_and_held_as_a_secret() {
     let signed = answered(sign(&Constant, Algorithm::HmacSha256, key, b"{}", b"{}")).unwrap();
     assert_eq!(
         signed.expose(),
-        &format!("e30.e30.{}", b64(b"signed:e30.e30"))
+        &format!("e30.e30.{}", encode_base64url(b"signed:e30.e30"))
     );
     assert!(!format!("{signed:?}").contains("e30"));
     let refused = answered(sign(&Constant, Algorithm::Ed25519, key, b"{}", b"{}"));
@@ -94,12 +90,10 @@ fn a_published_token_is_read_into_its_parts() {
         let read = Compact::read(&written).unwrap();
         assert_eq!(read.signing_input(), input);
         let (head, body) = input.split_once('.').unwrap();
-        assert_eq!(read.payload(), URL_SAFE_NO_PAD.decode(body).unwrap());
+        assert_eq!(read.payload(), decode_base64url(body).unwrap());
         assert_eq!(
             read.signature(),
-            URL_SAFE_NO_PAD
-                .decode(member(fixture, "signature"))
-                .unwrap()
+            decode_base64url(&member(fixture, "signature")).unwrap()
         );
         let named = Algorithm::from_jws(&member(fixture, "algorithm")).unwrap();
         assert_eq!(read.algorithm(&Algorithm::ALL), Ok(named), "{head}");
