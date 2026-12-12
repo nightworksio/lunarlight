@@ -161,7 +161,7 @@ mod item;
 #[cfg(test)]
 mod runner {
     use lunarlight_forge::{Api, Error, Forge, Limits, Repository, Token};
-    use lunarlight_http::{HeaderError, Headers, Response};
+    use lunarlight_http::{Headers, Response};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, without_seams};
     use serde::Deserialize;
@@ -265,16 +265,7 @@ mod runner {
 
     /// Why a case is refused: by the crate, or for a header of the request
     /// it made that no client sends.
-    enum Refused {
-        Forge(Error),
-        Header(HeaderError),
-    }
-
-    impl From<Error> for Refused {
-        fn from(error: Error) -> Self {
-            Self::Forge(error)
-        }
-    }
+    type Refused = lunarlight_testkit::vectors::Refused<Error>;
 
     fn answer(case: &str, input: Input) -> Result<Json, Refused> {
         let mut kinds = case.split('/');
@@ -297,10 +288,7 @@ mod runner {
             }
             Some("request") => {
                 let repository = repository(&input)?;
-                let request = flow(&repository, input.call.unwrap())?.first();
-                if let Some(fault) = request.headers.unsendable() {
-                    return Err(Refused::Header(fault));
-                }
+                let request = Refused::sendable(flow(&repository, input.call.unwrap())?.first())?;
                 let headers: Vec<String> = request
                     .headers
                     .iter()
@@ -380,10 +368,7 @@ mod runner {
                 let input: Input = serde_json::from_value(vector.input).unwrap();
                 let answer = match answer(&vector.case, input) {
                     Ok(answer) => json!({ "ok": answer }),
-                    Err(Refused::Forge(error)) => json!({ "error": error.kind() }),
-                    Err(Refused::Header(fault)) => {
-                        json!({ "error": fault.kind(), "at": fault.at() })
-                    }
+                    Err(refused) => refused.answer(|error| json!({ "error": error.kind() })),
                 };
                 (vector.expect, answer)
             },
