@@ -25,7 +25,7 @@ fn a_registration_begins_with_a_challenge_and_the_options_that_ask_for_a_passkey
             &[excluded.clone(), reachable],
         )
         .unwrap();
-    let id = crate::encoding::encoded(excluded.id());
+    let id = URL_SAFE_NO_PAD.encode(excluded.id());
     assert_eq!(
         options(&begun),
         json!({
@@ -35,7 +35,7 @@ fn a_registration_begins_with_a_challenge_and_the_options_that_ask_for_a_passkey
                 "residentKey": "required",
                 "userVerification": "required",
             },
-            "challenge": crate::encoding::encoded(&[7; 32]),
+            "challenge": URL_SAFE_NO_PAD.encode([7; 32]),
             "excludeCredentials": [
                 { "id": id, "type": "public-key" },
                 { "id": id, "transports": ["usb"], "type": "public-key" },
@@ -60,7 +60,7 @@ fn a_registration_begins_with_a_challenge_and_the_options_that_ask_for_a_passkey
         ceremony.to_json(),
         format!(
             r#"{{"challenge":"{}","issued":1800000000,"type":"registration","user":"dXNlcg"}}"#,
-            crate::encoding::encoded(&[7; 32])
+            URL_SAFE_NO_PAD.encode([7; 32])
         )
     );
     assert_eq!(
@@ -89,8 +89,8 @@ fn an_authentication_begins_with_the_passkeys_it_allows_or_none() {
     assert_eq!(
         options(&begun),
         json!({
-            "allowCredentials": [{ "id": crate::encoding::encoded(record.id()), "type": "public-key" }],
-            "challenge": crate::encoding::encoded(&[9; 32]),
+            "allowCredentials": [{ "id": URL_SAFE_NO_PAD.encode(record.id()), "type": "public-key" }],
+            "challenge": URL_SAFE_NO_PAD.encode([9; 32]),
             "rpId": "example.org",
             "timeout": 300_000,
             "userVerification": "required",
@@ -112,7 +112,7 @@ fn an_authentication_begins_with_the_passkeys_it_allows_or_none() {
         anyone.ceremony().to_json(),
         format!(
             r#"{{"allowed":[],"challenge":"{}","issued":1800000000,"type":"authentication"}}"#,
-            crate::encoding::encoded(&[9; 32])
+            URL_SAFE_NO_PAD.encode([9; 32])
         )
     );
 }
@@ -179,8 +179,8 @@ fn a_ceremony_is_not_begun_for_a_user_out_of_bounds_too_many_passkeys_or_no_rand
 
 #[test]
 fn a_ceremony_that_cannot_be_read_back_is_refused() {
-    let challenge = crate::encoding::encoded(&[1; 16]);
-    let id = crate::encoding::encoded(&[2; MOST_ID_BYTES]);
+    let challenge = URL_SAFE_NO_PAD.encode([1; 16]);
+    let id = URL_SAFE_NO_PAD.encode([2; MOST_ID_BYTES]);
     let good = [
         format!(
             r#"{{"challenge":"{challenge}","issued":-5,"type":"registration","user":"dQ","more":1}}"#
@@ -191,7 +191,7 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
         ),
         format!(
             r#"{{"allowed":["{id}"],"challenge":"{}","issued":0,"type":"authentication"}}"#,
-            crate::encoding::encoded(&[1; 64])
+            URL_SAFE_NO_PAD.encode([1; 64])
         ),
     ];
     // As many passkeys as are listed, and a ceremony of the most bytes,
@@ -214,11 +214,11 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
         "{".to_owned(),
         format!(
             r#"{{"challenge":"{}","issued":0,"type":"registration","user":"dQ"}}"#,
-            crate::encoding::encoded(&[1; 15])
+            URL_SAFE_NO_PAD.encode([1; 15])
         ),
         format!(
             r#"{{"challenge":"{}","issued":0,"type":"registration","user":"dQ"}}"#,
-            crate::encoding::encoded(&[1; MOST_CHALLENGE_BYTES + 1])
+            URL_SAFE_NO_PAD.encode([1; MOST_CHALLENGE_BYTES + 1])
         ),
         format!(r#"{{"challenge":"{challenge}=","issued":0,"type":"registration","user":"dQ"}}"#),
         format!(r#"{{"challenge":"{challenge}","issued":0.5,"type":"registration","user":"dQ"}}"#),
@@ -238,7 +238,7 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
         format!(r#"{{"challenge":"{challenge}","issued":0,"type":"registration"}}"#),
         format!(
             r#"{{"challenge":"{challenge}","issued":0,"type":"registration","user":"{}"}}"#,
-            crate::encoding::encoded(&[1; MOST_CHALLENGE_BYTES + 1])
+            URL_SAFE_NO_PAD.encode([1; MOST_CHALLENGE_BYTES + 1])
         ),
         format!(r#"{{"challenge":"{challenge}","issued":0,"type":"authentication"}}"#),
         format!(
@@ -246,7 +246,7 @@ fn a_ceremony_that_cannot_be_read_back_is_refused() {
         ),
         format!(
             r#"{{"allowed":["{}"],"challenge":"{challenge}","issued":0,"type":"authentication"}}"#,
-            crate::encoding::encoded(&[2; MOST_ID_BYTES + 1])
+            URL_SAFE_NO_PAD.encode([2; MOST_ID_BYTES + 1])
         ),
         format!(
             r#"{{"allowed":[{ids}],"challenge":"{challenge}","issued":0,"type":"authentication"}}"#
@@ -291,7 +291,7 @@ fn a_challenge_issued_ahead_of_now_stands_only_within_the_skew() {
     let latest = jiff::Timestamp::MAX.as_second();
     let last = format!(
         r#"{{"challenge":"{}","issued":{latest},"type":"registration","user":"dQ"}}"#,
-        crate::encoding::encoded(&[1; 16])
+        URL_SAFE_NO_PAD.encode([1; 16])
     );
     let last = Ceremony::from_json(last.as_bytes()).unwrap();
     assert_eq!(last.stands(MOST_LIFETIME, jiff::Timestamp::MAX), Ok(()));
@@ -312,7 +312,7 @@ fn a_begun_ceremony_shows_neither_its_challenge_nor_its_user() {
             now().as_second()
         )
     );
-    let challenge = crate::encoding::encoded(&[0xab; CHALLENGE_LENGTH]);
+    let challenge = URL_SAFE_NO_PAD.encode([0xab; CHALLENGE_LENGTH]);
     for held in [challenge.as_str(), "ada@example.org", "Ada", "aGFuZGxl"] {
         assert!(begun.options().contains(held), "{held}");
         assert!(!shown.contains(held), "{held}");

@@ -1,9 +1,10 @@
 //! The client data: what the browser says of the ceremony it ran, which
 //! the authenticator signs the hash of.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::Value;
 
-use crate::encoding::encoded;
 use crate::error::{Error, Kind};
 use crate::party::RelyingParty;
 
@@ -55,7 +56,7 @@ impl RelyingParty {
         if written != type_ {
             return Err(Kind::Type.into());
         }
-        if said != encoded(challenge) {
+        if said != URL_SAFE_NO_PAD.encode(challenge) {
             return Err(Kind::Challenge.into());
         }
         if !self.origins.iter().any(|configured| configured == origin) {

@@ -1,7 +1,8 @@
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::json;
 
 use super::*;
-use crate::encoding::encoded;
 
 /// A registration's JSON, `more` merged into its top level and `inner`
 /// into its `response`.
@@ -14,8 +15,8 @@ fn registration(more: &Value, inner: &Value) -> Vec<u8> {
             "authenticatorAttachment": "platform",
             "clientExtensionResults": {},
             "response": {
-                "clientDataJSON": encoded(b"{}"),
-                "attestationObject": encoded(&[0xa0]),
+                "clientDataJSON": URL_SAFE_NO_PAD.encode(b"{}"),
+                "attestationObject": URL_SAFE_NO_PAD.encode([0xa0]),
                 "transports": ["internal", "hybrid"],
             },
         }),
@@ -33,9 +34,9 @@ fn authentication(more: &Value, inner: &Value) -> Vec<u8> {
             "rawId": "AQID",
             "type": "public-key",
             "response": {
-                "clientDataJSON": encoded(b"{}"),
-                "authenticatorData": encoded(&[1; 37]),
-                "signature": encoded(&[2; 70]),
+                "clientDataJSON": URL_SAFE_NO_PAD.encode(b"{}"),
+                "authenticatorData": URL_SAFE_NO_PAD.encode([1; 37]),
+                "signature": URL_SAFE_NO_PAD.encode([2; 70]),
                 "userHandle": "dXNlcg",
             },
         }),

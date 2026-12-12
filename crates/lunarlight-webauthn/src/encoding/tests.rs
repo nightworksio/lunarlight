@@ -1,12 +1,6 @@
 use super::*;
 
 #[test]
-fn base64url_is_written_in_its_one_spelling() {
-    assert_eq!(encoded(&[0xfb, 0xff]), "-_8");
-    assert_eq!(encoded(&[]), "");
-}
-
-#[test]
 fn an_aaguid_is_written_as_a_uuid_in_lower_case() {
     let bytes: [u8; 16] = core::array::from_fn(|at| u8::try_from(at * 17).unwrap());
     let text = uuid_text(&bytes);

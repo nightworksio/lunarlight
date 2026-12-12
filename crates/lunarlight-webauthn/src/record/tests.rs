@@ -24,7 +24,7 @@ fn a_record_is_written_as_json_in_the_order_of_its_names_and_read_back() {
         json,
         format!(
             r#"{{"aaguid":"8446ccb9-ab1d-b374-750b-2367ff6f3a1f","algorithm":-7,"attestation":"none","backup_eligible":true,"backup_state":true,"discoverable":null,"format":"none","id":"-R85HbTJsv3g6nAYnLo_tj9Xm6YSKzOtlP8-wzAIS-Q","key":"{}","sign_count":0,"transports":[],"user":"dXNlcg","uv_initialized":false}}"#,
-            crate::encoding::encoded(record.key())
+            URL_SAFE_NO_PAD.encode(record.key())
         )
     );
     assert_eq!(
@@ -95,7 +95,7 @@ fn a_member_a_record_does_not_write_is_passed_over_and_one_it_needs_is_not() {
     }
     // The key with a byte after it is no longer the key alone.
     let longer = [record_key(), vec![0]].concat();
-    let json = changed("key", Some(json!(crate::encoding::encoded(&longer))));
+    let json = changed("key", Some(json!(URL_SAFE_NO_PAD.encode(&longer))));
     assert_eq!(
         CredentialRecord::from_json(&json).unwrap_err().kind(),
         "record"
