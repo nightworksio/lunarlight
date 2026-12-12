@@ -579,7 +579,7 @@ side where their files are disjoint.
 What the projects that build on Lunarlight ask for next, each box with
 the owner's choices, is in a file of its own part:
 
-- [P9.1 to P9.47](.docs/todo/features.md): new components and modules.
+- [P9.1 to P9.48](.docs/todo/features.md): new components and modules.
 
 ---
 

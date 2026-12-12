@@ -681,6 +681,20 @@ the architecture table lands with the crate.
       is atomic only as the wrapper makes it. A host with no such object
       would make it a port of its own.
 
+- [ ] **P9.48 Four more a consumer's move needs.** (agent:
+      `lunarlight-extractor`, M) Asked 2026-12-12, each opt-in with the
+      defaults unchanged:
+      - oauth: `Held::current_at(Timestamp)`, whether a held token is
+        current at a time the caller gives, with no clock port.
+      - aws: the signature `Signer` writes is a secret with a name of its
+        own, so a caller holds it by that name.
+      - store-dynamodb: a store made with the run's nonce given, as
+        fastly-kv's generations are made with no `Random`.
+      - oauth: a preview of a grant's request with its secrets left
+        empty, written as bytes of a type that is no `Request`, so no
+        `Http` can send it; the request itself still refuses an empty
+        secret.
+
 Not now, each with what would change that:
 
 - **Invoices, OData and uploads.** Domain pieces more than plumbing; each

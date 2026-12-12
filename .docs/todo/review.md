@@ -478,3 +478,24 @@ holds what a fixer needs.
 - [ ] **Q17.13 The PHP http runner says what it passes over.** (S) It
       answers neither `credential/` nor `next/` and its doc comment does
       not say so. Change: name them in `PASSED_OVER` with why.
+- [ ] **Q17.14 webhook writes a delivery id into a header unchecked.**
+      (agent: `lunarlight-webhook`, S; first, it is a hole) `sign`
+      checks a caller's delivery id only for empty and `.`, so a CR or
+      LF in it writes a second header, in Rust and TS. Change: the id is
+      held to http's header rule (`Headers::unwritable`, Q17.3) when it
+      is given, with vectors in every language.
+- [ ] **Q17.15 One instant to the nanosecond in TS.** (S) http's
+      `Timestamp` is a `[seconds, nanos]` pair and ical's instants are a
+      `bigint` of nanoseconds since 1970. Change: one `bigint` form in
+      `bytes`, as `Temporal.Instant` holds it, with http's moved onto it.
+- [ ] **Q17.16 Copies the Q17 work left.** (S)
+      `Credential::new(..).is_ok()` used as a yes or no in forge and
+      oauth (and try/catch twice in TS): `Credential::holds`. A host name
+      with a port read by oci and activitypub alike: one reader. Waits
+      turned from nanoseconds to milliseconds in seven TS packages: one
+      units helper. The same `enum Refused { Crate, Header }` in three
+      Rust vector runners.
+
+Q17.3's stricter reading of a cassette's header values stays in format
+v1: no recorder writes such a value and no client could send one (the
+owner was asked on 2026-12-12 and may yet decide otherwise).
