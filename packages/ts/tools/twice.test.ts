@@ -14,11 +14,16 @@
 // order: a copy whose locals are renamed is the same body. Every other name is kept, so is every
 // literal, and statements are read in their order. A call of a function or a method of the same
 // file, through its name or `this.`, is written as the callee's body: a helper of one file is often
-// named as another's, `read` or `parse`, and does another thing.
+// named as another's, `read` or `parse`, and does another thing. A constant of a file's own level
+// is written as its value, so that two files that each read a table of their own the same way,
+// `return WORDS[reason]`, are not one body.
 //
-// A body below `FLOOR` tokens is passed over, since a one-line accessor is the same wherever it is
-// written and says nothing. Two functions of one file are passed over too: there the second sits
-// beside the first.
+// A body below `FLOOR` tokens is passed over, since a one-line accessor, constructor or fixture of
+// a test is the same wherever it is written and says nothing. A helper, a function of a file's own
+// level under a package's `src/`, is compared from `HELPER_FLOOR`: one line of it, as the host's
+// source of random bytes is, is what another package would call, and a second copy of it is a
+// second place to mend. Two functions of one file are passed over too: there the second sits beside
+// the first.
 //
 // `twice.txt` is a list of groups, each opened by comment lines that say why its copies are there,
 // and then one `file:name` a line; comment lines with no label after them say what the list is. A
@@ -38,6 +43,9 @@ const here = join(import.meta.dirname, '..');
 /** The fewest tokens of a body, in its normal form, that are compared. */
 const FLOOR = 20;
 
+/** The fewest tokens of a helper's body, a function of a file's own level under `src/`, compared. */
+const HELPER_FLOOR = 8;
+
 /** The groups of copies known, each with why it is there. */
 const KNOWN = 'packages/ts/tools/twice.txt';
 
@@ -51,6 +59,8 @@ interface Compared {
     readonly line: number;
     /** The body in its normal form. */
     readonly body: readonly string[];
+    /** Whether it is a helper, a function of a file's own level under a package's `src/`. */
+    readonly helper: boolean;
 }
 
 /** One group of the list: why its copies are there, and their labels. */
@@ -118,16 +128,21 @@ function functionsOf(file: string, text: string): Compared[] {
             visit(child, undefined);
         });
     };
+    const values = new Map<string, string>();
     for (const statement of tree.statements) {
         if (ts.isVariableStatement(statement)) {
             for (const declaration of statement.declarationList.declarations) {
                 const set = declaration.initializer;
-                if (
-                    ts.isIdentifier(declaration.name) &&
-                    set !== undefined &&
-                    (ts.isArrowFunction(set) || ts.isFunctionExpression(set))
-                ) {
+                if (!ts.isIdentifier(declaration.name) || set === undefined) {
+                    continue;
+                }
+                if (ts.isArrowFunction(set) || ts.isFunctionExpression(set)) {
                     add(declaration.name.text, declaration.name.text, set, false);
+                } else {
+                    values.set(
+                        declaration.name.text,
+                        mark([tokensOf(set, tree).map((token) => token.getText(tree))]),
+                    );
                 }
             }
         }
@@ -138,12 +153,7 @@ function functionsOf(file: string, text: string): Compared[] {
         for (const each of found.filter((one) => one.method === method)) {
             bodies.set(each.simple, [...(bodies.get(each.simple) ?? []), each.body]);
         }
-        return new Map(
-            [...bodies].map(([name, all]) => [
-                name,
-                createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16),
-            ]),
-        );
+        return new Map([...bodies].map(([name, all]) => [name, mark(all)]));
     };
     const [free, methods] = [marks(false), marks(true)];
     const seen = new Map<string, number>();
@@ -156,7 +166,8 @@ function functionsOf(file: string, text: string): Compared[] {
             file,
             name,
             line: each.line,
-            body: resolved(each.body, free, methods),
+            body: resolved(each.body, free, methods, values),
+            helper: !each.method && /(?:^|\/)[^/]+\/src\//.test(file),
         };
     });
 }
@@ -217,20 +228,6 @@ function normal(node: Declared, tree: ts.SourceFile): string[] {
         }
         return `$${String(places.get(name))}`;
     };
-    const written: string[] = [];
-    const leaves = (child: ts.Node): void => {
-        if (ts.isJSDoc(child)) {
-            return;
-        }
-        const children = child.getChildren(tree);
-        if (children.length > 0) {
-            children.forEach(leaves);
-        } else if (ts.isIdentifier(child) && names.has(child.text) && !member(child)) {
-            written.push(place(child.text));
-        } else if (child.getWidth(tree) > 0) {
-            written.push(child.getText(tree));
-        }
-    };
     const order = (child: ts.Node): void => {
         if (ts.isParameter(child) || ts.isBindingElement(child)) {
             order(child.name);
@@ -243,23 +240,55 @@ function normal(node: Declared, tree: ts.SourceFile): string[] {
     node.parameters.forEach((parameter) => {
         order(parameter.name);
     });
-    if (node.body !== undefined) {
-        leaves(node.body);
-    }
-    return written;
+    return node.body === undefined
+        ? []
+        : tokensOf(node.body, tree).map((token) =>
+              ts.isIdentifier(token) && names.has(token.text) && !member(token)
+                  ? place(token.text)
+                  : token.getText(tree),
+          );
 }
 
-/** A body with each call of a function or a method of its own file written as the callee's mark. */
+/** A short mark of what `parts` are, which two of the same parts share. */
+function mark(parts: readonly (readonly string[])[]): string {
+    return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 16);
+}
+
+/** The tokens of `node`, in their order, without comments. */
+function tokensOf(node: ts.Node, tree: ts.SourceFile): ts.Node[] {
+    const found: ts.Node[] = [];
+    const leaves = (child: ts.Node): void => {
+        if (ts.isJSDoc(child)) {
+            return;
+        }
+        const children = child.getChildren(tree);
+        if (children.length > 0) {
+            children.forEach(leaves);
+        } else if (child.getWidth(tree) > 0) {
+            found.push(child);
+        }
+    };
+    leaves(node);
+    return found;
+}
+
+/**
+ * A body with each call of a function or a method of its own file written as the callee's mark,
+ * and each constant of its file's own level as the mark of its value: each file's own table read
+ * the same way is not one body.
+ */
 function resolved(
     body: readonly string[],
     free: ReadonlyMap<string, string>,
     methods: ReadonlyMap<string, string>,
+    values: ReadonlyMap<string, string>,
 ): string[] {
     return body.map((token, at) => {
-        if (body[at + 1] !== '(') {
-            return token;
-        }
         const [before, owner] = [body[at - 1] ?? '', body[at - 2] ?? ''];
+        if (body[at + 1] !== '(') {
+            const value = before === '.' || before === '?.' ? undefined : values.get(token);
+            return value === undefined ? token : `${token}@${value}`;
+        }
         const mark =
             before === '.' || before === '?.'
                 ? owner === 'this'
@@ -273,12 +302,15 @@ function resolved(
 }
 
 /**
- * Every set of functions in more than one file with one body of at least `FLOOR` tokens, each set
- * in the order of its labels, and the sets in the order of their first.
+ * Every set of functions in more than one file with one body of at least `FLOOR` tokens, or
+ * `HELPER_FLOOR` of a helper, each set in the order of its labels, and the sets in the order of
+ * their first.
  */
 function copies(functions: readonly Compared[]): Compared[][] {
     const byBody = new Map<string, Compared[]>();
-    for (const each of functions.filter((one) => one.body.length >= FLOOR)) {
+    for (const each of functions.filter(
+        (one) => one.body.length >= (one.helper ? HELPER_FLOOR : FLOOR),
+    )) {
         const key = each.body.join('\0');
         byBody.set(key, [...(byBody.get(key) ?? []), each]);
     }
@@ -464,6 +496,60 @@ test.each([
             ...functionsOf('other.ts', other),
         ]).map((set) => set.map((each) => each.label).join(' ~ '));
         expect(pairs).toEqual(found);
+    },
+);
+
+const HOST = 'export const HOST = (bytes: Uint8Array): void => { crypto.getRandomValues(bytes); };';
+
+const SAYS = (word: string) =>
+    `const WORDS = { a: '${word}' } as const;\nexport function says(reason: 'a'): string { return WORDS[reason]; }`;
+
+test.each([
+    [
+        'a helper of two packages, below the floor',
+        'a/src/one.ts',
+        HOST,
+        'b/src/other.ts',
+        HOST,
+        true,
+    ],
+    [
+        'a fixture of two tests, below the floor',
+        'a/test/one.ts',
+        HOST,
+        'b/test/other.ts',
+        HOST,
+        false,
+    ],
+    [
+        'a helper and a fixture, below the floor',
+        'a/src/one.ts',
+        HOST,
+        'b/test/other.ts',
+        HOST,
+        false,
+    ],
+    [
+        "each file's own table, read alike",
+        'a/src/one.ts',
+        SAYS('x'),
+        'b/src/other.ts',
+        SAYS('y'),
+        false,
+    ],
+    [
+        'one table in two files, read alike',
+        'a/src/one.ts',
+        SAYS('x'),
+        'b/src/other.ts',
+        SAYS('x'),
+        true,
+    ],
+] as const)(
+    '%s: a short body is compared where it is a helper',
+    (_, first, one, second, other, paired) => {
+        const found = copies([...functionsOf(first, one), ...functionsOf(second, other)]);
+        expect(found.length).toBe(paired ? 1 : 0);
     },
 );
 

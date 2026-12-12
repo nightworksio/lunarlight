@@ -32,10 +32,6 @@ packages/ts/cassette/src/read.ts:isObject
 packages/ts/redact/src/comparison.ts:isObject
 packages/ts/webhook/src/id-token.ts:isObject
 
-# Not in Q13: crypto-rustcrypto's workerd cases are crypto's, written again.
-packages/ts/crypto-rustcrypto/test/workerd.ts:cases
-packages/ts/crypto/test/workerd.ts:cases
-
 # Q13.5: hex is read once, in bytes; the tests call it.
 packages/ts/crypto/test/answer.ts:unhex
 packages/ts/webhook/test/signed.ts:bytesOf
