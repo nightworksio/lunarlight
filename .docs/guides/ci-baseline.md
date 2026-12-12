@@ -95,7 +95,7 @@ A pull request mutates the lines its diff adds, against its base.
 A push's mutants converge, however big the push is. Each push takes the
 mutants of its change since the last push that kept a ledger, and the
 mutants that push left unproven and no run has proven since, the change's
-first, up to what the shards test in their time (16 shards of about 150);
+first, up to what the shards test in their time (16 shards of about 60);
 the rest is carried to the next push. A mutant is proven when a test
 caught it or it does not build. One that was missed, that timed out, that a
 cancelled shard never reported, or that was carried, stays in the ledger,

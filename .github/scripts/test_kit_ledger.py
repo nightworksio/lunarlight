@@ -205,7 +205,7 @@ class Plan(Scratch):
         self.assertEqual(self.selection(), (own[:1], own[1:]))
 
     def test_the_cap_is_what_the_shards_test(self):
-        self.assertEqual(ledger.CAP, 2400)
+        self.assertEqual(ledger.CAP, 960)
 
 
 class Settle(Scratch):
