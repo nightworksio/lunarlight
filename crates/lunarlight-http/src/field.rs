@@ -81,13 +81,26 @@ pub fn is_token(text: &str) -> bool {
 /// others, so whatever this crate writes into a header as it was given is
 /// held to this.
 pub(crate) fn unwritten(value: &str) -> Option<usize> {
+    outside(value, |byte| byte.is_ascii_graphic(), |byte| byte == b' ')
+}
+
+/// The first byte of `value` that `anywhere` does not take, and that
+/// `inner` does not take away from either end: the one rule of a header's
+/// value, received or written, and of a credential written into one, which
+/// differ in whether a byte past ASCII is taken, and a tab between the
+/// rest.
+pub(crate) fn outside(
+    value: &str,
+    anywhere: impl Fn(u8) -> bool,
+    inner: impl Fn(u8) -> bool,
+) -> Option<usize> {
     let last = value.len().saturating_sub(1);
     value
         .bytes()
         .enumerate()
         .find(|&(at, byte)| {
             let edge = at == 0 || at == last;
-            !(byte.is_ascii_graphic() || (byte == b' ' && !edge))
+            !(anywhere(byte) || (inner(byte) && !edge))
         })
         .map(|(at, _)| at)
 }

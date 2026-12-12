@@ -96,7 +96,8 @@ fn a_header_that_cannot_be_written_as_one_is_not_held_and_says_why_without_itsel
     assert_eq!(refused("X-Token", &line), ("value", credential.len()));
     assert_eq!(refused("X-Token", "a\nb"), ("value", 1));
     assert_eq!(refused("X-Token", "\rb"), ("value", 0));
-    assert_eq!(refused("X-Token", "\u{e9}\0"), ("value", 2));
+    assert_eq!(refused("X-Token", "\u{e9}\0"), ("value", 0));
+    assert_eq!(refused("X-Token", "a\0\u{e9}"), ("value", 1));
     assert_eq!(refused("", "a"), ("name", 0));
     assert_eq!(refused("X Token", "a"), ("name", 1));
     assert_eq!(refused("X-Token:", "a"), ("name", 7));
@@ -108,7 +109,7 @@ fn a_header_that_cannot_be_written_as_one_is_not_held_and_says_why_without_itsel
 }
 
 #[test]
-fn a_value_is_a_field_value_of_rfc_9110_and_a_name_any_token() {
+fn a_value_is_a_field_value_of_rfc_9110_in_ascii_and_a_name_any_token() {
     let refused = |value: &str| {
         let fault = Headers::unwritable("X", value).unwrap();
         (fault.reason(), fault.at())
@@ -120,12 +121,15 @@ fn a_value_is_a_field_value_of_rfc_9110_and_a_name_any_token() {
     assert_eq!(refused("a\t"), (HeaderKind::Value, 1));
     assert_eq!(refused("a\u{1}b"), (HeaderKind::Value, 1));
     assert_eq!(refused("del\u{7f}"), (HeaderKind::Value, 3));
-    assert_eq!(refused("\u{e9}\u{1f} "), (HeaderKind::Value, 2));
+    assert_eq!(refused("e\u{1f} "), (HeaderKind::Value, 1));
+    assert_eq!(refused("caf\u{e9}"), (HeaderKind::Value, 3));
+    assert_eq!(refused("\u{e9}"), (HeaderKind::Value, 0));
+    assert_eq!(refused("bot/\u{20ac}\n"), (HeaderKind::Value, 4));
     let mut headers = Headers::new();
     let kept = [
-        ("!#$%&'*+-.^_`|~0aZ", "tab\tand space \u{e9}~"),
+        ("!#$%&'*+-.^_`|~0aZ", "tab\tand space cafe~"),
         ("X-Empty", ""),
-        ("X-One", "\u{e9}"),
+        ("X-One", "!"),
     ];
     for (name, value) in kept {
         headers.add(name, SecretText::plain(value));
@@ -139,6 +143,29 @@ fn a_value_is_a_field_value_of_rfc_9110_and_a_name_any_token() {
         held,
         kept.map(|(name, value)| (name.to_owned(), value.to_owned()))
     );
+}
+
+#[test]
+fn a_header_received_is_malformed_only_where_rfc_9110_refuses_it() {
+    let malformed = |name: &str, value: &str| {
+        Headers::malformed(name, value).map(|fault| (fault.reason(), fault.at()))
+    };
+    for value in ["caf\u{e9}", "\u{e9}", "a\tb \u{20ac}", "", "\u{80}"] {
+        assert_eq!(malformed("X-Note", value), None, "{value:?}");
+        assert!(Headers::unwritable("X-Note", value).is_some() || value.is_empty());
+    }
+    assert_eq!(
+        malformed("X-Note", "caf\u{e9} "),
+        Some((HeaderKind::Value, 5))
+    );
+    assert_eq!(malformed("X-Note", " \u{e9}"), Some((HeaderKind::Value, 0)));
+    assert_eq!(
+        malformed("X-Note", "\u{e9}\r\n"),
+        Some((HeaderKind::Value, 2))
+    );
+    assert_eq!(malformed("X-Note", "a\u{7f}"), Some((HeaderKind::Value, 1)));
+    assert_eq!(malformed("X-N\u{f6}te", "a"), Some((HeaderKind::Name, 3)));
+    assert_eq!(malformed("", "a"), Some((HeaderKind::Name, 0)));
 }
 
 #[test]
@@ -195,8 +222,8 @@ fn a_header_s_fault_is_worded_by_its_rule_and_its_byte() {
     headers.add("X", SecretText::plain("a\r"));
     assert_eq!(
         headers.unsendable().unwrap().to_string(),
-        "a header's value holds no control byte but a tab, and no white space at either end, \
-         at byte 1"
+        "a header's value is ASCII, with no control byte but a tab and no white space at either \
+         end, at byte 1"
     );
     assert_eq!(HeaderKind::Name.name(), "name");
     assert_eq!(HeaderKind::Value.name(), "value");

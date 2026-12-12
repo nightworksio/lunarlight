@@ -25,9 +25,11 @@ What is here:
 - `Headers`, which a request and a response both carry, and which a
   webhook verifier takes on its own. A header given to them is held
   only where it can be written as one header, a name that is a token
-  and a value that is a field-value of RFC 9110, as
+  and a value that is a field-value of RFC 9110 in ASCII, as
   `Headers::unwritable` says, and a client sends no request that
-  `Request::unsendable` names an `HttpError` for.
+  `Request::unsendable` names an `HttpError` for. A header received
+  is held to RFC 9110 alone where it is read back, as
+  `Headers::malformed` says.
 - An `IdempotencyKey`, the name of one attempt at a change, which
   `Request::idempotent` carries so that a service carries out a
   request it receives twice once, and which a service reads.

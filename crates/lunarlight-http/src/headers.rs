@@ -4,7 +4,7 @@ use std::fmt;
 
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::field::tchar;
+use crate::field::{outside, tchar};
 
 /// The headers received from elsewhere whose values are shown.
 ///
@@ -139,17 +139,19 @@ impl Headers {
 
     /// Why the header `name: value` cannot be written as one header, or
     /// nothing where it can: the rule every header given to headers is
-    /// held to, for whatever else writes or reads one, such as a recording
-    /// of a request.
+    /// held to, for whatever else writes one.
     ///
     /// The name is a token of RFC 9110 (section 5.6.2). The value is a
-    /// field-value of it (section 5.5): no control byte but a tab, and no
-    /// space or tab at either end. A carriage return, a line feed or a NUL
-    /// may end the header in a client that writes it as it is; another
-    /// control byte is refused by one client and sent by another; and a
-    /// space at an end is trimmed by one and kept by another. A byte past
-    /// ASCII is kept, as RFC 9110 keeps it. The name is read first, and the
-    /// fault is at the first byte that breaks the rule.
+    /// field-value of it (section 5.5) in ASCII: no control byte but a
+    /// tab, no space or tab at either end, and no byte past ASCII. A
+    /// carriage return, a line feed or a NUL may end the header in a client
+    /// that writes it as it is; another control byte is refused by one
+    /// client and sent by another; a space at an end is trimmed by one and
+    /// kept by another; and a character past ASCII is sent as its UTF-8 by
+    /// one, as one byte of Latin-1 by another, and refused by a third. So a
+    /// value past ASCII is encoded first, as the header's own grammar says
+    /// it is, by whoever writes it. The name is read first, and the fault
+    /// is at the first byte that breaks the rule.
     ///
     /// ```
     /// use lunarlight_http::{HeaderKind, Headers};
@@ -158,26 +160,38 @@ impl Headers {
     /// assert_eq!(Headers::unwritable("Accept", "a\tb"), None);
     /// let fault = Headers::unwritable("Accept", "text/html ").unwrap();
     /// assert_eq!((fault.reason(), fault.at()), (HeaderKind::Value, 9));
+    /// let fault = Headers::unwritable("User-Agent", "caf\u{e9}").unwrap();
+    /// assert_eq!((fault.reason(), fault.at()), (HeaderKind::Value, 3));
     /// let fault = Headers::unwritable("X Y", "a\n").unwrap();
     /// assert_eq!((fault.reason(), fault.at()), (HeaderKind::Name, 1));
     /// ```
     #[must_use]
     pub fn unwritable(name: &str, value: &str) -> Option<HeaderError> {
-        if name.is_empty() {
-            return Some(HeaderError::new(HeaderKind::Name, 0));
-        }
-        if let Some(at) = name.bytes().position(|byte| !tchar(char::from(byte))) {
-            return Some(HeaderError::new(HeaderKind::Name, at));
-        }
-        let last = value.len().saturating_sub(1);
-        value
-            .bytes()
-            .enumerate()
-            .find(|&(at, byte)| {
-                let inner = matches!(byte, b' ' | b'\t') && at != 0 && at != last;
-                !(inner || byte.is_ascii_graphic() || !byte.is_ascii())
-            })
-            .map(|(at, _)| HeaderError::new(HeaderKind::Value, at))
+        header_fault(name, value, |byte| byte.is_ascii_graphic())
+    }
+
+    /// Why `name: value` is no header of RFC 9110 at all, or nothing where
+    /// it is one: the rule of [`unwritable`](Self::unwritable) without its
+    /// bound to ASCII, for whatever reads a header that was received, as a
+    /// recording of a response is read.
+    ///
+    /// A byte past ASCII is obs-text, which RFC 9110 lets a message carry
+    /// and its recipient keep, so a server may answer one and a recording
+    /// of its answer hold it; no client here sends one. The name is read
+    /// first, and the fault is at the first byte that breaks the rule.
+    ///
+    /// ```
+    /// use lunarlight_http::Headers;
+    ///
+    /// assert_eq!(Headers::malformed("X-Note", "caf\u{e9}"), None);
+    /// assert!(Headers::malformed("X-Note", "caf\u{e9} ").is_some());
+    /// assert!(Headers::unwritable("X-Note", "caf\u{e9}").is_some());
+    /// ```
+    #[must_use]
+    pub fn malformed(name: &str, value: &str) -> Option<HeaderError> {
+        header_fault(name, value, |byte| {
+            byte.is_ascii_graphic() || !byte.is_ascii()
+        })
     }
 
     /// The value of the header `name`, or nothing where it was not sent.
@@ -207,6 +221,20 @@ impl Headers {
     }
 }
 
+/// The first fault of the header `name: value`: a name that is no token,
+/// or a value with a byte that is neither one `anywhere` takes nor a space
+/// or a tab away from either end.
+fn header_fault(name: &str, value: &str, anywhere: impl Fn(u8) -> bool) -> Option<HeaderError> {
+    if name.is_empty() {
+        return Some(HeaderError::new(HeaderKind::Name, 0));
+    }
+    if let Some(at) = name.bytes().position(|byte| !tchar(char::from(byte))) {
+        return Some(HeaderError::new(HeaderKind::Name, at));
+    }
+    outside(value, anywhere, |byte| matches!(byte, b' ' | b'\t'))
+        .map(|at| HeaderError::new(HeaderKind::Value, at))
+}
+
 /// What makes a header one that cannot be written as one header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -214,8 +242,9 @@ pub enum HeaderKind {
     /// Its name is no token of RFC 9110: empty, or holding a byte that is
     /// not a letter, a digit or one of ``!#$%&'*+-.^_`|~``.
     Name,
-    /// Its value is no field-value of RFC 9110: it holds a control byte
-    /// other than a tab, or a space or a tab at either end.
+    /// Its value is no field-value of RFC 9110 in ASCII: it holds a control
+    /// byte other than a tab, a space or a tab at either end, or a byte past
+    /// ASCII.
     Value,
 }
 
@@ -235,7 +264,7 @@ impl fmt::Display for HeaderKind {
         f.write_str(match self {
             Self::Name => "a header's name is a token of RFC 9110",
             Self::Value => {
-                "a header's value holds no control byte but a tab, and no white space at either end"
+                "a header's value is ASCII, with no control byte but a tab and no white space at either end"
             }
         })
     }

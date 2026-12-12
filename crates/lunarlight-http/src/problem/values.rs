@@ -125,8 +125,9 @@ impl Explain for HeaderError {
             "A request's header could not be written as one header.",
             "The request is not sent, so nothing was changed there.",
             "Name the header with a token of RFC 9110, of letters, digits and the marks it \
-             allows, and give it a value with no control character but a tab, and no space or \
-             tab at either end, as the detail says.",
+             allows, and give it a value in ASCII with no control character but a tab, and no \
+             space or tab at either end, encoding what is past ASCII as the header's grammar \
+             says, as the detail says.",
         )
         .with_detail(&self.to_string())
     }
