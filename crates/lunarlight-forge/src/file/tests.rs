@@ -61,6 +61,7 @@ fn a_file_is_read_with_its_sha_and_what_replaces_it() {
         assert_eq!(file.sha(), "b1");
         assert_eq!(file.revision(), &Revision::new("b1"));
         assert_eq!(file.content(), bytes);
+        assert_eq!(file.into_content(), bytes);
         let empty = json!({ "type": "file", "sha": "e", "size": 0, "content": "" }).to_string();
         let read = repository.file("main", "a/b").unwrap();
         assert_eq!(
@@ -233,6 +234,7 @@ fn a_change_is_refused_before_it_is_sent_where_it_names_nothing_to_write() {
     assert_eq!(most.len(), MOST_CHANGED);
     assert!(github().commit_files("main", &most).is_ok());
     assert!(Change::new("m").is_empty());
+    assert!(!one().is_empty());
     assert_eq!(one().message(), "Keep it");
 }
 
