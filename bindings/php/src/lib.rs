@@ -30,8 +30,9 @@
 //! implements them whichever build it runs: a refusal is a
 //! `Lunarlight\Webhook\Refused`, of the reason and in the words the engine
 //! gives it. The extension declares the webhook component's enums,
-//! exceptions and `Seen` itself; the other components' are their packages'
-//! own, which are loaded where their native classes are used.
+//! exceptions and `Seen`, and locale's `Fault` and `Spelling`, itself; the
+//! others are their packages' own, which are loaded where their native
+//! classes are used.
 //!
 //! Nothing the extension holds can be printed. Its objects have no
 //! properties but the ones the packages show too, none of them can be
@@ -42,7 +43,7 @@
 //! principle 6). It holds it only where PHP's memory is read without a
 //! safe wrapper, and every block says why that is sound.
 
-#[cfg(feature = "webhook")]
+#[cfg(any(feature = "locale", feature = "webhook"))]
 mod cases;
 #[cfg(any(
     feature = "locale",
@@ -65,7 +66,7 @@ mod locale;
 #[cfg(feature = "messageformat")]
 mod messageformat;
 mod module;
-#[cfg(any(feature = "locale", feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "redact", feature = "webhook"))]
 mod php;
 #[cfg(feature = "redact")]
 mod redact;

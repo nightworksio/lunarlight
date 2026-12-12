@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Closure;
+use Lunarlight\Locale\Spelling;
 use Lunarlight\Locale\TagError;
 use Lunarlight\Native\Locale\AcceptLanguage;
 use Lunarlight\Native\Locale\Languages;
 use Lunarlight\Native\Locale\Range;
-use Lunarlight\Native\Locale\Spelling;
 use Lunarlight\Native\Locale\Tag;
 use Lunarlight\Tools\Input;
 use Lunarlight\Tools\VectorsTestCase;
@@ -137,20 +137,21 @@ final class LocaleVectorsTest extends VectorsTestCase
     }
 
     /** @return Closure(string): mixed the tag a text spells and how it is written back, or the spelling of a tag */
-    private static function spelled(string $asked, string $spelling): Closure
+    private static function spelled(string $asked, string $name): Closure
     {
+        $spelling = Spelling::from($name);
         if ($asked === 'read') {
             return static function (string $text) use ($spelling): array {
-                $tag = Spelling::read($spelling, $text);
+                $tag = $spelling->read($text);
 
-                return ['tag' => (string) $tag, 'written' => Spelling::write($spelling, $tag)];
+                return ['tag' => (string) $tag, 'written' => $spelling->write($tag)];
             };
         }
 
         return static function (string $text) use ($spelling): string {
             $tag = Tag::parse($text);
-            $written = Spelling::write($spelling, $tag);
-            self::assertSame((string) $tag, (string) Spelling::read($spelling, $written), $written);
+            $written = $spelling->write($tag);
+            self::assertSame((string) $tag, (string) $spelling->read($written), $written);
 
             return $written;
         };

@@ -3,15 +3,16 @@
 //!
 //! `Tag`, `Range`, `Languages` and `AcceptLanguage` take and give what the
 //! package's classes of the same names do, and a choice among tags answers
-//! with the very objects it was handed. The package's `Spelling` is an enum
-//! with methods, which an extension cannot add to, so its native class has
-//! static methods that take the case, or its value, first. An error is the
-//! package's `TagError`, of the same `Fault`.
+//! with the very objects it was handed. A case of `Spelling` reads and
+//! writes a tag in its system's spelling. An error is the package's
+//! `TagError`, of the same `Fault`.
 //!
-//! `Fault` is the extension's own, named `Lunarlight\Locale\Fault` as an
-//! application names it whichever build it runs.
+//! `Fault` and `Spelling` are the extension's own, named
+//! `Lunarlight\Locale\…` as an application names them whichever build it
+//! runs.
 
 mod fault;
+mod spelling;
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
@@ -25,9 +26,10 @@ use lunarlight_bridge::locale as bridge;
 use serde_json::Value as Json;
 
 pub(crate) use fault::Fault;
+pub(crate) use spelling::startup;
 
 use crate::failure::refused;
-use crate::{failure, json, php};
+use crate::{failure, json};
 
 /// The classes of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -37,7 +39,6 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Range>()
         .class::<Languages>()
         .class::<AcceptLanguage>()
-        .class::<Spelling>()
 }
 
 /// The package's `TagError` for `failure`, with the part of the tag it
@@ -436,41 +437,3 @@ impl AcceptLanguage {
         Ok(chosen.and_then(|chosen| handed(chosen, &given)))
     }
 }
-
-/// How a system writes a language its own way, by the package's `Spelling`.
-#[php_class]
-#[php(name = "Lunarlight\\Native\\Locale\\Spelling")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
-pub struct Spelling;
-
-#[php_impl]
-impl Spelling {
-    /// The language `text` spells in the system `spelling`, a case of the
-    /// package's `Spelling` or its value.
-    ///
-    /// # Errors
-    ///
-    /// The package's `TagError`, as the package's `Spelling::read` throws
-    /// it, and a `ValueError` for a spelling there is not.
-    #[php(sensitive(text))]
-    pub fn read(spelling: &Zval, text: BinarySlice<u8>) -> PhpResult<Tag> {
-        let system = php::backed(spelling, SPELLING)?;
-        bridge::read_spelled(&system, text.into())
-            .map(Tag)
-            .map_err(|failure| refusal(&failure))
-    }
-
-    /// `tag` as the system `spelling` spells it.
-    ///
-    /// # Errors
-    ///
-    /// The package's `TagError` of `Fault::Unspellable`, and a `ValueError`
-    /// for a spelling there is not.
-    pub fn write(spelling: &Zval, tag: &Tag) -> PhpResult<String> {
-        let system = php::backed(spelling, SPELLING)?;
-        bridge::write_spelled(&system, &tag.0).map_err(|failure| refusal(&failure))
-    }
-}
-
-/// The package's enum of the systems that spell a language their own way.
-const SPELLING: &str = "Lunarlight\\Locale\\Spelling";

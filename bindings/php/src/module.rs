@@ -44,6 +44,10 @@ extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
     {
         return crate::version::FAILURE;
     }
+    #[cfg(feature = "locale")]
+    if crate::locale::startup().is_err() {
+        return crate::version::FAILURE;
+    }
     #[cfg(feature = "webhook")]
     if crate::webhook::startup().is_err() {
         return crate::version::FAILURE;

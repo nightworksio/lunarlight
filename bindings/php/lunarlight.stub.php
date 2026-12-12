@@ -18,6 +18,20 @@ namespace Lunarlight\Locale {
         case NoLikelySubtags = 'no_likely_subtags';
         case NotUtf8 = 'not_utf8';
     }
+
+    /** A system that writes a language its own way: `pt_BR` for `pt-BR` in a POSIX locale. */
+    enum Spelling: string
+    {
+        case Posix = 'posix';
+        case Android = 'android';
+        case Underscored = 'underscored';
+
+        /** @throws TagError */
+        public function read(#[\SensitiveParameter] string $text): \Lunarlight\Native\Locale\Tag {}
+
+        /** @throws TagError */
+        public function write(\Lunarlight\Native\Locale\Tag $tag): string {}
+    }
 }
 
 namespace Lunarlight\Native\Locale {
@@ -112,13 +126,6 @@ namespace Lunarlight\Native\Locale {
 
         /** @param list<Tag> $available */
         public function lookup(array $available): ?Tag {}
-    }
-
-    final class Spelling
-    {
-        public static function read(\Lunarlight\Locale\Spelling|string $spelling, string $text): Tag {}
-
-        public static function write(\Lunarlight\Locale\Spelling|string $spelling, Tag $tag): string {}
     }
 }
 

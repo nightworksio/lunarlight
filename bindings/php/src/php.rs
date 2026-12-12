@@ -45,10 +45,10 @@ pub(crate) fn string(bytes: Vec<u8>) -> Result<Zval, PhpException> {
         .map_err(PhpException::from)
 }
 
-#[cfg(any(feature = "locale", feature = "webhook"))]
+#[cfg(feature = "webhook")]
 /// The value of the backed enum case `value`, or `value` itself where it is
-/// the text of one: a native class takes what the package's class takes, or
-/// the name the case has in every language.
+/// the text of one: a class takes the case, or the name the case has in
+/// every language.
 ///
 /// # Errors
 ///

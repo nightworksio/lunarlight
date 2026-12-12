@@ -63,21 +63,22 @@ pub(crate) fn this<T: RegisteredEnum>(call: &mut ExecuteData) -> PhpResult<T> {
 /// # Errors
 ///
 /// The `TypeError` ext-php-rs throws for a value of another type.
-pub(crate) fn given<T: for<'z> FromZval<'z>>(argument: &mut Arg<'_>, name: &str) -> PhpResult<T> {
+pub(crate) fn given<'a, T: FromZval<'a>>(argument: &'a mut Arg<'_>, name: &str) -> PhpResult<T> {
     argument
         .zval()
         .and_then(|value| T::from_zval(value.dereference()))
         .ok_or_else(|| invalid(name))
 }
 
+#[cfg(feature = "webhook")]
 /// What `argument`, the parameter `name`, was given, as `T`, or nothing
 /// where it was left out or given `null`.
 ///
 /// # Errors
 ///
 /// The `TypeError` ext-php-rs throws for a value of another type.
-pub(crate) fn maybe<T: for<'z> FromZval<'z>>(
-    argument: &mut Arg<'_>,
+pub(crate) fn maybe<'a, T: FromZval<'a>>(
+    argument: &'a mut Arg<'_>,
     name: &str,
 ) -> PhpResult<Option<T>> {
     match argument.zval() {
