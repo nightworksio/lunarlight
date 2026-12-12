@@ -1,0 +1,49 @@
+{
+  "component": "oauth",
+  "case": "preview/in-an-order-unreserved-with-an-agent",
+  "input": {
+    "endpoint": "https://server.example.com/token?tenant=a",
+    "client": {
+      "proof": "post",
+      "id": "app",
+      "secret": "s"
+    },
+    "grant": {
+      "type": "refresh_token",
+      "refresh_token": "r"
+    },
+    "params": [
+      [
+        "scope",
+        "a b*"
+      ]
+    ],
+    "order": [
+      "client_secret",
+      "refresh_token"
+    ],
+    "encoding": "unreserved",
+    "agent": "app/1.0 (+https://app.example)"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://server.example.com/token?tenant=a",
+      "headers": [
+        [
+          "User-Agent",
+          "app/1.0 (+https://app.example)"
+        ],
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "client_secret=&refresh_token=&grant_type=refresh_token&scope=a%20b%2A&client_id=app"
+    }
+  }
+}

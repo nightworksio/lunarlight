@@ -1,0 +1,45 @@
+{
+  "component": "oauth",
+  "case": "preview/token-exchange-with-an-actor",
+  "input": {
+    "endpoint": "https://sts.example.com/token",
+    "client": {
+      "proof": "unnamed"
+    },
+    "grant": {
+      "type": "token_exchange",
+      "subject_token": "subject",
+      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "actor_token": "",
+      "actor_token_type": "urn:ietf:params:oauth:token-type:jwt"
+    },
+    "params": [
+      [
+        "audience",
+        "api"
+      ],
+      [
+        "with",
+        "extra",
+        "x"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://sts.example.com/token",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&audience=api&extra=x&subject_token=&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt&actor_token=&actor_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt"
+    }
+  }
+}

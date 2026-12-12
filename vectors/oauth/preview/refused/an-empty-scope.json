@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "preview/refused/an-empty-scope",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "jwt_bearer",
+      "assertion": ""
+    },
+    "params": [
+      [
+        "scope",
+        ""
+      ]
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

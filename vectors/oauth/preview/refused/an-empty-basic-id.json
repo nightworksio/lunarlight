@@ -1,0 +1,19 @@
+{
+  "component": "oauth",
+  "case": "preview/refused/an-empty-basic-id",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "basic",
+      "id": "",
+      "secret": "s"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": []
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "oauth",
+  "case": "preview/refused/an-agent-with-a-line-break",
+  "input": {
+    "endpoint": "https://server.example.com/token",
+    "client": {
+      "proof": "public",
+      "id": "app"
+    },
+    "grant": {
+      "type": "client_credentials"
+    },
+    "params": [],
+    "agent": "app\r\nX-Injected: 1"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}
