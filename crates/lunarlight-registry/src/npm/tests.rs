@@ -51,6 +51,16 @@ fn a_packument_that_lists_its_versions_otherwise_is_refused() {
     ] {
         assert_eq!(versions(body), Err(Kind::Malformed), "{body}");
     }
+    // The reader of `versions` says what it takes.
+    let refused = serde_json::from_str::<Packument>(r#"{"versions":["1.0.0"]}"#)
+        .err()
+        .unwrap();
+    assert!(
+        refused
+            .to_string()
+            .contains("expected an object of versions"),
+        "{refused}"
+    );
 }
 
 #[test]
