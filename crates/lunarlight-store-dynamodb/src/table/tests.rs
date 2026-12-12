@@ -204,6 +204,7 @@ async fn an_error_is_told_by_its_side() {
     let refused = store(&[(400, missing)]).get(&a).await.unwrap_err();
     assert_eq!(refused.failed(), FailedKind::Refused);
     let unanswered = [
+        (UnansweredKind::Unsendable, FailedKind::Refused),
         (UnansweredKind::Refused, FailedKind::Refused),
         (UnansweredKind::Unconnected, FailedKind::Unavailable),
         (UnansweredKind::TimedOut, FailedKind::Unavailable),

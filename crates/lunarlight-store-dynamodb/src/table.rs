@@ -201,7 +201,14 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
         let request = self.signer.sign(request, self.clock.now());
         match self.http.send(request.map_err(StoreError::refused)?).await {
             Ok(response) => answered(&response),
-            Err(error) if error.unanswered() == UnansweredKind::Refused => {
+            // Neither a request the policy refused nor one no client sends
+            // is answered by asking again.
+            Err(error)
+                if matches!(
+                    error.unanswered(),
+                    UnansweredKind::Refused | UnansweredKind::Unsendable
+                ) =>
+            {
                 Err(StoreError::refused(error))
             }
             Err(error) => Err(StoreError::unavailable(error)),
