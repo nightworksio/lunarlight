@@ -1,6 +1,7 @@
 //! A text that may carry secrets, kept in pieces so the secret ones are never
 //! shown.
 
+use std::cmp::Reverse;
 use std::fmt;
 
 use serde::{Serialize, Serializer};
@@ -109,6 +110,53 @@ impl SecretText {
     pub fn segments(&self) -> &[Segment] {
         &self.0
     }
+
+    /// The secrets of the text, in their order.
+    pub fn secrets(&self) -> impl Iterator<Item = &Secret<String>> {
+        self.0.iter().filter_map(|segment| match segment {
+            Segment::Secret(secret) => Some(secret),
+            Segment::Plain(_) => None,
+        })
+    }
+
+    /// Whether any piece of the text is a secret, whatever its value.
+    ///
+    /// It is what a guard asks before a text leaves in clear, and what
+    /// decides whether a text made from this one is held as a secret too.
+    /// An empty secret is a secret all the same: what it is was the
+    /// caller's to say.
+    #[must_use]
+    pub fn holds_secret(&self) -> bool {
+        self.secrets().next().is_some()
+    }
+}
+
+/// `text` with the value of each of `secrets` replaced by what `stand_in`
+/// answers for it, wherever it stands.
+///
+/// It is for a text that was never held in pieces, such as a client's
+/// account of a failure that quotes the URL it failed on, or a recording of
+/// what was sent: the secrets known to be in it are found again by their
+/// values. The longest is taken out first, counted in bytes, so a secret
+/// that holds another is taken out whole, and not left in pieces around the
+/// shorter one; of two as long, the one handed over first. A secret whose
+/// value is empty stands everywhere and in nothing, and is passed over.
+/// What `stand_in` answers is written as it is, as
+/// [`SecretText::redacted_with`] writes it.
+#[must_use]
+pub fn without_secrets<'s, S: AsRef<str>>(
+    text: &str,
+    secrets: impl IntoIterator<Item = &'s Secret<String>>,
+    mut stand_in: impl FnMut(&Secret<String>) -> S,
+) -> String {
+    let mut secrets: Vec<&Secret<String>> = secrets
+        .into_iter()
+        .filter(|secret| !secret.expose().is_empty())
+        .collect();
+    secrets.sort_by_key(|secret| Reverse(secret.expose().len()));
+    secrets.into_iter().fold(text.to_owned(), |text, secret| {
+        text.replace(secret.expose().as_str(), stand_in(secret).as_ref())
+    })
 }
 
 /// The redacted text, so a URL written into a message with `{}` shows where

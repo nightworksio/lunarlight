@@ -96,3 +96,62 @@ fn a_text_serialises_as_one_redacted_string() {
         "\"Bot hunter2\""
     );
 }
+
+#[test]
+fn a_text_says_whether_it_holds_a_secret_and_which() {
+    let empty = Secret::new("");
+    assert!(!SecretText::default().holds_secret());
+    assert!(!SecretText::plain("Bot ").then("!").holds_secret());
+    assert!(
+        SecretText::plain("Bot ")
+            .then_secret(token())
+            .holds_secret()
+    );
+    assert!(SecretText::secret(empty.clone()).holds_secret());
+    let text = SecretText::secret(empty.clone())
+        .then("/")
+        .then_secret(token());
+    assert_eq!(text.secrets().collect::<Vec<_>>(), [&empty, &token()]);
+    assert_eq!(SecretText::plain("a").secrets().count(), 0);
+}
+
+#[test]
+fn secrets_are_taken_out_of_a_text_the_longest_first() {
+    let short = Secret::new("abc");
+    let long = Secret::named("LONG", "abcdef");
+    let said = "abcdef and abc";
+    assert_eq!(
+        without_secrets(said, [&short, &long], |_| crate::REDACTED),
+        "[REDACTED] and [REDACTED]"
+    );
+    assert_eq!(
+        without_secrets(said, [&short, &long], Secret::redacted),
+        "[REDACTED:LONG] and [REDACTED]"
+    );
+    // Lengths are counted in bytes: `é` is two, so `é1` goes before `1x`
+    // whichever is handed over first.
+    let (accented, plain) = (Secret::new("é1"), Secret::new("1x"));
+    assert_eq!(without_secrets("é1x", [&plain, &accented], |_| "#"), "#x");
+    // Of two as long, the first handed over goes first.
+    let (one, other) = (Secret::new("ab"), Secret::new("bc"));
+    assert_eq!(without_secrets("abc", [&one, &other], |_| "#"), "#c");
+    assert_eq!(without_secrets("abc", [&other, &one], |_| "#"), "a#");
+}
+
+#[test]
+fn an_empty_secret_is_passed_over_and_a_text_without_any_is_kept() {
+    let empty = Secret::new("");
+    let mut asked = 0;
+    let kept = without_secrets("abc", [&empty], |_| {
+        asked += 1;
+        "#"
+    });
+    assert_eq!((kept.as_str(), asked), ("abc", 0));
+    assert_eq!(without_secrets("abc", [], |_| "#"), "abc");
+    assert_eq!(without_secrets("", [&token()], |_| "#"), "");
+    let text = SecretText::plain("u:").then_secret(token());
+    assert_eq!(
+        without_secrets("hunter2 hunter2", text.secrets(), |_| "#"),
+        "# #"
+    );
+}
