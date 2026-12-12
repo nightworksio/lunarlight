@@ -288,8 +288,9 @@ impl Grant {
     ///
     /// [`request`](Self::request) refuses an agent that `http`'s
     /// [`Headers::unwritable`] refuses, one with a control character but a
-    /// tab, which would end the header or start another, or with white
-    /// space at an end; and one that is empty, though a header may be, since
+    /// tab, which would end the header or start another, with white space
+    /// at an end, or with a character past ASCII, which each client sends
+    /// otherwise; and one that is empty, though a header may be, since
     /// a `User-Agent` names at least one product (RFC 9110, section
     /// 10.1.5).
     #[must_use]
