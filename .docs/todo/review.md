@@ -305,7 +305,7 @@ Each item was run or read back against its code.
       `pace/src/retrying.rs:26-32` says a run ends by its deadline; a
       request sent after the last wait may finish past it. Change: the
       doc says what is bounded, or the last request is held to it.
-- [ ] **Q16.14 The PHP package's `IdTokenRules` reaches no new rule.**
+- [x] **Q16.14 The PHP package's `IdTokenRules` reaches no new rule.**
       (P4.0) The package hands the extension nothing: its `IdTokenRules`
       checks leeway, age and lifetime with its own code, and passes over
       `id-token/`, a missing rule and no hole. The extension's own
@@ -623,7 +623,7 @@ taken until they do.
       `preview::emptied` each write a `SecretText` with every secret in it
       swapped for a stand-in. Change: one `SecretText` method that takes
       what to write for each secret, and the three call it.
-- [ ] **Q18.19 One big-endian reader, in a crate of its own.** (S, owner)
+- [x] **Q18.19 One big-endian reader, in a crate of its own.** (S, owner)
       webauthn's `reader.rs` and crypto-rustcrypto's crate-private
       `reader.rs` each read bytes big-endian, and socket's `frame.rs`
       reads its close code so by hand. No L0 crate fits a reader (`cbor`
@@ -634,13 +634,13 @@ taken until they do.
       with no answer; until then each crate keeps its own. Beside it,
       crypto's `jws`, `vapid`, `agreement` and `public` and webauthn's
       `origin` encode base64url inline with the engine.
-- [ ] **Q18.20 Copies the Q18.15 work saw.** (S) crypto's `agreement`,
+- [x] **Q18.20 Copies the Q18.15 work saw.** (S) crypto's `agreement`,
       `jwk`, `jws`, `push` and `vapid` decode base64url inline beside
       `decode_base64url`; token and webauthn each keep an `encoded`
       wrapper below the helper floor; forge `repository.rs` has the doc
       comment of `segment` above `numbered`. Change: crypto calls its own
       decoder, the two wrappers go, and each comment sits on its item.
-- [ ] **Q18.21 What the P9.50 work left.** (S) Six crates ask whether a
+- [x] **Q18.21 What the P9.50 work left.** (S) Six crates ask whether a
       request was refused before it left as
       `matches!(kind, Refused | Unsendable)`: one `UnansweredKind` method,
       with its twins and the shape of the `unanswered/kind` vectors.
@@ -650,7 +650,7 @@ taken until they do.
       GET with a body, spin's URL) and dynamodb's unreadable endpoint stay
       `Refused`; the gateway says `Unreachable` for an unsendable request;
       TS `run` still throws a `HeaderError` for a header it cannot write.
-- [ ] **Q18.22 What the per-crate builds and the twice rule let by.** (S)
+- [x] **Q18.22 What the per-crate builds and the twice rule let by.** (S)
       `alone.sh` passes a crate whose features alone warn, so six warnings
       of crypto-rustcrypto went unseen; the twice rule takes a typed
       closure parameter (`|name: T|`, and any after the first comma) as
@@ -664,7 +664,7 @@ taken until they do.
       `.github/actions/mutants`, which runs the root workspace's
       `mutants.sh` alone. Change: the action takes a working directory
       and a command, and both whole-run jobs call it.
-- [ ] **Q18.24 One way to read a refusal from the bridge.** (S, with
+- [x] **Q18.24 One way to read a refusal from the bridge.** (S, with
       P4.0) `words()`, which asks the bridge for a refusal's message, is
       written in the extension's webhook, locale and redact modules alike;
       `locale::refusal`, `webhook::refusal` and `webhook::sign::unsigned`

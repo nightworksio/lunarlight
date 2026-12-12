@@ -36,7 +36,7 @@ keep the doc-comment style (every item says *why*), and add tests.
 - [x] **P1.3 `http`.** The values and the `Http` port, with the `DynHttp` wrapper.
 - [x] **P1.4 `problem`.** `codes!`, RFC 9457, the index generator, and `http`'s `problem` feature.
 - [x] **P1.5 `locale`.** Language tags, RFC 4647 matching, fallback chains and `Accept-Language`.
-- [ ] **P1.6 `xml`** (agent: `lunarlight-extractor`, S). Fuzz targets of
+- [x] **P1.6 `xml`** (agent: `lunarlight-extractor`, S). Fuzz targets of
       its own for `parse` and `Reader`. The reader with the bytes of every
       part, the escape helpers and the `problem` conversion are in the
       tree, and `statement` reads CAMT through it.
@@ -137,7 +137,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       ships a Monolog processor.
       The webhook package ships a PSR-15 middleware. Retired by P4.0: PHP
       is the extension alone, and the packages are deleted.
-- [ ] **P4.2 `ext-lunarlight`** (agent: `lunarlight-bindings`, S). CI
+- [x] **P4.2 `ext-lunarlight`** (agent: `lunarlight-bindings`, S). CI
       builds it on macOS as it does on Linux, on PHP 8.4 and 8.5, and runs
       the vectors through it there. The extension itself is in the tree:
       ext-php-rs, a feature per component, `// SAFETY:` on every unsafe

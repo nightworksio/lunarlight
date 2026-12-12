@@ -423,7 +423,7 @@ the architecture table lands with the crate.
       and how it writes the signature. A scheme that writes its signature
       as `sha256=` and a hex digest is in the tree, and ActiveCampaign is
       a vendor with no row, as its encoding is not documented.
-- [ ] **P9.26 `oci`: referrers.** (agent: `lunarlight-extractor`, S) The
+- [x] **P9.26 `oci`: referrers.** (agent: `lunarlight-extractor`, S) The
       referrers API as request values and its answer read, with the
       `sha256-<hex>.sig` tag a registry without that API keeps a cosign
       signature under, read as the same thing. Values only; checking the
@@ -510,7 +510,7 @@ the architecture table lands with the crate.
       `lunarlight-extractor`, S) "Bump X from A to B" and the other bots'
       forms read into a package and its two versions, at L1, in the crate
       and its TS twin, with vectors.
-- [ ] **P9.34 A listing read back to where the last poll stopped.**
+- [x] **P9.34 A listing read back to where the last poll stopped.**
       (agent: `lunarlight-extractor`, M) Page stamps per item and a cursor
       holding validators (ETag, Last-Modified) and the ids seen, then stop,
       over `http`, which `forge`'s listings and `feed` both use, with
@@ -529,7 +529,7 @@ the architecture table lands with the crate.
 - [x] **P9.38 AWS Lambda's HTTP payload 2.0.** (agent:
       `lunarlight-extractor`, S) A Function URL's or API Gateway v2's
       request and response values, cookies included; Rust only.
-- [ ] **P9.39 `store`: a value split over numbered keys.** (agent:
+- [x] **P9.39 `store`: a value split over numbered keys.** (agent:
       `lunarlight-extractor`, S) For a key-value store whose values are
       small (Akamai EdgeKV): one value written over numbered keys and read
       back whole, with a conformance test.
@@ -576,7 +576,7 @@ the architecture table lands with the crate.
       `lunarlight-extractor`, S) Dependabot's commit message read into
       the packages it bumps, from and to, beside P9.33's titles, in the
       crate and its TS twin, with vectors; a consumer reads it today.
-- [ ] **P9.43 `webauthn`: Android keys checked against Google's
+- [x] **P9.43 `webauthn`: Android keys checked against Google's
       revocation list.** (agent: `lunarlight-extractor`, S) The caller
       hands the status list in as it hands roots, and a key whose
       certificate it revokes is refused, in the crate and its TS twin,
@@ -722,7 +722,7 @@ the architecture table lands with the crate.
         `UnansweredKind` of its own, not `Refused`, so it is not read as
         egress refusing a host; no `Retry` sends it again.
 
-- [ ] **P9.51 A silent close told by its kind.** (agent:
+- [x] **P9.51 A silent close told by its kind.** (agent:
       `lunarlight-extractor`, S) Asked 2026-12-12, opt-in with the
       defaults unchanged: a postgres connection that closed with nothing
       said (silent past the statement and connect timeouts, or an idle
@@ -730,7 +730,7 @@ the architecture table lands with the crate.
       typed marker of that, so a caller words the closing itself rather
       than reading the reason's text.
 
-- [ ] **P9.52 A Postgres store held to a narrower reading.** (agent:
+- [x] **P9.52 A Postgres store held to a narrower reading.** (agent:
       `lunarlight-extractor`, S) Asked 2026-12-12, each opt-in on
       store-postgres's `Options` with the defaults unchanged:
       - Integers and text alone: `int4` and `int8` read as `i64`, `text`
@@ -746,7 +746,7 @@ the architecture table lands with the crate.
       the idle check stays within the connect timeout, being a probe and
       no answer.
 
-- [ ] **P9.53 Retrying with no clock.** (agent: `lunarlight-extractor`,
+- [x] **P9.53 Retrying with no clock.** (agent: `lunarlight-extractor`,
       S) Asked 2026-12-12. `Retrying` reads its clock only to hold a wait
       to a deadline, so a host that sets none hands it a clock it never
       reads. A constructor takes the client, a timer and the decision
