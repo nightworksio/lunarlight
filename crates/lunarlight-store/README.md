@@ -23,7 +23,9 @@ What is here:
 - `StoreError`, why either port did not do what it was asked, with
   `Said`, what the database's driver said of it, for a caller that words
   the error itself, with the `Column` the store would not read for what
-  it held, and `RecordError`, why a record was not read or changed.
+  it held; `Closing`, why the connection an error came after closed,
+  whether something was said or nothing was; and `RecordError`, why a
+  record was not read or changed.
 - `sqlite`, which of SQLite's failures may work the next time, and
   which say what they say about the table alone, by a code's number and
   by its name, for every backend over SQLite to read alike.

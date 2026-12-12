@@ -3,6 +3,7 @@
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use lunarlight_secret::withheld::Quoted;
 
@@ -47,6 +48,42 @@ impl FailedKind {
     }
 }
 
+/// Why the connection closed that an error came after.
+///
+/// A connection closes because something said it would, or because nothing
+/// was said at all: the database answered with an error that ended it, or the
+/// driver found it gone, or the store waited for an answer that never came
+/// and gave the connection up. A caller words the two apart, and the second
+/// has no account to word it from, so it is told by its variant and how long
+/// was waited, and never by the error's reason.
+///
+/// It is about the connection before, and not about the side the error
+/// failed on: a login refused after a silent closing is still refused.
+///
+/// What was said may quote what a statement held, and is a [`Said`], whose
+/// `Debug` prints that as a marker; a silent closing holds a time alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Closing {
+    /// What the database or the driver said as the connection closed: the
+    /// server's error that ended it, or the driver's, whose message has its
+    /// cause. It is boxed, so that a closing is small whichever it is.
+    Said(Box<Said>),
+    /// Nothing was said for `waited`, the longest the store waits for an
+    /// answer of the kind it asked, so it gave the connection up.
+    Silent {
+        /// How long nothing was said before the connection was given up.
+        waited: Duration,
+    },
+}
+
+/// What was said is the closing's account.
+impl From<Said> for Closing {
+    fn from(said: Said) -> Self {
+        Self::Said(Box::new(said))
+    }
+}
+
 /// A store did not do what it was asked.
 ///
 /// A driver's own account of a failure may quote the address it connected to,
@@ -63,15 +100,15 @@ impl FailedKind {
 /// quote no value, and keeps what the database wrote in the account.
 ///
 /// A store that holds a connection, and failed for want of one after its
-/// last closed, keeps why that one closed as well, in [`closed`](Self::closed):
-/// what failed is the new connection, and what an operator looks into is
-/// why the old one went.
+/// last closed, keeps why that one closed as well, in
+/// [`closing`](Self::closing): what failed is the new connection, and what an
+/// operator looks into is why the old one went.
 #[derive(Clone)]
 pub struct StoreError {
     failed: FailedKind,
     reason: Quoted,
     said: Option<Box<Said>>,
-    closed: Option<Box<Said>>,
+    closing: Option<Closing>,
     source: Option<Source>,
 }
 
@@ -103,7 +140,7 @@ impl StoreError {
             failed,
             reason: Quoted::new(reason),
             said: None,
-            closed: None,
+            closing: None,
             source: None,
         }
     }
@@ -117,12 +154,13 @@ impl StoreError {
         }
     }
 
-    /// The same error, with what the database or the driver said as the
-    /// connection closed that this error came after.
+    /// The same error, with why the connection closed that this error came
+    /// after: what the database or the driver said as it closed, as a
+    /// [`Said`], or that nothing was said, as [`Closing::Silent`].
     #[must_use]
-    pub fn with_closed(self, closed: Said) -> Self {
+    pub fn with_closed(self, closed: impl Into<Closing>) -> Self {
         Self {
-            closed: Some(Box::new(closed)),
+            closing: Some(closed.into()),
             ..self
         }
     }
@@ -178,10 +216,23 @@ impl StoreError {
 
     /// What was said as the connection closed that this error came after,
     /// where an adapter kept that: the server's error that ended it, or the
-    /// driver's, whose message has its cause.
+    /// driver's, whose message has its cause. Nothing where nothing was said
+    /// as it closed, which [`closing`](Self::closing) tells.
     #[must_use]
     pub fn closed(&self) -> Option<&Said> {
-        self.closed.as_deref()
+        match self.closing.as_ref() {
+            Some(Closing::Said(said)) => Some(said),
+            Some(Closing::Silent { .. }) | None => None,
+        }
+    }
+
+    /// Why the connection closed that this error came after, where an adapter
+    /// kept that: what was said as it closed, as [`closed`](Self::closed)
+    /// gives it, or that nothing was said for so long that the store gave it
+    /// up.
+    #[must_use]
+    pub fn closing(&self) -> Option<&Closing> {
+        self.closing.as_ref()
     }
 }
 
@@ -190,8 +241,8 @@ impl StoreError {
 /// driver's own value, which has no equality, and is not compared.
 impl PartialEq for StoreError {
     fn eq(&self, other: &Self) -> bool {
-        let one = (self.failed, &self.reason, &self.said, &self.closed);
-        one == (other.failed, &other.reason, &other.said, &other.closed)
+        let one = (self.failed, &self.reason, &self.said, &self.closing);
+        one == (other.failed, &other.reason, &other.said, &other.closing)
     }
 }
 
@@ -206,7 +257,7 @@ impl fmt::Debug for StoreError {
             .field("failed", &self.failed)
             .field("reason", &self.reason)
             .field("said", &self.said)
-            .field("closed", &self.closed)
+            .field("closing", &self.closing)
             .field("source", &source)
             .finish()
     }
@@ -331,13 +382,40 @@ mod tests {
             .with_said(refused.clone())
             .with_closed(ended.clone());
         assert_eq!(error.closed(), Some(&ended));
+        assert_eq!(error.closing(), Some(&Closing::from(ended.clone())));
         assert_eq!(error.said(), Some(&refused));
         assert_eq!(StoreError::refused("no").closed(), None);
+        assert_eq!(StoreError::refused("no").closing(), None);
         let reworded = error.clone().with_reason("and again");
         assert_eq!(reworded.closed(), Some(&ended));
         let printed = format!("{error:?}");
         assert!(printed.contains("57P01"), "{printed}");
         assert!(printed.contains("FATAL"), "{printed}");
+    }
+
+    #[test]
+    fn a_connection_that_closed_with_nothing_said_is_told_by_its_closing() {
+        let waited = Duration::from_secs(40);
+        let silent = Closing::Silent { waited };
+        let error = StoreError::refused("the connection ended and could not be made again")
+            .with_said(Said::new("password authentication failed").with_sqlstate("28P01"))
+            .with_closed(silent.clone());
+        assert_eq!(error.closing(), Some(&silent));
+        // Nothing was said, so there is no account of it, and the side it
+        // failed on is the new connection's.
+        assert_eq!(error.closed(), None);
+        assert_eq!(error.failed(), FailedKind::Refused);
+        assert_eq!(error.clone().with_reason("again").closing(), Some(&silent));
+        let said = error.clone().with_closed(Said::new("connection closed"));
+        assert_ne!(said, error);
+        let closed = Closing::from(Said::new("connection closed"));
+        assert_eq!(said.closing(), Some(&closed));
+        let longer = Closing::Silent {
+            waited: Duration::from_millis(40_001),
+        };
+        assert_ne!(error.clone().with_closed(longer), error);
+        let printed = format!("{error:?}");
+        assert!(printed.contains("Silent { waited: 40s }"), "{printed}");
     }
 
     #[test]
