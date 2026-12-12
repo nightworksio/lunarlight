@@ -59,13 +59,8 @@ impl Unkeyed {
     /// [`Error::Name`] when the region or the service is not named as AWS
     /// names one, as [`Signer::new`] refuses it.
     pub fn new(region: &str, service: &str) -> Result<Self, Error> {
-        Ok(Self(Signer {
-            keys: Credentials::new(Secret::new(String::new()), Secret::new(String::new())),
-            token: None,
-            region: named(region)?.to_owned(),
-            service: named(service)?.to_owned(),
-            rules: Rules::STANDARD,
-        }))
+        let region = named(region)?.to_owned();
+        Ok(keyless(region, named(service)?.to_owned()))
     }
 
     /// The same, under `rules`.
@@ -164,19 +159,26 @@ impl Signer {
     /// one.
     #[must_use]
     pub fn unkeyed(&self) -> Unkeyed {
-        let unkeyed = Unkeyed(Self {
-            keys: Credentials::new(Secret::new(String::new()), Secret::new(String::new())),
-            token: None,
-            region: self.region.clone(),
-            service: self.service.clone(),
-            rules: self.rules,
-        });
+        let unkeyed = keyless(self.region.clone(), self.service.clone()).with_rules(self.rules);
         if self.keys.session_token.is_some() {
             unkeyed.with_session_token()
         } else {
             unkeyed
         }
     }
+}
+
+/// What writes for `service` in `region` with every credential empty,
+/// under the [`Rules::STANDARD`]: the keys are never asked, and are there
+/// only as a signer holds them.
+fn keyless(region: String, service: String) -> Unkeyed {
+    Unkeyed(Signer {
+        keys: Credentials::new(Secret::new(String::new()), Secret::new(String::new())),
+        token: None,
+        region,
+        service,
+        rules: Rules::STANDARD,
+    })
 }
 
 /// A request as a [`Signer`] writes it, with every credential left empty:
