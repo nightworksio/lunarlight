@@ -33,7 +33,10 @@ const TRIES: usize = 8;
 /// A refused request is an [`HttpError`] of kind
 /// [`Refused`](UnansweredKind::Refused) whose reason is a [`Tripped`],
 /// which says nothing of the request; [`admit`](Self::admit) answers the
-/// `Tripped` itself, for a caller that asks before it builds a request.
+/// `Tripped` itself, for a caller that asks before it builds a request. A
+/// request no client sends, as [`Request::unsendable`] names it, is refused
+/// as every client refuses it before the breaker is read, so it takes no
+/// trial.
 ///
 /// # Kept where the caller keeps it
 ///
@@ -221,6 +224,9 @@ impl<H, C: Clock, K: Kept> Breaking<H, C, K> {
 
 impl<H: Http, C: Clock, K: Kept> Http for Breaking<H, C, K> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        if let Some(refused) = request.unsendable() {
+            return Err(refused);
+        }
         let target = self.targeting.as_ref().and_then(|target| target(&request));
         let admission = self
             .admit()

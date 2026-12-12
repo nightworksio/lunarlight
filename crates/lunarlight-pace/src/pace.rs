@@ -22,7 +22,9 @@ use crate::rate::Rate;
 /// A request past the budget is not sent. It is an [`HttpError`] of kind
 /// [`Refused`](UnansweredKind::Refused), whose reason names the limit and
 /// nothing of the request; [`spent`](Self::spent) says which limit, as a
-/// [`Spent`].
+/// [`Spent`]. A request no client sends, as [`Request::unsendable`] names
+/// it, is refused as every client refuses it, before it takes a turn or
+/// counts against the budget.
 ///
 /// Requests take their turns in the order they came: each is given its
 /// turn when it arrives, and waits for it. A request that is given up
@@ -150,6 +152,9 @@ impl<H, C: Clock, T> Pace<H, C, T> {
 
 impl<H: Http, C: Clock, T: Timer> Http for Pace<H, C, T> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
+        if let Some(refused) = request.unsendable() {
+            return Err(refused);
+        }
         let wait = self
             .admit()
             .map_err(|spent| HttpError::new(UnansweredKind::Refused, &request.url, spent))?;

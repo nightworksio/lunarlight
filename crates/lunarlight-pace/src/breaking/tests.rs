@@ -42,6 +42,25 @@ fn sent(breaking: &impl Http) -> Result<u16, (UnansweredKind, String)> {
 }
 
 #[test]
+fn a_request_no_client_sends_is_refused_before_the_breaker_is_read() {
+    let http = answering(&[503, 500]);
+    let clock = FakeClock::default();
+    let held = Held::default();
+    let breaking = Breaking::new(&http, &clock, &held, TRIP);
+    let unwritten = get().identified("bot\n1");
+    let refused = now(breaking.send(unwritten.clone())).unwrap_err();
+    assert_eq!(Some(refused), unwritten.unsendable());
+    assert_eq!(http.sent().len(), 0);
+    assert_eq!(held.breaker(), Breaker::default());
+    // Open, the breaker is not what refuses it either.
+    assert_eq!(sent(&breaking), Ok(503));
+    assert_eq!(sent(&breaking), Ok(500));
+    let refused = now(breaking.send(unwritten.clone())).unwrap_err();
+    assert_eq!(refused.unanswered(), UnansweredKind::Unsendable);
+    http.finish().unwrap();
+}
+
+#[test]
 fn it_opens_after_the_trip_s_failures_and_refuses_without_asking() {
     let http = answering(&[503, 500]);
     let clock = FakeClock::default();
@@ -121,6 +140,7 @@ fn which_answers_are_failures() {
         );
     }
     for (unanswered, expected) in [
+        (UnansweredKind::Unsendable, Outcome::Untold),
         (UnansweredKind::Refused, Outcome::Untold),
         (UnansweredKind::Unconnected, failed),
         (UnansweredKind::Broken, failed),

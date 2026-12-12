@@ -44,6 +44,27 @@ fn a_full_bucket_lets_its_burst_go_at_once_and_then_one_each_interval() {
 }
 
 #[test]
+fn a_request_no_client_sends_takes_no_turn_and_spends_nothing() {
+    let http = answering(1, "[]");
+    let (clock, timer) = time();
+    let pace = Pace::new(
+        &http,
+        &clock,
+        &timer,
+        Rate::every(SECOND),
+        Budget::UNLIMITED,
+    );
+    let mut held = get(NOTES);
+    held.addresses = Some(Vec::new());
+    let refused = ran(&timer, pace.send(held.clone())).unwrap_err();
+    assert_eq!(Some(refused), held.unsendable());
+    assert_eq!(pace.sent(), 0);
+    assert_eq!(ran(&timer, pace.send(get(NOTES))), Ok(answer("[]")));
+    assert_eq!(timer.waits(), []);
+    assert_eq!(http.finish(), Ok(()));
+}
+
+#[test]
 fn requests_that_arrive_together_take_their_turns_in_the_order_they_came() {
     let http = ["/a", "/b", "/c"]
         .into_iter()
