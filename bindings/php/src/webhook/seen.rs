@@ -18,8 +18,11 @@ const SEEN: &str = "Lunarlight\\Webhook\\Seen";
 static SEEN_ARGUMENTS: Mutex<Option<Kept>> = Mutex::new(None);
 
 /// Argument tables PHP reads through the pointers it was given, and Rust
-/// never reads.
-struct Kept(#[expect(dead_code, reason = "kept for PHP, never read")] ArgInfoTables);
+/// never reads: the field is held only so the tables live, which its
+/// leading underscore says.
+struct Kept {
+    _tables: ArgInfoTables,
+}
 
 // SAFETY: the tables are written only while PHP starts the extension, and
 // dropped only when it starts it again, after it let go of the class they
@@ -52,7 +55,7 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         .registration(|_, arguments| {
             *SEEN_ARGUMENTS
                 .lock()
-                .unwrap_or_else(PoisonError::into_inner) = Some(Kept(arguments));
+                .unwrap_or_else(PoisonError::into_inner) = Some(Kept { _tables: arguments });
         })
         .register()
 }
