@@ -368,9 +368,8 @@ export class Grant {
 
     /** It, with `change` made to the parameters it adds. */
     #added(change: (added: Form) => Form): Grant {
-        const { form, added } = this.#parts;
-        // The first failure is the one answered: nothing is added after it.
-        const next = form instanceof Failure ? added : tried(added, change);
-        return new Grant({ ...this.#parts, added: next });
+        // A failure of the grant's own form is the one answered, as the request reads that form
+        // first; one of what is added after it is never seen.
+        return new Grant({ ...this.#parts, added: tried(this.#parts.added, change) });
     }
 }
