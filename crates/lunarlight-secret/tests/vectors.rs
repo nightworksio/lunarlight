@@ -29,6 +29,13 @@
 //!   what `Quoted::excerpt` keeps: at most `most` characters, withheld
 //!   before they are cut, of `said` as far as four times `most`, and 1024
 //!   characters at the least, reaches, and the cut withheld again.
+//! - `without-secrets/…`: `input` is `{ "text", "secrets", "named" }`, a
+//!   text, the secrets known to be in it, each `{ "value", "name" }` with
+//!   its name left out where it has none, and whether each is written as it
+//!   redacts itself, by its name where it has one, or as the bare marker.
+//!   `expect` is `{ "ok": <text> }`, what `without_secrets` makes of it:
+//!   the longest value, counted in UTF-8 bytes, taken out first, of two as
+//!   long the first in the list, and an empty one passed over.
 
 #[cfg(test)]
 mod runner {
@@ -36,6 +43,7 @@ mod runner {
         Quoted, Withholder, is_secret, login, withheld, withheld_by, withheld_text,
         without_credentials, without_query,
     };
+    use lunarlight_secret::{REDACTED, Secret, without_secrets};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -94,11 +102,47 @@ mod runner {
         json!({ "ok": Quoted::excerpt(&input.said, input.most).as_str() })
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Known {
+        value: String,
+        name: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Holding {
+        text: String,
+        secrets: Vec<Known>,
+        named: bool,
+    }
+
+    fn taken_out(input: Json) -> Json {
+        let input: Holding = serde_json::from_value(input).unwrap();
+        let secrets: Vec<Secret<String>> = input
+            .secrets
+            .into_iter()
+            .map(|known| match known.name {
+                Some(name) => Secret::named(name, known.value),
+                None => Secret::new(known.value),
+            })
+            .collect();
+        let taken = without_secrets(&input.text, &secrets, |secret| {
+            if input.named {
+                secret.redacted()
+            } else {
+                REDACTED.to_owned()
+            }
+        });
+        json!({ "ok": taken })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split('/').next() {
             Some("setting") => setting(input),
             Some("withheld") => lines(input),
             Some("excerpt") => excerpt(input),
+            Some("without-secrets") => taken_out(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }
