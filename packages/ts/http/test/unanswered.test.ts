@@ -1,7 +1,15 @@
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { HttpError, UNANSWERED, type Unanswered, unansweredSays } from '../src/index.ts';
+import {
+    connected,
+    HttpError,
+    refusedBeforeSending,
+    UNANSWERED,
+    type Unanswered,
+    unansweredSays,
+    unsent,
+} from '../src/index.ts';
 
 test('each way to go unanswered reads as a sentence', () => {
     const ways: Unanswered[] = ['unsendable', 'refused', 'unconnected', 'broken', 'timed_out'];
@@ -19,6 +27,18 @@ test('each way to go unanswered reads as a sentence', () => {
         'could not be reached',
         'broke off before it answered',
         'did not answer in time',
+    ]);
+});
+
+test('each way says whether the request left, was refused before it did, or connected', () => {
+    expect(
+        UNANSWERED.map((way) => [unsent(way), refusedBeforeSending(way), connected(way)]),
+    ).toEqual([
+        [true, true, false],
+        [true, true, false],
+        [true, false, false],
+        [false, false, true],
+        [false, false, true],
     ]);
 });
 

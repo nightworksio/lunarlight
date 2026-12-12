@@ -189,8 +189,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   refusal quotes at most 300 characters of its body, withheld whole before
   it is cut.
 - `HttpError` is nothing answering a request, by the way it went unanswered:
-  `unsent` says the request never left, `connected` that a connection was
-  made, so asking again costs the whole wait again, and `unansweredSays`
+  `unsent` says the request never left, `refusedBeforeSending` that it was
+  refused before it left, which asking again does not mend, `connected`
+  that a connection was made, so asking again costs the whole wait again,
+  and `unansweredSays`
   what happened as the end of a sentence; `UNANSWERED` lists every way.
   Its URL and the client's words are kept with every credential withheld,
   and `after` counts the attempts.

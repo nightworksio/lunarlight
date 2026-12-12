@@ -40,6 +40,15 @@ export function unsent(unanswered: Unanswered): boolean {
 }
 
 /**
+ * Whether a request that went `unanswered` was refused before it left, by the policy or because no
+ * client sends it as it is written: neither is answered by asking again until the request or the
+ * policy is changed, where one that found no connection may be.
+ */
+export function refusedBeforeSending(unanswered: Unanswered): boolean {
+    return unanswered === 'unsendable' || unanswered === 'refused';
+}
+
+/**
  * Whether a connection was made before a request went `unanswered`: asking again costs the whole
  * wait again, and the request may have been acted on, so only a connection never made is worth
  * trying again at once.

@@ -135,6 +135,7 @@ export {
     UNANSWERED,
     type Unanswered,
     connected,
+    refusedBeforeSending,
     unansweredSays,
     unsent,
 } from './unanswered.ts';
