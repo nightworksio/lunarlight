@@ -88,6 +88,11 @@ test('an error says its provider, its status, its code, its wait and its sizes, 
         'ses',
         'Email address is not verified',
     ]);
+    // A wait below a millionth of a second is written without an exponent, as Rust writes it.
+    const short = new VendorError('rate_limited', 'postmark', { status: 429, retryAfter: 100n });
+    expect(short.message).toBe(
+        'Postmark: the provider refused for its rate limit or its quota (429), and asked to wait 0.0000001 s',
+    );
     expect(new VendorError('refused', 'mailgun', { status: 400 }).message).toBe(
         'Mailgun: the provider refused the request (400)',
     );

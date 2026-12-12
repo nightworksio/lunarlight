@@ -3,6 +3,7 @@
 
 import { HeaderError, IdempotencyKey, headerIn } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
+import { wholeMilliseconds } from '@nightworksio/lunarlight-units';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import { Api, type Extras, type Provider, VendorError } from '../src/vendors.ts';
@@ -133,7 +134,7 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
     return {
         ...(status === undefined ? {} : { status }),
         ...(code === undefined ? {} : { code }),
-        ...(retryAfter === undefined ? {} : { wait_ms: Number(retryAfter / 1_000_000n) }),
+        ...(retryAfter === undefined ? {} : { wait_ms: wholeMilliseconds(retryAfter) }),
         ...(sizes === undefined ? {} : { count: sizes[0], most: sizes[1] }),
     };
 }

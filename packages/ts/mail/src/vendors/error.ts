@@ -1,6 +1,8 @@
 // Why a provider's request was not written, or its answer says the message was not taken, the same
 // kinds in every language.
 
+import { writeSeconds } from '@nightworksio/lunarlight-units';
+
 /** A mail provider whose HTTP API a message is sent through, by the name a vector writes it with. */
 export type Provider = 'postmark' | 'resend' | 'mailgun' | 'graph' | 'ses';
 
@@ -125,11 +127,8 @@ function sentence(
         said += code === undefined ? ` (${status})` : ` (${status} ${code})`;
     }
     if (retryAfter !== undefined) {
-        // In seconds, its whole ones and its nanoseconds each made a number, as Rust's
-        // `as_secs_f64` makes them.
-        const seconds =
-            Number(retryAfter / 1_000_000_000n) + Number(retryAfter % 1_000_000_000n) / 1e9;
-        said += `, and asked to wait ${String(seconds)} s`;
+        // In seconds, as Rust's `as_secs_f64` makes them and Rust writes them.
+        said += `, and asked to wait ${writeSeconds(retryAfter)} s`;
     }
     if (sizes !== undefined) {
         const what = kind === 'too_many_recipients' ? 'recipients' : 'bytes';
