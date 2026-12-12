@@ -121,10 +121,12 @@ keep the doc-comment style (every item says *why*), and add tests.
       Its first spikes: the cost of one call on a device, and how a plugin
       links a prebuilt framework into NativePHP's generated project.
 
-- [ ] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
+- [x] **P4.1 PHP polyfills** for redact, webhook, statement, cassette, doctor,
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package
       ships a Monolog processor.
-      The webhook package ships a PSR-15 middleware.
+      The webhook package ships a PSR-15 middleware. Retired by P4.0: PHP
+      is the extension alone, and these packages take security fixes only
+      until it lands.
 - [ ] **P4.2 `ext-lunarlight`** (agent: `lunarlight-bindings`, S). CI
       builds it on macOS as it does on Linux, on PHP 8.4 and 8.5, and runs
       the vectors through it there. The extension itself is in the tree:
@@ -139,10 +141,10 @@ keep the doc-comment style (every item says *why*), and add tests.
       problem, locale, messageformat under `packages/ts/` and `bindings/wasm`. WebCrypto in the pure-TS
       webhook package. Size budget enforced in CI. A test that runs the packages
       inside `workerd` (Miniflare), because Workers are a target.
-- [ ] **P4.5 The PHP packages for `messageformat` and `statement`.**
+- [x] **P4.5 The PHP packages for `messageformat` and `statement`.**
       Each passes its vectors, and hands its work to the extension through
       `nightworksio/lunarlight-bytes`'s version check. Both are in
-      `packages/php/`, waiting for their batch.
+      `packages/php/`. Retired by P4.0, as P4.1 is.
 
 ---
 
@@ -579,8 +581,9 @@ the owner's choices, is in a file of its own part:
 
 ## Release 0.1.0 (agent: `lunarlight-architect`)
 
-- [ ] All P0–P4 boxes ticked except P2.6, vectors green in five implementations, fuzzers
-      run 1h each without a finding.
+- [ ] All P0–P4 boxes ticked except P2.6, vectors green in every
+      implementation (Rust, the PHP extension, the TS packages and the wasm
+      build), fuzzers run 1h each without a finding.
 - [ ] Flip `publish = true`, publish crates, Packagist and npm, tag `v0.1.0`,
       and announce it. The release copies `LICENSE.md` into each crate,
       Composer and npm package before it is packaged, and a release check

@@ -134,10 +134,11 @@ in [quality.md](quality.md).
       (null, an error name, or `{value, options, text | text_error, chooses,
       direction, errors}`) is not taken as it is: a cleaner contract is
       proposed to the owner, and every binding follows the one chosen.
-- [ ] **Twins for json's canonical form, structured fields and
-      signatures.** (agent: `lunarlight-bindings`, L) PHP and TS read and
-      write them as Rust does, held by the same vectors, handing off to Rust
-      where it loads; after crypto's twins.
+- [x] **Twins for json's canonical form, structured fields and
+      signatures.** (agent: `lunarlight-bindings`, L) Structured fields
+      have their twins, held by the same vectors. The canonical form and
+      signatures are Rust's, as SPEC l1 says, and a twin hands them to
+      Rust through the extension or the wasm build.
 
 - [x] **egress `Origins` are held to `HostName`.** (agent:
       `lunarlight-extractor`, S) `origins.rs` reads an origin's host as a
