@@ -51,9 +51,16 @@ impl Matching {
 
     /// Also compares the header `name`, every value of it.
     ///
-    /// Where the recording names the secret in it, the request has to carry
-    /// the secret of that name: the right token, and not just a token. A
-    /// secret that has no name is taken for the right one.
+    /// Where the recording names the secrets in it, the request may not
+    /// carry a secret of another name in their place: the right token, and
+    /// not just a token. A secret that has no name is taken for the right
+    /// one, and a name the recording holds that the request has no secret
+    /// of is matched by its name alone. So a request AWS signs with
+    /// credentials a test made up, whose key id has no name and whose
+    /// signature is named `X-Amz-Signature` as in every signed request,
+    /// matches the `Authorization` recorded with the key id's name, where
+    /// the clock stands at the day of the recording, which the header's
+    /// scope holds.
     #[must_use]
     pub fn header(mut self, name: &str) -> Self {
         self.headers.push(name.to_owned());
@@ -72,7 +79,7 @@ impl Matching {
     #[must_use]
     pub fn matches(&self, recorded: &Asked, request: &Request) -> bool {
         recorded.method == request.method.as_str()
-            && carries_named(&recorded.url, &request.url)
+            && agrees_by_name(&recorded.url, &request.url)
             && self.same_url(&recorded.url, &address(&request.url.expose()))
             && self
                 .headers
@@ -155,13 +162,20 @@ fn same_header(name: &str, recorded: &Asked, request: &Request) -> bool {
     let values: Vec<_> = sent.iter().map(|value| value.expose()).collect();
     let values: Vec<&str> = values.iter().map(|value| value.as_str()).collect();
     let mut each = recorded.iter().zip(&sent);
-    same_each(&recorded, &values) && each.all(|(recorded, sent)| carries_named(recorded, sent))
+    same_each(&recorded, &values) && each.all(|(recorded, sent)| agrees_by_name(recorded, sent))
 }
 
-/// Whether `sent` carries each secret `recorded` names. One that names none of
-/// its secrets cannot say, as in a test that makes up a token.
-fn carries_named(recorded: &str, sent: &SecretText) -> bool {
-    let named: Vec<String> = sent
+/// Whether the secrets `sent` names agree with those `recorded` names: they
+/// part only where each names a secret the other does not, as where a test
+/// sends another token than the one recorded.
+///
+/// A name the recording alone holds is matched by its name alone: the
+/// request has no secret under it, as a test that makes up a token, or
+/// signs with credentials of its own, has none. A name the request alone
+/// holds is one the recording did not write, as one made without names
+/// did not.
+fn agrees_by_name(recorded: &str, sent: &SecretText) -> bool {
+    let sent: Vec<String> = sent
         .segments()
         .iter()
         .filter_map(|segment| match segment {
@@ -169,11 +183,12 @@ fn carries_named(recorded: &str, sent: &SecretText) -> bool {
             _ => None,
         })
         .collect();
-    let recorded = Marked::new(recorded);
-    named.is_empty()
-        || recorded
-            .named()
-            .all(|marker| named.iter().any(|name| name == marker))
+    let recorded: Vec<&str> = Marked::new(recorded).named().collect();
+    let sent_alone = sent.iter().any(|name| !recorded.contains(&name.as_str()));
+    let recorded_alone = recorded
+        .iter()
+        .any(|marker| !sent.iter().any(|name| name == marker));
+    !(sent_alone && recorded_alone)
 }
 
 /// Whether `sent` is the `recorded` body, which any is where that was left out.

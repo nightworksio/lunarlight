@@ -35,6 +35,39 @@ fn a_named_secret_is_matched_by_its_name() {
     assert!(Matching::default().matches(&recorded, &get()));
 }
 
+/// An AWS signature is named in every signed request, and the key id only
+/// where the test named its credentials.
+#[test]
+fn a_name_the_request_has_no_secret_of_is_matched_by_it_alone() {
+    let mut recorded = asked(URL);
+    recorded.headers = headers(&[
+        "Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED:AWS_ACCESS_KEY_ID]/20270115/\
+         us-east-1/s3/aws4_request, SignedHeaders=host, Signature=[REDACTED:X-Amz-Signature]",
+    ]);
+    let signed = |key: Secret<String>| {
+        let value = SecretText::plain("AWS4-HMAC-SHA256 Credential=")
+            .then_secret(key)
+            .then("/20270115/us-east-1/s3/aws4_request, SignedHeaders=host, Signature=")
+            .then_secret(Secret::named("X-Amz-Signature", "0f".repeat(32)));
+        get().header("Authorization", value)
+    };
+    let matching = Matching::default().header("authorization");
+    for (key, matches) in [
+        (Secret::new("AKID".to_owned()), true),
+        (Secret::named("AWS_ACCESS_KEY_ID", "AKID"), true),
+        (Secret::named("OTHER_KEY_ID", "AKID"), false),
+    ] {
+        assert_eq!(matching.matches(&recorded, &signed(key)), matches);
+    }
+    // A recording made without names says nothing of them.
+    recorded.headers = headers(&[
+        "Authorization: AWS4-HMAC-SHA256 Credential=[REDACTED]/20270115/us-east-1/s3/\
+         aws4_request, SignedHeaders=host, Signature=[REDACTED]",
+    ]);
+    let named = Secret::named("OTHER_KEY_ID", "AKID");
+    assert!(matching.matches(&recorded, &signed(named)));
+}
+
 #[test]
 fn a_test_may_compare_bodies_itself() {
     let recorded = asked(URL);
