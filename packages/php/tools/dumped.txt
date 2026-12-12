@@ -2,9 +2,6 @@
 # show, which tests/DumpedTest.php knows of. Each holds nothing a caller handed in as a secret,
 # and says why after its name. A property that is held in a SensitiveParameterValue takes its line
 # out, and no line is added for one that holds a secret: hold it out of reach instead.
-packages/php/crypto/src/JwkSet.php:JwkSet::$keys keys that each hold their private or shared half out of reach
-packages/php/crypto/src/JwkSet.php:JwkSet::$skipped the published ids of the keys passed over
-packages/php/crypto/src/PublicKey.php:PublicKey::$numbers a public key's numbers, which are published to be read
 packages/php/http/src/Reference.php:Reference::$scheme the scheme, which __debugInfo shows through its method
 packages/php/http/src/Request.php:Request::$headers each name with a SecretText value, which shows what __debugInfo shows
 packages/php/json/src/Document.php:Document::$duplicates the byte spans of each key written twice, numbers alone
