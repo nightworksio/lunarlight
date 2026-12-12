@@ -67,6 +67,9 @@ fn the_highest_is_by_the_scheme_s_order_and_a_pre_release_only_where_asked() {
     assert_eq!(unread.parsed(), None);
     assert!(!unread.is_pre_release());
     assert!(read.releases()[2].is_pre_release());
+    let read_as = |text| Version::read(Scheme::SemVer, text, &VersionLimits::new()).ok();
+    assert_eq!(read.releases()[3].version(), "1.10.0");
+    assert_eq!(read.releases()[3].parsed(), read_as("1.10.0").as_ref());
 }
 
 #[test]
