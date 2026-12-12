@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "app/flow/token-with-a-line-break",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation_token": {
+        "installation": 42
+      }
+    },
+    "answers": [
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"token\": \"ghs_abc\\r\\nX-Admin: 1\", \"expires_at\": \"2026-11-16T13:00:00Z\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "no_token"
+  }
+}

@@ -20,6 +20,6 @@
     ]
   },
   "expect": {
-    "error": "malformed"
+    "error": "no_token"
   }
 }
