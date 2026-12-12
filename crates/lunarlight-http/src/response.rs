@@ -11,7 +11,10 @@ use crate::challenge::{self, Challenge, ChallengeError};
 use crate::cookie::SetCookie;
 use crate::date::{http_date, structured_date};
 use crate::headers::Headers;
-use crate::link::{Link, LinkError, MOST_BYTES, MOST_LINKS, NextPageError, WrittenLink};
+use crate::link::{
+    Link, LinkError, MOST_BYTES, MOST_LINKS, NextPage, NextPageError, Untaken, WrittenLink,
+    is_reference,
+};
 use crate::media::{MediaReading, MediaType};
 use crate::ratelimit::{self, Reset};
 use crate::reference::resolve;
@@ -345,15 +348,48 @@ impl Response {
         let Some(next) = links.iter().find(|link| link.is("next")) else {
             return Ok(None);
         };
-        let next = resolve(page, &next.target().expose());
-        let origin = next
-            .as_deref()
-            .filter(|next| !has_login(next))
-            .and_then(origin_of);
-        match next {
-            Some(url) if origin.is_some() && origin == origin_of(page) => Ok(Some(led(&url))),
-            _ => Err(NextPageError::Elsewhere(origin)),
-        }
+        followed(page, &next.target().expose())
+            .map(Some)
+            .map_err(NextPageError::Elsewhere)
+    }
+
+    /// The next page of the listing this response is a page of, its links
+    /// read as written, as [`links_as_written`](Self::links_as_written)
+    /// reads them: for a caller that judges a target itself, where a
+    /// service writes a link no strict reading takes beside the one it
+    /// wants. Nothing where no link is `next`, which ends the listing.
+    ///
+    /// A part of a field that is no link is passed over, rather than the
+    /// field refused, and the first link that is `next` is the one
+    /// followed, as [`next_page`](Self::next_page) follows it: resolved
+    /// against `page` and held to its origin, a login at none, the URL
+    /// given as that gives one. A target it cannot take is handed back
+    /// as a [`NextPage::Untaken`], with the link as written and why, for
+    /// the caller to refuse in its own words: one that is no URI
+    /// reference, holding white space, a control character or a `<`,
+    /// which no client sends as it is, and one at another origin than
+    /// `page`, or at none.
+    ///
+    /// # Errors
+    ///
+    /// Where the fields together are longer or hold more links that can be
+    /// read than are read, as [`LinkError`] says: the bounds are the same as
+    /// for [`links`](Self::links).
+    pub fn next_page_as_written(&self, page: &str) -> Result<Option<NextPage>, LinkError> {
+        let links = self.links_as_written()?;
+        let Some(link) = links.into_iter().find(|link| link.is("next")) else {
+            return Ok(None);
+        };
+        let target = link.target_unchecked().expose();
+        let why = if is_reference(&target) {
+            match followed(page, &target) {
+                Ok(url) => return Ok(Some(NextPage::At(url))),
+                Err(origin) => Untaken::Elsewhere(origin),
+            }
+        } else {
+            Untaken::Unreadable
+        };
+        Ok(Some(NextPage::Untaken { link, why }))
     }
 
     /// Every link of the `Link` fields, each field read by `read` and the
@@ -424,6 +460,22 @@ impl fmt::Debug for Response {
             .field("headers", &self.headers)
             .field("body", &format_args!("{}", shown(self.body.as_deref())))
             .finish()
+    }
+}
+
+/// `target` resolved against `page`, as a next page is followed: given as
+/// [`led`] gives a URL, where it is at `page`'s origin, and otherwise the
+/// origin it is at, where it is at one. A URL with a login in it is at
+/// none.
+fn followed(page: &str, target: &str) -> Result<SecretText, Option<String>> {
+    let next = resolve(page, target);
+    let origin = next
+        .as_deref()
+        .filter(|next| !has_login(next))
+        .and_then(origin_of);
+    match next {
+        Some(url) if origin.is_some() && origin == origin_of(page) => Ok(led(&url)),
+        _ => Err(origin),
     }
 }
 

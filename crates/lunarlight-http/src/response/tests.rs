@@ -594,3 +594,113 @@ fn why_a_next_page_is_refused_reads_as_a_sentence_without_its_path() {
     assert_eq!(unread.to_string(), LinkError::TooMany.to_string());
     assert!(std::error::Error::source(&unread).is_some());
 }
+
+fn as_written(field: &str) -> Result<Option<NextPage>, LinkError> {
+    answered(&[("Link", field)]).next_page_as_written(PAGE)
+}
+
+/// A next page read as written: its URL, or why it is untaken and the
+/// target it was written with.
+type Taken = Result<String, (Untaken, String)>;
+
+/// What a next page read as written came to.
+fn taken(field: &str) -> Result<Option<Taken>, LinkError> {
+    as_written(field).map(|next| {
+        next.map(|next| match next {
+            NextPage::At(url) => Ok(url.expose().to_string()),
+            NextPage::Untaken { link, why } => {
+                Err((why, link.target_unchecked().expose().to_string()))
+            }
+        })
+    })
+}
+
+#[test]
+fn the_next_page_as_written_is_followed_as_the_strict_one_is() {
+    for (link, url) in [
+        (
+            "<?n=2&last=b>; rel=next",
+            "https://r.example/v2/a/tags/list?n=2&last=b",
+        ),
+        ("<../b/x>; rel=NEXT", "https://r.example/v2/a/b/x"),
+        (
+            "</v2/a/%2e%2e/b>; rel=next",
+            "https://r.example/v2/a/%2e%2e/b",
+        ),
+        ("</a>; rel=prev, </b>; rel=next", "https://r.example/b"),
+        // A part that is no link is passed over, where the strict reading
+        // refuses the field.
+        ("</a>; =x, nowhere, </b>; rel=next", "https://r.example/b"),
+        ("</a b>; rel=prev, </b>; rel=next", "https://r.example/b"),
+    ] {
+        assert_eq!(taken(link), Ok(Some(Ok(url.to_owned()))), "{link}");
+    }
+    for none in [
+        "</a>; rel=prev",
+        "</a>",
+        "nowhere; rel=next",
+        "</a>; rel=next; =x",
+    ] {
+        assert_eq!(as_written(none), Ok(None), "{none}");
+    }
+    assert_eq!(answered(&[]).next_page_as_written(PAGE), Ok(None));
+    let Ok(Some(NextPage::At(signed))) = as_written("</x?sig=abc>; rel=next") else {
+        panic!("a next page");
+    };
+    assert_eq!(signed.redacted(), "https://r.example[REDACTED]");
+}
+
+#[test]
+fn a_next_page_as_written_it_cannot_take_is_handed_back_with_why() {
+    for (link, target) in [
+        ("</a b>; rel=next", "/a b"),
+        ("</a\tb>; rel=next", "/a\tb"),
+        ("</a\u{7f}b>; rel=next", "/a\u{7f}b"),
+        ("</a<b>; rel=next", "/a<b"),
+        // The first `next` is the one followed, whatever follows it.
+        ("</a b>; rel=next, </b>; rel=next", "/a b"),
+    ] {
+        assert_eq!(
+            taken(link),
+            Ok(Some(Err((Untaken::Unreadable, target.to_owned())))),
+            "{link}"
+        );
+    }
+    for (link, origin) in [
+        (
+            "<https://elsewhere.example/x>; rel=next",
+            Some("https://elsewhere.example"),
+        ),
+        ("<http://r.example/x>; rel=next", Some("http://r.example")),
+        ("<ftp://r.example/x>; rel=next", None),
+        ("<https://x:y@r.example/x>; rel=next", None),
+    ] {
+        let Ok(Some(Err((why, _)))) = taken(link) else {
+            panic!("{link} is untaken");
+        };
+        assert_eq!(why, Untaken::Elsewhere(origin.map(str::to_owned)), "{link}");
+    }
+    let Ok(Some(NextPage::Untaken { link, why })) =
+        answered(&[("Link", "</x>; rel=next")]).next_page_as_written("/relative")
+    else {
+        panic!("a page that is no URL leads nowhere");
+    };
+    assert_eq!(why, Untaken::Elsewhere(None));
+    assert!(link.is("next"));
+    // The link keeps its target a secret.
+    assert!(!format!("{link:?}").contains("/x"));
+}
+
+#[test]
+fn why_a_next_page_as_written_is_untaken_is_named_alike_everywhere() {
+    assert_eq!(Untaken::Unreadable.kind(), "unreadable");
+    assert_eq!(Untaken::Elsewhere(None).kind(), "elsewhere");
+}
+
+#[test]
+fn a_next_page_as_written_is_refused_only_past_the_bounds() {
+    let many = vec!["</a>"; MOST_LINKS + 1].join(",");
+    assert_eq!(as_written(&many), Err(LinkError::TooMany));
+    let long = format!("<{}>; rel=next", "a".repeat(MOST_BYTES));
+    assert_eq!(as_written(&long), Err(LinkError::TooLong));
+}

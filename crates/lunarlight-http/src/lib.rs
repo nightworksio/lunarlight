@@ -37,7 +37,9 @@
 //!   [`Link`]s it points onward with, read strictly, with each link that
 //!   cannot be read passed over, or as written with each target unchecked
 //!   for a caller that judges it, and the next page of a listing its
-//!   `next` link names, resolved against the page and held to its origin.
+//!   `next` link names, resolved against the page and held to its origin,
+//!   or, read as written, a [`NextPage`] that hands a target it cannot
+//!   take back to the caller to refuse in its own words.
 //!   [`http_date`] reads the dates.
 //! - The [`Challenge`]s a response asks for a credential with, in its
 //!   `WWW-Authenticate`.
@@ -156,7 +158,7 @@ pub use headers::{HeaderError, HeaderKind, Headers};
 pub use host::{HostName, HostNameError};
 pub use idempotency::{IdempotencyKey, IdempotencyKeyError, IdempotencyKeyKind};
 pub use jar::{Jar, JarError, JarKind, Scope};
-pub use link::{Link, LinkError, NextPageError, WrittenLink};
+pub use link::{Link, LinkError, NextPage, NextPageError, Untaken, WrittenLink};
 pub use media::{MediaReading, MediaType};
 pub use method::Method;
 pub use percent::{Kept, PercentError, PercentKind};

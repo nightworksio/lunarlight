@@ -39,7 +39,9 @@ What is here:
   `Link`s it points onward with, read strictly, with each link that
   cannot be read passed over, or as written with each target unchecked
   for a caller that judges it, and the next page of a listing its
-  `next` link names, resolved against the page and held to its origin.
+  `next` link names, resolved against the page and held to its origin,
+  or, read as written, a `NextPage` that hands a target it cannot
+  take back to the caller to refuse in its own words.
   `http_date` reads the dates.
 - The `Challenge`s a response asks for a credential with, in its
   `WWW-Authenticate`.

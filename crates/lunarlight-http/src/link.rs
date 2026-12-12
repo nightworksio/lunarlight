@@ -247,6 +247,13 @@ fn link_in(element: &str, checked: bool) -> Result<Link, LinkError> {
     }
 }
 
+/// Whether `target` is held to the grammar of a URI reference as a link's
+/// target is: no white space, control character or `<` in it, as a strict
+/// reading takes one.
+pub(crate) fn is_reference(target: &str) -> bool {
+    !target.contains(|c: char| c == '<' || c.is_whitespace() || c.is_control())
+}
+
 /// What is left of a field, read a character at a time.
 type Chars<'t> = Peekable<CharIndices<'t>>;
 
@@ -417,6 +424,59 @@ impl std::error::Error for NextPageError {
     }
 }
 
+/// The next page a response names, as
+/// [`Response::next_page_as_written`](crate::Response::next_page_as_written)
+/// reads it: one to follow, or the `next` link handed back as it was
+/// written, for the caller to refuse in its own words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NextPage {
+    /// The next page's URL, resolved against the page and at its origin,
+    /// given as [`Response::next_page`](crate::Response::next_page) gives
+    /// one: its origin shown and the rest held as a secret.
+    At(SecretText),
+    /// A `next` link whose target is not followed, as it was written, and
+    /// why. Nothing words it here: the caller that reads links as written
+    /// judges each target itself, and says so in its own words.
+    Untaken {
+        /// The link, its target as written and unchecked.
+        link: WrittenLink,
+        /// Why its target is not followed.
+        why: Untaken,
+    },
+}
+
+/// Why the target of a `next` link read as written is not followed.
+///
+/// It has no `Display`: a caller that reads links as written words its own
+/// refusal, and [`kind`](Self::kind) names the reason alike in every
+/// language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Untaken {
+    /// The target is no URI reference: it holds white space, a control
+    /// character or a `<`, which a strict reading refuses a link for.
+    Unreadable,
+    /// The target resolves to another origin than the page that names it,
+    /// the one it is at where it has one, as
+    /// [`NextPageError::Elsewhere`] says: an origin holds no credential,
+    /// so it is given. A page that is no URL a reference is resolved
+    /// against leads to none, and a next page with a login in it is at
+    /// none.
+    Elsewhere(Option<String>),
+}
+
+impl Untaken {
+    /// The reason's name, in `snake_case`: `unreadable` or `elsewhere`, the
+    /// same in every language.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Unreadable => "unreadable",
+            Self::Elsewhere(_) => "elsewhere",
+        }
+    }
+}
+
 /// A link, read from a field.
 impl Reading<'_> {
     /// `<target>` and its parameters, the target held, where `checked`, to
@@ -427,7 +487,7 @@ impl Reading<'_> {
             return Err(LinkError::Malformed);
         }
         let (target, rest) = self.0.split_once('>').ok_or(LinkError::Malformed)?;
-        if checked && target.contains(|c: char| c == '<' || c.is_whitespace() || c.is_control()) {
+        if checked && !is_reference(target) {
             return Err(LinkError::Malformed);
         }
         self.0 = rest;

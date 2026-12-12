@@ -98,7 +98,10 @@
 //! `{ "ok": null }` where none is named. Where it is refused, `expect` is
 //! its kind: a kind of `link/`'s where the links cannot be read, or
 //! `elsewhere` with `origin`, the origin the next page is at, which is left
-//! out where the next page is at no origin.
+//! out where the next page is at no origin. A case of `next/as-written/`
+//! says `reading: as_written`, and a page not followed is `{ "ok": {
+//! "untaken", "target", "origin" } }`: why, `unreadable` or `elsewhere`,
+//! its target as written, and its origin, `null` where it has none.
 //!
 //! A case of `percent/` has `text` in its `input`.
 //!
@@ -253,8 +256,8 @@ mod runner {
     };
     use lunarlight_http::{Authorization, HttpError, Method, Request, Target, UnansweredKind};
     use lunarlight_http::{
-        Base, Headers, HostName, Link, MediaReading, MediaType, NextPageError, PathTemplate, Plain,
-        Response, WrittenLink, http_date,
+        Base, Headers, HostName, Link, MediaReading, MediaType, NextPage, NextPageError,
+        PathTemplate, Plain, Response, Untaken, WrittenLink, http_date,
     };
     use lunarlight_http::{
         CookieError, Credential, IdempotencyKey, SameSite, SetCookie, cookie_header, cookies,
@@ -449,6 +452,18 @@ mod runner {
         let headers = input.headers.clone().expect("the vector names headers");
         let page = input.page.as_deref().expect("the vector names a page");
         let response = Response::new(200, Headers::received(headers), "");
+        if input.reading.as_deref() == Some("as_written") {
+            return match response.next_page_as_written(page) {
+                Ok(Some(NextPage::Untaken { link, why })) => json!({ "ok": {
+                    "untaken": why.kind(),
+                    "target": link.target_unchecked().expose().as_str(),
+                    "origin": if let Untaken::Elsewhere(origin) = &why { origin.clone() } else { None },
+                } }),
+                Ok(Some(NextPage::At(url))) => json!({ "ok": url.expose().as_str() }),
+                Ok(None) => json!({ "ok": null }),
+                Err(refused) => json!({ "error": refused.kind() }),
+            };
+        }
         match response.next_page(page) {
             Ok(next) => json!({ "ok": next.map(|url| url.expose().to_string()) }),
             Err(NextPageError::Elsewhere(Some(origin))) => {
