@@ -9,9 +9,6 @@ nothing in it is an API to rely on. PHP 8.4, and no other package.
 - `Pcre` replaces and splits by a pattern, and throws `PcreFailed` where
   PCRE gives up: PHP answers `null` or `false` there, which reads as a text
   in which nothing was found.
-- `Extension` says whether ext-lunarlight is loaded and built a component
-  at the version of the packages, which is the one check by which a package
-  hands its work to it.
 - `Bounds` refuses a bound a reader's `Limits` is given that is negative,
   as Rust's `usize` holds none, with the one message every `Limits` gives.
 - `Form` reads the fields of a form body in the order they were sent, with
