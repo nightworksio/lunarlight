@@ -35,13 +35,12 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SUCCESS: i32 = 0;
 pub(crate) const FAILURE: i32 = -1;
 
-/// Registers each component's version when PHP starts the extension.
+/// Registers each component's version when PHP starts the extension. PHP
+/// refuses a constant only for a name in use, and then the module does not
+/// start.
 pub(crate) extern "C" fn startup(_type: i32, module_number: i32) -> i32 {
-    for component in COMPONENTS {
-        let name = format!("LUNARLIGHT_{component}_VERSION");
-        if VERSION.register_constant(&name, module_number).is_err() {
-            return FAILURE;
-        }
-    }
-    SUCCESS
+    let registered = COMPONENTS.iter().try_for_each(|component| {
+        VERSION.register_constant(&format!("LUNARLIGHT_{component}_VERSION"), module_number)
+    });
+    registered.map_or(FAILURE, |()| SUCCESS)
 }
