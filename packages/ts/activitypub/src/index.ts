@@ -10,7 +10,7 @@
  *
  * Nothing here sends a request or reads a clock. A request is made to be sent through whatever
  * client the caller holds, one that reaches only public addresses, and the time is handed in. The
- * Rust and PHP implementations answer the same cases, in `vectors/activitypub/`.
+ * Rust crate answers the same cases, in `vectors/activitypub/`.
  *
  * - {@link Ids}: what an id may be, and the origin it is on.
  * - {@link Actor}, {@link key}: an actor's document, and the key a signature names.
