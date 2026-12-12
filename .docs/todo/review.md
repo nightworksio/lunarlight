@@ -530,11 +530,11 @@ taken until they do.
       not answered); `call/request/` vectors and l1 follow.
 - [ ] **Q18.3 The recorder writes what it can read back.** (S) It writes
       a received header as it arrived and reads its own output with the
-      stricter reader, so `X-Note: a ` fails a recording. Change: a
+      stricter reader, so a value with a space at its end fails a recording. Change: a
       received value is written trimmed to a field-value; test.
 - [ ] **Q18.4 sse's event id is held to http's rule.** (S; a server can
       stop a client reconnecting) `reconnect` refuses only CR, LF and
-      NUL, so `id: 7 ` is taken by sse and refused by http, in every
+      NUL, so an id of `7` with a space after it is taken by sse and refused by http, in every
       language. Change: the id is held to `Headers::unwritable` (or a
       rule below both); vectors.
 - [ ] **Q18.5 Two stores counting from one nonce meet.** (S) Two
