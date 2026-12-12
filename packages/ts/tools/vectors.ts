@@ -2,6 +2,8 @@
 // answered, in `test/answer.ts`, and everything around that is here, for Node and
 // for workerd alike.
 
+import { HeaderError } from '@nightworksio/lunarlight-http';
+
 /** A vector, without its seams. */
 export interface Vector {
     readonly path: string;
@@ -20,6 +22,15 @@ export type Answer = (input: Fields) => unknown;
  * `schedule` names the field of an expression. A component whose vectors expect none has none.
  */
 export type Places = (error: unknown) => Readonly<Record<string, unknown>>;
+
+/**
+ * The places http's refusal of a header names beside its kind, as `http`'s vectors write one: the
+ * byte of the header that cannot be written as one. Every package that makes a request answers it
+ * so; any other refusal names none here.
+ */
+export function headerPlaces(error: unknown): Readonly<Record<string, unknown>> {
+    return error instanceof HeaderError ? { at: error.at } : {};
+}
 
 /**
  * The components whose vectors have a seam, `<>`, in a text that may hold a credential's shape, to

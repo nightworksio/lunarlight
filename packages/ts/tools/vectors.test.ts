@@ -5,10 +5,13 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
 import { CRATE_ONLY, crateOnlyIn, repository, vectorsOf } from './files.ts';
+import { unwritable } from '@nightworksio/lunarlight-http';
+
 import {
     drawing,
     failures,
     fields,
+    headerPlaces,
     kinded,
     list,
     optional,
@@ -93,6 +96,12 @@ test('a refusal is named by its kind and the places the component reads of it', 
     expect(await failures(vectors, answer)).toEqual([
         'a/case.json\n  expected {"error":"wrong","field":"hour"}\n  answered {"error":"wrong"}',
     ]);
+});
+
+test("http's refusal of a header names its byte, and any other refusal nothing", () => {
+    expect(headerPlaces(unwritable('Accept', 'a\nb'))).toEqual({ at: 1 });
+    expect(headerPlaces(new Kind())).toEqual({});
+    expect(headerPlaces(undefined)).toEqual({});
 });
 
 test('vectors sent to another runtime are received as they are, a negative zero among them', () => {
