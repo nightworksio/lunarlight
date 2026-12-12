@@ -16,6 +16,7 @@ use Lunarlight\Cassette\Exchange;
 use Lunarlight\Cassette\Limits;
 use Lunarlight\Cassette\Omission;
 use Lunarlight\Cassette\ReadError;
+use Lunarlight\Http\Headers;
 use Lunarlight\Http\Unanswered;
 use SensitiveParameter;
 use stdClass;
@@ -33,9 +34,6 @@ final class Reader
 
     /** The last time the Rust reader takes, in whole seconds. */
     private const string LATEST = '9999-12-30T22:00:00Z';
-
-    /** The characters a header's name is spelled in. */
-    private const string TOKEN = "/\\A[A-Za-z0-9!#$%&'*+.^_`|~-]+\\z/";
 
     /**
      * The exchanges `json` holds, and when they were recorded, where it is within `limits`.
@@ -167,7 +165,13 @@ final class Reader
         return Lists::any(array_column($lines, 0), $named);
     }
 
-    /** @return array{string, string}|null */
+    /**
+     * A header, as `Name: value`, where it is one a request or a response can carry, as http's rule
+     * for every header says, and is not the `Transfer-Encoding` of a connection, which a cassette
+     * never keeps.
+     *
+     * @return array{string, string}|null
+     */
     private static function header(#[SensitiveParameter] string $line): ?array
     {
         $at = strpos($line, ': ');
@@ -176,9 +180,8 @@ final class Reader
         }
         $name = substr($line, 0, $at);
         $value = substr($line, $at + 2);
-        $spelled = preg_match(self::TOKEN, $name) === 1;
 
-        return $spelled && strpbrk($value, "\r\n\0") === false && !Text::sameName($name, 'transfer-encoding')
+        return Headers::unwritable($name, $value) === null && !Text::sameName($name, 'transfer-encoding')
             ? [$name, $value]
             : null;
     }
