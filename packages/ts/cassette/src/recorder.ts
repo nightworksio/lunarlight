@@ -1,3 +1,4 @@
+import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
 import { malformed, UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
 import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
@@ -27,14 +28,12 @@ function recorded(headers: readonly Header[]): Header[] {
     const blank = (character: string) => character === ' ' || character === '\t';
     return headers
         .map(([name, value]): Header => {
-            let [start, end] = [0, value.length];
-            while (start < end && blank(value.charAt(start))) {
+            // Past the end is `''`, which is no blank, so the walk stops there.
+            let start = 0;
+            while (blank(value.charAt(start))) {
                 start += 1;
             }
-            while (end > start && blank(value.charAt(end - 1))) {
-                end -= 1;
-            }
-            return [name, value.slice(start, end)];
+            return [name, trimmedEnd(value.slice(start), ' \t')];
         })
         .filter(([name, value]) => malformed(name, value) === undefined);
 }
