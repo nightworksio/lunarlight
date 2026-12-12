@@ -1,0 +1,33 @@
+{
+  "component": "ical",
+  "case": "write/free-busy/stretches-of-parts-of-a-millisecond-written-to-the-second",
+  "input": {
+    "product": "-//Example//Test//EN",
+    "free_busy": [
+      {
+        "uid": "fb-1@example.com",
+        "stamp": "2026-12-03T10:00:00Z",
+        "periods": [
+          {
+            "type": "busy",
+            "from": "2026-12-24T09:00:00.5Z",
+            "until": "2026-12-24T10:00:00.000000001Z"
+          },
+          {
+            "type": "busy",
+            "from": "2026-12-24T10:00:00.000000001Z",
+            "until": "2026-12-24T11:00:00.9999Z"
+          },
+          {
+            "type": "free",
+            "from": "2026-12-24T12:00:00.0005Z",
+            "until": "2026-12-24T12:00:00.0009Z"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Test//EN\r\nBEGIN:VFREEBUSY\r\nUID:fb-1@example.com\r\nDTSTAMP:20261203T100000Z\r\nFREEBUSY;FBTYPE=FREE:20261224T120000Z/20261224T120000Z\r\nFREEBUSY;FBTYPE=BUSY:20261224T090000Z/20261224T110000Z\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  }
+}
