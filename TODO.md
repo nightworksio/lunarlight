@@ -136,8 +136,7 @@ keep the doc-comment style (every item says *why*), and add tests.
       problem, locale, messageformat under `packages/php/`, passing the vectors. The redact package
       ships a Monolog processor.
       The webhook package ships a PSR-15 middleware. Retired by P4.0: PHP
-      is the extension alone, and these packages take security fixes only
-      until it lands.
+      is the extension alone, and the packages are deleted.
 - [ ] **P4.2 `ext-lunarlight`** (agent: `lunarlight-bindings`, S). CI
       builds it on macOS as it does on Linux, on PHP 8.4 and 8.5, and runs
       the vectors through it there. The extension itself is in the tree:
@@ -576,10 +575,8 @@ side where their files are disjoint.
       coverage, mutants, supply chain, secrets, vectors) as subcommands;
       publishing the check binary, with `.github/tools.json` packed inside
       it, under `check-vX` tags; the GitLab mirror and the Forgejo
-      wrappers; typos pinned in `tools.json` rather than in the smoke
-      action; and a ledger per package for PHP's Infection mutants, which
-      stalls as Rust's did without one (in `packages/php/tools/run.sh`
-      and `.github/scripts/php-shard.sh`).
+      wrappers; and typos pinned in `tools.json` rather than in the smoke
+      action.
 
 ---
 
