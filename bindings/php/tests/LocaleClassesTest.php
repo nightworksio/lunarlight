@@ -10,6 +10,8 @@ use InvalidArgumentException;
 use Lunarlight\Locale\Fault;
 use Lunarlight\Locale\Spelling;
 use Lunarlight\Locale\TagError;
+use Lunarlight\Native\Locale\Languages;
+use Lunarlight\Native\Locale\Range;
 use Lunarlight\Native\Locale\Tag;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -20,7 +22,8 @@ use TypeError;
 
 /**
  * `Fault`, `TagError` and `Spelling` of `Lunarlight\Locale\`, which the extension declares: a
- * refusal says what the engine says of it, whether the engine or a caller makes it.
+ * refusal says what the engine says of it, whether the engine or a caller makes it. A tag or a
+ * range is taken as its object alone, and its text is refused by name.
  */
 final class LocaleClassesTest extends TestCase
 {
@@ -129,6 +132,21 @@ final class LocaleClassesTest extends TestCase
         yield 'a tag that is none' => [static fn(): string => Spelling::Posix->write(new stdClass()), TypeError::class];
         yield 'a tag by its text' => [static fn(): string => Spelling::Posix->write('pt-BR'), TypeError::class];
         yield 'nothing to write' => [static fn(): string => Spelling::Posix->write(), ArgumentCountError::class];
+    }
+
+    public function testATagOrARangeByItsTextIsRefusedByName(): void
+    {
+        foreach ([
+            'a Tag was expected' => static fn(): array => Languages::filter([Range::parse('*')], ['en']),
+            'a Range was expected' => static fn(): array => Languages::filter(['*'], [Tag::parse('en')]),
+        ] as $message => $refused) {
+            try {
+                $refused();
+                self::fail("{$message}, and it was taken");
+            } catch (TypeError $error) {
+                self::assertSame($message, $error->getMessage());
+            }
+        }
     }
 
     /**

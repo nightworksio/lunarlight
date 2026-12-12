@@ -47,14 +47,17 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
 /// declares from the engine's own. So a failure of a kind PHP knows no
 /// fault of is the bridge's own, which no caller can have caused: an
 /// `Error` that names it.
-fn refusal(failure: &Failure) -> PhpException {
-    let unknown = || failure::failed("the engine refused a tag for no fault PHP knows", failure);
+fn refusal(failure: Failure) -> PhpException {
+    // Made before it is known to be needed, as a refusal is rare and a
+    // closure for it would be code no refusal runs.
+    let unknown = failure::failed("the engine refused a tag for no fault PHP knows", &failure);
     // A fault that names no part of the tag, as a tag that is too long, has
     // no subtag to give.
     let subtag = failure.detail.get("subtag").and_then(Json::as_str);
+    let subtag = subtag.map(str::to_owned);
     let fault = Fault::try_from(failure.kind).ok();
-    fault.map_or_else(unknown, |fault| {
-        TagError::thrown(fault, subtag.map(str::to_owned), &failure.message)
+    fault.map_or(unknown, |fault| {
+        TagError::thrown(fault, subtag, failure.message)
     })
 }
 
@@ -76,10 +79,14 @@ pub struct Tag(bridge::Tag);
 
 impl Tag {
     /// The tag the bridge wrote, which it reads again as it wrote it.
+    ///
+    /// The `Error` for one it does not is made before it is known to be
+    /// needed, as a closure for it would be code no tag runs.
     fn written(text: &str) -> PhpResult<Self> {
+        let unread = failure::failed("the bridge's tag cannot be read", text);
         bridge::Tag::parse(text.as_bytes())
             .map(Self)
-            .map_err(|failure| failure::failed("the bridge's tag cannot be read", failure))
+            .or(Err(unread))
     }
 
     /// The part `name` of the tag, where it has one.
@@ -102,9 +109,7 @@ impl Tag {
     /// A `TagError` where `text` is not a language tag.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
-        bridge::Tag::parse(text.into())
-            .map(Self)
-            .map_err(|failure| refusal(&failure))
+        bridge::Tag::parse(text.into()).map(Self).map_err(refusal)
     }
 
     /// The tag, as it is written.
@@ -162,7 +167,7 @@ impl Tag {
     /// A `TagError` of `Fault::Unregistered`, with the first
     /// subtag that does not exist.
     pub fn validate(&self) -> PhpResult<()> {
-        self.0.validate().map_err(|failure| refusal(&failure))
+        self.0.validate().map_err(refusal)
     }
 
     /// The tag with the script and region it leaves out, as CLDR finds them
@@ -173,10 +178,7 @@ impl Tag {
     /// A `TagError` where CLDR knows no likely script or region for the
     /// language.
     pub fn maximize(&self) -> PhpResult<Self> {
-        self.0
-            .maximize()
-            .map(Self)
-            .map_err(|failure| refusal(&failure))
+        self.0.maximize().map(Self).map_err(refusal)
     }
 
     /// The shortest tag that `maximize` gives the same tag for.
@@ -185,10 +187,7 @@ impl Tag {
     ///
     /// As `maximize`.
     pub fn minimize(&self) -> PhpResult<Self> {
-        self.0
-            .minimize()
-            .map(Self)
-            .map_err(|failure| refusal(&failure))
+        self.0.minimize().map(Self).map_err(refusal)
     }
 
     /// What CLDR calls the language in English.
@@ -232,10 +231,13 @@ impl Range {
         texts(answer)?
             .iter()
             .map(|text| {
-                // The bridge wrote the range, so it reads it again.
+                // The bridge wrote the range, so it reads it again, and the
+                // `Error` for one it does not is made before it is known to
+                // be needed, as a closure for it would be code no range runs.
+                let unread = failure::failed(UNREAD_RANGE, text);
                 bridge::Range::parse(text.as_bytes())
                     .map(Self)
-                    .map_err(|failure| failure::failed(UNREAD_RANGE, failure))
+                    .or(Err(unread))
             })
             .collect()
     }
@@ -250,9 +252,7 @@ impl Range {
     /// A `TagError` where `text` is no range.
     #[php(sensitive(text))]
     pub fn parse(text: BinarySlice<u8>) -> PhpResult<Self> {
-        bridge::Range::parse(text.into())
-            .map(Self)
-            .map_err(|failure| refusal(&failure))
+        bridge::Range::parse(text.into()).map(Self).map_err(refusal)
     }
 
     /// The range that asks for `tag` and what is more specific than it.
@@ -346,7 +346,7 @@ impl Languages {
     pub fn filter(ranges: &ZendHashTable, available: &ZendHashTable) -> PhpResult<Vec<Zval>> {
         let ranges = self::ranges(ranges)?;
         let (available, given) = tags(available)?;
-        let chosen = bridge::filter(&ranges, &available).map_err(|failure| refusal(&failure))?;
+        let chosen = bridge::filter(&ranges, &available).map_err(refusal)?;
         let chosen: Vec<usize> = json::typed(chosen)?;
         Ok(chosen
             .into_iter()
@@ -364,8 +364,7 @@ impl Languages {
     pub fn lookup(ranges: &ZendHashTable, available: &ZendHashTable) -> PhpResult<Option<Zval>> {
         let ranges = self::ranges(ranges)?;
         let (available, given) = tags(available)?;
-        let chosen =
-            position(&bridge::lookup(&ranges, &available).map_err(|failure| refusal(&failure))?)?;
+        let chosen = position(&bridge::lookup(&ranges, &available).map_err(refusal)?)?;
         Ok(chosen.and_then(|chosen| handed(chosen, &given)))
     }
 
@@ -377,7 +376,7 @@ impl Languages {
     #[php(sensitive(tags))]
     pub fn fallbacks(tags: &ZendHashTable) -> PhpResult<Vec<Tag>> {
         let (tags, _) = self::tags(tags)?;
-        let fallbacks = bridge::fallbacks(&tags).map_err(|failure| refusal(&failure))?;
+        let fallbacks = bridge::fallbacks(&tags).map_err(refusal)?;
         texts(&fallbacks)?
             .iter()
             .map(|text| Tag::written(text))
@@ -428,10 +427,7 @@ impl AcceptLanguage {
     #[php(sensitive(available))]
     pub fn lookup(&self, available: &ZendHashTable) -> PhpResult<Option<Zval>> {
         let (available, given) = tags(available)?;
-        let chosen = self
-            .0
-            .lookup(&available)
-            .map_err(|failure| refusal(&failure))?;
+        let chosen = self.0.lookup(&available).map_err(refusal)?;
         let chosen = position(&chosen)?;
         Ok(chosen.and_then(|chosen| handed(chosen, &given)))
     }

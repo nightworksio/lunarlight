@@ -79,7 +79,7 @@ extern "C" fn read(call: &mut ExecuteData, answered: &mut Zval) {
         let text = cases::given::<BinarySlice<u8>>(&mut text, "text")?;
         bridge::read_spelled(spelling.into(), text.into())
             .map(Tag)
-            .map_err(|failure| refusal(&failure))
+            .map_err(refusal)
     });
     cases::answer(answered, read);
 }
@@ -94,7 +94,7 @@ extern "C" fn write(call: &mut ExecuteData, answered: &mut Zval) {
     let written = spelling.and_then(|spelling| {
         let tag = cases::given::<&ZendClassObject<Tag>>(&mut tag, "tag")?;
         let tag = tag.try_borrow()?;
-        bridge::write_spelled(spelling.into(), &tag.0).map_err(|failure| refusal(&failure))
+        bridge::write_spelled(spelling.into(), &tag.0).map_err(refusal)
     });
     cases::answer(answered, written);
 }
