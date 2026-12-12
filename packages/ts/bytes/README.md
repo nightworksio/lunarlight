@@ -22,6 +22,12 @@ the Rust crates do:
 - `days` and `civil`: the days from 1 January 1970 to a date of the
   proleptic Gregorian calendar, negative before it, and the date a count of
   days is, for any year and in whole numbers.
+- `epochNanos`, `nanosAt`, `asSecond`, `secondIn`, `nanosPast`,
+  `secondBefore` and `dateAt`: an instant to the nanosecond, as the
+  nanoseconds since 1970 in a `bigint`, as `Temporal.Instant` holds it, made
+  from a `Date` or a whole second and cut to its seconds or to a `Date` as
+  the Rust crates' timestamps cut it; `LATEST_INSTANT` is the last one a
+  timestamp holds.
 - `Random`: a source of random bytes, which fills the bytes it is given or
   throws where it has none to give: what a package that draws bytes takes in
   place of the host's own.
