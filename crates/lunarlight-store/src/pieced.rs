@@ -379,12 +379,12 @@ impl<K: Kv, R: Random> Kv for Pieced<K, R> {
             .collect();
         let mut pairs = Vec::new();
         for (at, held) in &beneath {
-            let Some((last, key)) = at.split_last() else {
-                continue;
+            // A store lists only keys longer than the prefix, so a head is
+            // one of a value under it where the key it heads is longer too.
+            let key = match at.split_last() {
+                Some((last, key)) if last == HEAD && key.len() > prefix.len() => key,
+                _ => continue,
             };
-            if last != HEAD || key.len() <= prefix.len() {
-                continue;
-            }
             let listed = match read(held, self.most)? {
                 Head::Whole(value) => Some(value.to_vec()),
                 Head::Split { generation, count } => (1..=count)
