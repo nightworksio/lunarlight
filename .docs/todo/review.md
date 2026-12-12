@@ -495,6 +495,11 @@ holds what a fixer needs.
       turned from nanoseconds to milliseconds in seven TS packages: one
       units helper. The same `enum Refused { Crate, Header }` in three
       Rust vector runners.
+- [ ] **Q17.17 A Twilio key id that makes its header two readings.**
+      (agent: `lunarlight-webhook`, S) A key id holding `,` or `=` is
+      written into Twilio's settings header as given, so the header
+      reads as other settings. Change: such an id is refused as
+      `unwritable` in every language, with vectors.
 
 Q17.3's stricter reading of a cassette's header values stays in format
 v1: no recorder writes such a value and no client could send one (the
