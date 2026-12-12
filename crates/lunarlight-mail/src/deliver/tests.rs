@@ -660,6 +660,22 @@ fn a_block_is_cut_where_a_line_ends_and_a_line_longer_than_one_stands_alone() {
     );
     let exact = format!("{}\r\n", "z".repeat(BLOCK - 2));
     assert_eq!(blocks(&format!("{exact}.\r\n")), [exact.as_str(), ".\r\n"]);
+    // Lines that fill a block to its last byte are one block.
+    let filling = format!("a\r\n{}\r\n", "z".repeat(BLOCK - 5));
+    assert_eq!(
+        blocks(&format!("{filling}.\r\n")),
+        [filling.as_str(), ".\r\n"]
+    );
+    // A line longer than a block that comes first has no empty block
+    // before it.
+    let first = format!("{long}\r\n");
+    assert_eq!(blocks(&first), [first.as_str()]);
+}
+
+#[test]
+fn a_read_takes_8_kib_at_most_and_a_block_64() {
+    assert_eq!(MOST_READ, 8_192);
+    assert_eq!(BLOCK, 65_536);
 }
 
 #[test]
