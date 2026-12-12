@@ -7,7 +7,7 @@ use std::future::ready;
 use std::net::{IpAddr, Ipv4Addr};
 
 use lunarlight_http::HttpError;
-use lunarlight_socket::DynStream;
+use lunarlight_socket::{DynStream, Guarded};
 
 use super::*;
 use crate::held::Held;
@@ -166,11 +166,12 @@ impl Stream for Lax {
 
 /// An adapter whose streams are [`Lax`], each with what the script served
 /// last sends, or nothing at all where `mute`, and turning to TLS as
-/// `turns` says.
+/// `turns` says; each is [`Guarded`] where `guards`.
 struct Laxly {
     says: bool,
     mute: bool,
     turns: Turns,
+    guards: bool,
     served: Held<(Vec<Vec<u8>>, bool)>,
 }
 
@@ -184,25 +185,40 @@ impl Laxly {
             says,
             mute,
             turns,
+            guards: false,
             served: Held::default(),
+        }
+    }
+
+    /// One whose streams write no secret before they are secured, as what
+    /// stands in front of an adapter has them.
+    fn guarded() -> Self {
+        Self {
+            guards: true,
+            ..Self::new(true, false)
         }
     }
 }
 
 impl Dialer for Laxly {
-    fn dial(&self, _: Dial) -> impl Future<Output = Result<Box<dyn DynStream>, HttpError>> {
+    fn dial(&self, dial: Dial) -> impl Future<Output = Result<Box<dyn DynStream>, HttpError>> {
         let (sent, tls) = self.served.lock().clone();
         let left = if self.mute {
             VecDeque::new()
         } else {
             sent.into()
         };
-        let stream: Box<dyn DynStream> = Box::new(Lax {
+        let lax = Lax {
             left,
             secured: tls,
             says: self.says,
             turns: self.turns,
-        });
+        };
+        let stream: Box<dyn DynStream> = if self.guards {
+            Box::new(Guarded::stream(lax, &dial))
+        } else {
+            Box::new(lax)
+        };
         ready(Ok(stream))
     }
 }
@@ -259,6 +275,33 @@ fn a_stream_that_turns_to_tls_whenever_asked_fails_each_case_of_tls_and_says_why
     assert!(
         mute.contains(r#""ready\r\n" was sent, and "" read"#),
         "{mute}"
+    );
+}
+
+#[test]
+fn a_guarded_stream_that_reaches_anything_passes_the_plain_cases_alone() {
+    let peer = Laxly::guarded();
+    let failures = answered(stream_conformance().run(&peer))
+        .unwrap()
+        .unwrap_err();
+    let failed: Vec<&str> = failures.cases().collect();
+    assert_eq!(
+        failed,
+        [
+            "tls from the first byte is said and turns no more",
+            "a connection turned to tls says so and turns once",
+            "tls that fails to begin secures nothing",
+            "bytes received before tls are never read as if over it",
+            "a read given up on loses nothing",
+            "a dial held to no address reaches nothing",
+        ],
+        "{failures}"
+    );
+    assert!(
+        failures
+            .to_string()
+            .contains("a dial held to no address reached something"),
+        "{failures}"
     );
 }
 
