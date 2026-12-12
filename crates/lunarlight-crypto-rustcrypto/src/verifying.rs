@@ -3,7 +3,7 @@
 use std::future::{Future, ready};
 
 use hmac::{Hmac, KeyInit as _, Mac as _};
-#[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
+#[cfg(feature = "rsa")]
 use lunarlight_crypto::PublicKey;
 use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 
@@ -53,9 +53,32 @@ impl<R> RustCrypto<R> {
                 Ok(mac_holds(hash, key, message, signature))
             }
             VerifyingKey::Public(public) => {
+                // An algorithm this build makes signatures with. A point
+                // that is not on its curve, and an Ed25519 key a strict
+                // check does not take, signed nothing; an RSA key the
+                // library does not take is refused.
                 #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
                 if let Some(scheme) = scheme::scheme(algorithm) {
-                    return self.made(scheme, public, message, signature);
+                    return Ok(match scheme {
+                        #[cfg(feature = "rsa")]
+                        Scheme::Rsa(padding, hash) => crate::keys::holds(
+                            (padding, hash),
+                            &self.rsa_key(public)?,
+                            message,
+                            signature,
+                        ),
+                        #[cfg(feature = "ecdsa")]
+                        Scheme::EcdsaP256(hash) => scheme::point(public).is_some_and(|point| {
+                            crate::ecdsa::p256::holds(point, hash, message, signature)
+                        }),
+                        #[cfg(feature = "ecdsa")]
+                        Scheme::EcdsaP384(hash) => scheme::point(public).is_some_and(|point| {
+                            crate::ecdsa::p384::holds(point, hash, message, signature)
+                        }),
+                        #[cfg(feature = "ed25519")]
+                        Scheme::Ed25519 => scheme::ed25519(public)
+                            .is_some_and(|key| crate::ed25519::holds(key, message, signature)),
+                    });
                 }
                 // An algorithm that is checked and never made, or else one
                 // of a family this build leaves out. With every family in
@@ -81,42 +104,6 @@ impl<R> RustCrypto<R> {
                 };
                 checked.unwrap_or(Err(unsupported))
             }
-        }
-    }
-
-    /// Whether `signature` is `key`'s of `message` as `scheme` makes one.
-    ///
-    /// A point that is not on its curve, and an Ed25519 key a strict check
-    /// does not take, signed nothing; an RSA key the library does not take
-    /// is refused.
-    #[cfg(any(feature = "ecdsa", feature = "ed25519", feature = "rsa"))]
-    fn made(
-        &self,
-        scheme: Scheme,
-        key: &PublicKey,
-        message: &[u8],
-        signature: &[u8],
-    ) -> Result<bool, CryptoError> {
-        match scheme {
-            #[cfg(feature = "rsa")]
-            Scheme::Rsa(padding, hash) => {
-                let key = self.rsa_key(key)?;
-                Ok(crate::keys::holds(
-                    (padding, hash),
-                    &key,
-                    message,
-                    signature,
-                ))
-            }
-            #[cfg(feature = "ecdsa")]
-            Scheme::EcdsaP256(hash) => Ok(scheme::point(key)
-                .is_some_and(|point| crate::ecdsa::p256::holds(point, hash, message, signature))),
-            #[cfg(feature = "ecdsa")]
-            Scheme::EcdsaP384(hash) => Ok(scheme::point(key)
-                .is_some_and(|point| crate::ecdsa::p384::holds(point, hash, message, signature))),
-            #[cfg(feature = "ed25519")]
-            Scheme::Ed25519 => Ok(scheme::ed25519(key)
-                .is_some_and(|key| crate::ed25519::holds(key, message, signature))),
         }
     }
 
