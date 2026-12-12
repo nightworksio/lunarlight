@@ -42,8 +42,8 @@ let verified = verify(&verifier, &vendors::STRIPE, &headers, body, &keys, now).a
 HMAC-SHA1, which nothing new is signed with and the port does not name,
 is checked here.
 
-The PHP and TypeScript implementations answer the same cases, in
-`vectors/webhook/`.
+The PHP extension and the TypeScript package answer the same cases,
+in `vectors/webhook/`.
 
 ## Lunarlight
 
