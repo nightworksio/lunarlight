@@ -377,12 +377,12 @@ fn without(from: &[(u32, u32)], taken: &[(u32, u32)]) -> Vec<(u32, u32)> {
             if cut_low > start {
                 left.push((start, cut_low.saturating_sub(1)));
             }
+            // Once `start` is past `high`, every cut after this one begins
+            // past it too, as `taken` is in order and none of its ranges
+            // touches another: those cuts are passed over above.
             start = cut_high.saturating_add(1);
-            if start > high {
-                break;
-            }
         }
-        if start <= high && start >= low {
+        if start <= high {
             left.push((start, high));
         }
     }

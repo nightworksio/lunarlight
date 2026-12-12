@@ -785,6 +785,52 @@ fn no_path_holds_a_surrogate_so_no_two_globs_meet_on_one() {
 }
 
 #[test]
+fn a_class_as_a_set_is_its_ranges_in_order_none_touching_and_takes_what_it_takes() {
+    // Ranges that touch, that overlap, that are written out of order or
+    // backward, that begin at the first scalar value or end beside the
+    // surrogates, and a `/`, each negated too.
+    for written in [
+        "a-cx-z]",
+        "a-cd-f]",
+        "x-za-c]",
+        "a-mc-f]",
+        "z-a]",
+        "\0-a]",
+        "\0-\u{D7FE}]",
+        "a-ce-gx-z]",
+        "/]",
+        ".-0]",
+        "\u{D7FF}-\u{E000}]",
+        "\u{E000}-\u{10FFFF}]",
+    ] {
+        for negated in [false, true] {
+            let text = if negated {
+                format!("!{written}")
+            } else {
+                written.to_owned()
+            };
+            let (class, _) = Class::read(text.chars(), false).unwrap();
+            for segments in [false, true] {
+                let set = class.set(segments);
+                for pair in set.windows(2) {
+                    assert!(pair[0].1.saturating_add(1) < pair[1].0, "{text}: {set:?}");
+                }
+                assert!(set.iter().all(|(low, high)| low <= high), "{text}: {set:?}");
+                // Each range of these classes begins and ends in one of
+                // these windows, so a value between them is held as its
+                // neighbours are.
+                let edges = (0..=0x200).chain(0xD700..=0xE100).chain(0x0010_FF00..=LAST);
+                for value in edges {
+                    let held = set.iter().any(|&(low, high)| (low..=high).contains(&value));
+                    let taken = char::from_u32(value).is_some_and(|ch| class.takes(ch, segments));
+                    assert_eq!(held, taken, "{text} {segments} {value:#X}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn two_globs_of_the_longest_are_compared_exactly() {
     // Each run of `*a` meets each of `*b`, so nearly every pair of places
     // is reached before the last characters part the two.
