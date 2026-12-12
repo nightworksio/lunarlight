@@ -1,0 +1,56 @@
+{
+  "component": "http",
+  "case": "poll/read/a-refused-first-page-keeps-the-cursor",
+  "input": {
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": [
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 500,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "items": [
+          [
+            "01-05",
+            "2026-01-05T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ],
+      "pages": 1,
+      "changed": true,
+      "cut": false,
+      "newest": null,
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": null,
+        "mark": "1767225600000000000",
+        "seen": [
+          "a"
+        ]
+      }
+    }
+  }
+}

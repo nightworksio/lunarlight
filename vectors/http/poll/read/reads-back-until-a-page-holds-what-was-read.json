@@ -1,0 +1,96 @@
+{
+  "component": "http",
+  "case": "poll/read/reads-back-until-a-page-holds-what-was-read",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": [
+        "01-01"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-06",
+            "2026-01-06T00:00:00Z"
+          ],
+          [
+            "01-05",
+            "2026-01-05T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-04",
+            "2026-01-04T00:00:00Z"
+          ],
+          [
+            "01-03",
+            "2026-01-03T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-02",
+            "2026-01-02T00:00:00Z"
+          ],
+          [
+            "01-01",
+            "2026-01-01T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "12-31",
+            "2025-12-31T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 3,
+      "changed": true,
+      "cut": false,
+      "newest": "1767657600000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767657600000000000",
+        "seen": [
+          "01-06",
+          "01-05",
+          "01-04",
+          "01-03",
+          "01-02",
+          "01-01"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "component": "http",
+  "case": "poll/read/the-mark-stays-where-no-item-is-dated",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": [
+        "v1"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "items": [
+          [
+            "v2",
+            null
+          ],
+          [
+            "v1",
+            null
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 1,
+      "changed": true,
+      "cut": false,
+      "newest": null,
+      "cursor": {
+        "etag": "\"2\"",
+        "last_modified": null,
+        "mark": "1767225600000000000",
+        "seen": [
+          "v2",
+          "v1"
+        ]
+      }
+    }
+  }
+}

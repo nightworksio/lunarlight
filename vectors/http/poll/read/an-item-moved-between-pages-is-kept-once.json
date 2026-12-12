@@ -1,0 +1,68 @@
+{
+  "component": "http",
+  "case": "poll/read/an-item-moved-between-pages-is-kept-once",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": [
+        "old"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-05",
+            "2026-01-05T00:00:00Z"
+          ],
+          [
+            "01-04",
+            "2026-01-04T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-04",
+            "2026-01-04T00:00:00Z"
+          ],
+          [
+            "01-01",
+            "2026-01-01T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 2,
+      "changed": true,
+      "cut": false,
+      "newest": "1767571200000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767571200000000000",
+        "seen": [
+          "01-05",
+          "01-04",
+          "01-01",
+          "old"
+        ]
+      }
+    }
+  }
+}

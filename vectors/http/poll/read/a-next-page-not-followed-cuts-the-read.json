@@ -1,0 +1,44 @@
+{
+  "component": "http",
+  "case": "poll/read/a-next-page-not-followed-cuts-the-read",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": []
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-05",
+            "2026-01-05T00:00:00Z"
+          ]
+        ],
+        "after": "unfollowed"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 1,
+      "changed": true,
+      "cut": true,
+      "newest": "1767571200000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767571200000000000",
+        "seen": [
+          "01-05"
+        ]
+      }
+    }
+  }
+}

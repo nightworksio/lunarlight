@@ -1,0 +1,50 @@
+{
+  "component": "http",
+  "case": "poll/read/an-empty-page-reads-on",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": []
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-01",
+            "2026-01-01T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 2,
+      "changed": true,
+      "cut": false,
+      "newest": "1767225600000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767225600000000000",
+        "seen": [
+          "01-01"
+        ]
+      }
+    }
+  }
+}

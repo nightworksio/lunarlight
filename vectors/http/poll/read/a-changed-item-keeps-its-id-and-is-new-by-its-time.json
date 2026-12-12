@@ -1,0 +1,58 @@
+{
+  "component": "http",
+  "case": "poll/read/a-changed-item-keeps-its-id-and-is-new-by-its-time",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-02T00:00:00Z",
+      "seen": [
+        "issue-7"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "issue-7",
+            "2026-01-05T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-02",
+            "2026-01-02T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 2,
+      "changed": true,
+      "cut": false,
+      "newest": "1767571200000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767571200000000000",
+        "seen": [
+          "issue-7",
+          "01-02"
+        ]
+      }
+    }
+  }
+}

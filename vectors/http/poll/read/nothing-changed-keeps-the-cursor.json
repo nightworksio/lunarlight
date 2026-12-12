@@ -1,0 +1,55 @@
+{
+  "component": "http",
+  "case": "poll/read/nothing-changed-keeps-the-cursor",
+  "input": {
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": "Thu, 01 Jan 2026 00:00:00 GMT",
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": [
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 304,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "items": [],
+        "after": "page"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ],
+        [
+          "If-Modified-Since",
+          "Thu, 01 Jan 2026 00:00:00 GMT"
+        ]
+      ],
+      "pages": 1,
+      "changed": false,
+      "cut": false,
+      "newest": null,
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": "Thu, 01 Jan 2026 00:00:00 GMT",
+        "mark": "1767225600000000000",
+        "seen": [
+          "a"
+        ]
+      }
+    }
+  }
+}

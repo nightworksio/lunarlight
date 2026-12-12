@@ -1,0 +1,74 @@
+{
+  "component": "http",
+  "case": "poll/read/an-unreadable-time-is-weighed-by-its-id",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": [
+        "x"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "y",
+            "yesterday"
+          ],
+          [
+            "z",
+            "2026-01-04T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "x",
+            "not a time"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-01",
+            "2026-01-01T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 2,
+      "changed": true,
+      "cut": false,
+      "newest": "1767484800000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767484800000000000",
+        "seen": [
+          "y",
+          "z",
+          "x"
+        ]
+      }
+    }
+  }
+}

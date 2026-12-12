@@ -1,0 +1,75 @@
+{
+  "component": "http",
+  "case": "poll/read/the-first-page-gives-the-validators",
+  "input": {
+    "cursor": {
+      "etag": "\"0\"",
+      "last_modified": null,
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": []
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"1\""
+          ],
+          [
+            "Last-Modified",
+            "Mon, 05 Jan 2026 00:00:00 GMT"
+          ]
+        ],
+        "items": [
+          [
+            "01-05",
+            "2026-01-05T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"later\""
+          ]
+        ],
+        "items": [
+          [
+            "01-01",
+            "2026-01-01T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        [
+          "If-None-Match",
+          "\"0\""
+        ]
+      ],
+      "pages": 2,
+      "changed": true,
+      "cut": false,
+      "newest": "1767571200000000000",
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": "Mon, 05 Jan 2026 00:00:00 GMT",
+        "mark": "1767571200000000000",
+        "seen": [
+          "01-05",
+          "01-01"
+        ]
+      }
+    }
+  }
+}

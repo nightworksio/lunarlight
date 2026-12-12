@@ -1,0 +1,42 @@
+{
+  "component": "http",
+  "case": "poll/read/a-first-poll-of-an-empty-listing-has-no-mark",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": null,
+      "seen": []
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [
+          [
+            "ETag",
+            "\"0\""
+          ]
+        ],
+        "items": [],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 1,
+      "changed": true,
+      "cut": false,
+      "newest": null,
+      "cursor": {
+        "etag": "\"0\"",
+        "last_modified": null,
+        "mark": null,
+        "seen": []
+      }
+    }
+  }
+}

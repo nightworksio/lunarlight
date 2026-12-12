@@ -1,0 +1,55 @@
+{
+  "component": "http",
+  "case": "poll/read/a-time-equal-to-the-mark-was-read",
+  "input": {
+    "cursor": {
+      "etag": null,
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": []
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-03",
+            "2026-01-03T00:00:00Z"
+          ]
+        ],
+        "after": "page"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-02",
+            "2026-01-02T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 1,
+      "changed": true,
+      "cut": false,
+      "newest": "1767398400000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767398400000000000",
+        "seen": [
+          "01-03"
+        ]
+      }
+    }
+  }
+}

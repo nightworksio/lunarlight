@@ -1,0 +1,53 @@
+{
+  "component": "http",
+  "case": "poll/read/a-response-without-validators-leaves-none",
+  "input": {
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": "Thu, 01 Jan 2026 00:00:00 GMT",
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": []
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 200,
+        "headers": [],
+        "items": [
+          [
+            "01-02",
+            "2026-01-02T00:00:00Z"
+          ]
+        ],
+        "after": "end"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "asked": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ],
+        [
+          "If-Modified-Since",
+          "Thu, 01 Jan 2026 00:00:00 GMT"
+        ]
+      ],
+      "pages": 1,
+      "changed": true,
+      "cut": false,
+      "newest": "1767312000000000000",
+      "cursor": {
+        "etag": null,
+        "last_modified": null,
+        "mark": "1767312000000000000",
+        "seen": [
+          "01-02"
+        ]
+      }
+    }
+  }
+}
