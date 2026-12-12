@@ -27,30 +27,35 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
 /// What the extension does when PHP starts it: registers the exception
 /// classes of its own, the interfaces an application implements and the
 /// enums whose cases have methods, then each component's version.
+///
+/// PHP refuses a class only for a name in use, and then the module does not
+/// start.
 extern "C" fn startup(kind: i32, module_number: i32) -> i32 {
-    #[cfg(any(feature = "messageformat", feature = "statement"))]
-    let exceptions: &[crate::failure::Exception] = &[
+    let steps: &[fn() -> ext_php_rs::error::Result<()>] = &[
+        #[cfg(any(feature = "messageformat", feature = "statement"))]
+        exceptions,
+        #[cfg(feature = "locale")]
+        crate::locale::startup,
+        #[cfg(feature = "webhook")]
+        crate::webhook::startup,
+    ];
+    let started = steps.iter().try_for_each(|step| step());
+    started.map_or(crate::version::FAILURE, |()| {
+        crate::version::startup(kind, module_number)
+    })
+}
+
+#[cfg(any(feature = "messageformat", feature = "statement"))]
+/// Registers the exception classes of the extension's own.
+fn exceptions() -> ext_php_rs::error::Result<()> {
+    [
         #[cfg(feature = "messageformat")]
         crate::messageformat::UNREADABLE,
         #[cfg(feature = "messageformat")]
         crate::messageformat::UNEVALUABLE,
         #[cfg(feature = "statement")]
         crate::statement::UNREADABLE,
-    ];
-    #[cfg(any(feature = "messageformat", feature = "statement"))]
-    if exceptions
-        .iter()
-        .any(|exception| exception.register().is_err())
-    {
-        return crate::version::FAILURE;
-    }
-    #[cfg(feature = "locale")]
-    if crate::locale::startup().is_err() {
-        return crate::version::FAILURE;
-    }
-    #[cfg(feature = "webhook")]
-    if crate::webhook::startup().is_err() {
-        return crate::version::FAILURE;
-    }
-    crate::version::startup(kind, module_number)
+    ]
+    .iter()
+    .try_for_each(crate::failure::Exception::register)
 }
