@@ -415,7 +415,9 @@ Each feature of the module has a size budget, gzipped, and
 - Install: `pie install nightworksio/ext-lunarlight`, from the archives a
   release builds for PHP 8.4 and 8.5 on Linux and macOS, each of the default
   build. A variant is built with `just ext redact,webhook` or `just ext
-  engines`, which says where it wrote `lunarlight.so`.
+  engines`, which says where it wrote `lunarlight.so`. CI builds the
+  extension and runs its vectors and tests through it on Linux and on
+  macOS, for PHP 8.4 and 8.5.
 - The guard run of each package that hands its work over also loads a
   variant built with every other component, and fails a vector that reached
   it: a package sees that its component is not built in.
