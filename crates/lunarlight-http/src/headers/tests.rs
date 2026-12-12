@@ -142,20 +142,14 @@ fn a_value_is_a_field_value_of_rfc_9110_and_a_name_any_token() {
 }
 
 #[test]
-fn a_header_set_in_place_of_a_refused_one_takes_its_refusal_away() {
+fn a_header_set_in_place_of_a_refused_one_leaves_the_refusal() {
     let mut headers = Headers::new();
     headers.add("User-Agent", SecretText::plain("bot\n"));
-    headers.add("X-A", SecretText::plain("a "));
     headers.add("user-agent", SecretText::plain("\0"));
     headers.set("USER-AGENT", SecretText::plain("bot"));
-    let why = headers.unsendable().unwrap();
-    assert_eq!((why.reason(), why.at()), (HeaderKind::Value, 1));
-    headers.set("x-a", SecretText::plain("a"));
-    assert_eq!(headers.unsendable(), None);
-    assert_eq!(headers.to_string(), "USER-AGENT: bot\nx-a: a");
-    headers.set("x-a", SecretText::plain("\r"));
     assert_eq!(headers.to_string(), "USER-AGENT: bot");
-    assert_eq!(headers.unsendable().map(|why| why.at()), Some(0));
+    let why = headers.unsendable().unwrap();
+    assert_eq!((why.reason(), why.at()), (HeaderKind::Value, 3));
 }
 
 #[test]

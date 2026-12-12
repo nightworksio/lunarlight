@@ -46,21 +46,20 @@ const SHOWN: &[&str] = &[
 /// trimming a space at an end that another keeps, so the same request
 /// would go out as different bytes. So a header that cannot be written is
 /// not held, the headers keep why, and a client sends no headers that
-/// [`unsendable`](Self::unsendable) answers for. A header given in place of
-/// one that was refused, by [`set`](Self::set), takes the refusal away
-/// with it. The headers of a message that came from elsewhere are held as
-/// they arrived, for a verifier, and are refused the same way if they are
-/// sent.
+/// [`unsendable`](Self::unsendable) answers for. A refusal stays where a
+/// header is [`set`](Self::set) in place of the refused one, as it does in
+/// the languages that refuse such a header where it is given, before
+/// anything can be set after it: a request is refused alike in each.
+/// The headers of a message that came from elsewhere are held as they
+/// arrived, for a verifier, and are refused the same way if they are sent.
 ///
 /// Its `Debug` and its `Display` show each value with its secrets redacted.
 #[derive(Clone, PartialEq, Eq, Default)]
 pub struct Headers {
     /// Each name and value, in order.
     held: Vec<(String, SecretText)>,
-    /// Each header given that could not be written, by its name, and why
-    /// it was not held, in the order they were given. The names are never
-    /// shown: one may be made of a credential.
-    refused: Vec<(String, HeaderError)>,
+    /// Why the first header given that could not be written was not held.
+    refused: Option<HeaderError>,
 }
 
 impl Headers {
@@ -69,7 +68,7 @@ impl Headers {
     pub const fn new() -> Self {
         Self {
             held: Vec::new(),
-            refused: Vec::new(),
+            refused: None,
         }
     }
 
@@ -91,7 +90,7 @@ impl Headers {
                 .into_iter()
                 .map(|(name, value)| one_received(name.into(), value.into()))
                 .collect(),
-            refused: Vec::new(),
+            refused: None,
         }
     }
 
@@ -105,21 +104,20 @@ impl Headers {
         let name = name.into();
         match Self::unwritable(&name, &value.expose()) {
             None => self.held.push((name, value)),
-            Some(fault) => self.refused.push((name, fault)),
+            Some(fault) => self.refused = self.refused.or(Some(fault)),
         }
     }
 
     /// Sets the header `name` to `value` alone, in place of every value it
-    /// held and of every one of that name that was refused, and
-    /// [`add`](Self::add)s it as that does.
+    /// held, and [`add`](Self::add)s it as that does.
     ///
-    /// A refusal goes with the header it was for: a request whose `Accept`
-    /// was refused and set again to one that can be written sends that one,
-    /// and nothing of the refused value is left to send.
+    /// A header of that name that was refused stays refused: a caller that
+    /// gave a value that cannot be written has a fault to mend where it
+    /// gave it, and a request whose `Accept` was refused is not made
+    /// sendable by the `Accept` a later step sets.
     pub fn set(&mut self, name: &str, value: SecretText) {
-        let other = |held: &String| !held.eq_ignore_ascii_case(name);
-        self.held.retain(|(held, _)| other(held));
-        self.refused.retain(|(refused, _)| other(refused));
+        self.held
+            .retain(|(held, _)| !held.eq_ignore_ascii_case(name));
         self.add(name, value);
     }
 
@@ -132,7 +130,7 @@ impl Headers {
     /// value: the value may be a credential, and the name be made of one.
     #[must_use]
     pub fn unsendable(&self) -> Option<HeaderError> {
-        self.refused.first().map(|(_, fault)| *fault).or_else(|| {
+        self.refused.or_else(|| {
             self.held
                 .iter()
                 .find_map(|(name, value)| Self::unwritable(name, &value.expose()))
