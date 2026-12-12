@@ -23,8 +23,6 @@ extend-exclude = [
     "packages/ts/locale/src/data.ts",
     # HTML's named character references, which are abbreviations, not words.
     "crates/lunarlight-xml/src/html/entities.rs",
-    # The PHP package's copy of CLDR's locales and Unicode's composition table.
-    "packages/php/messageformat/data/",
     # The TS package's copy of CLDR's locales, whose codes read as misspelled words.
     "packages/ts/messageformat/src/data.ts",
     # The published examples of the RFCs the crypto crate is held to, in Base64.
