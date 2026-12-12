@@ -23,6 +23,28 @@ fn a_wait_in_seconds_is_read_whole_or_with_a_fraction() {
 }
 
 #[test]
+fn a_wait_is_never_shorter_than_its_body_asks() {
+    let read = |hint: Hint, body| hint.read(&refused(body));
+    // A part of a nanosecond is a whole one, in either unit.
+    assert_eq!(
+        read(Hint::seconds(["retry_after"]), r#"{"retry_after": 1e-10}"#),
+        Some(Duration::from_nanos(1))
+    );
+    assert_eq!(
+        read(
+            Hint::millis(["retry_after_ms"]),
+            r#"{"retry_after_ms": 1.0000001}"#
+        ),
+        Some(Duration::from_nanos(1_000_001))
+    );
+    // A tenth of a second is that, and not the double nearest it.
+    assert_eq!(
+        read(Hint::seconds(["retry_after"]), r#"{"retry_after": 0.1}"#),
+        Some(Duration::from_millis(100))
+    );
+}
+
+#[test]
 fn a_wait_in_milliseconds_is_read_exactly() {
     let hint = Hint::millis(["retry_after_ms"]);
     let read = |body| hint.read(&refused(body));
