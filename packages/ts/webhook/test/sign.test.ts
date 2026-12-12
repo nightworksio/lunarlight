@@ -100,6 +100,8 @@ test('an id, a key id or a scheme no header can hold is refused, and one it can 
         const settled = sign('twilio', { ...shared, id }, outgoing({ sent }));
         expect(await refused(settled), id).toBe('unwritable');
     }
+    // Where the scheme has no header of settings, the id is written in none.
+    await expect(sign('github', { ...shared, id: 'k1,k2=v' }, outgoing())).resolves.toHaveLength(1);
     const body = (header: string, prefix: string) =>
         ({ kind: 'body', header, prefix, hash: 'sha256', encoding: 'hex' }) as const;
     for (const scheme of [
