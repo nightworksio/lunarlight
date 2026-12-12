@@ -589,14 +589,14 @@ taken until they do.
       unreported. Change: each mutant's test runs under a memory bound
       (`systemd-run --scope -p MemoryMax=` or `ulimit -v`), so it fails
       as missed or timed out and the shard goes on.
-- [ ] **Q18.15 Every language's copy check holds one floor.** (agent:
+- [x] **Q18.15 Every language's copy check holds one floor.** (agent:
       `lunarlight-architect`, S) TS `twice` compares a top-level
       function under `src/` from 8 tokens and a file-level constant by its
       value; Rust and PHP compare every function from 20 and every
       constant by its tokens, while `arch/src/twice.rs` says the three hold
       the same floor. Change: Rust and PHP take the same helper floor and
       constant rule, and the copies that surface are made one.
-- [ ] **Q18.16 Copies the Q16.24 and Q17.15 work saw.** (S) The second a
+- [x] **Q18.16 Copies the Q16.24 and Q17.15 work saw.** (S) The second a
       `Date` is in (`Math.floor(date.getTime() / 1000)`) is written in TS
       vapid, oauth `assertion`, token `format`, schedule `zone` and as
       webhook's `secondsOf`, which rounds down where bytes' `secondsOf`
@@ -615,7 +615,7 @@ taken until they do.
         (Q17.17) as a security fix, since such an id adds a parameter to
         the signature header; the other way was to revert it and let the
         package's runner pass over those two vectors.
-- [ ] **Q18.18 One way to write a secret with each secret replaced.** (S)
+- [x] **Q18.18 One way to write a secret with each secret replaced.** (S)
       `http::error::shown`, `cassette::marker::marked` and aws
       `preview::emptied` each write a `SecretText` with every secret in it
       swapped for a stand-in. Change: one `SecretText` method that takes

@@ -710,7 +710,7 @@ the architecture table lands with the crate.
         `Retry`'s, so a caller with a rule of its own runs one decision
         over every sending.
 
-- [ ] **P9.50 Three more a consumer's move needs.** (agent:
+- [x] **P9.50 Three more a consumer's move needs.** (agent:
       `lunarlight-extractor`, M) Asked 2026-12-12, each opt-in with the
       defaults unchanged:
       - store-postgres: the server's HINT is kept in `Said` beside its
