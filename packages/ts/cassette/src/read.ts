@@ -1,5 +1,5 @@
 import { counts, fromBase64, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
-import { UNANSWERED, type Unanswered, unwritable } from '@nightworksio/lunarlight-http';
+import { malformed, UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import { type Body, Held, OMISSIONS } from './body.ts';
@@ -303,15 +303,15 @@ function message(at: At): [Header[], Body] {
 }
 
 /**
- * A header, as `Name: value`, where it is one a request or a response can carry, as http's rule for
- * every header says, and is not the `Transfer-Encoding` of a connection, which a cassette never
- * keeps.
+ * A header, as `Name: value`, where it is one a request or a response can carry, as RFC 9110 says
+ * (http's `malformed`), and is not the `Transfer-Encoding` of a connection, which a cassette never
+ * keeps. A character past ASCII is taken: a server may answer one, and a recording keep it.
  */
 function header(line: string): Header | undefined {
     const at = line.indexOf(': ');
     const [name, value] = [line.slice(0, at), line.slice(at + 2)];
     return at >= 0 &&
-        unwritable(name, value) === undefined &&
+        malformed(name, value) === undefined &&
         name.toLowerCase() !== 'transfer-encoding'
         ? [name, value]
         : undefined;

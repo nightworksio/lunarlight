@@ -5,6 +5,7 @@ import * as secret from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
 import {
+    Answered,
     Cassette,
     Held,
     Matching,
@@ -222,6 +223,36 @@ test('what no reader takes is refused', async () => {
         'format',
         'exchanges[0].request.url in the cassette is not an absolute URL without a login or a fragment',
     ]);
+});
+
+test('a header received is written as a field-value, or left out', async () => {
+    // A fetch of a test's own, which trims nothing, as a host's may not.
+    const padded = answer('');
+    Object.defineProperty(padded, 'headers', {
+        value: [
+            ['x-note', '7 '],
+            ['x-padded', '\t a b \t'],
+            ['x-name', 'Zoë'],
+            ['x-control', 'a\u0001b'],
+            ['x spaced', 'c'],
+            ['x-blank', '  '],
+            ['content-type', 'a/b'],
+        ],
+    });
+    const names = ['x-note', 'x-padded', 'x-name', 'x-control', 'x spaced', 'x-blank'];
+    const scrub = names.reduce((kept, name) => kept.keeping(name), new Scrub());
+    const recorder = new Recorder(scripted(padded), stopped()).scrubbing(scrub);
+    await recorder.fetch(NOTES);
+    const made = recorder.cassette();
+    const kept = made.exchanges[0]?.answer;
+    expect(kept instanceof Answered ? kept.headers : kept).toEqual([
+        ['x-note', '7'],
+        ['x-padded', 'a b'],
+        ['x-name', 'Zoë'],
+        ['x-blank', ''],
+        ['content-type', 'a/b'],
+    ]);
+    expect(Cassette.fromJson(made.toJson())).toEqual(made);
 });
 
 test('the machine tells the time where no clock is given', async () => {

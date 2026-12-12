@@ -1,9 +1,9 @@
 import { type Clock, systemClock } from '@nightworksio/lunarlight-clock';
-import { UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
+import { malformed, UNANSWERED, type Unanswered } from '@nightworksio/lunarlight-http';
 import { inspectedAs, type Secret } from '@nightworksio/lunarlight-secret';
 
 import { Held } from './body.ts';
-import { Answered, Asked, type Exchange, address } from './cassette.ts';
+import { Answered, Asked, type Exchange, type Header, address } from './cassette.ts';
 import { Cassette } from './file.ts';
 import { REDACTED } from './marker.ts';
 import type { ReadError } from './read.ts';
@@ -12,6 +12,32 @@ import { type Fetch, type Sent, sent } from './sent.ts';
 
 /** The longest time an answer is said to take, in milliseconds: what 32 bits hold. */
 const LONGEST = 0xff_ff_ff_ff;
+
+/**
+ * `headers` as a recording holds them: each value without the spaces and tabs at its ends, which RFC
+ * 9110 says are no part of it and a client trims as it reads it, and without a header that is still
+ * none, as one a host passed on with a control character inside is not.
+ *
+ * A reader of a recording refuses such a header, so written as it is, it would make the whole
+ * recording one that cannot be read back, by the recorder itself among the rest.
+ */
+function recorded(headers: readonly Header[]): Header[] {
+    // Each end read a character at a time: a pattern anchored at the end would be tried again from
+    // every character of a long run, and a header is a stranger's text.
+    const blank = (character: string) => character === ' ' || character === '\t';
+    return headers
+        .map(([name, value]): Header => {
+            let [start, end] = [0, value.length];
+            while (start < end && blank(value.charAt(start))) {
+                start += 1;
+            }
+            while (end > start && blank(value.charAt(end - 1))) {
+                end -= 1;
+            }
+            return [name, value.slice(start, end)];
+        })
+        .filter(([name, value]) => malformed(name, value) === undefined);
+}
 
 /**
  * A `fetch` that sends through another and records what was asked and answered.
@@ -82,7 +108,7 @@ export class Recorder {
             response = await this.#inner(request);
             answer = new Answered(
                 response.status,
-                [...response.headers],
+                recorded([...response.headers]),
                 new Held(new Uint8Array(await response.clone().arrayBuffer())),
             );
         } catch (error) {
@@ -136,7 +162,7 @@ export class Recorder {
         return new Asked(
             request.method,
             address(this.#marked(request.url)),
-            request.headers.map(([name, value]) => [name, this.#marked(value)]),
+            recorded(request.headers.map(([name, value]) => [name, this.#marked(value)])),
             new Held(request.body),
         );
     }
