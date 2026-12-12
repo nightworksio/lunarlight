@@ -78,6 +78,7 @@ test('an id, a key id or a scheme no header can hold is refused, and one it can 
         'msg\u00001',
         ' msg_1',
         'msg_1\t',
+        'msg_é',
     ]) {
         expect(await refused(sign('standard_webhooks', standard, outgoing({ id }))), id).toBe(
             'unwritable',
@@ -86,7 +87,7 @@ test('an id, a key id or a scheme no header can hold is refused, and one it can 
     expect(await refused(sign('standard_webhooks', standard, outgoing({ id: 'a.b\n' })))).toBe(
         'no_id',
     );
-    for (const id of ['msg 1', 'msg\t1', 'msg_é']) {
+    for (const id of ['msg 1', 'msg\t1']) {
         const written = await sign('standard_webhooks', standard, outgoing({ id }));
         expect(written[2]).toEqual(['webhook-id', id]);
     }
