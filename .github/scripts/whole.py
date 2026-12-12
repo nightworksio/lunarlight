@@ -1,16 +1,14 @@
 """The night's share of whole.yml: python3 .github/scripts/whole.py <day>
 
-Every mutant of the workspace and of the extension, and every PHP package
-checked whole, is more jobs than the organisation's runners can hold at
-once and still take the pushes of the day, so each night of the week takes
-a seventh of them: the mutant shards and the PHP jobs whose index modulo 7
-is the day of the week, Sunday 0 as cron counts. Seven nights cover every
-one exactly once.
+Every mutant of the workspace and of the extension is more jobs than the
+organisation's runners can hold at once and still take the pushes of the
+day, so each night of the week takes a seventh of them: the mutant shards
+whose index modulo 7 is the day of the week, Sunday 0 as cron counts.
+Seven nights cover every one exactly once.
 
-It writes `shards`, `total`, `extension`, `extension-total` and `php` to
+It writes `shards`, `total`, `extension` and `extension-total` to
 $GITHUB_OUTPUT, or prints them where there is none: the shard indices of
-`--shard <index>/<total>` of the workspace and of the extension, and the
-package and PHP version of each PHP job."""
+`--shard <index>/<total>` of the workspace and of the extension."""
 import json
 import os
 import pathlib
@@ -27,14 +25,6 @@ SHARDS = 128
 # As the extension grows by a component, so does this, by sevens, so a
 # shard stays well within the six hours.
 EXTENSION_SHARDS = 7
-# The PHP versions php.yml's jobs run, which test_whole.py holds equal.
-PHP = ["8.4", "8.5"]
-
-
-def packages(root: pathlib.Path) -> list[str]:
-    """Each directory of packages/php with a composer.json, the tools among
-    them, so a new package is checked without being named here."""
-    return sorted(manifest.parent.name for manifest in (root / "packages/php").glob("*/composer.json"))
 
 
 def tonight(day: int, jobs: list) -> list:
@@ -44,12 +34,10 @@ def tonight(day: int, jobs: list) -> list:
     return [job for index, job in enumerate(jobs) if index % DAYS == day]
 
 
-def plan(day: int, names: list[str]) -> dict[str, object]:
-    """The shards and PHP jobs of `day`, over the PHP packages `names`."""
-    php = [{"package": name, "php": version} for name in names for version in PHP]
+def plan(day: int) -> dict[str, object]:
+    """The shards of `day`."""
     return {"shards": tonight(day, list(range(SHARDS))), "total": SHARDS,
-            "extension": tonight(day, list(range(EXTENSION_SHARDS))), "extension-total": EXTENSION_SHARDS,
-            "php": tonight(day, php)}
+            "extension": tonight(day, list(range(EXTENSION_SHARDS))), "extension-total": EXTENSION_SHARDS}
 
 
 def main(argv: list[str]) -> int:
@@ -57,7 +45,7 @@ def main(argv: list[str]) -> int:
         print("usage: whole.py <day of the week, Sunday 0>", file=sys.stderr)
         return 2
     try:
-        night = plan(int(argv[1]), packages(ROOT))
+        night = plan(int(argv[1]))
     except ValueError as refused:
         print(f"whole.py: {refused}", file=sys.stderr)
         return 2

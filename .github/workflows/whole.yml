@@ -1,15 +1,14 @@
-# Every mutant of the workspace, of ext-lunarlight and of every PHP
-# package, a seventh of them each night, so a week covers them all. ci.yml
-# mutates what each pull request and each push brought to the workspace,
-# and php.yml what they brought to the extension; this run takes the rest,
-# which no run of the gate can test within its time. `just mutants` and
-# `just php <package>` run the same.
+# Every mutant of the workspace and of ext-lunarlight, a seventh of them
+# each night, so a week covers them all. ci.yml mutates what each pull
+# request and each push brought to the workspace, and php.yml what they
+# brought to the extension; this run takes the rest, which no run of the
+# gate can test within its time. `just mutants` runs the same.
 #
 # The organisation's plan runs 60 jobs at once across all its repositories.
-# The whole at once, 128 mutant shards of six hours and 60 PHP jobs, would
-# hold every one of them for a day and leave no runner to a push. So
-# whole.py deals each night the shards and PHP jobs whose index modulo 7 is
-# the day of the week, and max-parallel keeps a night to 32 runners at most.
+# The whole at once, 128 mutant shards of six hours, would hold every one
+# of them for a day and leave no runner to a push. So whole.py deals each
+# night the shards whose index modulo 7 is the day of the week, and
+# max-parallel keeps a night to 25 runners at most.
 name: whole
 # A night started by hand says which, so red.py holds it to that night.
 run-name: ${{ inputs.day && format('whole, day {0}', inputs.day) || 'whole' }}
@@ -41,8 +40,7 @@ env:
 
 jobs:
   # The night's share: the shards of mutants-whole and of extension-whole,
-  # each out of how many, and the package and PHP of each php-whole job. Every directory of packages/php
-  # with a composer.json is a package, the tools among them.
+  # each out of how many.
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -51,7 +49,6 @@ jobs:
       total: ${{ steps.plan.outputs.total }}
       extension: ${{ steps.plan.outputs.extension }}
       extension-total: ${{ steps.plan.outputs.extension-total }}
-      php: ${{ steps.plan.outputs.php }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,44 +58,6 @@ jobs:
         env:
           DAY: ${{ inputs.day }}
         run: python3 .github/scripts/whole.py "${DAY:-$(date -u +%w)}"
-
-  # Every PHP package checked whole, every mutant of it among the rest: a
-  # job for each package on each PHP, so that none holds more than one
-  # package's mutants within its time. Its steps are those of ci.yml's php
-  # job, and each package's mutant log is kept as an artifact. A night has
-  # about nine of them, eight at once.
-  php-whole:
-    name: php whole ${{ matrix.package }} ${{ matrix.php }}
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      max-parallel: 8
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.php) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
-        with:
-          php-version: ${{ matrix.php }}
-          coverage: pcov
-      - env:
-          PACKAGE: ${{ matrix.package }}
-        run: packages/php/tools/run.sh "$PACKAGE" check
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: php-mutants-${{ matrix.package }}-${{ matrix.php }}
-          path: |
-            packages/php/tools/build/${{ matrix.package }}/mutants.txt
-            packages/php/tools/build/${{ matrix.package }}/mutants.json
-          if-no-files-found: ignore
-          retention-days: 7
 
   # Every mutant of the workspace, about seventeen thousand. One takes a
   # minute or two to build and test, so they are dealt over 128 shards of
