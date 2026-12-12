@@ -116,6 +116,17 @@ final class PackagesTest extends TestCase
         );
     }
 
+    /**
+     * `vectors/run.sh` fails a package of a component with vectors that runs none, but for the
+     * packages below every layer, which it names as these tests do.
+     */
+    public function testTheVectorsRunPassesOverThePackagesBelowEveryLayer(): void
+    {
+        $script = (string) file_get_contents(Files::repository('vectors/run.sh'));
+        self::assertSame(1, preg_match('/^php_below_every_layer="([^"]*)"$/m', $script, $named));
+        self::assertSame(self::BELOW_EVERY_LAYER, explode(' ', $named[1]));
+    }
+
     /** @return iterable<string, array{string, string, mixed, ?string}> */
     public static function requirements(): iterable
     {
