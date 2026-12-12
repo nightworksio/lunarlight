@@ -118,6 +118,19 @@ fn a_configuration_that_could_not_hold_is_refused_when_it_is_built() {
         RelyingParty::from_json(long.as_bytes()).unwrap_err().kind(),
         "configuration"
     );
+    // A configuration of the most bytes is read, and one a byte longer is not.
+    let json = configuration("");
+    let longest = format!(
+        "{json}{}",
+        " ".repeat(MOST_CONFIGURATION_BYTES - json.len())
+    );
+    assert!(RelyingParty::from_json(longest.as_bytes()).is_ok());
+    assert_eq!(
+        RelyingParty::from_json(format!("{longest} ").as_bytes())
+            .unwrap_err()
+            .kind(),
+        "configuration"
+    );
     let built = |id: &str, name: &str| {
         RelyingParty::builder(id, name)
             .origin("https://example.org")
