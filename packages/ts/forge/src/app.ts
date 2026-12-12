@@ -501,9 +501,7 @@ export class InstallationToken {
                 : items(reached).map(
                       (node) => new Reached(members(node, ['id', 'name', 'full_name'])),
                   );
-        try {
-            Credential.of(Secret.of(token));
-        } catch {
+        if (Credential.refusal(token) !== undefined) {
             throw new ForgeError('no_token');
         }
         this.#token = Secret.of(token);
