@@ -73,18 +73,19 @@ fuzz_target!(|data: &[u8]| {
     let ask = Ask::new("test-model", schema(), 64).message(Message::user("Hello"));
     let call = api(*first).call(&ask).unwrap();
     let status = STATUSES[usize::from(*second) % STATUSES.len()];
-    let mut headers = Headers::new();
-    let body = match HEADERS.get(usize::from(*third) % 3) {
+    // A response's headers are held as they arrived, as a client holds them.
+    let (headers, body) = match HEADERS.get(usize::from(*third) % 3) {
         Some(name) => {
             let split = rest
                 .iter()
                 .position(|byte| *byte == b'\n')
                 .unwrap_or(rest.len());
             let (value, body) = rest.split_at(split);
-            headers.add(*name, String::from_utf8_lossy(value).into_owned().into());
-            body.get(1..).unwrap_or_default()
+            let value = String::from_utf8_lossy(value).into_owned();
+            let headers = Headers::received([(*name, value)]);
+            (headers, body.get(1..).unwrap_or_default())
         }
-        None => rest,
+        None => (Headers::new(), rest),
     };
     match call.read(&Response::new(status, headers, body)) {
         Ok(answer) => {

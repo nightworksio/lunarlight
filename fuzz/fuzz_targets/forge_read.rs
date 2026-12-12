@@ -124,14 +124,14 @@ fuzz_target!(|data: &[u8]| {
     };
     let repository = repository(*first);
     let status = STATUSES[usize::from(*second) % STATUSES.len()];
-    let mut headers = Headers::new();
-    let body = if first & 0x80 != 0 {
+    // A response's headers are held as they arrived, as a client holds them.
+    let (headers, body) = if first & 0x80 != 0 {
         let split = rest.iter().position(|byte| *byte == b'\n').unwrap_or(rest.len());
         let (link, body) = rest.split_at(split);
-        headers.add("Link", String::from_utf8_lossy(link).into_owned().into());
-        body.get(1..).unwrap_or_default()
+        let link = String::from_utf8_lossy(link).into_owned();
+        (Headers::received([("Link", link)]), body.get(1..).unwrap_or_default())
     } else {
-        rest
+        (Headers::new(), rest)
     };
     let response = Response::new(status, headers, body);
     let base = repository.api().base().to_owned();
