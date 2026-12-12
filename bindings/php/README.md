@@ -54,12 +54,18 @@ one the extension registers.
 
 ## Nothing can be printed
 
-No object of the extension has a property but the ones the package shows,
-none can be serialised, and every parameter that may carry a credential is a
-`SensitiveParameter`, so no trace shows it. `tests/SecretsTest.php` prints
-every class that holds one with `var_dump`, `print_r`, `var_export`,
-`debug_zval_dump`, `json_encode` and `serialize`, and reads the traces of
-the refusals it is handed one in.
+What an object of the extension holds that may be a credential is behind
+a method, never a property: a plain value is a read-only property, which
+every printer shows. No object can be serialised, and every parameter that
+may carry a credential is a `SensitiveParameter`, so no trace shows it;
+`tests/StubTest.php` holds each mark to the stub's.
+`tests/NothingPrintsTest.php` has a row for every class the extension
+registers, but its enums and its interface: each made holding a credential
+wherever it can hold one, then printed by `var_dump`, `print_r`,
+`var_export`, `debug_zval_dump`, `json_encode`, a cast to an array and the
+trace of a call it is handed to, none of which may show it, and refused by
+`serialize`. A class the extension adds fails it until it has its row. It
+reads the traces of the refusals each credential is handed in as well.
 
 ## Building and installing
 

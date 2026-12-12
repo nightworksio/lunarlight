@@ -1,0 +1,433 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lunarlight\Native\Tests;
+
+use Closure;
+use DateTimeImmutable;
+use Exception;
+use Lunarlight\Locale\Fault;
+use Lunarlight\Locale\TagError;
+use Lunarlight\Native\Locale\AcceptLanguage;
+use Lunarlight\Native\Locale\Range;
+use Lunarlight\Native\Locale\Tag;
+use Lunarlight\Native\MessageFormat\Formatter;
+use Lunarlight\Native\MessageFormat\Message;
+use Lunarlight\Native\MessageFormat\Number;
+use Lunarlight\Native\MessageFormat\PluralForms;
+use Lunarlight\Native\MessageFormat\PluralRules;
+use Lunarlight\Native\Redact\Alike;
+use Lunarlight\Native\Redact\Gate;
+use Lunarlight\Native\Redact\Keys;
+use Lunarlight\Native\Redact\Redactor;
+use Lunarlight\Native\Redact\Report;
+use Lunarlight\Native\Redact\Shape;
+use Lunarlight\Native\Redact\Spelling;
+use Lunarlight\Native\Statement\Options;
+use Lunarlight\Native\Statement\Reader;
+use Lunarlight\Native\Webhook\IdTokenRules;
+use Lunarlight\Native\Webhook\Jwks;
+use Lunarlight\Native\Webhook\Key;
+use Lunarlight\Native\Webhook\OpenId;
+use Lunarlight\Native\Webhook\PrivateKey;
+use Lunarlight\Native\Webhook\Scheme;
+use Lunarlight\Native\Webhook\Sent;
+use Lunarlight\Native\Webhook\Signer;
+use Lunarlight\Native\Webhook\Verifier;
+use Lunarlight\Redact\TooMany;
+use Lunarlight\Tests\Support\Files;
+use Lunarlight\Tests\Support\Vector;
+use Lunarlight\Webhook\Reason;
+use Lunarlight\Webhook\Refused;
+use Lunarlight\Webhook\Unsigned;
+use Lunarlight\Webhook\UnsignedReason;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use ReflectionExtension;
+use ReflectionMethod;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Nothing the extension holds can be printed (AGENTS.md rule 3). Every class it registers is in
+ * the table here: each made holding a credential wherever it can hold one, and printed by
+ * `var_dump`, `print_r`, `var_export`, `debug_zval_dump`, `json_encode`, a cast to an array and
+ * the trace of a call it is handed to, none of which may show it, and refused by `serialize`. A
+ * plain value it shows as a read-only property; only what holds a credential is behind a
+ * method. Each refusal it is handed a credential in shows it neither in its message nor in its
+ * trace. The credentials here are made up, and spelled in two halves so that no scanner reads
+ * them as real ones.
+ */
+final class NothingPrintsTest extends TestCase
+{
+    private const string SECRET = 'whsec_' . 'n0t-a-real-one-4u';
+
+    /** What no printing may show of {@see self::SECRET}: it, without the prefix every vendor shares. */
+    private const string SHOWN = 'n0t-a-real-one-4u';
+
+    /**
+     * Every class the extension registers objects of, each made holding a credential wherever it
+     * can hold one, with the text it holds that nothing may show; or `null` for a class that has
+     * static methods alone, of which no object is made. An enum and an interface are left out: a
+     * case holds its value alone, and an application implements an interface.
+     *
+     * @return array<string, array{(Closure(): object)|null, string}>
+     */
+    public static function made(): array
+    {
+        $token = self::idToken();
+
+        return [
+            // locale
+            TagError::class => [static fn(): object => new TagError(Fault::Malformed, 'x'), self::SHOWN],
+            Tag::class => [static fn(): object => Tag::parse('en-US'), self::SHOWN],
+            Range::class => [static fn(): object => Range::parse('en'), self::SHOWN],
+            'Lunarlight\\Native\\Locale\\Languages' => [null, self::SHOWN],
+            AcceptLanguage::class => [static fn(): object => AcceptLanguage::read('en, nl;q=0.5'), self::SHOWN],
+            // messageformat
+            Number::class => [static fn(): object => new Number('1.50'), self::SHOWN],
+            Message::class => [static fn(): object => Message::parse('Hello {$name}'), self::SHOWN],
+            Formatter::class => [
+                static fn(): object => new Formatter('en', null, static fn(): string => self::SECRET),
+                self::SHOWN,
+            ],
+            'Lunarlight\\Native\\MessageFormat\\Formatted' => [
+                static fn(): object => new Formatter('en')->format(Message::parse('Hello'), ['name' => self::SECRET]),
+                self::SHOWN,
+            ],
+            PluralRules::class => [static fn(): object => PluralRules::cardinal('en'), self::SHOWN],
+            PluralForms::class => [
+                static fn(): object => PluralForms::parse('nplurals=2; plural=n != 1;'),
+                self::SHOWN,
+            ],
+            'Lunarlight\\Native\\MessageFormat\\Unreadable' => [
+                static fn(): object => self::thrown(static fn(): mixed => Message::parse('{' . self::SECRET)),
+                self::SHOWN,
+            ],
+            'Lunarlight\\Native\\MessageFormat\\Unevaluable' => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
+                ),
+                self::SHOWN,
+            ],
+            // redact
+            TooMany::class => [static fn(): object => new TooMany(), self::SHOWN],
+            'Lunarlight\\Redact\\InvalidRule' => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => new Redactor(shapes: [new Shape('token', '(' . self::SECRET)]),
+                ),
+                self::SHOWN,
+            ],
+            'Lunarlight\\Redact\\Leak' => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => new Gate([self::SECRET])->check(self::SECRET),
+                ),
+                self::SHOWN,
+            ],
+            'Lunarlight\\Redact\\Checked' => [
+                static fn(): object => new Gate([self::SECRET])->check('nothing to find'),
+                self::SHOWN,
+            ],
+            Keys::class => [static fn(): object => Keys::credentials()->holding(self::SECRET), self::SHOWN],
+            Shape::class => [static fn(): object => new Shape('token', self::SECRET), self::SHOWN],
+            Report::class => [static function (): object {
+                $report = new Report();
+                new Redactor(known: ['token' => self::SECRET])->text('a ' . self::SECRET, $report);
+
+                return $report;
+            }, self::SHOWN],
+            Redactor::class => [static fn(): object => new Redactor(known: ['token' => self::SECRET]), self::SHOWN],
+            'Lunarlight\\Native\\Redact\\Stream' => [static function (): object {
+                $stream = new Redactor(known: ['token' => self::SECRET])->stream();
+                $stream->push('half of ' . substr(self::SECRET, 0, 12));
+
+                return $stream;
+            }, self::SHOWN],
+            Gate::class => [static fn(): object => new Gate([self::SECRET]), self::SHOWN],
+            Alike::class => [static fn(): object => new Alike(true, [32], true), self::SHOWN],
+            Spelling::class => [null, self::SHOWN],
+            // statement
+            'Lunarlight\\Native\\Statement\\Format' => [null, self::SHOWN],
+            Options::class => [static fn(): object => new Options(2026), self::SHOWN],
+            Reader::class => [null, self::SHOWN],
+            'Lunarlight\\Native\\Statement\\Statement' => [
+                static function (): object {
+                    $path = Files::repository('vectors/statement/camt/batch.json');
+                    $input = Vector::read($path)->input;
+                    $bytes = Files::read(\dirname($path) . '/' . $input->text('file'));
+
+                    return Reader::read($bytes, new Options(2026), 'camt053')[0];
+                },
+                // The account the statement is of.
+                'NL45LUNA0000000001',
+            ],
+            'Lunarlight\\Native\\Statement\\Unreadable' => [
+                static fn(): object => self::thrown(
+                    static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
+                ),
+                self::SHOWN,
+            ],
+            // webhook
+            Refused::class => [
+                static fn(): object => Refused::unkept(
+                    new RuntimeException('postgres://lunarlight:' . self::SECRET . '@db.example.test is away'),
+                ),
+                self::SHOWN,
+            ],
+            Unsigned::class => [static fn(): object => new Unsigned(UnsignedReason::WrongKey), self::SHOWN],
+            Key::class => [static fn(): object => new Key(self::SECRET, 'first'), self::SHOWN],
+            Sent::class => [
+                static fn(): object => new Sent('POST', 'https://user:' . self::SECRET . '@example.test/hook'),
+                self::SHOWN,
+            ],
+            Scheme::class => [static fn(): object => Scheme::token('X-Token'), self::SHOWN],
+            Verifier::class => [static fn(): object => new Verifier('stripe', new Key(self::SECRET)), self::SHOWN],
+            'Lunarlight\\Native\\Webhook\\Verified' => [
+                static fn(): object => new Verifier(Scheme::token('X-Token'), self::SECRET)
+                    ->verify(['X-Token' => self::SECRET], self::SECRET),
+                self::SHOWN,
+            ],
+            OpenId::class => [
+                static fn(): object => new OpenId(
+                    ['https://issuer.example.test'],
+                    'audience',
+                    self::SECRET . '@example.test',
+                ),
+                self::SHOWN,
+            ],
+            Jwks::class => [static fn(): object => Jwks::read($token['jwks']), self::SHOWN],
+            IdTokenRules::class => [
+                static fn(): object => new IdTokenRules(
+                    ['https://issuer.example.test'],
+                    ['audience'],
+                    null,
+                    self::SECRET,
+                    ['RS256'],
+                    [],
+                    ['sub' => self::SECRET],
+                ),
+                self::SHOWN,
+            ],
+            'Lunarlight\\Native\\Webhook\\Screened' => [
+                static fn(): object => $token['rules']->screen($token['token'], $token['now']),
+                $token['subject'],
+            ],
+            'Lunarlight\\Native\\Webhook\\IdToken' => [
+                static fn(): object => $token['rules']
+                    ->check($token['token'], Jwks::read($token['jwks']), $token['now']),
+                $token['subject'],
+            ],
+            PrivateKey::class => [static fn(): object => new PrivateKey(self::pem(), 'k1'), self::keyShown()],
+            Signer::class => [static fn(): object => new Signer('stripe', self::SECRET), self::SHOWN],
+        ];
+    }
+
+    public function testEveryClassTheExtensionRegistersIsMadeHereOrIsAnEnumOrAnInterface(): void
+    {
+        $made = array_keys(self::made());
+        sort($made);
+        $registered = array_values(array_filter(
+            (new ReflectionExtension('lunarlight'))->getClassNames(),
+            static fn(string $class): bool => !enum_exists($class) && !interface_exists($class),
+        ));
+        sort($registered);
+        self::assertSame($registered, $made);
+    }
+
+    /** @param (Closure(): object)|null $made */
+    #[DataProvider('made')]
+    public function testNoPrintingShowsWhatItHolds(?Closure $made, string $held): void
+    {
+        if ($made === null) {
+            $class = new ReflectionClass((string) $this->dataName());
+            foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+                self::assertTrue($method->isStatic() || $method->isConstructor(), "{$class->name}::{$method->name}");
+            }
+
+            return;
+        }
+        // An exception made here keeps no arguments in its trace, whose frames below its own are
+        // PHPUnit's: the arguments of a refusal's own frames are read by the test of traces.
+        $previous = ini_set('zend.exception_ignore_args', '1');
+        try {
+            $holder = $made();
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $previous);
+        }
+        self::assertSame($this->dataName(), $holder::class);
+        foreach (self::printed($holder) as $printer => $printed) {
+            self::assertStringNotContainsString($held, $printed, $printer);
+        }
+    }
+
+    /** @return array<string, array{Closure(): mixed}> */
+    public static function refusals(): array
+    {
+        return [
+            'a vendor there is not' => [static fn(): mixed => new Verifier('nobody', self::SECRET)],
+            'a key that is no key' => [static fn(): mixed => new Verifier('stripe', self::SECRET, [self::SECRET])],
+            'a known value in a list that has no text' => [
+                static fn(): mixed => new Redactor(
+                    known: ['token' => [self::SECRET, (object) ['token' => self::SECRET]]],
+                ),
+            ],
+            'a secret of a gate that is not UTF-8' => [static fn(): mixed => new Gate([self::SECRET, "\xFF"])],
+            'a value that is no JSON' => [
+                static fn(): mixed => new Alike(true, [32], true)->difference(self::SECRET, "\xFF"),
+            ],
+            'a spelling there is not' => [static fn(): mixed => Spelling::of('nothing', self::SECRET)],
+            'a known value that has no text' => [
+                static fn(): mixed => new Redactor(known: [self::SECRET => (object) ['token' => self::SECRET]]),
+            ],
+            'a body without its headers' => [
+                static fn(): mixed => new Verifier('stripe', self::SECRET)->verify([], self::SECRET),
+            ],
+            'keys that are no JSON' => [static fn(): mixed => Jwks::read('{"keys": "' . self::SECRET . '"')],
+            'a refusal of the store that failed' => [
+                static fn(): mixed => throw new Refused(Reason::Unkept, previous: new RuntimeException(self::SECRET)),
+            ],
+            'a key that is no PEM' => [static fn(): mixed => new PrivateKey(self::SECRET)],
+            'a message that cannot be read' => [static fn(): mixed => Message::parse('{' . self::SECRET)],
+            'a count that has no form' => [
+                static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
+            ],
+            'a text with a secret in it' => [static fn(): mixed => new Gate([self::SECRET])->check(self::SECRET)],
+            'a statement that cannot be read' => [
+                static fn(): mixed => Reader::read('<' . self::SECRET, new Options(2026), 'camt053'),
+            ],
+            'a token that is no token' => [
+                static fn(): mixed => self::rules(['https://issuer.example.test'], ['audience'])->screen(self::SECRET),
+            ],
+        ];
+    }
+
+    /** @param Closure(): mixed $refused */
+    #[DataProvider('refusals')]
+    public function testNoTraceShowsWhatItWasHanded(Closure $refused): void
+    {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $refused();
+            self::fail('it was not refused');
+        } catch (Throwable $thrown) {
+            for ($exception = $thrown; $exception !== null; $exception = $exception->getPrevious()) {
+                if ($exception->getMessage() === self::SECRET) {
+                    // The exception the caller handed as the one before, which is the caller's own.
+                    continue;
+                }
+                self::assertStringNotContainsString(self::SHOWN, $exception->getMessage());
+                self::assertStringNotContainsString(self::SHOWN, $exception->getTraceAsString());
+                foreach ($exception->getTrace() as $frame) {
+                    if (str_starts_with($frame['class'] ?? '', 'Lunarlight\\')) {
+                        self::assertStringNotContainsString(self::SHOWN, print_r($frame['args'] ?? [], true));
+                    }
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $previous);
+        }
+    }
+
+    /**
+     * What each way PHP has of printing an object shows of `holder`, by its name: its printers,
+     * a cast to an array, JSON, and the trace of a call it is handed to. Serialisation it refuses.
+     *
+     * @return array<string, string>
+     */
+    private static function printed(object $holder): array
+    {
+        $printed = [];
+        foreach (['var_dump', 'print_r', 'var_export', 'debug_zval_dump'] as $printer) {
+            ob_start();
+            $printer($holder);
+            $printed[$printer] = (string) ob_get_clean();
+        }
+        $printed['json_encode'] = (string) json_encode($holder);
+        $printed['(array)'] = print_r((array) $holder, true);
+        try {
+            $printed['serialize'] = serialize($holder);
+            self::fail($holder::class . ' was serialised');
+        } catch (Exception $refused) {
+            self::assertSame('Serialization of \'' . $holder::class . '\' is not allowed', $refused->getMessage());
+        }
+        $previous = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $thrown = self::thrown(static fn(object $handed): never => throw new RuntimeException('handed'), $holder);
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $previous);
+        }
+        // The frame of the call it is handed to; the frames below it are PHPUnit's own.
+        $printed['a trace'] = $thrown->getTraceAsString() . print_r($thrown->getTrace()[0]['args'] ?? [], true);
+
+        return $printed;
+    }
+
+    /** What `call` throws, given `arguments`. */
+    private static function thrown(Closure $call, mixed ...$arguments): Throwable
+    {
+        try {
+            $call(...$arguments);
+        } catch (Throwable $thrown) {
+            return $thrown;
+        }
+        self::fail('it was not refused');
+    }
+
+    /**
+     * A token of the webhook vectors' that the rules accept, with its keys, its time and who it is
+     * about, which only a method of what is made of it says.
+     *
+     * @return array{rules: IdTokenRules, token: string, jwks: string, now: DateTimeImmutable, subject: string}
+     */
+    private static function idToken(): array
+    {
+        $input = Vector::read(Files::repository('vectors/webhook/id-token/accepted.json'))->input;
+        $token = $input->object('id_token');
+
+        return [
+            'rules' => self::rules($token->texts('issuers'), $token->texts('audiences')),
+            'token' => $token->text('token'),
+            'jwks' => Vector::json($token->any('jwks')),
+            'now' => new DateTimeImmutable($input->text('now')),
+            'subject' => 'repo:org/plugin:ref:refs/heads/main',
+        ];
+    }
+
+    /**
+     * The rules of a token of `issuers` for `audiences`, signed by RSA, which ask nothing else.
+     *
+     * @param list<string> $issuers
+     * @param list<string> $audiences
+     */
+    private static function rules(array $issuers, array $audiences): IdTokenRules
+    {
+        return new IdTokenRules($issuers, $audiences, null, null, ['RS256'], [], []);
+    }
+
+    /**
+     * An Ed25519 private key as PKCS #8 in PEM, made from its DER here, so that no key is written
+     * in a file: its algorithm's identifier, and a seed of bytes that spell {@see self::SHOWN}.
+     */
+    private static function pem(): string
+    {
+        return '-----BEGIN ' . "PRIVATE KEY-----\n" . chunk_split(base64_encode(self::der()), 64, "\n")
+            . '-----END ' . "PRIVATE KEY-----\n";
+    }
+
+    /** The key's DER: the identifier of Ed25519 in PKCS #8, then its 32 bytes of seed. */
+    private static function der(): string
+    {
+        return hex2bin('302e020100300506032b657004220420') . str_pad(self::SHOWN, 32, '.');
+    }
+
+    /**
+     * What no printing of the key may show: its seed as the PEM writes it, from the first of its
+     * characters that the identifier before it has no part in.
+     */
+    private static function keyShown(): string
+    {
+        return substr(base64_encode(self::der()), 24, 20);
+    }
+}
