@@ -363,11 +363,14 @@ Each feature of the module has a size budget, gzipped, and
   no command of the main workspace needs PHP. `lunarlight-arch` reads it
   beside the main workspace and holds it to the same rules.
 - The extension's classes are under `Lunarlight\Native\…`, and take and give
-  what the package classes under `Lunarlight\…` do. They do not share names,
-  so a package's classes load beside the extension's, which take and give
-  the package's enums and exceptions. A package hands nothing to the
-  extension: each answers with its own code, and both are held to the same
-  vectors.
+  what the package classes under `Lunarlight\…` do. Every enum, exception
+  and interface a host application names is declared under
+  `Lunarlight\<Component>\`, the same whichever build runs: where the
+  extension is loaded it declares them, and a package's autoloader does
+  not load its own. A package hands nothing to the extension: each answers
+  with its own code, and both are held to the same vectors.
+- A refusal a caller constructs in PHP says what the engine says of it:
+  the extension asks the bridge for the words, and holds no copy of them.
 - The extension's `messageformat` classes include `PluralForms`, gettext's
   `Plural-Forms` header, beside the messages. Its counts are decimal
   strings in PHP, held in the 64 bits of a PHP int.
