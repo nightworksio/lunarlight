@@ -6,12 +6,14 @@ import { expect, test } from 'vitest';
 
 import {
     type Flow,
+    HeaderError,
     type HttpRequest,
     type HttpResponse,
     MOST_RESPONSE,
     type Step,
     exposedBody,
     headerIn,
+    httpRequest,
     linksOf,
     repeats,
     replacing,
@@ -82,6 +84,40 @@ test('a request is a value whose headers show nothing they carry', () => {
     expect(repeats(get('https://api.example'))).toBe(true);
     expect(repeats({ ...get('https://api.example'), method: 'HEAD' })).toBe(true);
     expect(MOST_RESPONSE).toBe(32 << 20);
+});
+
+test('a request is made with its headers given in order, each held to the header rule', () => {
+    const url = SecretText.of('https://api.example/a');
+    const made = httpRequest({
+        method: 'POST',
+        url,
+        headers: [
+            ['Accept', SecretText.of('application/json')],
+            ['Authorization', SecretText.of('Bearer ').thenSecret(Secret.of('t'))],
+        ],
+        body: '{}',
+        mostBytes: 10,
+    });
+    expect(made.headers.map(([name, value]) => [name, value.expose()])).toEqual([
+        ['Accept', 'application/json'],
+        ['Authorization', 'Bearer t'],
+    ]);
+    expect([made.method, made.url, made.body, made.mostBytes]).toEqual(['POST', url, '{}', 10]);
+    // What is left out is no header, no body, and the most an answer is read to.
+    expect(httpRequest({ method: 'GET', url: SecretText.of('https://api.example') })).toEqual(
+        get('https://api.example'),
+    );
+    const refused = () =>
+        httpRequest({
+            method: 'GET',
+            url,
+            headers: [
+                ['Accept', SecretText.of('text/html')],
+                ['User-Agent', SecretText.of('bot\r\nX-Admin: 1')],
+            ],
+        });
+    expect(refused).toThrow(HeaderError);
+    expect(refused).toThrow(expect.objectContaining({ kind: 'value', at: 3 }));
 });
 
 test('a header is set alone, in place of any of its name in any case', () => {

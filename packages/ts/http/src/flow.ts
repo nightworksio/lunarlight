@@ -88,6 +88,36 @@ export function withHeaders(
     return given;
 }
 
+/** What {@link httpRequest} makes a request of. */
+export interface RequestParts {
+    /** What it does to the resource, in upper case: `GET`, `POST`. */
+    readonly method: string;
+    /** The absolute URL, with each secret in it held as one. */
+    readonly url: SecretText;
+    /** Each header, in the order it is sent; none where left out. */
+    readonly headers?: Iterable<readonly [string, SecretText]>;
+    /** The body, where the request sends one. */
+    readonly body?: HttpRequest['body'];
+    /** The most bytes of the answer's body that are read; {@link MOST_RESPONSE} where left out. */
+    readonly mostBytes?: number;
+}
+
+/**
+ * The request `parts` make, its headers given as {@link withHeaders} gives them, as the Rust crate's
+ * `Request::new` and `header` make one: a `HeaderError` for the first that cannot be written as one
+ * header. A package makes every request this way and writes none as a value of its own, so that no
+ * header a caller's text is in goes unread.
+ */
+export function httpRequest({
+    method,
+    url,
+    headers = [],
+    body,
+    mostBytes = MOST_RESPONSE,
+}: RequestParts): HttpRequest {
+    return withHeaders({ method, url, headers: [], body, mostBytes }, headers);
+}
+
 /**
  * `request` with the header `name`, in any case of ASCII, set to `value` alone, after the headers it
  * keeps, as the Rust crate's `Request::replacing` sets it: a `HeaderError` where it cannot be
