@@ -103,6 +103,16 @@ fn each_registry_that_lists_a_namespace_takes_it_in_its_own_shape() {
         kind(Namespace::read(Registry::CratesIo, &long)),
         Some(Kind::BadNamespace)
     );
+    // An owner is at most as long as a name, `user:` and all.
+    let longest = &long[..MOST_NAME];
+    assert_eq!(
+        Namespace::read(Registry::CratesIo, longest).ok(),
+        Some(Namespace::User(longest["user:".len()..].to_owned()))
+    );
+    assert_eq!(
+        kind(Namespace::read(Registry::CratesIo, &long[..=MOST_NAME])),
+        Some(Kind::BadNamespace)
+    );
     assert_eq!(
         kind(Namespace::read(Registry::PyPi, "anything")),
         Some(Kind::Unsupported)
