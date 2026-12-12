@@ -209,6 +209,11 @@ final readonly class Signer
         if ($secret === '') {
             throw new Unsigned(UnsignedReason::UnusableKey);
         }
+        // The id is one setting of `key=<id>,algorithm=…`, so a `,` in it would start another and a `=`
+        // name one, and the header would read as settings the key does not have.
+        if ($scheme->settings !== null && $key->id !== null && strpbrk($key->id, ',=') !== false) {
+            throw new Unsigned(UnsignedReason::Unwritable);
+        }
         // A key with an id is named in the header of settings, where the scheme has one, and signs
         // with the hash that names.
         $settings = $scheme->settings === null || $key->id === null

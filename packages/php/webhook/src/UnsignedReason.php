@@ -48,7 +48,8 @@ enum UnsignedReason: string
      * says: the delivery's id, the key's id or the scheme's header names, prefix and label hold a line
      * break or another control character but a tab, a space or a tab at either end of a value, or a
      * byte past ASCII. A line break would write a header of its own, and a byte past ASCII is sent
-     * otherwise by each client.
+     * otherwise by each client. So is a key's id that holds a `,` or a `=`, which the header of
+     * settings it is written into would read as a setting of its own.
      */
     case Unwritable = 'unwritable';
 

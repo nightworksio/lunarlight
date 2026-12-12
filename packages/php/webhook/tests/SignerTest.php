@@ -282,6 +282,14 @@ final class SignerTest extends TestCase
             self::shared(Vendor::Twilio, new Key(Secret::of(self::SECRET), "k1\r\nx-injected: 1")),
             static fn(Signer $signer): array => $signer->sign('a=1', self::at(), sent: $sent),
         );
+        // An id that the header of settings would read as settings of its own.
+        foreach (['k1,algorithm=HMAC_SHA1', 'k1=k2', ',', '='] as $id) {
+            self::refused(
+                UnsignedReason::Unwritable,
+                self::shared(Vendor::Twilio, new Key(Secret::of(self::SECRET), $id)),
+                static fn(Signer $signer): array => $signer->sign('a=1', self::at(), sent: $sent),
+            );
+        }
         foreach ([
             Scheme::body("x-signature\r\nx-injected"),
             Scheme::body('x signature'),
