@@ -47,6 +47,15 @@ export function secondIn(at: bigint): number {
     return Number(toward * NANOS_PER_SECOND > at ? toward - 1n : toward);
 }
 
+/**
+ * The whole second `date` is in, counted as {@link secondIn} counts an instant's: rounded down, so
+ * half a second before 1970 is in the second before it. A date that holds no time is in no second,
+ * and is `NaN`, which every bound a caller holds a second to refuses.
+ */
+export function secondInDate(date: Date): number {
+    return Number.isNaN(date.getTime()) ? Number.NaN : secondIn(epochNanos(date));
+}
+
 /** The nanoseconds of `at` past {@link secondIn}'s second, from 0 to 999 999 999. */
 export function nanosPast(at: bigint): number {
     return Number(at - nanosAt(secondIn(at)));

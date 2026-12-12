@@ -12,6 +12,7 @@ import {
     nanosPast,
     secondBefore,
     secondIn,
+    secondInDate,
 } from '../src/index.ts';
 
 test('an instant is made from a date or a whole second', () => {
@@ -47,6 +48,24 @@ test('the second an instant is in is rounded down, and the nanoseconds past it a
     ] as const) {
         expect([secondIn(at), nanosPast(at)], String(at)).toEqual([second, past]);
     }
+});
+
+test('the second a date is in is rounded down, and a date that holds no time is in none', () => {
+    for (const [millis, second] of [
+        [0, 0],
+        [999, 0],
+        [1_000, 1],
+        [-1, -1],
+        [-500, -1],
+        [-1_000, -1],
+        [-1_001, -2],
+        [1_800_000_000_999, 1_800_000_000],
+        [8.64e15, 8.64e12],
+        [-8.64e15, -8.64e12],
+    ] as const) {
+        expect(secondInDate(new Date(millis)), String(millis)).toBe(second);
+    }
+    expect(secondInDate(new Date(Number.NaN))).toBeNaN();
 });
 
 test('the last whole second before an instant is before it, a part of one or none past it', () => {

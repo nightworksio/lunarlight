@@ -22,6 +22,7 @@ export {
     nanosPast,
     secondBefore,
     secondIn,
+    secondInDate,
 } from './instant.ts';
 export { HOST_RANDOM, type Random } from './random.ts';
 export { ByteReader } from './reader.ts';
