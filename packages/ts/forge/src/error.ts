@@ -1,6 +1,6 @@
 // Why a request could not be written or a forge's answer was refused, by the same kinds as in Rust.
 
-import { type Unanswered, unansweredSays } from '@nightworksio/lunarlight-http';
+import { Credential, type Unanswered, unansweredSays } from '@nightworksio/lunarlight-http';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
 
@@ -34,7 +34,7 @@ export type Kind =
 const SAYS: Readonly<Record<Kind, string>> = {
     bad_url:
         'the API is not the URL of a host over HTTPS, or over HTTP to this machine, on its own',
-    bad_token: 'the token holds a character its header cannot carry as it is written',
+    bad_token: Credential.REFUSED,
     bad_repository: "the repository's path is not the names its forge takes, joined by `/`",
     bad_name: 'the tag, branch, commit, marker or number names nothing a forge is asked for',
     bad_path: "the file's path is not names joined by `/`, none of them empty",
@@ -100,11 +100,8 @@ function explained(kind: Kind): readonly [string, string, string] {
                 "Name the API by its HTTPS URL, the repository as `owner/name` or a GitLab project's full path, give each title, branch, tag, message and app's issuer, and each file by its path, once.",
             ];
         case 'bad_token':
-            return [
-                'The token is not written as a header carries it.',
-                UNASKED,
-                'Give the token as the forge issued it, with no line end, no space at either end and nothing beyond ASCII.',
-            ];
+            // A token is refused as every package refuses a credential.
+            return Credential.EXPLAINED;
         case 'conflict':
             return [
                 'The branch holds other than the write expected.',
