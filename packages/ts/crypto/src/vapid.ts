@@ -13,6 +13,7 @@ import { curveLength } from './algorithm.ts';
 import { base64url, fromBase64url } from './base64url.ts';
 import { KeyError } from './error.ts';
 import { type Sign, sign } from './jws.ts';
+import { JwtClaims } from './jwt.ts';
 import { PrivateKey } from './private.ts';
 import { PublicKey } from './public.ts';
 
@@ -235,11 +236,15 @@ export class Claims {
     }
 
     /**
-     * The claims as the token's payload: `aud`, `exp` and `sub`, in that order and without spaces.
-     * Neither text holds a character JSON escapes, so each is written as it is.
+     * The claims as the token's payload: `aud`, `exp` and `sub`, in that order and without spaces,
+     * written as {@link JwtClaims} writes any JWT's. Neither text holds a character JSON escapes.
      */
     payload(): string {
-        return `{"aud":"${this.#audience}","exp":${this.#expires},"sub":"${this.#subject.text()}"}`;
+        return new JwtClaims()
+            .text('aud', this.#audience)
+            .number('exp', this.#expires)
+            .text('sub', this.#subject.text())
+            .written();
     }
 }
 
