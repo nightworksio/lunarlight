@@ -188,8 +188,14 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
             ..self.get("echo")
         };
         self.sent(client, held, "refused").await;
+        // What no client sends goes unanswered as its own kind, on every host.
+        let nowhere = Request {
+            addresses: Some(Vec::new()),
+            ..self.get("echo")
+        };
+        self.sent(client, nowhere, "unsendable").await;
         let broken = SecretText::plain("a\nb");
         let broken = self.get("echo").header("X-Test", broken);
-        self.sent(client, broken, "refused").await;
+        self.sent(client, broken, "unsendable").await;
     }
 }
