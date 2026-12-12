@@ -29,7 +29,7 @@
 use std::fmt;
 
 use lunarlight_egress::{Policy, Proxy};
-use lunarlight_http::base::host_and_port;
+use lunarlight_http::base::{host_and_port, unbracketed};
 use lunarlight_http::{Authorization, percent};
 use lunarlight_ip::Range;
 use lunarlight_secret::{Secret, SecretText};
@@ -142,10 +142,7 @@ impl Proxies {
 
     /// Whether `host` on `port` is reached directly, as `NO_PROXY` says.
     fn bypasses(&self, host: &str, port: u16) -> bool {
-        let host = host
-            .strip_prefix('[')
-            .and_then(|inner| inner.strip_suffix(']'))
-            .unwrap_or(host);
+        let host = unbracketed(host);
         let address = lunarlight_ip::read(host).ok();
         let name = unqualified(host).to_ascii_lowercase();
         self.bypassed.iter().any(|entry| match entry {
@@ -250,12 +247,7 @@ fn read(url: &SecretText) -> Result<Proxied, BuildError> {
     };
     // An http or https URL always names a host: the reader refuses one
     // without.
-    let host = parsed.host_str().unwrap_or_default();
-    let host = host
-        .strip_prefix('[')
-        .and_then(|inner| inner.strip_suffix(']'))
-        .unwrap_or(host)
-        .to_owned();
+    let host = unbracketed(parsed.host_str().unwrap_or_default()).to_owned();
     let authorization = match parsed.username() {
         "" => None,
         _ if !secured => {
@@ -343,11 +335,7 @@ fn ported(text: &str) -> Option<(&str, Option<u16>)> {
         return Some((text, None));
     }
     let (host, port) = host_and_port(text).ok()?;
-    let host = host
-        .strip_prefix('[')
-        .and_then(|address| address.strip_suffix(']'))
-        .unwrap_or(host);
-    Some((host, port))
+    Some((unbracketed(host), port))
 }
 
 /// `host` without the one trailing dot that makes a name fully qualified.
